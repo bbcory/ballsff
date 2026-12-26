@@ -205,7 +205,10 @@ const seeds = (q.get("seeds") ?? "1").split(",").map(Number), cap = num("min", 6
 for (const seed of seeds) {
   const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
   let left = cap;
-  const run = async (press: () => void, tick: () => boolean, sim: Any, tag: string) => { const see = watch(court, sim, kits, tag); while (left-- > 0) { press(); const over = tick(); see(); if (over) break; if (left % 240 === 0) { document.title = `${tag} ${Math.round((cap - left) / 60)} s`; await new Promise((r) => setTimeout(r)); } } };
+  const run = async (press: () => void, tick: () => boolean, sim: Any, tag: string) => {
+    // (&old=1: a man on the floor takes no more room than anybody and nobody goes round him, as it was.)
+    if (q.get("old")) { const st = (court.room0 ??= court.room.step.bind(court.room)); court.room.step = (m: Any[], ...a: Any[]) => st(m.map((x) => ({ ...x, down: false })), ...a); }
+    const see = watch(court, sim, kits, tag); while (left-- > 0) { press(); const over = tick(); see(); if (over) break; if (left % 240 === 0) { document.title = `${tag} ${Math.round((cap - left) / 60)} s`; await new Promise((r) => setTimeout(r)); } } };
   if (q.get("mode") === "game") {
     const sim = new HoopSim({ seed, off: [], teams: [ros(12), ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: q.has("flow") ? { flow: true, plays: true, stunts: true } : {} } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), "ordinary", "ordinary");
     await run(() => t.press(), () => (sim.step(), sim.phase === "final"), sim, `${seed}`);

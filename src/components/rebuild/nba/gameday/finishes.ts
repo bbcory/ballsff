@@ -40,6 +40,8 @@ export interface Scene {
   move: MoveKind | null;
   /** From way out (only where one phone decides: the other one is not told how far). */
   far?: boolean;
+  /** The biggest moment there is: all alone on a fast break, or the last seconds of a close game. */
+  peak?: boolean;
   /** The steps the game has him taking. */
   foot?: Foot | undefined;
 }
@@ -194,7 +196,7 @@ export const STEPS: Row[] = [
 ];
 /** The arcade's own of those: the ball stays in the hand he dribbled it with. */
 const STEPPED = new Map((["l_euro", "l_hop", "l_spin"] as Move[]).map((id) => [id, { id: `${id}2` as Move, w: () => 1 } as Row]));
-/** Career: the set he picked is what shows, every time. A set with room in it still varies inside itself. */
+/** Career: the set he picked is his signature (see `signs`). A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
   two: ["d_two", "d_stand", "d_clutch"],
@@ -204,6 +206,13 @@ const CHOSEN: Record<string, Move[]> = {
   euro: ["l_euro"],
   reverse: ["l_rev"],
 };
+/**
+ * Career, arcade: what he picked is his signature and not his only one. It is always there on the biggest moment, and otherwise about every
+ * second time and never twice running; in between he does something else of its kind, but never one he would have to pick to have.
+ */
+const signs = (p: PPlayer, s: Scene, his: readonly Move[], last: string) => !!s.peak || (!his.includes(last as Move) && roll("sign", s.n, p.id) < 0.85);
+/** Something else of its kind: one hand for one hand, two for two, and none of those he could pick. */
+const KINDRED = (his: readonly Move[]) => [...DUNKS, ...SHOW].filter((r) => !!r.both === !!ROW.get(his[0]!)!.both && !Object.values(CHOSEN).some((l) => l.includes(r.id)));
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
 /** The arcade's own that stand in for none of the sets he has to unlock (no euro, reverse, finger roll or floater). */
@@ -259,9 +268,10 @@ const RELEASE: Record<string, Move> = { set: "j_push", quick: "j_catch", lightni
 const HANG0 = { hang: 0, both: false };
 
 export const formOf = (p: PPlayer): Move => bornWith(p, FORMS);
-function bornWith(p: PPlayer, forms: typeof FORMS): Move {
+/** `n`: this once, and not for as long as he plays. */
+function bornWith(p: PPlayer, forms: typeof FORMS, n?: number): Move {
   const all = forms.map((f) => ({ id: f.id, w: f.w(p) }));
-  let u = roll("form", p.id) * all.reduce((t, x) => t + x.w, 0);
+  let u = (n === undefined ? roll("form", p.id) : roll("form", n, p.id)) * all.reduce((t, x) => t + x.w, 0);
   return (all.find((x) => (u -= x.w) <= 0) ?? all[0]!).id;
 }
 /** One of them, by how well each fits him. `u`: 0…1. */
@@ -276,23 +286,30 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   if (s.kind === "ft") return me(LINE[Math.floor(roll("line", p.id) * LINE.length)]!);
   if (SHOTS[st]) return me(SHOTS[st]!);
   const h = roll("shot", s.n, p.id);
+  // (A man has his own shot. But one as loud as the kick is not seen twice running.)
+  const once = (id: Move): Move => (arcade && id === "j_kick" && last === id ? "j_pure" : id);
   if (arcade && !p.cx) {
     // (Career men keep what they picked.)
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
     const left = of?.filter((x) => x !== last || of.length === 1);
     if (left) return me(byFit(left, roll("fancy", s.n, p.id), p));
     if (s.quick && h < 0.5) return me(byFit(FANCY.quick, roll("fancy", s.n, p.id), p));
-    if (!s.quick && h > 0.2) return me(bornWith(p, [...FORMS, ...MOREFORMS]));
+    if (!s.quick && h > 0.2) return me(once(bornWith(p, [...FORMS, ...MOREFORMS])));
   }
   if (s.move === "back") return me("j_step");
   if (s.move === "spin") return me(h < 0.6 ? "j_turn" : "j_fade");
   if (s.move) return me(h < 0.65 ? "j_pull" : formOf(p));
   const own = p.cx?.an?.["jumper"];
+  if (arcade && p.cx && !s.quick) {
+    const his = (own && RELEASE[own]) || formOf(p);
+    // (Another look at the same shot. Not the ones a release he hasn't picked would give him.)
+    return me(signs(p, s, [his], last) ? his : bornWith(p, [...FORMS, ...MOREFORMS].filter((f) => f.id !== his && f.id !== last && !Object.values(RELEASE).includes(f.id)), s.n));
+  }
   if (own && RELEASE[own]) return me(RELEASE[own]!);
-  if (s.quick) return me(h < 0.55 ? "j_catch" : formOf(p));
+  if (s.quick) return me(h < 0.55 ? "j_catch" : once(formOf(p)));
   // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
   if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");
-  return me(h > 0.86 ? "j_pull" : formOf(p));
+  return me(h > 0.86 ? "j_pull" : once(formOf(p)));
 }
 
 /** 0…1 out of a few words and numbers, the same on every phone. */
@@ -321,8 +338,10 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
   const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !!s.glass === s.oop ? EARNED.find((x) => !!x.glass === s.oop && (s.oop || s.from! >= x.from)) : undefined;
   if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: !!earned.glass };
-  const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const his = CHOSEN[st];
+  const rest = arcade && !!p.cx && !s.foot && !!his && !s.oop && !signs(p, s, his.map((m) => STEPPED.get(m)?.id ?? m), not[0] ?? "");
+  const set = s.foot ? ([`l_${s.foot}`] as Move[]) : rest ? undefined : his;
+  const rows = rest && s.kind === "dunk" ? KINDRED(his!) : set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
   const skill = arcade ? skillsOf(p) : undefined;
   const laid = arcade && !set && s.kind === "layup" && !s.oop;
@@ -363,7 +382,7 @@ export class Finishes {
   private shot = new Map<string, string>();
   private all: string[] = [];
 
-  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false, fire = false): Finish | null {
+  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false, fire = false, /** The last seconds of a close game. */ tight = false): Finish | null {
     if (ev.k === "pass") {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
@@ -399,6 +418,7 @@ export class Finishes {
       fire,
       glass: ago(this.glass) < 90,
       from: two ? 0 : (e.shot?.read.dist ?? 0),
+      peak: arcade && !two && !!e.pl.cx && (tight || (ev.n - this.stop < 330 && ents.every((o) => o.side === e.side || Math.hypot(o.x - e.x, o.y - e.y) > 9))),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {
       const f = pickFinish(e.pl, { ...s, far: !two && (e.shot?.read.dist ?? 0) > 27 }, righty(ev.e), e.shot?.st, [this.shot.get(e.pl.id) ?? ""], arcade);
