@@ -111,6 +111,8 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   }
   const hex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
   const known = (k: keyof typeof ONE_OF) => (ONE_OF[k] as readonly unknown[]).includes(o[k]);
+  // (A garment this app doesn't know, from a newer or an older one: a plain one there, and everything else he has on stays.)
+  for (const [k, plain] of [["top", "tee"], ["low", "shorts"], ["hat", "none"], ["topP", "plain"]] as const) if (typeof o[k] === "string" && !known(k)) o[k] = plain;
   if (!COLORS.every((k) => hex(o[k])) || !(["top", "low", "hat", "topP"] as const).every(known)) return undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
