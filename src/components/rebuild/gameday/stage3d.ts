@@ -657,6 +657,8 @@ export class Rig {
   }
   /** Going for a pass: the way he will be facing when it gets to him. */
   private facing: number | null = null;
+  /** The way he is turning to (he may not be there yet). */
+  private bound = 0;
   /** Starts a made move. False if he can't show it (the plain old bodies). */
   show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean } = {}): boolean {
     if (!this.ath || !isFootballMove(id)) return false;
@@ -687,7 +689,7 @@ export class Rig {
    *  up for it, or in front of him). */
   willBe(id: string, high: boolean, dx: number, dy: number, out: THREE.Vector3): THREE.Vector3 {
     const [f, s, h] = HANDS_AT[id] ?? (id === "swat" ? [0.3, 0, 1.12] : high ? [0.06, 0, 1.2] : [0.24, 0, 0.72]);
-    const H = this.tall, a = this.own?.ground ? this.root.rotation.y : this.facing !== null ? -this.facing : this.root.rotation.y, side = this.own?.flip ? -s : s;
+    const H = this.tall, a = this.own?.ground ? this.root.rotation.y : -(this.facing ?? this.bound), side = this.own?.flip ? -s : s;
     if (this.own?.ground) dx = dy = 0;
     return out.set(this.root.position.x + dx + (-Math.sin(a) * f + Math.cos(a) * side) * H, h * H, this.root.position.z - dy + (-Math.cos(a) * f - Math.sin(a) * side) * H);
   }
@@ -834,6 +836,7 @@ export class Rig {
     // (He has made up his mind how he takes this one: he stays turned the way it is made for until he has it. The ball is on its way to those hands.)
     if (arcadeFootball() && this.taking && this.grab && this.grab.t < 0.05) head = this.facing ??= head;
     else this.facing = null;
+    this.bound = head;
     // Going a long way across, he goes round the line, not through it.
     const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
     const off = Math.hypot(ex - this.px, ty - this.py);
@@ -2782,7 +2785,8 @@ export class Stage {
     const to = this.ends(sim, f, mitts, _b2);
     // (It may be known better, or another way, as it comes: the end moves over, it doesn't jump.)
     if (!w.sure) w.to.copy(to);
-    else w.to.lerp(to, 1 - Math.exp(-dt * 10));
+    // (Quickly while it still has far to go: then it is only a slightly other throw. Late, it would be a bend.)
+    else w.to.lerp(to, 1 - Math.exp(-dt * (10 + 40 * clamp((f.left - 0.25) / 0.15, 0, 1))));
     w.sure = true;
     const all = air.t + f.left - w.at;
     const k = all > 0.01 ? clamp((air.t - w.at) / all, 0, 1) : 1;
