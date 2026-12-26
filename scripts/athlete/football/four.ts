@@ -30,7 +30,7 @@ const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") ||
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
   const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: N("los", 25), rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; if (q.get("feel")) s.feel = q.get("feel"); s.snap();
   let c: Any = null, went = false, moss = false, told = false, cutAt = 0, lungeAt = 0, where = "", yard = false; const all: string[] = [];
-  for (let i = 0; i < 700 && !(s.endAt > 0 && s.t > (s.carry ? (s.carry.over ? s.carry.overAt : 1e9) : s.endAt) + 1.9); i++) {
+  for (let i = 0; i < 700 && !(s.endAt > 0 && s.t > (s.carry ? (s.carry.over ? s.carry.overAt : 1e9) : s.endAt) + N("long", 1.9)); i++) {
     // (A right thumb, the same as scripts/air/four.ts.)
     const b = s.free.ball, m = s.wr;
     if (!s.end && b && !b.loose && !s.free.held) {
@@ -59,7 +59,7 @@ for (const name of use) {
       const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - N("lead", 0.45))) / N("every", 0.12));
       words(); eye.render = take ? draw : () => undefined;
       if (cam === "game") st.aim(cams.shot(s, g, i === 0), g, i === 0);
-      else st.aim({ fx: m.x, fy: m.y, back: N("back", 7.5), height: 1.9, ahead: 0, flip: false, lift: 0, speed: 99, orbit: (m.x > 26 ? 1 : -1) * N("orbit", Math.PI / 2), lookUp: 1.9 }, g, true);
+      else st.aim({ fx: (q.get("watch") && s.cb ? s.cb : m).x, fy: (q.get("watch") && s.cb ? s.cb : m).y, back: N("back", 7.5), height: 1.9, ahead: 0, flip: false, lift: 0, speed: 99, orbit: (m.x > 26 ? 1 : -1) * N("orbit", Math.PI / 2), lookUp: 1.9 }, g, true);
       st.frame(s, kit, { clock, shake: 0, toGo: 0, side: "o", me: m.id, plain: true }, g); const r = st.rigs.get(m.id), T = r.tall; if (r.doing && shown.at(-1) !== r.doing) shown.push(r.doing);
       if (take) { if (q.get("film")) await post(st.renderer.domElement, `four/${name}-${cam}/${String(n).padStart(3, "0")}`); n++; }
       if (take && cell >= sn && sn < 12) { const X = (sn % 6) * W * 0.4, Y = (ci * 2 + Math.floor(sn / 6)) * H * 0.4; x2.drawImage(st.renderer.domElement, X, Y, W * 0.4, H * 0.4); x2.fillStyle = "#fff"; x2.font = "12px sans-serif"; x2.fillText(`${cam} ${(w.t - T0).toFixed(2)} ${r.doing || "-"}`, X + 4, Y + 13); sn++; }

@@ -906,7 +906,7 @@ export class Rig {
       this.seen = true;
     }
     // (A man snapped on his way to a new spot catches up over a few steps instead of blinking there.)
-    const k = Math.min(1, dt * (Math.hypot(e.x - this.px, e.y - this.py) > 1.2 ? 9 : 30));
+    const k = Math.min(1, dt * (Math.hypot(e.x + (this.behind?.x ?? 0) - this.px, e.y + (this.behind?.y ?? 0) - this.py) > 1.2 ? 9 : 30));
     let [mvx, mvy] = [e.vx, e.vy];
     // The whistle stops the sim dead; the men in it pull up over a few steps.
     if (sim.phase === "done" && this.ath) {
@@ -3014,7 +3014,11 @@ export class Stage {
       if (/^up(Quick|Back)$/.test(r.doing) && (r.through > 0.88 || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
       if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.rise(true, e, 2.8);
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
-      else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) r.rise(true, e, /^tk(Side3|Swing|Side1|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing));
+      else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
+        // (Off his back it takes longer.)
+        const belly = /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing);
+        r.rise(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
+      }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
       else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
       // (His lunge got nothing and nobody needs him any more: he comes down flat and slides, once he is laid out.)
