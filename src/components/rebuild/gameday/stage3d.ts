@@ -5100,6 +5100,8 @@ export class Stage {
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
       rig.taut = sim.free && (sim as { me?: { id: string } }).me?.id === e.id ? LOOKS[feelOf(sim)] : null;
+      // (The run is over, no thumb waits for his body any more: he turns as in B, whichever tight feel it is.)
+      if (rig.taut && (sim as { carry?: { over?: unknown } | null }).carry?.over) rig.taut = LOOKS.B;
       flatOut(!!sim.free);
       if (sim.free) this.airborne(sim, e, rig, dt);
       else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
