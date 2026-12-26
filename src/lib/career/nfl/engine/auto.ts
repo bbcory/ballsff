@@ -28,6 +28,7 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
     if (sim.phase === "live" || (sim.phase === "run" && (sim.scramble || d.mine))) botStep(sim);
     return;
   }
+  if (d.job === "skill" && sim.holeOn) return holeStep(sim, skill, rng);
   if (d.job === "skill") return d.mine ? void botRun(sim) : skillStep(d, skill, rng, look);
   if (guardStep(sim, me.id, skill, rng)) return;
   // Defense. Held up: read how the blocker is set and make the move.
@@ -57,6 +58,20 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
     sim.moveDef(tx / m, ty / m);
   } else if (!c && sim.phase !== "live") sim.moveDef(0, 0);
   if (c && Math.hypot(me.x - c.x, me.y - c.y) < 1.4 && rng.next() < skill * 0.2) sim.lunge();
+}
+
+const holes = new WeakMap<PlaySim, { at: number; when: number; way: -1 | 1 }>();
+/** The back at the hole: waits to see whether the hips go too, and goes the other way (a poorer eye goes at the shoulders). */
+export function holeStep(sim: PlaySim, skill: number, rng: Rng) {
+  const l = sim.gap!.show;
+  if (!l) return;
+  let h = holes.get(sim);
+  if (!h || h.at !== l.at) {
+    const react = 0.44 - skill * 0.2, sd = 0.17 - skill * 0.13, knows = rng.next() < 0.35 + skill * 0.57;
+    const when = knows ? (l.real ? Math.max(l.sinks + react * 0.75, l.at + react) + rng.normal() * sd * 0.6 : 99) : rng.next() < 0.8 ? l.at + react + rng.normal() * sd : 99;
+    holes.set(sim, (h = { at: l.at, when, way: l.way }));
+  }
+  if (sim.t >= h.when) (h.when = 99), sim.hit(h.way < 0 ? "right" : "left");
 }
 
 interface Film {

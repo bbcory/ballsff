@@ -15,6 +15,7 @@ import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/com
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { foresee, guess, type Fate } from "@/lib/rebuild/play/ahead";
+import { LEAP } from "@/lib/rebuild/play/air";
 import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
@@ -2546,7 +2547,9 @@ export class Stage {
         const to = (x * lx + z * lz) / len;
         front = to > -2 && to < len + 0.8 && Math.abs(x * lz - z * lx) / len < 2.2;
       }
-      r.root.visible = r.shadow.visible = !hide && !front;
+      // (Nor a teammate who fills a third of the picture because the camera stands next to him.)
+      const big = !!him && !!foe && r !== him && r !== this.rigs.get(foe) && Math.hypot(x, z) < 4.6;
+      r.root.visible = r.shadow.visible = !hide && !front && !big;
     }
   }
   private laneLight: LaneLight | null = null;
@@ -2726,6 +2729,14 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
+  /** Free football: a man who has left the ground. (Until the moves made for it are here: the catches that go up and lay out, set to his own clock.) */
+  private airborne(sim: PlaySim, e: Ent, r: Rig) {
+    const m = sim.free!.men.find((x) => x.id === e.id), l = m?.leap;
+    if (!m || !l) return;
+    const s = sim.free!.t - l.at, top = LEAP[l.kind].peak;
+    r.grab = { kind: l.kind === "dive" ? "dive" : "jump", t: s - top };
+    if (s < top) this.reach(sim, e, r, l.kind === "dive" ? "dive" : "jump", Math.max(0.21, top - s));
+  }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
     if (r.taking && LAID_OUT.has(r.taking.id)) return;
@@ -4648,6 +4659,7 @@ export class Stage {
       if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
+      if (sim.free) this.airborne(sim, e, rig);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
 
@@ -4695,6 +4707,18 @@ export class Stage {
         if (u >= 1) this.hop = null;
       }
       this.ballShadow.visible = false;
+    } else if (sim.free?.ball && !b.held && sim.phase !== "pre") {
+      // Free football: the ball is where it is, at the height it is.
+      const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
+      this.loose = this.hop = null;
+      this.fum = this.meet = null;
+      this.ball.position.set(f.x - HALF, Math.max(0.17 * PS, f.z), -f.y);
+      this.ball.rotation.order = "YXZ";
+      this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
+      this.ballShadow.visible = true;
+      this.ballShadow.position.set(f.x - HALF, 0.04, -f.y);
+      const wide = 0.9 + Math.min(1.4, f.z * 0.1);
+      this.ballShadow.scale.set(wide, wide, 1);
     } else if (this.fum) {
       this.bounce();
       this.ball.rotation.set(this.spin * 0.4 * clamp(1.4 - this.fum.t, 0, 1), this.ball.rotation.y, 0.4);
@@ -4801,11 +4825,11 @@ export class Stage {
     }
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
     // The lane he sees (his Vision), as light on the grass.
-    const way = o.me && !sim.result && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
+    const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
     if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
     this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
     // Open / contested / covered under each receiver while the quarterback has it.
-    if (sim.phase === "live" && !onD) {
+    if (sim.phase === "live" && !onD && !sim.free) {
       for (const r of sim.targets) {
         // (Career, as a receiver: only his own ring. Whether the others are open is the quarterback's business.)
         if (o.me && o.me !== sim.qb.id && r.id !== o.me) continue;
@@ -4858,7 +4882,10 @@ export class Stage {
     }
     this.paintUnder(own, o.under, o.clock, dt);
     const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
-    this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
+    // (The back at the hole: nobody between the camera and him either, his own passer first.)
+    const hole = !duel && !o.star && !!sim.gap && !sim.result && sim.phase === "run" && sim.gap.from >= 0 && (!sim.gap.said || sim.t - sim.gap.said.at < 0.6);
+    if (hole) this.clear(sim.gap!.me, sim.gap!.foe);
+    else this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
