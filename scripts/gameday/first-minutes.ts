@@ -30,10 +30,14 @@ async function minutes(g: Page) {
   const t0 = Date.now();
   let last = "", pressed = Date.now(), named = false, game = false, played = false, same = 0;
   /** A new screen: how long it took to come, what is on it. */
-  const note = async (s: Seen, name: string) => {
+  const note = async (s0: Seen, name: string) => {
+    const came = (Date.now() - pressed) / 1000;
+    // (A page slides in: where its button is counts once it stands.)
+    await sleep(420);
+    const s = await see(g).then((x) => (x.key.slice(0, 40) === s0.key.slice(0, 40) ? x : s0));
     const pic = `${String(++n).padStart(2, "0")}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 28)}`;
     await g.shot(pic);
-    rows.push({ at: Math.round((Date.now() - t0) / 1000), what: name, wait: (Date.now() - pressed) / 1000, lines: s.lines, cta: s.cta, there: s.there, down: s.down, pic, long: s.long });
+    rows.push({ at: Math.round((Date.now() - t0) / 1000), what: name, wait: came, lines: s.lines, cta: s.cta, there: s.there, down: s.down, pic, long: s.long });
     if (/swipes?\b/i.test(s.words) && /buttons\b/i.test(s.words)) asked.push(`${name} (${pic})`);
     if (/undefined|NaN|\[object/.test(s.words)) bad(`${name}: a code in the words`);
   };
@@ -46,7 +50,7 @@ async function minutes(g: Page) {
     }
     if (s.key !== last && !s.wait) {
       const place = await g.eval<string>("document.querySelector('.cr-story')?'Story':/Your grade/i.test(document.body.innerText)?'Grade':document.querySelector('.rx-page')?'Page':document.querySelector('.rx-sheet')?'Sheet':document.querySelector('.cr-next')?'Home':'Game'");
-      if (!game || place !== "Game" || rows.filter((r) => r.what.startsWith("Game")).length < 14) await note(s, `${place} ${s.title || s.words.slice(0, 24)}`);
+      if (!game || place !== "Game" || n < 42) await note(s, `${place} ${s.title || s.words.slice(0, 24)}`);
       last = s.key;
       if (played && place === "Home") break;
       if (place === "Grade") played = true;
@@ -72,8 +76,19 @@ async function minutes(g: Page) {
       continue;
     }
     if (!named && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), (named = true), await sleep(250);
+    // A practice: what it says, how long it takes to come, and out again (his thumb here can't shoot free throws).
+    if (await g.eval("[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length).some(b=>b.innerText.trim()==='Leave')&&[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Start')&&document.querySelectorAll('canvas').length")) {
+      await g.tap("Leave", true);
+      await sleep(900);
+      await g.tap("Leave game");
+      await sleep(600);
+      if (!(await g.tap("Skip practice"))) await g.css(".cr-next .rx-cta"), await sleep(800), await g.tap("Skip practice");
+      await sleep(300);
+      last = "";
+      continue;
+    }
     const did =
-      (await main(g)) || ((await g.tap("Next", true)) && "Next") || ((await g.tap("Got it", true)) && "Got it") || ((await g.tap("Take the floor")) && "Take the floor") || ((await g.tap("Check in")) && "Check in") || ((await g.tap("See your night")) && "See your night") || ((await g.tap("Keep playing")) && "Keep playing") || ((await g.tap("Create your player")) && "Create your player") || ((await g.tap("Skip it for an average day")) && "Skip") || ((await g.css(".rx-page .rx-choice")) && "the first choice");
+      (await main(g)) || ((await g.tap("See what it earned you")) && "See what it earned you") || ((await g.tap("Continue", true)) && "Continue") || ((await g.tap("Next", true)) && "Next") || ((await g.tap("Got it", true)) && "Got it") || ((await g.tap("Take the floor")) && "Take the floor") || ((await g.tap("Check in")) && "Check in") || ((await g.tap("See your night")) && "See your night") || ((await g.tap("Keep playing")) && "Keep playing") || ((await g.tap("Create your player")) && "Create your player") || ((await g.tap("Skip it for an average day")) && "Skip") || ((await g.css(".rx-page .rx-choice")) && "the first choice");
     if (!did) await g.eval(`document.querySelector('[aria-label$="Tap to go on."]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`);
     await sleep(60);
   }
