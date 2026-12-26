@@ -42,6 +42,8 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
     const him = film ? sim.byId.get(film.who) : null, r = film ? st.rigs.get(film.who) : null;
     const [fx, fy] = r?.root ? [r.root.position.x + him.x * 0 + HALF, -r.root.position.z] : [sim.ball.x, sim.ball.y];
     st.aim({ fx, fy, back: film ? N("back", 6.5) : 13, height: film ? N("high", 3.6) : 5.6, ahead: film ? 0.5 : 3, flip: false, lift: 0, speed: 20, orbit: film ? 0.7 : 0 }, 1 / 60, false);
+    // (&alone=1: nobody else in the picture.)
+    if (film && q.get("alone")) for (const [id, x] of st.rigs) if (x.root) x.root.visible = id === film.who;
     st.composer = show ? comp : null;
     st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, 1 / 60);
   };
