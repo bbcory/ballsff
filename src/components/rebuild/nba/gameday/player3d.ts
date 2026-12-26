@@ -2976,48 +2976,6 @@ export class Rig {
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
-  /** His head as he is built, hair and hat and all: its middle, from the joint it sits on (feet, in the head's own directions), and how far out from
-   *  there it goes to the side. Measured once, off every point of him that hangs on that joint. */
-  private head: { at: THREE.Vector3; r: number } | null = null;
-  headBall(out: THREE.Vector3): number {
-    const bone = this.ath?.bones[BI.head];
-    if (!this.ath || !bone) {
-      this.headAt(out).y += 0.45;
-      return 0.6;
-    }
-    if (!this.head) {
-      const box = new THREE.Box3().makeEmpty();
-      const all: number[] = [];
-      const m = new THREE.Matrix4();
-      this.ath.root.traverse((o) => {
-        const k = o as THREE.SkinnedMesh;
-        const j = k.isSkinnedMesh && k.visible ? k.skeleton.bones.indexOf(bone as THREE.Bone) : -1;
-        if (j < 0) return;
-        const pos = k.geometry.getAttribute("position");
-        const si = k.geometry.getAttribute("skinIndex");
-        const sw = k.geometry.getAttribute("skinWeight");
-        if (!pos || !si || !sw) return;
-        m.copy(k.skeleton.boneInverses[j]!).multiply(k.bindMatrix);
-        for (let i = 0; i < pos.count; i++) {
-          let w = 0;
-          for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === j) w += sw.getComponent(i, c);
-          if (w < 0.6) continue;
-          _bp1.fromBufferAttribute(pos, i).applyMatrix4(m);
-          all.push(_bp1.x, _bp1.y, _bp1.z);
-          box.expandByPoint(_bp1);
-        }
-      });
-      const at = all.length ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 0.07, 0);
-      // (Nine points in ten: a single lock that stands out is not his head.)
-      const far: number[] = [];
-      for (let i = 0; i < all.length; i += 3) far.push(Math.hypot(all[i]! - at.x, all[i + 1]! - at.y, all[i + 2]! - at.z));
-      far.sort((a, b) => a - b);
-      const size = bone.getWorldScale(_bp1).x;
-      this.head = { at, r: (far[Math.floor(far.length * 0.9)] ?? 0.09) * size };
-    }
-    bone.localToWorld(out.copy(this.head.at));
-    return this.head.r;
-  }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {

@@ -1425,42 +1425,37 @@ export class Court3D {
         // The one curve: as little of it as gets it past everybody. Not much to the side in a short time, or it would swerve: then it brushes him.
         const N = T - f.hold;
         const wide = Math.min(2.2, 0.45 * (N / 12) ** 2);
-        // (Everybody is two things to go round: his body, and his head as wide as he has it with his hair, each only at the height it is.)
-        const men: { at: { w: number; lat: number }[]; top: number; low: number; need: number }[] = [];
+        const men: { at: { w: number; lat: number }[]; top: number; low: number }[] = [];
         this.rigs.forEach((m, i) => {
           if (i === him || i === thrower) return;
+          m.headAt(_fp);
+          // (Where he is at the height the ball comes by: bent over or leaning in, his head is a good foot from his hips.)
           m.hipsAt(_hipsAt);
-          const big = m.headBall(_fp);
-          const neck = _fp.y - big;
-          for (const part of [0, 1] as const) {
-            const [px, pz] = part ? [_fp.x, _fp.z] : [(_hipsAt.x + _fp.x) / 2, (_hipsAt.z + _fp.z) / 2];
-            const [hx, hz] = [px - f.from.x, pz - f.from.z];
-            const w0 = clamp((hx * dx + hz * dz) / (l * l), 0, 1);
-            const then = (Math.max(0, w0 - w) * N) / 60;
-            // (Where he will be when it comes by, a little sooner and a little later.)
-            const at_ = [0.7, 1, 1.3].flatMap((k) => {
-              goes(i, then * k, _fv);
-              const [mx, mz] = [hx + _fv.x, hz + _fv.z];
-              const wi = (mx * dx + mz * dz) / (l * l);
-              return wi > w + 0.02 && wi < 0.97 ? [{ w: wi, lat: (mx * dz - mz * dx) / l }] : [];
-            });
-            if (at_.length) men.push(part ? { at: at_, top: _fp.y + big + CT.ballR, low: _fp.y - big - CT.ballR * 0.5, need: big + CT.ballR + 0.08 } : { at: at_, top: neck + 0.1, low: m.root.position.y + 2.4, need: 1.05 });
-          }
+          const high = clamp(((f.from.y + to.y) / 2 + arc * 0.7 - _hipsAt.y) / Math.max(0.5, _fp.y - _hipsAt.y), 0, 1);
+          const [hx, hz] = [lerp(_hipsAt.x, _fp.x, high) - f.from.x, lerp(_hipsAt.z, _fp.z, high) - f.from.z];
+          const w0 = clamp((hx * dx + hz * dz) / (l * l), 0, 1);
+          const then = (Math.max(0, w0 - w) * N) / 60;
+          // (Where he will be when it comes by, a little sooner and a little later.)
+          const at_ = [0.7, 1, 1.3].flatMap((k) => {
+            goes(i, then * k, _fv);
+            const [mx, mz] = [hx + _fv.x, hz + _fv.z];
+            const wi = (mx * dx + mz * dz) / (l * l);
+            return wi > w + 0.02 && wi < 0.97 ? [{ w: wi, lat: (mx * dz - mz * dx) / l }] : [];
+          });
+          if (at_.length) men.push({ at: at_, top: _fp.y + 0.9, low: m.root.position.y + 2.4 });
         });
         let best = 1e9;
         let [side_, up_] = [f.side, f.up];
         for (let j = -6; j <= 6; j++)
           for (const up of N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
             const side = (j / 6) * wide;
-            // (Nor so high that it comes down on him faster than a ball goes here: it would be late, and jump into his hands.)
-            const fast = Math.hypot(l, 4 * (arc + up), 4 * side) / N;
-            let bad = Math.max(0, fast - 1.15) * 6 + Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
+            let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
             for (const m of men)
               for (const p of m.at) {
                 const c = 4 * p.w * (1 - p.w);
                 const y = lerp(f.from.y, to.y, p.w) + (arc + up) * c;
                 if (y > m.top || y < m.low) continue;
-                bad += (Math.max(0, m.need - Math.abs(side * c - p.lat)) * 3) / m.at.length;
+                bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
               }
             if (bad < best) [best, side_, up_] = [bad, side, up];
           }
@@ -2286,8 +2281,6 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
-      // (How wide each head is, one man a picture: the first pass is no time to measure ten.)
-      if (arcadeMoves() && sim.n % 10 === i) this.rigs[i]!.headBall(_fp);
     }
     this.showGuest(sim, cx);
 
