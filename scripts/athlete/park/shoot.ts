@@ -4,10 +4,12 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "vite";
-const port = 5347, out = "../../source/shots/park-menu", dbg = 9810 + Math.floor(Math.random() * 60), dir = `${tmpdir()}/bb-park-menu-${dbg}`;
+const out = "../../source/shots/park-menu", dbg = 9810 + Math.floor(Math.random() * 60), dir = `${tmpdir()}/bb-park-menu-${dbg}`;
 if (!existsSync(out)) mkdirSync(out, { recursive: true });
-const lab = await createServer({ configFile: "scripts/athlete/park/park.config.ts", server: { port, strictPort: true }, logLevel: "error" });
+const lab = await createServer({ configFile: "scripts/athlete/park/park.config.ts", server: { port: 5600 + Math.floor(Math.random() * 300), strictPort: false }, logLevel: "error" });
 await lab.listen();
+// (Other chats have servers of their own: whatever port was free.)
+const port = (lab.httpServer!.address() as { port: number }).port;
 const chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${dir}`, "--no-first-run", "--mute-audio", "--hide-scrollbars", "about:blank"], { stdout: "ignore", stderr: "ignore" });
 const stop = async (why = "") => {
   if (why) console.log("stopped:", why);

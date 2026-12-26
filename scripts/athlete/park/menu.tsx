@@ -11,7 +11,9 @@ const glass: CSSProperties = { background: "rgb(8 9 16 / .62)", boxShadow: "inse
 /** The real place, photographed empty by the courts chat, where there is a picture of it; until then, paint. */
 function Scene(p: Parameters<typeof Painted>[0]) {
   const [real, set] = useState(false), d = placeOf(p.k).dark, wide = p.w > p.h, tile = p.soft === false;
-  return <>{!real && <Painted {...p} />}<img src={`/pic/${tile ? `tile-${p.k}` : `place-${p.k}-${wide ? "wide" : "up"}`}.png`} alt="" onLoad={() => set(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: tile && !wide ? "57% 50%" : "50% 50%", display: real ? "block" : "none" }} />{real && !tile && <span style={{ position: "absolute", inset: 0, background: `linear-gradient(${d}e0, transparent 30%, transparent 66%, ${d}e8 92%)` }} />}</>;
+  // (In the upright pictures the court starts at 0.64 of the height: made bigger until it starts where the drawing wants it and still fills the screen.)
+  const f = p.floor ?? 0.6, k = tile || wide ? 1 : f < 0.5 ? 1.12 : Math.max(1, (1 - f) / 0.36), size = { width: `${k * 100}%`, height: `${k * 100}%`, top: tile || wide ? 0 : `${(f - 0.64 * k) * 100}%` };
+  return <>{!real && <Painted {...p} />}<img src={`/pic/${tile ? `tile-${p.k}` : `place-${p.k}-${wide ? "wide" : "up"}`}.png`} alt="" onLoad={() => set(true)} style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", ...size, objectFit: "cover", objectPosition: tile && !wide ? "57% 50%" : "50% 50%", display: real ? "block" : "none" }} />{real && !tile && <span style={{ position: "absolute", inset: 0, background: wide ? `linear-gradient(${d}f2 8%, ${d}66 42%, transparent 60%, ${d}b0)` : `linear-gradient(${d}e6, ${d}99 22%, transparent 42%, transparent 68%, ${d}ee 90%)` }} />}</>;
 }
 const dim = "rgb(255 255 255 / .74)";
 /** A man, feet on `y`, `h` tall on the screen. The photographs are 900 by 1200 with him about three quarters of the height. */
