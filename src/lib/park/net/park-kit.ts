@@ -44,6 +44,7 @@ const BUTTONS = new Set<number>([
 export class SquadGame implements LinkGame {
   readonly g: ParkGame;
   private readonly link: HostLink;
+  private readonly eye: HostLink;
   private readonly done: SquadSave | null;
   private phase = "";
   private off = -1;
@@ -56,6 +57,7 @@ export class SquadGame implements LinkGame {
   ) {
     this.g = save ? ParkGame.load(setup, save.p) : new ParkGame(setup);
     this.link = new HostLink(this.g.sim, 0, 7);
+    this.eye = new HostLink(this.g.sim, 0, 7);
     this.done = save?.over ? save : null;
   }
   get n() {
@@ -114,6 +116,9 @@ export class SquadGame implements LinkGame {
       w: this.done ? this.done.w : this.g.winner,
     };
   }
+  look(): SquadPicture {
+    return { s: { ...this.eye.snap(), ev: [] }, q: this.lights(), c: this.g.cleared, w: this.done ? this.done.w : this.g.winner };
+  }
   save(): SquadSave {
     return this.done ?? { p: this.g.save(), over: this.g.over, w: this.g.winner };
   }
@@ -153,6 +158,9 @@ export class SquadCopy implements LinkCopy {
   apply(picture: unknown) {
     const p = picture as SquadPicture;
     if (this.link.apply(p.s)) this.ball = [0, 0];
+    // On this phone "the man in hand" is always this seat's own, whoever the host's game has in hand.
+    const me = this.man();
+    if (me) this.sim.ctrl[0] = this.sim.ctrl[1] = me.i;
     if (this.sim.arc) this.sim.arc.remote = p.q[this.seat] ?? null;
     if (this.sim.park) this.sim.park.clear = p.c;
     this.winner = p.w;

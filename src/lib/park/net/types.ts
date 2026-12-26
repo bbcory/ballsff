@@ -25,6 +25,12 @@ export interface LinkGame {
   seat(seat: number, person: boolean): void;
   /** The whole floor as plain data, complete every time, so a lost one costs nothing. */
   picture(): unknown;
+  /**
+   * The same, for the host's own screen, with nothing remembered about it. A game that has this is drawn through the
+   * copy on the host's phone too, so every phone runs the same drawing code and the screen never changes hands when
+   * the host does.
+   */
+  look?(): unknown;
   /** Something just changed that the other phones should see without waiting for the next regular picture. */
   urgent?(): boolean;
   /** Nothing much is moving (a dead ball, everybody standing): pictures can come a quarter as often. */

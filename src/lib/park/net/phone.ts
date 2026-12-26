@@ -338,8 +338,10 @@ export class ParkPhone {
     }
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (this.role === "host") this.hostTick(dt);
-    else this.guestTick(dt);
+    if (this.role === "host") {
+      this.hostTick(dt);
+      this.show(dt);
+    } else this.guestTick(dt);
   }
 
   /** May this phone send one more message right now? */
@@ -637,11 +639,25 @@ export class ParkPhone {
     this.finalSaved = false;
     this.saveDue = true;
     this.picDue = true;
+    // This phone's own screen draws the copy too (types.ts `look`): it starts again with the new game.
+    this.eyeEv = 0;
+    this.copy.steer?.(0, 0);
+    this.copy.reset?.();
     // Presses are numbered against the pictures of the game they were made on.
     for (const s of this.line) {
       this.newest[s] = 0;
       this.behind[s] = [];
     }
+  }
+
+  private eyeEv = 0;
+  /** The host's own screen: the same copy every other phone draws, fed straight from the game, with nothing in between. */
+  private show(dt: number) {
+    const game = this.game;
+    if (!game?.look) return;
+    this.copy.apply(game.look());
+    for (; this.eyeEv < game.events.length; this.eyeEv++) this.copy.happened(game.events[this.eyeEv]);
+    this.copy.ease(dt);
   }
 
   private hostTick(dt: number) {
