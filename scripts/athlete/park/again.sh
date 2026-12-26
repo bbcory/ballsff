@@ -1,0 +1,6 @@
+#!/bin/bash
+# The closet and the waiting room after what newcomers said, and the hats close up. bash ../../heavy.sh bash scripts/athlete/park/again.sh
+echo "park-menu $(git rev-parse --short HEAD) again"
+timeout 230 bun scripts/athlete/park/shoot.ts "park/closet.html?career=0&tab=Hats&tap=Beanie=>390x844@1.5=>again-beanie" "park/closet.html?career=0&tab=Hats&tap=Cap=>390x844@1.5=>again-cap" \
+  "park/closet.html?career=0&tab=Shoes&tap=Runner,Whole outfit=>844x390@1.5=>again-wide" "park/closet.html?career=1&tab=Tops&tap=Tank top=>844x390@1.5=>again-wide-top" "park/closet.html?tab=Shoes&tap=High-top=>375x667@1.5=>again-small" \
+  "park/room.html?s=door=>844x390@1.5=>again-door" "park/room.html?s=join=>390x844@1.5=>again-join" "park/room.html?s=host&tap=Send the code=>844x390@1.5=>again-host-wide" "park/room.html?s=host=>375x667@1.5=>again-host-small" "park/room.html?s=host&tap=back=>390x844@1.5=>again-leave" "park/room.html?s=both=>375x667@1.5=>again-both-small" "park/end.html?s=won=>390x844@1.5=>again-end-won" "park/end.html?s=lost=>844x390@1.5=>again-end-lost-wide" "park/end.html?s=won=>844x390@1.5=>again-end-won-wide" "park/end.html?s=versus=>844x390@1.5=>again-end-versus-wide" "park/end.html?s=guest=>375x667@1.5=>again-end-guest" "park/end.html?s=ask=>390x844@1.5=>again-end-ask" "park/same.html"
