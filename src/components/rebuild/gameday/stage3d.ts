@@ -4263,6 +4263,12 @@ export class Stage {
     return [hit.x + HALF, -hit.z];
   }
 
+  /** The ball itself on screen. */
+  ballAt(): [number, number, number, boolean] {
+    const p = this.ball.position;
+    return this.project(p.x + HALF, -p.z, p.y);
+  }
+
   /** Top of a player's helmet on screen (for his name). */
   headOf(id: string): [number, number, number, boolean] | null {
     const r = this.rigs.get(id);
@@ -4738,14 +4744,16 @@ export class Stage {
       else {
         // The catch: a gold target where the ball comes down and a white ring closing onto it. Tap as they meet.
         const left = Math.max(0, b.air.dur - b.air.t);
-        const now = left <= 0.5;
+        // (Receiver against corner: green is the moment itself, not the half second before it.)
+        const now = left <= (sim.oo?.me === b.air.to ? 0.22 : 0.5);
         this.ring(b.air.x1, b.air.y1, 1.6, now ? 0x3ddc84 : 0xffd21f, 1);
         this.ring(b.air.x1, b.air.y1, 1.5, now ? 0x3ddc84 : 0xffd21f, now ? 0.45 : 0.15, true);
         this.ring(b.air.x1, b.air.y1, 1.6 + left * 4.2, 0xffffff, 0.95);
       }
       if (onD) {
-        this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, 0xffd21f, 0.95);
-        this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, 0xffd21f, 0.18, true);
+        const mine = !!sim.oo?.guard && sim.oo.me === b.air.to, now = mine && b.air.dur - b.air.t <= 0.16, col = now ? 0x3ddc84 : 0xffd21f;
+        this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, col, 0.95);
+        this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, col, now ? 0.45 : 0.18, true);
         if (me) rb.path([[me.x, me.y], [b.air.x1, b.air.y1]], 0.22, 0xffd21f, 0.9, 0.8);
       }
     }
@@ -4798,7 +4806,8 @@ export class Stage {
     else rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
-    if (b.air && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
+    // (Receiver against corner: that ball has a light and a tail of its own, duel-hud.ts.)
+    if (b.air && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && this.arena) this.arena.runner(run.x, run.y, Math.hypot(run.vx, run.vy), dt);
     else if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);

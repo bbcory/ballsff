@@ -1,5 +1,5 @@
 /** Career — Player: what he is now, what he can become, his badges, his moves, how he looks. */
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
@@ -23,7 +23,10 @@ import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
 
-type Open = "skills" | "pie" | "abilities" | "badges" | "moves" | "look" | "retool" | null;
+/** Park's closet, with him in it (arcade look only, like Park). */
+const ClosetOf = lazy(() => import("@/components/park/menu/closet-of").then((m) => ({ default: m.ClosetOf })));
+
+type Open = "skills" | "pie" | "abilities" | "badges" | "moves" | "look" | "clothes" | "retool" | null;
 export interface TabProps {
   kit: Kit;
   save: CareerSave;
@@ -81,6 +84,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
         {p.pie ? row("badges", "Badges", `${worn} on${free > 0 ? `, ${free} badge ${free === 1 ? "point" : "points"} to use` : ""}`, free > 0) : row("badges", "Badges", earned ? `${worn} worn, ${earned} earned` : "None yet. You earn them by doing the thing they're named for")}
         {row("moves", "Moves", "Which ones you use, and what opens the rest")}
         {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
+        {arcade && row("clothes", "Street clothes", "What you wear in Park")}
         {canTool && row("retool", "Re-tool your build", "Once a year, before the first game", true)}
       </ul>
       {/* (Only where the new builder is the one he'd get.) */}
@@ -121,6 +125,11 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
         <Page title="Look and gear" onBack={() => setOpen(null)} fill foot={<button type="button" onClick={() => setOpen(null)} className="rx-cta">Done</button>}>
           <LookEditor player={p} colors={colors} gear={kit.world.gear} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
         </Page>
+      )}
+      {open === "clothes" && (
+        <Suspense fallback={null}>
+          <ClosetOf sport={p.sport} slot={save.slot} onClose={() => setOpen(null)} />
+        </Suspense>
       )}
       {open === "retool" && (
         <Retool

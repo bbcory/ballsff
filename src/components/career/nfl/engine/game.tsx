@@ -415,7 +415,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <div className="min-w-0 flex-1 px-1">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
+                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}

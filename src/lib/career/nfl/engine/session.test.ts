@@ -502,6 +502,21 @@ describe("career football: one down, graded on his own job", () => {
     expect(lost).toBe(0);
   }, 60_000);
 
+  it("what a receiver and a corner win in the one-on-one counts for them, and losing at the line never does", () => {
+    for (const [pos, wins] of [["WR", ["cut:perfect", "shook"]], ["CB", ["jumped.route", "jam"]]] as const) {
+      const s = new CareerSession(ask(pos, "full", 21)), thumb = makeRng(3), got: Record<string, number> = {};
+      s.arcade = [0, 0];
+      for (let w = s.next(); w; w = s.next()) {
+        const r = autoDown(w.down, 0.9, thumb);
+        for (const k of wins) got[k] = (got[k] ?? 0) + (r.feats[k] ?? 0);
+        s.done(r);
+      }
+      for (const k of wins) expect(got[k], `${pos} ${k}`).toBeGreaterThan(0);
+      // (In parts: a game of it is worth a few of the old ones, not a dozen.)
+      expect(got[wins[1]]).toBeLessThan(5);
+    }
+  }, 60_000);
+
   it("a quarterback who picked another play before he taps his takeover keeps the play he picked", () => {
     const b = T.QB.starters[0]!.build;
     const s = new CareerSession(ask("QB", "full", 11, { trust: 90, player: { ...player("QB"), now: b.ceil, pie: b.pie, sig: T.QB.pies.skill[0]!.main.id } as CareerPlayer }));

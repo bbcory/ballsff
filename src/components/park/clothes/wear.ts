@@ -383,16 +383,20 @@ const pressed = (sk: Skull) => (x: number, y: number, z: number): V3 => {
   const k = lerp(1, flat / r, near);
   return [HC[0] + d[0] * k, HC[1] + d[1] * k, HC[2] + d[2] * k];
 };
-/** A shoe drawn in round his ankle from a height up. */
-const slimAbove = (p: Part, from: number): Part => {
+/** A shoe drawn in round his ankle from a height up: to how much of it, over how far. */
+const slimAbove = (p: Part, from: number, to = 0.6, over = 0.035, leg = false): Part => {
   const pos = p.pos.slice();
   for (let i = 0; i < p.v; i++) {
     const y = p.rest[i * 3 + 1]!;
     if (y <= from) continue;
-    const k = lerp(1, 0.6, smooth((y - from) / 0.035));
-    const cx = Math.sign(p.rest[i * 3]!) * 0.1105;
-    pos[i * 3] = cx + (pos[i * 3]! - cx) * k;
-    pos[i * 3 + 2] = -0.004 + (pos[i * 3 + 2]! + 0.004) * k;
+    const k = lerp(1, to, smooth((y - from) / over));
+    const side = Math.sign(p.rest[i * 3]!);
+    // (`leg`: round the middle of his leg at that height, which leans, and not the shoe's own.)
+    const t = leg ? smooth((y - from) / over) : 0;
+    const up = clamp((y - 0.042) / 0.26);
+    const [cx, cz] = [side * lerp(0.1105, lerp(0.1105, 0.0799, up), t), lerp(-0.004, lerp(0.0054, 0.0168, up), t)];
+    pos[i * 3] = cx + (pos[i * 3]! - side * 0.1105) * k;
+    pos[i * 3 + 2] = cz + (pos[i * 3 + 2]! + 0.004) * k;
   }
   return { ...p, pos };
 };
@@ -441,6 +445,14 @@ function glasses(g: Pile, sk: Skull, kind: string, hex: string, level: Level) {
   }
   for (const sd of [-1, 1]) tube(g, [0.76, 0.95, 1.2, 1.45, 1.62].map((az, i) => at(sd * az, 0.951 + 0.001 * i, 0.0065)), () => 0.0026, sides, [0, 255, 128, KIND.rubber], frame, { flat: 0.7 });
 }
+/** Long hair behind him folds up inside a hood: the ends of it came out through the cloth. */
+const inHood = (hat?: (sk: Skull) => (x: number, y: number, z: number) => V3) => (sk: Skull) => {
+  const under = hat?.(sk);
+  return (x: number, y: number, z: number): V3 => {
+    const p: V3 = under ? under(x, y, z) : [x, y, z];
+    return p[1] < 0.85 && p[2] < -0.02 ? [p[0], 0.85 + (p[1] - 0.85) * 0.25, p[2]] : p;
+  };
+};
 /** Hair under a hat lies flat on his head and comes out below it, whatever style it is. */
 const tuckUnder = (kind: string) => (sk: Skull) => {
   // (A brim that goes all the way round has hair near its edge everywhere: there it stays flat until well below it.)
@@ -533,7 +545,7 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
   if ( ! arm && r.y > 0.55 && r.y < 0.72 && r.z > 0.02 ) { float pk = max( ax - 0.074 + 0.55 * max( r.y - 0.612, 0.0 ), abs( r.y - 0.6250 ) - 0.0390 ); col *= 1.0 - 0.34 * ca( abs( pk + 0.0014 ) - 0.0016 ); }
   if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float a = atan( o.z, o.x + o.y ); col = mix( col, topB * ribs( a * 22.0, 720.0 ), 1.0 - ca( wr + 0.0305 ) ); }
   else if ( r.y < 0.60 ) { float a = atan( r.x, r.z ); col = mix( col, topB * ribs( a * 46.0, 560.0 ), ca( r.y - 0.5665 ) ); }
-  if ( r.y > 0.80 && ax < 0.13 ) { col = mix( col, mix( vec3( 0.93 ), topB, 0.15 ), smoothstep( 0.45, 0.6, vK.y ) ); col = mix( col, topB * 0.62, smoothstep( 0.4, 0.6, vK.z ) ); }
+  if ( r.y > 0.80 && ax < 0.13 ) { col = mix( col, mix( vec3( 0.93 ), topB, 0.15 ), smoothstep( 0.45, 0.6, vK.y ) ); col = mix( col, topB * 0.62, smoothstep( 0.4, 0.6, vK.z ) * step( -0.055, r.z ) ); }
   rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.tee} ) {
   vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
@@ -574,7 +586,7 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
   if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); col = mix( col, dark * ribs( atan( o.z, o.x + o.y ) * 22.0, 720.0 ), 1.0 - ca( downArm( r ) + 0.0305 ) ); }
   else if ( r.y < 0.60 ) col = mix( col, dark * ribs( atan( r.x, r.z ) * 46.0, 560.0 ), ca( r.y - 0.5665 ) );
   if ( ! arm && r.z > 0.02 && r.y < 0.835 ) col = mix( col, vec3( 0.78 ), ca( abs( ax - edge - 0.0034 ) - 0.0018 ) );
-  col = mix( col, topB, smoothstep( 0.4, 0.6, vK.y ) ); if ( r.y > 0.80 && ax < 0.13 ) col = mix( col, topA * 0.5, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
+  col = mix( col, topB, smoothstep( 0.4, 0.6, vK.y ) ); if ( r.y > 0.80 && ax < 0.13 && r.z > -0.055 ) col = mix( col, topA * 0.5, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.puffer} ) {
   vec3 r = vR.xyz; bool arm = ax > 0.2; 
   if ( ! arm ) { float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) ); if ( r.z > 0.02 ) col = mix( col, topB, ca( ax - 0.0036 ) ); }
@@ -732,7 +744,7 @@ function printed(gear: GearPick) {
 }
 
 /** The clothes' part of the player's paint: one text for every outfit. */
-const PAINT = { key: "street-14", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
+const PAINT = { key: "street-15", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
 const showsNumber = (gear: GearPick) => gear["clNum"] === "yes" && gear["clTop"] !== "hoodie" && gear["clTop"] !== "zipped";
 const highSocks = (gear: GearPick) => gear["sock"] === "high" && (gear["clLow"] === "shorts" || gear["clLow"] === "longs");
 /** What one man's outfit puts into it. A man in uniform has the text too and uses none of it, so that both are one version to build. */
@@ -806,13 +818,14 @@ function wear(gear: GearPick, level: Level): Street | null {
       part(fit(top), kindOf === "hoodie" ? KINDS.top : KINDS[kindOf as "tee"]);
       part(fit(low), gear["clLow"] === "joggers" ? KINDS.low : KINDS[gear["clLow"] as "jeans"]);
       // (A high-top hides his sock; a low shoe needs one that goes down into it.)
-      if (long) socks({ kind: KINDS.sock, ...(sunk ? { low: 0.062 } : tall ? { low: 0.15 } : {}) });
+      // (Over slides the high sock is one with the foot of it: down over its ankle, which is drawn in below.)
+      if (long) socks({ kind: KINDS.sock, ...(shape === "slides" ? { low: 0.062 } : sunk ? { low: 0.062 } : tall ? { low: 0.15 } : {}) });
       else if (sunk) socks(legs ? { low: 0.062 } : { low: 0.062, top: 0.116 });
       else if ((legs || shape === "slides") && !tall) socks();
       if (pack) part(fit(pack), KINDS.bag);
       if (links) part(fit(links), KINDS.chain);
       // (Jeans fall over a high shoe: up inside them it is slimmer.)
-      if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"] ?? "") ? slimAbove(feet, 0.092) : feet, KINDS[shape as "runner"]);
+      if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"] ?? "") ? slimAbove(feet, 0.092) : long && shape === "slides" ? slimAbove(feet, 0.058, 0.36, 0.05, true) : feet, KINDS[shape as "runner"]);
       if ((gear["clGlass"] ?? "none") !== "none") {
         g.mode = "head";
         glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level);
@@ -825,7 +838,7 @@ function wear(gear: GearPick, level: Level): Street | null {
       else hat(g, skull, kind, level, hexOf(gear["clHatA"], "#2b2f38"));
       g.mode = "raw";
     },
-    tuck: kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
+    tuck: kindOf === "hoodie" || kindOf === "zipped" ? inHood(kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined) : kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
     paint: { ...PAINT, uniforms: paintOf(gear) },
   };
 }
