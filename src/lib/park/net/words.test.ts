@@ -96,7 +96,7 @@ describe("the one line about the line", () => {
     expect(slow.say(st({ role: "host", k: 4 }), 26_000)).toBe("");
     // The same later in the game is a drop, and said.
     expect(u.say(st({ role: "host", k: 4, here: [true, false, true] }), 20_000)).toBe(
-      "Sam's phone dropped. The computer plays for them.",
+      "Sam's phone dropped. The computer plays for Sam.",
     );
     expect(u.say(st({ role: "host", k: 5, here: [true, true, true] }), 23_000)).toBe(
       "Sam is back.",
@@ -145,7 +145,7 @@ describe("the one line about the line", () => {
     w.say(st({ role: "host", k: 10 }), 0);
     // (Well into the game: in its first seconds a quiet seat is a page still loading, and no news.)
     expect(w.say(st({ role: "host", k: 16, here: [true, true, false] }), 30_100)).toBe(
-      "Jo's phone dropped. The computer plays for them.",
+      "Jo's phone dropped. The computer plays for Jo.",
     );
     expect(w.say(st({ role: "host", k: 400, here: [true, true, false] }), 36_000)).toBe(
       "The computer plays for Jo.",
@@ -191,7 +191,7 @@ describe("the one line about the line", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 10 }), 0);
     expect(w.say(st({ role: "host", k: 16, here: [true, true, false], away: AWAY2 }), 100)).toBe(
-      "Jo stepped away. The computer plays for them.",
+      "Jo stepped away. The computer plays for Jo.",
     );
     // And the one who ran the game: the next in line is told the same way.
     const sam = new ParkWords(1, NAMES);
