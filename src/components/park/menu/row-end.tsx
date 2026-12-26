@@ -17,7 +17,7 @@ export function rowWord(row: number, best: number, lost: Score | null): string {
   const more = best + 1 - row;
   if (!lost) return more < 1 ? "New best" : more === 1 ? "One more for a new best" : more <= NEAR ? `${more} more for a new best` : "";
   if (!row) return `${lost[1] - lost[0]} short`;
-  return row > best ? "Your best row" : row === best ? "Even with your best" : best - row <= NEAR ? `${best - row} short of your best` : "";
+  return row > best ? "Your best streak" : row === best ? "Even with your best" : best - row <= NEAR ? `${best - row} short of your best` : "";
 }
 /** The balls: only the game just played is counted in, the ones before it are there. */
 export function rowBalls(won: readonly Score[], best: number, lost: Score | null): Ball[] {

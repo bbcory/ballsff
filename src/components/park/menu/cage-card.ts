@@ -19,7 +19,7 @@ export function cageCard(row: { won: readonly unknown[]; best: number }, next: s
   const now = row.won.length;
   const wins = (n: number) => (n === 1 ? "win" : "wins");
   const line = "One man at the Cage, first to 7. Win and a better one comes.";
-  const same = { name: "One on one", onOpen, ...(now ? { best: now, unit: wins(now), under: "In a row" } : { best: row.best, unit: wins(row.best), under: "Best row" }) };
+  const same = { name: "One on one", onOpen, ...(now ? { best: now, unit: wins(now), under: "In a row" } : { best: row.best, unit: wins(row.best), under: "Best streak" }) };
   if (cut) {
     // (Said before he taps, or he thinks a new man comes.)
     const [a, b] = cut, waits = `${next} is waiting. ${a === b ? `It's ${a} all` : a > b ? `You're up ${a} to ${b}` : `You're down ${a} to ${b}`}.`;
@@ -28,5 +28,5 @@ export function cageCard(row: { won: readonly unknown[]; best: number }, next: s
   const told = his ? `${next} is ${now ? "next" : "first"}. ${knows(his)}` : ahead ? `${ahead.name} is ${ahead.wins} ${wins(ahead.wins)} away. ${knows(ahead.habit)}` : null;
   // (Without a win yet there is no number, and what he knows is what brings him back all the same.)
   if (now) return { ...same, line, short: told ?? `${next} is next. He's better than the last one.`, tap: `Play ${next}` };
-  return { ...same, line: told ?? line, short: told ?? "First to 7. Win and a better man comes.", tap: "Beat it", ...(told ? { start: "Again" } : {}) };
+  return { ...same, line: told ?? line, short: told ?? "First to 7. Win and a better man comes.", tap: told ? `Play ${next}` : "Beat it", ...(told ? { start: `Play ${next}` } : {}) };
 }
