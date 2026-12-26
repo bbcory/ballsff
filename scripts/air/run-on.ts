@@ -6,8 +6,8 @@ import { FIELD_W } from "../../src/lib/rebuild/play/design";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
 import { L, play } from "./feel";
 import { THUMBS } from "./goals";
-/** When he cuts: so long after he sees the corner lunge (seconds), and how exact that is. `once`: right as he lands. `start`: that, and then the next lunge. `twice`: to every lunge of his, not only the first. `straight`: he doesn't. */
-export const CUTS = { straight: null, good: { at: 0.2, sd: 0.07 }, first: { at: 0.3, sd: 0.2 }, once: { at: 9, sd: 0 }, start: { at: 0.2, sd: 0.07 }, twice: { at: 0.2, sd: 0.07 } } as const;
+/** When he cuts: so long after the corner lunges (seconds, a person's eye and hand and a phone's delay in it), and how exact that is. `once`: right as he lands. `start`: that, and then the next lunge. `twice`: to every lunge of his, not only the first. `straight`: he doesn't. */
+export const CUTS = { straight: null, good: { at: 0.3, sd: 0.05 }, first: { at: 0.4, sd: 0.12 }, once: { at: 9, sd: 0 }, start: { at: 0.3, sd: 0.05 }, twice: { at: 0.3, sd: 0.05 } } as const;
 export interface Duel { end: AirEnd; run: AirRun | null; gap: number; far: number; cuts: number; jump: number; moss: boolean; still: number }
 export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered"): Duel[] {
   setParkField("lot");
