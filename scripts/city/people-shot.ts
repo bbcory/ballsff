@@ -28,7 +28,7 @@ const send = (method: string, params: object = {}) => new Promise<{ result?: { r
 await send("Runtime.enable");
 await send("Page.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: "try{localStorage.setItem('bb-arcade','1')}catch{}" });
-const page = async () => { await send("Page.navigate", { url: "http://127.0.0.1:5371/people-sheet.html?arcade=1" }); };
+const page = async () => { await send("Page.navigate", { url: `http://127.0.0.1:5371/${process.argv[3] ?? "people-sheet"}.html?arcade=1` }); };
 await page();
 let shot = "";
 for (let i = 0; i < (here ? 150 : 600) && !shot; i++) { await Bun.sleep(1000); shot = String((await send("Runtime.evaluate", { expression: "window.SHEETS||''" })).result?.result?.value ?? ""); }
