@@ -57,3 +57,32 @@ jobs:
       - name: Render and upload
         if: steps.peek.outputs.n != '0'
         run: node scripts/post-render/run.mjs
+  # Photographs screens with the promo videos' own account when scripts/post-render/look.json changes, and puts them on
+  # the showcase-look branch. In this file because the app only trusts this workflow (github-oidc.ts).
+  look:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Asked for?
+        id: ask
+        run: |
+          ID=$(python3 -c "import json; print(json.load(open('scripts/post-render/look.json'))['id'])")
+          git fetch -q --depth 1 origin showcase-look 2>/dev/null && HAVE=$(git show FETCH_HEAD:notes.txt 2>/dev/null | head -1 || true) || HAVE=""
+          [ "$HAVE" = "id $ID" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.ask.outputs.go == 'yes'
+        with:
+          node-version: 22
+      - name: Look
+        if: steps.ask.outputs.go == 'yes'
+        run: |
+          cd scripts/post-render && npm ci --silent && node look.mjs "$RUNNER_TEMP/look"
+          test -f "$RUNNER_TEMP/look/notes.txt" || exit 0
+          cd "$RUNNER_TEMP/look" && git init -q -b showcase-look && git add -A
+          git -c user.name=showcase -c user.email=showcase@users.noreply.github.com commit -qm "Showcase screens"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" showcase-look

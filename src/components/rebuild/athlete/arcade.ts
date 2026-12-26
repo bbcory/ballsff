@@ -961,6 +961,21 @@ export const street: {
   wear?: (gear: HeroSpec["gear"], level: Level) => Street | null;
   /** What somebody in this game has on, by who he is. Looks only: the rules never see it. */
   of?: ((id: string) => HeroSpec["gear"] | undefined) | undefined;
+  /**
+   * The clothes' part of the paint, for EVERY man once it is set (Park sets it when the clothes are loaded): a man in
+   * uniform and a dressed man are then one version for the phone to build, not two. A dressed man's own `paint` has
+   * the same key, head and body and only other values. Set before the first man of a page is made.
+   */
+  paint?:
+    | {
+        key: string;
+        head: string;
+        body: string;
+        uniforms: () => Record<string, THREE.IUniform>;
+        /** Small changes to the paint itself, the same for every man (career football's gear: a chrome helmet, one glove). */
+        fix?: (paint: string) => string;
+      }
+    | undefined;
 } = {};
 
 // ── the paint ───────────────────────────────────────────────────────────────
@@ -1288,6 +1303,8 @@ function bodyMat(
     envMapIntensity: 0.55,
     shadowSide: THREE.BackSide,
   });
+  // (His own clothes, or the clothes' paint with nothing on: the same text either way, so one version to build.)
+  const st = l.street ?? (street.paint && { ...street.paint, uniforms: street.paint.uniforms() });
   const tone = skinTone(l.skin);
   const lum = tone.r * 0.3 + tone.g * 0.59 + tone.b * 0.11;
   const lipC = tone
@@ -1353,9 +1370,12 @@ function bodyMat(
     pantsC: { value: tint(l.football?.pants ?? "#ffffff") },
     stripeC: { value: tint(l.football?.stripe ?? "#ffffff") },
     cageC: { value: tint(l.football?.cage ?? "#888888") },
-    ...l.street?.uniforms,
+    ...st?.uniforms,
   };
-  const [glsl, paint] = l.street ? [GLSL + l.street.head, PAINT.replace("} else { col = vR.rgb", `} ${l.street.body} else { col = vR.rgb`)] : [GLSL, PAINT];
+  const fixed = !l.street && street.paint?.fix ? street.paint.fix(PAINT) : PAINT;
+  const [glsl, paint] = st ? [GLSL + st.head, fixed.replace("} else { col = vR.rgb", `} ${st.body} else { col = vR.rgb`)] : [GLSL, PAINT];
+  // (What he is painted with, for whoever changes one of his colors later: no new version of the paint for that.)
+  m.userData["paint"] = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -1378,7 +1398,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => (l.street ? `arcade-6-${l.street.key}` : "arcade-6");
+  m.customProgramCacheKey = () => (st ? `arcade-6-${st.key}` : "arcade-6");
   return m;
 }
 /** Two colors too close to tell apart at the edge of a letter. */

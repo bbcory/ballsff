@@ -10,6 +10,7 @@ import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
+import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
 import { Sideline } from "./sideline";
@@ -25,6 +26,7 @@ import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
+import { DUELS } from "@/lib/rebuild/play/duel";
 import { SKILL } from "@/lib/career/nfl/engine/slices";
 import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
@@ -50,9 +52,11 @@ const HOW: Record<FootballPos, string[]> = {
 };
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
-const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
+const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
   buttons: "With the ball, the left thumb steers and every move has its own button. The tackler shows which one beats him. Go just before he gets there.",
+  // (The picker above it has just said which.)
+  asked: "With the ball, the tackler shows which move beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
@@ -70,8 +74,15 @@ const HOW_GUARD: string[] = [
   "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
   "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
 ];
-const duels = (pos: FootballPos) => pos === "WR" || pos === "TE" || pos === "CB";
-const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : HOW_DUEL);
+/** Arcade, a back: he against the man in the hole (rebuild/play/hole.ts). */
+const HOW_BACK: string[] = [
+  "You have the ball behind your line. One man waits in the hole, and nobody blocks him: he's yours.",
+  "He shows a side. Only his shoulders? A fake, wait. His hips too? Flick the other way with your right thumb.",
+  "Through it: the next one shows how he comes. Low: up. Square: sideways. From the side: tap. Just before he gets there, and he can't stop you.",
+  "On passes, run your route and tap CALL when you're open. If you stay in, BLOCK the ringed man.",
+];
+const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
+const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ? HOW_BACK : HOW_DUEL);
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
@@ -107,7 +118,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [askThumb] = useState(() => !!sess.arcade && sess.job !== "def" && !thumbPicked());
   const picker = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
   // (Receiver against corner: everything the right thumb does, where he can read it with the game stopped.)
-  const thumb = sess.arcade && duels(sess.pos) ? (
+  const thumb = sess.arcade && (duels(sess.pos) || (DUELS.on && sess.pos === "RB")) ? (
     <>
       <ul className="space-y-1 text-left text-[13px] leading-snug">
         {howDuel(sess.pos).map((x) => (
@@ -181,7 +192,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     const outfit = ask.player.gear?.[ask.home ? "home" : "away"] ?? ask.player.gear?.["home"];
     return outfit ? { [sess.me.id]: outfit } : undefined;
   }, [ask, sess]);
-  useEffect(() => void import("../world").catch(() => undefined), []);
+  // (The arcade look's field waits for it before it makes a man: without that he had none of it on in the first game on a phone.)
+  const [world] = useState(() => {
+    const w = import("../world").then((m) => (arcadeOn() ? m.gearReady() : null));
+    if (arcadeOn()) gearComing(w);
+    return w.catch(() => null);
+  });
+  useEffect(() => () => void world.then((off) => off?.()), [world]);
   const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
@@ -232,7 +249,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && duels(pos) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
@@ -389,7 +406,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
             </div>
-          ) : sim?.oo && stage === "play" && phase !== "pre" ? null : (
+          ) : (sim?.oo || sim?.gap) && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {!tray && <span className="jp-chip">{down.task}</span>}

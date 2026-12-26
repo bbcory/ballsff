@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { crew } from "../people";
-import { LOT_CLOCK, LotDoor, type LotSave } from "./door";
+import { readFileSync } from "node:fs";
+import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor, type LotSave } from "./door";
 
 /** A second person's man. */
 const guest = () => ({ ...crew("Guest", 5)[4]!, id: "guest", n: "Guest" });
@@ -50,6 +51,13 @@ describe("park football, the front door without a screen", () => {
     expect(a.picture().score).toEqual(b.picture().score);
     expect(c.picture().score).toEqual(a.picture().score);
     expect(c.over()).toBe(a.over());
+  });
+  it("knows every press the engine records, so a screen showing somebody else's door lets none through", () => {
+    const src = readFileSync("src/lib/rebuild/play/sim.ts", "utf8");
+    const names = new Set([...src.matchAll(/this\.rec\("[od]", "([A-Za-z]+)"/g)].map((m) => m[1]!));
+    expect(names.size).toBeGreaterThan(30);
+    expect([...names].filter((n) => !ENGINE_PRESSES.has(n))).toEqual([]);
+    expect([...LOT_PRESSES].filter((n) => !ENGINE_PRESSES.has(n))).toEqual([]);
   });
   it("takes his choices and his presses, and only his", () => {
     const door = new LotDoor("night", 2);

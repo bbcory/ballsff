@@ -87,15 +87,17 @@ def bmWave():
 # ── stopped on fourth down ──────────────────────────────────────────────────
 @one("clFirst", "Fourth-down stop: winds his arm right round and points the other way. Our ball")
 def bmTurn():
-    # (The arm goes over the top from in front of him to behind him, and his eyes with it.)
-    return show(66, [(0, UPR), (8, dict(WIDE_, e="io", r=(0.18, 0.88, 0.38), rf=(0, 0.2, 0.95), rp=(-0.9, 0, 0), re=(0.8, -0.6, 0), h=(0.02, 0.45, 0.02), t=(0.18, 0, 0.30), b=(0.02, 0, 0.15), eye=(0, 0.9, 4))), (15, dict(e="io", r=(0.21, 1.20, 0.10), rf=(0, 1, 0), re=(0.9, 0, 0.2), t=(0.02, 0, 0), b=(-0.04, 0, 0))),
-                     (22, dict(e="io", r=(0.43, 0.88, -0.08), rf=(0.55, 0.15, -0.8), rp=(0, -0.95, 0), re=(0.5, -0.5, 0.6), h=(-0.03, 0.44, -0.02), t=(0.08, 0, -0.45), b=(-0.04, 0, -0.35), eye=(-3, 0.95, -1.5))), (27, dict(e="io", r=(0.43, 0.84, -0.06))), (35, dict(e="io", r=(0.37, 0.70, 0.04), rf=(0.4, -0.2, 0.3), rp=(-0.6, -0.6, 0), t=(0.10, 0, -0.18), b=(0, 0, -0.12), eye=(-2, 0.95, 2))), (45, dict(e="io", r=(0.42, 0.86, -0.04), rf=(0.75, 0.15, -0.4), rp=(0, -0.95, 0), t=(0.08, 0, -0.36), b=(-0.02, 0, -0.26), eye=(-3, 0.95, 0))), (52, dict(e="io")), end(66)])
+    # (The arm goes over the top from in front of him to behind him, his whole body after it, and there it stays: high, and shaken twice.)
+    pt = lambda o: dict(e="io", r=(0.39, 0.98 + 0.03 * o, 0.12), rf=(0.80, 0.42, 0.05), rp=(0, -0.9, -0.3), re=(0.3, -0.5, 0.6), h=(-0.03, 0.455 + 0.008 * o, 0), t=(0.04, 0.05, -0.55), b=(-0.05, 0.04, -0.36), l=(0.30, 0.66, 0.02), eye=(-3, 1.0, -0.8))
+    return show(80, [(0, UPR), (8, dict(WIDE_, e="io", r=(0.18, 0.88, 0.38), rf=(0, 0.2, 0.95), rp=(-0.9, 0, 0), re=(0.8, -0.6, 0), h=(0.02, 0.43, 0.02), t=(0.22, 0, 0.30), b=(0.04, 0, 0.15), eye=(0, 0.9, 4))), (18, dict(e="io", r=(0.21, 1.14, 0.16), rf=(0, 1, 0), re=(0.9, 0, 0.2), t=(0.06, 0, -0.10), b=(-0.04, 0, -0.10))),
+                     (28, pt(1)), (35, pt(-1)), (42, pt(1)), (49, pt(-1)), (56, pt(1)), (63, dict(pt(0), e="io")), end(80)])
 
 
 @one("clPump", "Fourth-down stop: waves the offense goodbye, off you go")
 def bmBye():
-    w = lambda s: dict(e="io", l=(0.27 + 0.035 * s, 1.02, 0.24), lf=(0.45 * s, 0.9, 0.2), lp=(0, -0.1, 1), le=(0.9, -0.5, 0))
-    return show(66, [(0, UPR), (9, dict(w(1), h=(0, 0.47, 0), t=(0.02, 0, 0.05), b=(-0.05, 0, 0.05), eye=(0.4, 0.95, 4)))] + [(9 + 5 * j, w((-1) ** j)) for j in range(1, 8)] + [(54, dict(e="io", l=(0.33, 0.64, 0.14), lf=(0.2, -0.5, 0.8), lp=(-0.9, -0.3, 0))), end(66)])
+    # (Slow and wide, the whole arm from the shoulder, above his helmet: it has to be seen from the stands.)
+    w = lambda s: dict(e="io", l=(0.27 + 0.17 * s, 1.19 - 0.05 * abs(s), 0.12), lf=(0.55 * s, 0.85, 0.1), lp=(0, 0.05, 1), le=(0.8, -0.2, -0.1), h=(0.035 * s, 0.468, 0), t=(-0.02, -0.10 * s, 0.06), b=(-0.08, -0.12 * s, 0.05))
+    return show(80, [(0, UPR), (10, dict(w(1), **WIDE_, eye=(0.4, 1.0, 4)))] + [(10 + 10 * j, w((-1) ** j)) for j in range(1, 6)] + [(69, dict(e="io", l=(0.33, 0.64, 0.14), lf=(0.2, -0.5, 0.8), lp=(-0.9, -0.3, 0), h=(0, 0.468, 0), t=(0.1, 0, 0), b=(0, 0, 0))), end(80)])
 
 
 @one("clHammer", "Fourth-down stop: digs in and shovels them out, twice")

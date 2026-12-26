@@ -23,6 +23,7 @@ import { ParkWords } from "@/lib/park/net/words";
 import { useParkClothes } from "./clothes/in-game";
 import { TEAM_OUTFITS } from "./clothes/team-outfits";
 import { myOutfit, sideOutfits } from "./clothes/mine";
+import { roundUp } from "./clothes/wardrobes";
 import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
@@ -261,6 +262,7 @@ function FriendsGame({
           [...five.filter((m) => m.id === lead), ...five.filter((m) => m.id !== lead)],
           gym.gym!.them.map((m) => ({ id: m.id, outfit: own(m.id) })),
         ),
+        roundUp,
       );
       g.on();
       return g;
@@ -282,6 +284,7 @@ function FriendsGame({
               foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const),
             ),
           },
+      roundUp,
     );
     d.on();
     return d;

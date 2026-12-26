@@ -15,9 +15,13 @@ async function closetAhead(): Promise<void> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
   const stage = await openStage(canvas, 0);
-  stage.show([{ ...meOf(testSquad()[0]!), outfit: myOutfit() }]);
+  const me = { ...meOf(testSquad()[0]!), outfit: myOutfit() };
+  stage.show([me]);
   const t0 = Date.now();
   while (!stage.there() && Date.now() - t0 < 60000) await new Promise((ok) => setTimeout(ok, 250));
+  // First the paint with only what he wears (that is what the closet opens on), then the one with everything that
+  // hangs in it, which the closet builds behind him: both are in the phone's store before he gets there.
+  await Promise.race([stage.ahead(me).catch(() => null), new Promise((ok) => setTimeout(ok, 60000))]);
   stage.stop();
 }
 let begun = false;

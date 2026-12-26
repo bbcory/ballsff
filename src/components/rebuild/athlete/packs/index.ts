@@ -16,6 +16,7 @@ import nba_stars from "./nba-stars";
 import nba_cheer from "./nba-cheer";
 import nba_pregame from "./nba-pregame";
 import nba_street from "./nba-street";
+import nba_again from "./nba-again";
 import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
@@ -26,6 +27,8 @@ import nfl_tackles from "./nfl-tackles";
 import nfl_knockouts from "./nfl-knockouts";
 import nfl_after from "./nfl-after";
 import nfl_big from "./nfl-big";
+import nfl_contact from "./nfl-contact";
+import nfl_fpark from "./nfl-fpark";
 import nfl_stars from "./nfl-stars";
 import nfl_kicks from "./nfl-kicks";
 import nfl_routes from "./nfl-routes";
@@ -34,6 +37,7 @@ import nfl_coverage from "./nfl-coverage";
 import nfl_cheer from "./nfl-cheer";
 import nfl_pregame from "./nfl-pregame";
 import nfl_park from "./nfl-park";
+import nfl_wild from "./nfl-wild";
 import nfl_duel from "./nfl-duel";
 
 export interface Pack {
@@ -59,6 +63,7 @@ export const PACKS = {
   "nba-cheer": nba_cheer as Pack,
   "nba-pregame": nba_pregame as Pack,
   "nba-street": nba_street as Pack,
+  "nba-again": nba_again as Pack,
   "nfl-stances": nfl_stances as Pack,
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
@@ -69,6 +74,8 @@ export const PACKS = {
   "nfl-knockouts": nfl_knockouts as Pack,
   "nfl-after": nfl_after as Pack,
   "nfl-big": nfl_big as Pack,
+  "nfl-contact": nfl_contact as Pack,
+  "nfl-fpark": nfl_fpark as Pack,
   "nfl-stars": nfl_stars as Pack,
   "nfl-kicks": nfl_kicks as Pack,
   "nfl-routes": nfl_routes as Pack,
@@ -77,6 +84,7 @@ export const PACKS = {
   "nfl-cheer": nfl_cheer as Pack,
   "nfl-pregame": nfl_pregame as Pack,
   "nfl-park": nfl_park as Pack,
+  "nfl-wild": nfl_wild as Pack,
   "nfl-duel": nfl_duel as Pack,
 };
 export type PackId = keyof typeof PACKS;

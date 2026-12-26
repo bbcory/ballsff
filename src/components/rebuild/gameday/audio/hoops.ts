@@ -64,8 +64,7 @@ export class HoopEar extends Ear {
     } else if (ev.k === "catch") {
       // (Into his own hands. The rest of the passing is seen; heard, it was 130 slaps a game.)
       if (ev.e === this.mine) this.say("hands", 0.14, this.at(s.ents[ev.e]));
-    }
-    else if (ev.k === "tip") this.say("hands", 0.22, this.at(s.ents[ev.by]));
+    } else if (ev.k === "tip") this.say("hands", 0.22, this.at(s.ents[ev.by]));
     else if (ev.k === "make" || (ev.k === "ft" && ev.made && s.n - this.made > 12)) {
       this.made = s.n;
       const big = ev.k === "make" && (ev.kind === "dunk" || !!ev.oop || ev.over !== undefined);

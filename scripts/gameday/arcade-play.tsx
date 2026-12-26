@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
+import { setParkField } from "@/lib/park/field";
+import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import CareerGame from "@/components/career/nfl/engine/game";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { openStyles, takeovers } from "@/lib/career/open";
@@ -80,6 +82,7 @@ W.__go = async (until: (s: PlaySim) => boolean, downs = 3, card = "", each?: (s:
   return JSON.stringify({ held: W.__held, t: s?.t, phase: s?.phase, duel: s?.duel, cue: s?.cue, heat: s?.heat, res: s?.result?.note, log: W.__log.slice(-8) });
 };
 const q = new URLSearchParams(location.search);
+if (q.get("place") === "lot") setParkField("lot");
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 const save0 = newSave(pack, 6, 0, Number(q.get("seed") ?? 3));
 const pos = (q.get("pos") ?? "QB") as "QB";
@@ -118,6 +121,11 @@ function Page() {
   if (go === "hoops") return <NbaPractice open={(q.get("mode") ?? "half") as "half"} onClose={() => setOver("closed")} />;
   // His basketball career: go=hoopcareer&mode=full
   if (go === "hoopcareer") return <CareerHoopGame ask={hoopAsk()} onDone={() => setOver("done")} onQuit={() => setOver("left")} />;
+  // Free football, one ball after another: go=air&mode=alone | covered | corner (place=lot: on Park's lot)
+  if (go === "air") {
+    const L = (t: number) => lineupFrom(autoDepth(rosterOf(save0, t)), rosterOf(save0, t));
+    return <AirPracticeScreen off={L(6)} def={L(20)} kit={kitFor(save0.teams[6], save0.teams[20], save0.teams[6])} start={(q.get("mode") ?? "alone") as "alone"} {...(q.get("flow") ? { flow: { alone: 6 } } : {})} onClose={() => setOver("closed")} />;
+  }
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
   if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
   return <JumpInPractice save={save} onClose={() => setOver("closed")} />;

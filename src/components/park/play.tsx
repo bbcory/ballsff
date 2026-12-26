@@ -404,6 +404,8 @@ function Game({
       // (A gym game still wants a team's id; it isn't used.)
       foe: five ? PARK_TEAMS[0]!.id : foe,
       ...(five ? { gym: { them: five.them } } : {}),
+      // (His five's run so far, for the drawing only: no rule reads it.)
+      ...(five ? { wins: gym.wins } : {}),
       ...(start
         ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
         : {}),

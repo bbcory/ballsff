@@ -29,7 +29,11 @@ async function insertAll(db: Db, table: string, rows: Row[]) {
 }
 const practiceName = (name: string) => `Practice: ${name}`.slice(0, 60);
 
-export async function makePracticeLeague(leagueId: string, userId: string) {
+/**
+ * `showcase` (showcase.server.ts): the copy used in the app's promo videos. Named that, every team gets a made-up name
+ * and no logo, and the account manages the team with the most points. The caller clears its older copies.
+ */
+export async function makePracticeLeague(leagueId: string, userId: string, opts: { showcase?: string } = {}) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as unknown as Db;
   const { data: src } = await db.from("leagues").select("*").eq("id", leagueId).maybeSingle();
@@ -39,12 +43,12 @@ export async function makePracticeLeague(leagueId: string, userId: string) {
   if (src.league_format !== "dynasty" && src.league_format !== "keeper") throw new Error("Practice copies are for dynasty and keeper leagues: they're for rehearsing the offseason.");
 
   // One copy at a time: an older copy of this league made by this commissioner is replaced.
-  const { data: old } = await db.from("leagues").select("id").eq("created_by", userId).eq("is_test_league", true).eq("name", practiceName(src.name)).limit(5);
+  const { data: old } = opts.showcase ? { data: [] } : await db.from("leagues").select("id").eq("created_by", userId).eq("is_test_league", true).eq("name", practiceName(src.name)).limit(5);
   for (const o of (old ?? []) as { id: string }[]) await db.from("leagues").delete().eq("id", o.id);
 
   const code = () => Math.random().toString(36).slice(2, 8).toUpperCase();
   const { data: made, error } = await db.from("leagues").insert({
-    name: practiceName(src.name), slug: `practice-${code().toLowerCase()}-${Date.now().toString(36)}`, season_year: src.season_year, status: src.status,
+    name: opts.showcase ?? practiceName(src.name), slug: `practice-${code().toLowerCase()}-${Date.now().toString(36)}`, season_year: src.season_year, status: src.status,
     invite_code: code() + code(), created_by: userId, is_test_league: true, sport: "nfl", scoring_format: src.scoring_format ?? "points", league_format: src.league_format,
   }).select("id").single();
   if (error || !made) throw new Error("Couldn't make the practice league.");
@@ -59,6 +63,13 @@ export async function makePracticeLeague(leagueId: string, userId: string) {
 
     // Teams: same names and order. Only the commissioner's own team has a manager.
     const teams = await pages(db, "teams_v2", "id, name, abbr, logo_url, draft_slot, waiver_priority, faab_balance, owner_user_id", leagueId);
+    if (opts.showcase) {
+      const points = new Map<string, number>();
+      for (const r of await pages(db, "team_week_scores", "team_id, actual", leagueId)) points.set(r.team_id, (points.get(r.team_id) ?? 0) + Number(r.actual ?? 0));
+      const mine = teams.reduce((best, t, i) => ((points.get(t.id) ?? 0) > (points.get(teams[best]!.id) ?? 0) ? i : best), 0);
+      const { showcaseTeams } = await import("./showcase");
+      showcaseTeams(teams.length, mine).forEach((n, i) => Object.assign(teams[i]!, { ...n, logo_url: null, owner_user_id: i === mine ? userId : null }));
+    }
     await insertAll(db, "teams_v2", teams.map((t) => ({ league_id: newId, name: t.name, abbr: t.abbr, logo_url: t.logo_url, draft_slot: t.draft_slot, waiver_priority: t.waiver_priority, faab_balance: t.faab_balance, owner_user_id: t.owner_user_id === userId ? userId : null })));
     const fresh = await pages(db, "teams_v2", "id, draft_slot", newId);
     const bySlot = new Map(fresh.map((t) => [t.draft_slot, t.id as string]));

@@ -196,3 +196,24 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
 - After the whistle, second pass: `afUp2` and `afHelp2` pull a man up who lies on his face; help goes to the man who had the ball first, from up to
   13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
+
+## Park football: over a tackler's head (Dec 26)
+`pk_fpark.py`, pack nfl-fpark. Drawn and through the bar; **no game plays it yet**, because Park football has no screen.
+- `pkOver`: a hand on the man's back, a whole turn in the air, and he runs on. `pkUnder`: the man he goes over. For a side on fire only.
+- When: the hurdle starts as `hurdle4`, whose first 8 frames it shares. On `beat:hurdle:<runner>:<tackler>:2` (clean) show `pkOver` with
+  `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
+- Where: his hand is on the man's back when the man stands 0.76 of a height in front of the place the runner jumped from, facing him.
+- It is 6 frames longer than the hurdle (32, not 26), down on the grass again at frame 20. Whoever writes the rule: a hop of 0.4 seconds from the contact.
+- A hitter who kept his feet after a knockout does the celebration of the moment (`big3`) in place of the flex or the stare, not after it: most sacks are
+  knockouts, and it began 2.6 seconds after the whistle. Now 1.1 to 1.7.
+
+## Receiver against corner: where they touch (Dec 26, BB Players/ONE-ON-ONE.md)
+`pk_contact.py`, pack nfl-contact, always both men, started on one frame. What has daylight between them is pack nfl-duel (Football catch animations).
+- The jam: `cbLoad` (two_duel.py) is his hands going back; `cbJam` starts where that ends and lands at its frame 4 (`LAND`, 0.13 seconds). The computer's corner lets them
+  go so that they land when the flick no longer counts (`Stage.reached()`), a person's at his press (`jam:…:go`). `jam:…:hit` → `wrJam`, to the side the game knocks him.
+- `jam:…:miss`: a person's corner → `cbStumble`. The computer's has had his hands knocked away: `dlKnock` and `cbBite`, not from this pack.
+- A person's corner who hits as the ball comes (`ooBall.play` 2): `Stage.drives()` starts `cbPop` or `cbPopOff` before the ball is there; `oo:ball:hit` → `wrPopDrop` or `wrPopHold`.
+- `oo:ball:swat`: the swat already on its way to the ball stays; only with none does `cbLate` / `cbLateMiss` play. `oo:ball:pick:1` → `wrRobbed`; the corner's half is a catch of his.
+- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used: `cbWhiff`, `cbOver`.
+- See them with the real rules and camera: `duel-film.html?arcade=1&only=jam,held,gone,swat,swat0,pick,pop,pop0`.
+- `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.

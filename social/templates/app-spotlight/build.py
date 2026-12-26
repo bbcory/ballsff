@@ -18,6 +18,15 @@ for s in SH:
     shutil.copy(os.path.join(src_dir, s["src"]), f"{OUT}/assets/shots/{s['src']}")
 
 C1, C2 = S.get("colors", ["#5b21b6", "#0b1b4d"])
+# Five backdrops and three endings, so two days running never look alike.
+BACKDROP = [
+    "repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 90px, transparent 90px 180px)",
+    "radial-gradient(circle, rgba(255,255,255,.13) 0 13px, transparent 14px) 0 0/76px 76px",
+    "repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,.07) 0 7.5deg, transparent 7.5deg 15deg)",
+    "repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 3px, transparent 3px 94px), repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 3px, transparent 3px 94px)",
+    "repeating-radial-gradient(circle at 50% 42%, rgba(255,255,255,.075) 0 46px, transparent 46px 118px)",
+][int(S.get("backdrop", 0)) % 5]
+ENDING = int(S.get("ending", 0)) % 3
 PANEL_Y, PANEL_H = 480, 760       # the recorded screen sits here, whole, inside the safe area
 SCALE = min(W / SH[0]["w"], min(PANEL_H / s["h"] for s in SH))
 
@@ -69,7 +78,7 @@ body = f"""
     {lines}
     <div id="pn" data-layout-allow-occlusion data-layout-allow-overlap>{panel}</div>
   </div>
-  <div id="end" class="clip" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}">
+  <div id="end" class="clip en{ENDING}" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}">
     <div class="e0">{E(S["ask"])}</div>
     <div class="e1 lg">BB SPORTS</div>
     <div class="e2">{E(S["cta"])}</div>
@@ -78,7 +87,7 @@ body = f"""
 """
 css = f"""
 #glow, #grain {{ display:none; }}
-#bg {{ position:absolute; left:-400px; top:-200px; width:1880px; height:2320px; background:repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 90px, transparent 90px 180px), linear-gradient(160deg, {C1}, {C2}); }}
+#bg {{ position:absolute; left:-400px; top:-200px; width:1880px; height:2320px; background:{BACKDROP}, linear-gradient(160deg, {C1}, {C2}); }}
 #play {{ position:absolute; inset:0; }}
 #tag {{ position:absolute; left:{L}px; top:268px; width:{W}px; display:flex; justify-content:space-between; font-size:28px; font-weight:900; letter-spacing:.1em; color:#fff; white-space:nowrap; }}
 .say {{ position:absolute; left:{L}px; top:308px; width:{W}px; height:164px; display:flex; align-items:center; opacity:0; }}
@@ -92,6 +101,14 @@ css = f"""
 .e1 {{ white-space:nowrap; font-size:200px; line-height:1; color:{GOLD}; margin-top:24px; }}
 .e2 {{ font-size:46px; font-weight:900; margin-top:14px; padding:18px 34px; border-radius:20px; background:#fff; color:#0a0a0c; }}
 .e3 {{ font-size:34px; font-weight:800; margin-top:24px; color:rgba(255,255,255,.88); }}
+#end.en1 {{ background:#fff; border-radius:44px; color:#0a0a0c; padding:0 48px; box-sizing:border-box; }}
+.en1 .e0 {{ font-size:46px; }}
+.en1 .e1 {{ color:{C2}; font-size:176px; }}
+.en1 .e2 {{ background:{C1}; color:#fff; }}
+#end.en2 {{ align-items:flex-start; text-align:left; }}
+.en2 .e0 {{ font-size:72px; }}
+.en2 .e1 {{ font-size:150px; }}
+.en1 .e3 {{ color:#3a3a42; }}
 """
 script = f'tl.fromTo("#bg", {{ x: 0 }}, {{ x: 320, duration: {TOTAL:.3f}, ease: "none" }}, 0);\n'
 script += 'tl.fromTo("#pn", { scale: 1.05, transformOrigin: "50% 0%" }, { scale: 1, duration: 0.35, ease: "power3.out" }, 0);\n'

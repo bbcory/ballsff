@@ -156,12 +156,13 @@ export const streetReady = (level: Level = 1, pieces: readonly string[] = PIECES
  */
 export const gearForGame = (o: Outfit | undefined, levels: Level[] = [1, 2]): GearPick => (o && levels.every((l) => streetReady(l, piecesOf(o))) ? gearOfOutfit(o) : {});
 
-/** Decides, once, who wears what in the game about to start. `on` puts it in force, `off` takes it back when the game is over. */
-export function dressGame(who: Record<string, Outfit | undefined>): { on(): void; off(): void } {
+/** Decides, once, who wears what in the game about to start. `on` puts it in force, `off` takes it back when the game is over. A real game passes `roundUp`. */
+export function dressGame(who: Record<string, Outfit | undefined>, round: (needs: readonly string[]) => string[] = (n) => [...n]): { on(): void; off(): void } {
   const has = new Map(Object.entries(who).map(([id, o]) => [id, gearForGame(o)]));
   const of = (id: string) => has.get(id);
   // (What all of them wear between them: known before the first one is made.)
-  const needs = [...has.values()].flatMap(needsOf);
+  // (`round`: up to one of a few fixed wardrobes, so the same paints come back against every team: wardrobes.ts.)
+  const needs = round([...has.values()].flatMap(needsOf));
   return {
     on: () => {
       if (street.of === of) return;
