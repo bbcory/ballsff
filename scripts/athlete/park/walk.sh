@@ -1,4 +1,5 @@
 #!/bin/bash
-# A game, then the closet on the same page; the high sock; long hair in a hood. bash ../../pics.sh bash scripts/athlete/park/walk.sh
-timeout 170 bun scripts/athlete/park/shoot.ts "park/closet.html?career=0&tap=Tops,Hoodie,Red,Prints,Flames~2=>844x390@2=>wk-side-5" "park/wear.html?mug=slim4/i_tall/0.5/-0.5/feet,slim4/i_tall/0.5/2.6/feet,big4/i_tall/0.5/0.5/feet&to=mend&w=600&h=800&packs=none" \
-  "park/footreal.html?hoops=1&s=0.5&n=8&closet=1&to=fr-x=>844x390@2=>fr-hoops-closet" "park/footreal.html?play=Pitch&s=0.4&n=8&closet=1&to=fr-x=>844x390@2=>fr-foot-closet"
+# The closet's three wishes, held sideways, before (closet-was.tsx) and now. bash ../../pics.sh bash scripts/athlete/park/walk.sh
+for w in "&was=1" ""; do n=$([ -n "$w" ] && echo was || echo now); L="$L park/closet.html?career=0$w=>844x390@2=>w3-$n-fits park/closet.html?career=0$w&tap=Tops,Hoodie,Purple=>844x390@2=>w3-$n-hoodie"; done
+timeout 170 bun scripts/athlete/park/shoot.ts $L "park/closet.html?career=0&was=1&tap=Tops,Hoodie,Purple,Shoes,High-top,Purple,White~2=>844x390@2=>w3-was-shoes" "park/closet.html?career=0&tap=Tops,Hoodie,Purple,Shoes,High-top,Match%20his%20top=>844x390@2=>w3-now-shoes" \
+  "park/closet.html?career=1&tap=Prints,Back,Skull=>844x390@2=>w3-now-prints" "park/closet.html?career=0&tap=Hats,Cap,Pattern,Plaid=>390x844@2=>w3-now-hats-up" "park/closet.html?career=0&tap=Tops,Hoodie=>390x844@2=>w3-now-tops-up" "park/closet.html?career=0&tap=Arms,Gloves=>844x390@2=>w3-now-arms" "park/closet.html?career=0&tap=Shoes,Runner=>667x375@2=>w3-now-small" 2>&1 | grep -E "TAPS|SCROLL|NO BUTTON|rror|done|NEVER" | grep -v DevTools | cut -c1-200
