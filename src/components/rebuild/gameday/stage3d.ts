@@ -4723,6 +4723,8 @@ export class Stage {
     return late.length && !running ? null : late;
   }
 
+  /** Free football only: seconds of the game the clock is past the last whole step (what the loop has left over after its steps). 0 everywhere else. */
+  stepPast = 0;
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
@@ -5047,13 +5049,14 @@ export class Stage {
       this.fum = this.meet = null;
       // (The last bit of its way into the hands that will have it: air-men.ts.)
       for (const [id, a] of this.airMen) if (this.rigs.has(id)) a.settle(this.rigs.get(id)!);
-      const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
+      const seen = this.airBall.step(sim.free, this.airMen.values(), dt, this.stepPast)!;
       if (!sim.free.dead) size = 1.5 - (1.5 - INHAND) * this.airBall.k;
       this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
       this.ballShadow.visible = true;
-      this.ballShadow.position.set(f.x - HALF, 0.04, -f.y);
+      const ah = sim.free.dead ? 0 : this.stepPast;
+      this.ballShadow.position.set(f.x + f.vx * ah - HALF, 0.04, -(f.y + f.vy * ah));
       const wide = 0.9 + Math.min(1.4, f.z * 0.1);
       this.ballShadow.scale.set(wide, wide, 1);
     } else if (this.fum) {

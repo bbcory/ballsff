@@ -462,7 +462,8 @@ export class AirBall {
   private of: object | null = null;
   /** How far it is on its way into his hands (0 to 1): drawn big so that it can be seen, it is a real ball by the time he has it. */
   k = 0;
-  step(w: Air, of: Iterable<AirMan>, dt: number): V3 | null {
+  /** `ahead`: seconds of the game the clock is past the last whole step. In the air the ball is drawn that much farther along its own flight, so that it moves in every picture and not only in those with a step in them. */
+  step(w: Air, of: Iterable<AirMan>, dt: number, ahead = 0): V3 | null {
     const men = [...of];
     const b = w.ball;
     if (!b || w.held) return null;
@@ -480,6 +481,8 @@ export class AirBall {
     // On its way in as far as he says; what is left of it afterwards is gone in a moment.
     const f = Math.exp(-dt * 14);
     for (const i of [0, 1, 2] as const) this.off[i] = best ? best.by[i] * best.k : this.off[i] * f;
-    return [b.x - HALF + this.off[0], Math.max(0.12, b.z + this.off[1]), -b.y + this.off[2]];
+    // (Not once it lies dead, and less and less as it comes into his hands: there it is where his hands are.)
+    const a = w.dead ? 0 : ahead * (1 - (best?.k ?? 0));
+    return [b.x + b.vx * a - HALF + this.off[0], Math.max(0.12, b.z + b.vz * a - (b.pull * a * a) / 2 + this.off[1]), -(b.y + b.vy * a) + this.off[2]];
   }
 }

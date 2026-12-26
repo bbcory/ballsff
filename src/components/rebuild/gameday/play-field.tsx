@@ -955,6 +955,8 @@ export function PlayField({
         } else o3.aim(want, dt, was !== s && !sameDown);
         camSim.current = s;
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
+        // (Free football: what the clock has left over after its whole steps. The ball in the air is drawn that much farther on. Every other game: nothing.)
+        o3.stepPast = s.free ? acc : 0;
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
         if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h);
