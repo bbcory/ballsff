@@ -2057,6 +2057,8 @@ export class HoopSim {
             this.sideOut = false;
             this.lineUp();
             this.clock = Math.max(this.clock, this.shotClock(true));
+            // (Park: the same team's ball, and it is checked at the top like any other.)
+            if (this.park) parkIn(this);
           } else if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {
