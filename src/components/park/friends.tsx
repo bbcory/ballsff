@@ -5,23 +5,25 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
-import type { ParkSetup } from "@/lib/park/game/game";
 import { parkTeam, testSquad } from "@/lib/park/game/teams";
 import { squadKit, type SquadCopy } from "@/lib/park/net/park-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
 import type { Go, Member } from "@/lib/park/net/room";
+import { AWAY, type ParkSetup } from "@/lib/park/game/game";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
+import { useParkClothes } from "./clothes/in-game";
 import { TEAM_OUTFITS } from "./clothes/team-outfits";
-import { dressGame, outfitText, readOutfit } from "./clothes/wear";
+import { dressGame, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
 import { useParkRoom, type ParkWire } from "./use-room";
 import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
+import { sfx } from "@/components/rebuild/gameday/sound";
 
 export type { ParkWire } from "./use-room";
 
@@ -33,19 +35,29 @@ const US: CourtKit = {
   name: "Your squad",
 };
 
-const OUTFIT = outfitText(SQUAD_NOW["you"]!);
-
 export function ParkFriends({
   onClose,
   makeWire,
   name,
+  versus = false,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
   name: string;
+  /** Test pages only, until the room has the choice drawn: a game this phone makes has people on both teams. */
+  versus?: boolean;
 }) {
-  // (Until closets exist everybody wears the stand-in outfit; the room carries it so friends see each other dressed.)
-  const room = useParkRoom({ makeWire, name, outfit: OUTFIT });
+  // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
+  // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
+  // The clothes come down while the friends gather, for every size a player is drawn at in the game.
+  useParkClothes();
+  const room = useParkRoom({ makeWire, name });
+  const { host, at, setVersus } = room;
+  const on = room.versus;
+  useEffect(() => {
+    if (versus && host && at === "in" && !on) setVersus(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [versus, host, at, on]);
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
   return <RoomLook room={room} onClose={onClose} />;
 }
@@ -54,9 +66,9 @@ export function ParkFriends({
 function FriendsGame({
   code,
   go,
-  me,
   names,
   outfits,
+  seat,
   wire,
   onDone,
 }: {
@@ -65,18 +77,26 @@ function FriendsGame({
   me: Member;
   names: string[];
   outfits: (string | undefined)[];
+  seat: number;
   wire: Wire;
   onDone: () => void;
 }) {
-  const seat = go.ids.indexOf(me.id);
   const foe = parkTeam(go.foe);
+  // People on both teams: the other three (the same stand-ins under other names until people bring their own players).
+  const [away] = useState(() =>
+    go.away ? testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k + 1}` })) : null,
+  );
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
   // plays in the stand-in's own clothes, the other team in theirs. (Late or missing clothes mean a uniform all game.)
   const [worn] = useState(() => {
     const ours = testSquad().map(
       (p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const,
     );
-    const theirs = foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const);
+    const theirs = away
+      ? away.map(
+          (p, k) => [p.id, readOutfit(outfits[AWAY + k]) ?? TEAM_OUTFITS[foe.id]?.[k]] as const,
+        )
+      : foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const);
     const d = dressGame({ ...Object.fromEntries(ours), ...Object.fromEntries(theirs) });
     d.on();
     return d;
@@ -91,11 +111,19 @@ function FriendsGame({
   const phone = useMemo(() => {
     court();
     const seats = go.ids.map((_, k) => k);
-    const setup: ParkSetup = { seed: go.seed, squad: testSquad(), seats, foe: go.foe };
+    const theirs = (go.away ?? []).map((_, k) => k);
+    const setup: ParkSetup = {
+      seed: go.seed,
+      squad: testSquad(),
+      seats,
+      foe: go.foe,
+      ...(away ? { away: { squad: away, seats: theirs } } : {}),
+    };
     return new ParkPhone({
       room: `${code}-${go.seed}`,
       seat,
-      line: seats,
+      // (The line to run the game: the maker's team first, then the other.)
+      line: [...seats, ...theirs.map((k) => AWAY + k)],
       kit: squadKit(setup, seat),
       wire,
       begin: true,
@@ -156,7 +184,7 @@ function FriendsGame({
     };
     return {
       sim,
-      team: 0,
+      team: seat >= AWAY ? 1 : 0,
       pad,
       kits: [US, { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name }],
       note: `${foe.name} · first to ${sim.park?.rules.to ?? 21}`,
@@ -219,6 +247,20 @@ function FriendsHud({
     return () => window.clearInterval(id);
   }, [phone, words]);
   const sim = copy.sim;
+  // A teammate calling for the ball: the one who has it is told who, with a short sound the moment it starts.
+  const me = copy.man();
+  const mine = seat >= AWAY ? 1 : 0;
+  const has = !!me && sim.ball.state === "held" && sim.ball.holder === me.i;
+  const asks = has ? copy.calling().filter((k) => k !== seat && (k >= AWAY ? 1 : 0) === mine) : [];
+  const asker = asks.length ? (names[asks[asks.length - 1]!] ?? "A teammate") : "";
+  const heard = useRef("");
+  useEffect(() => {
+    if (asker && asker !== heard.current) {
+      sfx.tick();
+      window.setTimeout(() => sfx.tick(), 110);
+    }
+    heard.current = asker;
+  }, [asker]);
   const say = line ? (
     <div
       role="status"
@@ -236,7 +278,7 @@ function FriendsHud({
         {say}
         <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-[80] flex flex-col items-center gap-2">
           <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-[15px] font-bold">
-            {s[0] > s[1] ? "You won" : "They won"} {s[0]}-{s[1]}
+            {s[mine]! > s[1 - mine]! ? "You won" : "They won"} {s[mine]}-{s[1 - mine]}
           </span>
           <button
             type="button"
@@ -252,9 +294,19 @@ function FriendsHud({
   return (
     <>
       {say}
+      {asker && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+18px)] z-20 flex justify-center px-3"
+        >
+          <span className="rounded-full border border-primary bg-background/90 px-4 py-1.5 text-[14px] font-bold">
+            {asker} wants the ball · PASS
+          </span>
+        </div>
+      )}
       {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && (
         <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-          {sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
+          {sim.offTeam === mine ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
         </div>
       )}
     </>

@@ -315,4 +315,65 @@ describe("the room before a game", () => {
     t.run(ROOM.leaderQuiet / 1000 + 2);
     expect(b.state().at).toBe("gone");
   });
+
+  it("people on both teams: the maker switches it on, the second phone lands on the other team, up to three a side", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    a.setVersus(true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    const sides = (r: ParkRoom) => r.state().members.map((m) => `${m.name}${m.side ?? 0}`);
+    expect(b.state().versus).toBe(true);
+    expect(sides(a)).toEqual(["A0", "B1"]);
+    expect(sides(b)).toEqual(["A0", "B1"]);
+    // Four more join: they fill the two teams in turn, and a seventh is told it is full.
+    const more = [2, 3, 4, 5].map((k) => {
+      const r = t.open(k, `P${k}`, false);
+      t.run(2);
+      return r;
+    });
+    expect(sides(a)).toEqual(["A0", "B1", "P20", "P31", "P40", "P51"]);
+    const late = t.open(6, "Late", false);
+    t.run(4);
+    expect(late.state().at).toBe("full");
+    // One asks for the other team: no, it is full. One leaves, then yes.
+    more[0]!.swap();
+    t.run(3);
+    expect(sides(a)[2]).toBe("P20");
+    // (And the "no" stays a no: he isn't moved later, when he has stopped asking.)
+    t.close(5);
+    t.run(8);
+    expect(sides(a)).toEqual(["A0", "B1", "P20", "P31", "P40"]);
+    more[0]!.swap();
+    t.run(3);
+    expect(sides(a)).toEqual(["A0", "B1", "P21", "P31", "P40"]);
+    expect(sides(more[2]!)).toEqual(sides(a));
+    // Too many for one squad: it can't be switched back to squad against the computer.
+    a.setVersus(false);
+    expect(a.state().versus).toBe(true);
+    // The start names who plays for which team, the same on every phone.
+    a.start(7);
+    t.run(2);
+    const go = { seed: 7, ids: ["id0", "id4"], foe: "sunday", away: ["id1", "id2", "id3"] };
+    expect(a.state().go).toEqual(go);
+    expect(b.state().go).toEqual(go);
+    expect(more[2]!.state().go).toEqual(go);
+  });
+
+  it("people on both teams switched off again: everybody is back on one squad, and the start has no other team", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    a.setVersus(true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    a.setVersus(false);
+    t.run(2);
+    expect(b.state().versus).toBe(false);
+    expect(b.state().members.map((m) => m.side ?? 0)).toEqual([0, 0]);
+    a.start(8);
+    t.run(2);
+    expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday" });
+  });
 });

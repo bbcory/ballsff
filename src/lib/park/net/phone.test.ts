@@ -6,6 +6,7 @@ import { testSquad } from "@/lib/park/game/teams";
 import { SquadCopy, SquadGame } from "./park-kit";
 import { hoopBench, parkBench, plainRoster, Table } from "./table";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
+import { IN } from "@/lib/rebuild/nba/play/sim";
 
 // ── a game small enough to count on your fingers ─────────────────────────────
 
@@ -204,7 +205,7 @@ describe("the link, on a game that only counts", () => {
 
   it("a phone that only lost its own connection doesn't take the game from the others", () => {
     const r = room([0, 1, 2], 75, 0.05);
-    r.run(6);
+    r.run(12); // (past the first seconds, where a silent host is given longer)
     // The next in line goes dark for seven seconds without knowing: on its own it decides the host has gone.
     r.line.cut(1, true);
     r.run(7);
@@ -225,7 +226,7 @@ describe("the link, on a game that only counts", () => {
 
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {
     const r = room([0, 1, 2], 75, 0.05);
-    r.run(6);
+    r.run(12); // (past the first seconds, where a silent host is given longer)
     r.line.cut(0, true);
     r.run(8);
     expect(r.phones.get(1)!.role).toBe("host");
@@ -549,6 +550,56 @@ describe("a far phone's own man", () => {
     c.apply(g.picture());
     expect(c.checking).toBe(false);
   });
+});
+
+describe("a call for the ball", () => {
+  const setup = { seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" };
+  it("is in the picture at once while it lasts, so the one with the ball can be shown who wants it", () => {
+    const g = new SquadGame(setup, null);
+    // Until the squad has the ball in play and seat 1's man isn't the one holding it.
+    const ready = () => {
+      const sim = g.g.sim;
+      const h = sim.handler();
+      return sim.phase === "live" && !g.g.checking && !!h && h.team === 0 && h !== g.g.manOf(1);
+    };
+    for (let n = 0; n < 6000 && !ready(); n++) g.step();
+    expect(ready()).toBe(true);
+    g.picture();
+    expect(g.picture().a).toBeUndefined();
+    g.press(1, [IN.call, 0, 0], 0);
+    if (ready()) {
+      expect(g.urgent()).toBe(true);
+      const c = new SquadCopy(setup, 0);
+      c.apply(g.picture());
+      expect(c.calling()).toEqual([1]);
+    }
+    // It ends by itself.
+    for (let n = 0; n < 60 * 20; n++) g.step();
+    const c = new SquadCopy(setup, 0);
+    c.apply(g.picture());
+    expect(c.calling()).toEqual([]);
+  });
+});
+
+describe("a host whose page stands still in a game's first seconds", () => {
+  it("is not replaced: six seconds of nothing right after the start changes no host; later, the same silence does", () => {
+    const t = squad(31, 75, 0);
+    t.run(1.5);
+    expect(t.phone(1)!.state().k).toBeGreaterThanOrEqual(0);
+    t.cut(0, true);
+    t.run(6);
+    t.cut(0, false);
+    t.run(3);
+    expect(t.results().map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(t.results().map((x) => x.host)).toEqual([0, 0, 0]);
+    expect(t.twoHosts).toBe(0);
+    // Well into the game the wait is the short one again.
+    t.run(20);
+    t.cut(0, true);
+    t.run(5);
+    expect(t.phone(1)!.state().round).toBe(2);
+    expect(t.phone(1)!.role).toBe("host");
+  }, 60_000);
 });
 
 // ── people on both teams: one person a side, each on his own phone (a first, rough version) ──
