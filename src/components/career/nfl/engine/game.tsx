@@ -50,8 +50,9 @@ const HOW: Record<FootballPos, string[]> = {
 };
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
-const HOW_ARCADE: Record<"ball" | "def", string> = {
+const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
+  buttons: "With the ball, the left thumb steers and every move has its own button. The tackler shows which one beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
@@ -228,12 +229,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
+            {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
+            {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && duels(pos) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && duels(pos) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
-            {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             {job === "skill" && !(sess.arcade && duels(pos)) && (
               <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
                 <span>
