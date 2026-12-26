@@ -20,8 +20,10 @@ export function namePools(players: Pick<NPlayer, "n" | "col" | "gen">[]): NamePo
   const last = new Set<string>();
   const full = new Set<string>();
   const cols = new Map<string, number>();
-  for (const p of players) {
-    if (p.gen) continue;
+  // (Names come from the real players. After twenty years the last of them has retired: then from everybody, or a new coach is "Kevin undefined".)
+  const real = players.filter((p) => !p.gen);
+  for (const p of real.length < 40 ? players : real) {
+    if (/undefined/.test(p.n)) continue;
     const parts = p.n.split(" ").filter((x) => !/^(Jr\.?|Sr\.?|II|III|IV)$/.test(x));
     if (parts.length < 2) continue;
     first.add(parts[0]!);

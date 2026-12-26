@@ -317,6 +317,19 @@ export function takeJob(save: NbaSave, t: number) {
 
 // ---------------------------------------------------------------- coaches
 
+/** Saves from before: coaches hired after the last real player had retired were called "Kevin undefined". Each gets a last name of his own, once. */
+export function mendCoachNames(save: NbaSave) {
+  const all = [...save.fo.map((f) => f.coach), ...(save.coaches ?? [])];
+  if (!all.some((c) => / undefined$/.test(c.n))) return;
+  const { last } = namePools(save.players), rng = makeRng(mixSeed(save.seed, "coach-names")), used = new Set(all.map((c) => c.n));
+  for (const c of all) {
+    if (!/ undefined$/.test(c.n) || !last.length) continue;
+    const first = c.n.replace(/ undefined$/, "");
+    for (let i = 0; i < 12 && (/ undefined$/.test(c.n) || used.has(c.n)); i++) c.n = `${first} ${rng.pick(last)}`;
+    used.add(c.n);
+  }
+}
+
 /** Coaches without a job (made the first time anyone asks). */
 export function coachPool(save: NbaSave): NCoach[] {
   if (save.coaches) return save.coaches;
