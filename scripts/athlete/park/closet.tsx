@@ -24,9 +24,11 @@ if (q.has("career")) {
   console.log(`listed: ${picks.map((p) => p.name).join(", ")}; picked ${me.id}, ${me.ht} in, ${me.wt} lb, number ${me.num}, look: ${Object.keys(me.look ?? {}).join(" ")}; teammates ${squad.slice(1).map((p) => p.id).join(" ")}`);
 }
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><Closet {...(me ? { me } : {})} onClose={() => undefined} /></div>);
-const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), button = (t: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === t || b.getAttribute("aria-label") === t);
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), button = (t: string) => { const [name, n = "1"] = t.split("~"); return [...document.querySelectorAll("button")].filter((b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name)[Number(n) - 1]; };
+// (A thumb only gets what it sees: says when a thing has to be scrolled to first. "Skull~2": the second one called that.)
+const seen = (b: HTMLElement) => { const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, at = document.elementFromPoint(x, y); return !!at && (b.contains(at) || at.contains(b)); };
 const pictures = async () => { const t0 = performance.now(); for (let i = 0; i < 200; i++) { const s = [...document.querySelectorAll("button > span:first-child")].filter((x) => x.className.includes("aspect")); if (s.length && s.every((x) => x.querySelector("img"))) break; await wait(50); } return Math.round(performance.now() - t0); };
 const first = await pictures(); if (q.get("tab")) { button(q.get("tab")!)!.click(); await wait(300); }
-for (const t of (q.get("tap") ?? "").split(",").filter(Boolean)) { const b = button(t); if (!b) console.log("NO BUTTON", t); b?.click(); await wait(500); }
+for (const t of (q.get("tap") ?? "").split(",").filter(Boolean)) { const b = button(t); if (!b) console.log("NO BUTTON", t); else if (!seen(b)) { const r = b.getBoundingClientRect(); console.log(`SCROLL first: ${t} (${Math.round(r.x)}, ${Math.round(r.y)})`); } b?.click(); await wait(500); }
 const then = await pictures(); await wait(900);
 console.log(`first shelf ready after ${first} ms, this one after ${then} ms; kept: ${localStorage.getItem("bb-park-outfit") ?? "nothing yet"}`); document.title = "done";
