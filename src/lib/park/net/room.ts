@@ -35,7 +35,8 @@ export const ROOM = {
   /** No I, O, 0 or 1: nothing that reads two ways when it is said out loud or typed. */
   letters: "ABCDEFGHJKLMNPQRSTUVWXYZ",
   name: 16,
-  outfit: 600,
+  /** What he wears, as text (clothes/wear.ts `outfitText`): somebody in everything there is comes to about 700. */
+  outfit: 800,
   /** A person's own player, as text, at most (net/man.ts). */
   card: 3200,
   /** Cards kept, at most (a room is six people). */

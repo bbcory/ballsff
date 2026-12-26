@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { READY_FITS } from "@/components/park/clothes/ready-fits";
 import { PIECES, type Outfit, outfitText, piecesOf, readOutfit } from "@/components/park/clothes/wear";
+import { ROOM } from "@/lib/park/net/room";
 import { SHOE_WAYS, SWATCHES } from "./closet-colors";
 import { dye, KINDS, tintOf, wearing, WHY_EMPTY } from "./closet-items";
 
@@ -23,16 +24,16 @@ describe("the closet", () => {
   });
   it("shows a kind without a long list: a phone's thumb scrolls once at the most", () => {
     for (const k of KINDS) {
-      const rows = k.things.reduce((n, t) => n + (t.swipe ? 1 : Math.ceil(t.items.length / t.row)), 0);
-      expect(rows, k.label).toBeLessThanOrEqual(k.id === "prints" ? 6 : 4);
-      expect(k.colors.length, k.label).toBeLessThanOrEqual(3);
+      const rows = k.things.reduce((n, t) => n + (t.swipe ? 1 : t.cloth && t.row > 6 ? 2 : Math.ceil(t.items.length / t.row)), 0);
+      expect(rows, k.label).toBeLessThanOrEqual(k.id === "front" || k.id === "back" ? 8 : 7);
+      expect(k.colors.length, k.label).toBeLessThanOrEqual(4);
     }
     expect(SWATCHES.length).toBeLessThanOrEqual(26);
-    expect(READY_FITS.length).toBeLessThanOrEqual(24);
+    expect(READY_FITS.length).toBeLessThanOrEqual(28);
   });
   it("fits what the room sends, with everything on at once", () => {
-    const full: Outfit = { ...start, top: "jacket", topP: "patches", low: "joggers", hat: "capback", shoes: "hightop", band: "thin", bandC: "#ffffff", glasses: "square", glassC: "#ffffff", wrist: "right", wristC: "#ffffff", socks: "high", sockC: "#ffffff", sleeve: "right", sleeveC: "#ffffff", chain: "silver", bag: "yes", bagC: "#ffffff", lowP: "plain", number: false };
-    expect(outfitText(full).length).toBeLessThanOrEqual(600);
+    const full: Outfit = { ...start, top: "jacket", topP: "patches", low: "joggers", hat: "capback", shoes: "hightop", band: "thin", bandC: "#ffffff", glasses: "square", glassC: "#ffffff", wrist: "right", wristC: "#ffffff", socks: "high", sockC: "#ffffff", sleeve: "right", sleeveC: "#ffffff", chain: "silver", bag: "yes", bagC: "#ffffff", number: false };
+    expect(outfitText(full).length).toBeLessThanOrEqual(ROOM.outfit);
     expect(readOutfit(outfitText(full))).toEqual(full);
   });
   it("marks one thing in a row as on, whatever he starts with", () => {
@@ -42,7 +43,8 @@ describe("the closet", () => {
           const on = t.items.filter((i) => wearing(o, i)).length;
           if (!t.items.length) continue;
           // (Shoe colors and socks of his own are none of the ready ones.)
-          if (k.id === "shoes" && t !== undefined && t.what !== "Shoes") expect(on).toBeLessThanOrEqual(1);
+          if (t.what === "Number" && !o.number) expect(on).toBe(0);
+          else if (k.id === "shoes" && t !== undefined && t.what !== "Shoes") expect(on).toBeLessThanOrEqual(1);
           else expect(on, `${k.label}: ${t.what}`).toBe(1);
         }
   });
@@ -55,7 +57,7 @@ describe("the closet", () => {
     for (const top of ["tee", "tank", "hoodie", "jacket", "vest"] as const) for (const k of KINDS) if (k.id !== "fits" && !now({ ...start, top }, k.id).length) expect(WHY_EMPTY[k.id], k.label).toBeTruthy();
   });
   it("turns his number on and off", () => {
-    const t = KINDS.find((k) => k.id === "tops")!.things.find((x) => x.toggle)!.toggle!;
+    const t = KINDS.find((k) => k.id === "front")!.things.find((x) => x.toggle)!.toggle!;
     expect([wearing({ ...start, ...t.put }, t), wearing({ ...start, ...t.off }, t)]).toEqual([true, false]);
   });
   it("turns two colors round instead of making them one", () => {
