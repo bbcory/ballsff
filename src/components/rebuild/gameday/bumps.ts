@@ -43,10 +43,9 @@ export function bumpOf(ev: string, men: readonly Bumped[]): (Touch & { side: Sid
   });
 }
 
-/** `land:<who>:<stumble|fall>` of a man who was touched up there (`side`: where). Null: a landing of his own, nothing to do with anybody. */
+/** `land:<who>:stumble` of a man who was touched up there (`side`: where): he goes on the way he was knocked. Null: the jump's own landing (air-men.ts), a fall too: the
+ *  game has him down for under a second, and that one has the getting up in it. (adSide and adBack are drawn for a man who stays down longer.) */
 export function landOf(ev: string, side: Side | null): Touch | null {
   const [word, who, how] = bare(ev).split(":");
-  if (word !== "land" || !who || !side || (how !== "stumble" && how !== "fall")) return null;
-  const id = how === "stumble" ? "adStumble" : side === "front" ? "adBack" : "adSide";
-  return { who, id, flip: side === "right", air: false };
+  return word === "land" && who && side && how === "stumble" ? { who, id: "adStumble", flip: side === "right", air: false } : null;
 }
