@@ -3,6 +3,7 @@
 // career: one man in a whole career game. park: one man of three, to 21. five: the whole team in the person's hands, a regular game.
 // thumbs: average (good habits, an ordinary release, sees half of it on defense), good, masher; and the good one in parts: release (only his release is good), hands (only his defense is),
 // attack (only his offense), lost (bad habits too), none (he touches nothing).
+import { TRIAL } from "./ahead";
 import { readFileSync } from "node:fs";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { CareerGame } from "@/lib/career/nba/engine/game";
@@ -24,11 +25,11 @@ let [n, won, us, them, pts, fga, fgm, ast, tov, stops] = [0, 0, 0, 0, 0, 0, 0, 0
 for (let seed = Number(a); seed <= Number(b); seed++) {
   let score: [number, number], me: any = null;
   if (mode === "career") {
-    const pos = P5[seed % 5]!, s = begin(k!, { seed: seed * 31, pos: pos as any, build: seed % 6 }), t = k!.engine.tables[pos]!, bd = t.starters[seed % 6]!.build, p = s.player as any;
+    const at = process.env["POS"] ? P5.indexOf(process.env["POS"]!) : seed % 5, pos = P5[at]!, s = begin(k!, { seed: seed * 31, pos: pos as any, build: seed % 6 }), t = k!.engine.tables[pos]!, bd = t.starters[seed % 6]!.build, p = s.player as any;
     p.open = true; p.age = 27; p.ceil = { ...p.ceil, ...bd.ceil }; p.now = { ...t.start(bd, 27) };
     for (let q = 0; q < 40 && Math.round(overall(p)) !== 82; q++) for (const x of Object.keys(p.now)) p.now[x] = Math.min(99, Math.max(30, p.now[x] + (overall(p) < 82 ? 1 : -1)));
-    const mine = ros((seed * 7) % 30); mine[seed % 5] = toGame(p);
-    const his = copy(mine), clone = his[seed % 5]; his[seed % 5] = { ...clone, cx: { ...clone.cx, feel: undefined, sig: undefined, also: undefined } };
+    const mine = ros((seed * 7) % 30); mine[at] = toGame(p);
+    const his = copy(mine), clone = his[at]; his[at] = { ...clone, cx: { ...clone.cx, feel: undefined, sig: undefined, also: undefined } };
     const side = (roster: any[], name: string) => ({ name, ab: name, c: "#112233", c2: "#ffffff", ovr: 78, roster });
     const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(mine, "US"), them: side(his, "TH"), home: seed % 2 === 0, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { ease: 0, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
     while (g.carry()) { const h = g.hoop as any, th = new WholeThumb(h, h.career.team, rng, off, def); for (let i = 0; i < 32400; i++) { th.press(); if (g.tick()) break; } g.settle(); }
@@ -45,4 +46,4 @@ for (let seed = Number(a); seed <= Number(b); seed++) {
   }
   n++; if (score[0] > score[1]) won++; else if (score[0] === score[1]) won += 0.5; us += score[0]; them += score[1]; pts += me.pts; fga += me.fga; fgm += me.fgm; ast += me.ast; tov += me.tov;
 }
-void stops; console.log(JSON.stringify({ mode, thumb, n, won, us, them, pts, fga, fgm, ast, tov }));
+void stops; console.log(JSON.stringify({ mode: mode + (process.env["POS"] ? ` ${process.env["POS"]}` : "") + TRIAL, thumb, n, won, us, them, pts, fga, fgm, ast, tov }));
