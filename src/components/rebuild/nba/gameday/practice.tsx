@@ -313,6 +313,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [clock, setClock] = useState(24);
   /** Arcade: the end of the shot clock, big in the middle (0 = plenty left, or a shot is up). */
   const [late, setLate] = useState(0);
+  const [lateMine, setLateMine] = useState(false);
   /** What one step of the shot clock is worth on the board this trip: a stretch of a longer game runs its clock faster. */
   const pace = useRef({ last: 0, rate: 1 });
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
@@ -1001,9 +1002,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const left5 = s.arc && s.phase === "live" && !s.loose() && s.ball.state !== "shot" && s.ball.state !== "net" ? Math.ceil(Math.min(s.clock * P.rate, s.game ? s.gclock : Infinity) / HZ) : 0;
         const now5 = left5 > 0 && left5 <= (s.clockRate() > 1 ? 8 : 5) ? left5 : 0;
         setLate((was) => {
-          if (now5 && now5 !== was) sfx.tick();
+          // (His own team's, in a career game: louder, so he hears it with his eyes on the floor.)
+          if (now5 && now5 !== was) (onlineRef.current?.career && me.side === 0 ? sfx.clock() : sfx.tick());
           return now5;
         });
+        setLateMine(!!onlineRef.current?.career && me.side === 0);
         setWho2(surname(me.pl.n));
         const a = me.pl.a;
         const nr: [number, number, number] = me.side === 1 ? [a.stl, a.pdf, 0] : [a.pas, a.hnd, 0];
@@ -1275,7 +1278,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Time is nearly up: nobody should have to look for it. Beside the board, never over the rim. */}
         {late > 0 && !final && (
           <div className="pointer-events-none absolute left-[33%] top-[3%] -translate-x-1/2" aria-hidden>
-            <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
+            <span key={late} className={`nbp-pop inline-block font-display leading-none tabular-nums text-destructive drop-shadow ${lateMine ? "text-8xl" : "text-6xl"}`}>{late}</span>
           </div>
         )}
 

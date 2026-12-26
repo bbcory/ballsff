@@ -15,7 +15,7 @@ describe("the closet", () => {
     for (const t of TABS) for (const c of t.tints) for (const s of SWATCHES) expect(readOutfit(outfitText({ ...start, [c.of]: s.hex }))?.[c.of]).toBe(s.hex);
   });
   it("fits what the room sends, with everything on at once", () => {
-    const full: Outfit = { ...start, top: "jacket", topP: "patches", low: "joggers", hat: "capback", shoes: "hightop", band: "thin", bandC: "#ffffff", glasses: "square", glassC: "#ffffff", wrist: "right", wristC: "#ffffff", socks: "high", sockC: "#ffffff", sleeve: "right", sleeveC: "#ffffff", chain: "silver", number: false };
+    const full: Outfit = { ...start, top: "jacket", topP: "patches", low: "joggers", hat: "capback", shoes: "hightop", band: "thin", bandC: "#ffffff", glasses: "square", glassC: "#ffffff", wrist: "right", wristC: "#ffffff", socks: "high", sockC: "#ffffff", sleeve: "right", sleeveC: "#ffffff", chain: "silver", bag: "yes", bagC: "#ffffff", number: false };
     expect(outfitText(full).length).toBeLessThanOrEqual(600);
     expect(readOutfit(outfitText(full))).toEqual(full);
   });

@@ -25,6 +25,8 @@ export const ROOM = {
   takeGap: 1500,
   /** A code nobody answers on for this long does not exist. */
   findFor: 4000,
+  /** The service hasn't joined this phone to the channel in this long: say it can't be reached (and keep trying). */
+  reachFor: 12000,
   /** A new room listens this long first, in case the code is already somebody's. */
   listenFirst: 1200,
   /** The leader says "started" on this many beats (and twice at once), then the room is silent until the game is over. */
@@ -82,7 +84,7 @@ export interface Go {
 export interface RoomState {
   code: string;
   /** "looking": no word from the room yet. "in": in it. The rest are why not. */
-  at: "looking" | "in" | "none" | "full" | "started" | "gone" | "taken";
+  at: "looking" | "in" | "none" | "full" | "started" | "gone" | "taken" | "offline";
   leader: boolean;
   /** Who is in, by seat. */
   members: Member[];
@@ -157,6 +159,7 @@ export class ParkRoom {
   private readonly channel: string;
   private now = 0;
   private born = -1;
+  private downAt = -1;
   /** This phone's own player and everybody else's, as far as heard. */
   private readonly mine: { tag: string; card: unknown } | null;
   private readonly cards = new Map<string, { tag: string; card: unknown }>();
@@ -241,6 +244,23 @@ export class ParkRoom {
   tick(now: number) {
     if (this.closed) return;
     this.now = now;
+    // The service has to have joined this phone to the room's channel before anything can be heard on it. On a phone
+    // that takes a few seconds (a first connection, mobile data), and none of them count as "nobody answered".
+    if (this.wire.up?.(this.channel) === false) {
+      if (this.downAt < 0) this.downAt = now;
+      if (this.at === "looking") {
+        if (now - this.downAt > ROOM.reachFor) this.at = "offline";
+        return;
+      }
+      if (this.at === "offline") return;
+    } else {
+      this.downAt = -1;
+      // It came up after all: look for the room from now.
+      if (this.at === "offline") {
+        this.at = "looking";
+        this.born = -1;
+      }
+    }
     if (this.born < 0) this.born = now;
     this.cardTick();
     if (

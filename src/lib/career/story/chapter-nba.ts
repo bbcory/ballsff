@@ -2,6 +2,33 @@
 import type { Scene } from "./types";
 
 export const NBA_CHAPTER: Scene[] = [
+  // ---- lost by twenty-five or more: somebody says something before anything else happens (his first offer waits: chapter-shared.ts)
+  {
+    id: "nba.hs.blowout", kind: "scene", stage: ["hs"], sport: "nba", from: "hsCoach", place: "gym", rank: 3,
+    if: [{ last: "margin", lte: -25 }],
+    beats: [
+      { who: "narrator", t: "{hsCoach} is folding up chairs. There's somebody whose job that is. He told him to go home." },
+      { who: "hsCoach", t: "{score}. I've got nothing for you tonight. Anything I said now, I'd only be saying it to hear myself." },
+      { who: "hsCoach", t: "Four o'clock tomorrow. We'll start with the easy part, and we'll stay there until it is one." },
+    ],
+    choices: [
+      { id: "fold", t: "Fold chairs with him", then: [{ who: "hsCoach", t: "Stacks of ten. Watch your fingers. I need those." }], do: [{ rel: "hsCoach", by: 8 }] },
+      { id: "shoot", t: "Can I stay and shoot?", then: [{ who: "hsCoach", t: "Until I'm done with the chairs. I'm not a fast folder." }], do: [{ rel: "hsCoach", by: 6 }, { badge: "film", xp: 4 }] },
+      { id: "easy", t: "Which part is the easy part?", then: [{ who: "hsCoach", t: "Running back. Nobody has to be good at it. You only have to do it." }], do: [{ rel: "hsCoach", by: 4 }] },
+    ],
+  },
+  {
+    id: "nba.hs.blowout-home", kind: "scene", stage: ["hs"], sport: "nba", from: "parent", place: "home", rank: 3,
+    if: [{ last: "margin", lte: -25 }, { after: "nba.hs.blowout" }],
+    beats: [
+      { who: "narrator", t: "The scorebook is on the kitchen table. {parent} keeps one of every game, in pencil." },
+      { who: "parent", t: "I stopped writing somewhere in the third quarter. The pencil broke. That's what I'm telling people." },
+    ],
+    choices: [
+      { id: "broke", t: "The pencil looks fine.", then: [{ who: "parent", t: "It got better. They do that by the weekend." }], do: [{ rel: "parent", by: 8 }] },
+      { id: "page", t: "Tear that page out.", then: [{ who: "parent", t: "No. That one stays in. One day you'll be the one who wants to show it to somebody." }], do: [{ rel: "parent", by: 6 }] },
+    ],
+  },
   {
     id: "nba.hs.guard-turnovers", kind: "text", stage: ["hs"], sport: "nba", from: "hsCoach", rank: 2,
     if: [{ pos: ["PG", "SG"] }, { last: "tov", gte: 5 }],

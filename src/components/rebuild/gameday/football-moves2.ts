@@ -168,6 +168,8 @@ export const drop2 = (m: Man, when: number, last: string | undefined) => pick([[
 // ── coverage ────────────────────────────────────────────────────────────────
 /** Only from the waist up: his legs go on covering. */
 export const COVER_TOP = new Set(["cvFlip", "cvWhip", "cvBreak", "cvPointBall", "cvPunch", "cvClaw"]);
+/** Cuts the game doesn't carry him through the way they were drawn: his own legs run under them, and only when he stands are they the move's. */
+export const CUT_TOP = new Set(["brChop", "brBrake", "brGo"]);
 /** An interception: the ball is his. `high` = it came to him above his head. */
 export const pick2 = (m: Man, when: number, last: string | undefined, high: boolean) => pick(high ? [["ctPickSky", 1.4], ["ctPickOne", 0.25], ["ctRise", 0.6], ["ctSplit", 0.5], ["ctAbove", 0.6]] : [["ctPickCut", 1.4], ["ctPickLow", 0.6], ["ctPunch", 0.4], ["ctUpfield", 0.4]], m, when, last);
 /** A hand on a pass: `behind`, `far` as swatMove has them. */

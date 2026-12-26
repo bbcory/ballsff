@@ -1,0 +1,51 @@
+# The complete check for the arcade work (types, every test, the build), so it doesn't take up Cory's PC. Cory said yes on Dec 26, 2026.
+# Starts only when something is pushed to the branch claude/check, or by hand. It reads the code and nothing else: no secrets, nothing deployed,
+# nothing sent. The repo is public, so the minutes are free. The PC's side of it: "BB Players/gh-check.sh".
+name: Arcade check
+on:
+  push:
+    branches: ["claude/check"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arcade-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      # (These machines are slower, so a test has a minute. same.test.ts holds exact games as THIS PC plays them; another machine rounds the
+      # last digit of a sine differently and plays another game, so that one stays on the PC; so does finishes.test.ts, which counts moves
+      # in two such games.)
+      - run: bun --bun node_modules/vitest/vitest.mjs run --shard=${{ matrix.part }}/6 --testTimeout=60000 --exclude "**/node_modules/**" --exclude "src/lib/rebuild/nba/play/same.test.ts" --exclude "src/components/rebuild/nba/gameday/finishes.test.ts"
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run build

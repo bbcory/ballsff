@@ -79,6 +79,14 @@ export function gymNext(
   return { run, places: kept.map((p) => (p >= 0 ? p : free.shift()!)) };
 }
 
+/** Which man of the five each of these people will be in the next game ("you", "mate1", "mate2"), in their order. */
+export function gymSpots(
+  last: { ids: readonly string[]; run?: readonly number[] } | null | undefined,
+  ids: readonly string[],
+): string[] {
+  return gymNext(last, false, ids, 0).places.map((p) => PLACES[p]!);
+}
+
 /** The setup of a game, the same on every phone. `foe` only names the game. */
 export function gymSetup(seed: number, go: GymGo, to?: number): ParkSetup {
   const sides = gymGame(null, [], go.run, PARK_TEAMS);

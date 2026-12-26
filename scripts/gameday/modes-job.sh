@@ -12,7 +12,7 @@ bash scripts/gameday/modes-server.sh > "$LOGS/server.log" 2>&1 &
 for i in $(seq 1 60); do curl -s -m 20 -o /dev/null http://127.0.0.1:5261/privacy && break; sleep 1; done
 for a in "$@"; do
   n=$(echo "$a" | tr ' =' '--')
-  f=modes; case "$a" in "onemove "*) f=onemove; a="${a#onemove }";; "open "*) f=open-live;; "park "*) f=park-live;; "first "*|"guys "*) f=first-football;; esac
+  f=modes; case "$a" in "onemove "*) f=onemove; a="${a#onemove }";; "open "*) f=open-live;; "park "*) f=park-live;; "first "*|"guys "*|"cards "*) f=first-football;; esac
   OUT="$LOGS/$n" timeout "${LIMIT:-240}" bun scripts/gameday/$f.ts $a > "$LOGS/$n.log" 2>&1; r=$?
   echo "$n exit $r"
 done

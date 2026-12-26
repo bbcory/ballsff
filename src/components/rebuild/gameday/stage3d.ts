@@ -20,7 +20,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
-import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
+import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -563,10 +563,10 @@ export class Rig {
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
   /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
   watch: number | null = null;
-  /** In coverage: he has turned to run. */
-  ranOff = false;
-  /** Since when his speed says otherwise. */
-  since = 0;
+  /** In coverage (Stage.backs): since when he runs with his back to the passer (below zero = he doesn't), and so on. */
+  back2: { ran: number; slow: number; past: number; bail: boolean; since: number; way: number; side: number } | null = null;
+  /** When he last turned to run (chest and arms). */
+  whipped = -9;
   /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
   settle(e: Ent): [number, number] {
     const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
@@ -779,17 +779,20 @@ export class Rig {
   get lying() {
     return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
   }
-  /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow", /** Face down, and glad of what he did. */ glad = false) {
-    if (!this.ath) return;
-    const hips = this.ath.bones[0]!;
+  /** How he is lying: face down or not, where his hips are (sim yards), and which way he gets up. */
+  lies() {
+    const hips = this.ath!.bones[0]!;
     hips.getWorldPosition(_b1);
     hips.getWorldQuaternion(_bq);
     _b2.set(0, 1, 0).applyQuaternion(_bq);
     const face = _b3.set(0, 0, 1).applyQuaternion(_bq).y < 0.15;
     const k = face ? 1 : -1;
-    const heading = Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face;
-    const [x, y] = [_b1.x + HALF, -_b1.z];
+    return { face, x: _b1.x + HALF, y: -_b1.z, heading: Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face };
+  }
+  /** Up off the grass from wherever and however he is lying. */
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp", /** Face down, and glad of what he did. */ glad = false) {
+    if (!this.ath) return;
+    const { face, x, y, heading } = this.lies();
     // From here on this is where he is.
     this.coast = { x: x - e.x - this.nx, y: y - e.y - this.ny, vx: 0, vy: 0, face: heading };
     [this.px, this.py] = [x - this.nx, y - this.ny];
@@ -2822,7 +2825,10 @@ export class Stage {
           // (With time for all of it he takes any of them, and the ball goes to that hand. Short of time, one that is quick to be there.)
           const behind = Math.abs(turn(this.rigs.get(f.to)?.heading ?? 0, Math.atan2(d.x - f.toAt[0], d.y - f.toAt[1]))) > 1.7;
           const any = f.left > 0.4 ? swat2(m, this.when(sim, r), r.last["swat"], { behind, far: 1 }) : null;
-          const s = any && SWAT_AT[any] ? { id: any, flip: ball.right < 0 !== SWAT_AT[any]![1] < 0, at: SWAT_AT[any]![3] / 30 } : swatFor(m, this.when(sim, r), r.last["swat"], { ball, left: f.left });
+          // (Any of them, as long as its hand gets near enough: more than that and the ball would have to come to him.)
+          const its = any ? SWAT_AT[any] : undefined;
+          const far = its ? Math.hypot(ball.ahead - its[0], Math.abs(ball.right) - Math.abs(its[1])) : 9;
+          const s = any && SWAT_AT[any] && far < 0.3 ? { id: any, flip: ball.right < 0 !== SWAT_AT[any]![1] < 0, at: SWAT_AT[any]![3] / 30 } : swatFor(m, this.when(sim, r), r.last["swat"], { ball, left: f.left });
           r.swing = !s ? null : { id: s.id, flip: s.flip, at: s.at, air };
         }
         const s = r.swing?.air === air ? r.swing : null;
@@ -2981,11 +2987,12 @@ export class Stage {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
             const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
             // (In this one he never went down himself: nothing to get up from.)
-            if (r.doing === "tkHitb") {
-              if (glad) r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+            if (r.doing === "tkHitb" || r.doing === "tkTossb") {
+              if (glad) r.show(hash(m.seed, n + 5) < 0.65 && ready("afOver", "nfl") === "afOver" ? "afOver" : koPride(m.seed, n), { in: 0.25, out: 0.35 });
               else r.quit();
               return;
             }
+            if (!won && this.pulled(sim, e, r)) return;
             r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
           }
           return;
@@ -3030,7 +3037,9 @@ export class Stage {
         const near = Math.abs(e.x - bx) < 3.4 && e.y < by + 2;
         r.back = { x: near ? bx + out * (3.6 + (m.seed % 7) / 5) : e.x + (dx / d) * 1.1, y: e.y + (dy / d) * 1.1 - (near ? 0.4 : 0), lx: bx, ly: by };
         r.apart = true;
-        if (foe && m.seed % 3) r.show("blPunch", { top: true, in: 0.06, out: 0.2, speed: 1.2 });
+        // (Every other one has something to ask about it.)
+        if (foe && m.seed % 2 && ready("afOff", "nfl") === "afOff") r.amble = r.show("afOff", { top: true, in: 0.1, out: 0.3 });
+        else if (foe && m.seed % 3) r.show("blPunch", { top: true, in: 0.06, out: 0.2, speed: 1.2 });
         return;
       }
       if (arcadeFootball()) {
@@ -3163,16 +3172,20 @@ export class Stage {
     if (leg && r.back !== leg) r.back = leg;
     if (leg && leg.way && !r.said && !r.doing && this.over - r.lapAt > (leg.when ?? 0)) {
       r.said = true;
-      if (r.show(leg.way, { top: true, in: 0.22, out: 0.35, flip: (m.seed & 1) === 1 && leg.way === "gsPoint" })) r.amble = true;
+      if (r.show(leg.way, { top: true, in: 0.22, out: 0.35, flip: leg.way === "afYap" ? turn(r.heading, Math.atan2(leg.lx - r.spot[0], leg.ly - r.spot[1])) > 0 : (m.seed & 1) === 1 && leg.way === "gsPoint" })) r.amble = true;
     }
     const there = !!leg && Math.hypot(r.spot[0] - leg.x, r.spot[1] - leg.y) < 0.5;
     if (leg && (there || this.over - r.lapAt > 6)) {
       if (r.doing && r.lap < legs.length - 1) r.quit();
       // (Nobody slaps a hand that isn't there: the man he came to is busy, or has gone. He claps for him, walking on.)
       const him = this.ways!.made ? this.rigs.get(this.ways!.made) : undefined;
-      const free = leg.there !== "clHighFive" || (!!him && !him.doing && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2);
+      const pat = leg.there === "afPat" && !!him && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2.4;
+      const free = (leg.there !== "clHighFive" && leg.there !== "afPat") || pat || (!!him && !him.doing && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2);
       if (there && leg.there && !free) {
         if (r.show("gsClap", { top: true, in: 0.2, out: 0.35 })) r.amble = true;
+      } else if (there && pat) {
+        // (Whatever the man is busy with, and without stopping for it.)
+        if (r.show("afPat", { top: true, in: 0.2, out: 0.3, flip: turn(r.heading, Math.atan2(him!.spot[0] - r.spot[0], him!.spot[1] - r.spot[1])) > 0 })) r.amble = true;
       } else if (there && leg.there && !r.going && !r.doing) r.show(leg.there, { in: 0.2, out: 0.3 });
       else if (there && leg.there && r.going) return;
       [r.lap, r.lapAt, r.said] = [r.lap + 1, this.over, false];
@@ -3194,6 +3207,34 @@ export class Stage {
       }
       r.held = { id: r.was && /^id/.test(r.was.id) ? r.was.id : id, flip: (m.seed & 2) === 0 };
     }
+  }
+  /** On his back, and one of his own is coming to pull him up: he waits for him, and up they go together (pk_after.py). Nobody lies there while a
+   *  man stands over him telling him about it, either. True = he stays where he is for now. */
+  private pulled(sim: PlaySim, e: Ent, r: Rig): boolean {
+    if (this.over > 4.4) return false;
+    for (const x of sim.ents) {
+      const o = x.side !== e.side ? this.rigs.get(x.id) : undefined;
+      if (o?.doing === "afOver" && o.through < 0.75 && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 4) return true;
+    }
+    if (ready("afUp", "nfl") !== "afUp" || sim.result?.td || !this.ways) return false;
+    const by = sim.ents.find((x) => { const o = this.rigs.get(x.id); return o && this.ways!.plan.get(x.id)?.[o.lap]?.help === e.id; });
+    const h = by && this.rigs.get(by.id);
+    if (!by || !h?.real || (h.doing && !h.amble)) return false;
+    const at = r.lies();
+    if (at.face) return false;
+    // (At his feet, as far off as the two of them reach.)
+    const far = 0.36 * r.tall + 0.48 * h.tall;
+    const [x, y] = [at.x + Math.sin(at.heading) * far, at.y + Math.cos(at.heading) * far];
+    const off = Math.hypot(h.spot[0] - x, h.spot[1] - y);
+    if (off > 9) return false;
+    const leg = this.ways.plan.get(by.id)![h.lap]!;
+    [leg.x, leg.y, leg.lx, leg.ly, leg.pace] = [x, y, at.x, at.y, 4.4];
+    delete leg.there;
+    if (off > 0.45) return true;
+    [h.lap, h.lapAt, h.said] = [h.lap + 1, this.over, false];
+    h.show("afHelp", { in: 0.24, out: 0.35, ground: { x, y, face: at.heading + Math.PI } });
+    r.rise(false, e, 1, "afUp");
+    return true;
   }
   /** Nobody walks through anybody on his way (arcade, after the whistle). */
   private room(sim: PlaySim) {
@@ -3337,17 +3378,51 @@ export class Stage {
     return { near, beside };
   }
 
-  /** In coverage he keeps his eyes and his chest on the passer (or the ball) and gives ground, until he has to run: then he turns, once. (The game
-   *  has him look wherever he drifts, which would spin him about at every shuffle.) */
+  /** In coverage he keeps his chest on the passer (or the ball) and gives ground. In a hurry he opens up and runs half turned, still looking. He shows his
+   *  back only when a man really gets past him or the ball goes over him, once, and stays with it. (The game has him look wherever he drifts.) */
   private backs(sim: PlaySim, e: Ent, r: Rig) {
-    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void ([r.ranOff, r.since] = [false, this.now]);
+    const now = this.now;
+    if (!arcadeFootball() || !/^(cover|run)$/.test(e.pose) || r.taking) return void (r.back2 = null);
+    const air = sim.ball.air;
+    const [qx, qy] = [sim.qb.x, sim.qb.y];
+    const [tx, ty] = air ? [air.x1, air.y1] : [qx, qy];
+    const b = (r.back2 ??= { ran: -9, slow: now, past: now, bail: false, since: now, way: 0, side: 0 });
+    if (r.watch !== null || (Math.hypot(tx - e.x, ty - e.y) < 1.5 && b.ran < 0)) return;
     const speed = Math.hypot(e.vx, e.vy);
-    // (Not for a burst of a step or two: more than half of his turns used to be taken back at once.)
-    if (r.ranOff ? speed >= 3 : speed <= 6.5) r.since = this.now;
-    else if (this.now - r.since > (r.ranOff ? 0.3 : 0.2)) [r.ranOff, r.since] = [!r.ranOff, this.now];
-    if (r.ranOff) return;
-    const to = sim.ball.air ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : sim.qb;
-    if (Math.hypot(to.x - e.x, to.y - e.y) > 1.5) r.watch ??= Math.atan2(to.x - e.x, to.y - e.y);
+    const look = Math.atan2(tx - e.x, ty - e.y);
+    const go = Math.atan2(e.vx, e.vy);
+    const deep = Math.max(1, Math.hypot(e.x - qx, e.y - qy));
+    // Is somebody getting past him, or the ball going over him, with him running after it?
+    let past = false;
+    if (speed > 7 && ((e.x - qx) * e.vx + (e.y - qy) * e.vy) / deep > 3) {
+      if (air) past = Math.hypot(tx - qx, ty - qy) > deep + 3 && Math.hypot(tx - e.x, ty - e.y) < 20;
+      else past = sim.ents.some((f) => {
+        if (f.side === "d" || !/^(WR|TE|RB|SLOT)/.test(f.role) || Math.hypot(f.x - e.x, f.y - e.y) > 5) return false;
+        const far = Math.max(1, Math.hypot(f.x - qx, f.y - qy));
+        return far > deep && ((f.x - qx) * f.vx + (f.y - qy) * f.vy) / far > 5;
+      });
+    }
+    if (!past) b.past = now;
+    if (b.ran < 0 && now - b.past > 0.12) Object.assign(b, { ran: now, slow: now, since: now, bail: false, way: go });
+    if (b.ran >= 0) {
+      if (speed > 3) b.slow = now;
+      if (now - b.slow > 0.3 && now - b.ran > 2) b.ran = -9;
+      // (He pulls up: half round to the passer first. With a man who breaks back he goes when he really runs back.)
+      else if (now - b.slow > 0.25) return void (r.watch = look + (turn(look, b.way) < 0 ? -1.45 : 1.45));
+      else {
+        if (speed > 6 || (speed > 3 && Math.abs(turn(look, go)) >= 1.1)) b.way = go;
+        return void (r.watch = b.way);
+      }
+    }
+    // The ball is up in front of him, and he drives on it.
+    if (air && speed > 5 && Math.abs(turn(look, go)) < 1) return void (r.watch = go);
+    if (b.bail ? speed >= 3 : speed <= 5) b.since = now;
+    else if (now - b.since > (b.bail ? 0.3 : 0.15)) [b.bail, b.since, b.side] = [!b.bail, now, 0];
+    if (!b.bail || speed < 1) return void (r.watch = look);
+    const off = turn(look, go);
+    // (Straight back is either side: he stays on the one he has.)
+    if (!b.side || Math.abs(off) < 2.2) b.side = off < 0 ? -1 : 1;
+    r.watch = look + b.side * (b.side * off > 0 ? Math.min(1.25, Math.abs(off)) : 1.25);
   }
 
   /** Out of a backpedal into a run, or off his man as the ball goes up near him: chest and arms say so, his legs are the game's. */
@@ -3360,11 +3435,13 @@ export class Stage {
     if (air && r.broke !== air && air.t < 0.25 && air.dur - air.t > 0.75) {
       r.broke = air;
       if (Math.hypot(e.x - air.x1, e.y - air.y1) < 9) id = turn2(r.about(e), this.when(sim, r), r.last["turn"], true);
-    } else if (!air && f > 2 && this.now - r.backed < 0.5) {
+    // (Arcade: with the turn itself, never while he still faces the passer.)
+    } else if (!air && (arcadeFootball() ? !!r.back2 && r.back2.ran >= 0 && this.now - r.back2.ran < 0.3 : f > 2 && this.now - r.backed < 0.5)) {
       r.backed = -9;
       id = turn2(r.about(e), this.when(sim, r), r.last["turn"], false);
     }
-    if (!id) return;
+    if (!id || (arcadeFootball() && this.now - r.whipped < 2)) return;
+    r.whipped = this.now;
     r.last["turn"] = id;
     r.show(id, { top: COVER_TOP.has(id), flip: e.vx * Math.cos(r.heading) - e.vy * Math.sin(r.heading) < 0, in: 0.26, out: 0.28 });
   }
@@ -3434,7 +3511,7 @@ export class Stage {
     const id = cut2(r.about(e), this.when(sim, r), r.last["break"], { turn: a, deep: e.y, sits, again: e.wp > 1 }) ?? breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
     r.last["break"] = id;
     // (Made going to his left.)
-    r.show(id, { flip: a > 0, out: 0.22, ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
+    r.show(id, { flip: a > 0, out: 0.22, top: CUT_TOP.has(id), ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
   }
 
   /** The moves made whole (football-moves.ts picks which). True if this event has been drawn. */
