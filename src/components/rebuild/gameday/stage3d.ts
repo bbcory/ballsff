@@ -876,11 +876,25 @@ export class Rig {
   }
   /** Free football: getting up he is where he lay, and by the rules he may be on his way already. He goes on from where he is seen, and makes up the rest running. */
   private behind: { x: number; y: number } | null = null;
+  private inWas = 0;
+  /** While he gets up he is where he lay, whatever the rules have him do by then: nothing that shows through draws him over there. */
+  private stays: { x: number; y: number } | null = null;
+  getsUp(...how: Parameters<Rig["rise"]>) {
+    this.rise(...how);
+    this.stays = this.own?.ground ? { x: this.px, y: this.py } : null;
+  }
+  /** What he does has begun to let go of him: from here on he would be drawn over to where the rules have him, however far that is. (Asked once a picture.) */
+  fades(): boolean {
+    const k = this.ath?.inMove ?? 0, was = this.inWas;
+    this.inWas = k;
+    return k < was - 1e-4 && this.through > 0.25;
+  }
   goOn(e: Ent) {
     if (!this.ath || !this.own?.ground) return;
     const { x, y } = this.lies(), b = { x: x - this.nx - e.x, y: y - this.ny - e.y };
     [this.px, this.py] = [x - this.nx, y - this.ny];
     this.behind = b;
+    this.stays = null;
     // (And turned as he is seen: the way he got up, as far as he is still in it, and the way he runs for the rest.)
     const up = this.own.ground.face;
     this.face = up + turn(up, this.face) * (1 - clamp(this.ath.inMove, 0, 1));
@@ -909,7 +923,7 @@ export class Rig {
       this.seen = true;
     }
     // (A man snapped on his way to a new spot catches up over a few steps instead of blinking there.)
-    const k = Math.min(1, dt * (Math.hypot(e.x + (this.behind?.x ?? 0) - this.px, e.y + (this.behind?.y ?? 0) - this.py) > 1.2 ? 9 : 30));
+    const k = this.stays ? 1 : Math.min(1, dt * (Math.hypot(e.x + (this.behind?.x ?? 0) - this.px, e.y + (this.behind?.y ?? 0) - this.py) > 1.2 ? 9 : 30));
     let [mvx, mvy] = [e.vx, e.vy];
     // The whistle stops the sim dead; the men in it pull up over a few steps.
     if (sim.phase === "done" && this.ath) {
@@ -944,7 +958,9 @@ export class Rig {
     } else if (this.coast) this.coast = null;
     const rest = this.rest;
     let [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
-    if (this.behind && dt > 0) {
+    if (this.stays && !this.own?.ground) this.stays = null;
+    if (this.stays) [ex, ey, mvx, mvy] = [this.stays.x, this.stays.y, 0, 0];
+    else if (this.behind && dt > 0) {
       // (Soon there, but never quicker than a man gets away: CATCHES yards a second more than he runs.)
       const b = this.behind, far = Math.hypot(b.x, b.y), by = Math.min(far, Math.min(CATCHES, 1.5 + far * 5) * dt), q = far > 0.02 ? 1 - by / far : 0;
       [mvx, mvy] = [mvx - (b.x * (1 - q)) / dt, mvy - (b.y * (1 - q)) / dt];
@@ -3045,21 +3061,21 @@ export class Stage {
     if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
     // (ONE ON ONE, feels B and C.)
     else if ((w.feel ?? "A") !== "A") {
-      if (/^up(Quick|Back)$/.test(r.doing) && (r.through > 0.88 || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
-      if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.rise(true, e, 2.8);
+      if (/^up(Quick|Back)$/.test(r.doing) && (r.fades() || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
+      if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.getsUp(true, e, 2.8);
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
       else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
         const belly = /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing);
-        r.rise(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
+        r.getsUp(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
       }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
-      else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
+      else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.getsUp(false, e, 1.3);
       // (His lunge got nothing and nobody needs him any more: he comes down flat and slides, once he is laid out.)
       if (this.slider?.who === e.id && this.slider.at === 0) {
         if (!/^ov(Lunge|Grab)$/.test(r.doing) || r.through > 0.55) this.slider = null;
         else if (r.through > 0.22) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
-      } else if (r.doing === "ovSlide" && w.t - (this.slider?.at ?? 0) > SLIDES) r.rise(true, e, 1.5, undefined, false, true);
+      } else if (r.doing === "ovSlide" && w.t - (this.slider?.at ?? 0) > SLIDES) r.getsUp(true, e, 1.5, undefined, false, true);
     }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     // (What comes after a catch, the dances and the tackles, only once those are here: side by side they would hold up the first catch.)
