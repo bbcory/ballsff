@@ -209,8 +209,10 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 
 ## Receiver against corner: where they touch (Dec 26, BB Players/ONE-ON-ONE.md)
 `pk_contact.py`, pack nfl-contact, always both men, started on one frame. What has daylight between them is pack nfl-duel (Football catch animations).
-- `jam:<receiver>:<corner>:hit|miss` → `Stage.jam()`: `cbJam` with `wrJam` (stood up, off his path), or `cbWhiff` (on a hand and a knee, the receiver is gone).
-  The word for a hit comes as the hands land, so `cbJam` starts at its frame 3. `jam:<receiver>` alone shows what it always did.
+- The computer's corner starts his hands back 0.24 seconds before `sim.oo.punch` (`Stage.punch()`): what a person times his flick to.
+- `jam:<receiver>:<corner>:hit|miss` → `Stage.jam()`: `cbJam` (hands land at its frame 7 of 33) with `wrJam` (stood up, off his path), or `cbStumble` (his weight
+  goes after his hands, half a second, he keeps his feet). `jam:<receiver>` alone shows what it always did. `cbWhiff` (on a hand and a knee) is drawn, not used.
+- `oo:break:covered` → `cbHip`, a hand on his hip.
 - `oo:ball:hit:<worked>` → `Stage.arrives()`: `cbPop` with `wrPopDrop`, or `cbPopOff` with `wrPopHold`.
 - `oo:ball:swat:1` → `cbLate` with `wrPopDrop`; `:0` → `cbLateMiss` (only when he faces the man). `oo:ball:pick:1` → `cbOver` with `wrRobbed`; if he is
   already in a pick of his own, only the receiver's half. `oo:d:held` → `cbHip`, at most every two seconds. All in `Stage.reaches()`.

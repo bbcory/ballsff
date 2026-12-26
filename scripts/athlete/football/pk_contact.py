@@ -5,8 +5,9 @@ from act import *
 from amoves import STAND
 
 MOVES = {}
-# The frame the corner's hands are on him: 0.13 seconds after he starts (sim.ts, GUARD.contact).
-HIT = 4
+# The frame the corner's hands are on him: 0.24 seconds after they start back (sim.ts, `oo.punch`). It is what a person times his flick to, so the
+# way back has to be seen: elbows behind his ribs, hips sinking.
+HIT = 7
 SQUARE = dict(h=(0, 0.43, 0), t=(0.38, 0, 0), b=(0.10, 0, 0), p=(0.22, ANK, 0.02, 0, 0.3), n=(0.22, ANK, -0.04, 0, 0.3), l=(0.16, 0.76, 0.24), r=(0.16, 0.76, 0.24), lf=(0, 0.8, 0.5), rf=(0, 0.8, 0.5), lp=(-0.3, -0.3, 0.9), rp=(-0.3, -0.3, 0.9), le=(0.8, -0.6, -0.1), re=(0.8, -0.6, -0.1), eye=(0, 0.85, 3))
 GO = dict(h=(0, 0.49, 0.02), t=(0.40, 0, 0), b=(0.12, 0, 0), l=(0.20, 0.72, 0.20), r=(0.22, 0.66, -0.12), lf=(-0.2, 0.6, 0.7), rf=(0, -0.5, 0.7), lp=(-0.9, 0, 0), rp=(-0.9, 0, 0), le=(0.6, -0.6, -0.6), re=(0.6, -0.3, -0.8), eye=(0, 0.9, 5))
 PALMS = dict(lf=(0, 0.95, 0.25), rf=(0, 0.95, 0.25), lp=(-0.1, -0.25, 0.95), rp=(-0.1, -0.25, 0.95), le=(0.75, -0.65, 0), re=(0.75, -0.65, 0))
@@ -23,10 +24,10 @@ def one(like, name, **kind):
 # ── the jam lands ───────────────────────────────────────────────────────────
 @one("blPunch", "Jam, corner: both hands into his chest out of his legs, rides him a step, and turns to run")
 def cbJam():
-    n = 30
-    return act(n, [(0, SQUARE), (2, dict(e="io", h=(0, 0.405, -0.02), l=(0.17, 0.73, 0.20), r=(0.17, 0.73, 0.20))), (HIT + 1, dict(PALMS, e="hit", h=(0, 0.455, 0.07), t=(0.34, 0, 0), b=(0.02, 0, 0), l=(0.12, 0.83, 0.385), r=(0.12, 0.83, 0.385))),
-                   (10, dict(e="io", h=(0, 0.44, 0.06), t=(0.40, 0, -0.10), l=(0.13, 0.82, 0.38), r=(0.12, 0.84, 0.36))), (15, dict(e="io", l=(0.20, 0.76, 0.27), r=(0.24, 0.72, 0.18), h=(0, 0.45, 0.02), t=(0.34, 0, -0.35), b=(0.08, 0, -0.12))), (22, dict(GO, e="io", t=(0.40, 0, -0.10))), (n - 1, dict(GO, e="io"))],
-               vel=([(0, 0.0), (3, 0.5), (8, 0.4), (14, 0.7), (22, 1.7), (n - 1, 2.1)], 0.0), plan=[("p", -4, 2.5, 0.14, 0.0), ("n", -4, 7, 0.14, 0.0), ("p", 5, 12, 0.14, 0.04), ("n", 11, 17, 0.10, 0.04), ("p", 17, 22, 0.08, 0.04), ("n", 23, 28, 0.07, 0.04)], every=8, tight=1.2).out()
+    n = 33
+    return act(n, [(0, SQUARE), (4, dict(e="io", h=(0, 0.385, -0.05), t=(0.44, 0, 0), l=(0.23, 0.66, 0.02), r=(0.23, 0.66, 0.02), lf=(0, 0.6, 0.75), rf=(0, 0.6, 0.75), le=(0.6, -0.3, -0.8), re=(0.6, -0.3, -0.8))), (HIT + 1, dict(PALMS, e="hit", h=(0, 0.455, 0.07), t=(0.34, 0, 0), b=(0.02, 0, 0), l=(0.12, 0.83, 0.385), r=(0.12, 0.83, 0.385))),
+                   (13, dict(e="io", h=(0, 0.44, 0.06), t=(0.40, 0, -0.10), l=(0.13, 0.82, 0.38), r=(0.12, 0.84, 0.36))), (18, dict(e="io", l=(0.20, 0.76, 0.27), r=(0.24, 0.72, 0.18), h=(0, 0.45, 0.02), t=(0.34, 0, -0.35), b=(0.08, 0, -0.12))), (25, dict(GO, e="io", t=(0.40, 0, -0.10))), (n - 1, dict(GO, e="io"))],
+               vel=([(0, 0.0), (5, 0.1), (8, 0.5), (12, 0.4), (17, 0.7), (25, 1.7), (n - 1, 2.1)], 0.0), plan=[("p", -4, 5.5, 0.14, 0.0), ("n", -4, 10, 0.14, 0.0), ("p", 8, 15, 0.14, 0.04), ("n", 14, 20, 0.10, 0.04), ("p", 20, 25, 0.08, 0.04), ("n", 26, 31, 0.07, 0.04)], every=8, tight=1.2).out()
 
 
 @one("rlRip", "Jammed: stood straight up, a shoulder thrown back, off his path sideways, arms out for balance, and then he goes")
@@ -39,7 +40,16 @@ def wrJam():
 
 
 # ── the jam misses ──────────────────────────────────────────────────────────
-@one("miss2", "Jam, missed: both hands through the air, falls past him on to a hand and a knee, looks round and has to chase")
+@one("miss2", "Jam, missed: his hands go through the air, his weight after them, two wide steps to catch himself, and round after him")
+def cbStumble():
+    # (From the moment the hands should have landed. Half a second, and he keeps his feet.)
+    n = 24
+    return act(n, [(0, dict(PALMS, h=(0, 0.45, 0.06), t=(0.40, 0, 0), b=(0.02, 0, 0), l=(0.13, 0.82, 0.36), r=(0.13, 0.82, 0.36), eye=(0, 0.8, 2))), (5, dict(e="hit", h=(0.05, 0.385, 0.09), t=(0.92, -0.10, 0.20), b=(0.16, 0, 0.10), l=(0.34, 0.84, 0.32), r=(0.16, 0.86, 0.38), lf=(0.4, 0.3, 0.85), rf=(0, 0.3, 0.95), eye=(0, 0.2, 2))),
+                   (10, dict(e="io", h=(0.06, 0.37, 0.03), t=(0.80, 0.14, 0.45), b=(0.12, 0, 0.30), l=(0.42, 0.70, 0.04), r=(0.36, 0.74, 0.26), lf=(0.6, -0.2, 0.6), rf=(0.4, -0.1, 0.9), eye=(2.2, 0.8, 0.5))), (16, dict(e="io", h=(0.02, 0.43, 0), t=(0.52, 0, 0.35), b=(0.10, 0, 0.12), l=(0.32, 0.64, 0.06), r=(0.26, 0.68, 0.20), eye=(1.8, 0.9, 2))), (n - 1, dict(GO, e="io", t=(0.44, 0, 0.05)))],
+               vel=([(0, 0.9), (4, 1.1), (9, 0.7), (14, 0.8), (n - 1, 1.8)], [(0, 0), (4, 0.25), (9, 0.15), (13, 0), (n - 1, 0)]), plan=[("n", -4, 2, 0.16, -0.02), ("p", 4, 9.5, 0.21, 0.08), ("n", 8.5, 13.5, 0.18, 0.02), ("p", 13.5, 18, 0.12, 0.05), ("n", 18, 22.5, 0.09, 0.05)], every=8, tight=1.15).out()
+
+
+@one("miss2", "Beaten outright: both hands through the air, falls past him on to a hand and a knee, looks round and has to chase")
 def cbWhiff():
     n = 36
     return act(n, [(0, SQUARE), (2, dict(e="io", h=(0, 0.405, -0.02), l=(0.17, 0.73, 0.20), r=(0.17, 0.73, 0.20))), (6, dict(PALMS, e="hit", h=(0, 0.43, 0.10), t=(0.66, 0, 0.10), b=(0.10, 0, 0.05), l=(0.12, 0.90, 0.37), r=(0.12, 0.88, 0.37), eye=(0, 0.6, 2))),

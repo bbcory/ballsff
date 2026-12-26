@@ -3429,32 +3429,43 @@ export class Stage {
     r.set = true;
   }
 
+  /** The computer's corner is about to jam the person's receiver: his hands start back 0.24 seconds before, so there is something to time a move to. */
+  private punch(sim: PlaySim) {
+    const oo = (sim as unknown as { oo?: { foe?: string; punch?: number } | null }).oo;
+    if (!oo?.foe || !oo.punch || this.punched === oo || sim.phase !== "live" || sim.t < oo.punch - 0.24 || sim.t > oo.punch) return;
+    this.punched = oo;
+    const c = this.rigs.get(oo.foe);
+    if (c?.real && ready("cbJam", "nfl") === "cbJam") c.show("cbJam", { in: 0.08, out: 0.25, from: Math.max(0, (sim.t - oo.punch + 0.24) * 30) / 33 });
+  }
+  private punched: object | null = null;
   /** `jam:<receiver>:<corner>:hit|miss` (receiver against corner): the two of them together (pk_contact.py), so anybody sees at once how it went. */
   private jam(sim: PlaySim, ev: string): boolean {
     const [, a, b, how] = ev.split(":");
     const [e, d] = [sim.byId.get(a ?? ""), sim.byId.get(b ?? "")];
     const [r, c] = [e && this.rigs.get(e.id), d && this.rigs.get(d.id)];
-    if (!e || !d || !r || !c || !how || !["cbJam", "wrJam", "cbWhiff"].every((id) => ready(id, "nfl") === id)) return false;
+    if (!e || !d || !r || !c || !how || !["cbJam", "wrJam", "cbStumble"].every((id) => ready(id, "nfl") === id)) return false;
     // (Off his path is away from the man who has his hands on him: as drawn, to his own left.)
     const at = turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y));
     const left = Math.abs(at) > 0.12 ? at > 0 : hash(strHash(e.id) % 977, sim.o.los) < 0.5;
-    if (how === "miss") return c.show("cbWhiff", { flip: left, in: 0.08, out: 0.28 });
-    // (The word comes as his hands arrive: he is already on his way there.)
-    c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 3 / 30 });
+    if (how === "miss") return c.show("cbStumble", { flip: left, in: 0.07, out: 0.25 });
+    // (The word comes as his hands arrive. Where the game knows it beforehand they have been on their way for a while: `punch`.)
+    if (c.doing !== "cbJam") c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 6 / 33 });
     return r.show("wrJam", { flip: !left, in: 0.07, out: 0.25 });
   }
   /** His hands, not his shoulder: a late one from behind (`oo:ball:swat`), the pick over the man's back (`oo:ball:pick`), one on his hip while they run
    *  (`oo:d:held`). Only when they really are where the picture has them. */
   private reaches(sim: PlaySim, ev: string): boolean {
     const [, about, what, worked] = ev.split(":");
-    const d = sim.byId.get(sim.userDef ?? ""), c = d && this.rigs.get(d.id);
+    // (Whose corner: the person's own, or the one who has the person's receiver.)
+    const oo = (sim as unknown as { oo?: { me?: string; foe?: string } | null }).oo;
+    const d = sim.byId.get((about === "break" ? oo?.foe : sim.userDef) ?? ""), c = d && this.rigs.get(d.id);
     if (!d || !c) return false;
     const e = about === "ball" ? sim.byId.get(sim.result?.target ?? sim.ball.held ?? "") : sim.ents.filter((x) => x.side !== d.side && /^(WR|SLOT|TE|RB)/.test(x.role)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
     const r = e && this.rigs.get(e.id);
     if (!e || !r || e.side === d.side) return false;
     const [dx, dy] = [r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]];
     const far = Math.hypot(dx, dy), to = turn(c.heading, Math.atan2(dx, dy)), own = (...ids: string[]) => ids.every((id) => ready(id, "nfl") === id);
-    if (about === "d") {
+    if (about === "d" || about === "break") {
       // (His hand goes out to his left as drawn.)
       if (far > 1.7 || Math.abs(to) > 1.5 || c.doing || this.now - c.touched < 2 || !own("cbHip")) return false;
       c.touched = this.now;
@@ -3852,7 +3863,7 @@ export class Stage {
     if (ev === "td") return true;
     if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
     if (ev.startsWith("oo:ball:hit:")) return this.arrives(sim, ev.split(":")[3] === "1");
-    if (ev.startsWith("oo:ball:") || ev.startsWith("oo:d:held:")) return this.reaches(sim, ev);
+    if (ev.startsWith("oo:ball:") || ev.startsWith("oo:d:held:") || ev.startsWith("oo:break:covered:")) return this.reaches(sim, ev);
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];
@@ -4325,6 +4336,7 @@ export class Stage {
     this.meeting(sim, dt);
     this.scramble(sim, dt);
     this.heap(sim);
+    if (arcadeFootball()) this.punch(sim);
 
     // He went up for it and it never got to him (picked off in front of him, tipped away): he comes down all the same.
     // His own clock only starts when the ball lands in his hands, so without this he hangs in the air.
