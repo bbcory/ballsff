@@ -141,6 +141,10 @@ export class ParkGame {
   get cleared(): boolean {
     return this.sim.park!.clear;
   }
+  /** The ball is being checked at the top after a basket: nothing to press but "get on with it". */
+  get checking(): boolean {
+    return this.sim.park!.check !== null;
+  }
 
   // ── inputs, by seat ───────────────────────────────────────────────────────
 
@@ -217,6 +221,11 @@ export class ParkGame {
       return;
     }
     if (!s.on) return;
+    // The ball is being checked: any button is "get on with it" and nothing else. (The stick is kept, for when it is live.)
+    if (p.check && code !== IN.stick) {
+      if (code !== IN.seen && code !== IN.shootUp) p.check.skip = true;
+      return;
+    }
     if (code === IN.stick) {
       [s.x, s.y] = [a / 127, b / 127];
       if (seat === this.lead) sim.stick(0, s.x, s.y);
