@@ -220,23 +220,33 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
     }
   };
   // ONE ON ONE (BB Players/FEEL.md) is what opens: him against one corner, four balls a go. The old run of balls is the warm-up behind its small button.
-  const one = useOne();
   const [alone, setAlone] = useState(false);
-  // (Today's man has the first ball of a go and the last; a teammate of his the two between. The screen asks for the defense as it makes each ball.)
-  const ball = one.go.balls.length, def = !man || ball === 0 || ball >= 3 ? his : others;
-  if (alone) return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
+  /** The other side of the ball: he is the corner, and the receiver is one of theirs. */
+  const [cover, setCover] = useState(false);
+  const mine = useMemo(() => {
+    const [a, b, c, d] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
+    return lineupOf([a, b, game.me, c, d]);
+  }, [game]);
+  if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
+  // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
+  const side = { onLeave, onSide: () => setCover((c) => !c) };
+  return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key="catch" off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
+}
+/** One side of ONE ON ONE. `def`: the defense for this ball of the go (today's man has the first and the last; a teammate of his the two between). */
+function One({ cover = false, off, def, kit, onLeave, onSide, onAlone }: { cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
+  const one = useOne(cover);
   return (
     <AirPracticeScreen
       off={off}
-      def={def}
-      kit={kitFor(US, them)}
+      def={def(one.go.balls.length)}
+      kit={kit}
       onClose={onLeave}
-      start="covered"
+      start={cover ? "corner" : "covered"}
       room={ROOM}
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver word={one.word} spot={one.spot} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
+      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
     />
   );
 }
