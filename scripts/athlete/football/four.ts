@@ -46,7 +46,7 @@ async function ball(name: string, seed: number, see?: (s: Any, i: number, before
     // (&moss=1: as if the rules laid the beaten corner down, 1.5 seconds. &then=tackle or td: 0.7 seconds after the catch that word is said.)
     const cb = s.cb, won = s.wr.contact?.ends === "caught" || s.free.held === s.wr.id;
     if (q.get("moss") && cb?.contact && won) { cb.contact.after = "down"; if (cb.leap) moss = true; else if (moss) (moss = false), (cb.down = 1.5); }
-    if (q.get("then") && s.end && !told && s.t > s.endAt + 0.35) { const m = s.wr, back = q.get("from") !== "side"; told = true; if (q.get("then") === "tackle") { Object.assign(cb, back ? { x: m.x + 0.2, y: m.y - 1.2 * s.way } : { x: m.x - 1.2, y: m.y + 0.2 }); ev.push(`air:tackle:${m.id}:${cb.id}`); } else { if (q.get("dance")) (st.rigs.get(m.id) as Any).show(q.get("dance"), { in: 0.12, out: 0.25, secs: 1.45 }); else ev.push(`air:td:${m.id}`); } }
+    if (q.get("then") && s.end && !told && s.t > s.endAt + 0.35) { const m = s.wr, back = q.get("from") !== "side"; told = true; if (q.get("then") === "tackle") { Object.assign(cb, back ? { x: m.x + 0.2, y: m.y - 1.2 * s.way } : { x: m.x - 1.2, y: m.y + 0.2 }); ev.push(`air:tackle:${m.id}:${cb.id}`); } else { if (q.get("dance")) (st.rigs.get(m.id) as Any)?.show(q.get("dance"), { in: 0.12, out: 0.25, secs: 1.45 }); else ev.push(`air:td:${m.id}`); } }
     if (told) for (const m of [s.wr, ...(q.get("then") === "tackle" ? [cb] : [])]) Object.assign(m, { vx: 0, vy: 0, stick: [0, 0] }); clock += g; all.push(...ev.filter((e: string) => /^air:(hands|land|bump|up)/.test(e)).map((e: string) => e.slice(4).replace(s.wr.id, "me").replace(s.cb?.id ?? "-", "him")));
     if (s.wr.contact) c = s.wr.contact;
     if (see) await see(s, i, () => st.events(s, ev));
