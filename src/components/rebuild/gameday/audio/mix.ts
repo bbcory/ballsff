@@ -146,6 +146,8 @@ export class Mix {
   play(cues: readonly Cue[], ago: number) {
     const t = this.ctx.currentTime;
     this.live = this.live.filter((l) => l.end > t);
+    // (scripts/sound/live.ts writes down what is heard; in the app nobody has put this there.)
+    (globalThis as { __heard?: Cue[] }).__heard?.push(...cues);
     for (const c of cues) {
       const b = this.buffer(c.id, c.take);
       if (!b) continue;

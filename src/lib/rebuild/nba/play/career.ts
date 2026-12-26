@@ -90,7 +90,9 @@ export interface CareerRules {
   /** 0…100: how much the coach lets him do. Under 55 he runs what is called; from there he may call plays with the ball. */
   trust: number;
   /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
-  hot?: [number, number];
+  hot?: [pts: number, sec: number, fga?: number];
+  /** A player from the open builder, arcade: the defense looks at how he scores against what is usual for his rating (keyed.ts), not at his points alone. */
+  usual?: { pts: number; shot: number; grip: number };
   /** He only leaves and enters while the ball is dead, and timeouts can be called (stops.ts). */
   stops?: boolean;
   /** Points a minute he has to score by hand before a defense keys on him (0.75, a star's, when left out), and the make chance each look then costs him. */
@@ -223,8 +225,8 @@ export const TO_SHOOT: Record<"hs" | "college" | "pro", readonly [full: number, 
 export const SIG_STEPS = 25 * 60;
 /** With the tap: three trips each way, counted as times the ball changes hands. */
 export const SIG_TRIPS = 6;
-/** With the tap: how much faster good plays fill it, so that it comes round about three times a game. */
-export const SIG_FAST = 2.6;
+/** With the tap: how much faster good plays fill it, so that it comes round two or three times a game. */
+export const SIG_FAST = 0.95;
 /** With the tap: one that is full and never used comes on by itself with this much of the game left (steps). */
 export const SIG_LATE = 120 * 60;
 export const SIG_CHARGE = { make: 13, rim: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 7, oreb: 11, beat: 6, turnover: -12, forced: -8 } as const;

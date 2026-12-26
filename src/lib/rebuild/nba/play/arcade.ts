@@ -78,6 +78,10 @@ export const ARC = {
   /** Extra steps in the air on lay-ups and dunks, and feet added to where a dunker can take off. */
   hang: 8,
   reach: 0.7,
+  /** A loose ball: this close to having a hand on it still counts as being there (feet), for the attack and for a defender, who has the inside. */
+  grab: [0.3, 1] as readonly number[],
+  /** What the inside is worth to a defender when both are there (14 in the ordinary game, where being there counts for less). */
+  inside: 40,
   /** Everybody's legs, and on the break. */
   speed: 1.05,
   /** The computer's defenders slide a little quicker than in the ordinary game: there is more to stay in front of. */
