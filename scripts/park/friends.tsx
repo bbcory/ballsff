@@ -3,6 +3,8 @@
 //   /friends.html?phones=2              two phones side by side on one page (3 for three); sideways=1 lays them on their side.
 //   ms=150&lost=0.2                     a bad line between them: delay each way, share of messages lost.
 // The phones talk through the browser itself (src/lib/park/net/local-wire.ts). For scripts: `__room` is what the page shows.
+import { parkSquad } from "@/lib/park/game/squad";
+import { manOut } from "@/lib/park/net/man";
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,10 +24,48 @@ try {
 }
 const NAMES = ["Cory", "Sam", "Jo"];
 
+// ?men=1: each pretend phone brings a player of its own, plainly different from the other's. ?bent=high | long | nolook
+// bends what Sam's phone says: ratings nobody may have, a text of 5,000 letters, no look at all.
+function testCard(name: string): unknown {
+  if (q.get("men") !== "1") return undefined;
+  const [guard, , big] = parkSquad();
+  if (name === "Cory")
+    return manOut({
+      ...big!,
+      j: "44",
+      ht: 83,
+      wt: 265,
+      look: {
+        skin: "#4a2f1d",
+        hair: { style: "afro", color: "#15110f" },
+        face: { style: "full", color: "#15110f" },
+        band: { kind: "wide", color: "#ffffff" },
+      },
+    });
+  const card = manOut({
+    ...guard!,
+    j: "3",
+    ht: 72,
+    wt: 175,
+    look: {
+      skin: "#e3b995",
+      hair: { style: "longdreads", color: "#b48a55" },
+      face: { style: "goatee", color: "#b48a55" },
+      goggles: true,
+    },
+  }) as unknown as Record<string, unknown>;
+  const bent = q.get("bent");
+  if (bent === "high")
+    card["a"] = Object.fromEntries(Object.keys(card["a"] as object).map((k) => [k, 99]));
+  if (bent === "long") card["note"] = "x".repeat(5000);
+  if (bent === "nolook") delete card["look"];
+  return card;
+}
+
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -47,6 +87,9 @@ function Page() {
       makeWire={() => localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })}
       name={q.get("name") ?? "Player"}
       versus={q.get("versus") === "1"}
+      {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
+      testCard={testCard(q.get("name") ?? "")}
+      testGym={q.get("gym") === "1"}
     />
   );
 }

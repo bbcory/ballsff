@@ -7,6 +7,7 @@ const base: PhoneState = {
   round: 1,
   host: 0,
   here: [true, true, true, false, false, false],
+  away: [false, false, false, false, false, false],
   waiting: false,
   over: false,
   score: [0, 0],
@@ -65,17 +66,46 @@ describe("the one line about the line", () => {
     );
   });
 
+  it("the first word from a friend's phone at the start of a game is not him coming back", () => {
+    const w = new ParkWords(0, NAMES);
+    w.say(st({ role: "host", k: 1, here: [true, false, false] }), 100);
+    expect(w.say(st({ role: "host", k: 2, here: [true, true, false] }), 400)).toBe("");
+    expect(w.say(st({ role: "host", k: 3, here: [true, true, true] }), 700)).toBe("");
+    // His page was still putting the court up: quiet for three seconds, then there. Not a drop, and he is not "back".
+    const u = new ParkWords(0, NAMES);
+    u.say(st({ role: "host", k: 1 }), 100);
+    expect(u.say(st({ role: "host", k: 2, here: [true, false, true] }), 2200)).toBe("");
+    expect(u.say(st({ role: "host", k: 3, here: [true, true, true] }), 5200)).toBe("");
+    // The same later in the game is a drop, and said.
+    expect(u.say(st({ role: "host", k: 4, here: [true, false, true] }), 20_000)).toBe(
+      "Sam's phone dropped. The computer plays for them.",
+    );
+    expect(u.say(st({ role: "host", k: 5, here: [true, true, true] }), 23_000)).toBe(
+      "Sam is back.",
+    );
+    // A phone that never arrives at all is said after a few seconds.
+    const v = new ParkWords(0, NAMES);
+    v.say(st({ role: "host", k: 1, here: [true, true, false] }), 100);
+    expect(v.say(st({ role: "host", k: 2, here: [true, true, false] }), 3000)).toBe("");
+    expect(v.say(st({ role: "host", k: 3, here: [true, true, false] }), 10_500)).toBe(
+      "The computer plays for Jo.",
+    );
+  });
+
   it("says when a teammate's phone drops and when he is back", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 10 }), 0);
-    expect(w.say(st({ role: "host", k: 16, here: [true, true, false] }), 100)).toBe(
+    // (Well into the game: in its first seconds a quiet seat is a page still loading, and no news.)
+    expect(w.say(st({ role: "host", k: 16, here: [true, true, false] }), 30_100)).toBe(
       "Jo's phone dropped. The computer plays for them.",
     );
-    expect(w.say(st({ role: "host", k: 400, here: [true, true, false] }), 6000)).toBe(
+    expect(w.say(st({ role: "host", k: 400, here: [true, true, false] }), 36_000)).toBe(
       "The computer plays for Jo.",
     );
-    expect(w.say(st({ role: "host", k: 406, here: [true, true, true] }), 6100)).toBe("Jo is back.");
-    expect(w.say(st({ role: "host", k: 800, here: [true, true, true] }), 11000)).toBe("");
+    expect(w.say(st({ role: "host", k: 406, here: [true, true, true] }), 36_100)).toBe(
+      "Jo is back.",
+    );
+    expect(w.say(st({ role: "host", k: 800, here: [true, true, true] }), 41_000)).toBe("");
   });
 
   it("says so when the phones did not agree on the score", () => {
@@ -106,5 +136,30 @@ describe("the one line about the line", () => {
     expect(sam.say(st({ k: 10, waiting: true, host: 1, round: 2 }), 2700)).toBe(
       "Taking over the game…",
     );
+  });
+
+  it("somebody who left on purpose stepped away: his phone didn't drop", () => {
+    const AWAY2 = [false, false, true, false, false, false];
+    const w = new ParkWords(0, NAMES);
+    w.say(st({ role: "host", k: 10 }), 0);
+    expect(w.say(st({ role: "host", k: 16, here: [true, true, false], away: AWAY2 }), 100)).toBe(
+      "Jo stepped away. The computer plays for them.",
+    );
+    // And the one who ran the game: the next in line is told the same way.
+    const sam = new ParkWords(1, NAMES);
+    sam.say(st({ k: 10 }), 0);
+    expect(
+      sam.say(
+        st({
+          role: "host",
+          round: 2,
+          host: 1,
+          k: 11,
+          here: [false, true, true],
+          away: [true, false, false, false, false, false],
+        }),
+        400,
+      ),
+    ).toBe("Cory stepped away. Your phone runs the game now.");
   });
 });

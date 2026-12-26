@@ -14,6 +14,7 @@ const room: RoomView = {
   seats: [seat("Cory", { you: true, host: !guest }), seat("Tommy K", { host: guest, outfit: outfitText(TEAM_OUTFITS["light"]![1]!) }), seat("Maximilian the Second")],
   after: { won: s !== "lost", score: s === "lost" ? [18, 21] : [22, 20], team: "rattlers", next: s === "lost" || s === "versus" ? null : "deep", mine: s === "guest" || s === "wait" ? "in" : "ask", waitingFor: s === "wait" ? ["Maximilian the Second"] : [], versus: s === "versus", people: s === "versus" ? [...three, f("Dre", false, false, 12, 6, 1, 0, 0, 1), f("Big Mo", false, false, 8, 1, 0, 0, 0, 0), f("Sam", false, false, 0, 0, 0, 0, 0, 0)] : three.map((p, k) => ({ ...p, inNext: s === "wait" && k < 2 })) },
 };
+if (q.has("gym")) Object.assign(room.after!, { team: "gym", next: null, gym: s === "lost" ? { stays: false, row: 0 } : { stays: true, row: 3 } });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RoomLook room={room} onClose={no} /></div>);
 setTimeout(() => { const t = q.get("tap"); if (t) [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === t)?.click(); }, 2600);
 setTimeout(() => (document.title = "done"), 4500);

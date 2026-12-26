@@ -24,6 +24,45 @@ export function keepOutfit(o: Outfit): void {
   }
 }
 
+/** Outfits put away in the closet to wear again: three, each with a name he gives it. Kept on this phone only. */
+export interface Fit {
+  name: string;
+  outfit: Outfit;
+}
+export const FITS = 3;
+const FITS_KEY = "bb-park-fits";
+/** What a fit may be called: one line, not long. Without a name it goes by its place. */
+export const fitName = (name: unknown, i: number): string => (typeof name === "string" ? Array.from(name.replace(/\s+/g, " ").trim()).slice(0, 16).join("").trim() : "") || `Fit ${i + 1}`;
+/** Always three; an empty place, or one that can't be read, is null. */
+export function myFits(): (Fit | null)[] {
+  let kept: unknown;
+  try {
+    kept = JSON.parse(window.localStorage.getItem(FITS_KEY) ?? "null");
+  } catch {
+    kept = null;
+  }
+  return Array.from({ length: FITS }, (_, i) => {
+    const f = (Array.isArray(kept) ? kept[i] : null) as { name?: unknown; outfit?: unknown } | null | undefined;
+    const outfit = readOutfit(typeof f?.outfit === "string" ? f.outfit : undefined);
+    return outfit ? { name: fitName(f?.name, i), outfit } : null;
+  });
+}
+/** Puts one away in a place (or empties it), and says what is there now. What he wears doesn't change. */
+export function keepFit(i: number, fit: Fit | null): (Fit | null)[] {
+  const all = myFits().map((f, k) => (k === i ? fit && { name: fitName(fit.name, i), outfit: fit.outfit } : f));
+  try {
+    window.localStorage.setItem(FITS_KEY, JSON.stringify(all.map((f) => f && { name: f.name, outfit: outfitText(f.outfit) })));
+  } catch {
+    // (A full or closed store: it lasts as long as the closet is open.)
+  }
+  return all;
+}
+/** The same clothes, whatever order they were written down in. */
+export const sameOutfit = (a: Outfit, b: Outfit): boolean => {
+  const plain = (o: Outfit) => outfitText(readOutfit(outfitText(o)) ?? o);
+  return plain(a) === plain(b);
+};
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** How far apart two colors look, 0 to about 440. Under `CLOSE` you can't tell two men apart in a fast play. */
 export const apart = (a: string, b: string): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));

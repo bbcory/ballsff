@@ -1,3 +1,4 @@
+// (ink: &ids=s-mix-0,s-nature-1&skins=f0c8a0,5a3825 shows those designs on those skins.)
 // A sheet of heads (or whole men): /looks.html?what=hair|beard|head|brow|eye|skin|ink|gear:<slot>|mix&name=x[&shot=full][&turn=0.4][&level=0][&cols=8]
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -36,7 +37,7 @@ const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { 
   : w0 === "eye" ? EYES.map((e) => ({ label: e.label, skin: "#c78d63", hero: { ...base, eye: e.v } }))
   : w0 === "skin" ? SKINS.map((s) => ({ label: s, skin: s, hero: base }))
   : w0 === "crowd" ? Array.from({ length: Number(q.get("n") ?? 15) }, (_, i) => { const s = Number(q.get("seed") ?? 1) * 1000 + i * 7919; return { label: `player ${i + 1}`, skin: SKINS[(i * 5 + 3) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 7) % HEADS.length]!.v, hair: { style: HAIRS[(i * 11 + 2) % HAIRS.length]!.v, color: "#15110f" }, ink: inkFor(["both", "both", "left", "both", "right"][i % 5] as "both", s) } }; })
-  : w0 === "ink" ? (q.get("arcade") ? (q.get("ids") ? q.get("ids")!.split(",").map((v) => ({ v, label: v })) : WORN) : INKS).map((s) => ({ label: s.label, skin: "#a87450", hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
+  : w0 === "ink" ? (q.get("arcade") ? (q.get("ids") ? q.get("ids")!.split(",").map((v) => ({ v, label: v })) : WORN) : INKS).flatMap((s) => (q.get("skins")?.split(",").map((x) => `#${x}`) ?? ["#a87450"]).map((skin) => ({ ...s, skin }))).map((s) => ({ label: s.label, skin: s.skin, hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
   : w0 === "slide" ? (k ? [k] : FACE_KEYS).flatMap((f) => [-1, 1].map((v) => ({ label: f + v, hero: { ...base, face: { [f]: v } } })))
   : w0 === "gear" ? GEAR.find((g) => g.k === slot)!.options!.map((o) => ({ label: o.name, hero: base, gear: { ...(slot === "kneeK" ? { knee: "both" } : slot === "wide" ? { wrist: "both" } : {}), [slot!]: o.id } }))
   : Array.from({ length: Number(q.get("n") ?? 24) }, (_, i) => ({ label: "", hero: {}, id: "r" + i }) as never);
@@ -86,7 +87,7 @@ list.forEach((o, i) => {
   const wt = wts ? wts[Math.floor(i / cols) % wts.length]! : undefined;
   const ap = { ...appearanceOf({ id, ht: 78, wt: wt ?? Number(q.get("wt") ?? 212), ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? (tile ? "#a9714d" : "#8d5a3c") } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
   const fbB = q.get("fb") && wt ? padBuild((wt - 190) / 130) : null;
-  const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), AR ? "arcade" : null);
+  const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), AR ? "arcade" : null, !!AR);
   const t0 = performance.now();
   const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
   ms += performance.now() - t0;

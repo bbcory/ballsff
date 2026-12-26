@@ -5,7 +5,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { Drill, drillIdOf } from "@/lib/career/nba/world/drills";
-import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import { isPaused, usePause, useSideways } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import type { DrillScreenProps } from "../../slots";
@@ -113,7 +113,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
           <div className="text-[11px] tabular-nums text-muted-foreground">{Math.min(n + 1, drill.def.reps)} of {drill.def.reps}</div>
         </div>
         {say && (
-          <div key={say.n} className="pointer-events-none absolute inset-x-0 top-[24%] text-center">
+          <div key={say.n} className="pointer-events-none absolute inset-x-0 bottom-[16%] text-center">
             <span className={`nbp-pop inline-block font-display text-4xl leading-none drop-shadow ${say.good ? "text-success" : "text-foreground"}`}>{say.t}</span>
           </div>
         )}
@@ -143,11 +143,13 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
 /** What to do, before it starts. (Its own piece so Leave goes through the locked screen's own menu.) */
 function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);
+  const side = useSideways();
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/75 p-3">
       <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
         <div className="font-display text-3xl leading-none">{drill.def.name}</div>
         <p className="mx-auto mt-2 max-w-[42ch] text-[14px] leading-snug text-muted-foreground">{drill.def.how}</p>
+        {side && <p className="mx-auto mt-2 text-[14px] font-semibold">Turn your phone sideways, top to the left.</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={pause} className="h-12 border border-border px-4 text-sm font-semibold">
             Leave

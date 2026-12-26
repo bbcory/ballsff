@@ -16,7 +16,7 @@ const stop = async (why = "") => {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* still letting go */ }
   process.exit(why ? 1 : 0);
 };
-setTimeout(() => void stop("time is up"), 290000);
+setTimeout(() => void stop("time is up"), Number(process.env["SECS"] ?? 290) * 1000);
 for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -51,7 +51,7 @@ for (const a of plays) {
     await touch("touchEnd", []);
   };
   const seen: Record<string, number> = {};
-  const end = Date.now() + Math.floor(245000 / plays.length);
+  const end = Date.now() + Math.floor((Number(process.env["SECS"] ?? 290) - 45) * 1000 / plays.length);
   let last = "";
   let [busy, turn] = [0, 0];
   while (Date.now() < end) {
@@ -64,13 +64,22 @@ for (const a of plays) {
     const keep = async (k: string) => { if (!seen[k]) await shot(k); seen[k] = (seen[k] ?? 0) + 1; };
     if (s.ring) await keep("ring");
     if (s.screen) await keep("screen");
-    if (/HEAVY|CHARGE/.test(s.said)) await keep(/HEAVY/.test(s.said) ? "heavy" : "charge");
+    if (/CHARGE/.test(s.said)) await keep("charge");
+    if (/heavy/i.test(s.name)) await keep("heavy");
     if (s.lesson && s.lesson !== last) {
       await Bun.sleep(350);
       await keep(`lesson-${s.lesson}`);
       if (["attack", "cut", "block"].includes(s.lesson)) await swipe(0, -60);
       else if (["cross", "stay"].includes(s.lesson)) await swipe(60, 0);
       else if (s.lesson === "back") await swipe(0, 60);
+      else if (s.lesson === "glass") {
+        const c = (i: number) => at(W * 0.68 + 26 * Math.sin((i * Math.PI) / 5), H * 0.55 - 26 * Math.cos((i * Math.PI) / 5));
+        await touch("touchStart", [c(0)]);
+        for (let i = 1; i <= 11; i++) await touch("touchMove", [c(i)]);
+        await touch("touchEnd", []);
+        await Bun.sleep(500);
+        await shot("circled");
+      }
       else {
         const p = s.lesson === "pass" && s.ring ? { x: s.ring[0], y: s.ring[1] } : at(W * 0.68, H * 0.55);
         await touch("touchStart", [p]);

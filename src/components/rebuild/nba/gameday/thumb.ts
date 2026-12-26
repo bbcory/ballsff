@@ -14,8 +14,9 @@
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
  * What teaches it: teach.ts and thumb-help.tsx. The MOVE button's flicks are the same three (`moveFor`).
  */
-import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { cueFor, onFire } from "@/lib/rebuild/nba/play/arcade";
 import { CT } from "@/lib/rebuild/nba/play/court";
+import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { MOVES, type Ent, type HoopSim, type MoveKind } from "@/lib/rebuild/nba/play/sim";
 import type { Swipe } from "../../gameday/swipe";
@@ -78,6 +79,16 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
   return best;
 }
 
+/** Alone on his way in, still further out than the throw off the glass goes: a circle now is for when he is near enough. */
+export function glassSoon(s: HoopSim, me: Ent): boolean {
+  if (!s.arc?.rules.stunts || s.phase !== "live" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.park?.check || s.park?.clear === false || circles(s, me)) return false;
+  const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);
+  if (rim < 14 || rim > 36 || s.toward(me) < 0.6) return false;
+  // (Park, on fire: only somebody right in front of him is in the way.)
+  if (s.park && onFire(s, me.team)) return !walled(s, me);
+  // (Nobody between him and it, or near enough to get there first.)
+  return !s.side(1).some((d) => !d.down && d.stun <= 0 && Math.hypot(d.x - CT.rimX, d.y - CT.rimY) < rim + 0.5);
+}
 /** The ball is on its way to him: what he swipes now is for when he has it. */
 export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
 

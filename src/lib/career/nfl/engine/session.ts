@@ -337,7 +337,9 @@ export class CareerSession {
   /** What the other side's coach calls on defense, or his own. */
   private look(q: Question): DefLook {
     const long = q.down >= 2 && q.togo >= 8;
-    const w: [DefLook, number][] = [["zone", 34], ["man", 30], ["deep", long ? 22 : 10], ["blitz", q.down === 3 ? 26 : 16]];
+    // (Arcade career: a linebacker is sent more often the better he is at it.)
+    const sent = this.arcade && this.job === "def" && this.pos === "LB" ? Math.max(0, (this.ask.player.now["bli"] ?? 0) - 60) * 1.2 : 0;
+    const w: [DefLook, number][] = [["zone", 34], ["man", 30], ["deep", long ? 22 : 10], ["blitz", (q.down === 3 ? 26 : 16) + sent]];
     let r = this.rng.next() * w.reduce((t, x) => t + x[1], 0);
     for (const [l, n] of w) if ((r -= n) <= 0) return l;
     return DEF_LOOKS[1] as DefLook;

@@ -10,6 +10,14 @@ export const WORDS = {
   slow: 900,
   /** How long news stays up. */
   news: 4000,
+  /** A phone not heard at all this long into a game is not coming: the computer has its man, and that is said. */
+  late: 10_000,
+  /**
+   * A friend whose page is still putting the court up when the game starts is quiet for a few seconds, and the
+   * computer has his man meanwhile. That is not a dropped phone and not news: nothing is said about seats coming and
+   * going this early (a goodbye he said himself still is).
+   */
+  settle: 10_000,
 };
 
 export class ParkWords {
@@ -22,6 +30,9 @@ export class ParkWords {
   /** The host that was just replaced: his seat going quiet a moment later is the same news, not a second one. */
   private left = -1;
   private leftAt = -1e9;
+  /** The seats this phone has been told are gone: only they can be "back". */
+  private readonly out = new Set<number>();
+  private began = -1;
 
   constructor(
     /** This phone's seat. */
@@ -37,6 +48,7 @@ export class ParkWords {
   say(s: PhoneState, now: number): string {
     const was = this.was;
     this.was = s;
+    if (this.began < 0) this.began = now;
     if (s.k !== this.lastK) {
       this.lastK = s.k;
       this.stuckAt = now;
@@ -44,27 +56,38 @@ export class ParkWords {
     }
     if (was && !s.over) {
       if (s.round !== was.round && s.round > 1) {
-        const old = this.name(was.host);
+        // (Somebody who put the app away, paused or left said so himself: he "stepped away", his phone didn't drop.)
+        const old = s.away[was.host]
+          ? `${this.name(was.host)} stepped away.`
+          : `${this.name(was.host)}'s phone dropped.`;
         this.left = was.host;
         this.leftAt = now;
+        this.out.add(was.host);
         this.tell(
           s.host === this.seat
             ? was.host === this.seat
               ? ""
-              : `${old}'s phone dropped. Your phone runs the game now.`
+              : `${old} Your phone runs the game now.`
             : was.host === this.seat
               ? `Your line dropped. ${this.name(s.host)}'s phone runs the game now.`
-              : `${old}'s phone dropped. ${this.name(s.host)}'s phone runs the game now.`,
+              : `${old} ${this.name(s.host)}'s phone runs the game now.`,
           now,
         );
       } else
         for (let k = 0; k < this.names.length; k++) {
           if (k === this.seat || k === s.host || s.here[k] === was.here[k]) continue;
           if (!s.here[k] && k === this.left && now - this.leftAt < 8000) continue;
+          if (now - this.began < WORDS.settle && !s.away[k] && !this.out.has(k)) continue;
+          // "Back" is news only about somebody who was said to be gone: at the start of a game everybody's phone is
+          // heard for the first time, and that is nobody coming back.
+          if (s.here[k] && !this.out.delete(k)) continue;
+          if (!s.here[k]) this.out.add(k);
           this.tell(
             s.here[k]
               ? `${this.name(k)} is back.`
-              : `${this.name(k)}'s phone dropped. The computer plays for them.`,
+              : s.away[k]
+                ? `${this.name(k)} stepped away. The computer plays for them.`
+                : `${this.name(k)}'s phone dropped. The computer plays for them.`,
             now,
           );
         }
@@ -81,8 +104,16 @@ export class ParkWords {
           : "Bad line. Catching up…";
     }
     if (now - this.newsAt < WORDS.news) return this.news;
-    // Still gone: keep saying so, quietly, so nobody wonders why a teammate plays differently.
-    const gone = this.names.map((_, k) => k).filter((k) => k !== this.seat && s.here[k] === false);
+    // Still gone: keep saying so, quietly, so nobody wonders why a teammate plays differently. (Only somebody who was
+    // there and went: a phone not heard yet in a game's first moment is not gone.)
+    const gone = this.names
+      .map((_, k) => k)
+      .filter(
+        (k) =>
+          k !== this.seat &&
+          s.here[k] === false &&
+          (this.out.has(k) || now - this.began > WORDS.late),
+      );
     if (gone.length)
       return gone.length === 1
         ? `The computer plays for ${this.name(gone[0]!)}.`

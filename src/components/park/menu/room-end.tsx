@@ -30,6 +30,8 @@ export interface AfterView {
   waitingFor: readonly string[];
   /** People only. `mine`: on this phone's team. `inNext`: has said he is in. Left out when the numbers aren't the whole game's. */
   people?: readonly { name: string; you: boolean; mine: boolean; inNext?: boolean; s: EndStats }[];
+  /** Five on five in the Old Gym (`team` is no park team then): whether their five stays on, and how many it has won in a row. */
+  gym?: { stays: boolean; row: number } | undefined;
   /** People were on both teams. */
   versus?: boolean;
 }
@@ -47,6 +49,11 @@ export function bestOf(s: EndStats): string {
   const top = all.reduce((a, b) => (b[0] > a[0] ? b : a));
   return top[0] > 0 ? top[1] : "";
 }
+/** What is said under the score. */
+export const underScore = (a: Pick<AfterView, "gym" | "versus" | "team">): string => {
+  if (a.gym) return a.gym.stays ? `Your five stay on${a.gym.row > 1 ? `: ${a.gym.row} in a row` : ""}` : "Your five sit down. New teammates next game";
+  return a.versus ? "Against each other" : `Against ${parkTeam(a.team).name}`;
+};
 /** "Dre", "Dre and Tommy", "Dre, Tommy and Sam". */
 export const names = (n: readonly string[]) => (n.length < 2 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`);
 
@@ -72,7 +79,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
       right={
         toRoom && !asking ? (
           <button type="button" onClick={toRoom} className="min-h-11 rounded-2xl px-3 text-[15px] font-bold">
-            Change team
+            {after.gym ? "Change game" : "Change team"}
           </button>
         ) : undefined
       }
@@ -111,7 +118,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
               </button>
             )}
             <button type="button" className={next ? "rx-alt" : "rx-cta"} onClick={() => room.again?.()}>
-              Again
+              {after.gym ? (after.gym.stays ? "Next five" : "Get back in") : "Again"}
             </button>
             {out}
           </div>
@@ -120,7 +127,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
         <div className="min-h-0 min-w-0 flex-1">
-          <SquadStage men={standing(room.seats)} label="Your squad" />
+          <SquadStage men={standing(room.seats, room.side)} label="Your squad" />
         </div>
         <div className="landscape:grid landscape:w-[50%] landscape:overflow-y-auto landscape:[align-content:safe_center]">
           <div className="text-center">
@@ -130,7 +137,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
                 {after.score[0]} - {after.score[1]}
               </span>
             </p>
-            <p className="mt-1 text-[15px] leading-tight text-muted-foreground">{after.versus ? "Against each other" : `Against ${parkTeam(after.team).name}`}</p>
+            <p className="mt-1 text-[15px] leading-tight text-muted-foreground">{underScore(after)}</p>
           </div>
           <ul className="mt-2 landscape:mt-1" aria-label="How everybody played">
             {lines.map((f, k) => (

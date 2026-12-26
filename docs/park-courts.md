@@ -371,3 +371,26 @@ Watched as runs of frames, with the answers fired by hand on the bench (`place.e
 - Old Gym: the board throws no shadow (its four struts lay on the floor as a scribble); the rim still does.
 - `own-arena.ts` takes the stadium's two fixes for men who went dotted in a tackle (a body kept from the last down
   keeps its mark; `watch(..., also)` keeps the other men of the hit solid).
+
+### How the places hold up (Dec 26)
+Measured on the PC (headless Chrome, its own graphics card), on the test pages: not in the app, not on a phone.
+- Ten opens and leaves of each of the six: nothing piles up. Shapes and pictures are let go, no listener stays, the
+  graphics context is given back, memory does not climb, the tenth opens as fast as the first.
+- Processor slowed four times, tap to first picture: Cage 1.5 s, Shore 1.25 s, Old Gym 1.5 s (arena 1.3 s); Lot
+  1.1 s, Roof 0.9 s, Sand 0.9 s (stadium 0.8 s). The first picture is the long part everywhere: shaders, the men
+  standing up, pictures going to the graphics chip.
+- Mended, looks unchanged (before and after compared point by point): crowd figures are made once and kept
+  (`people.ts`), `chunk` writes its box straight into arrays (`kit.ts`), the Roof's windows go in as four corners.
+  The fields' build fell from about 0.4-0.6 s to 0.15 s at four times slower.
+- The tools: `scripts/park/hold.ts` (a browser of its own with the processor slowed, and a profile by function),
+  `court.html?cycle=10`, `hold-field.js`, `hold-park.js` (closet, game, closet).
+
+### The very first open (Dec 26)
+Measured on a finished build of the Park page alone (`scripts/park/vite.build.config.ts`, `first-open.ts`), on the
+PC with the processor slowed four times and the line held to 20 and to 4 megabits. Not a phone.
+- Empty store: menu 1-2 s, closet 15-20 s, first game on the Cage 24-27 s, the gym 8-10 s. Full store: 1-3 s each.
+- About 5.3 MB in all, nothing fetched twice. The wait is not the download: it is the players' shader (about 130
+  thousand letters), built once per version by the graphics driver, 5-12 s each on this PC with the page frozen.
+  The places' own shaders are nothing next to it.
+- Mended: the Park menu fetches the game's and the closet's files ahead while he chooses (`park/warm.ts`); the
+  closet says "Getting your player ready..." until he is drawn. The shader itself is the players' and is not touched.

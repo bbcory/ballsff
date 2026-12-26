@@ -48,8 +48,11 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   const shape = new THREE.MeshBasicMaterial({ color: 0x2a3042 });
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
   const up: (Up | undefined)[] = [];
+  let there = false;
   let step = 4;
   let seats = 3;
+  // How wide a place each man needs: a very heavy one more.
+  let room = 4.3;
   // One man alone: where the camera is, where it is going, and how far he is turned.
   let at: Shot = [...PARTS.full];
   let to: Part = "full";
@@ -70,7 +73,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     if (seats === 1) return;
     // Far enough back for the tallest man and for a third of the width each.
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(8.1 / (2 * half), (3 * 4.3) / (2 * half * cam.aspect));
+    const d = Math.max(8.1 / (2 * half), (3 * room) / (2 * half * cam.aspect));
     step = (2 * d * half * cam.aspect) / 3;
     cam.position.set(0, 4.4, d);
     cam.lookAt(0, 3.6, 0);
@@ -112,8 +115,10 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     a.flow(dt, first);
   };
   const show = async (men: readonly StageMan[]) => {
-    if (men.length !== seats) {
+    const need = men.some((x) => x.wt > 270) ? 5 : 4.3;
+    if (seats !== men.length || room !== need) {
       seats = men.length;
+      room = need;
       size();
     }
     const mine = ++turn;
@@ -159,10 +164,13 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
     r.render(scene, cam);
+    there ||= up.some(Boolean);
   };
   raf = requestAnimationFrame(frame);
   return {
     show: (m: readonly StageMan[]) => void show(m),
+    /** Whether somebody has been drawn yet (the first picture of a man is the long one: the screen says so meanwhile). */
+    there: () => there,
     /** One man alone: turn him (radians), and come closer to a part of him. */
     spin: (by: number) => void (turnTo += by),
     look(p: Part) {
