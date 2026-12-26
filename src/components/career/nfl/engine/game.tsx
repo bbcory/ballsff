@@ -51,9 +51,11 @@ const HOW: Record<FootballPos, string[]> = {
 };
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
-const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
+const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
   buttons: "With the ball, the left thumb steers and every move has its own button. The tackler shows which one beats him. Go just before he gets there.",
+  // (The picker above it has just said which.)
+  asked: "With the ball, the tackler shows which move beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
@@ -240,7 +242,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
