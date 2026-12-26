@@ -159,4 +159,8 @@ describe("one on one at the Cage", () => {
     expect(afterOne(row, [4, 7])).toEqual({ lost: [4, 7], won: row.won, next: { won: [], best: 3 } });
     expect(afterOne(row, null).next).toEqual({ won: [], best: 3 });
   });
+  it("an even seed gives him the ball first: his very first game here takes one (components/park/cage-one.tsx)", () => {
+    for (const seed of [0, 2, 48, 999998]) expect(new ParkGame(oneSetup(testSquad()[0]!, 1, seed)).sim.offTeam).toBe(0);
+    expect(new ParkGame(oneSetup(testSquad()[0]!, 1, 7)).sim.offTeam).toBe(1);
+  });
 });

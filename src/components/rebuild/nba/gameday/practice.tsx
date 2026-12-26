@@ -329,6 +329,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** What SHOOT would be from here on the drive ("DUNK", "LAY-UP", or "" for a shot). */
   const [fin, setFin] = useState("");
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
+  /** He has the ball and has to take it back past the arc first: SHOOT does nothing then. */
+  const off = lab?.big === "TAKE IT BACK";
+  const backAt = useRef<HTMLDivElement>(null);
   const [no3d, setNo3d] = useState(false);
   // No court to show it on: whatever the screen has to say must be seen.
   useEffect(() => {
@@ -995,6 +998,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The arcade game: the buttons light for what he can do, and an arrow says which way the ball is going.
       if (s.arc) arc.current?.frame(s, me, c, { big: shootBtn.current, small: smallBtn.current, heat: heat.current }, () => buzz("light"));
+      // What he has to do before he may shoot, at the nearest place to do it.
+      if (backAt.current) {
+        const a = Math.atan2(me.x - CT.rimX, Math.max(6, me.y - CT.rimY)), r = CT.arc + 2.5;
+        const p = c?.project(CT.rimX + Math.sin(a) * r, CT.rimY + Math.cos(a) * r, 0);
+        const box = root.current;
+        if (p && box) backAt.current.style.transform = `translate(${Math.min(box.clientWidth - 90, Math.max(90, p[0])).toFixed(0)}px, ${Math.min(box.clientHeight - 30, Math.max(120, p[1])).toFixed(0)}px) translate(-50%, -50%)`;
+      }
       if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
@@ -1259,6 +1269,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
+        {off && (
+          <div ref={backAt} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display text-3xl leading-none text-warning drop-shadow-[0_2px_4px_rgb(0_0_0/.9)]">
+            Take it back here
+          </div>
+        )}
+
         {/* Top row. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
           <div className="flex gap-1.5">
@@ -1520,10 +1536,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             onPointerUp={shootLift}
             onPointerCancel={shootLift}
             onContextMenu={(e) => e.preventDefault()}
+            data-off={off || undefined}
             className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
+            {/* (While he has to take it back it is no button to press: gray, and what to do stands at the arc.) */}
+            {loose ? "JUMP" : fin && !side ? fin : off ? "SHOOT" : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
         {apart && !intro.on ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}

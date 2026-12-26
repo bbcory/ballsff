@@ -5,12 +5,14 @@
  * Only a game played to its end is written: walking out, or a game the phone cut off, changes nothing. Whatever can't be read (nothing kept,
  * rubbish, an older phone) says "never met".
  */
-import type { Store } from "./kept";
+/** (Both sports' stores fit: nothing is ever taken away here.) */
+type Store = Pick<Storage, "getItem" | "setItem">;
 
 export type ParkSport = "hoops" | "football";
 /** [his, theirs], as the game ended. */
 export type LastScore = readonly [number, number];
 
+// (Not "bb-park-last": that is the team he played last, kept.ts, and each would wipe out the other.)
 const KEY = "bb-park-scores";
 /** No more teams than this are remembered; the ones met longest ago go first. */
 const MOST = 200;

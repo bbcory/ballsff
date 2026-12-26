@@ -1,3 +1,4 @@
+import { keepLast, lastTeam } from "./kept";
 import { describe, expect, it } from "vitest";
 import type { Store } from "./kept";
 import { keepLastScore, lastScore } from "./last-score";
@@ -56,11 +57,12 @@ describe("the last score against each team", () => {
     expect(lastScore(s, "hoops", "t2")).toEqual([21, 2]);
     expect(lastScore(s, "hoops", "new")).toEqual([21, 0]);
   });
-  it("leaves the Park's other notes alone (the team he played last has a key of its own)", () => {
-    const s = store();
-    s.setItem("bb-park-last", JSON.stringify("sunday"));
-    keepLastScore(s, "hoops", "sunday", [21, 8]);
-    expect(s.getItem("bb-park-last")).toBe(JSON.stringify("sunday"));
-    expect(lastScore(s, "hoops", "sunday")).toEqual([21, 8]);
+  it("and the team he played last don't get in each other's way", () => {
+    const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    keepLast(s, "deep");
+    keepLastScore(s, "hoops", "deep", [19, 21]);
+    expect(lastTeam(s)).toBe("deep");
+    keepLast(s, "watch");
+    expect(lastScore(s, "hoops", "deep")).toEqual([19, 21]);
   });
 });

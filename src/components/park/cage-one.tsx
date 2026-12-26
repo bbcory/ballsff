@@ -14,8 +14,8 @@ import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { phone } from "@/lib/park/kept";
-import { backOne, beginOne, endOne, keepOne, type OneGame } from "@/lib/park/one-kept";
-import { habitLine, metMan } from "@/lib/park/one-known";
+import { backOne, beginOne, endOne, keepOne, keptOne, type OneGame } from "@/lib/park/one-kept";
+import { habitLine, knownMen, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 const STEP = 1 / 60;
@@ -28,6 +28,14 @@ const OVER =
 const newSeed = () => Math.floor(Math.random() * 1e6);
 type Ended = ReturnType<typeof endOne>;
 
+/** Nobody has been played here on this phone yet. */
+const neverHere = () => {
+  const k = keptOne(phone());
+  return !k.game && !k.offer && !k.row.won.length && !k.row.best && !knownMen(phone()).men.length;
+};
+/** An even seed gives him the ball first (game.ts): for his very first game, to try walking and shooting in peace. */
+const hisBall = (seed: number) => seed - (seed % 2);
+
 /** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
   const m = oneMan(number), t = m.team;
@@ -39,7 +47,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
     // (Opened from the card where a rematch waits: that one.)
-    const g = (backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game;
+    const g = (backOne(phone(), newSeed(), you) ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
     hisCourt(g.number);
     return g;
   });
@@ -242,11 +250,12 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
       </div>
     );
   const sim = game.sim;
-  if (game.cleared || game.checking || sim.phase !== "live") return null;
+  // (His own is said at the arc: practice.tsx.)
+  if (game.cleared || game.checking || sim.phase !== "live" || sim.offTeam === 0) return null;
   return (
     <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
       <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-        {sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "HE HAS TO TAKE IT BACK"}
+        HE HAS TO TAKE IT BACK
       </span>
     </div>
   );
