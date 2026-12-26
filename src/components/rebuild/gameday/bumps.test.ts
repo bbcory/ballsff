@@ -18,9 +18,9 @@ describe("two men up for one ball", () => {
     expect(bumpOf("bump:a:b:0", [at("a", 0, 0), at("b", 1, 0)])).toEqual([]);
     expect(bumpOf("bump:a:c:2", [at("a", 0, 0), at("b", 1, 0)])).toEqual([]);
   });
-  it("comes down as he was hit, and leaves a clean landing alone", () => {
+  it("comes down as he was hit, and leaves a clean landing and a fall to the jump", () => {
     expect(landOf("air:land:a:stumble", "right")).toEqual({ who: "a", id: "adStumble", flip: true, air: false });
-    expect([landOf("land:a:fall", "front")?.id, landOf("land:a:fall", "left")?.id]).toEqual(["adBack", "adSide"]);
+    expect([landOf("land:a:fall", "front"), landOf("land:a:fall", "left")]).toEqual([null, null]);
     expect([landOf("land:a:clean", "left"), landOf("land:a:fall", null)]).toEqual([null, null]);
   });
 });
