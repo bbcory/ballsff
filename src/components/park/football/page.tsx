@@ -18,6 +18,8 @@ import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { billOf } from "@/components/park/menu/bill";
+import { lastScore } from "@/lib/park/last-score";
 import { today } from "@/lib/park/today";
 import { invited } from "@/lib/park/net/invite";
 
@@ -90,7 +92,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Park" onClose={onClose}>
       <ParkSide
-        next={{ why: next.why, name: team.name, c: team.c, line: team.weakness, button: next.why === "Last time you played" ? "Play them again" : "Play", onPlay: () => play(next.id) }}
+        next={{ why: next.why, name: team.name, c: team.c, line: team.weakness, bill: billOf(lastScore(phone(), "football", next.id)), button: next.why === "Last time you played" ? "Play them again" : "Play", onPlay: () => play(next.id) }}
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
         who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
         // (Park game's: him against one corner at the Lot, four balls a go. The warm-up without a corner is inside it.)

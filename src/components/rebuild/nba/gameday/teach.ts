@@ -10,9 +10,11 @@ import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassSoon, type Act, type Role } from "./thumb";
 
-export type Lesson = "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
-/** Four words at the most, and how the drawn thumb goes. */
+export type Lesson = "walk" | "shoot" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
+/** Four words at the most (but for the two that stay, STAYS), and how the drawn thumb goes. */
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
+  walk: { say: "Drag here: walk", go: "side" },
+  shoot: { say: "Hold. Let go when the bar is gold", go: "tap" },
   attack: { say: "Swipe up: attack", go: "up" },
   cross: { say: "Swipe sideways: crossover", go: "side" },
   back: { say: "Swipe down: step back", go: "down" },
@@ -27,7 +29,12 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
-const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${k}`] ?? 0) >= TEACH.most;
+/** One on one, somebody's very first game: how he walks and how he shoots. They stand there until he has done it, once is enough, and nothing else is said
+ *  before. (Three of three people new to it would have given up over these two: the stick is only seen once it is touched, and SHOOT is held.) */
+export const STAYS: readonly Lesson[] = ["walk", "shoot"];
+/** Two men on the court: there is nobody to pass to, so nothing may wait until he can. */
+const solo = (s: HoopSim) => s.ents.length === 2;
+const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= (STAYS.includes(k) ? 1 : TEACH.done) || (l[`saw_${k}`] ?? 0) >= TEACH.most;
 
 /** Park, once: his team is on fire and he is alone on his way in. Until he has done it, or been shown it three times. */
 export const glassTime = (s: HoopSim, me: Ent, l: Learned): boolean => !!s.park && s.park.clear !== false && onFire(s, me.team) && !l["glass"] && (l["saw_glass"] ?? 0) < 3 && (glassSoon(s, me) || circles(s, me));
@@ -38,7 +45,13 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   // (Never with the ball in the air, nor in Park while it is being checked.)
   if (s.phase !== "live" || !role || s.ball.state !== "held" || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
-  const basics = FIRST.every((k) => knows(l, k));
+  const alone = solo(s);
+  if (alone) {
+    if (!knows(l, "walk")) return "walk";
+    // (Not while he has to take it back: SHOOT is something else then.)
+    if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
+  }
+  const basics = FIRST.every((k) => (alone && k === "pass") || knows(l, k));
   if (role !== "ball" && !basics) return null;
   if (role === "def") {
     const c = cueFor(s, me);
@@ -50,7 +63,7 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   const d = s.ents[me.man];
   const near = d ? Math.hypot(d.x - me.x, d.y - me.y) : 99;
   // (The crossover after the other two, the step back after that.)
-  const two = knows(l, "attack") && knows(l, "pass");
+  const two = knows(l, "attack") && (alone || knows(l, "pass"));
   return first(rim > 10 && rim < 30 && "attack", !!mark && s.openness(mark) > 0.15 && "pass", two && near < 7 && rim > 9 && rim < 30 && "cross", basics && near < 5 && rim > 9 && rim < 27 && "back");
 }
 /** What he just did, as the lesson it was. */

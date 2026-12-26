@@ -55,6 +55,8 @@ import {
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
+import { billOf } from "@/components/park/menu/bill";
+import { keepLastScore, lastScore } from "@/lib/park/last-score";
 import { keptOne } from "@/lib/park/one-kept";
 import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -250,6 +252,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           name: nameOf(first),
           c: first === GYM ? undefined : parkTeam(first).c,
           line: first === GYM ? GYM_LINE : parkTeam(first).weakness,
+          bill: billOf(lastScore(phone(), "hoops", first)),
           button: next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again",
           onPlay: () => play(first),
         }}
@@ -441,6 +444,8 @@ function Game({
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;
           countGame(phone(), foe, game.winner === 0);
+          // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
+          keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
           return;
         }
         const now = sim.score[0] + sim.score[1];
@@ -601,9 +606,8 @@ function Hud({
     {guard}
     <div className={`pointer-events-none absolute left-3 z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
-      {back && (
-        <Note>{sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}</Note>
-      )}
+      {/* (His own is said at the arc: practice.tsx.) */}
+      {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
     </div>
     </>
   );

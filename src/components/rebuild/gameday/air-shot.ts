@@ -53,7 +53,7 @@ const SWING = (80 * Math.PI) / 180;
  * followed at once, the look from the side goes out and comes back gently.
  */
 /** He has scored and stays there: so far round to his front the camera comes (radians), in so long (seconds), and so much nearer (yards). His face and his dance are seen. */
-const SCORED = { round: (150 * Math.PI) / 180, in: 0.95, near: 2.2, /** The end zone is so deep, and the camera stays this far before its end (behind it are people, or a fence). */ deep: 10, before: 0.7 } as const;
+const SCORED = { round: (150 * Math.PI) / 180, in: 0.8, near: 2.2, /** The end zone is so deep, and the camera stays this far before its end (behind it are people, or a fence). */ deep: 10, before: 0.7 } as const;
 export class AirCam {
   private scored = 0;
   private lean = 0;
@@ -62,12 +62,13 @@ export class AirCam {
   private room = 0;
   shot(s: AirPractice, dt: number, cut = false, /** A new line-up comes after this one, with a cut: the camera needn't find its way back. */ fresh = false): CamWant {
     const want = this.follow(s, dt, cut);
-    this.scored = cut || !fresh || s.carry?.over !== "touchdown" ? 0 : Math.min(1, this.scored + dt / SCORED.in);
+    this.scored = cut || !fresh || s.carry?.over !== "touchdown" || (s.mode === "corner" && s.free.held !== s.me.id) ? 0 : Math.min(1, this.scored + dt / SCORED.in);
     if (!this.scored) return want;
+    // (Soon off and softly there: most of the dance is to be seen from the front.)
     // (Round by the inside of the field: outside there are people, or a fence.)
-    const u = this.scored * this.scored * (3 - 2 * this.scored), side = (s.me.x > FIELD_W / 2 ? -1 : 1) * (Math.cos(s.heading) >= 0 ? 1 : -1);
+    const v = this.scored ** 0.75, u = v * v * (3 - 2 * v), way = s.mode === "corner" ? -s.way : s.way, side = (s.me.x > FIELD_W / 2 ? -1 : 1) * way;
     // (Only as far round as there is room in front of him: scored deep in the end zone, it stays more beside him.)
-    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (s.way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * s.way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
+    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
     return { ...want, back, orbit: (want.orbit ?? 0) + side * most * u, round: 30 };
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
