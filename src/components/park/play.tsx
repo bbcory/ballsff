@@ -241,8 +241,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         }
         doors={[
           {
-            name: "The Old Gym",
-            line: record[GYM]?.[0] ? `Five on five. ${wonThere(record[GYM][0])}` : "Five on five, winners stay on",
+            name: "Five on five",
+            line: record[GYM]?.[0] ? `The Old Gym. ${wonThere(record[GYM][0])}` : "The Old Gym, winners stay on",
             onOpen: () => play(GYM),
           },
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },

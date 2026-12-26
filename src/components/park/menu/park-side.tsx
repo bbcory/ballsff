@@ -17,7 +17,7 @@ export interface SideTeam {
 }
 /** Won and lost, by team. */
 export type SideRecord = Readonly<Record<string, readonly [won: number, lost: number] | undefined>>;
-/** Another way in: friends, five on five, practice. */
+/** Another way in: friends, five on five, practice. The name says it by itself: held sideways there is only room for that. */
 export interface Door {
   name: string;
   line: string;
@@ -76,18 +76,21 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
             {cut ? "Keep playing" : next.button}
           </button>
         </section>
-        {who}
-      </div>
-      <div className={`mt-3 grid gap-2 ${doors.length > 1 ? "grid-cols-2" : ""}`} role="group" aria-label="Other ways to play">
-        {doors.map((d) => (
-          <button key={d.name} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold leading-tight">{d.name}</span>
-              <span className="mt-0.5 block text-[13px] leading-tight text-muted-foreground">{d.line}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          </button>
-        ))}
+        {/* (Held sideways the other doors are under him, beside the next game: all of it is there without scrolling.) */}
+        <div className="grid gap-3 landscape:content-between landscape:gap-2">
+          {who}
+          <div className={`grid gap-2 ${doors.length > 1 ? "grid-cols-2" : ""}`} role="group" aria-label="Other ways to play">
+            {doors.map((d) => (
+              <button key={d.name} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left landscape:min-h-12 landscape:px-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold leading-tight">{d.name}</span>
+                  <span className={`mt-0.5 block text-[13px] leading-tight text-muted-foreground ${doors.length > 1 ? "landscape:hidden" : ""}`}>{d.line}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <h3 className="mb-2 mt-5 font-display text-2xl leading-none">All eight, easiest first</h3>
       <div className="grid gap-2 landscape:grid-cols-2">
@@ -108,6 +111,7 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
                 ) : (
                   lost > 0 && <span className="shrink-0 font-sans text-[13px] font-bold text-muted-foreground">{times(lost, "Lost")}</span>
                 )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               </span>
               <span className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">{t.weakness}</span>
             </button>

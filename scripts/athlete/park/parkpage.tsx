@@ -31,7 +31,7 @@ const words = (document.querySelector("[role=dialog]")?.textContent ?? "").trim(
 if (want === "play") await tap(find(/^Play( them again| there again)?$/), false);
 if (want === "who") { await tap(find(/^Change player/, /Rivers/)); await tap([...document.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Bell/.test(b.textContent ?? "")), !q.has("open")); }
 if (want === "catch") await tap(find(/^Catch practice/), false);
-if (want === "gym") await tap(find(/^Play five on five/, /^The Old Gym/), false);
+if (want === "gym") await tap(find(/^(Play f|F)ive on five/), false);
 if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);
 console.log(`WANT ${want} (${sport}, ${on ? "has played" : "new"}, ${innerWidth}x${H}): ${taps} taps, ${scrolled} px to scroll; the page is ${((box?.scrollHeight ?? H) / H).toFixed(1)} screens long, ${words} words`);
