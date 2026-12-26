@@ -10,6 +10,8 @@ const FLAT_OUT = 0.93;
 const TO_GROUND = 0.34;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/** Seconds between two "ohh"s, at the least. */
+const GASP = 14;
 /** The words of play/air.ts. */
 const AIR = new Set(["up", "hands", "bump", "land", "ball"]);
 /** A man as far as hearing him goes. */
@@ -25,6 +27,7 @@ export class FootEar extends Ear {
   private yards = 0;
   /** When the ball last came into hands (air.ts), and who is off the ground: by a jump or a dive. */
   private snapped = -9;
+  private gasped = -99;
   private aloft = new Map<string, string>();
   constructor(venue: Venue, roll?: Rand) {
     super(venue, roll);
@@ -175,18 +178,28 @@ export class FootEar extends Ear {
         this.unsay("leather");
         // (On his feet, at his chest: a catch, and no feat.)
         // How well timed it was, where the rules say so: 2 at the top of his jump, 1 near it.
-        if (this.aloft.has(who)) this.say("snapIn", hard === "1" ? 0.46 : 0.78, w && { pan: w.pan, near: Math.max(0.9, w.near) });
+        if (this.aloft.has(who))
+          this.say(
+            "snapIn",
+            hard === "1" ? 0.46 : 0.78,
+            w && { pan: w.pan, near: Math.max(0.9, w.near) },
+          );
         else this.say("leather", 0.44, w);
-        // Taken over somebody who went up for it too: they say so, a breath after the ball.
+        // Taken over somebody who went up for it too, right on him and at the very top: they say so, a breath after the ball. Not every time:
+        // two men nearly always go up, and people who gasp at every catch (10 of 13, recorded at the Lot) are only noise.
         const under =
           m &&
+          hard !== "1" &&
+          this.now - this.gasped > GASP &&
           this.aloft.has(who) &&
           [...this.aloft.keys()].some((id) => {
             const o = man(id);
-            return o && o.side !== m.side && Math.hypot(o.x - m.x, o.y - m.y) < 2.5;
+            return o && o.side !== m.side && Math.hypot(o.x - m.x, o.y - m.y) < 1.4;
           });
-        if (under) this.crowd("moss", 1, 0.2);
-        else if (how === "pick") this.crowd("ooh", 1, 0.2);
+        if (under) {
+          this.gasped = this.now;
+          this.crowd("moss", 1, 0.2);
+        } else if (how === "pick") this.crowd("ooh", 1, 0.2);
       } else if (how === "bobble") this.say("bobble", 0.4, w);
       else if (how === "off") this.say("hands", 0.22, w);
       else if (how === "swat") this.say("swatAway", 0.5, w);
