@@ -11,7 +11,7 @@ import { FEEL } from "../../src/lib/rebuild/nba/play/ratings";
 import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/sim";
 const [what = "sta", lo = "68", hi = "88", N = "8", pos = "SG"] = process.argv.slice(2);
 // (OLD=1: without the jobs ratings.ts gives them.)
-if (process.env["OLD"]) Object.assign(FEEL, { lay: 0, cls: 0, pst: 0, dnk: 0, str: 0, shot: [0, 0, 0], jams: -99, idf: 0, pdf: 0, acc: [0, 0, 0], vrt: 0, swb: 0, pac: [0, 0], vsn: 0, board: 0 });
+if (process.env["OLD"]) Object.assign(FEEL, { lay: 0, cls: 0, pst: 0, dnk: 0, str: 0, shot: [0, 0, 0], jams: -99, idf: 0, pdf: 0, acc: [0, 0, 0], vrt: 0, swb: 0, pac: [0, 0], vsn: 0, sees: 0, gone: 0, board: 0 });
 const MIN = Number(process.env["MIN"] ?? 12);
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")); const O = ["PG", "SG", "SF", "PF", "C"];
 const ros = (t: number): PPlayer[] => { const p = pack.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((a: any, b: any) => b.mpg - a.mpg); return [...p.slice(0, 5).sort((a: any, b: any) => O.indexOf(a.p) - O.indexOf(b.p) || a.ht - b.ht), ...p.slice(5, 10)].map(toPlayer); };

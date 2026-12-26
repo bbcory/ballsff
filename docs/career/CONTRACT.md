@@ -146,3 +146,9 @@ sentence to show.
 - No cash, betting or casino words. Never the owner's name in app text.
 - Copy is plain and direct. No filler. No line reused from scene to scene.
 - Screens fit a phone without scrolling where they can (check 390x844 and 320x640). Semantic color tokens only.
+
+## Box scores and teammates' stats (Dec 25, 2026)
+- `GameResult.box` (`BoxScore`: `us` and `them`, each a list of `BoxLine {id, name, pos, num?, me?, stats}`) is the whole box score of his game. An engine fills it from the game it ran; a world fills it for a simmed game. Stat keys are the contract's own (`passYds`, `rushYds`, `rec`, `tkl`…), plus kickers' `fgm`, `fga`, `xpm`, `xpa`. The lines must add up: passes thrown = passes caught, and his line is the same one the after-game screen shows.
+- `SeasonView.schedule[i].box` is that game's box score, also for a game he sat out, and `SeasonView.team` is every teammate's totals this season (`MateLine` = a box line plus `gp`, `year`, `ovr`).
+- `WorldKit.squads(w)` gives every finished season's team (`Squad {season, stage, team, ab, record, mates}`), for Legacy. Optional: a world without it shows no "Your teams".
+- Shared helpers are in `src/lib/career/box.ts` (`MateBook`, `addToBook`, `bookRows`, `boxTables`). The screens are `components/career/box-score.tsx`. Football is done. Basketball has none yet.

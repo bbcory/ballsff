@@ -2,7 +2,8 @@
  * Career · Football world — pieces every stage shares: a season run (his schedule, totals, grades),
  * taking a finished game into it, the weekly off-the-field choice and its effects, cast names.
  */
-import type { CareerPlayer, Fact, GameResult, Person, SeasonLine, Stage } from "../../contract";
+import { addToBook, bookRows } from "../../box";
+import type { BoxScore, CareerPlayer, Fact, GameResult, Person, SeasonLine, Squad, Stage } from "../../contract";
 import type { NflWorld, SchedGame, SeasonRun, TeamTag } from "./state";
 import { FIRST, LAST, clamp, madeUpName, rngFor, type Rng } from "./util";
 
@@ -24,11 +25,25 @@ export function addGame(run: SeasonRun, g: SchedGame, r: GameResult, started: bo
     for (const [k, v] of Object.entries(r.stats)) run.stats[k] = (run.stats[k] ?? 0) + v;
   }
   g.res = { us: r.score[0], them: r.score[1], won: r.won, grade: played ? r.grade : 0, mode: r.mode, line: statLine(r.stats) };
+  if (r.box) {
+    (run.boxes ??= {})[g.id] = r.box;
+    addToBook((run.mates ??= {}), r.box.us);
+  }
+}
+
+/** A finished season's team for the book: everyone who played, with what the world knows about each. */
+export function squadOf(stage: Stage, run: SeasonRun, team: TeamTag, me: string, more?: (id: string) => { year?: string; ovr?: number } | undefined): Squad | null {
+  const mates = bookRows(run.mates ?? {}, me, more);
+  return mates.length ? { season: run.year, stage, team: team.name, ab: team.ab, record: record(run).s, mates } : null;
 }
 
 /** A game he did not play in (hurt, redshirt): the score only. */
-export function addGameWithout(g: SchedGame, us: number, them: number) {
+export function addGameWithout(g: SchedGame, us: number, them: number, run?: SeasonRun, box?: BoxScore) {
   g.res = { us, them, won: us > them, grade: 0, mode: "sim", line: "Did not play" };
+  if (run && box) {
+    (run.boxes ??= {})[g.id] = box;
+    addToBook((run.mates ??= {}), box.us);
+  }
 }
 
 export const avgGrade = (run: SeasonRun) => (run.grades.length ? run.grades.reduce((a, b) => a + b, 0) / run.grades.length : 0);

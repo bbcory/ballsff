@@ -130,6 +130,8 @@ export interface Build {
   pie?: Pie;
   /** The most overall his ceilings may add up to. Left out: what the builder gives (career/math.ts BUILDER_TOP). */
   cap?: number;
+  /** Made in the open builder (career/open.ts): only his body limits a rating; his pies set what a point costs. */
+  open?: true;
 }
 
 /** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
@@ -140,6 +142,10 @@ export interface Pie {
   /** The abilities he chose from his archetype's list, by id. Missing = the first of each list. */
   main?: string;
   second?: string;
+  /** Cut in the open builder (career/open.ts): it sets prices and badge points, and limits nothing. */
+  open?: true;
+  /** With `open`: his second takeover. */
+  also?: string;
 }
 export interface SliceAbility {
   id: string;
@@ -186,6 +192,8 @@ export interface CareerPlayer {
   age: number;
   body: Body;
   ceil: Ratings;
+  /** Made in the open builder (career/open.ts). Missing on everybody made before: they keep the rules they were made under. */
+  open?: true;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
   /**
@@ -243,6 +251,26 @@ export interface BuilderTable {
   links: { a: string; b: string; ratio: number }[];
   /** Points everyone gets to spend. */
   pool: number;
+  /** The open builder's numbers (career/open.ts): the pool, and how a role counts what is its own and what isn't. */
+  open: {
+    pool: number;
+    /** How much more a role counts its own skills, and how much less the others. */
+    lead: number;
+    rest: number;
+    /** The same for the side of his body it leans on, and the other sides. */
+    side: number;
+    offside: number;
+    /** Share of the overall spread evenly over every rating, so none counts for nothing. */
+    every: number;
+    /** The least any rating of his body counts for (0…1 of the overall). */
+    body: number;
+    /** How a rating's price follows its worth: the power, and the part of the price that is the same for all. */
+    price: [number, number];
+    /** What legs and strength cost next to a skill worth the same. */
+    legs: number;
+    /** From the average to the overall: times, plus (the league's own stretch). */
+    scale: [number, number];
+  };
   overall(r: Ratings): number;
   /** The slices of his two pies. Together they hold every attribute once. */
   pies: {
@@ -383,6 +411,37 @@ export interface GrowthEvent {
   amount: number;
 }
 
+/** One player's line in a box score, by the sport's stat keys (CONTRACT.md; kickers add `fgm`, `fga`, `xpm`, `xpa`). */
+export interface BoxLine {
+  id: string;
+  name: string;
+  pos: string;
+  num?: string;
+  me?: boolean;
+  stats: Record<string, number>;
+}
+/** A game's box score: everyone on each side who did something. Whichever way the game was played, the lines add up. */
+export interface BoxScore {
+  us: BoxLine[];
+  them: BoxLine[];
+}
+/** A teammate's season so far (or a finished one). */
+export interface MateLine extends BoxLine {
+  gp: number;
+  /** Class year in school ("JR"), seasons in the league as a pro. */
+  year?: string;
+  ovr?: number;
+}
+/** One finished season's team, for looking back. */
+export interface Squad {
+  season: number;
+  stage: Stage;
+  team: string;
+  ab: string;
+  record: string;
+  mates: MateLine[];
+}
+
 /** What comes back from a game, however it was played. */
 export interface GameResult {
   mode: GameMode;
@@ -408,6 +467,8 @@ export interface GameResult {
   role?: GameAsk["role"];
   /** Did he meet each of `ask.goals`, in order. */
   goals?: boolean[];
+  /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
+  box?: BoxScore;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -529,6 +590,8 @@ export interface WorldKit<W = unknown> {
   season(w: W, p: CareerPlayer): SeasonView;
   history(w: W): SeasonLine[];
   people(w: W): Person[];
+  /** His teams in finished seasons, oldest first: who he played with and what they did. */
+  squads?(w: W): Squad[];
   draft(w: W, p: CareerPlayer): DraftView | null;
   /** Draft night, pick by pick, once it has happened. */
   draftNight(w: W): DraftPick[] | null;
@@ -556,7 +619,9 @@ export interface Step<W> {
 }
 
 export interface SeasonView {
-  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean }[];
+  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean; /** The box score of a finished game he was in. */ box?: BoxScore }[];
+  /** Everyone on his team with a stat this season, him included. */
+  team?: MateLine[];
   /** His totals this season by stat key. */
   stats: Record<string, number>;
   /** Where the team stands, in a line, and a short table if there is one. */

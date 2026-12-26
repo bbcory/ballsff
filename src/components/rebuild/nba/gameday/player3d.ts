@@ -32,6 +32,7 @@ import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
@@ -1396,7 +1397,7 @@ export class Rig {
 
     // The new man, when his files are here: the old body stays only as something to measure by.
     if (isNew && ap && this.ath && this.fit) {
-      const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
+      const gear = { ...gearOf(ap), ...e.pl.cx?.gear, ...street.of?.(e.pl.id) };
       const build = this.fit;
       const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
       const make = (a: Appearance) => makeHero(this.ath!, { ap: arcadeOn() ? arcadeAppearance(a, e.pl.id) : a, build, kit, gear, level, seed: h });
@@ -2937,6 +2938,10 @@ export class Rig {
   /** For the ball: where one of his palms has it (its middle), and where his head is. */
   palmAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.palm(h, out, _bs).addScaledVector(_bs, CT.ballR) : out.copy(this.root.position).setY(4);
+  }
+  /** The middle of his hips, as he is drawn. */
+  hipsAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[BI.hips]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.5);
   }
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);

@@ -1,0 +1,107 @@
+/**
+ * Park · who the person is, and the two who play with him.
+ *
+ * He can be one of his own basketball career players, as he is in the game underneath: his ratings, his build, his badges,
+ * his moves and takeover, his face and number. Or a stand-in, if he has none. The two teammates are the computer's and are
+ * fitted to him: the two kinds of player he isn't, and about as good as he is, so a squad is never carried and never dragged.
+ *
+ * READING ONLY. Nothing here writes to a career save, and nothing that happens in the park goes back into one.
+ */
+import type { CareerPlayer } from "@/lib/career/contract";
+import { toGame } from "@/lib/career/nba/engine/player";
+import { listCareers, loadCareer } from "@/lib/career/store";
+import { overallOf } from "@/lib/rebuild/nba/ratings";
+import type { NAttrs } from "@/lib/rebuild/nba/types";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { man, type Kind } from "./teams";
+
+/** One line of the list the Park page offers: a career player on this phone. */
+export interface ParkPick {
+  slot: number;
+  name: string;
+  num: string;
+  pos: string;
+  /** What he is rated today in his career (the park plays him as below). */
+  ovr: number;
+  team: string;
+}
+
+/**
+ * How a career player comes to the park. "grown" (the default): at what he is built to become, his ceiling, so the build is
+ * felt from the first day and a rookie isn't a spectator. "today": exactly as he is in his career right now.
+ */
+export type ParkAs = "grown" | "today";
+
+/**
+ * What the stand-in is rated, on the franchise's scale. The computer teams' men are about 85 there, so the squad is a little
+ * less than the teams it plays: measured, that is where a good player wins about as often as he should (docs/park-game.md).
+ * It is the squad's own number and nothing else: equal rules, no help for anybody.
+ */
+export const PARK_PAR = 81;
+/** What a career's builds grow into, in the middle (86 to 91 for the starter builds), and how much of the distance from there is kept. */
+export const GROWN = { mid: 88, keep: 0.4, most: 4 } as const;
+
+/** A park player of one kind, with every rating moved by the same amount until he is rated `ovr`. */
+function rated(id: string, n: string, j: number, kind: Kind, ovr: number): PPlayer {
+  let p = man(id, n, j, kind);
+  for (let by = 0, k = 0; k < 70 && parkOverall(p) !== ovr; k++) {
+    by += parkOverall(p) < ovr ? 1 : -1;
+    const base = man(id, n, j, kind);
+    p = { ...base, a: Object.fromEntries(Object.entries(base.a).map(([a, v]) => [a, Math.max(30, Math.min(99, v + by))])) as NAttrs };
+  }
+  return p;
+}
+
+const kindOf = (p: PPlayer): Kind => (p.p === "PG" || p.p === "SG" ? "guard" : p.p === "SF" ? "wing" : "big");
+
+/** A career player as he plays in the park. A copy: the career's own object is not touched. */
+export function parkYou(p: CareerPlayer, as: ParkAs = "grown"): PPlayer {
+  // (His career's own gear stays in his career: the clothes in the park are the park's, put on from the side by his id.)
+  const make = (by: number) => {
+    const from = as === "grown" ? p.ceil : p.now;
+    const now = Object.fromEntries(Object.entries(from).map(([k, v]) => [k, typeof v === "number" ? Math.max(25, Math.min(99, v + by)) : v])) as typeof p.now;
+    return toGame({ ...p, gear: {}, now });
+  };
+  const full = make(0);
+  if (as === "today") return full;
+  // Grown up, and then brought to the park's level with the shape of his build kept: every rating moves by the same amount, so a
+  // shooter is still the shooter of the three and a big man still the big man. What a great build has over an ordinary one is
+  // small here, and it is still there.
+  const want = Math.round(PARK_PAR + Math.max(-GROWN.most, Math.min(GROWN.most, (parkOverall(full) - GROWN.mid) * GROWN.keep)));
+  let best = full;
+  for (let by = 0, k = 0; k < 60 && parkOverall(best) !== want; k++) {
+    by += parkOverall(best) < want ? 1 : -1;
+    best = make(by);
+  }
+  return best;
+}
+
+/** How good he is on the scale the teams are built on (the franchise's overall for his position). */
+export function parkOverall(p: PPlayer): number {
+  return overallOf(p.a, p.p);
+}
+
+/**
+ * The squad: him and two computer teammates. They are the two kinds he isn't (a guard gets a wing and a big man), and their
+ * ratings follow his by half the distance from an ordinary park player (`PARK_PAR`), so a 93 has good teammates and not great ones,
+ * and a 57 has teammates who don't play the game for him.
+ */
+export function parkSquad(you?: PPlayer | null): PPlayer[] {
+  const me = you ?? rated("you", "You", 1, "guard", PARK_PAR);
+  const want = Math.round(PARK_PAR + (parkOverall(me) - PARK_PAR) * 0.5);
+  const others = (["guard", "wing", "big"] as const).filter((k) => k !== kindOf(me));
+  const NAMES: Record<Kind, [string, number]> = { guard: ["Dash", 5], wing: ["Tee", 7], big: ["Moose", 44] };
+  return [me, ...others.map((k, i) => rated(`mate${i + 1}`, NAMES[k][0], NAMES[k][1], k, want))];
+}
+
+/** The basketball career players on this phone, for the page's pick. (Reads the cards only.) */
+export async function parkPicks(): Promise<ParkPick[]> {
+  const cards = await listCareers("nba");
+  return cards.flatMap((c) => (c ? [{ slot: c.slot, name: c.name, num: c.num, pos: c.pos, ovr: c.ovr, team: c.team }] : []));
+}
+
+/** The squad for one pick: `slot` a career player on this phone, or null for the stand-in. Never writes anything. */
+export async function parkSquadFor(slot: number | null, as: ParkAs = "grown"): Promise<PPlayer[]> {
+  const save = slot === null ? null : await loadCareer("nba", slot);
+  return parkSquad(save ? parkYou(save.player, as) : null);
+}

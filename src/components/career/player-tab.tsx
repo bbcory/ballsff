@@ -119,7 +119,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
 
 const carriedNames = (t: BuilderTable, p: CareerPlayer) => {
   const c = carried(t, p);
-  return c ? `${c.main.ability.name} and ${c.second.ability.name}` : "";
+  return c ? `${c.main.ability.name}${c.also ? `, ${c.also.ability.name}` : ""} and ${c.second.ability.name}` : "";
 };
 
 function Wear({ v }: { v: number }) {
@@ -270,6 +270,9 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
 function lockedBy(a: AnimSet, p: CareerPlayer, t: BuilderTable): string {
   if (!sliceOk(a, p.pie)) return `Not for your archetype. It takes a build with ${a.slice!.any.map((k) => [...t.pies.skill, ...t.pies.body].find((s) => s.k === k)?.name.toLowerCase()).filter(Boolean).join(" or ")} at ${a.slice!.pct}%`;
   const size = [a.body?.minHt ? `${feet(a.body.minHt)} or taller` : "", a.body?.maxHt ? `${feet(a.body.maxHt)} or shorter` : "", a.body?.maxWt ? `${a.body.maxWt} lb or less` : ""].filter(Boolean);
+  // One rating short: where it opens, and where he is.
+  const miss = Object.entries(a.need).filter(([k, v]) => (p.now[k] ?? 0) < v);
+  if (p.pie?.open && miss.length) return `Opens at ${miss.map(([k, v]) => `${v} ${(t.attrName[k] ?? k).toLowerCase()} (he's at ${p.now[k] ?? 0})`).join(" and ")}${p.anims[a.slot] === a.id ? ". You picked this one" : ""}`;
   return `Needs ${[...Object.entries(a.need).map(([k, v]) => `${t.attrName[k] ?? k} ${v}`), ...size].join(", ")}`;
 }
 
@@ -282,7 +285,8 @@ function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p
       {!slots.length && <p className="text-[15px] text-muted-foreground">Moves aren't in for this sport yet.</p>}
       {slots.map(([slot, name]) => {
         const list = anims.filter((a) => a.slot === slot);
-        const cur = p.anims[slot] ?? list.find((a) => animOpen(a, p))?.id;
+        const want = list.find((a) => a.id === p.anims[slot]);
+        const cur = want && (animOpen(want, p) || !p.pie?.open) ? want.id : p.pie?.open && want ? [...list].filter((a) => animOpen(a, p)).sort((x, y) => Object.values(y.need).reduce((n, v) => n + v, 0) - Object.values(x.need).reduce((n, v) => n + v, 0))[0]?.id : (p.anims[slot] ?? list.find((a) => animOpen(a, p))?.id);
         return (
           <section key={slot} className="mb-5">
             <h2 className="rx-h !mb-2 !mt-0">{name}</h2>
