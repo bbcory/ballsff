@@ -20,7 +20,7 @@ for (let n = 0; n < N; n++) {
     const y = ["run", "pass", "sack"].includes(r.kind) ? r.yards : 0;
     for (const k of [play, `v ${look}`]) { const x = (by[k] ??= [0, 0, 0]); x[0]++; x[1] += y; x[2] += +r.td; }
     add("downs"); add("secs", t);
-    if (was.tryFor) return void (add(`try${was.tryFor}`), add(`good${was.tryFor}`, +r.td));
+    if (was.tryFor) return void (add(`try${was.tryFor}`), add(`good${was.tryFor}`, +r.td), add(`t${was.tryFor}${play}`), add(`g${was.tryFor}${play}`, +r.td));
     add(r.kind);
     if (r.td) add("td");
     if (["pass", "inc", "int"].includes(r.kind)) add("throws");
@@ -36,3 +36,4 @@ console.log(`${pair}, ${rules.men} a side, count ${rules.count}${more.length ? `
 console.log(`  passes caught ${pc("pass", "throws")}, picked ${pc("int", "throws")}, yards a catch ${((S["passYards"] ?? 0) / Math.max(1, S["pass"]!)).toFixed(1)} (in the air ${((S["air"] ?? 0) / Math.max(1, S["pass"]!)).toFixed(1)}) | sacks ${pc("sack", "downs")}, thrown away ${pc("away", "downs")}, fumbles lost ${pc("fum", "downs")}`);
 console.log(`  drives that end in a touchdown ${pc("td", "drives")} | downs a game ${per("downs")}, drives ${per("drives")}, seconds a down ${(S["secs"]! / S["downs"]!).toFixed(1)}, minutes at 8 s between ${((S["secs"]! / N + 8 * (S["downs"]! / N)) / 60).toFixed(1)}, won by ${per("margin")} | 20 yards or more ${pc("big", "downs")} | tries for 1 ${pc("good1", "try1")}, for 2 ${pc("good2", "try2")}`);
 console.log(`  ${Object.entries(by).map(([k, [n, y, t]]) => `${k}: ${n}, ${(y / n).toFixed(1)} yd, td ${((100 * t) / n).toFixed(0)}%`).join(" | ")}`);
+console.log(`  tries by play: ${[1, 2].map((n) => `for ${n}: ${["cross", "flood", "pitch", "deep"].map((k) => `${k} ${pc(`g${n}${k}`, `t${n}${k}`)} of ${S[`t${n}${k}`] ?? 0}`).join(", ")}`).join(" | ")}`);

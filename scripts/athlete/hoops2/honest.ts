@@ -74,6 +74,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
+    // (&trace=1/0:4731;1/0:5511 : the ball and the hands of whoever has it, step by step, from 16 before to 8 after. -> window.trace)
+    for (const w of (q.get("trace") ?? "").split(";")) { const [t, at] = w.split(":"); if (t !== tag || s.holder < 0 || s.n < +at! - 16 || s.n > +at! + 8) continue; const r = rigs[s.holder] as Any, P = s.palms[s.holder]!; ((window as Any).trace ??= []).push(`${w} ${s.n - +at!}: ${s.on[s.holder] || "-"} ${s.thru[s.holder]!.toFixed(2)} hold ${(r.ath.holding() ?? []).map((x: number) => x.toFixed(2))} R ${P[0]!.distanceTo(s.ball).toFixed(2)} L ${P[1]!.distanceTo(s.ball).toFixed(2)} k ${r.ballK.toFixed(2)} gap ${r.ballGap.length().toFixed(2)} w ${r.ballW.map((x: number) => x.toFixed(2))} y ${s.ball.y.toFixed(1)}`); }
 
     // ── a pass flies, it doesn't swerve: how far it ends up from where it was going a fifth of a second before (football's count, passes.ts), and how
     //    far it bows out sideways inside any fifth of a second on its way ──

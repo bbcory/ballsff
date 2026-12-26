@@ -68,7 +68,7 @@ export function playFoot(a: Kind, b: Kind, n: number, teams: readonly [Lineup, L
     pd.newDown();
     const [play, look] = [call(g, calls, po.kind === "good" ? memory[o]!.o : undefined), cover(g, calls, pd.kind === "good" ? memory[d]!.d : undefined)];
     if (look === "blitz") g.blitzed = true;
-    const down = new ParkDown({ off: teams[o], def: teams[d], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[o], d: g.heat[d] }, sits: sitsOn(g), ...tune });
+    const down = new ParkDown({ off: teams[o], def: teams[d], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[o], d: g.heat[d] }, sits: sitsOn(g), easy: g.tryFor === 1, ...tune });
     const { sim } = down;
     sim.control(sim.at("d", tune.who ?? "LB1").id);
     if (sim.heat.o >= 1 && po.fires(g.down, g.yl)) sim.igniteO();
