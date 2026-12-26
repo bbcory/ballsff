@@ -217,7 +217,7 @@ describe("basketball's right thumb", () => {
     s.ball.state = "held";
     s.phase = "ft";
     expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
-    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : k === "guard" || k === "take" ? 5 : 4);
+    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : k === "guard" || k === "take" ? 6 : 4);
   });
   it("one on one: how he walks, how he shoots, then the rest, and nothing waits for a pass nobody can throw", () => {
     const s = game();

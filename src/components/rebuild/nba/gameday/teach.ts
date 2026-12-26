@@ -15,8 +15,8 @@ export type Lesson = "walk" | "shoot" | "guard" | "take" | "attack" | "cross" | 
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   walk: { say: "Drag here: walk", go: "side" },
   shoot: { say: "Hold. Let go when the bar is gold", go: "tap" },
-  guard: { say: "Stay in front of him", go: "side" },
-  take: { say: "Tap STEAL when it's gold", go: "tap" },
+  guard: { say: "Drag: stay in front of him", go: "side" },
+  take: { say: "When STEAL turns gold, tap it", go: "tap" },
   attack: { say: "Swipe up: attack", go: "up" },
   cross: { say: "Swipe sideways: crossover", go: "side" },
   back: { say: "Swipe down: step back", go: "down" },
