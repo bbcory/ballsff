@@ -605,7 +605,7 @@ function wear(gear: GearPick, level: Level): Street | null {
       if (pack) part(fit(pack), KINDS.bag);
       if (links) part(fit(links), KINDS.chain);
       // (Jeans fall over a high shoe: up inside them it is slimmer.)
-      if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"]) ? slimAbove(feet, 0.092) : feet, KINDS[shape as "runner"]);
+      if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"] ?? "") ? slimAbove(feet, 0.092) : feet, KINDS[shape as "runner"]);
       if ((gear["clGlass"] ?? "none") !== "none") {
         g.mode = "head";
         glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level);
