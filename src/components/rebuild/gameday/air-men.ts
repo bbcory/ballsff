@@ -185,6 +185,8 @@ export class AirMan {
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
   away(r: Shown, now: number) {
     this.pair.away(r, now);
+    // (What he was about to catch is nothing to him any more: left standing, the next ball was drawn towards him, yards from where it is.)
+    this.pull = this.holds = this.shown = this.was = this.went = this.met = null;
     // (A stumble or a jump of his doesn't hold him either.)
     if (/^(ldTrip|au|hi)/.test(r.doing)) r.quit(0.16);
     [r.up, r.toBall, this.world, this.jump] = [0, null, null, null];

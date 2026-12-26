@@ -72,6 +72,15 @@ describe("a man who goes up for it, as he is seen", () => {
     for (let i = 0; i < 60; i++) man.step(r, m, w);
     expect(r.did).toContain("quit");
   });
+  it("draws no ball towards a man who has left the play", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 97, hands: 97, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy();
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5.3, z: 1.9 }, 1);
+    for (let i = 0; i < 120 && !man.pull; i++) stepAir(w), r.drawn(m), man.step(r, m, w);
+    expect(man.pull).not.toBeNull();
+    man.away(r, w.t);
+    expect(man.pull).toBeNull();
+    expect(man.ball()).toBeNull();
+  });
   it("never jumps the same way twice running out of a run, wherever the ball is", () => {
     let was = "";
     for (let n = 0; n < 60; n++) {
