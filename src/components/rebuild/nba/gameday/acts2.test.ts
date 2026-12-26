@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { beatenMan, DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn, parkPass, showPass } from "./acts2";
+import { beatenMan, DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn, floorFree, overHim, parkPass, parkTake, showPass } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -172,6 +172,19 @@ describe("passes in the park", () => {
     const after = (last: string) => Array.from({ length: 400 }, (_, n) => parkPass(1.2, 15, 85, 8, m, "a", n, last)).filter((p) => p.startsWith("passShow")).length;
     expect(after("p_over")).toBeGreaterThan(200);
     expect(after("p_behind")).toBe(0);
+  });
+  it("go off the floor only with nobody standing there, and over him if there is", () => {
+    const at = (x: number, y: number) => ({ x, y }) as never as Parameters<typeof floorFree>[1];
+    const [me, him] = [at(10, 10), at(10, 30)];
+    expect(floorFree([me, him, at(16, 20), at(10, 5)], me, him)).toBe(true);
+    expect(floorFree([me, him, at(11, 20)], me, him)).toBe(false);
+    expect([overHim("p_bounce"), overHim("p_bounce1"), overHim("p_wrap")]).toEqual(["p_over", "p_hook", "p_wrap"]);
+  });
+  it("are caught as the moment asks: off the floor, with a man on him, or wide open", () => {
+    const e = { pl: { p: "PG", ht: 74, wt: 190, a: {} } } as never;
+    const at = (press: number, floor = false, plain: Parameters<typeof parkTake>[0] = "take") => parkTake(plain, e, { ...quiet, press }, floor);
+    expect([at(3), at(12), at(7), at(12, true)]).toEqual(["takeTight", "takeOpen", "take", "takeFloor"]);
+    expect([at(3, true, "takeSide"), at(3, false, "takeUp")]).toEqual(["takeSide", "takeUp"]);
   });
   it("leave a man right beside him, behind him or a long way off to the passes made for that", () => {
     const m = { fast: true, high: 1, press: 3, lane: 2 };

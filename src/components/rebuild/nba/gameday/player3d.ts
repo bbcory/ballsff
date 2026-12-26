@@ -24,7 +24,7 @@ import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, type Moment, overHim } from "./acts2";
+import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, parkTake, type Moment, overHim } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -2978,6 +2978,9 @@ export class Rig {
   }
   /** The park: what is going on as he throws it. */
   moment: Moment | null = null;
+  /** The same for the one it is thrown to, and whether it comes to him off the floor. */
+  takes: Moment | null = null;
+  offBounce = false;
   /** Nobody in the line of the pass he is about to throw. */
   mayBounce = true;
   /** The pass he is throwing goes to the floor first. */
@@ -3313,7 +3316,7 @@ export class Rig {
       if (on !== "catch" && !on?.startsWith("c_")) {
         const a = at_;
         const high = down || (this.up > 0.1 && !got);
-        const m = arcadeMoves() ? this.pick(picked ? "pick" : cx.lob && !down && !got ? "takeLob" : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
+        const m = arcadeMoves() ? this.pick(picked ? "pick" : cx.lob && !down && !got ? "takeLob" : this.takes && !got ? parkTake(takePool(e, { up: high, got, side: a, going: this.going }), e, this.takes, this.offBounce) : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
         ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: (m as string) === "c_pick" || (m as string) === "c_lob1" ? a > 0 : LEFTWARD.has(m) && a < 0 });
       }
       const m = ath.playing!;

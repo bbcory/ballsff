@@ -103,6 +103,11 @@ export const POOLS = {
   takeRun: ["c_run", "catch", "c_shield"],
   takeSide: ["c_side", "c_wide", "c_back"],
   takeUp: ["c_high", "c_snag"],
+  // (The park, each for its own moment: `parkTake`.)
+  takeFloor: ["c_low", "catch"],
+  takeTight: ["c_shield", "catch"],
+  takeTightBig: ["c_shield", "c_body"],
+  takeOpen: ["c_pop", "c_hop"],
   got: ["catch", "c_shield", "c_pop"],
   // What he makes of it himself: an ordinary basket, a three, a dunk. (No real player's own.)
   cheer: ["e_dust", "e_tap", "e_pump", "e_brush", "e_guns", "e_fist", "e_smart", "e_hype"],
@@ -283,6 +288,14 @@ export const overHim = (move: string): string => (move === "p_bounce" ? "p_over"
 export const passFlip = (move: string, side: number) => (Math.abs(side) < 0.6 ? false : TO_RIGHT.has(move) ? side > 0 : side < 0);
 /** Which catch. `up`: he is off the floor for it, or bringing a rebound down. `side` as above. */
 export const takePool = (e: Ent, o: { up: boolean; got: boolean; side: number; going: number }): Pool => (o.up ? "takeUp" : o.got ? "got" : Math.abs(o.side) > 0.6 ? "takeSide" : o.going > 7 ? "takeRun" : big(e.pl) ? "takeBig" : "take");
+/** Which catch in the park, by what is going on round him: up off the floor he scoops it, with a man on him he turns it away, and with nobody near
+ *  he takes it ready to shoot. One to the side of him, up high or on the run is caught as it has to be. */
+export function parkTake(plain: Pool, e: Ent, m: Moment, floor: boolean): Pool {
+  if (plain !== "take" && plain !== "takeBig" && !(plain === "takeRun" && floor)) return plain;
+  if (floor) return "takeFloor";
+  if (m.press < 4.5) return big(e.pl) ? "takeTightBig" : "takeTight";
+  return m.press > 9 ? "takeOpen" : plain;
+}
 /** Drawn for a ball coming from his left. */
 export const LEFTWARD = new Set(["c_side", "c_wide", "c_back", "c_run"]);
 /** Both hands go to the ball. */

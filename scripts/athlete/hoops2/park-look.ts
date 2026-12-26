@@ -15,11 +15,12 @@ const q = new URLSearchParams(location.search), num = (k: string, d: number) => 
 localStorage.setItem("bb-arcade", "1");
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => p.startsWith("nba-")).map((p) => want(p))]);
 const cv = document.createElement("canvas"); document.body.append(cv);
-const wanted = (q.get("want") ?? "").split(";").filter(Boolean), rows: { id: string; t: string; pics: HTMLCanvasElement[] }[] = [], by: Record<string, number> = {}, eye = new THREE.PerspectiveCamera(42, 1, 0.5, 400), cam = (q.get("cam") ?? "12,6,9").split(",").map(Number);
+const wanted = (q.get("want") ?? "").split(";").filter(Boolean), rows: { id: string; t: string; pics: HTMLCanvasElement[] }[] = [], by: Record<string, number> = {}, takes: Record<string, number> = {}, eye = new THREE.PerspectiveCamera(42, 1, 0.5, 400), cam = (q.get("cam") ?? "12,6,9").split(",").map(Number);
 let passes = 0, moments = { fast: 0, lane: 0, press: 0 };
 for (const seed of (q.get("seeds") ?? "1").split(",").map(Number)) {
   const g = new ParkGame({ seed, squad: testSquad(), seats: [0], foe: PARK_TEAMS[(seed - 1) % PARK_TEAMS.length]!.id }), th = new ParkThumb(g, makeRng(seed * 31 + 1), "good" as never, false), sim = g.sim as Any;
   const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(640, 320);
+  const on: unknown[] = []; let twice = 0; const lastOf: Record<number, string> = {};
   let seen = 0; const past: { n: number; c: HTMLCanvasElement }[] = [], later: { n: number; id: string; at: number }[] = [];
   while (!g.over && sim.n < 40 * 3600) {
     th.press(); g.step(); const fresh = sim.events.slice(seen); seen = sim.events.length; court.events(sim, fresh);
@@ -29,6 +30,13 @@ for (const seed of (q.get("seeds") ?? "1").split(",").map(Number)) {
       const r = court.rigs[e.e], id = (r.ath.playing ?? "none") as string; passes++; by[id] = (by[id] ?? 0) + 1; if (r.moment?.fast) moments.fast++; if (r.moment?.lane >= 2) moments.lane++; if (r.moment?.press < 4) moments.press++;
       if (wanted.includes(id) && rows.filter((x) => x.id === id).length + later.filter((x) => x.id === id).length < num("g", 1)) later.push({ n: sim.n + 27, id, at: sim.n });
     }
+    // (Every catch that is begun; and how often one man does the same one twice running.)
+    for (let i = 0; i < sim.ents.length; i++) {
+      const one = court.rigs[i].ath.one, id = (court.rigs[i].ath.playing ?? "") as string; if (one === on[i]) continue; on[i] = one; if (!/^(c_|catch)/.test(id)) continue;
+      takes[id] = (takes[id] ?? 0) + 1; if (lastOf[i] === id) twice++; lastOf[i] = id;
+      if (wanted.includes(id) && rows.filter((x) => x.id === id).length + later.filter((x) => x.id === id).length < num("g", 1)) later.push({ n: sim.n + 27, id, at: sim.n });
+    }
+    takes.twice = (takes.twice ?? 0) + twice; twice = 0;
     if (draw) {
       const B = court.ball.position, up = B.z > 0 ? -1 : 1; eye.position.set(B.x + cam[0]!, cam[1]!, B.z + cam[2]! * up); eye.lookAt(B.x, 4, B.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), x = c.getContext("2d")!, H = cv.height; x.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); x.fillStyle = "#fff"; x.font = "11px sans-serif"; x.fillText(`${sim.n} ${sim.ball.state}`, 3, 11); past.push({ n: sim.n, c }); if (past.length > 16) past.shift();
@@ -42,5 +50,5 @@ if (rows.length && q.get("to")) {
   rows.forEach((r, k) => { x.fillText(r.t, 4, k * 204 + 11); r.pics.forEach((p, i) => x.drawImage(p, i * 190, k * 204 + 14)); });
   await fetch(`/shot?name=hoops2/${q.get("to")}`, { method: "POST", body: await new Promise<Blob>((r) => sheet.toBlob((b) => r(b!), "image/png")) });
 }
-(window as Any).park = { passes, moments, by: Object.fromEntries(Object.entries(by).sort((a, b) => b[1] - a[1])), rows: rows.map((r) => r.t) };
+(window as Any).park = { passes, moments, takes: Object.fromEntries(Object.entries(takes).sort((a, b) => b[1] - a[1])), by: Object.fromEntries(Object.entries(by).sort((a, b) => b[1] - a[1])), rows: rows.map((r) => r.t) };
 document.title = "done";
