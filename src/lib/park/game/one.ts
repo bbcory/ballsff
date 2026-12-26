@@ -4,7 +4,8 @@
  * game does to the row. The game itself is the park's (game.ts), with nothing checked and nobody else on the floor.
  *
  * The men get better in what they can do and in how well they let go of a shot, never by luck: a good thumb beats the first nearly always,
- * and its row mostly ends at the fourth; an ordinary one's at the second or third (counted: docs/park-game.md).
+ * and about half its rows end by the fifth, without the one second chance; an ordinary one's by the third (counted: docs/park-game.md).
+ * The first is softer than the rest by a good bit: whoever is new here should seldom go home with nothing.
  */
 import type { NAttrs } from "@/lib/rebuild/nba/types";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -20,12 +21,12 @@ export const ONE = { to: 7, by: 1 } as const;
  * the last (scripts/gameday/row.ts counts it). After the last of them it starts over with the fourth, better still.
  */
 const LINE: readonly (readonly [string, number, number, Habit])[] = [
-  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 4, "fakes"], ["rattlers", 0, 22, "right"],
-  ["rattlers", 2, 25, "rim"], ["regulars", 2, 34, "waits"], ["light", 2, 32, "back"], ["rattlers", 1, 18, "jumps"],
-  ["deep", 2, 21, "pulls"], ["watch", 0, 21, "pulls"], ["deep", 1, 20, "quick"], ["screen", 1, 32, "shadesRight"],
-  ["screen", 0, 26, "left"], ["deep", 0, 27, "left"], ["hands", 2, 22, "shadesLeft"], ["hands", 0, 18, "reaches"],
-  ["watch", 2, 28, "right"], ["regulars", 1, 32, "reaches"], ["screen", 2, 32, "jumps"], ["light", 0, 24, "waits"],
-  ["hands", 1, 19, "fakes"], ["regulars", 0, 32, "fakes"], ["light", 1, 24, "up"], ["watch", 1, 32, "up"],
+  ["sunday", 0, -13, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 7, "fakes"], ["rattlers", 0, 34, "right"],
+  ["rattlers", 2, 30, "rim"], ["watch", 0, 28, "pulls"], ["light", 2, 36, "back"], ["deep", 2, 27, "pulls"],
+  ["screen", 0, 34, "left"], ["watch", 2, 33, "right"], ["deep", 0, 35, "left"], ["hands", 0, 22, "reaches"],
+  ["regulars", 1, 36, "reaches"], ["screen", 1, 36, "shadesRight"], ["hands", 1, 23, "fakes"], ["hands", 2, 26, "shadesLeft"],
+  ["light", 0, 28, "waits"], ["regulars", 2, 39, "waits"], ["regulars", 0, 36, "fakes"], ["deep", 1, 24, "quick"],
+  ["rattlers", 1, 22, "jumps"], ["screen", 2, 32, "jumps"], ["light", 1, 26, "up"], ["watch", 1, 34, "up"],
 ];
 const AGAIN = 3;
 /** Each time round, that much more. */
@@ -60,10 +61,10 @@ export function oneMan(number: number): OneMan {
   const u = Math.min(1, (number - 1) / 7);
   return { number, team, player: { ...p, a }, brain: { ...team.brain, touch: TOUCH[0] + (TOUCH[1] - TOUCH[0]) * u }, habit };
 }
-/** His game against the man with this number. (Ones and twos; who scores keeps the ball; the man on the ball cuts you off.) */
+/** His game against the man with this number. (Ones and twos; who was scored on has the ball; the man on the ball cuts you off.) */
 export const oneSetup = (you: PPlayer, number: number, seed: number): ParkSetup => {
   const m = oneMan(number);
-  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, run: "winner", habit: m.habit, ahead: true };
+  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, run: "loser", habit: m.habit, ahead: true };
 };
 
 /** His points and the other man's. */
