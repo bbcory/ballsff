@@ -7,9 +7,9 @@ import { HoopSim, type PPlayer, type SimOptions } from "./sim";
 const man = (tag: string, k: number, v: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: { ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v } as NAttrs, td: { us: 50, t3: 50, rim: 50, fd: 45 } });
 const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k, 78));
 /** A long shift with his stamina at `sta`. */
-function shift(sta: number, more: Partial<SimOptions> = {}) {
+function shift(sta: number, more: Partial<SimOptions> = {}, feel = true) {
   const us = team("h");
-  us[1] = { ...us[1]!, id: "me", cx: { f: { ...fineOf(us[1]!), sta } } };
+  us[1] = { ...us[1]!, id: "me", cx: { f: { ...fineOf(us[1]!), sta }, ...(feel ? { feel: true as const } : {}) } };
   return new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60 }, start: { q: 2, left: 12 * 60, score: [20, 20], fouls: [0, 0], off: 0, pf: [[], []], energy: [[], []] }, ...more });
 }
 const play = (s: HoopSim, left: number) => {
@@ -30,6 +30,12 @@ describe("stamina, in an arcade career", () => {
     const s = play(shift(68), 9 * 60);
     expect(tired(s, s.me()!)).toBeLessThan(0.35);
   });
+  it("somebody made before it did anything never gets slower than an 80 would", () => {
+    const [old, eighty] = [play(shift(40, {}, false), 4 * 60), play(shift(80), 4 * 60)];
+    expect(old.energy[0][1]).toBeCloseTo(eighty.energy[0][1]!, 1);
+    // And his good stamina, if he has it, is still his.
+    expect(play(shift(95, {}, false), 6 * 60).energy[0][1]).toBeGreaterThan(play(shift(80), 6 * 60).energy[0][1]!);
+  });
   it("is his alone, and the arcade career's alone", () => {
     const s = play(shift(40), 4 * 60);
     for (const e of s.ents) if (e !== s.me()) expect(tired(s, e)).toBe(0);
@@ -46,7 +52,7 @@ function spot(k: string, v: number, x: number, y: number, vy: number, d?: number
   const us = team("h");
   const f = { ...fineOf(us[1]!) } as Record<string, number>;
   if (k in f) f[k] = v;
-  us[1] = { ...us[1]!, id: "me", ht, a: k in us[1]!.a ? { ...us[1]!.a, [k]: v } : us[1]!.a, cx: { f: f as never } };
+  us[1] = { ...us[1]!, id: "me", ht, a: k in us[1]!.a ? { ...us[1]!.a, [k]: v } : us[1]!.a, cx: { f: f as never, feel: true } };
   const s = new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, stunts: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60 } });
   const me = s.me()!;
   for (const e of s.ents) [e.x, e.y] = e === me ? [x, y] : [e.side ? 3 : 47, 60 + e.i];
@@ -119,6 +125,18 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
       return s.ents[t.man]!.late;
     };
     expect(late(88) - late(68)).toBeGreaterThan(8);
+  });
+  it("somebody made in the old builder shoots, runs and jumps exactly as he did", () => {
+    for (const j of ["lay", "cls", "mid", "tp"] as const) {
+      const at = (lay: number, feel: boolean) => {
+        const { s, me } = spot(j, lay, 25, 12, -12, 3, 74);
+        if (!feel) me.pl = { ...me.pl, cx: { f: me.pl.cx!.f } };
+        return s.peek(me).base;
+      };
+      // (The ordinary good man is where the new jobs are worth nothing either way.)
+      expect(at(75, false)).toBeCloseTo(at(75, true));
+      expect(Math.abs(at(88, false) - at(68, false))).toBeLessThan(Math.abs(at(88, true) - at(68, true)) + 1e-9);
+    }
   });
   it("and all of it is his alone: with no career, or without the arcade rules, a look is what it was", () => {
     const { s, me } = spot("lay", 88, 25, 12, -12, 3, 74);

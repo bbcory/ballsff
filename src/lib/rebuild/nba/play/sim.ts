@@ -1602,6 +1602,14 @@ export class HoopSim {
       e.z = 0;
       e.st.pf++;
       e.stun = 24;
+      // (He comes down in front of him, not through him.)
+      const [bx, by2] = [e.x - by.x, e.y - by.y];
+      const bl = Math.hypot(bx, by2);
+      const [ux, uy] = bl > 0.3 ? [bx / bl, by2 / bl] : [(s.gx - by.x) / (Math.hypot(s.gx - by.x, s.gy - by.y) || 1), (s.gy - by.y) / (Math.hypot(s.gx - by.x, s.gy - by.y) || 1)];
+      e.x = by.x + ux * PLAYS2.bounced;
+      e.y = by.y + uy * PLAYS2.bounced;
+      e.vx = ux * 3;
+      e.vy = uy * 3;
       this.events.push({ k: "charge", n: this.n, e: e.i, by: by.i });
       heatUp(this, by, "wall");
       this.turnover("clock", null, null);

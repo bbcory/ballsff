@@ -20,7 +20,7 @@ export function run(v: number) {
   for (let g = 0; g < Number(N); g++) {
     const us = ros((g * 5) % 30); const at = O.indexOf(pos); const him = us[at]!;
     const f = { ...fineOf(him), [what]: v } as any; const a = what in him.a ? { ...him.a, [what]: v } : him.a; if (what === "hnd") f.hnd = v;
-    us[at] = { ...him, id: "me", a, cx: { f } } as PPlayer;
+    us[at] = { ...him, id: "me", a, cx: { f, feel: true } } as PPlayer;
     const sim = new HoopSim({ seed: 40 + g, off: [], teams: [us, ros((g * 5 + 11) % 30)] as any, mode: "game", quarter: 12, human: [true, false], ease: 0.3, start: { q: 2, left: MIN * 60, score: [20, 20], fouls: [0, 0], off: 0, pf: [[], []], energy: [[], []] } as any, arcade: { flow: true, plays: true, stunts: true, clock: STRETCH_CLOCK }, career: { team: 0, id: "me", chem: 60, trust: 60, level: "pro" } });
     const th = new WholeThumb(sim, 0, makeRng(g + 1), "sharp", "ordinary"); let seen = 0, v0 = 0, top = 0; let go: { x: number; y: number; t: number } | null = null;
     while (sim.phase !== "final" && sim.gclock > 0) {

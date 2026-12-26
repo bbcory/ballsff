@@ -50,8 +50,14 @@ export const FEEL = {
 /** He is the person's own man in an arcade career. */
 export const isHim = (sim: HoopSim, e: Ent): boolean => sim.career !== null && sim.arc !== null && e.team === sim.career.team && e.pl.id === sim.career.id && !!e.pl.cx;
 
-/** Stamina: how fast his legs go against an ordinary man's. */
-export const tiring = (e: Ent): number => clamp(1 - (fineOf(e.pl).sta - 78) * FEEL.tires[0], FEEL.tires[1], FEEL.tires[2]);
+/** And made in the builder where every rating counts (`CareerExt.feel`). */
+const full = (sim: HoopSim, e: Ent): boolean => isHim(sim, e) && !!e.pl.cx!.feel;
+
+/** Stamina: how fast his legs go against an ordinary man's. (Somebody made before it did anything tires like an 80 at the worst.) */
+export const tiring = (e: Ent): number => {
+  const sta = fineOf(e.pl).sta;
+  return clamp(1 - ((e.pl.cx?.feel ? sta : Math.max(sta, 80)) - 78) * FEEL.tires[0], FEEL.tires[1], FEEL.tires[2]);
+};
 /** How tired he is where it shows: 0 = fine, 1 = running on nothing. */
 export function tired(sim: HoopSim, e: Ent): number {
   if (!isHim(sim, e)) return 0;
@@ -60,11 +66,11 @@ export function tired(sim: HoopSim, e: Ent): number {
 }
 
 /** Points above (or below) an ordinary good man, for the person's own man; 0 for everybody else. */
-const over = (sim: HoopSim, e: Ent, v: number) => (isHim(sim, e) ? v - FEEL.mid : 0);
+const over = (sim: HoopSim, e: Ent, v: number) => (full(sim, e) ? v - FEEL.mid : 0);
 
 /** What kind of shot it is for him, and what his own finishing and shooting make of it. */
 export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: number, toward: number, lob: boolean): ShotRead {
-  if (!isHim(sim, e)) return r;
+  if (!full(sim, e)) return r;
   const f = fineOf(e.pl);
   const home = r.spot === 0 && !lob ? crowd(sim, e) : 0;
   if (r.kind === "dunk" && home > 0 && f.dnk + (f.vrt - FEEL.mid) * 0.4 < FEEL.jams) r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, false, { ...f, vrt: 25, dnk: 25 }, 0);
@@ -82,7 +88,7 @@ export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: 
 /** What he takes off somebody else's shot by being there. */
 export function hisDefense(sim: HoopSim, e: Ent, r: ShotRead): number {
   const me = sim.career && sim.arc ? sim.me() : null;
-  if (!me || me.side === e.side || me.stun > 0 || !isHim(sim, me)) return 0;
+  if (!me || me.side === e.side || me.stun > 0 || !full(sim, me)) return 0;
   const d = Math.hypot(me.x - e.x, me.y - e.y);
   if (r.spot === 0 && d < 6.5 && rimDist(me.x, me.y) < 10) return (me.pl.a.idf - FEEL.mid) * FEEL.idf;
   return r.kind === "jumper" && e.man === me.i && d < 6 ? (me.pl.a.pdf - FEEL.mid) * FEEL.pdf : 0;
