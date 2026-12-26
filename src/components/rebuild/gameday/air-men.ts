@@ -16,7 +16,7 @@ export interface Shown {
   readonly doing: string;
   /** Where the ball is when he has it tucked away (scene). */
   readonly hand: { x: number; y: number; z: number };
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Shoulders (left, right) and chest, as they were drawn last. */
   joints(): { shoulders: [V3, V3]; chest: V3 };
 }
@@ -27,6 +27,8 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const DRAWN = 35 / 30;
 /** From his chest to where he carries it. */
 const AWAY = 0.2;
+/** Frames of the dive from the press to his chest on the grass. */
+const DIVE = 25;
 
 /** Which jump: by how fast he was going when he pressed, and that way against the way he faces (+ = to his right). Two of a kind take turns. */
 export function jumpFor(speed: number, off: number, nth: number): { id: string; flip: boolean } {
@@ -48,6 +50,8 @@ export class AirMan {
   private jump: { id: string; flip: boolean } | null = null;
   private shown: V3 | null = null;
   private upWas = 0;
+  /** When he pressed for the jump he is in, or was in last. */
+  private left = -1;
   /** `nth` = how many times he has gone up before: which of two jumps comes next. */
   constructor(readonly id: string, private nth = 0) {}
 
@@ -56,15 +60,17 @@ export class AirMan {
   step(r: Shown, m: Man, w: Air, events: readonly string[], dt = 1 / 60, other: Rival | null = null) {
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
+    // (Seen in him, not heard: a press between two steps has no word that gets this far.)
+    if (m.leap && m.leap.at !== this.left) (this.left = m.leap.at), this.leaves(r, m, m.leap.kind);
     for (const ev of events) {
       const [what, who, how] = ev.split(":");
       if (who !== this.id) continue;
-      if (what === "up") this.leaves(r, m, how!);
-      else if (what === "land") {
-        // (Clean: the jump he is in comes down by itself. A dive is drawn to its end.)
+      if (what === "land") {
+        // (Clean: the jump he is in comes down by itself.)
         this.jump = null;
         if (how === "stumble") r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
-        else if (how === "fall" && r.doing !== "auDive") r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.35, ground: { x: m.x, y: m.y, face: r.heading } });
+        else if (r.doing === "auDive") r.show("ldChest", { in: 0.05, out: 0.3 });
+        else if (how === "fall") r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.35, ground: { x: m.x, y: m.y, face: r.heading } });
       } else if (what === "hands" && w.ball) this.touches(r, w, how!);
     }
     if (w.held !== this.id) this.met = null;
@@ -80,11 +86,11 @@ export class AirMan {
   private leaves(r: Shown, m: Man, kind: string) {
     this.nth++;
     [this.was, this.went, this.met, this.struck, this.jump] = [null, null, null, null, null];
-    const v = Math.hypot(m.vx, m.vy);
+    const v = Math.hypot(m.vx, m.vy), l = m.leap!;
     if (kind === "dive") {
-      // (Laid out on ground of his own, as far as the rules carry him: nearly on the spot for one at his feet.)
-      const far = Math.max(0.12, Math.min(1.5, v / (2.6 * m.tall)));
-      r.show("auDive", { in: 0.04, out: 0.3, far, ground: { x: m.x, y: m.y, face: m.dir } });
+      // (Set to his own time in the air, held until he is down. Out of a jump he only tips over: no push off the grass.)
+      const over = ((l as { from?: number }).from ?? 0) > 0 ? 2 / DIVE : 0;
+      r.show("auDive", { in: over ? 0.12 : 0.05, out: 0.25, hold: true, from: over, speed: Math.max(0.7, Math.min(2, ((DIVE / 30) * (1 - over)) / Math.max(0.2, l.len))) });
       return;
     }
     this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth);

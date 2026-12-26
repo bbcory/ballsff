@@ -28,7 +28,8 @@ function down(high: number, side: number, early: number) {
   for (let i = 0; i < 150; i++) {
     if (Math.abs(w.t - (1 - early)) < 1 / 121) leap(w, m, "jump");
     stepAir(w);
-    const ev = w.events.splice(0);
+    // (As it is in the game: the word of the press itself doesn't come through.)
+    const ev = w.events.splice(0).filter((e) => !e.startsWith("up:"));
     said.push(...ev);
     r.heading = m.dir;
     man.step(r, m, w, ev);
