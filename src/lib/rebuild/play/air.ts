@@ -18,6 +18,7 @@
  */
 
 import { settle, type Contact, type Plan } from "./contact";
+import { type Feel, LEGS, stride } from "./feel";
 
 export const LEAP = {
   jump: { off: 0, peak: 0.26, len: 0.56 },
@@ -168,6 +169,8 @@ export interface Ball {
 }
 export interface Air {
   t: number;
+  /** How they run, all of them (feel.ts). Not there: A. */
+  feel?: Feel;
   men: Man[];
   ball: Ball | null;
   /** Who has it. */
@@ -419,6 +422,14 @@ export function stepAir(w: Air, dt = 1 / 60) {
  */
 function turnsOff(w: Air, m: Man) {
   const c = m.contact, [sx, sy] = m.stick, n = hyp(sx, sy);
+  // (B and C: where the thumb goes he goes, to the last picture. Another way than it was settled for: settled anew.)
+  if (w.feel && w.feel !== "A") {
+    if (!c || m.leap || !m.steer || c.t <= w.t || hyp(sx - m.steer[0], sy - m.steer[1]) < 0.12) return;
+    m.steer = null;
+    w.plan = null;
+    w.stale = true;
+    return;
+  }
   if (!c || m.leap || !m.steer || c.ends === "short" || n < 0.25 || c.t - w.t < LEAP.hands) return;
   const off = (x: number, y: number) => ((d) => (d < 0.3 ? 9 : Math.acos(clamp((x * sx + y * sy) / d / n, -1, 1))))(hyp(x, y));
   const p = c.ball;
@@ -457,6 +468,8 @@ function carry(w: Air) {
   if (!w.held) w.stale = true;
 }
 
+/** How quick on his feet most men are (`accel`). */
+const QUICK = 28;
 /** One man's legs for one step (also for one who isn't in it: he runs, lands and gets up by the same rules). */
 export function legs(w: Air, m: Man, dt: number) {
   m.spent = Math.max(0, m.spent - dt);
@@ -478,9 +491,17 @@ export function legs(w: Air, m: Man, dt: number) {
     const k = Math.max(0, 1 - dt * 6);
     [m.vx, m.vy] = [m.vx * k, m.vy * k];
   } else {
-    const [sx, sy] = m.steer ?? m.stick, n = hyp(sx, sy), len = Math.min(1, n);
+    const quick = w.feel && w.feel !== "A" ? LEGS[w.feel] : null;
+    // (In B and C the thumb is never taken from him while he is on his feet; what was settled is settled anew: `turnsOff`.)
+    const [sx, sy] = (quick && !m.leap ? null : m.steer) ?? m.stick, n = hyp(sx, sy), len = Math.min(1, n);
     if (m.leap) {
       if (n > 0.2 && m.leap.kind === "jump") [m.vx, m.vy] = [m.vx + (sx / n) * LEAP.drift * dt, m.vy + (sy / n) * LEAP.drift * dt];
+    } else if (quick) {
+      const most = m.top * quick.top, go = most * len * (m.slow > 0.06 ? 0.62 : 1), want = n > 0.08;
+      [m.vx, m.vy] = stride(quick, m.vx, m.vy, want ? (sx / n) * go : 0, want ? (sy / n) * go : 0, most, Math.sqrt(m.accel / QUICK), dt);
+      // He faces where the thumb points, at once; standing, he looks for the ball.
+      const b = w.ball, look = want ? Math.atan2(sx, sy) : b && !w.held && !w.dead ? Math.atan2(b.x - m.x, b.y - m.y) : m.dir, a = Math.atan2(Math.sin(look - m.dir), Math.cos(look - m.dir)), most1 = ((want ? 1 : 0.4) * Math.PI * dt) / quick.face;
+      m.dir += clamp(a, -most1, most1);
     } else {
       const go = m.top * len * (m.slow > 0 ? 0.62 : 1), [wx, wy] = n > 0.08 ? [(sx / n) * go, (sy / n) * go] : [0, 0];
       const [dx, dy] = [wx - m.vx, wy - m.vy], d = hyp(dx, dy);

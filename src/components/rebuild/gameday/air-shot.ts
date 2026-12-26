@@ -35,6 +35,8 @@ export function airShot(s: AirPractice): CamWant {
   return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
 }
 
+/** How they run (play/feel.ts): the camera goes by his place and hardly by his turns. How fast it is after him, and how much of the look from the side is left. */
+const AFTER = { A: { speed: 1, swing: 1 }, B: { speed: 1.6, swing: 0.5 }, C: { speed: 2.4, swing: 0 } } as const;
 /** Whatever asks for it, the look from the side never swings faster than this (radians a second). */
 const SWING = (80 * Math.PI) / 180;
 /**
@@ -44,9 +46,9 @@ const SWING = (80 * Math.PI) / 180;
 export class AirCam {
   private lean = 0;
   shot(s: AirPractice, dt: number, cut = false): CamWant {
-    const base = airShot(s), slow = base.round ?? 2.2, want = leapShot(s, base);
+    const q = AFTER[s.feel], shot = airShot(s), base = s.feel === "A" ? shot : { ...shot, speed: shot.speed * q.speed }, slow = base.round ?? 2.2, want = q.swing ? leapShot(s, base) : base;
     if (base.round === undefined) return want;
-const go = ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt)), most = SWING * dt;
+const go = ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt)), most = SWING * q.swing * dt;
     this.lean = cut ? 0 : this.lean + Math.max(-most, Math.min(most, go));
     return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: 30 };
   }
