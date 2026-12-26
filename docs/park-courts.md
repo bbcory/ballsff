@@ -191,3 +191,31 @@ both baskets turns by it, as the Gym's middle letter does.
   triangles and picture memory, measured on the same page; people in detail only where the camera is close.
 - **What cost time:** shader words (`patch` is reserved; `35.5.0`), Python writing Windows line ends, a queue that can
   take half an hour (light.sh for lint and one test file), reading a picture before the page said "done".
+
+## Football's fields: three roughs (Dec 25, night)
+`src/components/park/fields/field-scene.ts`, seen on the football bench with a stand-in:
+`bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.field.config.ts`, then
+`http://127.0.0.1:5334/football/field.html?arcade=1&place=lot&hour=night&w=844&h=390&d=2&tag=lot&shots=pre,open,td`
+(`place=sand&hour=golden`, `place=roof&hour=dusk`; no place = the stadium). Pictures land in
+`BB Players/places/source/shots/field-<shot>-<wide|tall>-<tag>.png`; `window.TRIS` has draws and triangles for each shot
+and `bench.time('pre', 40)` the milliseconds. Wait for the page's title to say "done".
+
+How a rough is made, and why it is only a rough: `fieldArena(Arena, id)` gives back today's arena with everything but
+the field itself put out of sight, the grass repainted through the ground's own numbers (`uGrassA`, `uGrassB`, `uWalk`),
+and the place built round it in feet inside a group a third the size (football's world is yards). So the game on it is
+today's and nothing shared is touched, but it still builds a whole stadium it never shows. A finished field is its own
+arena with the same members (the list is in the carry-over section's source: `Arena` in arcade-stadium.ts and the
+`stadium` it holds), and no stadium behind it.
+
+- **The Lot**: a marked-out car park at night between two rows of lit shops, fences with people on them, cars at the
+  curb, six floodlights, a road on legs across the far end and the town behind. 92 draws, 494k triangles.
+- **The Sand**: a field raked into a beach, the sea down the left, huts on legs and palms down the right, sunshades,
+  a beach crowd on towels. 91 draws, 580k triangles. Wrong in the rough: a dark band of ground round the field (the
+  stadium's own shading of what lies outside the lines) and the field's team paint is too heavy for sand.
+- **The Roof**: turf on top of a tower at dusk, the sun going down behind the far end, the city round it, seats on
+  scaffold. 90 draws, 651k triangles. Wrong in the rough: too few towers show from the game camera.
+
+Limits to stay under (the arcade stadium, same page, 844x390 at 2x, 22 players): **96 draws, 412k triangles, 6.5 ms**
+here. All three roughs are over on triangles, all of it people: a finished field has detailed people only in the row
+nearest the sideline and far fewer of them. Not done in any rough: goalposts, a board, anything answering a touchdown,
+the lighter build, the upright view, the near end behind the camera (the touchdown shot turns round and looks at it).
