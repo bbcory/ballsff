@@ -268,6 +268,18 @@ export function parkPass(side: number, far: number, hands: number, going: number
   if (show && (show === "passThread" || !FLASHY.has(last))) return show;
   return plain === "passSlick" || plain === "passSide" ? "passPlain" : plain;
 }
+/** Is there room to put it on the floor on its way to him: nobody standing in the line of it. */
+export const floorFree = (ents: readonly Ent[], e: Ent, to: Ent): boolean => {
+  const [dx, dy] = [to.x - e.x, to.y - e.y];
+  const l2 = dx * dx + dy * dy || 1;
+  return !ents.some((o) => {
+    if (o === e || o === to) return false;
+    const w = ((o.x - e.x) * dx + (o.y - e.y) * dy) / l2;
+    return w > 0.05 && w < 0.97 && Math.abs((o.x - e.x) * dy - (o.y - e.y) * dx) / Math.sqrt(l2) < 1.6;
+  });
+};
+/** A throw at the floor with somebody standing there: over him instead, with the same hands. */
+export const overHim = (move: string): string => (move === "p_bounce" ? "p_over" : move === "p_bounce1" ? "p_hook" : move);
 export const passFlip = (move: string, side: number) => (Math.abs(side) < 0.6 ? false : TO_RIGHT.has(move) ? side > 0 : side < 0);
 /** Which catch. `up`: he is off the floor for it, or bringing a rebound down. `side` as above. */
 export const takePool = (e: Ent, o: { up: boolean; got: boolean; side: number; going: number }): Pool => (o.up ? "takeUp" : o.got ? "got" : Math.abs(o.side) > 0.6 ? "takeSide" : o.going > 7 ? "takeRun" : big(e.pl) ? "takeBig" : "take");

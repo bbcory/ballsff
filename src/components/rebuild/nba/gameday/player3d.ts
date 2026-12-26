@@ -24,7 +24,7 @@ import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, type Moment } from "./acts2";
+import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, type Moment, overHim } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -2978,6 +2978,12 @@ export class Rig {
   }
   /** The park: what is going on as he throws it. */
   moment: Moment | null = null;
+  /** Nobody in the line of the pass he is about to throw. */
+  mayBounce = true;
+  /** The pass he is throwing goes to the floor first. */
+  get offFloor(): boolean {
+    return /^p_bounce1?$/.test((this.ath?.playing as string) ?? "");
+  }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {
@@ -3262,7 +3268,8 @@ export class Rig {
         const side = way(b.at);
         const far = b.at.distanceTo(this.root.position);
         // (A Career player who throws them behind his back always does.)
-        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(this.moment && !b.st ? parkPass(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), this.going, this.moment, id, b.n, this.did.get(id + "pass")) : passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
+        const meant = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(this.moment && !b.st ? parkPass(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), this.going, this.moment, id, b.n, this.did.get(id + "pass")) : passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
+        const own = meant && !this.mayBounce ? ready<Move>(overHim(meant), "nba") : meant;
         // (Thrown in from out of bounds it was chosen as he wound up; it counts as his last one all the same.)
         if (own) this.did.set(id + "pass", own);
         const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());

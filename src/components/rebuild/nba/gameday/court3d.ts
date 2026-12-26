@@ -17,7 +17,7 @@ import { Room } from "./room";
 import { onFire } from "@/lib/rebuild/nba/play/arcade";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
-import { beatenMan, endOf, feelOf, momentOf } from "./acts2";
+import { beatenMan, endOf, feelOf, momentOf, floorFree } from "./acts2";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -464,6 +464,9 @@ export interface Guest {
   move: string;
   top?: boolean;
 }
+
+/** How far along a bounce pass is when it comes off the floor. */
+const FLOOR_AT = 0.6;
 
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
@@ -1309,7 +1312,7 @@ export class Court3D {
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The pass in the air: from where, after how many steps in his hand, and how far it goes out to the side and up on its way. */
-  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
+  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, floor: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
   /** A pass is one flight. Out of the hand it was in, to where the hands of the man it is for are going to be, and round or over whoever stands
    *  in between by one curve that is chosen as it leaves: nothing takes hold of it on the way. */
   private flies(sim: HoopSim, dt: number): THREE.Vector3 {
@@ -1326,7 +1329,7 @@ export class Court3D {
     const thrower = this.lastHeld;
     if (f.of !== b.to || b.pt < f.pt) {
       f.of = b.to;
-      f.set = false;
+      f.set = f.floor = false;
       f.side = f.up = 0;
       f.start.copy(this.shown);
       const gap = thrower >= 0 && this.rigs[thrower] ? near(thrower, this.shown, _fp).distanceTo(this.shown) : 0;
@@ -1428,8 +1431,17 @@ export class Court3D {
       // (How high it goes by itself: what it is judged by is what is drawn.)
       const arc = Math.min(0.9, (T / 60) * 2);
       f.set = true;
+      // He throws it at the floor: then that is where it goes, and up from there into the hands. (Which throw it is shows a step or so after it has left.)
+      const down = !f.floor && b.pt <= f.hold + 3 && !b.lob && b.pick < 0 && l > 7 && T - f.hold >= 12 && Math.hypot(0.6 * l, 5) / (0.6 * (T - f.hold)) < 1.2 && !!this.rigs[thrower]?.offFloor;
+      if (down) f.floor = true;
+      const high = (k: number, up: number) => {
+        if (!f.floor) return lerp(f.from.y, to.y, k) + (arc + up) * 4 * k * (1 - k);
+        const [u, v] = [k / FLOOR_AT, (k - FLOOR_AT) / (1 - FLOOR_AT)];
+        return v < 0 ? lerp(f.from.y, CT.ballR, u * (0.75 + 0.25 * u)) : lerp(CT.ballR, to.y, v * (1.5 - 0.5 * v));
+      };
+      if (f.floor && w >= FLOOR_AT && w - 1 / Math.max(1, T - f.hold) < FLOOR_AT && this.rigs[thrower]) this.rigs[thrower]!.bounces++;
       // (A lob goes over everybody as it is.)
-      if (!b.lob && (first || w < 0.8)) {
+      if (!b.lob && (first || down || w < 0.8)) {
         // (Chosen as it leaves. After that it only gives a little, for a man still ahead of it who has moved.)
         // The one curve: as little of it as gets it past everybody. Not much to the side in a short time, or it would swerve: then it brushes him.
         const N = T - f.hold;
@@ -1453,22 +1465,33 @@ export class Court3D {
           });
           if (at_.length) men.push({ at: at_, top: _fp.y + 0.9, low: m.root.position.y + 2.4 });
         });
-        let best = 1e9;
-        let [side_, up_] = [f.side, f.up];
-        for (let j = -6; j <= 6; j++)
-          for (const up of N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
-            const side = (j / 6) * wide;
-            let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
-            for (const m of men)
-              for (const p of m.at) {
-                const c = 4 * p.w * (1 - p.w);
-                const y = lerp(f.from.y, to.y, p.w) + (arc + up) * c;
-                if (y > m.top || y < m.low) continue;
-                bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
-              }
-            if (bad < best) [best, side_, up_] = [bad, side, up];
-          }
-        if (first) [f.side, f.up] = [side_, up_];
+        const way = (): [number, number, number] => {
+          let best = 1e9;
+          let [side_, up_] = [f.side, f.up];
+          for (let j = -6; j <= 6; j++)
+            for (const up of f.floor ? [0] : N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
+              const side = (j / 6) * wide;
+              let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
+              for (const m of men)
+                for (const p of m.at) {
+                  const c = 4 * p.w * (1 - p.w);
+                  const y = high(p.w, up);
+                  if (y > m.top || y < (f.floor ? 0 : m.low)) continue;
+                  bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
+                }
+              if (bad < best) [best, side_, up_] = [bad, side, up];
+            }
+          return [best, side_, up_];
+        };
+        let [least, side_, up_] = way();
+        // (Off the floor only if that is as free as straight across: it comes up right in front of whoever stands by the man it is for.)
+        if (down) {
+          f.floor = false;
+          const straight = way();
+          if (straight[0] < least - 0.15) [least, side_, up_] = straight;
+          else f.floor = true;
+        }
+        if (first || down) [f.side, f.up] = [side_, up_];
         else {
           f.side += clamp((side_ - f.side) * 0.12, -0.06, 0.06);
           f.up += clamp((up_ - f.up) * 0.12, -0.08, 0.08);
@@ -1479,7 +1502,7 @@ export class Court3D {
       at.x += (f.side * c * dz) / l;
       at.z -= (f.side * c * dx) / l;
       if (b.lob) at.y = lerp(b.z + (f.from.y - 4.6) * (1 - w), to.y, smooth((w - 0.55) / 0.45));
-      else at.y += (arc + f.up) * c;
+      else at.y = high(w, f.up);
     }
     at.y = Math.max(at.y, CT.ballR);
     if (dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
@@ -1914,6 +1937,7 @@ export class Court3D {
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
       if (this.rigs[ev.e]) this.rigs[ev.e]!.moment = to && this.park(sim) ? momentOf(sim.ents, sim.ents[ev.e]!, to, sim.n - this.wonAt, onFire(sim, sim.ents[ev.e]!.team), sim.ents[ev.e]!.team === 0 ? ((this.park(sim) as { rules?: { wins?: number } }).rules?.wins ?? 0) : 0) : null;
+      if (this.rigs[ev.e]) this.rigs[ev.e]!.mayBounce = !!to && floorFree(sim.ents, sim.ents[ev.e]!, to);
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "glass") {
       this.rigs[ev.e]?.act("pass", this.tmp.set(this.wx(ev.x), ev.z, this.wz(ev.y)), "glass", ev.n);
