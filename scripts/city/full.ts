@@ -124,11 +124,12 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.add(m);
     return m;
   };
-  if (p.holds === "ball") {
+  if (p.holds === "ball" || p.holds === "pass") {
     const r = 0.39;
-    const at = place(0.2, 0.55, 0.03);
-    ath.stretch(0, place(0.27, 0.53, 0.06), 1);
-    ath.hug(0, at, r, 1);
+    // Under his arm, or held out to somebody in both hands.
+    const at = p.holds === "pass" ? place(0, 0.69, 0.29) : place(0.2, 0.55, 0.03);
+    if (p.holds === "pass") for (const s of [0, 1] as const) (ath.stretch(s, place(s ? -0.09 : 0.09, 0.67, 0.25), 1), ath.hug(s, at, r, 1));
+    else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
     const b = thing(new THREE.SphereGeometry(r, 32, 20), "#c8622b", at);
     for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
   }

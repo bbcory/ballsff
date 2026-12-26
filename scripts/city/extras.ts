@@ -263,18 +263,18 @@ export function hood(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: st
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide });
   // It lies close to his head, comes to a soft point behind the crown and falls onto his shoulders.
   const [y, z] = [tip.y + 0.018 * H, tip.z - 0.082 * H];
-  const g = new THREE.SphereGeometry(0.106 * H, 36, 24, 0, Math.PI * 2, 0.98, Math.PI - 0.98).rotateX(Math.PI / 2).scale(0.9, 1.12, 1);
+  const g = new THREE.SphereGeometry(0.113 * H, 36, 24, 0, Math.PI * 2, 0.98, Math.PI - 0.98).rotateX(Math.PI / 2).scale(0.9, 1.12, 1);
   const p = g.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
     const [up, low, back] = [Math.max(0, py / (0.119 * H)), Math.max(0, -py / (0.119 * H)), Math.max(0, -pz / (0.106 * H))];
-    p.setXYZ(i, px * (1 - 0.12 * up * up + 0.22 * low * low), py + 0.012 * H * up * back, pz - 0.018 * H * up * up - 0.006 * H * low);
+    p.setXYZ(i, px * (1 - 0.06 * up * up + 0.22 * low * low), py + 0.02 * H * up * back, pz - 0.012 * H * back - 0.018 * H * up * up - 0.006 * H * low);
   }
   g.computeVertexNormals();
   const shell = new THREE.Mesh(g, mat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0885 * H, 0.0062 * H, 10, 40).scale(0.9, 1.12, 1).translate(0, 0, 0.0585 * H), mat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.094 * H, 0.0062 * H, 10, 40).scale(0.9, 1.12, 1).translate(0, 0, 0.063 * H), mat);
   const q = rim.geometry.getAttribute("position") as THREE.BufferAttribute;
-  for (let i = 0; i < q.count; i++) { const e = q.getY(i) / (0.119 * H); q.setXYZ(i, q.getX(i) * (1 - 0.12 * Math.max(0, e) ** 2 + 0.22 * Math.min(0, e) ** 2), q.getY(i), q.getZ(i) - 0.018 * H * Math.max(0, e) ** 2 - 0.006 * H * Math.max(0, -e)); }
+  for (let i = 0; i < q.count; i++) { const e = q.getY(i) / (0.119 * H); q.setXYZ(i, q.getX(i) * (1 - 0.06 * Math.max(0, e) ** 2 + 0.22 * Math.min(0, e) ** 2), q.getY(i), q.getZ(i) - 0.018 * H * Math.max(0, e) ** 2 - 0.006 * H * Math.max(0, -e)); }
   for (const m of [shell, rim]) (m.position.set(0, y, z), (m.castShadow = true), head.add(m));
 }
 /** Between two joints: a sleeve of tape from `a` to `b` of the way, `r` thick. */
