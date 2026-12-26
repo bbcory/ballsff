@@ -35,7 +35,7 @@ async function open(g: Page) {
   return true;
 }
 async function pick(g: Page) {
-  const foe = opt("foe") ?? "Sunday Shift";
+  const foe = opt("foe") ?? "1. Sunday Shift";
   if (!(await press(g, foe, "document.querySelector('canvas')"))) return bad(`${foe} can't be picked`), false;
   if (!(await scene(g, "nba"))) return bad("the court never came"), false;
   return g.until("window.__pg&&window.__pg.sim.n>30", 40000);
@@ -98,7 +98,19 @@ const b = await browser();
 try {
   const g = await b.page("park", W, H);
   await start(g, { "bb-gameday-sport": "nba" });
-  if (more.includes("ends")) await ends(g);
+  if (more.includes("page")) {
+    /** Only the page: never played, then after a game with a cut-off one waiting. */
+    for (const [name, keep] of [["first-time", {}], ["later", { "bb-park-last": "hands", "bb-park-record": { sunday: [3, 1], hands: [0, 2] }, "bb-park-game": { foe: "hands", court: "shore", seed: 5, save: { v: 1, n: 900, score: [14, 11], off: 0, on: [true] } } }], ["no-cut-off", { "bb-park-last": "hands", "bb-park-record": { sunday: [3, 1] } }]] as const) {
+      await g.eval("Object.keys(localStorage).filter(k=>/^bb-park/.test(k)).forEach(k=>localStorage.removeItem(k))");
+      for (const [k, v] of Object.entries(keep)) await g.eval(`localStorage.setItem("KEY","VAL")`.replace(JSON.stringify("KEY"), JSON.stringify(k)).replace(JSON.stringify("VAL"), JSON.stringify(JSON.stringify(v))));
+      await open(g);
+      await sleep(900);
+      await shot(g, "page-" + name);
+      await g.eval("(()=>{const e=[...document.querySelectorAll(\"*\")].filter(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)).at(-1);e?.scrollTo(0,99999)})()");
+      await sleep(400);
+      await shot(g, "page-" + name + "-bottom");
+    }
+  } else if (more.includes("ends")) await ends(g);
   else if (await open(g)) {
     await shot(g, "teams");
     const list = await g.text();

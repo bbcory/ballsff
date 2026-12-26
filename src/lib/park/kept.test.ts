@@ -6,6 +6,8 @@ import {
   countGame,
   cutOff,
   keepCutOff,
+  keepLast,
+  lastTeam,
   recordOf,
   winByTwo,
   type CutOff,
@@ -99,6 +101,15 @@ describe("what Park remembers on the phone", () => {
       expect(() => keepCutOff(s, game())).not.toThrow();
       expect(cutOff(s)).toBeNull();
     }
+  });
+  it("remembers the team he played last, and nothing odd", () => {
+    const s = store();
+    expect(lastTeam(s)).toBe("");
+    keepLast(s, "watch");
+    expect(lastTeam(s)).toBe("watch");
+    for (const odd of ['"gone"', "7", "{broken"])
+      expect(lastTeam(store({ "bb-park-last": odd }))).toBe("");
+    expect(lastTeam(null)).toBe("");
   });
   it("win by two is said from 20-20 on, not before", () => {
     expect(

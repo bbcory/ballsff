@@ -18,6 +18,7 @@ export interface CutOff {
 }
 const RECORD = "bb-park-record";
 const GAME = "bb-park-game";
+const LAST = "bb-park-last";
 
 function read(s: Store | null, key: string): unknown {
   try {
@@ -62,6 +63,13 @@ export function countGame(s: Store | null, foe: string, won: boolean): number {
   write(s, RECORD, all);
   dropCutOff(s);
   return all[foe][0];
+}
+
+/** The team he played last, or "" when he has never played here. */
+export const keepLast = (s: Store | null, foe: string) => write(s, LAST, foe);
+export function lastTeam(s: Store | null): string {
+  const id = read(s, LAST);
+  return PARK_TEAMS.find((t) => t.id === id)?.id ?? "";
 }
 
 export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);

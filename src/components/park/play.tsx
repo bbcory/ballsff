@@ -28,6 +28,8 @@ import {
   cutOff,
   dropCutOff,
   keepCutOff,
+  keepLast,
+  lastTeam,
   phone,
   recordOf,
   winByTwo,
@@ -69,6 +71,9 @@ const LAST_LOOK = 2000;
 /** The court's own thumb buttons and the name over his head (which stays where the game left him), gone once it is over. */
 const OVER =
   '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
+/** The rules of the court: with his first game, and at the end of the page after that. */
+const RULES =
+  "You and two teammates. First to 21, win by two. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
 type Place = ParkCourt["id"];
@@ -106,6 +111,14 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   // (Read again every time he comes back from a game.)
   const record = useMemo<ParkRecord>(() => (foe ? {} : recordOf(phone())), [foe]);
   const cut = useMemo(() => (foe ? null : cutOff(phone())), [foe]);
+  const last = useMemo(() => (foe ? "" : lastTeam(phone())), [foe]);
+  const next = parkTeam(last);
+  /** A new game: whatever was cut off is over with. */
+  const play = (id: string) => {
+    dropCutOff(phone());
+    keepLast(phone(), id);
+    setFoe(id);
+  };
   if (foe) return <Game foe={foe} court={court} from={on} onDone={done} />;
   if (friends)
     return (
@@ -115,12 +128,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     );
   return (
     <Sheet title="Park: 3 on 3" onClose={onClose}>
-      <p className="text-[15px] leading-snug">
-        You and two teammates. First to 21, win by two. After a basket the ball is checked at the
-        top. After a rebound or a steal on defense, take it back past the arc before you score.
-      </p>
       {cut && (
-        <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-[15px] font-bold leading-snug">
             Your game against {parkTeam(cut.foe).name}: {cut.save.score[0]} to {cut.save.score[1]}
           </p>
@@ -140,6 +149,23 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       )}
+      {/* Who he is and his closet go here, in one small row. */}
+      {/* (A game to go on with is against the team he played last: once is enough.) */}
+      {!cut && (
+        <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[13px] leading-none text-muted-foreground">
+            {last ? "Last time you played" : "Start with"}
+          </p>
+          <p className="mt-2 font-display text-3xl leading-none">{next.name}</p>
+          {!last && <p className="mt-2 text-[14px] leading-snug">{RULES}</p>}
+          <button type="button" onClick={() => play(next.id)} className="rx-cta mt-3">
+            {last ? "Play them again" : "Play"}
+          </button>
+        </div>
+      )}
+      <button type="button" onClick={() => setFriends(true)} className="rx-alt mt-3">
+        With friends
+      </button>
       <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Court">
         {COURTS.map((c) => (
           <button
@@ -156,25 +182,13 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => setFriends(true)}
-        className="mt-4 block min-h-14 w-full rounded-2xl bg-primary px-5 text-[17px] font-bold text-primary-foreground"
-      >
-        With friends
-      </button>
-      <p className="mt-4 text-[13px] font-bold tracking-wide text-muted-foreground">
-        OR ON YOUR OWN, AGAINST
-      </p>
+      <p className="mt-4 text-[13px] font-bold tracking-wide text-muted-foreground">ALL TEAMS</p>
       <div className="mt-2 grid gap-3">
         {PARK_TEAMS.map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => {
-              dropCutOff(phone());
-              setFoe(t.id);
-            }}
+            onClick={() => play(t.id)}
             className="block w-full rounded-2xl border border-border bg-surface p-4 text-left"
           >
             <span className="flex items-center gap-2.5 font-display text-2xl leading-none">
@@ -198,6 +212,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      {last && <p className="mt-5 text-[14px] leading-snug text-muted-foreground">{RULES}</p>}
     </Sheet>
   );
 }
