@@ -2,7 +2,7 @@
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import { RUSH, type Rand } from "./bodies";
-import { Ear, STREET, type Venue } from "./ear";
+import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The share of his own top speed that counts as flat out: only then are his steps heard. */
 const FLAT_OUT = 0.93;
@@ -29,6 +29,13 @@ export interface Coming {
   held: string | null;
   dead: boolean;
   ball: { x: number; y: number; loose: boolean; aim: { x: number; y: number; t: number } } | null;
+}
+/** How a catch feels (BB Players/FEEL.md). A: quiet and dry. B and C: it hits. */
+export type Feel = "A" | "B" | "C";
+/** What the picture calls this catch, when it knows better than the words do. */
+export interface Hit {
+  perfect?: boolean | undefined;
+  over?: boolean | undefined;
 }
 /** Steps heard after a catch, and no more: that he runs on, not every step he takes. */
 const STEPS = 4;
@@ -166,6 +173,34 @@ export class FootEar extends Ear {
    * and no bodies but in the air. Null: a game.
    */
   practice: string | null = null;
+  feel: Feel = "A";
+  /** Set for the frame of the touch. */
+  called: Hit | null = null;
+  /** The ball he has been told he missed. */
+  private lost = false;
+  /** When it is meant to be there: up too early he may still get it. */
+  private due = 0;
+  private get hits() {
+    return this.practice !== null && this.feel !== "A";
+  }
+  /** His catch, so that it is felt: the blow, two bodies under it if there was one to beat, and the people behind it. */
+  private lands(best: boolean, over: boolean, w: Where | undefined) {
+    const at = { pan: (w?.pan ?? 0) * 0.5, near: 1 };
+    this.say(best ? "thumpBest" : "thump", best ? 1 : 0.9, at);
+    if (over) {
+      this.say("bodies", 0.55, at, 0.045);
+      this.crowd("moss", 1.25, 0.16);
+    } else if (best) this.crowd("cheer", 0.7, 0.2);
+  }
+  /** Not his. Once a ball. */
+  private misses() {
+    if (!this.lost) this.say("miss", 0.3);
+    this.lost = true;
+  }
+  /** He is in the end zone with it. */
+  touchdown() {
+    this.crowd("up", 1, 0.06);
+  }
   /** The ball whose last half second has been heard, and the steps that may still be. */
   private rushed: object | null = null;
   private steps = 0;
@@ -184,6 +219,8 @@ export class FootEar extends Ear {
       // (Asked for a moment ahead, so that it starts on time and not on the next picture.)
       if (left < 0.05) {
         this.rushed = b;
+        this.lost = false;
+        this.due = b.aim.t;
         if (left > -0.1)
           this.say(
             "ballIn",
@@ -253,6 +290,24 @@ export class FootEar extends Ear {
         this.snapped = this.now;
         this.unsay("leather");
         this.steps = STEPS;
+        if (this.hits && his) {
+          // Right on him when he took it, both of them off the grass.
+          const over =
+            !!m &&
+            this.aloft.has(who) &&
+            [...this.aloft.keys()].some((id) => {
+              const o = man(id);
+              return !!o && o.side !== m.side && Math.hypot(o.x - m.x, o.y - m.y) < 1.4;
+            });
+          this.lands(this.called?.perfect ?? hard !== "1", this.called?.over ?? over, w);
+          return true;
+        }
+        if (this.hits) {
+          // (The other one has it: no feast for that.)
+          this.say("catchTwo", 0.36, w);
+          this.misses();
+          return true;
+        }
         const one = !!m?.contact && m.contact.hands !== "both";
         const best = w && { pan: w.pan, near: Math.max(0.9, w.near) };
         // How well timed it was, where the rules say so: 2 at the top of his jump, 1 near it. (On his feet, at his chest: a catch, and no feat.)
@@ -282,6 +337,14 @@ export class FootEar extends Ear {
       } else if (how === "bobble") this.say("bobble", 0.32, w);
       else if (how === "off") this.say("hands", 0.22, w);
       else if (how === "swat") this.say("swatAway", 0.42, w);
+      else if (
+        how === "nothing" &&
+        his &&
+        this.hits &&
+        t > this.due &&
+        this.now - this.snapped > 0.7
+      )
+        this.misses();
     } else if (word === "bump") {
       if (this.practice === null || this.aloft.has(who) || this.aloft.has(how))
         this.say("bump", [0.16, 0.27, 0.4][Number(hard)] ?? 0.27, w);
@@ -298,6 +361,7 @@ export class FootEar extends Ear {
       }
     } else if (word === "ball" && who === "ground") {
       this.stop("ballIn");
+      if (this.hits) this.misses();
       this.say(
         this.stone ? "stoneSoft" : "ballTurf",
         0.24,

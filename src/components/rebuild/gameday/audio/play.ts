@@ -11,7 +11,7 @@ import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar, type Coming, type Flyer } from "./foot";
+import { FootEar, type Coming, type Feel, type Flyer, type Hit } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -61,6 +61,8 @@ const FOOT: readonly SoundId[] = [
 ];
 const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
 const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
+/** Only once a catch is to hit. */
+const HITS: readonly SoundId[] = ["thump", "thumpBest", "bodies", "miss"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -216,6 +218,20 @@ export class HoopHearing extends Hearing<HoopEar> {
 
 export class FootHearing extends Hearing<FootEar> {
   private world: object | null = null;
+  /** The catch practice's feel (BB Players/FEEL.md): A as it was, B and C with the catch that hits. May change at any time. */
+  get feel(): Feel {
+    return this.ear.feel;
+  }
+  set feel(f: Feel) {
+    if (f === this.ear.feel) return;
+    this.ear.feel = f;
+    if (f !== "A") prepare([...HITS, this.ear.venue === "lot" ? "fenceRoar" : "roar"]);
+  }
+  /** He is in the end zone with it: once, at the moment he crosses the line. */
+  touchdown() {
+    this.begin();
+    this.ear.touchdown();
+  }
   constructor() {
     super(new FootEar(parkField() ? "lot" : "stadium"), "foot");
   }
@@ -253,10 +269,18 @@ export class FootHearing extends Hearing<FootEar> {
     },
     me: string,
     dt: number,
-    o: { seen?: Seen | undefined; w: number; feet?: number; paused: boolean },
+    o: {
+      seen?: Seen | undefined;
+      w: number;
+      feet?: number;
+      /** On the frame of the touch: what the picture calls it (PERFECT, MOSSED). Left out, the words decide: `:2`, and a man right on him who went up too. */
+      hit?: Hit | null | undefined;
+      paused: boolean;
+    },
   ) {
     this.begin();
-    this.dry = true;
+    this.dry = this.ear.feel === "A";
+    this.ear.called = o.hit ?? null;
     this.ear.practice = me;
     // (A new ball: nobody is still in the air from the last one.)
     if (this.world !== w) this.ear.grounded();

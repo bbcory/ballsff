@@ -66,6 +66,34 @@ class Band {
   }
 }
 
+/**
+ * A deep blow for a small speaker, which has no deep: what is heard is the overtones of a note too low for it, falling as a struck thing's
+ * does, and the ear puts the low one in. Pressed together so that it is full, not only high.
+ */
+function blow(o: Float32Array, r: Rand, at: number, low: number, gone: number, amp: number) {
+  const n0 = Math.round(at * RATE);
+  const f0 = near(r, low, 0.04);
+  let ph = 0;
+  for (let i = 0; n0 + i < o.length && i < gone * RATE; i++) {
+    const t = i / RATE;
+    ph += (2 * Math.PI * f0 * (1 + 0.7 * Math.exp(-t / 0.014))) / RATE;
+    const e = Math.min(1, t / 0.0008) * Math.exp((-5.5 * t) / gone);
+    const x =
+      Math.sin(ph) * 0.5 + Math.sin(2 * ph) + Math.sin(3 * ph) * 0.8 + Math.sin(4 * ph) * 0.45;
+    o[n0 + i]! += Math.tanh(x * e * 1.5) * amp;
+  }
+}
+/** The ball hitting two gloves so that it is felt: a crack, the leather, the blow under it. */
+function thump(o: Float32Array, r: Rand, low: number, gone: number, press: number) {
+  slap(o, r, 0, 7, near(r, 2700, 0.08), 1.9);
+  slap(o, r, 0, 20, near(r, 1500, 0.08), 1);
+  blow(o, r, 0, low, gone, 0.75);
+  ring(o, 0, near(r, 640, 0.05), 0.06, 0.4, 0.0008, 0.1);
+  slap(o, r, near(r, 0.013, 0.2), 8, near(r, 1800, 0.1), 0.35);
+  // (Pressed together: else the crack takes all the room there is, and what makes it heavy is left quiet.)
+  for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i]! * press);
+}
+
 /** A rush of air, cloth or a scrape: noise in a band that may slide, up fast or slow and away again. */
 function rush(
   o: Float32Array,
@@ -595,6 +623,30 @@ export const MAKERS = {
     // (The grip closing on it: a short creak of glove, far under the rest.)
     rush(o, r, 0.035, 0.09, 1500, 1050, 2.2, 0.05, 0.3, 1.5);
   }),
+  // ── the catch hits (BB Players/FEEL.md) ──
+  thump: whole(0.24, (o, r) => thump(o, r, 158, 0.15, 1.5)),
+  /** The same with more under it, and one short bright note on top. */
+  thumpBest: whole(0.46, (o, r) => {
+    thump(o, r, 138, 0.25, 2.4);
+    const f = near(r, 1480, 0.015);
+    ring(o, 0.006, f, 0.34, 0.34, 0.002);
+    ring(o, 0.006, f * 1.5, 0.24, 0.17, 0.002);
+    ring(o, 0.006, f * 2.76, 0.09, 0.08, 0.001);
+  }),
+  /** Over him: chest into chest and pads, a hair apart. */
+  bodies: whole(0.34, (o, r) => {
+    blow(o, r, 0.001, 122, 0.16, 0.6);
+    pads(o, r, 0.002, 0.7, 0.55);
+    const two = between(r, 0.045, 0.075);
+    blow(o, r, two, 134, 0.12, 0.34);
+    pads(o, r, two, 0.35, 0.35);
+  }),
+  /** Not his: a dull nothing. */
+  miss: whole(0.14, (o, r) => {
+    ring(o, 0.001, near(r, 262, 0.05), 0.07, 0.7, 0.006, 0.25);
+    ring(o, 0.001, near(r, 390, 0.05), 0.045, 0.3, 0.006, 0.25);
+    rush(o, r, 0.001, 0.06, 620, 380, 0.7, 0.2, 0.2, 2);
+  }),
   /** On his feet, into two hands: palms and leather, the second hand a hair behind the first. Short and dry. */
   catchTwo: whole(0.16, (o, r) => {
     const two = between(r, 0.009, 0.022);
@@ -832,6 +884,20 @@ export const MAKERS = {
     ],
     hands: 5,
   }),
+  /** The lot goes up: a touchdown in front of the few who are there. */
+  fenceRoar: crowd({
+    T: 2.4,
+    people: 14,
+    over: 0.3,
+    hold: [0.9, 2],
+    line: [215, 325, 235],
+    mouth: [
+      ["ah", "ah"],
+      ["eh", "ah"],
+      ["ah", "oh"],
+    ],
+    hands: 9,
+  }),
   /** Somebody has been taken over the top of: "ohhh", and it goes on, and some of them can't believe it. */
   ohh: crowd({
     T: 2.5,
@@ -875,6 +941,11 @@ export type SoundId = keyof typeof MAKERS;
 /** Different takes of each. */
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
+  thump: 3,
+  thumpBest: 3,
+  bodies: 3,
+  miss: 3,
+  fenceRoar: 3,
   catchTwo: 4,
   catchOne: 4,
   ballIn: 4,
@@ -889,7 +960,7 @@ export const TAKES: Record<SoundId, number> = {
   slideGrass: 3,
   slideStone: 3,
   bump: 3,
-  ohh: 2,
+  ohh: 3,
   fenceOhh: 3,
   woodHard: 5,
   woodSoft: 5,
@@ -924,8 +995,8 @@ export const TAKES: Record<SoundId, number> = {
   kick: 2,
   whistle: 3,
   handclap: 3,
-  cheer: 2,
-  roar: 2,
+  cheer: 3,
+  roar: 3,
   groan: 2,
   ooh: 2,
   fence: 3,

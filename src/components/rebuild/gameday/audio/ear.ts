@@ -88,6 +88,11 @@ const FAMILY: Record<SoundId, Family> = {
   padsHard: "hit",
   line: "lines",
   snapIn: "snap",
+  thump: "snap",
+  thumpBest: "snap",
+  bodies: "hit",
+  miss: "small",
+  fenceRoar: "crowd",
   catchTwo: "snap",
   catchOne: "snap",
   ballIn: "rush",
@@ -122,8 +127,16 @@ const FAMILY: Record<SoundId, Family> = {
 };
 export const familyOf = (id: SoundId) => FAMILY[id];
 /** The crowd's answers: which sound each is in a full building, in a small gym, and at a fence. */
-export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh" | "moss";
-const RANK: Record<Answer, number> = { clap: 0, ooh: 1, groan: 1, cheer: 2, roar: 3, moss: 3 };
+export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh" | "moss" | "up";
+const RANK: Record<Answer, number> = {
+  clap: 0,
+  ooh: 1,
+  groan: 1,
+  cheer: 2,
+  roar: 3,
+  moss: 3,
+  up: 4,
+};
 const HOLDS: Record<Answer, number> = {
   clap: 2.2,
   ooh: 1.8,
@@ -131,6 +144,7 @@ const HOLDS: Record<Answer, number> = {
   cheer: 2.4,
   roar: 4,
   moss: 3,
+  up: 4,
 };
 const LOUD: Record<Answer, number> = {
   clap: 0.15,
@@ -139,9 +153,18 @@ const LOUD: Record<Answer, number> = {
   cheer: 0.3,
   roar: 0.46,
   moss: 0.42,
+  up: 0.6,
 };
 const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = {
-  full: { clap: "cheer", cheer: "cheer", roar: "roar", groan: "groan", ooh: "ooh", moss: "ohh" },
+  full: {
+    clap: "cheer",
+    cheer: "cheer",
+    roar: "roar",
+    groan: "groan",
+    ooh: "ooh",
+    moss: "ohh",
+    up: "roar",
+  },
   small: {
     clap: null,
     cheer: "cheer",
@@ -149,6 +172,7 @@ const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = 
     groan: null,
     ooh: "fenceOoh",
     moss: "fenceOhh",
+    up: "fenceRoar",
   },
   few: {
     clap: null,
@@ -157,6 +181,7 @@ const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = 
     groan: null,
     ooh: "fenceOoh",
     moss: "fenceOhh",
+    up: "fenceRoar",
   },
 };
 
@@ -245,7 +270,7 @@ export class Ear {
 
   /** The people watching answer something. `k` = how much of it. */
   crowd(a: Answer, k = 1, late = 0.12) {
-    this.stir = Math.min(1, this.stir + [0.2, 0.3, 0.45, 0.8][RANK[a]]! * k);
+    this.stir = Math.min(1, this.stir + [0.2, 0.3, 0.45, 0.8, 1][RANK[a]]! * k);
     if (this.venue === "empty") return;
     const size = STREET[this.venue] ? "few" : this.venue === "gym" ? "small" : "full";
     const id = VOICE[size][a];

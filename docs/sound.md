@@ -12,6 +12,12 @@ Only his own man, the ball and whoever is up in the air with him; no people, no 
 - `landGrass`, `slideGrass` after a dive, `getUpGrass` when he starts to rise; each has its `...Stone` for the Lot. Four steps after a catch, no more.
 - `bun scripts/sound/catches.ts heard` lists what is heard ball by ball, without a picture.
 
+### The catch that hits (feels B and C)
+`ears.feel = "A" | "B" | "C"` on the practice's `FootHearing`; A, the default, is all of the above and nothing here.
+- `thump`, `thumpBest` (perfect: more under it, a short bright note), `bodies` and "ohh" over a corner, a cheer behind a perfect one, `miss` once a ball.
+- Perfect and over are read from the rules' words, or said by the picture: `jumpBall(..., { hit: { perfect, over } })` on the frame of the touch.
+- `ears.touchdown()` when he crosses the line. `bun scripts/sound/catches.ts hits <wav>` puts them in a row.
+
 ## The murmur (Dec 26, 2026)
 Silence between plays until there is a recording. By numbers the made one was better than the old hiss (its loudness moves 2.6 dB from one tenth of a
 second to the next, the hiss 0.2), but against silence nothing speaks for it: set low enough not to annoy it is some 35 dB under a hit, about what a
