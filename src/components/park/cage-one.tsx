@@ -291,7 +291,8 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
     <>
       {nextWins && (
         <div className="pointer-events-none absolute inset-x-0 top-[22%] z-20 flex justify-center">
-          <span className="nbp-pop rounded-2xl border border-border bg-background/85 px-5 py-2 font-display text-4xl leading-none text-primary">NEXT BASKET WINS</span>
+          {/* (The court's own pop, held as long as the words stand: by itself it is gone in a second and a half.) */}
+          <span className="nbp-pop rounded-2xl border border-border bg-background/85 px-5 py-2 font-display text-4xl leading-none text-primary" style={{ animationDuration: `${NEXT_WINS}ms` }}>NEXT BASKET WINS</span>
         </div>
       )}
       {his && (
