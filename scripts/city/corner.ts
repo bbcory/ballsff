@@ -63,7 +63,7 @@ if (q.get("man") !== "0")
       ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
       ath.finish(d, 1 / 60, i === 0);
     }
-    const [x, y, z, turn] = place.spots.you;
+    const [x, y, z, turn] = place.spots["you"]!;
     ath.root.position.set(x, y, z);
     ath.root.rotation.y = turn;
     ath.root.updateMatrixWorld(true);
@@ -74,22 +74,25 @@ if (q.get("man") !== "0")
     stats["man"] = "failed";
   }
 
-// The four of the corner who are made in full: Lou at his grill, Coach Amos on the court's bench, Junie, Dad on his way home.
+// The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
+// on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
 if (q.get("four") !== "0")
   try {
     await loadFull();
-    const where = { "city-lou": place.spots.lou, "city-amos": place.spots.amos, "city-junie": place.spots.junie, "city-dad": place.spots.dad } as Record<string, [number, number, number, number]>;
+    const where = place.spots;
+    // (The two furthest off take the lightest build.)
+    const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
     for (const p of FULL) {
       const spot = where[p.id];
       if (!spot) continue;
-      const one = person(p, night, false, 1);
+      const one = person(p, night, false, far[p.id] ?? 1);
       keep({ dispose: one.gone });
       const [x, y, z, turn] = spot;
       one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
       one.ath.root.rotation.y = turn;
       one.ath.root.updateMatrixWorld(true);
       scene.add(one.ath.root);
-      if (!one.seat && p.id !== "city-lou") scene.add(shadowOf(x, z, night, keep));
+      if (!one.seat && p.id !== "city-lou") scene.add(shadowOf(x, z, night, keep, y));
     }
     stats["four"] = "there";
   } catch (e) {
@@ -99,9 +102,9 @@ if (q.get("four") !== "0")
 
 // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
 const wide = W > Ht;
-const cam = new THREE.PerspectiveCamera(num("fov", wide ? 38 : 72), W / Ht, 0.5, 9000);
+const cam = new THREE.PerspectiveCamera(num("fov", wide ? 38 : 66), W / Ht, 0.5, 9000);
 cam.position.set(num("cx", wide ? 3.6 : 0.4), num("cy", wide ? 6.3 : 4.8), num("cz", wide ? 35 : 37));
-cam.lookAt(num("lx", wide ? -0.5 : -1.5), num("ly", wide ? 6.4 : 31), num("lz", -60));
+cam.lookAt(num("lx", wide ? -0.5 : -1.5), num("ly", wide ? 6.4 : 22), num("lz", -60));
 
 const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
 const picture = Picture.can(r) ? new Picture(4, finish(grade)) : null;

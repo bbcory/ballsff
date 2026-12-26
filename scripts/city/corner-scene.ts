@@ -23,7 +23,7 @@ export interface Corner {
   lights: THREE.Object3D[];
   tick(t: number): void;
   /** Where the full people stand: x, z, which way they face. */
-  spots: Record<"you" | "lou" | "amos" | "junie" | "dad", [number, number, number, number]>;
+  spots: Record<string, [number, number, number, number]>;
   counts: { people: number; wallsUsed: number; cutsUsed: number };
 }
 
@@ -373,7 +373,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
   // The tram on Gull Lane, coming out from behind the coral block, its lamps on the rails.
-  const tx = -1;
+  const tx = -5;
   F.wall([tx - 34, 1.2, -79], [tx, 1.2, -79], 9, L.tram, { cell: 6, glow: c3(2.4, 2.0, 1.4) });
   F.wall([tx, 1.2, -79], [tx, 1.2, -87], 9, L.tramFront, { cell: 6, glow: c3(3.2, 2.9, 2.2) });
   box(tx - 34, tx, 10.2, 10.8, -87, -79, col("#d9cdb8"));
@@ -439,18 +439,14 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const R = Math.PI / 2;
   const seen: [FigureLook["id"], number, number, number, number][] = [
     ["grandpa", -19.5, -112, Math.PI, 0.5],
-    ["sunhat", -6, -211.5, Math.PI, 0.5],
     ["skater", 24.6, -30, R, 0.5],
     ["twin-a", 20.4, -96, 2.4, 0.5],
     ["twin-b", 22.7, -96.4, -2.4, 0.5],
     ["runner", 24.8, -19, R, 0.5],
-    ["big-man", -15.5, -123, 0.9, 0.5],
     ["student", -13.6, -22, -R, 0.5],
     ["fisher", 9, -211.5, Math.PI, 0.5],
-    ["nurse", -22.5, -50, R, 0.5],
     ["hooper", 23.4, -40, R, 0.5],
     ["painter", -19.5, -30, -R, 0.5],
-    ["mother", 20, -99.4, 0.4, 0.5],
     ["busker", -15, -60.7, 0.2, 0.5],
     ["teen", -17.7, -121.6, 2.2, 0.5],
     ["shopkeeper", -22.4, -104, R, 0.5],
@@ -611,19 +607,29 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },
-    spots: { you: [-2.6, 0, 17, Math.PI - 0.5], lou: [19.5, 0.5, 1.5, -2.2], amos: [28.2, 0.5, -41.5, R], junie: [-7.4, 0, 11.5, 2.5], dad: [-17.8, 0.5, -17, 0.1] },
+    spots: {
+      you: [-2.6, 0, 17, Math.PI - 0.5],
+      "city-lou": [16.4, 0.5, 2, -R],
+      "city-dee": [13.2, 0.5, 2, R],
+      "city-amos": [28.2, 0.5, -41.5, R],
+      "city-junie": [-7.4, 0, 11.5, 0.72],
+      "city-dad": [-20.5, 0.5, -27, 0.1],
+      "city-renata": [-18.4, 0.5, -4.6, R],
+      "city-moe": [-15.6, 0.5, -4.4, -R],
+      "city-pell": [-16, 0.5, -15, 0.25],
+    },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
 }
 
 /** The dark a full player throws on the ground: long and away from the sun by day, round under a lamp at night. */
-export function shadowOf(x: number, z: number, night: boolean, keep: Keep): THREE.Mesh {
+export function shadowOf(x: number, z: number, night: boolean, keep: Keep, y = 0): THREE.Mesh {
   const s = new THREE.Vector3(...SUN).normalize();
   const [len, wide] = night ? [3.4, 3.4] : [6.2 / Math.tan(Math.asin(s.y)), 2.6];
   const g = keep(new THREE.PlaneGeometry(wide, len).rotateX(-Math.PI / 2).translate(0, 0, night ? 0 : -len / 2 + 0.8));
   const m = keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x050814, transparent: true, opacity: night ? 0.55 : 0.5, depthWrite: false }));
   const mesh = new THREE.Mesh(g, m);
-  mesh.position.set(x, 0.03, z);
+  mesh.position.set(x, y + 0.06, z);
   // (The sheet runs toward -z; turned so that is the way the shadow falls.)
   if (!night) mesh.rotation.y = Math.atan2(s.x, s.z);
   mesh.renderOrder = -1;
