@@ -71,18 +71,22 @@ export class AirMan {
   private jump: { id: string; flip: boolean } | null = null;
   private shown: V3 | null = null;
   private upWas = 0;
-  /** When he pressed for the jump he is in, or was in last. */
-  private left = -1;
+  /** The jump he is in. */
+  private left: Man["leap"] = null;
+  private world: Air | null = null;
   /** `nth` = how many times he has gone up before: which of two jumps comes next. */
   constructor(readonly id: string, private nth = 0) {}
 
   /** Once a picture, after the rules have gone on and before he is drawn. `events` = the words since the last one (up, hands, land); a landing another drawing has taken
    *  is left out. `other` = the man who is up there with him, if there is one. */
   step(r: Shown, m: Man, w: Air, events: readonly string[], dt = 1 / 60, other: Rival | null = null) {
+    // (Another ball, another world: nothing of the last one.)
+    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = null);
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
-    if (m.leap && m.leap.at !== this.left) (this.left = m.leap.at), this.leaves(r, m, m.leap.kind);
+    if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
+    this.left = m.leap;
     for (const ev of events) {
       const [what, who, how] = ev.split(":");
       if (who !== this.id) continue;

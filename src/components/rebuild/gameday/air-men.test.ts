@@ -54,6 +54,22 @@ describe("a man who goes up for it, as he is seen", () => {
     expect(jumpFor(6, 1.5, 1)).toEqual({ id: "auSide", flip: true });
     expect(jumpFor(6, 3, 1).id).toBe("auBack");
   });
+  it("jumps again for the next ball, also when he presses at the very same moment", () => {
+    const man = new AirMan("a"), r = dummy();
+    for (const n of [1, 2]) {
+      const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]);
+      throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5, z: 4.5 }, 1);
+      for (let i = 0; i < 50; i++) {
+        r.drawn(m);
+        if (i === 30) leap(w, m, "jump");
+        stepAir(w);
+        man.step(r, m, w, w.events.splice(0).filter((e) => !e.startsWith("up:")));
+      }
+      expect(r.did.length).toBeGreaterThanOrEqual(n);
+      r.did.length = n === 1 ? 1 : r.did.length;
+    }
+    expect(r.did.length).toBeGreaterThan(1);
+  });
   it("has his hands where the ball is seen as he gets it, early in his jump, late in it, to a side, and on his feet", () => {
     for (const [high, side, early, o] of [[4.6, 0, 0.35, {}], [4.6, 0, 0.2, {}], [4.3, 0, 0.55, {}], [4.2, 0.9, 0.35, {}], [4.4, 0, 0.35, { run: 7 }], [4.6, 0, 0.35, { hands: 60 }], [2, 0, 0, { press: false }]] as const) {
       const { log, said, touched } = down(high, side, early, o);
