@@ -132,6 +132,8 @@ export class AirMan {
     if (this.wasUp && !m.leap) this.lands(r, m);
     // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
     if (!m.leap && /^au/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
+    // (One of the pair's or the defender's that nobody plays any more: settled anew as he came down, it would hold him for good.)
+    if (!paired && !m.leap && /^(tw|df|lnUnder)/.test(r.doing)) r.quit(0.14);
     // (Out of a stumble as soon as he has caught himself and his thumb wants to go on.)
     if (r.doing === "ldTrip" && !m.leap && (this.tripped += dt) > 0.2 && Math.hypot(...m.stick) > 0.3) r.quit(0.14);
     else if (r.doing !== "ldTrip") this.tripped = 0;

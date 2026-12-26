@@ -13,7 +13,7 @@ export interface Played {
   show(id: string, o: { flip?: boolean; in?: number; out?: number; hold?: boolean }): boolean;
   /** Puts what he is doing at this frame of it (30 a second). True: that was its end. */
   frame(f: number): boolean;
-  quit(): void;
+  quit(out?: number): void;
 }
 /** Which of these are made with both hands. */
 const BOTH = new Set(["twOver", "twBack", "dfWall", "dfPick"]);
@@ -22,7 +22,7 @@ const GOT = (id: string) => /^(twOver|twBack|dfPick)/.test(id);
 /** Frames of a drawing in one picture, at the most. */
 const MOST = 1;
 /** On the grass he is his own again this many frames after his feet are down, if he wants on: his knees have given by then. */
-const GIVES = 4;
+const GIVES = 2;
 
 interface Plan {
   /** What it was chosen for: his contact and the other man's. */
@@ -107,7 +107,7 @@ export class PairMan {
     const over = r.frame(this.at), wants = Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15;
     if (over || (!m.leap && wants && f > (p.press === null ? p.at + 6 : DOWN + GIVES))) {
       this.plan = null;
-      r.quit();
+      r.quit(0.12);
       return false;
     }
     return true;
