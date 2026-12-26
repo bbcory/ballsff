@@ -1,0 +1,24 @@
+{
+ "cbShade": [],
+ "cbPress": [],
+ "cbOff": [],
+ "cbLoad": [],
+ "cbOpen": [],
+ "cbBite": [
+  "a joint jumps 0.16 in a frame"
+ ],
+ "cbBeat": [],
+ "dlSide": [],
+ "dlGo": [],
+ "dlStutter": [],
+ "dlKnock": [],
+ "dlJam": [],
+ "dlBreak": [],
+ "dlStuck": [],
+ "cbTrip": [],
+ "cbSit": [],
+ "dmSafe": [],
+ "dmUp": [],
+ "dmToes": [],
+ "dmRun": []
+}

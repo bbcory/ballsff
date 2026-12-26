@@ -1,0 +1,27 @@
+// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
+export default {
+  file: "7025dc4f",
+  bytes: 48146,
+  like: {
+    cbShade: "stDb1",
+    cbPress: "stDb1",
+    cbOff: "stDb2",
+    cbLoad: "stPunch",
+    cbOpen: "stPunch",
+    cbBite: "bxTurned",
+    cbBeat: "stDb1",
+    dlSide: "rlJab",
+    dlGo: "rlFire",
+    dlStutter: "rlFire",
+    dlKnock: "rlSwim",
+    dlJam: "rlJab",
+    dlBreak: "brPlant",
+    dlStuck: "brPlant",
+    cbTrip: "bxTurned",
+    cbSit: "stPunch",
+    dmSafe: "ctDrop1",
+    dmUp: "ctDrop2",
+    dmToes: "ctDrop1",
+    dmRun: "ctDrop1",
+  },
+};
