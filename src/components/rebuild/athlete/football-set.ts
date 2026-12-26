@@ -24,10 +24,8 @@ const LIGHT = (["goWalk", "goJog", "goRun", "goSprint"] as const).map((g) => [g,
 const DRIVE = (["goDrive", "goJog", "goRun"] as const).map((g) => [g, pace(g)] as const);
 const HEAVY = (["goWalk", "goJog", "goPound"] as const).map((g) => [g, pace(g)] as const);
 
-/** The most rounds a second his legs make. */
-const MOST = 2.3;
 /** Rounds a second for a mix that covers `far` a round. */
-export const strideRate = (v: number, far: number) => Math.min(MOST, v / far);
+export const strideRate = (v: number, far: number) => Math.min(2.3, v / far);
 /** (One from a pack covers what the core one it is like does.) */
 export const strideOf = (g: string) => STRIDE[g as Gait] ?? STRIDE[likeOf(g, "nfl") as Gait];
 
@@ -36,29 +34,22 @@ export const strideOf = (g: string) => STRIDE[g as Gait] ?? STRIDE[likeOf(g, "nf
  * going. All of them put the left foot down at 0, so they mix.
  */
 export function gaits(vf: number, vl: number, heavy: boolean, low: boolean): { of: [Gait, number, boolean][]; v: number } {
-  const on = Math.abs(vf);
-  // Ahead or back: which one or two, by how fast he goes that way.
-  const way: [Gait, number][] = [];
-  if (vf < 0) way.push(["goBack", 1]);
+  const v = Math.hypot(vf, vl);
+  const of: [Gait, number, boolean][] = [];
+  // Which way: ahead, back, across. (Nobody shuffles at a run: his hips have turned that way by then.)
+  const across = v > 0.02 ? Math.min(1, Math.max(0, (Math.abs(vl) / v - 0.35) / 0.4)) * (low ? 1 : 0.5) * Math.min(1, Math.max(0, 2.1 - v)) : 0;
+  const rest = 1 - across;
+  if (across > 0.01) of.push(["goSide", across, vl < 0]);
+  if (vf < 0) of.push(["goBack", rest, false]);
   else {
     const list = low ? DRIVE : heavy ? HEAVY : LIGHT;
     let i = 0;
-    while (i < list.length - 2 && on > list[i + 1]![1]) i++;
+    while (i < list.length - 2 && v > list[i + 1]![1]) i++;
     const [a, b] = [list[i]!, list[i + 1]!];
-    const u = Math.min(1, Math.max(0, (on - a[1]) / (b[1] - a[1])));
-    if (u < 1) way.push([a[0], 1 - u]);
-    if (u > 0) way.push([b[0], u]);
+    const u = Math.min(1, Math.max(0, (v - a[1]) / (b[1] - a[1])));
+    if (u < 1) of.push([a[0], rest * (1 - u), false]);
+    if (u > 0) of.push([b[0], rest * u, false]);
   }
-  // Across: just as much of the side step as covers the ground he covers that way in a round, so neither foot has to slide. (A little of it is
-  // nothing: his hips have turned.)
-  const far = way.reduce((s, [g, k]) => s + STRIDE[g] * k, 0);
-  const slant = Math.abs(vl) < 0.05 + on * 0.06 ? 0 : Math.abs(vl);
-  const ahead = on / far;
-  // (No more rounds than legs can make: the way he is really going comes first.)
-  const side = Math.min(slant / STRIDE.goSide, Math.max(0, MOST - ahead));
-  const across = side + ahead > 1e-3 ? side / (side + ahead) : 0;
-  const of: [Gait, number, boolean][] = way.map(([g, k]) => [g, k * (1 - across), false]);
-  if (across > 0) of.push(["goSide", across, vl < 0]);
-  // (`v` is what gives that many rounds of this mix. Never slower than a stroll: a foot hanging in the air looks broken.)
-  return { of, v: Math.max((side + ahead) * (far * (1 - across) + STRIDE.goSide * across), 0.25) };
+  // (Never slower than a stroll: a foot hanging in the air looks broken.)
+  return { of, v: Math.max(v, 0.25) };
 }

@@ -347,33 +347,7 @@ def rcShield():
 
 
 # What each stands in for until its pack has come, and what the catalog calls it.
-# ── got there, and nobody has thrown it yet. Round and round, facing the passer ────────────────────────────────────────
-def waits(name, n, f):
-    """A loop: f(a) is the pose at a (2 pi a round). He never stands quite still, and his feet stay where they are but for the heels."""
-    m = draw(n, [(i, {**f(2 * np.pi * i / n), "e": "io"}) for i in range(n)], (0, 0), loop=True, soft=1.0, tight=2.2, mask=False)
-    o = m.out()
-    o["loop"] = True
-    return o
-
-
-@move
-def brReady():
-    # knees bent, on the balls of his feet, a small hop of the shoulders, hands open in front of his chest: here I am
-    s_, c_ = np.sin, np.cos
-    return waits("brReady", 40, lambda a: dict(h=(0.034 * s_(a), 0.436 + 0.017 * c_(2 * a), 0.0), t=(0.22, 0.03 * s_(a), 0.05 * s_(a)), b=(0.06, 0, -0.06 * s_(a)), p=(0.19, ANK, 0.05, 0.05, 0.25), n=(0.19, ANK, -0.05, 0.05, 0.25), eye=(0, 1.0, 5),
-                                                   l=(0.17, 0.77 + 0.012 * c_(2 * a), 0.25), r=(0.17, 0.77 + 0.012 * c_(2 * a), 0.25), lf=(-0.05, 0.7, 0.7), rf=(-0.05, 0.7, 0.7), lp=(-0.45, -0.2, 0.85), rp=(-0.45, -0.2, 0.85), le=(1, -0.35, -0.3), re=(1, -0.35, -0.3)))
-
-
-@move
-def brCall():
-    # one arm up, waving for it, the other hand ready
-    s_, c_ = np.sin, np.cos
-    return waits("brCall", 48, lambda a: dict(h=(0.030 * s_(a), 0.458 + 0.016 * c_(2 * a), 0.0), t=(0.14, 0.05 + 0.02 * s_(a), 0.06 * s_(a)), b=(0.0, 0.05, 0.05 * s_(a)), p=(0.18, ANK, 0.04, 0.05, 0.25), n=(0.18, ANK, -0.05, 0.05, 0.25), eye=(0, 1.05, 5),
-                                                  r=(0.20 + 0.055 * s_(2 * a), 1.16 + 0.012 * c_(2 * a), 0.12), rf=(0.16 * s_(2 * a), 1, 0.15), rp=(-0.1, -0.1, 1), re=(1, 0.05, 0.1), l=(0.18, 0.76, 0.24), lf=(-0.05, 0.65, 0.75), lp=(-0.5, -0.2, 0.8), le=(1, -0.35, -0.3)))
-
-
 INFO = dict(
-    brReady=("stRb2", "Open: hands ready, on his toes"), brCall=("stRb2", "Open: an arm up for it"),
     rlBlast=("rlFire", "Release: blast off"), rlHop=("rlFire", "Release: split hop"), rlSwipe=("rlSwim", "Release: two-hand chop"), rlOver=("rlSwim", "Release: swim over"),
     rlUnder=("rlRip", "Release: rip under"), rlSell=("rlJab", "Release: hard jab, cross his face"), rlSkip=("rlFire", "Release: hesitation"), rlStack=("rlJab", "Release: stack him"),
     brSlant=("brPlant", "Slant: one-step"), brChop=("brStutter", "Slant: fast feet"), brOut=("brPlant", "Out: square cut"), brLean=("brSpeed", "Out: speed lean"),
