@@ -1962,7 +1962,7 @@ export class Rig {
   /** How his body follows his legs in a tight feel (feel.ts); null: as ever. */
   taut: Look | null = null;
   /** At a turn: his outer foot is to be down in so many pictures, and where in his stride that is. */
-  private foot: { to: number; left: number } | null = null;
+  private planting: { to: number; left: number } | null = null;
   private wish: number | null = null;
   /** His thumb goes another way: his next step is on the outer foot, now. */
   replant(stick: readonly [number, number], v: number) {
@@ -1971,13 +1971,13 @@ export class Rig {
     const len = Math.hypot(...stick), way = len > 0.3 ? Math.atan2(stick[0], stick[1]) : null, by = way !== null && this.wish !== null ? turn(this.wish, way) : 0;
     if (way !== null) this.wish = way;
     // (To his right off the left foot, which lands at 0; to his left off the right one, at a half.)
-    if (v > 2.5 && Math.abs(by) > 0.8) this.foot = { to: by > 0 ? 0 : 0.5, left: T.plant };
-    const f = this.foot;
+    if (v > 2.5 && Math.abs(by) > 0.8) this.planting = { to: by > 0 ? 0 : 0.5, left: T.plant };
+    const f = this.planting;
     if (!f) return;
     const d = (((f.to - ath.step) % 1) + 1) % 1;
     // (Just put down: he is on it already.)
     if (d < 0.8) ath.step += d / f.left;
-    if (--f.left <= 0 || d >= 0.8) this.foot = null;
+    if (--f.left <= 0 || d >= 0.8) this.planting = null;
   }
   private hipWas: number | null = null;
   private eyesOn = 0;
