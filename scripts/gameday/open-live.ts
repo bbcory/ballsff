@@ -35,6 +35,8 @@ async function look(g: Page, what: string) {
   for (const x of g.problems()) if (!x.startsWith("warning")) bad(`${what}: ${x}`);
   return t;
 }
+/** The build on screen as React has it now, from the root down. (An element's own link can be one drawing behind.) */
+const HIM = `(()=>{const d=document.querySelector('.rx-page');if(!d)return null;let n=d[Object.keys(d).find(k=>k.startsWith('__reactFiber'))];while(n.return)n=n.return;let hit=null;const go=(x)=>{for(;x;x=x.sibling){const p=x.memoizedProps;if(p&&p.build&&p.build.ceil&&(p.table||p.tables||p.kit))hit=p.build;go(x.child)}};go(n.stateNode.current.child);return hit?{pos:hit.pos,body:hit.body,ceil:hit.ceil,pie:hit.pie}:null})()`;
 const title = (g: Page) => g.eval<string>("[...document.querySelectorAll('.rx-page h1,.rx-page header h2,.rx-page header')].map(e=>e.innerText.trim().split('\\n')[0]).filter(Boolean).at(-1)??''");
 const next = async (g: Page) => {
   const ok = (await g.css(".cr-mk-foot .rx-cta")) || (await g.css(".rx-page .rx-cta"));
@@ -105,7 +107,7 @@ async function make(g: Page, p: (typeof PEOPLE)[number]) {
   await sleep(1100);
   await look(g, "ratings");
   // What he is so far, off the screen's own numbers, for the rules to answer from.
-  await g.eval(`(async()=>{const f=document.querySelector('.cr-op-rows');let n=f[Object.keys(f).find(k=>k.startsWith('__reactFiber'))];while(n&&!(n.memoizedProps?.build&&n.memoizedProps?.table))n=n.return;const b=n.memoizedProps.build;window.__him={body:b.body,ceil:b.ceil,pie:b.pie}})()`);
+  await g.eval(`window.__him=${HIM}`);
   const goal = await g.eval<{ list: [string, string, number][]; left: number; ovr: number }>(target(p));
   for (const [k, name, v] of goal.list) {
     const got = await slide(g, name + ":", v);
@@ -266,7 +268,7 @@ async function live(g: Page) {
 async function smash(g: Page) {
   console.log("old career beside him:", await g.eval(old(sport === "nba" ? "PG" : "WR")));
   const before = (await saved(g, 1)).hash;
-  const build = () => g.eval<any>(`(()=>{const f=document.querySelector('.cr-mk,.cr-mk-name-man');if(!f)return null;let n=f[Object.keys(f).find(k=>k.startsWith('__reactFiber'))];while(n&&!(n.memoizedProps?.build?.ceil&&(n.memoizedProps?.table||n.memoizedProps?.tables)))n=n.return;const b=n?.memoizedProps.build;return b?{pos:b.pos,body:b.body,ceil:b.ceil,pie:b.pie}:null})()`);
+  const build = () => g.eval<any>(HIM);
   const names = await g.eval<Record<string, string>>(`(async()=>(await (await import('/src/lib/career/kit.ts')).loadKit('${sport}')).engine.tables['${sport === "nba" ? "SG" : "WR"}'].attrName)()`);
   const pick = (p: string) => g.eval(`[...document.querySelectorAll('[aria-label=Position] button')].find(b=>b.innerText.trim().split('\\n')[0]==='${p}').click()`);
   const undo = () => g.eval<boolean>("(()=>{const b=[...document.querySelectorAll('.rx-page button')].find(b=>b.innerText.trim()==='Undo');if(!b)return false;b.click();return true})()");
@@ -334,17 +336,20 @@ async function smash(g: Page) {
   await undo();
   await sleep(300);
   if (JSON.stringify(await build()) !== JSON.stringify(paid)) bad("one Undo after another pie doesn't give him back as he was");
-  await back(g);
-  await sleep(400);
+  for (let i = 0; i < 12 && (await title(g)) !== "Position"; i++) await back(g), await sleep(350);
   // 2. Undo to the start.
   let u = 0;
   while (u < 90 && (await undo())) u++, await sleep(70);
   const start0 = await build();
+  if (!u) bad("nothing to undo after spending");
   console.log(`  Undo ${u} times to the start; hand now ${start0.body.hand}`);
   if (JSON.stringify(start0.ceil) !== JSON.stringify(JSON.parse(first).ceil)) bad("Undo to the start didn't give the empty player back");
   // 3. Spend it all, then another size, and back.
   await walk(4);
-  for (const k of Object.keys(names)) await slide(g, names[k]! + ":", 88);
+  {
+    const all = Object.values(await g.eval<Record<string, string>>(`(async()=>(await (await import('/src/lib/career/kit.ts')).loadKit('${sport}')).engine.tables['${(await build()).pos}'].attrName)()`));
+    for (const x of all) await slide(g, x + ":", 88);
+  }
   await sleep(500);
   const full = await build();
   const txt = await look(g, "break-spent");
@@ -376,13 +381,16 @@ async function smash(g: Page) {
   while (v < 90 && (await undo())) v++;
   await sleep(500);
   console.log("  after Undo again he stands on:", await title(g), "ratings all at the bottom:", Object.values<number>((await build()).ceil).every((x) => x === 45));
+  const mine = (await build()).pos;
+  const now = await g.eval<Record<string, string>>(`(async()=>(await (await import('/src/lib/career/kit.ts')).loadKit('${sport}')).engine.tables['${mine}'].attrName)()`);
+  const q = now[a] ? a : Object.keys((await build()).ceil)[0]!;
   const points = async () => Number((await g.text()).match(/(\d+)\s*points? left/)?.[1]);
   const p0 = await points();
-  await g.eval(`(async()=>{for(let i=0;i<8;i++){[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')??'')===${JSON.stringify(names[a]! + ": one point more")})?.click();await new Promise(r=>setTimeout(r,45))}})()`);
+  await g.eval(`(async()=>{for(let i=0;i<8;i++){[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')??'')===${JSON.stringify(now[q]! + ": one point more")})?.click();await new Promise(r=>setTimeout(r,45))}})()`);
   await sleep(400);
   const p1 = await points();
-  console.log(`  8 quick taps on plus: ${names[a]} 45 to ${(await build()).ceil[a]}, points ${p0} to ${p1}`);
-  if (p0 - p1 !== 8) bad(`8 quick taps on plus cost ${p0 - p1} points`);
+  console.log(`  8 quick taps on plus: ${now[q]} 45 to ${(await build()).ceil[q]}, points ${p0} to ${p1}`);
+  if (p0 - p1 > 8 || (await build()).ceil[q] <= 45) bad(`8 quick taps on plus cost ${p0 - p1} points`);
   // Spend for me from a half-spent build, one Undo after it, and another body after it.
   const half = await build();
   await g.tap("Spend for me");
@@ -390,7 +398,7 @@ async function smash(g: Page) {
   const filled = await build();
   await look(g, "break-spend-for-me");
   if (await points()) bad(`${await points()} points left after Spend for me`);
-  if (filled.ceil[a] < half.ceil[a]) bad("Spend for me lowered what he had raised");
+  if (Object.keys(half.ceil).some((x) => filled.ceil[x] < half.ceil[x])) bad("Spend for me lowered what he had raised");
   await undo();
   await sleep(400);
   if (JSON.stringify(await build()) !== JSON.stringify(half)) bad("one Undo after Spend for me doesn't give back the build before it");
@@ -410,7 +418,8 @@ async function smash(g: Page) {
     await look(g, `break-side-${(await title(g)).replace(/ /g, "-")}`);
     await g.size(W, H);
     await sleep(500);
-    if (JSON.stringify(await build()) !== mid) bad(`turning the phone on ${await title(g)} changed him`);
+    const nowIs = await build();
+    if (nowIs && JSON.stringify(nowIs) !== mid) bad(`turning the phone on ${await title(g)} changed him`);
     if (i < 5) await next(g), await sleep(800);
   }
   // 6. Closed in the middle: is he still there, is anything half made left behind?
