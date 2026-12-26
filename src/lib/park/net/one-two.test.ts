@@ -25,7 +25,7 @@ describe("ONE ON ONE for two on two pretend phones", () => {
       each: (phones) => {
         for (const p of phones) {
           const s = p.sim;
-          if (!s || s.role !== "host") continue;
+          if (!s || s.part !== "host") continue;
           hosts.add(`${s.spec.half}:${p.seat}`);
           if (!specs[s.spec.half]!.some((x) => x.k === s.spec.k)) specs[s.spec.half]!.push(s.spec);
         }
@@ -41,7 +41,7 @@ describe("ONE ON ONE for two on two pretend phones", () => {
     const r = playTwo({
       seed: 2, ms: 100, lost: 0,
       each: (phones) => {
-        for (const p of phones) if (p.sim?.role === "host" && p.sim !== host && p.sim.log.length) (host = p.sim), p.sim.log.forEach(([, , at], i) => seen.push([at, p.sim!.cp[i]![1]]));
+        for (const p of phones) if (p.sim?.part === "host" && p.sim !== host && p.sim.log.length) (host = p.sim), p.sim.log.forEach(([, , at], i) => seen.push([at, p.sim!.cp[i]![1]]));
       },
     });
     expect(seen.length).toBeGreaterThan(4);

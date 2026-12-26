@@ -13,8 +13,8 @@ export interface Thumb {
 export const newThumb = (next: () => number): Thumb => ({ pressed: null, of: null, jit: 0, next });
 export function thumbs(p: Thumb, s: TwoBall) {
   if (p.of !== s) [p.of, p.jit] = [s, Math.round((p.next() * 2 - 1) * 3) / 60];
-  if (s.role === "idle" || s.phase !== "live") return;
-  const w = s.free, b = w.ball, r = s.wr, c = s.cb!, mine = s.role === "host" ? r : c;
+  if (s.part === "idle" || s.phase !== "live") return;
+  const w = s.free, b = w.ball, r = s.wr, c = s.cb!, mine = s.part === "host" ? r : c;
   const flying = s.flying && b && !b.loose;
   let to: [number, number];
   if (flying) to = [b.aim.x + (mine === c ? (c.x < r.x ? -0.4 : 0.4) : 0), b.aim.y];

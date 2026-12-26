@@ -98,7 +98,7 @@ export class TwoBall extends AirPractice {
   /** The corner's stick, on the field. */
   far: [number, number] = [0, 0];
   /** This phone's thumb, on the picture. */
-  mine: [number, number] = [0, 0];
+  pad: [number, number] = [0, 0];
   /** Copy: the comparisons it has been told, by step; how many were off, and by how much at most (yards). */
   checks = new Map<number, number[]>();
   wrong = 0;
@@ -111,7 +111,7 @@ export class TwoBall extends AirPractice {
   /** Host: each of them: the step it arrived before, what, and the step he pressed on. */
   log: [number, number, number][] = [];
   /** How often this phone played the ball again from its first step, and how often that changed an end its screen had shown. */
-  again = 0;
+  replays = 0;
   undone = 0;
   /** Host: true while the other phone is not heard: the game stands. */
   stands: () => boolean = () => false;
@@ -120,16 +120,16 @@ export class TwoBall extends AirPractice {
   /** Copy: this phone's own press, to be said; it answers with the press's number. */
   says: (kind: LeapKind, seen: number) => number = () => 0;
   /** Copy, on the corner's own phone: his press is done here at once, on the step he made it, before the other phone has said where it counts. */
-  own = false;
+  local = false;
   /** Copy: the other phone has gone on, this ball is over here whatever it shows; and it was left before its end had been shown here. */
   left = false;
-  cut = false;
+  unseen = false;
   private pend: number[] = [];
   private going = false;
   private fixed = false;
   readonly key: number;
 
-  constructor(private o0: { off: Lineup; def: Lineup; play: Play }, readonly spec: Spec, readonly role: "host" | "copy" | "idle", /** This phone's person is the corner. */ readonly corner = role === "copy") {
+  constructor(private o0: { off: Lineup; def: Lineup; play: Play }, readonly spec: Spec, readonly part: "host" | "copy" | "idle", /** This phone's person is the corner. */ readonly corner = part === "copy") {
     super({ ...o0, los: LOT.los, rng: makeRng(spec.seed) }, "covered", spec.kind, spec.side, 0.5, { left: 0, right: FIELD_W, far: LOT.far });
     this.key = keyOf(spec);
     this.feel = TWO.feel;
@@ -166,26 +166,26 @@ export class TwoBall extends AirPractice {
     if (!this.fixed) super.feel = f;
   }
   override takes(was: AirPractice) {
-    if (was instanceof TwoBall) this.mine = was.mine;
+    if (was instanceof TwoBall) this.pad = was.pad;
   }
   override thumb(right: number, up: number) {
-    this.mine = [q(right), q(up)];
+    this.pad = [q(right), q(up)];
   }
   /** The corner's thumb as his stick on the field: his picture looks the other way. */
   get stick(): [number, number] {
-    const h = this.heading + Math.PI, [x, y] = this.mine;
+    const h = this.heading + Math.PI, [x, y] = this.pad;
     return [q(x * Math.cos(h) + y * Math.sin(h)), q(y * Math.cos(h) - x * Math.sin(h))];
   }
   override snap() {
-    if (this.role !== "idle") super.snap();
+    if (this.part !== "idle") super.snap();
   }
   override get ready() {
-    return this.left || (this.role !== "idle" && super.ready);
+    return this.left || (this.part !== "idle" && super.ready);
   }
   /** The other phone has gone on to another ball. */
   leave() {
     this.left = true;
-    if (!this.end) this.cut = true;
+    if (!this.end) this.unseen = true;
     this.end ??= NO_END;
   }
   private does(who: number, kind: number, ago: number) {
@@ -195,13 +195,13 @@ export class TwoBall extends AirPractice {
   override press(kind: LeapKind): boolean {
     if (this.phase !== "live") return false;
     const k = kind === "dive" ? 1 : 0;
-    if (this.role === "copy") {
+    if (this.part === "copy") {
       const id = this.says(kind, this.done);
       // His own jump begins on his own screen with the next step. What was compared before doesn't know of it.
-      if (this.own) this.cp = [...this.cp, [id, this.done, k, 0]], this.checks.clear();
+      if (this.local) this.cp = [...this.cp, [id, this.done, k, 0]], this.checks.clear();
       return true;
     }
-    if (this.role !== "host") return false;
+    if (this.part !== "host") return false;
     this.pend.push(0, k, 0);
     return this.does(0, k, 0);
   }
@@ -210,7 +210,7 @@ export class TwoBall extends AirPractice {
    * (TWO.back steps at most), and what is older still the rules make good as far as they do.
    */
   farPress(id: number, kind: number, seen: number) {
-    if (this.role !== "host" || this.phase !== "live") return;
+    if (this.part !== "host" || this.phase !== "live") return;
     const at = this.rows.length, age = Math.max(0, at - seen), back = Math.min(age, TWO.back), ago = Math.min(LATE, age - back);
     this.ages.push(age);
     this.log.push([at, kind, seen]);
@@ -221,7 +221,7 @@ export class TwoBall extends AirPractice {
   }
   /** Copy: where the corner's presses count, as the phone that runs the ball says. This phone's own that it hasn't said yet stay as they were made, for a while. */
   confirm(pp: Jump[]) {
-    const next = [...pp, ...this.cp.filter((l) => !pp.some((x) => x[0] === l[0]) && this.own && this.done - l[1] < 90)];
+    const next = [...pp, ...this.cp.filter((l) => !pp.some((x) => x[0] === l[0]) && this.local && this.done - l[1] < 90)];
     const [a, b] = [next.map((x) => x.join()), this.cp.map((x) => x.join())];
     if (a.join("|") === b.join("|")) return;
     const first = Math.min(...[...next.filter((x) => !b.includes(x.join())), ...this.cp.filter((x) => !a.includes(x.join()))].map((x) => x[1]));
@@ -233,13 +233,13 @@ export class TwoBall extends AirPractice {
   /** The ball once more from its first step, as the steps and the presses say now; this world is that one from here on. */
   private replay(steps: number) {
     const b = new TwoBall(this.o0, this.spec, "copy", false), was = this.end;
-    const mine = { role: this.role, corner: this.corner, own: this.own, rows: this.rows, cp: this.cp, stands: this.stands, says: this.says, undo: this.undo, mine: this.mine, pend: this.pend, ages: this.ages, old: this.old, log: this.log, again: this.again + 1, undone: this.undone, checks: this.checks, wrong: this.wrong, off: this.off, going: this.going };
+    const mine = { part: this.part, corner: this.corner, local: this.local, rows: this.rows, cp: this.cp, stands: this.stands, says: this.says, undo: this.undo, pad: this.pad, pend: this.pend, ages: this.ages, old: this.old, log: this.log, replays: this.replays + 1, undone: this.undone, checks: this.checks, wrong: this.wrong, off: this.off, going: this.going };
     const far = this.far;
     [b.rows, b.cp] = [this.rows, this.cp];
     b.snap();
-    while (b.done < steps) b.plays(1 / 60);
+    while (b.done < steps) b.playsRow(1 / 60);
     Object.assign(this, b, mine, { check: null });
-    if (this.role === "host") this.far = far;
+    if (this.part === "host") this.far = far;
     this.steers();
     this.looks(true);
     // (The receiver's own presses since the last step were done in the old world.)
@@ -251,11 +251,11 @@ export class TwoBall extends AirPractice {
     return [r.x, r.y, r.vx, r.vy, c.x, c.y, c.vx, c.vy, b?.x ?? 0, b?.y ?? 0, b?.z ?? 0, w.held ? 1 : 0];
   }
   override step(dt = 1 / 60) {
-    if (this.phase === "pre" || this.role === "idle") return;
-    if (this.role === "host") {
+    if (this.phase === "pre" || this.part === "idle") return;
+    if (this.part === "host") {
       if (this.stands()) return;
-      super.thumb(this.mine[0], this.mine[1]);
-      this.rows.push([this.mine[0], this.mine[1], this.far[0], this.far[1], ...this.pend]);
+      super.thumb(this.pad[0], this.pad[1]);
+      this.rows.push([this.pad[0], this.pad[1], this.far[0], this.far[1], ...this.pend]);
       this.pend = [];
       for (const p of this.cp) if (p[1] === this.rows.length - 1) this.does(1, p[2], p[3]);
       super.step(dt);
@@ -265,11 +265,11 @@ export class TwoBall extends AirPractice {
     const have = this.rows.length - this.done;
     if (have <= 0 || (!this.going && have < TWO.hold)) return void (have <= 0 && (this.going = false));
     this.going = true;
-    this.plays(dt);
-    if (this.rows.length - this.done > TWO.most) this.plays(dt);
+    this.playsRow(dt);
+    if (this.rows.length - this.done > TWO.most) this.playsRow(dt);
   }
   /** The next step, exactly as it was played: the receiver's presses, then the corner's, then the thumbs. */
-  private plays(dt: number) {
+  private playsRow(dt: number) {
     const at = this.done++, row = this.rows[at]!;
     this.looks(false);
     for (let i = 4; i + 2 < row.length; i += 3) this.does(row[i]!, row[i + 1]!, row[i + 2]!);
@@ -360,20 +360,20 @@ export class TwoDuel {
       // This phone's person catches: it runs the ball. Not before the other phone is there and has seen the last one out.
       if (this.swapAt === null && this.half === 1) this.swapAt = t;
       if (!this.met || (this.swapAt !== null && t < this.swapAt + TWO.swap)) return null;
-      if (cur.role === "copy" && cur.done < cur.rows.length && t - (this.asked ??= t) < TWO.waits) return null;
-      if (cur.role === "host" && (!cur.end || (this.farHave < cur.rows.length - TWO.near && t - (this.asked ??= t) < TWO.waits))) return null;
+      if (cur.part === "copy" && cur.done < cur.rows.length && t - (this.asked ??= t) < TWO.waits) return null;
+      if (cur.part === "host" && (!cur.end || (this.farHave < cur.rows.length - TWO.near && t - (this.asked ??= t) < TWO.waits))) return null;
       this.asked = null;
       // (Both get the same four throws, each with the same luck: the second receiver's are the first one's again.)
       const go = this.goes[this.half], b = nextBall(go, 0);
       if (!b) return null;
       // (The last steps of the ball before, once more: after this the messages are the new ball's.)
-      if (cur.role === "host") this.send();
+      if (cur.part === "host") this.send();
       this.farHave = 0;
       return this.shape((this.spec = { half: this.half, k: go.balls.length, kind: b.kind, side: b.side, seed: this.half ? (this.seeds[go.balls.length] ?? this.seed()) : (this.seeds[go.balls.length] = this.seed()) }));
     }
     const inb = this.inbox;
     if (!inb || inb.key === cur.key) return null;
-    if (cur.role === "copy" && cur.done < cur.rows.length && t - inb.at < TWO.waits) return null;
+    if (cur.part === "copy" && cur.done < cur.rows.length && t - inb.at < TWO.waits) return null;
     return this.shape((this.spec = inb.spec));
   }
   /** The world for the ball `next` just named. */
@@ -393,7 +393,7 @@ export class TwoDuel {
         if (h === 0) this.swapAt = null;
       };
     if (role === "copy" && inb && inb.key === b.key) {
-      [b.rows, b.checks, b.own] = [inb.rows, inb.checks, TWO.back > 0];
+      [b.rows, b.checks, b.local] = [inb.rows, inb.checks, TWO.back > 0];
       b.says = (kind, seen) => {
         this.presses.push({ p: [++this.n, kind === "dive" ? 1 : 0, seen], left: TWO.says });
         this.send();
@@ -406,8 +406,8 @@ export class TwoDuel {
   wants(s: unknown): boolean {
     const cur = this.ball, inb = this.inbox, t = this.now();
     if (!cur || s !== cur || this.over) return false;
-    if (cur.role === "idle") return this.half === this.seat ? this.met : !!inb;
-    if (cur.role !== "copy") return false;
+    if (cur.part === "idle") return this.half === this.seat ? this.met : !!inb;
+    if (cur.part !== "copy") return false;
     // The other phone has gone on (or it is this phone's turn to run one) and this ball has been played out here, or is stuck.
     const on = this.half === this.seat ? this.swapAt !== null && t >= this.swapAt + TWO.swap && this.met : !!inb && inb.key !== cur.key;
     if (!on) return false;
@@ -419,7 +419,7 @@ export class TwoDuel {
   /** Told in every picture from a ball's end on. Only the phone that runs the ball counts it. */
   ended(s: BallSeen) {
     const cur = this.ball;
-    if (!cur || cur.role !== "host" || (s as unknown) !== cur || this.told === s.end) return;
+    if (!cur || cur.part !== "host" || (s as unknown) !== cur || this.told === s.end) return;
     const facts = factsOf(s);
     if (!facts) return;
     this.told = s.end;
@@ -437,11 +437,11 @@ export class TwoDuel {
   send() {
     const cur = this.ball, w: Word = { seat: this.seat, g: [...this.goes[this.seat].balls], gv: this.gv };
     this.last = this.now();
-    if (cur?.role === "host") {
+    if (cur?.part === "host") {
       const a = Math.min(cur.rows.length, Math.max(this.farHave, cur.rows.length - TWO.rows));
       Object.assign(w, { s: cur.spec, a, r: cur.rows.slice(a, a + TWO.rows), pp: cur.cp, wn: ++this.wn });
       if (cur.check) w.c = cur.check;
-    } else if (cur?.role === "copy") {
+    } else if (cur?.part === "copy") {
       Object.assign(w, { key: cur.key, st: cur.stick, have: cur.rows.length, p: this.presses.map((x) => x.p) });
       this.presses = this.presses.filter((x) => --x.left > 0);
     }
@@ -468,13 +468,13 @@ export class TwoDuel {
       const inb = this.inbox;
       for (let i = Math.max(0, inb.rows.length - w.a); i < w.r.length; i++) if (w.a + i === inb.rows.length) inb.rows.push(w.r[i]!);
       // (The newest message only: an older one's presses and comparison are of a ball that isn't played like that any more.)
-      if (typeof w.wn === "number" && w.wn > this.farWn && cur?.role === "copy" && cur.key === key) {
+      if (typeof w.wn === "number" && w.wn > this.farWn && cur?.part === "copy" && cur.key === key) {
         this.farWn = w.wn;
         if (Array.isArray(w.pp)) cur.confirm(w.pp);
         if (w.c && w.c[0]! > cur.done && cur.cp.map((x) => x.join()).join("|") === (w.pp ?? []).map((x) => x.join()).join("|")) inb.checks.set(w.c[0]!, w.c.slice(1));
       }
     }
-    if (cur?.role === "host" && w.key === cur.key) {
+    if (cur?.part === "host" && w.key === cur.key) {
       if (w.st) cur.far = [q(Math.max(-1, Math.min(1, w.st[0]))), q(Math.max(-1, Math.min(1, w.st[1])))];
       if (typeof w.have === "number") this.farHave = Math.max(this.farHave, w.have);
       for (const [id, kind, seen] of w.p ?? []) if (!this.done.has(id)) this.done.add(id), cur.farPress(id, kind ? 1 : 0, seen);

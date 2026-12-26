@@ -160,9 +160,9 @@ async function oneTwo() {
   await Bun.sleep(1500);
   await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__two; window.F = (k) => document.querySelectorAll('iframe')[k].contentDocument;
     window.seen = { again: 0, undone: 0, wrong: 0, balls: new Set(), cut: 0 };
-    window.look = () => { for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.balls.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.balls.add(b); seen.again += b.role === 'host' ? b.again : 0; seen.undone += b.role === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.cut ? 1 : 0; } } return JSON.stringify([0, 1].map((k) => T(k) ? { ...T(k).view(), goes: undefined, role: T(k).ball && T(k).ball.role, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done } : null)); };
+    window.look = () => { for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.balls.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.balls.add(b); seen.again += b.part === 'host' ? b.replays : 0; seen.undone += b.part === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.unseen ? 1 : 0; } } return JSON.stringify([0, 1].map((k) => T(k) ? { ...T(k).view(), goes: undefined, role: T(k).ball && T(k).ball.part, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done } : null)); };
     true`);
-  if (!(await until("both phones on a ball", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.role !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("one-never"));
+  if (!(await until("both phones on a ball", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.part !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("one-never"));
   const t0 = Date.now();
   const took = new Set<string>();
   const once = async (name: string, when: string) => {
@@ -174,9 +174,9 @@ async function oneTwo() {
   for (let i = 0; i < 1000 && !(await js("[0,1].every((k) => T(k).over)")); i++) {
     await js("look()");
     await once("one-1-ball-in-the-air", "[0,1].every((k) => T(k).ball.flying)");
-    await once("one-2-ball-over", "T(0).ball.role === 'host' && !!T(0).ball.end && !!T(1).ball.end");
+    await once("one-2-ball-over", "T(0).ball.part === 'host' && !!T(0).ball.end && !!T(1).ball.end");
     await once("one-3-swap", "[0,1].every((k) => T(k).view().swap)");
-    await once("one-4-second-half-in-the-air", "T(1).ball.role === 'host' && [0,1].every((k) => T(k).ball.flying)");
+    await once("one-4-second-half-in-the-air", "T(1).ball.part === 'host' && [0,1].every((k) => T(k).ball.flying)");
     await Bun.sleep(120);
   }
   await Bun.sleep(1500);

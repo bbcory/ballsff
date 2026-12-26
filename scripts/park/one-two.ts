@@ -74,10 +74,10 @@ export function playTwo(o: { seed: number; ms: number; lost: number; most?: numb
   const tally = (s: TwoBall) => {
     if (seen.has(s)) return;
     seen.add(s);
-    if (s.role === "host") out.ages.push(...s.ages), (out.old += s.old);
-    if (s.role === "host") (out.again += s.again), (out.undone += s.undone);
-    if (s.role === "host" && s.log.length && s.end && !TWO.back) out.fought++, (out.other += own(s) === s.end.kind ? 0 : 1);
-    if (s.role === "copy") (out.wrong += s.wrong), (out.off = Math.max(out.off, s.off)), (out.left += s.cut ? 1 : 0), (out.checked += Math.floor(s.done / 30));
+    if (s.part === "host") out.ages.push(...s.ages), (out.old += s.old);
+    if (s.part === "host") (out.again += s.replays), (out.undone += s.undone);
+    if (s.part === "host" && s.log.length && s.end && !TWO.back) out.fought++, (out.other += own(s) === s.end.kind ? 0 : 1);
+    if (s.part === "copy") (out.wrong += s.wrong), (out.off = Math.max(out.off, s.off)), (out.left += s.unseen ? 1 : 0), (out.checked += Math.floor(s.done / 30));
   };
   for (let f = 0; f < (o.most ?? 60 * 240); f++) {
     now += 1000 / 60;
@@ -90,14 +90,14 @@ export function playTwo(o: { seed: number; ms: number; lost: number; most?: numb
       thumbs(p.thumb, s);
       const was = s.rows.length;
       s.step();
-      if (s.role === "host" && s.phase === "live" && s.rows.length === was) out.stood++;
+      if (s.part === "host" && s.phase === "live" && s.rows.length === was) out.stood++;
       if (s.end) p.duel.ended(s);
       if (((s.end && s.ready) || p.duel.wants(s)) && p.duel.next()) tally(s), (p.sim = p.duel.make()), (p.wait = 0);
       p.duel.tick();
     }
     const [a, b] = [phones[0]!.sim, phones[1]!.sim];
-    const [host, copy] = a?.role === "host" ? [a, b] : [b, a];
-    if (host?.role === "host" && copy?.role === "copy" && host.key === copy.key && host.phase === "live" && !host.end) {
+    const [host, copy] = a?.part === "host" ? [a, b] : [b, a];
+    if (host?.part === "host" && copy?.part === "copy" && host.key === copy.key && host.phase === "live" && !host.end) {
       const d = host.rows.length - copy.done;
       (out.behind += d), out.behindN++, (out.behindMost = Math.max(out.behindMost, d));
     }
