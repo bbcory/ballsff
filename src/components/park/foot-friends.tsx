@@ -28,7 +28,7 @@ import {
   footSnap,
   footTry,
 } from "@/lib/park/net/foot-kit";
-import { takeInvite } from "@/lib/park/net/invite";
+import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
@@ -75,6 +75,11 @@ export function FootFriends({
     if (!foot) pick(`${FOOT_ROOM}-${FOOTBALL_TEAMS[0]!.id}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, at, foot]);
+  // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.
+  useEffect(() => {
+    if (at === "in" && !host && cameByLink()) room.ready(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, host]);
   // A code typed here that belongs to a basketball room: say so. (A football room is basketball for a blink while
   // its maker's phone is still telling it what it is for, so this waits a moment.)
   const [wrong, setWrong] = useState(false);
@@ -276,8 +281,8 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
         <button
           type="button"
           className={big}
-          disabled={me?.ready === true}
-          onClick={() => room.ready(true)}
+          aria-pressed={me?.ready === true}
+          onClick={() => room.ready(!me?.ready)}
         >
           {me?.ready ? `Waiting for ${room.by} to start` : "I'm ready"}
         </button>

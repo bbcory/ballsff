@@ -39,12 +39,32 @@ export function readInvite(search: string): { code: string; game: InviteGame } |
 }
 
 let taken = false;
+let came = false;
+/** This phone came into its room by a link (so it is ready on arrival; he may still say he isn't). Asked once. */
+export const cameByLink = (): boolean => (came ? ((came = false), true) : false);
 let held: { code: string; game: InviteGame } | null | undefined;
 const now = () => {
-  if (held === undefined)
+  if (held === undefined) {
     held = typeof window === "undefined" ? null : readInvite(window.location.search);
+    if (held) wipe();
+  }
   return held;
 };
+/** The invitation leaves the address the moment it is read (it is kept nowhere else: not in storage, not in a link). */
+function wipe() {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete("park");
+    u.searchParams.delete("pg");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  } catch {
+    /* an address that can't be rewritten stays as it is */
+  }
+}
+/** Nobody will use it (this isn't open for him): it is forgotten. */
+export const dropInvite = () => void (now(), (taken = true));
+/** The words for somebody whose app doesn't have this yet. */
+export const INVITE_SHUT = "Playing Park with a friend isn't open for you yet. Everything here is.";
 /** The invitation this visit began with, if nobody has used it yet: for whoever decides which page to open. */
 export const invited = (): { code: string; game: InviteGame } | null => (taken ? null : now());
 /** The friends' screen of `game` takes the code, once: a second look (Back, then in again) finds nothing. */
@@ -52,10 +72,12 @@ export function takeInvite(game: InviteGame): string {
   const i = invited();
   if (!i || i.game !== game) return "";
   taken = true;
+  came = true;
   return i.code;
 }
 /** Tests only. */
 export function resetInvite(search?: string) {
   taken = false;
+  came = false;
   held = search === undefined ? undefined : readInvite(search);
 }

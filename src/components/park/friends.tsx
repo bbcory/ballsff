@@ -5,7 +5,7 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
-import { takeInvite } from "@/lib/park/net/invite";
+import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -96,6 +96,11 @@ export function ParkFriends({
     if (code) join(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.
+  useEffect(() => {
+    if (at === "in" && !host && cameByLink()) room.ready(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, host]);
   const on = room.versus;
   useEffect(() => {
     if (versus && host && at === "in" && !on) setVersus(true);

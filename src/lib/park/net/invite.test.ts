@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  cameByLink,
   cleanCode,
+  dropInvite,
   inviteLink,
   inviteText,
   invited,
@@ -33,10 +35,17 @@ describe("the invitation", () => {
     resetInvite("?park=QWERT&pg=foot");
     expect(invited()).toEqual({ code: "QWERT", game: "foot" });
     expect(takeInvite("hoops")).toBe("");
+    expect(cameByLink()).toBe(false);
     expect(takeInvite("foot")).toBe("QWERT");
+    expect(cameByLink()).toBe(true);
+    expect(cameByLink()).toBe(false);
     expect(takeInvite("foot")).toBe("");
     expect(invited()).toBeNull();
     resetInvite("");
+    expect(takeInvite("hoops")).toBe("");
+    resetInvite("?park=QWERT");
+    dropInvite();
+    expect(invited()).toBeNull();
     expect(takeInvite("hoops")).toBe("");
   });
 });
