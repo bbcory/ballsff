@@ -92,8 +92,8 @@ export function glassSoon(s: HoopSim, me: Ent): boolean {
 /** The ball is on its way to him: what he swipes now is for when he has it. */
 export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
 
-/** How long a press that can't be done yet is kept (milliseconds): a move made in the middle of another, a move or a shot with the ball still on its way to him. */
-export const KEEP = { move: 500, coming: 600 };
+/** How long a press that can't be done yet is kept (milliseconds): a move made in the middle of another (a quarter of a second; the fourth in a string a bit over half), a move or a shot with the ball still on its way to him. */
+export const KEEP = { move: 700, coming: 600 };
 /**
  * Can he do this move right now, or is he still in the last one? (The game's own rule, HoopSim.doMove. It used to throw the second swipe away.)
  * Two people against each other: always yes, the move is sent as it is made. There it may turn the first one into another, and the far phone
