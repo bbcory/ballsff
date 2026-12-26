@@ -135,7 +135,7 @@ export class AirPractice extends PlaySim {
   /** The corner after a cut: until when he is lost, how often in this run, and whether the man was turning a step ago. */
   private lost = { until: -9, n: 0, way: [0, 0] as [number, number], turned: false, stood: true };
   /** Until when he lunges, and how often he has in this run. */
-  private lunge: number | null = null;
+  private leans: number | null = null;
   private lunged = 0;
   /** Since when both of them have been on their feet after the catch. */
   private both: number | null = null;
@@ -229,7 +229,7 @@ export class AirPractice extends PlaySim {
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
     for (const x of [m, ...this.corners]) delete x.rush;
-    [this.both, this.lunge, this.lunged] = [null, null, 0];
+    [this.both, this.leans, this.lunged] = [null, null, 0];
     [this.carry, this.lost, this.jumped, this.passes] = [null, { until: -9, n: 0, way: [0, 0], turned: false, stood: true }, null, { far: 99, t: 0 }];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
     [w.plan, w.hold, w.stale] = [null, null, false];
@@ -394,7 +394,10 @@ export class AirPractice extends PlaySim {
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     // (Brought down, or over the line: they stand where they are.)
     if (this.carry?.over === "tackled" || this.carry?.over === "touchdown") for (const x of [this.wr, this.carry.over === "tackled" ? this.cb : null]) if (x) [x.stick, x.vx, x.vy] = [[0, 0], 0, 0];
+    const stands = this.carry?.over === "tackled" && this.cb ? [this.wr, this.cb].map((x) => [x, x.x, x.y] as const) : [];
     stepAir(w, dt);
+    // (And nothing nudges the two of them apart.)
+    for (const [x, x0, y0] of stands) [x.x, x.y, x.vx, x.vy] = [x0, y0, 0, 0];
     this.times();
     this.runsOn();
     for (const e of w.events.slice(n0)) {
@@ -464,8 +467,8 @@ export class AirPractice extends PlaySim {
     if (this.both === null && d && !m.leap && !d.leap && d.down <= 0) this.both = this.t;
     // The cut: from the thumb on, not once his body has turned.
     const q = RUNS.cut, old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
-    if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.lunge ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.lunge = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
-    const lunges = this.lunge !== null && this.t < this.lunge, winds = lunges && this.t < this.lunge! - RUNS.lunge.lasts + RUNS.lunge.tells;
+    if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
+    const lunges = this.leans !== null && this.t < this.leans, winds = lunges && this.t < this.leans! - RUNS.lunge.lasts + RUNS.lunge.tells;
     if (d) d.rush = lunges ? RUNS.lunge.times : RUNS.rush;
     // (Off his balance no longer: from standing.)
     if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
@@ -474,7 +477,7 @@ export class AirPractice extends PlaySim {
       // (Hardly going yet: he starts the way the man was going.)
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
       this.lost = { until: this.t + (first || (l.n && !lunges) ? q.less : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: first };
-      if (lunges) this.lunge = this.t;
+      if (lunges) this.leans = this.t;
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
     }
