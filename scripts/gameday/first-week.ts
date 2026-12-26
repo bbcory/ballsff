@@ -6,10 +6,12 @@ import { CareerGame } from "@/lib/career/nba/engine/game";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
 import { hsAsk } from "@/lib/career/nba/world/hs";
 import { simGame } from "@/lib/career/nba/world/sim";
-import { begin, testKit } from "@/lib/career/nba/world/testkit";
+import { collegeAsk } from "@/lib/career/nba/world/college";
+import { begin, run, stageOf, testKit } from "@/lib/career/nba/world/testkit";
 import { readFileSync } from "node:fs";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { toPlayer } from "@/lib/rebuild/nba/play/sim";
+import { KEY } from "@/lib/rebuild/nba/play/keyed";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 /** Somebody's very first game: looks for half a second before he does anything, runs at his man, mashes moves, throws it to nobody in particular, and lets go of the ball when he lets go. */
@@ -40,15 +42,19 @@ function proGame(p: any, seed: number, mode: string): any {
   const side = (t: number, roster: any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
   return { sport: "nba", mode, level: "pro", seed, player: p, us: side(u, us), them: side(v, ros(v)), home: seed % 2 === 0, role: { starter: true, share: 0.72 }, trust: 60, chem: 60 };
 }
+// (KEYS='{"cost":0.3}': other numbers for how the defense keys on him, on trial.)
+Object.assign(KEY, JSON.parse(process.env["KEYS"] ?? "{}"));
 const WAYS = (only || "sim,moments,beginner,poor,average,good,slow,ordinary,sharp").split(",");
 const T: Record<string, Record<string, number>> = {}; const add = (w: string, m: string, v: number) => ((T[w] ??= {})[m] = (T[w]![m] ?? 0) + v);
 let ovr = 0, sta = 0;
 for (let seed = 1; seed <= Number(N); seed++) {
-  const s = begin(k, { seed: seed * 31, pos: pos as any, build: seed % 6 });
-  (s.player as any).open = true;
+  let s = begin(k, { seed: seed * 31, pos: pos as any, build: seed % 6 });
+  if (!process.env["OLD"]) (s.player as any).open = true;
   if (PRO) { const b = k.engine.tables[pos]!.starters[seed % 6]!.build; s.player.age = 27; s.player.ceil = { ...s.player.ceil, ...b.ceil }; s.player.now = { ...k.engine.tables[pos]!.start(b, 27) } as any; for (let q = 0; q < 40 && Math.round(overall(s.player)) !== Number(process.env["OVR"] ?? 90); q++) { const by = overall(s.player) < Number(process.env["OVR"] ?? 90) ? 1 : -1; for (const a of Object.keys(s.player.now)) s.player.now[a as "sta"] = Math.min(99, Math.max(30, s.player.now[a as "sta"]! + by)); } } if (process.env["STA"]) s.player.now["sta"] = Number(process.env["STA"]); ovr += overall(s.player); sta += s.player.now["sta"]!;
+  // (LEVEL=college: his career simmed up to his first college game.)
+  if (process.env["LEVEL"] === "college") s = run(k, s, (x) => stageOf(k, x) === "college", { stay: 2 });
   for (const w of WAYS) {
-    const how = w === "sim" ? "sim" : w === "moments" ? "moments" : "full"; const ask = PRO ? proGame(s.player, seed * 31, how) : hsAsk(s.world as any, s.player, 0, w === "sim" ? "sim" : w === "moments" ? "moments" : "full", true);
+    const how = w === "sim" ? "sim" : w === "moments" ? "moments" : "full"; const ask = PRO ? proGame(s.player, seed * 31, how) : process.env["LEVEL"] === "college" ? collegeAsk(s.world as any, s.player, 0, how as any, true) : hsAsk(s.world as any, s.player, 0, w === "sim" ? "sim" : w === "moments" ? "moments" : "full", true);
     let r: any;
     if (w === "sim") r = simGame(ask);
     else {

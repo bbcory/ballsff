@@ -42,6 +42,8 @@ export const FEEL = {
   acc: [0.02, 0.03, 0.011],
   /** Jumping (vrt): feet. */
   vrt: 0.03,
+  /** And getting it off over a man (vrt): a lay-up or a jump shot, for how covered he is, both teams alike. */
+  above: 0.005,
   /** Speed with the ball (swb): share of his speed. */
   swb: 0.006,
   /** Passing: how much faster it gets there (feet a second) and what a pass on the money adds to the shot (pac); steps his man is late (vsn). */
@@ -108,6 +110,7 @@ export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: 
     if (r.kind === "dunk") r.base += home * ((f.dnk - FEEL.mid) * FEEL.dnk - Math.max(0, FEEL.small[0]! - e.pl.ht) * FEEL.small[1]!);
   }
   let add = r.spot === 0 ? covered * (f.str - FEEL.mid) * FEEL.str : 0;
+  if (r.kind !== "dunk" && !lob) add += covered * (f.vrt - FEEL.mid) * FEEL.above;
   if (r.kind === "layup") add += (f.lay - FEEL.mid) * FEEL.lay;
   // (His jump shot from there is his own man's alone.)
   else if (r.kind !== "dunk" && full(sim, e)) add += ((r.spot === 1 ? e.pl.a.mid : e.pl.a.tp) - FEEL.mid) * FEEL.shot[r.spot]!;
