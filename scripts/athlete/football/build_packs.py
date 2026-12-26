@@ -6,7 +6,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import astand
 
 astand.make()
-import arcade, atackle, pack, settle, tackle
+import arcade, atackle, grass, hits, pack, settle, tackle
 from kit import *
 
 CACHE = os.path.join(REPO, "../source/football/cache")
@@ -23,12 +23,14 @@ def kept(k, f, src):
 
 def make(name):
     M = __import__(f"pk_{name}")
-    src = F(f"pk_{name}.py", *[f"pk_{name}_more.py"] * os.path.exists(os.path.join(HERE_F, f"pk_{name}_more.py")), "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
+    src = F(f"pk_{name}.py", *[f"pk_{name}_more.py"] * os.path.exists(os.path.join(HERE_F, f"pk_{name}_more.py")), "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py", *["acore.py", "hits.py"] * (name == "tackles"))
     out = {}
     for k, (f, like, title) in M.MOVES.items():
         if f is None or getattr(f, "hit", False):
             g = f or {**tackle.ALL, **atackle.ALL}[k]
             men = kept(k, lambda: atackle.stop(k, tackle.men(*g())), src)
+            if name == "tackles":
+                men = hits.reel(men, hits.LOOSE.get(k, hits.FAR))
             ground_ = True
         elif getattr(f, "plain", False):
             # (Drawn with somebody else's kit, and right as it is.)
@@ -42,7 +44,7 @@ def make(name):
             f.__name__ = k
             r = kept(k, lambda: arcade.raw(f)(), src)
             men, ground_ = r if isinstance(r, list) else [r], getattr(f, "ground", False)
-        men = [settle.kept(m) for m in men]
+        men = [grass.clear(settle.kept(m)) for m in men]
         men[0].update(like=like, name=title, **({"ground": True} if ground_ else {}))
         for m in men[1:]:
             m["ground"] = ground_

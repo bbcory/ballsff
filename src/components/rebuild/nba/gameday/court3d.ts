@@ -1580,6 +1580,7 @@ export class Court3D {
         this.check = null;
         for (const i of [c.a, c.b]) {
           this.rigs[i]!.grips = null;
+          this.rigs[i]!.picks = this.rigs[i]!.lift = 0;
           this.rigs[i]!.leaves();
         }
       } else if (c.f > 2 && c.f < 32)
@@ -1613,7 +1614,12 @@ export class Court3D {
     const [ra, rb] = [this.rigs[w.a]!, this.rigs[w.b]!].map((r, h) => [this.wx(sim.ents[h ? w.b : w.a]!.x) + r.aside.x, this.wz(sim.ents[h ? w.b : w.a]!.y) + r.aside.z]) as [number[], number[]];
     const yaw = Math.atan2(rb[0]! - ra[0]!, rb[1]! - ra[1]!);
     if (w.k > 0.5 || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
-    if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) this.rigs[i]!.grips = this.check ? c.who === x : null;
+    if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
+        const r = this.rigs[i]!;
+        r.grips = this.check ? c.who === x : null;
+        r.picks = this.check && x === "a" ? c.picks : 0;
+        r.lift = this.check ? (c.meets * 0.7 * (sim.ents[c.a]!.pl.ht + sim.ents[c.b]!.pl.ht - 2 * sim.ents[i]!.pl.ht)) / 24 : 0;
+      }
   }
   /** The park: whoever has the ball is showing off with it. */
   private shows = false;
@@ -1679,7 +1685,7 @@ export class Court3D {
     else if (own.k === "down") {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
-      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.how === "ankles" && ev.T >= 70 && this.park(sim) && this.burning(sim, ev.by) ? "bk_slide" : "");
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.slide ? "bk_slide" : "");
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
@@ -2313,6 +2319,7 @@ export class Court3D {
       this.cam.position.lerpVectors(from, this.cam.position, s);
       this.cam.position.x += way * Math.sin(Math.PI * s) * 33;
       this.cam.position.y += Math.sin(Math.PI * s) * 17;
+      // (...and under the gym's roof beams.)
       this.looked.lerpVectors(look, this.looked, s);
       // What a thumb means is what the picture shows, all the way round (`steer`).
       if (u >= 1) this.turnAt = null;

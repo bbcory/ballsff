@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { at, canvas, chunk, col, css, Mass, mixed, type Keep } from "./kit";
+import { at, canvas, chunk, col, css, leaveOut, Mass, mixed, type Keep } from "./kit";
 
 export interface Hoop {
   group: THREE.Group;
@@ -25,6 +25,12 @@ export interface HoopLook {
 
 export class Hoops {
   readonly list: Hoop[] = [];
+  private off = [false, false];
+  private strutsOff: (far: boolean) => void = () => {};
+  /** A camera that has gone behind an end wall: the struts that held that end's board to it, and the plate itself, are not drawn (the painted face, the rim and the net stay). */
+  noStruts(end: number, on: boolean) {
+    this.off[end] = on;
+  }
   private nets: { t: THREE.IUniform; w: THREE.IUniform; k: THREE.IUniform }[] = [];
 
   constructor(look: HoopLook, keep: Keep) {
@@ -104,6 +110,12 @@ export class Hoops {
         envMapIntensity: 0.8,
       }),
     );
+    // (What holds a board to a wall can be left out at one end: see `noStruts`.)
+    const back = { value: new THREE.Vector3(-1e9, 1e9, 1e9) };
+    if (look.kind === "wall") leaveOut(hardM, back);
+    this.strutsOff = (far) => {
+      back.value.x = this.off[far ? 1 : 0] ? CT.boardY + 0.05 : -1e9;
+    };
 
     // What is painted on it.
     const [cv, c] = canvas(504, 304);
@@ -167,6 +179,7 @@ export class Hoops {
     for (const far of [false, true]) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(hardG, hardM);
+      if (look.kind === "wall") body.onBeforeRender = () => this.strutsOff(far);
       body.castShadow = true;
       body.receiveShadow = true;
       const face = new THREE.Mesh(faceG, faceM);

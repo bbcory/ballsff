@@ -2651,6 +2651,9 @@ export class Rig {
   wild = false;
   /** The park's check: whether the ball is in his hands, though the game has it elsewhere. Null when he is in no check. */
   grips: boolean | null = null;
+  /** The same: how much his near hand goes to the ball where it is, and how far up (or down) both of his are moved to meet the other man's (feet). */
+  picks = 0;
+  lift = 0;
   /** Nothing has him: he can be asked into something. */
   /** What he is making of something, if he is. */
   get glad(): string {
@@ -2692,10 +2695,13 @@ export class Rig {
       if (snap || !arcadeMoves()) this.airLeft = 0;
       else {
         if (fell > 0.6) this.airLeft += fell;
+        // (And the other way: a lob becomes his in the middle of a jump, so the game has him a foot and a half higher from one step to the next, and
+        // the ball, still where it was, would be left behind under his hands. He is seen to get up there.)
+        else if (fell < -0.6 && e.shot) this.airLeft += fell + 0.25;
         this.airLeft *= Math.exp(-dt * 14);
-        if (this.airLeft < 0.02) this.airLeft = 0;
+        if (Math.abs(this.airLeft) < 0.02) this.airLeft = 0;
       }
-      this.up = e.z + this.airLeft;
+      this.up = Math.max(0, e.z + this.airLeft);
       this.rimHold = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
@@ -3447,6 +3453,7 @@ export class Rig {
     const on = ath.playing ?? "";
     const u = this.actT;
     const want = [0, 0];
+    const picks = this.picks > 0.02 && cx.shown ? this.picks : 0;
     // (A finger on it: on the ball as it is seen, for as long as that takes, not on where it was.)
     const tipped = arcadeMoves() && this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.t < 0.13 && cx.shown ? cx.shown : null;
     if (tipped) this.bit!.at?.copy(tipped);
@@ -3470,7 +3477,12 @@ export class Rig {
     if (arcadeMoves() && !cx.has && cx.shown && e.stun <= 0) {
       const b = this.toLocal(cx.shown, _bp1);
       const [side, up, flat] = [b.x > 0 ? 0 : 1, b.y, Math.hypot(b.x, b.z)] as [0 | 1, number, number];
-      if (cx.incoming > 0.4 && /^c(_|atch)/.test(on)) {
+      if (picks) {
+        // The check: out of his dribble. His hand has been with it all along.
+        want[side] = picks;
+        soon = grabs = true;
+        this.goK[side] = Math.max(this.goK[side]!, picks);
+      } else if (cx.incoming > 0.4 && /^c(_|atch)/.test(on)) {
         // A pass: his hands come the last of the way to it, both if it is in front of him, or the one it is nearer to.
         const k = smooth((cx.incoming - 0.4) / 0.45) * (1 - smooth((flat - 3) / 2));
         want[side] = Math.max(want[side]!, k);
@@ -3501,12 +3513,24 @@ export class Rig {
         const miss = arcadeMoves() && (on.startsWith("s_") ? this.bit?.st === "miss" || this.bit?.st === "short" : on.startsWith("g_") && !this.swat && !this.rise);
         if (miss) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, 0, this.root.position.z - _bp2.z).normalize(), 0.85);
         // (His palm on it, not his wrist.)
+        if (picks) {
+          // (On top of it, or behind it: his palm lies on it.)
+          ath.palm(i, _bp1, _bn);
+          _bp2.addScaledVector(_bn, -CT.ballR).add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(_bp1);
+        }
         if (tipped) _bp2.add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(ath.palm(i, _bp1));
         // (Behind it and under it by most of a foot.)
         if (this.rise?.chase && e.jump > 0) _bp2.addScaledVector(_bp1.set(-this.sin * 0.8, -0.65, -this.cos * 0.8), this.shortBy);
         ath.stretch(i, _bp2, this.goK[i]!);
       }
     }
+    // (Handed over between a tall man and a short one: both meet half way.)
+    if (Math.abs(this.lift) > 0.02)
+      for (const i of [0, 1] as const) {
+        const at = ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bp2);
+        at.y += this.lift;
+        ath.stretch(i, at, 1);
+      }
   }
   /** Where his hands were, from his hips. */
   private readonly handWas = [new THREE.Vector3(), new THREE.Vector3()] as const;
