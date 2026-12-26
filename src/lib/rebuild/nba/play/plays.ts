@@ -22,7 +22,16 @@ export const PLAYS2 = {
   missed: 0.12,
   caught: 0.1,
   /** And of going down when he went the wrong way. */
-  wrong: 0.2,
+  wrong: 0.12,
+  /**
+   * And after a move that set it up (a different one, right before): how big a beat it takes and the chance; or a bigger beat with nothing
+   * before it. For a person's handler only, and by how good a handle he has: nothing at `hands[0]`, all of it at `hands[1]`.
+   */
+  setUp: { beat: 30, p: 0.5 },
+  cold: { beat: 34, p: 0.12 },
+  hands: [66, 80],
+  /** Park goes by what these were. */
+  park: { wrong: 0.2, rest: 30 * 60 },
   /** How fast he has to be sliding the other way to count as leaning (feet a second). */
   leans: 5.5,
   /** After a move that caught his man: steps in which the ball is safe, and what is left of a reach for it. */
@@ -40,8 +49,8 @@ export const PLAYS2 = {
   /** The same move that broke somebody lately is expected: what is left of the chance, and for how long (steps). */
   again: 0.3,
   memory: 45 * 60,
-  /** Nobody goes down twice in this many steps. */
-  rest: 30 * 60,
+  /** A man who has been put down is careful for this many steps (five minutes). */
+  rest: 5 * 3600,
   /** Poster: how near a man has to be, and how long he is down by how it went. */
   reach: 4.6,
   /** Steps before the top of his jump that they meet (the ball goes through six after it). */
@@ -106,18 +115,22 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
   const was = a.lately.broke[h.team];
   const same = was.move === move && sim.n - was.n < PLAYS2.memory;
   const edge = fineOf(h.pl).hnd - d.pl.a.pdf;
-  const rested = sim.n - (a.lately.fell.get(d.pl.id) ?? -99999) > PLAYS2.rest;
+  const rested = sim.n - (a.lately.fell.get(d.pl.id) ?? -99999) > (sim.park ? PLAYS2.park.rest : PLAYS2.rest);
   // (Two of the computer's men: seldom. It is a person's moment.)
-  const ours = sim.human[0] && (!sim.career || sim.me() === h);
+  const ours = sim.human[0] && (!sim.career || sim.me() === h) && (!!sim.park || sim.human[h.side]);
   const his = sim.human[1] && sim.ctrl[1] === d.i;
   // (The moment is what it takes: a man who is set and simply slow to answer loses very little.)
-  const how = wrong ? PLAYS2.wrong + (caught ? 0.15 : 0) : missed && caught ? PLAYS2.caught : 0;
+  const how = wrong ? (sim.park ? PLAYS2.park.wrong : PLAYS2.wrong) + (caught ? 0.15 : 0) : missed && caught ? PLAYS2.caught : 0;
   const p = how > 0 && (beat >= 20 || missed || caught) && rested ? (his ? 1 : ours ? 0.6 : 0.12) * clamp(how + edge * 0.012 + h.combo * 0.05, 0.05, 0.85) * (same ? PLAYS2.again : 1) : 0;
+  // (Set up first, a big enough beat does it whichever way he was leaning: how an ordinary thumb gets one now and then.)
+  const up = h.combo > 0 && beat >= PLAYS2.setUp.beat ? PLAYS2.setUp.p : beat >= PLAYS2.cold.beat ? PLAYS2.cold.p : 0;
+  const [h0, h1] = PLAYS2.hands;
+  const earned = how === 0 && !sim.park && sim.human[h.side] && ours && !his && rested && !same ? up * clamp((fineOf(h.pl).hnd - h0!) / (h1! - h0!), 0, 1) : 0;
   // He goes on the way he was going: away from where the ball went.
   const v = Math.hypot(d.vx, d.vy);
   const on = v > 2 && d.vx * dx + d.vy * dy < 0 ? [d.vx, d.vy] : [-dx, -dy];
   h.burst = Math.max(h.burst, 40);
-  if (sim.rng.next() < p) {
+  if (sim.rng.next() < (p || earned)) {
     const T = Math.round(clamp(PLAYS2.broken[0] + 16 + edge * 0.5, PLAYS2.broken[0], PLAYS2.broken[1]));
     a.lately.broke[h.team] = { move, n: sim.n };
     a.lately.fell.set(d.pl.id, sim.n);

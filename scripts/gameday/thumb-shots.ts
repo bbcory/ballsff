@@ -1,4 +1,4 @@
-// The real basketball screen with a thumb on it, photographed: bash heavy.sh bun scripts/gameday/thumb-shots.ts <folder> "m=game=>844x390" "m=career=>390x844"
+// The real basketball screen with a thumb on it, photographed: bash heavy.sh bun scripts/gameday/thumb-shots.ts <folder> "m=game=>844x390" "m=career=>390x844" "m=park=>844x390"
 // It does what the lesson on the screen says, twice each, and keeps a picture of every lesson, every move's name, the ring and the SCREEN button. Its own server and browser, gone after four minutes.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ const stop = async (why = "") => {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* still letting go */ }
   process.exit(why ? 1 : 0);
 };
-setTimeout(() => void stop("four minutes are up"), 235000);
+setTimeout(() => void stop("time is up"), 290000);
 for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -51,10 +51,11 @@ for (const a of plays) {
     await touch("touchEnd", []);
   };
   const seen: Record<string, number> = {};
-  const end = Date.now() + Math.floor(195000 / plays.length);
+  const end = Date.now() + Math.floor(245000 / plays.length);
   let last = "";
+  let [busy, turn] = [0, 0];
   while (Date.now() < end) {
-    const s = await ask(`(() => { const o = (q) => document.querySelector(q); const who = o('.nbp-who'); const r = who && who.style.opacity === '1' ? who.getBoundingClientRect() : null; const go = [...document.querySelectorAll('button')].find((b) => /^(take the floor|play|start|let's go|continue|tip off|skip|ok|got it|next)/i.test(b.textContent.trim()) && b.offsetParent); return { live: !!o('[data-swipes]'), lesson: o('[data-lesson]')?.dataset.lesson ?? '', name: o('.nbp-named')?.textContent ?? '', screen: !!o('[aria-label="Set a screen"]'), ring: r ? [r.x + r.width / 2, r.y + r.height / 2] : null, go: go ? go.textContent.trim() : '', said: [...document.querySelectorAll('.nbp-pop')].map((e) => e.textContent).join(' | ') }; })()`);
+    const s = await ask(`(() => { const o = (q) => document.querySelector(q); const who = o('.nbp-who'); const r = who && who.style.opacity === '1' ? who.getBoundingClientRect() : null; const go = [...document.querySelectorAll('button')].find((b) => /^(take the floor|play|start|let's go|continue|tip off|skip|ok|got it|next)/i.test(b.textContent.trim()) && b.offsetParent) ?? [...document.querySelectorAll('button')].find((b) => /rim rattlers/i.test(b.textContent)); return { live: !!o('[data-swipes]'), lesson: o('[data-lesson]')?.dataset.lesson ?? '', name: o('.nbp-named')?.textContent ?? '', screen: !!o('[aria-label="Set a screen"]'), ring: r ? [r.x + r.width / 2, r.y + r.height / 2] : null, go: go ? go.textContent.trim() : '', said: [...document.querySelectorAll('.nbp-pop')].map((e) => e.textContent).join(' | ') }; })()`);
     if (!s?.live || /^take the floor/i.test(s.go)) {
       if (s?.go) await ask(`(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(s.go)})?.click(); })()`);
       await Bun.sleep(300);
@@ -78,6 +79,16 @@ for (const a of plays) {
       let n = "";
       for (let i = 0; i < 12 && !n; i++) (await Bun.sleep(70)), (n = await ask("document.querySelector('.nbp-named')?.textContent ?? ''"));
       if (n) await keep(`name-${n.replace(/ /g, "-").toLowerCase()}`);
+    }
+    // (Nothing to learn just now: he goes on playing.)
+    else if (Date.now() - busy > 900) {
+      busy = Date.now();
+      const k = turn++ % 5;
+      await (k === 0 ? swipe(0, -60) : k === 1 ? swipe(60, 0) : k === 2 ? swipe(-60, 0) : k === 3 ? swipe(0, 60) : (touch("touchStart", [at(W * 0.68, H * 0.55)]), touch("touchEnd", [])));
+      await Bun.sleep(150);
+      const n = await ask("document.querySelector('.nbp-named')?.textContent ?? ''");
+      if (n) await keep(`name-${n.replace(/ /g, "-").toLowerCase()}`);
+      if (turn % 12 === 0) await shot(`play-${turn}`);
     }
     last = s.lesson;
     await Bun.sleep(90);

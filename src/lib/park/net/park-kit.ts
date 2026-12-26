@@ -22,6 +22,8 @@ export interface SquadPicture {
   w: -1 | 0 | 1;
   /** The ball is being checked at the top (after a basket): nobody's buttons or sticks play until it is live. */
   k?: 1;
+  /** Who is calling for the ball, one bit a seat. Left out when nobody is. */
+  a?: number;
 }
 interface SquadSave {
   p: ParkSave;
@@ -50,6 +52,7 @@ export class SquadGame implements LinkGame {
   private readonly done: SquadSave | null;
   private phase = "";
   private checked = false;
+  private asked = 0;
   private off = -1;
   private lit = "";
   private at = -99;
@@ -105,6 +108,8 @@ export class SquadGame implements LinkGame {
     // (A check starting or ending is told at once: it is when the buttons change.)
     const go =
       this.g.checking !== this.checked ||
+      // (A call for the ball is told at once too: the passer has a moment to see it.)
+      (this.asks() & ~this.asked) !== 0 ||
       sim.phase !== this.phase ||
       sim.offTeam !== this.off ||
       (lit.length > this.seats - 1 && lit !== this.lit && sim.n - this.at >= 3);
@@ -114,17 +119,22 @@ export class SquadGame implements LinkGame {
   calm() {
     return this.g.sim.phase !== "live";
   }
+  private asks(): number {
+    return this.g.calling().reduce((b, k) => b | (1 << k), 0);
+  }
   private extra() {
     return {
       q: this.lights(),
       c: this.g.cleared,
       w: this.done ? this.done.w : this.g.winner,
       ...(this.g.checking ? { k: 1 as const } : {}),
+      ...(this.asks() ? { a: this.asks() } : {}),
     };
   }
   picture(): SquadPicture {
     const sim = this.g.sim;
     this.checked = this.g.checking;
+    this.asked = this.asks();
     this.phase = sim.phase;
     this.off = sim.offTeam;
     this.at = sim.n;
@@ -146,6 +156,7 @@ export class SquadCopy implements LinkCopy {
   winner: -1 | 0 | 1 = -1;
   /** The ball is being checked at the top. */
   checking = false;
+  private asking = 0;
   /**
    * This phone's own man is drawn ahead of the host's picture by where its own stick is taking him, so he answers
    * the thumb at once. `lead` 0 turns it off (he then waits for the picture like everybody else).
@@ -182,6 +193,20 @@ export class SquadCopy implements LinkCopy {
     if (this.sim.park) this.sim.park.clear = p.c;
     this.winner = p.w;
     this.checking = p.k === 1;
+    this.asking = typeof p.a === "number" ? p.a : 0;
+    // The game's own note of who called (rules.ts `calls`), kept the same here: what the game screen lights a caller from.
+    const calls = this.sim.park?.calls;
+    if (calls) {
+      calls.clear();
+      for (const k of this.calling()) {
+        const m = this.view.manOf(k);
+        if (m) calls.set(m.i, this.sim.n);
+      }
+    }
+  }
+  /** The seats calling for the ball right now (as the host's game says). */
+  calling(): number[] {
+    return [0, 1, 2, 3, 4, 5].filter((k) => this.asking & (1 << k));
   }
   steer(dx: number, dy: number) {
     this.want = [dx, dy];

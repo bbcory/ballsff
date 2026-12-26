@@ -175,7 +175,7 @@ describe("the room before a game", () => {
     const b = t.open(1, "B", false);
     t.run(3);
     a.start(1);
-    t.run(ROOM.startFor / 1000 + 2);
+    t.run(ROOM.startFor + 2);
     expect(b.state().go?.seed).toBe(1);
     const sent = t.line.sent;
     t.run(60);
@@ -273,5 +273,107 @@ describe("the room before a game", () => {
     a.start(5);
     t.run(2);
     expect(b.state().go?.ids).toEqual(["id0", "id1"]);
+  });
+
+  it("the start is said at once: a leader whose page stands still while the game loads doesn't lose the others", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    a.start(9);
+    // The leader's page is busy loading the game for twelve seconds: its room isn't looked at once.
+    t.rooms[0] = null;
+    t.run(12);
+    expect(b.state().go?.seed).toBe(9);
+    expect(b.state().at).toBe("in");
+    t.rooms[0] = a;
+    t.run(3);
+    expect(b.state().at).toBe("in");
+  });
+
+  it("a room page going away never ends a game that has started, for anybody", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    const b = t.open(1, "B", false);
+    const c = t.open(2, "C", false);
+    t.run(3);
+    a.start(4);
+    t.run(1);
+    expect([b.state().go?.seed, c.state().go?.seed]).toEqual([4, 4]);
+    // One friend's room goes away in the middle of the game, then the maker's own (it says goodbye as it goes).
+    t.close(2);
+    t.run(5);
+    t.close(0);
+    t.run(120);
+    // The one who is left still has his game: the same start, still "in", nothing for a screen to close on.
+    expect(b.state().at).toBe("in");
+    expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday" });
+    // Only when he comes back to the room after the game is he told the maker has gone.
+    b.again();
+    t.run(ROOM.leaderQuiet / 1000 + 2);
+    expect(b.state().at).toBe("gone");
+  });
+
+  it("people on both teams: the maker switches it on, the second phone lands on the other team, up to three a side", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    a.setVersus(true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    const sides = (r: ParkRoom) => r.state().members.map((m) => `${m.name}${m.side ?? 0}`);
+    expect(b.state().versus).toBe(true);
+    expect(sides(a)).toEqual(["A0", "B1"]);
+    expect(sides(b)).toEqual(["A0", "B1"]);
+    // Four more join: they fill the two teams in turn, and a seventh is told it is full.
+    const more = [2, 3, 4, 5].map((k) => {
+      const r = t.open(k, `P${k}`, false);
+      t.run(2);
+      return r;
+    });
+    expect(sides(a)).toEqual(["A0", "B1", "P20", "P31", "P40", "P51"]);
+    const late = t.open(6, "Late", false);
+    t.run(4);
+    expect(late.state().at).toBe("full");
+    // One asks for the other team: no, it is full. One leaves, then yes.
+    more[0]!.swap();
+    t.run(3);
+    expect(sides(a)[2]).toBe("P20");
+    // (And the "no" stays a no: he isn't moved later, when he has stopped asking.)
+    t.close(5);
+    t.run(8);
+    expect(sides(a)).toEqual(["A0", "B1", "P20", "P31", "P40"]);
+    more[0]!.swap();
+    t.run(3);
+    expect(sides(a)).toEqual(["A0", "B1", "P21", "P31", "P40"]);
+    expect(sides(more[2]!)).toEqual(sides(a));
+    // Too many for one squad: it can't be switched back to squad against the computer.
+    a.setVersus(false);
+    expect(a.state().versus).toBe(true);
+    // The start names who plays for which team, the same on every phone.
+    a.start(7);
+    t.run(2);
+    const go = { seed: 7, ids: ["id0", "id4"], foe: "sunday", away: ["id1", "id2", "id3"] };
+    expect(a.state().go).toEqual(go);
+    expect(b.state().go).toEqual(go);
+    expect(more[2]!.state().go).toEqual(go);
+  });
+
+  it("people on both teams switched off again: everybody is back on one squad, and the start has no other team", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    a.setVersus(true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    a.setVersus(false);
+    t.run(2);
+    expect(b.state().versus).toBe(false);
+    expect(b.state().members.map((m) => m.side ?? 0)).toEqual([0, 0]);
+    a.start(8);
+    t.run(2);
+    expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday" });
   });
 });

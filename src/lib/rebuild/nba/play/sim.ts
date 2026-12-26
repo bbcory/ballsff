@@ -23,7 +23,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -242,7 +242,7 @@ export type Ev =
   /** Arcade career: his legs have gone (once each time it happens). */
   | { k: "tired"; n: number; e: number }
   /** `plays`: `e` was put down by `by` and slides the way (dx, dy) on the game's floor; he is out of it for `T` steps. */
-  | { k: "down"; n: number; e: number; by: number; how: Fell; dx: number; dy: number; T: number }
+  | { k: "down"; n: number; e: number; by: number; how: Fell; dx: number; dy: number; T: number; slide?: boolean }
   /** `stunts`: `e` leaves the floor after `on`'s shot; his hand and the ball meet in `hit` steps. */
   | { k: "up"; n: number; e: number; on: number; how: "block" | "chase"; hit: number; early: boolean }
   /** `stunts`: `e` is running down `on`, who is going up. */
@@ -519,7 +519,7 @@ export class HoopSim {
   }
   /** Out on the break. */
   breaking(): boolean {
-    return !this.park && this.n < this.breakUntil;
+    return !(this.park && !this.park.rules.full) && this.n < this.breakUntil;
   }
 
   constructor(opts: SimOptions) {
@@ -600,6 +600,8 @@ export class HoopSim {
     if (!c) return;
     const role = this.game ? (c.team === this.offTeam ? 0 : 1) : c.team;
     this.ctrl[role] = this.me()?.i ?? -1;
+    // (Park, people on both teams: the away team's buttons belong to one man too.)
+    if (this.park) parkPin(this);
   }
   /** Career: a teammate has the ball (or he is on the bench), so the computer runs the offense. */
   private matesBall(): boolean {
@@ -2055,6 +2057,8 @@ export class HoopSim {
             this.sideOut = false;
             this.lineUp();
             this.clock = Math.max(this.clock, this.shotClock(true));
+            // (Park: the same team's ball, and it is checked at the top like any other.)
+            if (this.park) parkIn(this);
           } else if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {

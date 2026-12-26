@@ -4,58 +4,69 @@ Three on three at one basket against the computer's teams. You are one man of a 
 computer's, later they can be friends. It is its own mode, apart from online. Everything is in `src/lib/park/game/`, and none of
 it exists unless a game is started with the park option, so every other mode plays exactly as before (`same.test.ts`).
 
-Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5292/play.html`.
+In the app it is the Park page (`src/components/park/play.tsx`). By itself, for testing:
+`bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5292/play.html`.
+Working notes for whoever carries it on: `docs/park-game-notes.md`.
 
 ## The rules of the court
 - **One basket.** Nothing turns round when the ball changes hands.
-- **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes about four minutes.
-- **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his spot,
-  the defender at the top gives the ball to the man he guards, and it is live. About two and a half seconds, never more than
-  three; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
+- **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes a little over three minutes.
+- **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his place,
+  one of the team that was scored on takes the ball out of the net and throws it up top, the man up top and his defender
+  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Three seconds at
+  the most; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
 - **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
-  (on the dribble or with a pass) before that team can shoot. An offensive rebound can go straight back up.
-- **12 seconds to shoot**, counted from the moment it is cleared.
-- The game starts with a check too, and so does play after the few whistles there are (there the men are placed, not walked).
+  (on the dribble or with a pass) before that team can shoot. The line lights up until it has. An offensive rebound can go
+  straight back up.
+- **12 seconds to shoot**, counted from the moment it is live or cleared.
+- The game starts with the same exchange, and so does play after every whistle (a bump on the floor, a shot-clock violation).
 - **No free throws.** Nothing is called on a shot. A bump on the floor gives the ball back at the top.
 - The arcade game's own rules are all on: wind-ups you can read, gold lights, ankle breakers, posters, lobs, HEAT.
 
 Why these, where there was a choice:
-- *Loser's out, not make it take it.* The computer can't go on a run you never get to answer, and neither can you. It keeps
-  games close without anything being given to the team that is behind.
+- *Loser's out, not make it take it.* Neither side can go on a run the other never gets to answer.
 - *A check after every basket.* The first version took the ball straight out from under the rim so the game never stopped.
   Cory played it and wanted the stop: "after a score we should check and the only time we just clear it past the 3 pt line
   is off defensive rebounds". So that is the rule.
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
-  twos a three is worth double, and shooting threes is all anybody should do. It is a setting (`ones`), and a game to 21 that
-  way takes about twice as long.
+  twos a three is worth double. It is a setting (`ones`).
 
 ## What only the park has
 Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's
-really cool". So three things, and no more until they have been played:
-- **Air.** A dunk takes off from about 11 feet out (18 at the longest), hangs much longer and goes higher than in any other mode.
+really cool". So these, and no more until Cory asks:
+- **Air.** A dunk takes off from about 11 feet out (18 at the longest), hangs much longer and goes higher than in any other
+  mode, and the picture goes up with him.
 - **A dunk nobody answers goes in.** What stops one is a defender who does something: BLOCK on time, a chase-down, or a body
-  set in his way before he left the floor. Met late or badly, it goes in over him. Lay-ups and jump shots keep their timing.
+  that stood in his way when he took off. Met late or badly, it goes in over him. Lay-ups and jump shots keep their timing.
 - **Style sets a team on fire.** The HEAT bar fills faster when a team does something else than last time (dunk, lob, three,
-  block, steal, ankle breaker; the pass that made a basket counts), and loses a little when it repeats itself. On fire, a dunk
-  starts from the free-throw line and beyond, and only a jump timed right stops it. About 3 or 4 times a game.
-- **The answer:** a blocked shot at the rim doesn't drop at his feet, it flies into the fence, and one man of each team races for it.
+  block, steal, ankle breaker; the pass that made a basket counts), and loses a little when it repeats itself. About 3 or 4
+  times a game. **Only on fire:** a dunk starts from the free-throw line and beyond and only a jump timed right stops it; a man
+  with nobody in front of him throws it off the glass to himself (about once in two games); a man who is broken down slides
+  ten feet and is out for a second and a half at the most.
+- **The answer:** a blocked shot at the rim flies flat into the fence, and one man of each team races for it.
 
-Both teams play by all of it. The pictures for the long dunks are still today's, stretched; new ones are being drawn.
+Both teams play by all of it.
 
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.
 
-Your two teammates:
-- stand where there is room for three, and come out past the arc when it has to be taken back;
-- cut when their man turns his head, and roll after a screen;
+**Who you are** (`squad.ts`). One of your own basketball career players, or a stand-in if you have none. A career player comes
+as his build grows up, not as he is today (at 18 a build is rated about 60 on the park's scale and could not win a game), and
+is then brought to the park's level with the shape of the build kept: every rating moves by the same amount, so a shooter is
+still the shooter and a great build has a point or two over an ordinary one. His face, hair, tattoos and number are his; the
+clothes are the park's. The park only reads a career save. Nothing is ever written to one.
+
+**The two with you** are the computer's: the two kinds of player you aren't, rated half the way from the park's level toward
+you. They
 - never stand and watch: if you hold the ball, within a second one cuts or the big man comes up to screen, and they keep going;
+- come out past the arc when it has to be taken back;
 - throw it to you when you call for it and are open, and give it back sooner than force a shot of their own;
 - take the open shot when you find them;
-- help when you are beaten, and never reach or jump for you.
+- guard their own men, and never reach or jump for you. If you get beaten, that basket usually counts.
 
 ## The teams
-Weakest first. Each has one thing it does well and one way to beat it.
+Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
 
 | | Team | Good at | Beaten by |
 |---|---|---|---|
@@ -73,71 +84,70 @@ All names are made up.
 ### How they get harder
 A team is three men and a way of thinking (`Brain`). What the men can do (shooting, legs, size, hands) is one budget for every
 team, spent differently by each: a test checks it stays within a few percent from the first team to the last. What climbs is
-how they think:
+how they think: shot choice, seeing the open man and the cutter, moving without the ball, help on a drive and who takes the
+shooter afterwards, a man who stays home in front of the rim, changing what keeps beating them, looking after the ball, how
+soon they see a cut or a fake, and how well they let go of a shot.
 
-| | A first-level team | The last |
+Things every team does, because not doing them was a fault and not a level: guarding the line (nobody is left alone behind
+the arc straight after a check, while the ball is taken back, or when it comes back to him), and going out with the man
+taking the ball back.
+
+Nothing adds to a make chance by itself, changes the score, helps the team that is behind, or sees a button before it is on
+the screen.
+
+**How they shoot.** In this game a person's shot is worth more when he lets go on time: up to about 13 points of make chance.
+The computer's shots never got that, and measured, a person who can time a release then outscores any team from three. So in
+the park the computer's shooters are judged by the same rule (`Brain.touch`): each team lets go like a person of its level
+would, never better than the test player we call good, the same all game, and the team's card says so.
+
+## How hard it is
+**The squad's own level is what sets it.** The teams' men are rated about 85 on the franchise's scale. A squad rated 85 too,
+with a good player in it, won 76 to 96% against every team, and six changes to how the teams defend moved that by nothing
+(two were kept because they fixed plain faults; four were measured and taken out). A squad rated 75 won 83%, 55% and 35%
+against teams 1, 4 and 8. So the stand-in squad is rated `PARK_PAR` (squad.ts), a little under the teams: equal rules, the
+teams' men a little better, the person's play making the difference.
+
+Marks set by the lead: a good player wins 70 to 80% against teams 1 to 4 and 55 to 65% against 5 to 8; an average one about
+60% against team 1 and 40 to 50% in the middle; a masher clearly loses; each step up a little harder.
+
+Measured with the squad at 81, where it is now, 100 games a cell (plus or minus 10 points), one scripted person in the first
+seat (`bun scripts/park/play.ts <team> <good|average|masher> 100 1000`). In brackets, the squad at 79:
+
+| Team | Good wins | Average wins |
 |---|---|---|
-| Shot choice | takes the first thing it sees | passes up a poor jump shot for what the play can still get |
-| Seeing the floor | misses the open man | finds the cutter, and the man left alone when help comes |
-| Without the ball | stands | fills the right spot, cuts, rolls |
-| A teammate is beaten | nobody comes | help comes at once, the third man plays two, the nearest takes the shooter |
-| The ball is taken back | they watch it | already up on the men it could go to |
-| What keeps beating them | nothing changes | they sink or come up; the man who keeps scoring gets a second defender, and is denied the ball |
-| Looking after the ball | loose | careful, and more fakes for anybody who jumps at everything |
-| Feel for the game | slow to see a cut, a shot or a fake | quick |
-| Letting go of a shot | like a beginner | like a good player |
+| 1 Sunday Shift | 92% (92) | 86% (63) |
+| 4 Quick Hands | 66% (61) | 47% (46) |
+| 5 The Lighthouse | 58% (49) | 37% (33) |
+| 8 The Regulars | 66% (50) | 39% (39) |
 
-Nothing in it adds to a make chance by itself, changes the score, helps the team that is behind, or sees a button before it is
-on the screen.
+Against the marks: good is on them against teams 5 and 8 and a little under against 4; average is on them against 4, a little
+under against 5 and 8, and well over against team 1. Team 1 is easy on purpose: it is the first team anybody meets. A masher
+won 0 to 23% against every team with the squad at 85, and less since.
 
-**The last line is the one to know about.** In this game a person's shot is worth more when he lets go on time: up to about
-13 points of make chance. The computer's shots never got that. Measured, a person who can time a release then scores about
-1.3 points every time he shoots a three, whoever guards him, and no team could keep up by thinking. So in the park the
-computer's shooters are judged by the same rule as yours (`Brain.touch`): each team lets go like a person of its level would,
-a beginner at the bottom, a good player at the top, never better than the test player we call good. It can be turned off for
-any team by leaving the number out.
+What the scripted players are: "good" reads the lights in about 260 ms and makes some mistakes, "average" is slower and misses
+half of them, "masher" throws his thumbs at everything. They are not people. The good one never misses his moment and never
+tires of the best shot, so he is probably a harder marker than anybody on a phone. Only people can say whether it is fun.
+
+**What a squad's points are made of** (`bun scripts/park/breakdown.ts <team> <who> 40`): the person's own shots, not second
+chances and not his teammates. Against the top team: about four dunks a game (seven in ten made, a set body in the way of six
+in ten), two or three shots over a man he has just broken down (nine in ten made), two or three threes. He loses the ball on
+fewer than one trip in twenty.
 
 ## Several people
 The game takes people as seats: seat k plays one squad man for the whole game. Every input carries its seat
-(`ParkGame`, `game.ts`): `[step, seat, code, a, b]`, the same codes the full-court game uses. The same setup and inputs replay to
-the same game. A person can leave a seat and come back; the computer plays his man meanwhile.
+(`ParkGame`, `game.ts`): `[step, seat, code, a, b]`, the same codes the full-court game uses. A person can leave a seat and
+come back; the computer plays his man meanwhile. `save()` and `load()` carry the score, who has the ball and who is a person
+onto another phone that takes the game over; the play itself starts again with a check.
 
 Underneath, the full-court game knows one person a team. So one seat at a time gets its full one-player controls (the man on
 the ball, or guarding it, or whoever pressed last); the other seats' men are steered from their sticks. That works and is
-tested, but a second and third person have not been played by hand yet, and they don't get every light the first one does.
-
-## Measured
-Commit eb7bb9f9, 40 games a cell (so plus or minus 15 points), one scripted person in the first seat with two computer
-teammates, twos and threes to 21. "Good" reads the lights in about 260 ms and makes some mistakes, "average" is slower and
-misses half of them, "masher" throws his thumbs at everything (`bun scripts/park/play.ts all good 40 100`).
-
-| Team | Good wins | Average wins | Masher wins | Points a trip, squad v them (good) |
-|---|---|---|---|---|
-| 1 Sunday Shift | 95% | 50% | 13% | 1.49 v 0.85 |
-| 2 Rim Rattlers | 98% | 70% | 10% | 1.49 v 0.72 |
-| 3 Deep End | 93% | 68% | 18% | 1.58 v 1.07 |
-| 4 Quick Hands | 90% | 83% | 20% | 1.50 v 1.03 |
-| 5 The Lighthouse | 80% | 68% | 5% | 1.52 v 1.07 |
-| 6 Screen Door | 85% | 45% | 3% | 1.44 v 1.05 |
-| 7 Night Watch | 80% | 40% | 0% | 1.36 v 1.01 |
-| 8 The Regulars | 83% | 65% | 8% | 1.55 v 1.07 |
-
-Against the target (good 55 to 65% at his level, average 40 to 50%, a masher clearly loses, the next level looks beatable):
-- **A masher clearly loses** to every team: 0 to 20%.
-- **Good and average are well apart** (about 25 points). What separates them is defense: a dunk nobody answers goes in, and the
-  good player answers.
-- **A good player wins too much**, 80 to 98% everywhere. No team is yet his level. His squad scores about 1.5 a trip: about four
-  dunks and three threes a game go in against even the best team.
-- **An average player** is at or near the target against the last three teams and the first, and too comfortable in the middle.
-- **The ladder is not even**: Quick Hands (4) is easier than the two before it, and Sunday Shift (1) is harder for an average
-  player than it should be for a first team.
-
-A game is about three minutes. Dunks: about 12 tried and 8.6 made a game, taken off about 11 feet out. On fire about 3.5 times a game.
-Only people can say whether it is fun.
+tested, but a second and third person have never been played by hand. People on both teams are being built by Park online.
 
 ## Not done yet
-- Nobody has played it on a phone. The test page uses today's arena and today's screen.
-- After a whistle the men are placed for the check; walking to it waits for its move to be drawn.
-- The second and third seat are rough (above).
-- Created players, outfits and the park's own courts are other chats' work; the game takes any three players.
+- The second and third seat have only ever been pressed by tests.
+- A person's own thumb for throwing it off the glass on fire (today it is MOVE alone on the way in, on fire or not).
+- Looked at on the court and right: the check after a basket, the exchange that starts a game, the lit line, the long dunk,
+  the flat block into the fence. Not seen by me on the court: the walk after a whistle, the slide and the glass slam on fire
+  (Basketball animations has filmed the last two).
+- A real career save has not been through `parkSquadFor`: only the builds' numbers.
 - Football's park, five on five pickup and clubs: later.

@@ -1,4 +1,5 @@
 /** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
+import { GuysCard, type GuyAct } from "./guys";
 import { useState } from "react";
 import type { CareerSave, DraftView } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
@@ -8,7 +9,7 @@ import { ChevronRight } from "lucide-react";
 import { clean } from "./bits";
 import { BoxPage, StatTables } from "./box-score";
 
-export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined }) {
+export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined; onGuy?: GuyAct | undefined }) {
   const p = save.player;
   const s = kit.world.season(save.world, p);
   const now = kit.world.now(save.world, p);
@@ -72,6 +73,7 @@ export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; 
       {part === "stats" && <StatTables sport={save.sport} lines={s.team ?? []} games empty="No games in the book yet. Everyone's stats show up here after the first one." />}
       {part === "depth" && (
         <>
+          <GuysCard kit={kit} save={save} onAct={onGuy} />
           <h2 className="rx-h !mb-2">Your spot</h2>
           <ol className="rx-panel rx-rows">
             {s.depth.map((x, i) => (

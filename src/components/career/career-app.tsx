@@ -135,6 +135,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   /** Basketball's arcade game: the coach's minutes follow how he plays (lib/career/nba/world/minutes.ts). */
   const earn = { earn: sport === "nba" && !!arcade };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input)));
+  /** Starring a teammate or letting one go (components/career/guys.tsx). */
+  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option })));
   const start = (t: Todo) => {
     haptic("light");
     if (t.kind === "advance") return doTodo(t);
@@ -246,8 +248,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} />}
         {view === "phone" && <PhoneTab save={save} onRead={() => setReading(true)} />}
-        {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} />}
-        {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} />}
+        {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} onGuy={guyAct} />}
+        {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} onGuy={guyAct} />}
       </main>
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />

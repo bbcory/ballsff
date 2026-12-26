@@ -1,9 +1,11 @@
+// (&real=1: a career game with everything the career screen switches on: non-stop, men on the floor, stunts, shifts. Without it, as this page always counted.)
 // Does the picture say what happened? Real career games (or ordinary ones, &mode=game) played by a person's thumb under the arcade rules, and at every
 // event of the game what is on the screen just then, and just before and after. Each way the two can disagree is counted, for a whole game (48 minutes), with
 // where to find the first few: seed:step. honest.html?seeds=1,2&min=8 (minutes of play each) &look=<name>;<name> films the first of those, and &film=block;pass the first of those
 // events whether anything is wrong with them or not (&to=h1).
 // The answer is in window.honest and on the page. With another copy's rules: PLAY=<it> and play.lib.config.ts, &flow=1.
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { beatenMan } from "@/components/rebuild/nba/gameday/acts2";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
@@ -100,7 +102,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (b) began[i] = { id: b, n };
       if (!a || !was || quiet) continue;
       // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not, unless it was only shown.)
-      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
+      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(b === "v_strip" && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
     }
 
     // ── what each thing that happened looks like ──
@@ -149,7 +151,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
         });
       }
       if (e.k === "move") {
-        const h = sim.ents[e.e], d = h ? sim.ents[h.man] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
+        const h = sim.ents[e.e], d = h ? sim.ents[beatenMan(h, e.beat, sim.ents)] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
         if (beat) count("beaten");
         // (Said as he makes it. A man with a thumb on him has half a second more to answer it, and may not be beaten at all: what came of it is his stun.)
         const thumb = !!sim.human[1] && sim.ctrl[1] === di, late = thumb ? 44 : 14;
@@ -193,7 +195,7 @@ for (const seed of seeds) {
   } else {
     const at = seed % 5, us = ros(12), side = (t: number, roster: Any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
     const { toGame } = (await import("@/lib/career/nba/engine/player")) as Any, player = me(at); us[at] = toGame(player);
-    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true } as Any), rng = makeRng(seed + 5);
+    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, ...(q.has("real") ? { shifts: true, flow: true, plays: true, stunts: true } : {}) } as Any), rng = makeRng(seed + 5);
     let k = 0; while (left > 0 && game.carry()) { const sim = game.hoop as Any, t = new Thumb(sim, rng, num("skill", 0.7)); await run(() => t.press(), () => game.tick(), sim, `${seed}/${k++}`); game.settle(); }
   }
 }

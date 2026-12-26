@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { at, canvas, chunk, col, css, Mass, mixed, type Keep } from "./kit";
+import { at, canvas, chunk, col, css, leaveOut, Mass, mixed, type Keep } from "./kit";
 
 export interface Hoop {
   group: THREE.Group;
@@ -25,6 +25,11 @@ export interface HoopLook {
 
 export class Hoops {
   readonly list: Hoop[] = [];
+  private back = [0, 1].map(() => ({ value: new THREE.Vector4(-1e9, 1e9, 1e9, 1e9) }));
+  /** A camera that has gone behind an end wall: the struts that held that end's board to it, and the plate itself, are not drawn (the painted face, the rim and the net stay). */
+  noStruts(end: number, on: boolean) {
+    this.back[end]!.value.x = on ? CT.boardY + 0.05 : -1e9;
+  }
   private nets: { t: THREE.IUniform; w: THREE.IUniform; k: THREE.IUniform }[] = [];
 
   constructor(look: HoopLook, keep: Keep) {
@@ -96,14 +101,20 @@ export class Hoops {
       at(0, 10.9, CT.boardY - 0.13),
     );
     const hardG = keep(hard.build());
-    const hardM = keep(
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: look.kind === "goose" ? 0.35 : 0.55,
-        metalness: look.kind === "wall" ? 0.1 : 0.35,
-        envMapIntensity: 0.8,
-      }),
-    );
+    // (What holds a board to a wall can be left out at one end: see `noStruts`. So each end has a material of its own:
+    // two boards drawn one after the other with one material would both get whichever end's cut was sent first.)
+    const hardMs = [0, 1].map((end) => {
+      const m = keep(
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: look.kind === "goose" ? 0.35 : 0.55,
+          metalness: look.kind === "wall" ? 0.1 : 0.35,
+          envMapIntensity: 0.8,
+        }),
+      );
+      if (look.kind === "wall") leaveOut(m, this.back[end]!);
+      return m;
+    });
 
     // What is painted on it.
     const [cv, c] = canvas(504, 304);
@@ -166,8 +177,10 @@ export class Hoops {
 
     for (const far of [false, true]) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(hardG, hardM);
-      body.castShadow = true;
+      const body = new THREE.Mesh(hardG, hardMs[far ? 1 : 0]);
+      // (A board off a wall throws no shadow of its own: its four struts lay on the floor behind the basket as a
+      // scribble of dark lines. The rim still throws its ring.)
+      body.castShadow = look.kind !== "wall";
       body.receiveShadow = true;
       const face = new THREE.Mesh(faceG, faceM);
       face.position.set(0, 10.9, CT.boardY + 0.002);

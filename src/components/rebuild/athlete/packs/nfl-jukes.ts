@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "75cf3a5a",
-  bytes: 40871,
+  file: "a58be65d",
+  bytes: 40881,
   like: {
     juke7L: "juke1L",
     juke7R: "juke1R",

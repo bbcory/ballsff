@@ -65,6 +65,8 @@ export const POOLS = {
   lunge: ["x_lunge", "x_overreach"],
   // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
   nearly: ["x_skate", "x_overreach", "x_grab"],
+  // Really broken, and still up. On his feet: the game slides him, and a hand on the floor (x_plant) would be dragged along.
+  shook: ["x_windmill", "x_skate", "x_overreach", "x_windmill"],
   pick: ["c_pick", "c_snag"],
   swatBig: ["g_swat", "g_smash", "g_sweep"],
   // From behind (pack nba-chase), by what the game says it was as his hand got there.
@@ -240,3 +242,17 @@ export function fallAt(t: number, T: number, n: number, m: number): number {
 export const lostTo = (how: string): string => (how === "reject" ? "v_back" : how === "pin" ? "v_pinned" : "v_strip");
 /** Held stances, that the game's clock runs. */
 export const HELD = new Set<string>([...POOLS.up, ...POOLS.box]);
+
+/** Who a move has beaten. Mostly the man guarding him; but the defense may have switched in the same step, and then it is the one who has lost his
+ *  feet over it, not the one who has just taken over. (`stun` runs down by one in the step it is given.) */
+export function beatenMan(h: { man: number; side: number; x: number; y: number }, beat: number, ents: readonly { i: number; side: number; stun: number; x: number; y: number }[]): number {
+  const mine = ents[h.man];
+  const hit = (o: { stun: number }) => o.stun >= beat - 1;
+  if (beat < 4 || (mine && hit(mine))) return h.man;
+  let [best, far] = [h.man, 9];
+  for (const o of ents) {
+    const d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (o.side !== h.side && hit(o) && d < far) [best, far] = [o.i, d];
+  }
+  return best;
+}

@@ -75,7 +75,9 @@ export class ParkWords {
       if (!this.everPlayed) return "Joining the game…";
       if (s.waiting || now - this.stuckAt > WORDS.slow)
         return now - this.stuckAt > 2500
-          ? `No word from ${this.name(s.host)}'s phone. Taking over in a moment…`
+          ? s.host === this.seat
+            ? "Taking over the game…"
+            : `No word from ${this.name(s.host)}'s phone. Taking over in a moment…`
           : "Bad line. Catching up…";
     }
     if (now - this.newsAt < WORDS.news) return this.news;

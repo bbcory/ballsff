@@ -24,3 +24,10 @@ const SUMMER: Partial<Outfit> = { top: "tee", topP: "plain", low: "shorts", numb
 for (const k of ["slim", "you", "big"]) { const a = CAST[k]!, l = a.look as { hero: object }; CAST[`${k}T`] = { ...a, look: { ...l, hero: { ...l.hero, ink: { armL: "s-animals-0", armR: "s-street-0", legL: "s-nature-4", neck: "x-rose" } } }, fit: { ...a.fit, ...SUMMER, ...(k === "you" ? { topA: "#e9e5da", topB: "#c2452d", lowA: "#1b1e26", lowB: "#c2452d", chain: "silver" } : {}) } }; }
 // The real eight teams of the squad mode: sunday0, sunday1, sunday2, rattlers0, ...
 for (const t of PARK_TEAMS) t.players.forEach((p, i) => (CAST[p.id] = { id: p.id, ht: p.ht, wt: p.wt!, look: undefined as never, num: p.j, fit: TEAM_OUTFITS[t.id]![i]! }));
+// The small things: a headband and round glasses with runners, shades with high-tops, a visor under nothing at all.
+CAST["slimX"] = { ...CAST["slimT"]!, fit: { ...CAST["slimT"]!.fit, hat: "none", band: "wide", bandC: "#c2452d", glasses: "round", glassC: "#2a1a10", shoes: "runner" } };
+CAST["youX"] = { ...CAST["youT"]!, fit: { ...CAST["youT"]!.fit, hat: "capback", glasses: "shades", shoes: "hightop" } };
+CAST["bigX"] = { ...CAST["big"]!, fit: { ...CAST["big"]!.fit, hat: "none", band: "tie", bandC: "#e9ecf4", glasses: "visor", shoes: "runner" } };
+CAST["tallX"] = { ...CAST["tall"]!, fit: { ...CAST["tall"]!.fit, glasses: "square", glassC: "#6d4bb8", shoes: "hightop" } };
+CAST["bigR"] = { ...CAST["bigT"]!, fit: { ...CAST["bigT"]!.fit, shoes: "runner" } };
+CAST["bigH"] = { ...CAST["bigT"]!, fit: { ...CAST["bigT"]!.fit, shoes: "hightop" } };

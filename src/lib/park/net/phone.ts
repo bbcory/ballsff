@@ -22,6 +22,11 @@ import type { LinkCopy, LinkGame, LinkKit, Press, Wire } from "./types";
 export const PARK_NET = {
   /** No picture for this long and the next phone in line takes over. Each phone further back waits `lineGap` longer. */
   hostQuiet: 2500,
+  /** The same before this phone has had one picture of the game at all: the first host may still be loading it, which can hold its page still for many seconds. */
+  firstQuiet: 20000,
+  /** And in the first seconds after that first picture: the host's page can still stand still while its court and players load. */
+  earlyQuiet: 8000,
+  earlyFor: 8000,
   lineGap: 1500,
   /** A seat silent this long is played by the computer. */
   seatQuiet: 2000,
@@ -135,6 +140,8 @@ export class ParkPhone {
   // ── as a guest ─────────────────────────────────────────────────────────────
   private lastK = -1;
   private heardHost = 0;
+  /** When this phone had its first picture of the game, or -1. */
+  private firstPicture = -1;
   /** Presses the host hasn't confirmed: [number, code, a, b, the picture he saw, when]. */
   private pend: [number, number, number, number, number, number][] = [];
   private pressNo = 0;
@@ -384,7 +391,13 @@ export class ParkPhone {
     if (
       this.leftAt !== null
         ? now - this.leftAt > 300 * this.ahead()
-        : now - this.heardHost > PARK_NET.hostQuiet + PARK_NET.lineGap * this.ahead()
+        : now - this.heardHost >
+          (this.firstPicture < 0
+            ? PARK_NET.firstQuiet
+            : this.heardHost - this.firstPicture < PARK_NET.earlyFor
+              ? PARK_NET.earlyQuiet
+              : PARK_NET.hostQuiet) +
+            PARK_NET.lineGap * this.ahead()
     ) {
       this.leftAt = null;
       this.wasHost = this.host;
@@ -582,6 +595,7 @@ export class ParkPhone {
     if (k <= this.lastK) return;
     if (m["bye"] !== 1) this.leftAt = null;
     this.lastK = k;
+    if (this.firstPicture < 0) this.firstPicture = this.now;
     this.copy.apply(m["p"]);
     const e0 = m["e0"];
     const ev = m["e"];
@@ -651,6 +665,8 @@ export class ParkPhone {
   }
 
   private eyeEv = 0;
+  /** When this host's game ended, or -1. */
+  private overAt = -1;
   /** The host's own screen: the same copy every other phone draws, fed straight from the game, with nothing in between. */
   private show(dt: number) {
     const game = this.game;
@@ -724,7 +740,10 @@ export class ParkPhone {
       this.saveOut = true;
     if (this.saveOut) this.picDue = true;
 
-    if (over ? now - this.picAt >= 500 : this.picDue) this.sayPicture();
+    // The end is said quickly at first (a lost one would leave the others looking at a still last play), then now and then.
+    if (over && this.overAt < 0) this.overAt = now;
+    if (over ? now - this.picAt >= (now - this.overAt < 1500 ? 120 : 500) : this.picDue)
+      this.sayPicture();
   }
 
   private sayPicture(bye = false) {
