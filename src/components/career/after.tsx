@@ -102,7 +102,8 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
       )}
       {close.length > 0 && (
         <>
-          <h2 className="rx-h !mb-2">Getting close</h2>
+          <h2 className="rx-h !mb-2">Next to go up</h2>
+          <p className="-mt-1 mb-2 text-[14px] leading-snug text-muted-foreground">How near each rating is to its next point, and what it becomes.</p>
           <ul className="rx-panel rx-rows">
             {close.map(([k, v]) => (
               <li key={k} className="flex min-h-12 items-center gap-4 px-4 text-[15px]">

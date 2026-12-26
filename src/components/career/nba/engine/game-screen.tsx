@@ -255,7 +255,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "ready" && w && game.coach ? (
-      <Card title={w.title} note={w.note} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
+      <Card title={w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card
         title={w.title}
@@ -465,7 +465,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
         {/* (Always on the screen, however much there is to read above it.) */}
         <div className="sticky -bottom-4 -mx-4 -mb-4 mt-1 bg-background px-4 pb-4 pt-3">
           <button type="button" onClick={onDone} className="h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
-            Continue
+            See what it earned you
           </button>
         </div>
       </div>
