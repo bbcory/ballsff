@@ -547,6 +547,12 @@ export function arcReach(sim: HoopSim, d: Ent) {
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     return;
   }
+  // (One on one, the ball only just out of the net: his hand goes out and comes back, and that is all.)
+  if (sim.park?.free) {
+    d.stun = 5;
+    sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
+    return;
+  }
   const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + (taking(sim, d) === "def" ? FULL.def.hands : 0) + fire;
   const locked = (h.lock ?? 0) > (reading(sim) ? 6 : 14);
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;

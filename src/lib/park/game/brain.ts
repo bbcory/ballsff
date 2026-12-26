@@ -15,7 +15,7 @@ import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
-import { PARK } from "./rules";
+import { PARK, worthOf } from "./rules";
 
 /** How a team's computer players think. Every number is 0…1 unless it says otherwise. */
 export interface Brain {
@@ -229,7 +229,7 @@ function waits(sim: HoopSim, h: Ent, br: Brain) {
   if (!s || s.t !== 0 || h.act !== "shoot" || s.show) return;
   const left = sim.hurry();
   if (left < 2.2) return release(sim, h, br);
-  const now = s.read.base * (s.read.three ? 3 : 2) + (s.kind === "jumper" ? value(sim, h, br) - worth(sim, h) : 0);
+  const now = s.read.base * worthOf(sim, s.read.three) + (s.kind === "jumper" ? value(sim, h, br) - worth(sim, h) : 0);
   let kick: Ent | null = null;
   if (s.kind !== "jumper") {
     // Going up through men who are home is a bad shot, and each of them has left somebody: a team that sees the floor finds him.
@@ -323,7 +323,7 @@ function closing(sim: HoopSim, br: Brain, team: 0 | 1): boolean {
 function value(sim: HoopSim, m: Ent, br: Brain): number {
   const w = worth(sim, m);
   if (br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
-  return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * (isThree(m.x, m.y) ? 3 : 2);
+  return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * worthOf(sim, isThree(m.x, m.y));
 }
 
 /** On fire and on his way in with nobody in front of him: the moment to throw it off the glass to himself. Wider than the arcade game's canGlass; for the computer here, and for a person's press in the Park if the screen wants it. */
