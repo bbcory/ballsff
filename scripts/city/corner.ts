@@ -51,11 +51,11 @@ scene.environmentIntensity = night ? 0.12 : 0.3;
 if (q.get("man") !== "0")
   try {
     const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
-    await Promise.all([loadAthletes("nba"), loadHero(0), loadInk(), loadStreet(0).then(loadPrints)]);
+    await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1).then(loadPrints)]);
     const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
     const ath = new Athlete(6.5, ap.build, "arcade", true);
     const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-    const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 0, seed: 7 } as Parameters<typeof makeHero>[1]));
+    const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
     keep(man);
     ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
     const d = new Drive();

@@ -314,14 +314,14 @@ export function walls(a: Atlas): Looks {
     c.fillStyle = SUN;
     c.fillRect(0, 26, w, 4);
     c.fillRect(0, 88, w, 4);
-    text(c, "THE RAIL", w / 2, 60, SIGN(60), CREAM);
-    text(c, "CLOTHES · CAPS · KICKS", w * 0.16, 60, TEXT(15), SUN);
+    text(c, "THE SHOE WALL", w / 2, 60, SIGN(60), CREAM);
+    text(c, "KICKS · SOCKS · LACES", w * 0.16, 60, TEXT(15), SUN);
     text(c, "BANNER BAY · EST. HERE", w * 0.84, 60, TEXT(15), SUN);
     g.fillStyle = "#fff";
     g.font = SIGN(60);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("THE RAIL", w / 2, 60);
+    g.fillText("THE SHOE WALL", w / 2, 60);
     g.fillStyle = "#888";
     g.fillRect(0, 26, w, 4);
     g.fillRect(0, 88, w, 4);
@@ -336,9 +336,19 @@ export function walls(a: Atlas): Looks {
       c.fillStyle = back;
       c.fillRect(x, y, ww, hh);
       c.fillStyle = "#5a4030";
-      c.fillRect(x, y + 34, ww, 4);
       const cols = [CORAL, TEAL, CREAM, NAVY, SUN, "#ffffff", BRICK, SEA];
-      for (let i = 0; i < 7; i++) shirt(c, x + 34 + i * ((ww - 68) / 6), y + 40, 26, cols[(i + k) % cols.length]!, i % 3 === 0 ? String(3 + i * 4 + k) : undefined);
+      // (A wall of shoes: two more shelves of them above.)
+      for (const row of [0, 1]) {
+        c.fillStyle = "#6d4a35";
+        c.fillRect(x, y + 44 + row * 42, ww, 5);
+        for (let i = 0; i < 8; i++) {
+          c.fillStyle = cols[(i * 5 + k + row * 3) % cols.length]!;
+          rr(c, x + 12 + i * ((ww - 30) / 8), y + 27 + row * 42, 34, 17, 6);
+          c.fill();
+          c.fillStyle = "#fff";
+          c.fillRect(x + 12 + i * ((ww - 30) / 8), y + 40 + row * 42, 34, 4);
+        }
+      }
       c.fillStyle = "#6d4a35";
       c.fillRect(x, y + 128, ww, 6);
       for (let i = 0; i < 8; i++) {
@@ -348,12 +358,6 @@ export function walls(a: Atlas): Looks {
         c.fillStyle = "#fff";
         c.fillRect(x + 12 + i * ((ww - 30) / 8), y + 124, 34, 4);
       }
-      // A dummy in the window.
-      c.fillStyle = "#e9dcc6";
-      c.beginPath();
-      c.arc(x + ww - 52, y + 142, 9, 0, 7);
-      c.fill();
-      shirt(c, x + ww - 52, y + 152, 20, k ? TEAL : CORAL, "1");
       g.fillStyle = "#fff";
       g.fillRect(x, y, ww, hh);
       sheen(c, x, y, ww, hh, 0.2);
@@ -406,7 +410,7 @@ export function walls(a: Atlas): Looks {
     plaster(c, w, h, 31, "#e58a6e");
     c.fillStyle = "#f6efe2";
     c.fillRect(0, 16, w, 50);
-    text(c, "FRESH CUT", w * 0.44, 42, SIGN(42), "#c8423a");
+    text(c, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#c8423a");
     text(c, "BARBER", w * 0.83, 42, SIGN(26), NAVY);
     g.fillStyle = "#fff";
     g.fillRect(0, 16, w, 50);
@@ -619,7 +623,7 @@ export function walls(a: Atlas): Looks {
       text(c, n, 16, 62 + i * 25, TEXT(14), "#f4f4f0", "left");
       text(c, p, w - 16, 62 + i * 25, TEXT(14), SUN, "right");
     });
-    text(c, "CITY COINS ONLY", w / 2, h - 18, TEXT(11), "#8fd0cc");
+    text(c, "FRESH TODAY", w / 2, h - 18, TEXT(11), "#8fd0cc");
     g.fillStyle = "#555";
     g.fillRect(0, 0, w, h);
   });

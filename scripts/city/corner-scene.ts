@@ -8,13 +8,13 @@
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
-import { ground, sea, type Caster, type Slab } from "./corner-ground";
+import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
 import { cuts, walls } from "./corner-paint";
 import { FIGURES, type FigureLook } from "./people";
 import { CityFigures, type Spot } from "./figures";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
-export const MOON: V3 = [0.06, 0.17, -0.98];
+export const MOON: V3 = [0.06, 0.125, -0.99];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 
 export interface Corner {
@@ -44,15 +44,15 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     { at: [18, 9, 7], c: c3(2.6, 1.6, 0.7), r: 18 },
     { at: [34, 25, -18], c: COOL.clone(), r: 30 },
     { at: [34, 25, -58], c: COOL.clone(), r: 30 },
-    { at: [0, 13.5, 6], c: c3(1.3, 0.85, 0.4), r: 12 },
-    { at: [0, 14.5, -32], c: c3(1.3, 0.85, 0.4), r: 12 },
-    { at: [0, 15, -61], c: c3(1.3, 0.85, 0.4), r: 12 },
+    { at: [0, 13.5, 6], c: c3(0.7, 0.46, 0.22), r: 10 },
+    { at: [0, 14.5, -32], c: c3(0.7, 0.46, 0.22), r: 10 },
+    { at: [0, 15, -61], c: c3(0.7, 0.46, 0.22), r: 10 },
     { at: [4, 4, -83], c: c3(1.6, 1.5, 1.2), r: 11 },
     { at: [-18, 6, -112], c: c3(1.8, 1.2, 0.6), r: 12 },
   ];
-  const DAY = { sunC: c3(2.25, 1.62, 1.0), shade: c3(0.3, 0.34, 0.47), top: c3(0.17, 0.21, 0.3), haze: c3(1.3, 0.98, 0.72) };
+  const DAY = { sunC: c3(2.7, 1.85, 1.05), shade: c3(0.2, 0.25, 0.41), top: c3(0.15, 0.2, 0.33), haze: c3(1.0, 0.86, 0.74) };
   const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
-  const FAR = { thick: 0.0018, clear: 90 };
+  const FAR = { thick: 0.0011, clear: 180 };
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   const moon = new THREE.Vector3(...MOON).normalize();
 
@@ -288,8 +288,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   box(25.3, 27, 0.5, 1.9, 2.4, 4, col("#b98a55"));
   box(25.5, 26.9, 1.9, 3.2, 2.6, 3.9, col("#9a6a48"));
   box(25.4, 27.2, 0.5, 2.3, 4.4, 6.2, col("#2c9aa0"));
-  tube(15.6, 5.4, 11, 18, 0.09, 0.07, col("#d9cdb8"));
-  C.quad([15.6, 14.6, 5.4], [11.2, 14.6, 5.4], [11.2, 17.6, 5.4], [15.6, 17.6, 5.4], K.flag, { cell: 9, sway: [0.02, 0.36], k: 1.2 });
 
   // The court behind its fence: posts, wire, two baskets, the lamps that make it an island at night.
   const [cx0, cx1, cz0, cz1] = [26, 80, -66, -10];
@@ -297,8 +295,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const wire = c3(0.75, 0.78, 0.82);
   const fence = (a: V3, b: V3) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    const n = Math.round(len / 4);
-    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) X.wall(mid([a[0], a[1] + j * 4, a[2]], [b[0], b[1] + j * 4, b[2]], i / n), mid([a[0], a[1] + j * 4, a[2]], [b[0], b[1] + j * 4, b[2]], (i + 1) / n), 4, K.link, { cell: 9, tint: wire });
+    const n = Math.max(1, Math.round(len / 6));
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
     for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, 12.7, 0.13, 0.13, steel);
@@ -313,7 +311,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
   F.wall([cx0 - 0.1, 7.4, -62], [cx0 - 0.1, 7.4, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (z: number, face: number) => {
-    const mx = (cx0 + cx1) / 2;
+    const mx = 38;
     tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
     bar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
     const [l, r]: [V3, V3] = face > 0 ? [[mx - 3, 9.6, z], [mx + 3, 9.6, z]] : [[mx + 3, 9.6, z], [mx - 3, 9.6, z]];
@@ -325,7 +323,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   };
   hoop(cz0 + 5, 1);
   hoop(cz1 - 5, -1);
-  ball((cx0 + cx1) / 2 - 1.5, 14.2, cz0 + 12, 0.4, col("#d9722e"), {}, 1);
+  ball(36.5, 14.2, cz0 + 12, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
     box(x - 0.2, x + 2.4, 25, 26.2, z - 1.3, z + 1.3, col("#3a3f48"));
@@ -393,32 +391,23 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   for (let x = -200; x <= 220; x += 8) tube(x, -213, 0.5, 4, 0.14, 0.14, col("#f3e6cc"));
   bar([-200, 4, -213], [220, 4, -213], 0.12, col("#f3e6cc"));
   bar([-200, 2.3, -213], [220, 2.3, -213], 0.07, col("#f3e6cc"));
-  box(110, 120, -1, 1, -470, -214, col("#8a6a4a"));
-  for (let z = -230; z > -470; z -= 30) {
-    for (const x of [111, 119]) tube(x, z, -3, 1, 0.5, 0.5, col("#5a4636"));
-    tube(119.4, z, 1, 9, 0.12, 0.12, col("#3a3f48"));
-    ball(119.4, 9.3, z, 0.5, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: paleBulb }, 0);
-    if (night) halos.push({ at: [119.4, 9.3, z], size: 5, kind: 0, c: c3(1.0, 0.66, 0.3) });
-  }
-  box(106, 124, 1, 11, -492, -470, col("#e8735a"));
-  T.add(new THREE.ConeGeometry(14, 6, 4).rotateY(Math.PI / 4), col("#f3e6cc"), at(115, 14, -481));
-  const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+  const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - 3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
   hill(1500, -2900, 1500, 210, 400, "#3f5f58");
   hill(700, -3300, 900, 150, 300, "#46685f");
   hill(-1900, -3100, 1400, 260, 400, "#3f5f58");
   hill(-600, -3600, 700, 120, 300, "#4a6a62");
   const boats: [number, number, number][] = [[-10, -640, 26], [70, -900, 22], [-90, -1300, 20], [240, -560, 28], [330, -1100, 20], [-240, -820, 22]];
   for (const [x, z, s] of boats) {
-    if (!night) C.wall([x - s * 0.33, -3, z], [x + s * 0.33, -3, z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
+    if (!night) C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
     else {
-      box(x - s * 0.3, x + s * 0.3, -3, -1, z - 2, z + 2, col("#1a2030"));
-      halos.push({ at: [x, 6, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
+      box(x - s * 0.3, x + s * 0.3, seaY(z), seaY(z) + 2, z - 2, z + 2, col("#1a2030"));
+      halos.push({ at: [x, seaY(z) + 9, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
     }
   }
   if (!night) {
     const birds: [number, number, number, number][] = [[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [60, 52, -330, 2.4], [-14, 38, -230, 2.2], [48, 30, -120, 3.2], [90, 44, -260, 2.6]];
     birds.forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), sway: [0.25, 0.25] }));
-  } else for (let i = 0; i < 26; i++) halos.push({ at: [-1900 + rnd() * 3600, 8 + rnd() * 70, -2700 - rnd() * 300], size: 9, kind: 2, c: c3(1.0, 0.75, 0.4) });
+  } else for (let i = 0; i < 26; i++) halos.push({ at: [-1900 + rnd() * 3600, seaY(-2850) + 6 + rnd() * 70, -2700 - rnd() * 300], size: 9, kind: 2, c: c3(1.0, 0.75, 0.4) });
   if (night) {
     // The moon over the water, and stars that wink.
     ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 105, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
@@ -437,7 +426,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   far(-128, -74, -236, 64, 1);
   far(-210, -160, -300, 78, 0);
   far(-260, -150, -640, 120, 1, 80);
-  far(-40, 40, -760, 96, 0, 80);
   far(-420, -300, -720, 150, 0, 80);
   far(-190, -120, -820, 170, 1, 80);
   F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.6, 2.3, 1.7) });
@@ -450,22 +438,22 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // ── the people ───────────────────────────────────────────────────────────
   const R = Math.PI / 2;
   const seen: [FigureLook["id"], number, number, number, number][] = [
-    ["grandpa", 11.5, 12.6, Math.PI, 0.5],
+    ["grandpa", -19.5, -112, Math.PI, 0.5],
     ["sunhat", -6, -211.5, Math.PI, 0.5],
     ["skater", 24.6, -30, R, 0.5],
-    ["twin-a", 16.4, 14.2, 2.4, 0.5],
-    ["twin-b", 18.7, 14.4, -2.4, 0.5],
+    ["twin-a", 20.4, -96, 2.4, 0.5],
+    ["twin-b", 22.7, -96.4, -2.4, 0.5],
     ["runner", 24.8, -19, R, 0.5],
-    ["big-man", -17, 7, 0.9, 0.5],
+    ["big-man", -15.5, -123, 0.9, 0.5],
     ["student", -13.6, -22, -R, 0.5],
     ["fisher", 9, -211.5, Math.PI, 0.5],
     ["nurse", -22.5, -50, R, 0.5],
     ["hooper", 23.4, -40, R, 0.5],
     ["painter", -19.5, -30, -R, 0.5],
-    ["mother", 15.4, 16.4, 2.9, 0.5],
+    ["mother", 20, -99.4, 0.4, 0.5],
     ["busker", -15, -60.7, 0.2, 0.5],
-    ["teen", -19.2, 8.4, 2.2, 0.5],
-    ["shopkeeper", -22, 1.6, R, 0.5],
+    ["teen", -17.7, -121.6, 2.2, 0.5],
+    ["shopkeeper", -22.4, -104, R, 0.5],
   ];
   const cast: (Person & { lamp: number })[] = [];
   const nearest = (x: number, z: number) => lamps.reduce((best, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) < Math.hypot(lamps[best]!.at[0] - x, lamps[best]!.at[2] - z) ? i : best), 0);
@@ -480,7 +468,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     if (!f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
-  stand(-15.6, 0.5, 9.2, -2.3, "#27324f", "#5a5f7a", 0, 1.0);
   stand(-15.4, 0.5, -36, 0.15, night ? "#5d6673" : "#f0b84a", "#27324f", 0, 0.97);
   stand(24.7, 0.5, -52, R, "#f3e6cc", "#3c4466", 2, 1.02);
   stand(24.6, 0.5, -24.5, R, "#e7a79a", "#27324f", 2, 0.9);
@@ -500,7 +487,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   casters.push({ box: { x0: -17.9, x1: -17.2, z0: -34.2, z1: -31.6 }, h: 2.2, y0: 0.8, a: 0.8 });
   // The game: six on the court, two waiting on the bench.
   const game: Person[] = [];
-  const mx = (cx0 + cx1) / 2;
+  const mx = 38;
   const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
   [[-3, cz0 + 13, 0.3, 0], [4, cz0 + 16, -0.5, 1], [-11, cz0 + 21, 0.9, 1], [9, cz0 + 25, -0.9, 0], [-1, cz0 + 28, 0.1, 1], [13, cz0 + 12, -1.2, 0]].forEach(([dx, z, turn, team], i) => {
     game.push({ x: mx + dx!, y: 0, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04 });
@@ -554,16 +541,16 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
         casters,
         lamps,
         spills: [
-          { at: [-20, 12], rx: 9, rz: 9, c: c3(1.9, 1.4, 0.8) },
-          { at: [-20, -8], rx: 9, rz: 9, c: c3(1.9, 1.4, 0.8) },
-          { at: [-20, 2], rx: 7, rz: 6, c: c3(1.7, 1.3, 0.8) },
-          { at: [-20, -52], rx: 8, rz: 9, c: c3(1.3, 1.4, 1.5) },
-          { at: [-20, -30], rx: 6, rz: 5, c: c3(1.5, 1.1, 0.7) },
-          { at: [-19, -116], rx: 9, rz: 16, c: c3(1.7, 1.2, 0.7) },
-          { at: [13, 2], rx: 8, rz: 9, c: c3(2.0, 1.3, 0.6) },
-          { at: [20, 10], rx: 9, rz: 7, c: c3(2.0, 1.3, 0.6) },
-          { at: [10, -83], rx: 18, rz: 5, c: c3(1.5, 1.4, 1.1) },
-          { at: [24, -128], rx: 8, rz: 14, c: c3(1.6, 1.3, 0.8) },
+          { at: [-20, 12], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
+          { at: [-20, -8], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
+          { at: [-20, 2], rx: 7, rz: 6, c: c3(1.19, 0.91, 0.56) },
+          { at: [-20, -52], rx: 8, rz: 9, c: c3(0.91, 0.98, 1.05) },
+          { at: [-20, -30], rx: 6, rz: 5, c: c3(1.05, 0.77, 0.49) },
+          { at: [-19, -116], rx: 9, rz: 16, c: c3(1.19, 0.84, 0.49) },
+          { at: [13, 2], rx: 8, rz: 9, c: c3(1.40, 0.91, 0.42) },
+          { at: [20, 10], rx: 9, rz: 7, c: c3(1.40, 0.91, 0.42) },
+          { at: [10, -83], rx: 18, rz: 5, c: c3(1.05, 0.98, 0.77) },
+          { at: [24, -128], rx: 8, rz: 14, c: c3(1.12, 0.91, 0.56) },
         ],
         sun: H.sun,
       },
@@ -577,7 +564,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     sky(
       night
         ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
-        : { low: c3(1.55, 1.02, 0.62), mid: c3(0.8, 0.74, 0.78), high: c3(0.2, 0.4, 0.82), orb: SUN, orbC: c3(7, 4.4, 2.2), orbSize: 0.0011, stars: 0, band: 0.2 },
+        : { low: c3(1.15, 0.86, 0.62), mid: c3(0.46, 0.64, 0.98), high: c3(0.11, 0.3, 0.84), orb: SUN, orbC: c3(3.2, 2.1, 1.1), orbSize: 0.0011, stars: 0, band: 0.13 },
       keep,
     ),
   );

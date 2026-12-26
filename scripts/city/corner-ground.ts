@@ -271,7 +271,7 @@ function lighting(p: GroundPlan): Atlas {
     // (Stored a third as bright as it is: the drawing gives it back, so a lamp can be brighter than white.)
     for (const l of p.lamps) {
       const h = Math.max(1, l.at[1]);
-      const reach = Math.max(l.r, h) * 1.7;
+      const reach = Math.max(l.r, h) * 1.05;
       pool(l.at[0], l.at[2], reach, reach, l.c, 0.34 / (1 + (h * h) / (l.r * l.r)));
     }
     for (const s of p.spills) pool(s.at[0], s.at[1], s.rx, s.rz, s.c, 0.34);
@@ -435,8 +435,11 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
 }
 
 /** The sea at the end of the street: one sheet out to the sky, the sun or the moon lying on it in a broken path. */
+/** How much the water rises toward the far shore, and how high it stands at a place out there. */
+export const SEA_TILT = 0.045;
+export const seaY = (z: number) => -3 + Math.max(0, -214 - z) * Math.tan(SEA_TILT);
 export function sea(o: { n: { value: number }; t: { value: number }; sun: THREE.Vector3; sunC: THREE.Color; moon: THREE.Vector3; moonC: THREE.Color; dayNear: THREE.Color; dayFar: THREE.Color; nightNear: THREE.Color; nightFar: THREE.Color }, keep: Keep): THREE.Mesh {
-  const g = keep(new THREE.PlaneGeometry(9000, 5200, 1, 1).rotateX(-Math.PI / 2).translate(0, -3, -214 - 2600));
+  const g = keep(new THREE.PlaneGeometry(9000, 5200, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, -2600));
   const m = keep(
     new THREE.ShaderMaterial({
       uniforms: { n: o.n, t: o.t, sun: { value: o.sun }, sunC: { value: o.sunC }, moon: { value: o.moon }, moonC: { value: o.moonC }, dayNear: { value: o.dayNear }, dayFar: { value: o.dayFar }, nightNear: { value: o.nightNear }, nightFar: { value: o.nightFar } },
@@ -462,11 +465,16 @@ export function sea(o: { n: { value: number }; t: { value: number }; sun: THREE.
         vec3 c = mix(mix(dayNear, nightNear, n), mix(dayFar, nightFar, n), far);
         c *= 0.86 + 0.28 * vn(q * 0.6 + t * 0.08);
         c += orbC * path * (0.5 + 0.9 * vn(vW.xz * 0.5 + t)) * mix(1.0, 0.45, far);
+        // Glitter all over it, most by day.
+        c += orbC * pow(vn(vW.xz * 1.3 + vec2(t * 0.7, -t * 0.4)), 7.0) * mix(0.5, 0.12, n) * mix(1.0, 0.5, far);
         gl_FragColor = vec4(c, 1.0);
       }`,
     }),
   );
   const mesh = new THREE.Mesh(g, m);
+  // (It rises a little toward the far shore, as a bay does to the eye: more of the water shows from the street.)
+  mesh.position.set(0, -3, -214);
+  mesh.rotation.x = SEA_TILT;
   mesh.frustumCulled = false;
   mesh.renderOrder = -3;
   return mesh;
