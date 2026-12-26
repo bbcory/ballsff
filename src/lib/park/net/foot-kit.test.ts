@@ -53,11 +53,20 @@ function chooser(p: ParkPhone) {
     tick(now: number) {
       const pic = copyOf(p).pic;
       if (!pic || now - last < 400) return;
-      if (pic.stage === "call" && pic.poss === 0)
-        (p.press(footCall("deep", true)), made.call++, (last = now));
-      else if (pic.stage === "line" && pic.job === "qb")
-        (p.press(footSnap()), made.snap++, (last = now));
-      else if (pic.stage === "try") (p.press(footTry(1)), made.tryFor++, (last = now));
+      const press =
+        pic.stage === "call" && pic.poss === 0
+          ? "call"
+          : pic.stage === "line" && pic.job === "qb"
+            ? "snap"
+            : pic.stage === "try"
+              ? "tryFor"
+              : null;
+      if (!press) return;
+      p.press(
+        press === "call" ? footCall("deep", true) : press === "snap" ? footSnap() : footTry(1),
+      );
+      made[press]++;
+      last = now;
     },
   };
 }
