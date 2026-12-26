@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { BAT, CARRY, CHASE, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, COVER, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -1044,6 +1044,7 @@ export class PlaySim {
         this.events.push("broken");
         if (c.ab === "truck" || c.ab === "yac") this.star(c);
       }
+      if (sure && !e.role.startsWith("DL")) e.stun *= 1 - COVER.back(sure);
       e.how = undefined;
       return false;
     }
@@ -1053,7 +1054,7 @@ export class PlaySim {
     const big = (hit && this.t - this.lungeAt <= ARC.hitPerfect) || flipped;
     if (me && (hit || wrap)) this.earn("d", EARN.hit[big ? 1 : 0]);
     if (big) this.say(`bighit:${e.id}:${c.id}`);
-    const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (own ? 1 - CARRY.keeps(own) : 1) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
+    const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0) + (sure && !e.role.startsWith("DL") ? COVER.jars(sure) : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (own ? 1 - CARRY.keeps(own) : 1) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
     const { kind, air } = end;
     if (this.o.los + c.y < 99 && this.o.rng.next() < loose) {
       this.events.push("fumble");
@@ -1199,9 +1200,15 @@ export class PlaySim {
   private release() {
     if (!LOOKS[this.o.look].man) return;
     for (const d of this.ents) {
-      if (d.side !== "d" || !d.man || !d.role.startsWith("CB") || d.id === this.userDef) continue;
+      const his = this.mine(d);
+      if (d.side !== "d" || !d.man || (!d.role.startsWith("CB") && !his) || (d.id === this.userDef && !his)) continue;
       const r = this.byId.get(d.man);
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
+      if (his) {
+        // (A person's own man never pressed anybody. With the rating for it he does; he never loses by it.)
+        if (this.luck(COVER.jam(his))) [r.slow] = [0.55, this.say(`jam:${r.id}`)];
+        continue;
+      }
       const edge = A(r.p, "rel", 68) * 0.7 + A(r.p, "acc", 70) * 0.3 - (A(d.p, "prs", 68) * 0.7 + A(d.p, "str", 62) * 0.3);
       const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press") + (this.mine(r) ? FEET.release(r.p) : 0);
       if (x > 1) this.fire(r, "release");
@@ -1228,7 +1235,7 @@ export class PlaySim {
   /** His first steps once he is free, and his speed after the ball. */
   private kick(e: Ent): number {
     const p = this.mine(e);
-    return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "run" || this.phase === "air" ? CHASE(p) : 0) : 1;
+    return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "live" && !e.role.startsWith("DL") && this.rushes(e) ? COVER.blitz(p) : 0) + (this.phase === "run" && this.o.play.kind === "run" && !e.role.startsWith("DL") ? COVER.fills(p) : 0) + (this.phase === "run" || this.phase === "air" ? CHASE(p) : 0) : 1;
   }
   /** The passer feels him coming and throws it away. */
   private ridOf(e: Ent): boolean {
@@ -1653,6 +1660,8 @@ export class PlaySim {
       const ok = this.toBreak(r) < 0.42 || (r.slow > 0 && r.wp > 0);
       const double = !!this.routeOf(r)?.double && r.wp === 0;
       if (!ok || double) {
+        const own = this.mine(e);
+        if (own && this.luck(COVER.sees(own))) return false;
         // He guessed, and the man kept going.
         e.beat = 0.55;
         [e.bdx, e.bdy] = [0, -0.7];
@@ -2120,7 +2129,8 @@ export class PlaySim {
     // see it, plant and drive: that takes a zone defender's rating, and it is what opens the windows between zones.
     const quick = (1 - this.pk(e, "react")) * (this.lit.d ? FIRE.react : 1);
     if (e.man === to.id) return quick * clamp(0.29 - (A(e.p, "man") - 75) * 0.011 + this.ease * 0.08, 0.1, 0.6) * (e.ab === "hawk" ? 0.75 : 1) * (e.jumpT > 0 ? (e.jumpD > 0.6 ? 0.4 : 0.7) : 1);
-    return quick * clamp(0.37 - (A(e.p, "zon") - 75) * 0.011 + this.ease * 0.08, 0.16, 0.7) * (e.ab === "hawk" ? 0.75 : 1);
+    const own = this.mine(e);
+    return quick * (own ? 1 - COVER.sooner(own) : 1) * clamp(0.37 - (A(e.p, "zon") - 75) * 0.011 + this.ease * 0.08, 0.16, 0.7) * (e.ab === "hawk" ? 0.75 : 1);
   }
 
   /**
@@ -2327,7 +2337,7 @@ export class PlaySim {
   private battle(e: Ent, d: Ent, turn: number, sx: number, sy: number, cutUp: number) {
     const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
     // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(e.p) - SHADOWED.cut(e.p) : 0);
+    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(e.p) - SHADOWED.cut(e.p) : 0) - (this.mine(d) ? COVER.stays(d.p) : 0);
     d.jumpT = 0;
     let beat = 0;
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -2337,7 +2347,7 @@ export class PlaySim {
     else [d.jumpT, d.jumpD] = [1.1, 0.9];
     // Won the break: he's in trail for a while, even after his feet are back under him.
     [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
-    beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover"));
+    beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover")) * (this.mine(d) ? 1 - COVER.back(d.p) : 1);
     if (x > BREAK.win) this.fire(e, "route");
     else if (x <= BREAK.even) this.fire(d, "cover");
     if (beat > d.beat) {
@@ -2868,6 +2878,8 @@ export class PlaySim {
             const dl = e.role.startsWith("DL");
             const star = (b.ab === "anchor" ? 0.5 : 0) - (e.ab === "wrecker" ? 0.4 : 0);
             this.stallT = this.t + (dl ? clamp(2.0 + (A(b.p, "pbk", 70) - rush) * 0.05 + star + this.o.rng.normal() * 0.25, 0.9, 3.8) : clamp(1.0 + (A(b.p, "pbk", 70) - rush) * 0.03 + this.o.rng.normal() * 0.2, 0.35, 2.2));
+            const own = this.mine(e);
+            if (own && !dl) this.stallT = this.t + (this.stallT - this.t) * (1 - COVER.past(own));
             this.stallFree = this.stallT + 1.2;
             this.events.push("block");
           }
@@ -2879,7 +2891,7 @@ export class PlaySim {
           e.x = clamp(e.x + ux * e.top * 1.5 * dt, 0.3, FIELD_W - 0.3);
           e.y += uy * e.top * 1.5 * dt;
           e.pose = "down";
-          if (this.lungeT <= 0) e.stun = this.arc ? 0.8 : 0.55; // he's on the ground either way
+          if (this.lungeT <= 0) e.stun = (this.arc ? 0.8 : 0.55) * (this.mine(e) ? 1 - COVER.back(e.p) : 1); // he's on the ground either way
         } else {
           const [mx, my] = this.defMove;
           e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * clamp(1.2 + (A(e.p, "agi", 70) - 60) * 0.04, 1.1, 2.8);
@@ -3385,7 +3397,8 @@ export class PlaySim {
       this.go(e, e.x + e.vx * 0.3, e.y + e.vy * 0.3, e.top * 0.6, dt);
     } else {
       const [cx, cy] = this.contestPoint(e, air.x0, air.y0, air.x1, air.y1, air.kind, air.to);
-      this.go(e, cx, cy, e.top * 1.02, dt);
+      const own = this.mine(e);
+      this.go(e, cx, cy, e.top * 1.02 * (own ? 1 + COVER.close(own) : 1), dt);
     }
     e.pose = "run";
     return true;
@@ -3607,6 +3620,7 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
+      if (this.mine(best) && this.phase === "run" && !best.role.startsWith("DL")) best.shedAt = this.t + (best.shedAt - this.t) * (1 - COVER.sheds(best.p));
       e.pose = "block";
       this.events.push("block");
       if (e.id === this.userOff) {
@@ -3776,11 +3790,11 @@ export class PlaySim {
       // Attacking the ball matters most when somebody is there to take it away.
       if (grabbed) p += perfect ? 0.1 : 0.07;
       if (this.lit.o) p += FIRE.catch;
-      if (mine === "swat") p -= 0.22 + first * 0.34 + (sharp ? 0.16 : this.arc ? -0.06 : 0);
+      if (mine === "swat") p -= 0.22 + first * 0.34 + (sharp ? 0.16 : this.arc ? -0.06 : 0) + (d && this.mine(d) ? COVER.swat(d.p) : 0);
       // The defender got there first.
       if (mine === "pick") {
         // Going for it: beat him to the spot and it's usually yours. Miss, and you're on the ground while he catches it.
-        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0), 0.04, 0.75) * gk * (this.arc ? (sharp ? 1.3 : 0.6) : 1) * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
+        if (dD < dR + 0.2 && rng.next() < clamp(0.04 + first * 0.36 + (A(d.p, "bsk", 62) - 70) * 0.006 + (d.ab === "hawk" ? 0.08 : 0) + (this.mine(d) ? COVER.pick(d.p) : 0), 0.04, 0.85) * gk * (this.arc ? (sharp ? 1.3 : 0.6) : 1) * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
         d.stun = 0.7;
         p += 0.1;
       } else if (mine === "swat") {

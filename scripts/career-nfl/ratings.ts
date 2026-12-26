@@ -116,10 +116,11 @@ function game(r: Ratings, k: string, seed: number): Tally {
     let [beat, first, hold, got] = [0, 0, 0, -1];
     let [cuts, cutAt, before] = [0, -9, 0];
     duel.id = dodge.id = "";
-    let [hot, onMove] = [false, false];
+    let [hot, onMove, near] = [false, false, 99];
     for (let i = 0; i < 2400 && !s.result; i++) {
       if (s.phase === "pre") s.snap(); else thumb(d, k, rng);
       if (s.phase === "live") [hot, onMove] = [s.pressure > 0.55, Math.hypot(s.qb.vx, s.qb.vy) > 2];
+      if (s.ball.air) near = Math.hypot(d.me.x - s.ball.air.x1, d.me.y - s.ball.air.y1);
       d.step();
       const v = Math.hypot(d.me.vx, d.me.vy);
       if (v > top) top = v;
@@ -138,7 +139,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
         if (Math.abs(s.t - cutAt - 0.5) < 0.009) add(T, "speed half a second after his cut, mph", v * 2.0455);
       }
       if (d.mine && d.job === "skill") { if (got < 0) got = s.t; if (Math.abs(s.t - got - 0.8) < 0.009) add(T, "speed 0.8 s after he has it, mph", v * 2.0455); }
-      if (d.job === "def" && s.phase === "run" && d.me.stun > 0.4 && stun <= 0) miss++;
+      if (d.job === "def" && s.phase === "run" && d.me.stun > 0.1 && stun <= 0) { if (d.me.stun > 0.4) miss++; add(T, "seconds on the ground after a miss", d.me.stun); }
       stun = d.me.stun;
       if (rusher && s.phase === "live") { const m = d.me.mark ? s.byId.get(d.me.mark) : undefined; if (m && !d.me.free) bk = Math.max(bk, -0.6 - m.y); if (d.me.free && !loose) loose = s.t; }
     }
@@ -152,9 +153,20 @@ function game(r: Ratings, k: string, seed: number): Tally {
     if (x.by === me && (x.kind === "run" || x.kind === "pass")) add(T, "yards on his tackles", x.yards);
     if (d.job === "skill" && d.me.y !== undefined && s.o.play.kind === "pass") { const ev = s.events as string[], jam = ev.includes(`jam:${me}`); if (jam || ev.includes(`release:${me}`)) add(T, "jammed at the line %", jam ? 100 : 0); }
     if (d.job === "skill") for (const e of new Set(s.events as string[])) if (e.startsWith("pancake:")) add(T, "men he puts on their back a game", 1, 0);
+    if (d.job === "def") {
+      const ev = s.events as string[], his = d.me.man;
+      if (x.by === me && (x.kind === "fum" || /^Fumble/.test(x.note))) add(T, "balls he knocks loose a game", 1, 0);
+      add(T, "fooled a game", ev.filter((e) => e === `burned:${me}`).length, 0);
+      if (his && s.o.play.kind === "pass") add(T, "his man held up at the line %", ev.includes(`jam:${his}`) ? 100 : 0);
+      for (const e of ev) if (his && (e === `shook:${his}:${me}` || e === `jumped:${his}:${me}`)) add(T, "breaks where he is shaken %", e.startsWith("shook") ? 100 : 0);
+      const air = x.air ?? 0;
+      if (["pass", "inc", "int"].includes(x.kind) && x.target && (his ? x.target === his : near < 5)) add(T, "throws at him caught %", x.kind === "pass" ? 100 : 0);
+      void air;
+    }
     if (rusher) { add(T, "blocker driven back, yards", bk); add(T, "free of his blocker %", loose ? 100 : 0); add(T, "past him in a second %", loose && loose < 1 ? 100 : 0); if (loose) add(T, "seconds to get free", loose); }
     if (/^Batted/.test(x.note) && x.by === me) add(T, "throws batted a game", 1, 0);
     if (top > 5) add(T, "top speed, mph", top * 2.0455);
+    if (top > 5 && s.o.play.kind === "run") add(T, "top speed on a run, mph", top * 2.0455);
     for (const [q, v] of Object.entries(p.feats as Record<string, number>)) f[q] = (f[q] ?? 0) + v;
     if (pos === "QB" && ["pass", "inc", "int"].includes(x.kind)) {
       const air = x.air ?? 0;
@@ -180,9 +192,9 @@ function game(r: Ratings, k: string, seed: number): Tally {
 const JOB: Record<string, string[]> = {
   tup: ["thrown with a man on him, caught %", "pass.pressure a game", "sck a game", "throws caught %"], ths: ["short throws caught %"], thm: ["middle throws caught %"], thd: ["deep throws caught %"], thp: ["deep throws caught %", "yards a throw"], tor: ["thrown on the move, caught %", "pass.move a game", "throws caught %"],
   vis: ["yards a run", "runs for nothing %", "runs of 10 or more %"], pow: ["tacklers beaten %", "yards a run"], bsc: ["fum a game"], cth: ["throws to him caught %", "rec.tough a game"], rte: ["rec.shook a game", "rec.open a game"], rel: ["jammed at the line %", "yards downfield after a second"], cit: ["rec.tough a game", "throws to him caught %"], yac: ["yards after the catch"], pbk: ["men he puts on their back a game", "pass block held, seconds", "blk.pass a game", "sck a game"], rbk: ["men he puts on their back a game", "run block held, seconds", "blk.run a game"],
-  pur: ["tkl a game"], prf: ["seconds to get free", "free of his blocker %", "def.pressure a game", "sack a game"], prp: ["blocker driven back, yards", "free of his blocker %", "def.pressure a game", "sack a game"], rsh: ["tkl a game", "tfl a game", "def.tackle a game"], tak: ["tackles he misses %", "yards on his tackles", "tkl a game", "tfl a game", "def.tackle a game"], zon: [...(pos === "EDGE" ? ["throws batted a game"] : []), "def.jumped a game", "pd a game", "dint a game"], man: ["def.blanket a game", "pd a game"], bsk: ["dint a game", "pd a game", "throws batted a game"], bli: ["def.pressure a game", "sack a game"], prs: ["def.jam a game", "def.blanket a game"],
-  awr: pos === "EDGE" ? ["rush.move a game", "right moves %", "free of his blocker %", "def.pressure a game"] : pos === "QB" ? ["picked %", "qb.read a game", "throws caught %", "sck a game"] : ["RB", "WR", "TE"].includes(pos) ? ["move.juke a game", "tacklers beaten %"] : ["tacklers beaten %", "tkl a game", "rec.open a game", "pd a game"], elu: pos === "QB" ? ["move.juke a game", "qb.scramble a game", "yards a scramble", "sck a game"] : ["first man missed %", "tacklers beaten %", "yards after the catch"],
-  spd: ["top speed, mph"], acc: [...(pos === "QB" ? ["top speed, mph"] : []), ...(pos === "EDGE" ? ["past him in a second %"] : pos === "WR" || pos === "TE" ? ["speed half a second after his cut, mph"] : ["speed 0.8 s after he has it, mph"]), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(pos === "QB" ? ["rushers he slips a game"] : []), ...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : pos === "WR" || pos === "TE" ? ["speed he keeps in his cut %"] : []), "tacklers beaten %", "men beaten after the first, a run", "runs of 10 or more %", "def.blanket a game"], str: [...(pos === "QB" ? ["rushers he shrugs off a game", "sck a game"] : []), ...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "tacklers beaten %", "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
+  pur: ["tkl a game", "top speed, mph"], prf: ["seconds to get free", "free of his blocker %", "def.pressure a game", "sack a game"], prp: ["blocker driven back, yards", "free of his blocker %", "def.pressure a game", "sack a game"], rsh: [...(pos === "S" ? ["top speed on a run, mph"] : []), "tkl a game", "tfl a game", "def.tackle a game"], tak: ["tackles he misses %", "yards on his tackles", "tkl a game", "tfl a game", "def.tackle a game"], zon: ["throws at him caught %", ...(pos === "EDGE" ? ["throws batted a game"] : []), "def.jumped a game", "pd a game", "dint a game"], man: ["throws at him caught %", "def.blanket a game", "pd a game"], bsk: ["dint a game", "pd a game", "throws batted a game"], bli: ["seconds to get free", "def.pressure a game", "sack a game"], prs: ["his man held up at the line %", "def.jam a game", "def.blanket a game"],
+  awr: pos === "EDGE" ? ["rush.move a game", "right moves %", "free of his blocker %", "def.pressure a game"] : pos === "QB" ? ["picked %", "qb.read a game", "throws caught %", "sck a game"] : ["RB", "WR", "TE"].includes(pos) ? ["move.juke a game", "tacklers beaten %"] : ["fooled a game", "right moves %"], elu: pos === "QB" ? ["move.juke a game", "qb.scramble a game", "yards a scramble", "sck a game"] : ["first man missed %", "tacklers beaten %", "yards after the catch"],
+  spd: ["top speed, mph"], acc: [...(["LB", "CB", "S"].includes(pos) ? ["throws at him caught %", "top speed, mph"] : []), ...(pos === "QB" ? ["top speed, mph"] : []), ...(pos === "EDGE" ? ["past him in a second %"] : pos === "WR" || pos === "TE" ? ["speed half a second after his cut, mph"] : ["speed 0.8 s after he has it, mph"]), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(["LB", "CB", "S"].includes(pos) ? ["seconds on the ground after a miss", "breaks where he is shaken %"] : []), ...(pos === "QB" ? ["rushers he slips a game"] : []), ...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : pos === "WR" || pos === "TE" ? ["speed he keeps in his cut %"] : []), "tacklers beaten %", "men beaten after the first, a run", "runs of 10 or more %", "def.blanket a game"], str: [...(["LB", "CB", "S"].includes(pos) ? ["balls he knocks loose a game", "ff a game"] : []), ...(pos === "QB" ? ["rushers he shrugs off a game", "sck a game"] : []), ...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "tacklers beaten %", "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
 };
 
 // SUM=1 : how he does as a whole, as an average build and at 60 in everything: the first may not run away, the second may not be worse than it was.
