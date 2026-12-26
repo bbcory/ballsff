@@ -2,6 +2,7 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
 import {
   lazy,
@@ -570,22 +571,27 @@ function Hud({
   );
 }
 
+/** What the button calls the two. (It was a round "A": three of three people new to it had no idea what that is.) */
+const GUARDS = { A: "normal", B: "cuts you off" } as const;
 /** A or B, by the score: how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
 function GuardButton({ game }: { game: ParkGame }) {
   const [on, setOn] = useState(() => !!game.sim.arc?.rules.ahead);
   return (
     <button
       type="button"
-      aria-label={`Defense ${on ? "B" : "A"}. Tap for ${on ? "A" : "B"}`}
+      aria-label={`Defense: ${GUARDS[on ? "B" : "A"]}. Tap for: ${GUARDS[on ? "A" : "B"]}`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={() => {
         game.guard(!on);
         keepGuard(phone(), on ? "A" : "B");
         setOn(!on);
       }}
-      className="absolute left-[268px] top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/80 font-display text-2xl leading-none"
+      className="absolute left-[268px] top-2.5 z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
     >
-      {on ? "B" : "A"}
+      <span>
+        <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
+      </span>
+      <Repeat className="h-4 w-4 text-primary" aria-hidden />
     </button>
   );
 }
