@@ -5100,6 +5100,8 @@ export class Stage {
     }
 
     this.ball.scale.setScalar(PS * 0.98 * size);
+    // (Pressed together in his hands for a moment as he takes it: free football.)
+    if (o.squeeze) this.ball.scale.multiply(_b1.set(1 + 0.22 * o.squeeze, 1 + 0.22 * o.squeeze, 1 - 0.26 * o.squeeze));
 
     // Paint on the grass.
     const rb = this.ribbons;
