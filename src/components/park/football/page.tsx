@@ -12,14 +12,20 @@ import { FootFriendsDoor } from "@/components/park/foot-friends-door";
 import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
+import { MOST } from "@/lib/park/football/one/go";
+import { bestOne } from "@/lib/park/football/one/kept";
+import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { today } from "@/lib/park/today";
 import { invited } from "@/lib/park/net/invite";
 
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
+/** (Not "corner": new readers thought of the corner of the field. And they asked how four throws make 22.) */
+const ONE_IS = `Catch four throws over one defender. Up to ${MOST.ball} points each.`;
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
@@ -74,6 +80,9 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         <Closet me={closet} onClose={() => setCloset(null)} />
       </Suspense>
     );
+  const best = on ? 0 : bestOne();
+  // (Off: null, and the card is about his own best.)
+  const man = on ? null : today();
   const next = footballNext(last ?? "", record);
   const team = footballTeam(next.id);
   const seed = () => Math.floor(Math.random() * 1e6);
@@ -83,10 +92,18 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
       <ParkSide
         next={{ why: next.why, name: team.name, c: team.c, line: team.weakness, button: next.why === "Last time you played" ? "Play them again" : "Play", onPlay: () => play(next.id) }}
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
-        who={<YouCard sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
+        who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
+        // (Park game's: him against one corner at the Lot, four balls a go. The warm-up without a corner is inside it.)
+        feature={{
+          name: "One on one",
+          line: ONE_IS,
+          unit: "points",
+          ...(man && !man.beaten
+            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four throws over one defender. ${man.man.n} is only here today.` }
+            : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : ONE_IS }),
+          onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
+        }}
         doors={[
-          // (Free football's first piece, Park game's: him and a ball machine at the Lot.)
-          { name: "Catch practice", line: "Run under it. Catch it.", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}

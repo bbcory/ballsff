@@ -24,7 +24,7 @@ import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, n
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
-import { aside, byHisFeet, givesWay, onTheFloor, openLane } from "./ahead";
+import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } from "./ahead";
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
@@ -1702,7 +1702,8 @@ export class HoopSim {
     // (Park: a dunk nobody does anything about goes in.)
     if (this.park && s.kind === "dunk" && parkSlam(this, e, hand?.by ?? null)) make = true;
     // (And a jump shot let go on the very step: the word means something there.)
-    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist);
+    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist, this.arc.rhythm.has(e.pl.id));
+    if (this.arc && s.kind === "jumper" && !s.auto) this.arc.rhythm[perfect ? "add" : "delete"](e.pl.id);
     if (this.park && perfect) make = true;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
@@ -2662,7 +2663,9 @@ export class HoopSim {
       const need = Math.hypot(dx, dy);
       // Stopping and cutting back are quicker than building speed.
       const cut = tx * e.vx + ty * e.vy < 0;
-      const rate = (e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (cut && thumb && this.park ? ARC.round : 1) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
+      // (Park's B: his own man is as quick to the side as he is turning back.)
+      const side = thumb && this.park && this.arc?.rules.ahead && !cut && e.mv <= 0 ? turnShare(e.vx, e.vy, tx, ty) : 0;
+      const rate = (side > 0 ? THUMB * (ACCEL + (BRAKE * ARC.round - ACCEL) * side) : e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (cut && thumb && this.park ? ARC.round : 1) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
       if (need <= rate) {
         e.vx = tx;
         e.vy = ty;
@@ -2686,7 +2689,7 @@ export class HoopSim {
       let turn = want - e.dir;
       while (turn > Math.PI) turn -= Math.PI * 2;
       while (turn < -Math.PI) turn += Math.PI * 2;
-      const face = thumb && this.park ? ARC.face : 0.22;
+      const face = thumb && this.park ? (this.arc?.rules.ahead ? AHEAD.face : ARC.face) : 0.22;
       if (!e.down) e.dir += clamp(turn, -face, face);
     }
     if (this.arc && playing2(this)) e.still = Math.hypot(e.vx, e.vy) < 2.5 && !e.down && e.jump <= 0 ? (e.still ?? 0) + 1 : 0;

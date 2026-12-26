@@ -1,5 +1,5 @@
 /**
- * Arcade basketball: everything on the screen that explains the right thumb. The ring at the feet of the man a tap goes to, one lesson
+ * Arcade basketball: everything on the screen that explains the right thumb. The quiet ring at the feet of the man a tap goes to (the loud one is yours: court3d.ts), one lesson
  * with a moving thumb, the name of the move he just made, and the same swipes as one small picture. What to say when: teach.ts.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -22,7 +22,6 @@ export interface ThumbHelpHandle {
 
 export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons and names (the ring is always there). */ teach: boolean }>(function ThumbHelp({ teach }, ref) {
   const ring = useRef<HTMLDivElement>(null);
-  const point = useRef<SVGSVGElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
@@ -95,12 +94,6 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         ring.current.dataset["in"] = flying ? "1" : "";
         if (p) ring.current.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
       }
-      // (An arrow over his head as well: his feet can be behind somebody.)
-      if (point.current) {
-        const h = m && floor ? floor.project(m.x, m.y, m.pl.ht / 12 + 1.1) : null;
-        point.current.style.opacity = h ? "1" : "0";
-        if (h) point.current.style.transform = `translate(${h[0].toFixed(1)}px, ${h[1].toFixed(1)}px) translate(-50%, -100%)`;
-      }
       // The pass lesson is drawn on the man himself.
       if (spot.current) {
         const c = q.on === "pass" && m && floor ? floor.project(m.x, m.y, 3.4) : null;
@@ -116,9 +109,6 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   return (
     <>
       <div ref={ring} data-who="" className="nbp-who pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden />
-      <svg ref={point} viewBox="0 0 26 18" className="pointer-events-none absolute left-0 top-0 h-[18px] w-[26px] opacity-0 drop-shadow" aria-hidden>
-        <path d="M2 2h22L13 16z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2.5" strokeLinejoin="round" />
-      </svg>
       <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
         {name && <span key={name.id} style={name.text === "Heavy legs" ? { animationDuration: "1.8s" } : undefined} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
       </div>

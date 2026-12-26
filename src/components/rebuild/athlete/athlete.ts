@@ -1630,6 +1630,11 @@ export class Athlete {
       h.on = true;
       return;
     }
+    // (No time has passed, the game stands still: he stays as he was shown. How fast it goes can't be said then, and nothing of it may be kept.)
+    if (dt <= 0) {
+      if (h.off.lengthSq() > 1e-6) this.bend(from, this.root.localToWorld(_p1.copy(at).add(h.off).multiplyScalar(this.H)), true, i < 2 ? 3 : 2);
+      return;
+    }
     const rv = _p2.copy(at).sub(h.raw).divideScalar(dt);
     if (_p3.copy(rv).sub(h.rv).length() > 190 * dt) {
       // From where he was and how fast it was going, to where it ought to be and how fast that goes.

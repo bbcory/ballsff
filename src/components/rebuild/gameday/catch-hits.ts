@@ -21,7 +21,8 @@ export const HIT = {
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 /**
- * The corner throws himself forward: "cut now". A ring in the grass round his feet that closes until he can grab (`tells` seconds). `at` = his feet on the picture
+ * The corner throws himself forward: "cut now". A ring in the grass round his feet that closes until he can grab (`tells` seconds),
+ * from red and thin to gold and thick: the later he cuts, the more it is worth. `at` = his feet on the picture
  * (x, y, pixels a yard, in sight), `t` = seconds into it.
  */
 export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, number, number, boolean], t: number, tells: number) {
@@ -29,7 +30,9 @@ export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, num
   const u = Math.min(1, t / tells), r = Math.max(26, at[2] * (2.1 - 1.2 * u));
   c.save();
   c.globalAlpha = t > tells ? 1 - (t - tells) / 0.12 : 1;
-  for (const [wide, col] of [[8, "rgba(5, 9, 20, 0.6)"], [4.5, "#ff5a3c"]] as const) {
+  // (Slowly at first: gold is only the last part of it.)
+  const hot = u * u, mix = (a: number, b: number) => Math.round(a + (b - a) * hot), line = 4 + 4.5 * hot;
+  for (const [wide, col] of [[line + 3.5, "rgba(5, 9, 20, 0.6)"], [line, `rgb(255, ${mix(78, 222)}, ${mix(52, 84)})`]] as const) {
     c.beginPath();
     [c.lineWidth, c.strokeStyle] = [wide, col];
     c.ellipse(at[0], at[1], r, r * 0.36, 0, 0, Math.PI * 2);

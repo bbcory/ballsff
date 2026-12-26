@@ -47,8 +47,8 @@ describe("what a basket is called", () => {
     expect(over).toBeGreaterThan(0.06);
     expect(over).toBeLessThan(0.3);
   });
-  it("perfect is the very step and nothing else, and in the Park it goes in unless somebody gets a hand on it", () => {
-    expect([isPerfect("jumper", false, 0, 20), isPerfect("jumper", false, 1, 20), isPerfect("jumper", true, 0, 20), isPerfect("layup", false, 0, 3), isPerfect("jumper", false, 0, CALL.range + 1)]).toEqual([true, false, false, false, false]);
+  it("perfect is the very step (or one off, right after a perfect one), and in the Park it goes in unless somebody gets a hand on it", () => {
+    expect([isPerfect("jumper", false, 0, 20), isPerfect("jumper", false, 1, 20), isPerfect("jumper", true, 0, 20), isPerfect("layup", false, 0, 3), isPerfect("jumper", false, 0, CALL.range + 1), isPerfect("jumper", false, -1, 20, true), isPerfect("jumper", false, 2, 20, true)]).toEqual([true, false, false, false, false, true, false]);
     const p = jumpers.filter((j) => j.rel.perfect);
     expect(p.length).toBeGreaterThan(0);
     for (const j of p) expect(["make", "block"]).toContain(j.then);

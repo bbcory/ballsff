@@ -200,6 +200,8 @@ export class Arc {
   readonly lately = new Lately();
   /** Who was put on the floor last, by whom, and when (not a stumble, nor one spun off who stays up). */
   put = { by: -1, e: -1, n: -999 };
+  /** Whose last jump shot was perfect (call.ts). */
+  readonly rhythm = new Set<string>();
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
   stunt: Stunt | null = null;
   tipBy = -1;
