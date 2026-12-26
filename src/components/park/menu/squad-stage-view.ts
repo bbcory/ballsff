@@ -11,9 +11,9 @@ import type { StageMan } from "./squad-stage";
 export type Stage = Awaited<ReturnType<typeof openStage>>;
 
 /** What the camera is on: how high (a share of him), how much of him fills the picture from top to bottom, and at least from side to side. */
-export type Part = "full" | "top" | "legs" | "head" | "feet";
+export type Part = "full" | "top" | "chest" | "arms" | "legs" | "calves" | "head" | "feet" | "shoes";
 type Shot = [high: number, tall: number, wide: number];
-const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], feet: [0.095, 0.3, 0.47] };
+const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], chest: [0.72, 0.4, 0.4], arms: [0.68, 0.66, 0.72], calves: [0.17, 0.36, 0.42], feet: [0.095, 0.3, 0.47], shoes: [0.1, 0.34, 0.74] };
 /** How each spot stands, so three men never stand alike. */
 // (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
 const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
@@ -49,6 +49,8 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
   const up: (Up | undefined)[] = [];
   let there = false;
+  /** Paints being built for men just made: nothing is drawn until they are there. */
+  let building = 0;
   let step = 4;
   let seats = 3;
   // How wide a place each man needs: a very heavy one more.
@@ -125,6 +127,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     // (Clothes that don't come: he stands there in a uniform.)
     await Promise.all(men.map((m) => (m.outfit ? loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined) : null)));
     if (dead || mine !== turn) return;
+    let fresh = false;
     men.forEach((m, i) => {
       const k = JSON.stringify(m);
       if (up[i]?.key === k) return;
@@ -134,7 +137,15 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       if (m.dark) for (const x of u.man.meshes) x.material = shape;
       scene.add(u.ath.root);
       up[i] = u;
+      fresh = true;
     });
+    // His paint is seconds of work for a phone the first time: built off the frame, with the last picture left standing
+    // (or the word that he is on his way), where it used to freeze the page. A phone that can't goes straight on.
+    if (fresh) {
+      building++;
+      const done = () => void building--;
+      void Promise.race([r.compileAsync(scene, cam), new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
+    }
     for (let i = men.length; i < up.length; i++) drop(i);
   };
   let raf = 0;
@@ -163,6 +174,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       }
       stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
+    if (building) return;
     r.render(scene, cam);
     there ||= up.some(Boolean);
   };
@@ -173,24 +185,31 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     there: () => there,
     /** One man alone: turn him (radians), and come closer to a part of him. */
     spin: (by: number) => void (turnTo += by),
-    look(p: Part) {
+    look(p: Part, turn = 0.3) {
       to = p;
       // Back round to the front, the short way.
-      turnTo = Math.round(turnTo / (Math.PI * 2)) * Math.PI * 2 + 0.3;
+      turnTo = Math.round((turnTo - turn) / (Math.PI * 2)) * Math.PI * 2 + turn;
     },
     /** A small picture of a man in something, for a shelf: drawn between two frames, so nothing shows of it. Empty when it can't be. */
-    async shot(m: StageMan, part: Part): Promise<string> {
+    async shot(m: StageMan, part: Part, turn = 0.3): Promise<string> {
       if (m.outfit) await loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined);
+      if (dead) return "";
+      // (His paint first, off the frame: this draws him at once, and the first time that stood the page still for seconds.)
+      const u = make(m, "shot");
+      await Promise.race([r.compileAsync(u.ath.root, cam, scene), new Promise((ok) => setTimeout(ok, 45000))]).catch(() => undefined);
+      while (building && !dead) await new Promise((ok) => setTimeout(ok, 60));
       await new Promise((ok) => requestAnimationFrame(ok));
       const px = Math.min(canvas.width, canvas.height, 224);
       const out = document.createElement("canvas");
       const g = out.getContext("2d");
-      if (dead || px < 32 || !g) return "";
-      const u = make(m, "shot");
+      if (dead || px < 32 || !g) {
+        u.man.dispose();
+        return "";
+      }
       const [was, aspect] = [up.map((x) => x?.ath.root.visible), cam.aspect];
       for (const x of up) if (x) x.ath.root.visible = false;
       scene.add(u.ath.root);
-      u.ath.root.rotation.y = 0.3;
+      u.ath.root.rotation.y = turn;
       for (let i = 0; i < 3; i++) stand(u, 1 / 60, 1, "i_tall");
       cam.aspect = 1;
       frameOn(PARTS[part], u.ath.H);

@@ -12,7 +12,7 @@
 | **You** | One man, your own created player, both ways, all game. Before each play the squad picks who throws; alone, it's you unless you say otherwise. |
 | **Snap and rush** | No line. Until two lights have gone out over the ball, the free man on defense guards the middle; then he and the passer may run. Once every four downs they may send him at once: a blitz. |
 | **Downs** | 50 yards. You start at your own 6. Four downs to get past the middle, then four to score. Never more than eight plays. |
-| **Scoring** | Touchdown 6. Then one play: from the 3 for 1, from the 10 for 2. A pick can be run back. Tackled in your own end zone: 2 for them, and the ball. |
+| **Scoring** | Touchdown 6. Then one play: from the 2 for 1 (it works about 6 times in 10), from the 6 for 2 (about 4 in 10). A pick can be run back. Tackled in your own end zone: 2 for them, and the ball. |
 | **To win** | First to 26. About 45 plays, eight minutes. |
 | **Kicks** | None. Miss on fourth down, and they have it there. |
 | **After a score** | Two seconds for the scorer, the try, and the other team starts at its own 6. They always get the ball, so you can always answer. |
@@ -76,7 +76,7 @@ Modeled people (they react no sooner than a person can, and make mistakes), equa
 | Length | 5 to 8 minutes | 8 | 9 |
 
 Somebody who only mashes buttons lost 95 of 100. Four things had to change for it: a count of **two**, not three (by three the ball was long gone); the free man **guards the middle** until then instead of standing at the ball; the person **is** that free man on defense, so he matters on every play; and a well-timed move is worth more than in the big game, a plain run into a man less.
-Not good yet: sacks are rare (2% of plays), the try for 2 works 22% of the time and the one for 1 about half, so nobody should go for 2; and it says nothing about whether it is *fun*. That takes a thumb.
+Not good yet: sacks are rare (2% of plays), (the tries were like that too, since changed: the one for 2 worked 22% of the time, now 39%, and the one for 1 half, now 61%); and it says nothing about whether it is *fun*. That takes a thumb.
 
 ## The smallest version worth playing
 

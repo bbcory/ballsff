@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 /** Camera angle, like the camera menu in a console football game. */
@@ -27,12 +28,12 @@ export function camPref(): CamAngle {
   }
 }
 
-/** Arcade: how the ball carrier is played with the right thumb. */
+/** Arcade: how the ball carrier is played with the right thumb (one answer for both sports: lib/rebuild/thumb-pref.ts). */
 export type Moves = "swipe" | "buttons";
 /** Read straight from storage, like the camera: every screen with the field on it has it. */
 export function movesPref(): Moves {
   try {
-    return (JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { moves?: unknown }).moves === "buttons" ? "buttons" : "swipe";
+    return thumbPref((JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { moves?: unknown }).moves);
   } catch {
     return "swipe";
   }
@@ -126,7 +127,7 @@ const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitc
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro", routeHelp: raw.routeHelp === true, moves: raw.moves === "buttons" ? "buttons" : "swipe" };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro", routeHelp: raw.routeHelp === true, moves: thumbPref(raw.moves) };
   } catch {
     return DEFAULTS;
   }
@@ -135,6 +136,7 @@ function read(): JumpPrefs {
 export function useJumpPrefs(): [JumpPrefs, (next: Partial<JumpPrefs>) => void] {
   const [prefs, setPrefs] = useState<JumpPrefs>(read);
   const update = useCallback((next: Partial<JumpPrefs>) => {
+    if (next.moves) keepThumb(next.moves);
     setPrefs((p) => {
       const merged = { ...p, ...next };
       try {

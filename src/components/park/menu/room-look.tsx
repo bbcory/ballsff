@@ -105,6 +105,24 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
         <Say>{room.host ? "Making your game" : `Looking for game ${room.code}`}</Say>
       </Page>
     );
+  // (It goes on trying by itself, and into the room when the line is back.)
+  if (room.at === "offline")
+    return (
+      <Page
+        title="Park"
+        onBack={room.leave}
+        foot={
+          <button type="button" className="rx-alt" onClick={room.leave}>
+            Go back
+          </button>
+        }
+      >
+        <h2 className="text-center font-display text-4xl leading-none">Can't reach the game</h2>
+        <p role="status" className="mt-2 text-center text-[17px] leading-snug">
+          Check your connection. Still trying, and you'll be let in as soon as it works.
+        </p>
+      </Page>
+    );
   if (room.at !== "door")
     return (
       <Page

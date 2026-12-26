@@ -126,7 +126,11 @@ export class ParkSet {
       this.back.push(l);
       scene.add(l, l.target);
     }
-    scene.fog = L.fog ? new THREE.Fog(L.fog.c, L.fog.near, L.fog.far) : null;
+    // (A place without haze gets one that starts beyond everything: the same picture point for point, and the players'
+    // paint, seconds of work for a phone, is the one already built on a place that has haze, not another.)
+    scene.fog = L.fog
+      ? new THREE.Fog(L.fog.c, L.fog.near, L.fog.far)
+      : new THREE.Fog(0x000000, 1e9, 2e9);
     o.shadow.map = softDot(this.keep);
     o.shadow.color.set(L.blob.c);
     o.shadow.opacity = L.blob.a;
