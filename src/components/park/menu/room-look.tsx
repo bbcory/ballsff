@@ -10,6 +10,7 @@ import { readOutfit } from "@/components/park/clothes/wear";
 import { Page } from "@/components/rebuild/app/frame";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { type AfterView, RoomEnd } from "./room-end";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { SquadStage, type StageMan } from "./squad-stage";
 
 export interface RoomSeatView {
@@ -19,6 +20,8 @@ export interface RoomSeatView {
   host: boolean;
   ready: boolean;
   outfit?: string;
+  /** His own career player, once his phone has said who that is. Without one the stand-in of this spot stands there. */
+  man?: Pick<PPlayer, "j" | "ht" | "wt" | "look"> | undefined;
 }
 export interface RoomView {
   at: string;
@@ -51,6 +54,8 @@ export interface RoomView {
   setVersus?(on: boolean): void;
   /** The other team's three, when `versus` is on. `seats` is always your own team. */
   others?: RoomSeatView[];
+  /** The team this phone is on, 0 the maker's. */
+  side?: 0 | 1;
   /** Go to the other team, if it has a spot. Not for whoever made the game. */
   swap?(): void;
 }
@@ -58,12 +63,14 @@ export interface RoomView {
 const LETTERS = 5;
 const clean = (t: string) => t.toUpperCase().replace(/[^A-Z]|[IO]/g, "").slice(0, LETTERS);
 
-/** Who stands on each spot. Until people bring their own players, the three stand-ins, in what each friend wears. */
-export function standing(seats: readonly RoomSeatView[]): StageMan[] {
+/** Who stands on each spot: everybody's own player, or the stand-in of that spot, in what he wears. */
+export function standing(seats: readonly RoomSeatView[], side: 0 | 1 = 0): StageMan[] {
   return testSquad().map((p, i) => {
     const s = seats[i];
     const here = !s || s.kind === "person";
-    return { id: p.id, ht: p.ht, wt: p.wt ?? 215, num: p.j, outfit: readOutfit(s?.outfit) ?? SQUAD_NOW[p.id], ...(here ? {} : { dark: true }) };
+    // (The spot's own id, as the game gives it: what a look leaves open is made up from it, so he is the same man on the court.)
+    const man = here ? (s?.man ?? p) : p;
+    return { id: side ? `away${i}` : p.id, ht: man.ht, wt: man.wt ?? 215, num: man.j, ...(man.look ? { look: man.look } : {}), outfit: readOutfit(s?.outfit) ?? SQUAD_NOW[p.id], ...(here ? {} : { dark: true }) };
   });
 }
 /** What stands under a man: his name, and one word about him. (An empty place reads "Computer, for now".) */
@@ -216,7 +223,7 @@ function Waiting({ room }: { room: RoomView }) {
       <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
-            <SquadStage men={standing(room.seats)} label="Your squad, waiting" />
+            <SquadStage men={standing(room.seats, room.side)} label="Your squad, waiting" />
           </div>
           <ul className="grid grid-cols-3 gap-1.5" aria-label="Your squad">
             {room.seats.map((s, k) => (

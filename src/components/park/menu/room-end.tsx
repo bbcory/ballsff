@@ -120,7 +120,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
         <div className="min-h-0 min-w-0 flex-1">
-          <SquadStage men={standing(room.seats)} label="Your squad" />
+          <SquadStage men={standing(room.seats, room.side)} label="Your squad" />
         </div>
         <div className="landscape:grid landscape:w-[50%] landscape:overflow-y-auto landscape:[align-content:safe_center]">
           <div className="text-center">

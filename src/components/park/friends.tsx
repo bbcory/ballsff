@@ -10,6 +10,9 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
 import { parkTeam, testSquad } from "@/lib/park/game/teams";
+import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
+import { phone as thisPhone, whoIsYou } from "@/lib/park/kept";
+import { manOut, ownMen } from "@/lib/park/net/man";
 import { squadKit, type SquadCopy } from "@/lib/park/net/park-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
 import type { Go, Member } from "@/lib/park/net/room";
@@ -43,6 +46,7 @@ export function ParkFriends({
   name,
   versus = false,
   to,
+  testCard,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
@@ -51,12 +55,24 @@ export function ParkFriends({
   versus?: boolean;
   /** Test pages only: a short game, first to this many. */
   to?: number;
+  /** Test pages only: this phone's own player, in place of the one picked on the Park page. */
+  testCard?: unknown;
 }) {
   // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
   // The clothes come down while the friends gather, for every size a player is drawn at in the game.
   useParkClothes();
-  const room = useParkRoom({ makeWire, name, outfit: MINE() });
+  // Who he is: his own career player as the Park page has him, read once as the door opens (the stand-in until then,
+  // and for somebody without one).
+  const [card, setCard] = useState<unknown>(undefined);
+  useEffect(() => {
+    let gone = false;
+    void (testCard !== undefined ? Promise.resolve(testCard) : ownCard()).then(
+      (c) => !gone && setCard(c),
+    );
+    return () => void (gone = true);
+  }, [testCard]);
+  const room = useParkRoom({ makeWire, name, outfit: MINE(), card });
   const { host, at, setVersus } = room;
   const on = room.versus;
   useEffect(() => {
@@ -114,12 +130,27 @@ export function ParkFriends({
 /** What this person wears, as the room carries it: the same outfit as in his own games (clothes/mine.ts). */
 const MINE = (): string => outfitText(myOutfit());
 
+/** This phone's own player for the others: the one picked on the Park page, or nothing (the stand-in). Never throws. */
+async function ownCard(): Promise<unknown> {
+  try {
+    const said = whoIsYou(thisPhone());
+    if (said === null) return undefined;
+    const picks = await parkPicks();
+    const slot = picks.find((p) => p.slot === said)?.slot ?? picks[0]?.slot ?? null;
+    if (slot === null) return undefined;
+    return manOut((await parkSquadFor(slot))[0]!);
+  } catch {
+    return undefined;
+  }
+}
+
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
 function FriendsGame({
   code,
   go,
   names,
   outfits,
+  cards,
   seat,
   wire,
   rejoin,
@@ -132,6 +163,7 @@ function FriendsGame({
   me: Member;
   names: string[];
   outfits: (string | undefined)[];
+  cards: unknown[];
   seat: number;
   wire: Wire;
   /** He left this game and comes back into it: it is already going, on somebody else's phone. */
@@ -146,7 +178,7 @@ function FriendsGame({
     const s = phone.state();
     const mine = seat >= AWAY ? 1 : 0;
     return {
-      won: s.score[mine] > s.score[1 - mine],
+      won: s.score[mine]! > s.score[1 - mine]!,
       score: [s.score[mine], s.score[1 - mine]] as [number, number],
       makerGone: seat !== 0 && s.here[0] === false,
       // (Numbers from a game that changed phones would not add up to the score: none then.)
@@ -163,7 +195,10 @@ function FriendsGame({
   // People on both teams: the other three (the same stand-ins under other names until people bring their own players).
   const [away] = useState(() =>
     go.away
-      ? testSquad().map((p, k) => named({ ...p, id: `away${k}`, n: `Away ${k + 1}` }, AWAY + k))
+      ? ownMen(
+          testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k + 1}` })),
+          cards.slice(AWAY),
+        ).map((p, k) => named(p, AWAY + k))
       : null,
   );
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
@@ -203,7 +238,8 @@ function FriendsGame({
     const theirs = (go.away ?? []).map((_, k) => k);
     const setup: ParkSetup = {
       seed: go.seed,
-      squad: testSquad().map(named),
+      // Everybody as himself: his own player where his phone told one that passes, the stand-in otherwise.
+      squad: ownMen(testSquad(), cards).map(named),
       seats,
       foe: go.foe,
       ...(to ? { to } : {}),

@@ -559,6 +559,157 @@ describe("the room after a game", () => {
   });
 });
 
+describe("everybody's own player in the room", () => {
+  const card = (k: number) => ({ j: String(k), ht: 70 + k, a: { iq: 80 } });
+  const cards = (r: ParkRoom) =>
+    r.state().members.map((m) => (m.card as { j: string } | undefined)?.j ?? "-");
+
+  it("each phone tells its player once on coming in, and every phone ends up with everybody's, lost messages or not", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const t = table(75, 0.3, seed);
+      const rooms = [0, 1, 2].map((k) => {
+        const r = new ParkRoom({
+          wire: t.line.wire(k),
+          code: "HOOPS",
+          me: {
+            id: `id${k}`,
+            name: ["Cory", "Sam", "Jo"][k]!,
+            ...(k === 2 ? {} : { card: card(k + 1) }),
+          },
+          make: k === 0,
+          foe: "sunday",
+        });
+        t.rooms[k] = r;
+        t.run(2);
+        return r;
+      });
+      t.run(8);
+      // Jo has no player of his own: the others know that, and nobody keeps asking.
+      for (const r of rooms) {
+        expect(names(r)).toEqual(["Cory", "Sam", "Jo"]);
+        expect(cards(r)).toEqual(["1", "2", "-"]);
+      }
+    }
+  });
+
+  it("it is said once, not on every beat: a quiet room sends no more cards", () => {
+    const t = table(75, 0);
+    let said = 0;
+    const count = (k: number) => {
+      const w = t.line.wire(k);
+      return {
+        ...w,
+        send: (c: string, m: unknown) => (
+          (m as { y?: string }).y === "M" ? said++ : 0,
+          w.send(c, m)
+        ),
+      };
+    };
+    for (const k of [0, 1]) {
+      t.rooms[k] = new ParkRoom({
+        wire: count(k),
+        code: "HOOPS",
+        me: { id: `id${k}`, name: "P", card: card(k + 1) },
+        make: k === 0,
+        foe: "sunday",
+      });
+      t.run(2);
+    }
+    t.run(30);
+    expect(cards(t.rooms[1]!)).toEqual(["1", "2"]);
+    // Each told once on coming in, and the maker once more to the one who came after him.
+    expect(said).toBeLessThanOrEqual(3);
+  });
+
+  it("a card too big, or not a plain thing, is not carried", () => {
+    const t = table(75, 0);
+    const big = { j: "x".repeat(ROOM.card) };
+    const a = new ParkRoom({
+      wire: t.line.wire(0),
+      code: "HOOPS",
+      me: { id: "id0", name: "A", card: big },
+      make: true,
+      foe: "sunday",
+    });
+    t.rooms[0] = a;
+    t.run(2);
+    const b = new ParkRoom({
+      wire: t.line.wire(1),
+      code: "HOOPS",
+      me: { id: "id1", name: "B", card: "a string" },
+      make: false,
+      foe: "sunday",
+    });
+    t.rooms[1] = b;
+    t.run(5);
+    expect(cards(a)).toEqual(["-", "-"]);
+    expect(cards(b)).toEqual(["-", "-"]);
+    // A card pushed straight onto the line with a mark that isn't its own is dropped too.
+    t.line.wire(2).join(roomChannel("HOOPS"), () => undefined);
+    t.line.wire(2).send(roomChannel("HOOPS"), { y: "M", id: "id1", c: "zzzz", k: card(9) });
+    t.run(2);
+    expect(cards(a)).toEqual(["-", "-"]);
+  });
+});
+
+describe("how long a friend who said yes waits on the card after the maker starts", () => {
+  // The start is said twice at once and on each of the next eight beats, so one lost message costs a beat, not the game.
+  const waits = (lost: number) => {
+    const all: number[] = [];
+    for (let seed = 1; seed <= 200; seed++) {
+      const t = table(75, lost, seed);
+      const a = t.open(0, "Cory", true);
+      t.run(2);
+      const b = t.open(1, "Sam", false);
+      t.run(4);
+      b.ready(true);
+      t.run(3);
+      // (On the worst lines the maker has sometimes lost him before the start: that is another story, not this wait.)
+      if (b.state().at !== "in" || a.state().members.length !== 2) continue;
+      a.start(seed);
+      let ms = 0;
+      for (; ms < 12_000 && b.state().go?.seed !== seed; ms += 100) t.run(0.1);
+      all.push(ms);
+    }
+    all.sort((x, y) => x - y);
+    return { n: all.length, usual: all[all.length >> 1]!, worst: all[all.length - 1]! };
+  };
+
+  it("one message in ten lost: a fifth of a second as a rule, never more than about a second", () => {
+    const w = waits(0.1);
+    expect(w.n).toBeGreaterThan(190);
+    expect(w.usual).toBeLessThanOrEqual(200);
+    expect(w.worst).toBeLessThanOrEqual(1300);
+  });
+
+  it("a very bad line, one in two lost: as a rule at once, and he always gets it (the worst of 200 took 11 seconds)", () => {
+    const w = waits(0.5);
+    expect(w.n).toBeGreaterThan(150);
+    expect(w.usual).toBeLessThanOrEqual(300);
+    expect(w.worst).toBeLessThan(12_000);
+  });
+
+  it("every start lost on the way to him: the maker, already playing, says it again when he hears him still in the room", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(4);
+    b.ready(true);
+    t.run(2);
+    // Sam hears nothing at all for twelve seconds, well past the ten times the start is said.
+    t.line.cut(1, true);
+    a.start(7);
+    t.run(12);
+    expect(b.state().go).toBeNull();
+    expect(b.state().at).toBe("in");
+    t.line.cut(1, false);
+    t.run(2.5);
+    expect(b.state().go?.seed).toBe(7);
+    expect(b.state().leader).toBe(false);
+  });
+});
+
 describe("friends in the Old Gym, in the room", () => {
   it("the room carries the run; winner stays, a new maker carries it on from what his own phone holds, and nobody changes man", () => {
     const t = table(75, 0.1);

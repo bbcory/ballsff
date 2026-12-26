@@ -14,6 +14,11 @@ describe("the closet", () => {
     }
     for (const t of TABS) for (const c of t.tints) for (const s of SWATCHES) expect(readOutfit(outfitText({ ...start, [c.of]: s.hex }))?.[c.of]).toBe(s.hex);
   });
+  it("fits what the room sends, with everything on at once", () => {
+    const full: Outfit = { ...start, top: "jacket", topP: "patches", low: "joggers", hat: "capback", shoes: "hightop", band: "thin", bandC: "#ffffff", glasses: "square", glassC: "#ffffff", wrist: "right", wristC: "#ffffff", socks: "high", sockC: "#ffffff", sleeve: "right", sleeveC: "#ffffff", chain: "silver", number: false };
+    expect(outfitText(full).length).toBeLessThanOrEqual(600);
+    expect(readOutfit(outfitText(full))).toEqual(full);
+  });
   it("shows exactly one thing of every shelf as on, whatever he starts with", () => {
     for (const o of Object.values(SQUAD_NOW)) for (const t of TABS) for (const s of t.shelves) if (s.when?.(o) ?? true) expect(s.items.filter((i) => wearing(o, i)), `${t.label} ${s.title ?? ""}`).toHaveLength(1);
   });

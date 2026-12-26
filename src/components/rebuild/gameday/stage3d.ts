@@ -25,6 +25,7 @@ import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } fro
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { LaneLight } from "./lane-light";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, choose, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
@@ -564,6 +565,8 @@ export class Rig {
   watch: number | null = null;
   /** In coverage: he has turned to run. */
   ranOff = false;
+  /** Since when his speed says otherwise. */
+  since = 0;
   /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
   settle(e: Ent): [number, number] {
     const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
@@ -2489,6 +2492,7 @@ export class Stage {
       r.root.visible = r.shadow.visible = !hide;
     }
   }
+  private laneLight: LaneLight | null = null;
   /** A Career player's takeover has just come on: he makes something of it, once, before the snap and only if nothing else is going on. */
   private came: { sim: PlaySim; at: [number, number] } | null = null;
   private comesOn(sim: PlaySim, me: string, id: string | undefined, star: boolean) {
@@ -3336,9 +3340,11 @@ export class Stage {
   /** In coverage he keeps his eyes and his chest on the passer (or the ball) and gives ground, until he has to run: then he turns, once. (The game
    *  has him look wherever he drifts, which would spin him about at every shuffle.) */
   private backs(sim: PlaySim, e: Ent, r: Rig) {
-    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void (r.ranOff = false);
+    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void ([r.ranOff, r.since] = [false, this.now]);
     const speed = Math.hypot(e.vx, e.vy);
-    r.ranOff = speed > (r.ranOff ? 3.4 : 5);
+    // (Not for a burst of a step or two: more than half of his turns used to be taken back at once.)
+    if (r.ranOff ? speed >= 3 : speed <= 6.5) r.since = this.now;
+    else if (this.now - r.since > (r.ranOff ? 0.3 : 0.2)) [r.ranOff, r.since] = [!r.ranOff, this.now];
     if (r.ranOff) return;
     const to = sim.ball.air ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : sim.qb;
     if (Math.hypot(to.x - e.x, to.y - e.y) > 1.5) r.watch ??= Math.atan2(to.x - e.x, to.y - e.y);
@@ -4305,6 +4311,10 @@ export class Stage {
       }
     }
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
+    // The lane he sees (his Vision), as light on the grass.
+    const way = o.me && !sim.result && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
+    if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
+    this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
     // Open / contested / covered under each receiver while the quarterback has it.
     if (sim.phase === "live" && !onD) {
       for (const r of sim.targets) {

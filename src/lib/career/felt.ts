@@ -51,7 +51,7 @@ export interface Change {
   /** How big it is next to what the whole slider moves it (0…1 and over). */
   size: number;
 }
-const show = (v: number, unit: Felt["unit"]) => `${unit === "%" ? Math.round(v) : v.toFixed(1)}${unit === "%" ? " of 100" : unit}`;
+const show = (v: number, unit: Felt["unit"]) => `${unit === "%" ? Math.round(v) : v.toFixed(1)}${unit === "%" ? " of 100" : unit || " a game"}`;
 /** What changes in how he plays from one build to another, the biggest first. Only what shows once it is rounded for the screen. */
 export function changes(t: Pick<BuilderTable, "pos">, a: Pick<Build, "ceil">, b: Pick<Build, "ceil">): Change[] {
   const was = new Map(sightsOf(t, a.ceil).map((s) => [s.label, s]));
