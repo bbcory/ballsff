@@ -57,8 +57,9 @@ void stageReady();
 
 const HALF = FIELD_W / 2;
 /** A defender with the ball in his hands took it away from somebody. */
-const pickOf = (look: string, left: number, m: Man, n: number, last: string | undefined, from: number) => {
-  const id = left <= 0 ? pick2(m, n, last, look === "jump") : null;
+const pickOf = (look: string, left: number, m: Man, n: number, last: string | undefined, from: number, sure: boolean) => {
+  // (His already, or known to be: play/ahead.ts.)
+  const id = left <= 0 || sure ? pick2(m, n, last, look === "jump") : null;
   // (Made with his right hand.)
   return id ? { id, flip: id === "ctPickOne" && Math.abs(from) > 0.25 ? from < 0 : null } : null;
 };
@@ -2616,7 +2617,7 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
-  private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number) {
+  private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
     if (r.taking && LAID_OUT.has(r.taking.id)) return;
     const from = turn(r.heading, Math.atan2(sim.qb.x - e.x, sim.qb.y - e.y));
@@ -2626,7 +2627,7 @@ export class Stage {
     const n = this.when(sim, r);
     const own = this.anims[e.id] ? (this.anims[e.id]!["catch"] ?? "") : undefined;
     const over = sim.ents.some((f) => f.side !== e.side && Math.hypot(f.x - e.x, f.y - e.y) < 1.8);
-    const c = (own === undefined ? ((e.side === "d" ? pickOf(look, left, m, n, r.last["catch"], from) : null) ?? catch2(look, m, n, r.last["catch"], { from, line, hands, over })) : null) ?? catchMove(look, m, n, r.last["catch"], own, { from, line, hands });
+    const c = (own === undefined ? ((e.side === "d" ? pickOf(look, left, m, n, r.last["catch"], from, sure) : null) ?? catch2(look, m, n, r.last["catch"], { from, line, hands, over })) : null) ?? catchMove(look, m, n, r.last["catch"], own, { from, line, hands });
     r.last["catch"] = c.id;
     r.take(c.id, look, c.flip ?? r.carryArm(e) === 0, bobbles(c.id, m, n, hands));
   }
@@ -2732,7 +2733,7 @@ export class Stage {
     if (!d || !r) return;
     if (f.end === "picked") {
       r.grab = { kind: r.grab?.kind ?? (f.y > 14 || f.z > 1 ? "jump" : "hands"), t: -f.left };
-      if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left);
+      if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left, f.end === "picked");
     } else if (!/^sw/.test(r.doing) && f.left < 0.3) {
       const m = r.about(d);
       const behind = Math.abs(turn(this.rigs.get(f.to)?.heading ?? 0, Math.atan2(d.x - f.toAt[0], d.y - f.toAt[1]))) > 1.7;
