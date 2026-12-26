@@ -21,7 +21,7 @@ export const FULL = {
   /** A teammate's shot off his pass, how much faster it gets there (feet a second), and steps a move freezes his man longer. */
   ply: { make: 0.26, zip: 10, freeze: 12 },
   /** Off any shot within `near` feet of him, off everybody else's (the whole team gets after it), on his team's shots in the first six seconds going the other way, his speed on defense, and what his hands get to (steal chance). */
-  def: { make: 0.28, near: 7, others: 0.08, run: 0.15, speed: 0.07, hands: 0.35 },
+  def: { make: 0.13, near: 7, others: 0.08, run: 0.15, speed: 0.07, hands: 0.35 },
   /** His pull on a rebound, his shot right after one, and how far off he still gets there (feet). */
   reb: { pull: 110, make: 0.3, reach: 11 },
 } as const;
