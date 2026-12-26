@@ -417,6 +417,10 @@ export class Rig {
   private skeleton: THREE.Skeleton | null = null;
   /** The body he is drawn with; the thirteen joints above only say what he should be doing. */
   private ath: Athlete | null = null;
+  /** Which feet are down in the picture (athlete.ts); −1 = this body doesn't say. */
+  get feet() {
+    return this.ath?.feet ?? -1;
+  }
   private drive = new Drive();
   private vx = 0;
   private vy = 0;
@@ -3998,6 +4002,11 @@ export class Stage {
     c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
     c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
+  }
+
+  /** Which of a man's feet are on the grass in the picture: 1 the right, 2 the left; −1 = it doesn't say (for the sound). */
+  feetOf(id: string | null): number {
+    return (id ? this.rigs.get(id)?.feet : undefined) ?? -1;
   }
 
   /** World (yards, height) → screen pixels. The third number is pixels per yard at that spot; the fourth is false when it's behind the camera. */

@@ -1,0 +1,198 @@
+/**
+ * The arcade games' sound, for the screens. A screen makes a `Hearing` for its sport and tells it what happened and, once a
+ * drawn frame, how things stand; everything else (when, where, how loud, what room) is decided behind it. Nothing plays
+ * before the first touch, with the Sound setting off, or while the phone is on silent: that is `sound.ts`'s audio engine,
+ * and this only ever gets it when it is running.
+ */
+import type { Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { parkCourt } from "@/lib/park/court";
+import { parkField } from "@/lib/park/field";
+import type { SoundId } from "./bodies";
+import { Ear, type Answer, type Venue, type Where } from "./ear";
+import { FootEar } from "./foot";
+import { HoopEar } from "./hoops";
+import { Mix, prepare } from "./mix";
+
+const HOOPS: readonly SoundId[] = [
+  "hands",
+  "swish",
+  "rim",
+  "rimNet",
+  "dunk",
+  "tap",
+  "squeak",
+  "shoe",
+  "horn",
+  "glass",
+  "fallWood",
+  "whistle",
+];
+const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
+const STONE: readonly SoundId[] = ["stoneHard", "stoneSoft", "stoneCross"];
+const FOOT: readonly SoundId[] = [
+  "leather",
+  "line",
+  "pads",
+  "padsSoft",
+  "padsHard",
+  "scuff",
+  "cleat",
+  "turf",
+  "ballTurf",
+  "whistle",
+  "hands",
+  "tap",
+  "kick",
+];
+const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "murmur"];
+const FEW: readonly SoundId[] = ["fence", "fenceOoh", "murmur"];
+/** What each place needs, the first heard first. */
+function needs(v: Venue): SoundId[] {
+  const people =
+    v === "empty"
+      ? []
+      : v === "arena" || v === "stadium"
+        ? FULL
+        : v === "gym"
+          ? (["cheer", "fenceOoh", "murmur"] as const)
+          : FEW;
+  const play =
+    v === "stadium"
+      ? FOOT
+      : v === "lot"
+        ? ([...FOOT, "fallStone", "shoe", "stoneSoft"] as const)
+        : v === "cage" || v === "shore"
+          ? [...STONE, ...HOOPS]
+          : [...WOOD, ...HOOPS];
+  return [...play, ...people];
+}
+
+type Engine = () => AudioContext | null;
+let engine: Engine = () => null;
+let mix: Mix | null = null;
+let venue: Venue = "arena";
+/** sound.ts hands over its audio engine (one for the whole app). */
+export const useEngine = (e: Engine) => void (engine = e);
+function desk(): Mix | null {
+  const c = engine();
+  if (!c) return null;
+  if (mix?.ctx !== c) mix = new Mix(c);
+  mix.place(venue);
+  return mix;
+}
+/** Everything stops (a screen is left, the setting is turned off). */
+export const hushMade = () => mix?.hush();
+const secs = () => performance.now() / 1000;
+
+/** For the screens between games: a single sound, or the crowd. */
+const loose: Partial<Record<Venue, Ear>> = {};
+const spare = () => {
+  const ear = (loose[venue] ??= new Ear(venue));
+  ear.now = secs();
+  return ear;
+};
+function let1(ear: Ear) {
+  desk()?.play(ear.take(), ear.now);
+}
+export function playOne(id: SoundId, vol: number) {
+  prepare([id]);
+  const ear = spare();
+  ear.say(id, vol);
+  let1(ear);
+}
+export function playCrowd(a: Answer, k = 1) {
+  prepare(needs(venue).filter((id) => FULL.includes(id) || FEW.includes(id)));
+  const ear = spare();
+  ear.crowd(a, k);
+  let1(ear);
+}
+
+abstract class Hearing<E extends Ear> {
+  protected constructor(protected readonly ear: E) {
+    venue = ear.venue;
+    prepare(needs(venue));
+  }
+  protected begin() {
+    this.ear.now = secs();
+  }
+  /** Sends off what was let through. With no engine (not touched yet, sound off) it is thrown away, never saved up. */
+  protected send(paused: boolean) {
+    const cues = this.ear.take();
+    const d = desk();
+    if (!d) return;
+    if (cues.length && !paused) d.play(cues, this.ear.now);
+    d.murmur(paused ? -1 : this.ear.stir);
+  }
+}
+
+/** How a screen shows a spot of the court: pixels across, or null when it is behind the camera. */
+export type Seen = (x: number, y: number, z: number) => readonly [number, number] | null;
+/** Near = how tall a man would stand there, beside how tall his own man stands. */
+function whereBy(seen: Seen, w: number, tall: number, mine: readonly [number, number]) {
+  const height = (x: number, y: number) => {
+    const [a, b] = [seen(x, y, 0), seen(x, y, tall)];
+    return a && b ? Math.abs(a[1] - b[1]) : 0;
+  };
+  const own = height(...mine);
+  return (x: number, y: number): Where => {
+    const p = seen(x, y, 0);
+    const h = height(x, y);
+    return p && own > 1
+      ? {
+          pan: Math.max(-1, Math.min(1, (p[0] / Math.max(1, w)) * 2 - 1)),
+          near: Math.pow(h / own, 1.1),
+        }
+      : { pan: 0, near: 0.6 };
+  };
+}
+
+export class HoopHearing extends Hearing<HoopEar> {
+  constructor(o: { crowd: boolean }) {
+    super(new HoopEar(parkCourt()?.id ?? (o.crowd ? "arena" : "empty")));
+  }
+  events(s: HoopSim, evs: readonly Ev[]) {
+    this.begin();
+    this.ear.events(s, evs);
+  }
+  /** Once a drawn frame. `bounces` = dribbles that met the floor in the picture, `feet` = which of his are down (−1: it doesn't say). */
+  frame(
+    s: HoopSim,
+    me: number,
+    dt: number,
+    o: { seen?: Seen | undefined; w: number; bounces: number; feet: number; paused: boolean },
+  ) {
+    this.begin();
+    const m = s.ents[me];
+    if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 6, [m.x, m.y]);
+    if (o.bounces > 0) this.ear.bounce(s, me);
+    this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
+    this.send(o.paused);
+  }
+  count(left: number, his: boolean) {
+    this.begin();
+    this.ear.count(left, his);
+  }
+}
+
+export class FootHearing extends Hearing<FootEar> {
+  constructor() {
+    super(new FootEar(parkField() ? "lot" : "stadium"));
+  }
+  event(e: string, s: PlaySim, onD: boolean, me: string | null) {
+    this.begin();
+    this.ear.event(e, s, onD, me);
+  }
+  frame(
+    s: PlaySim,
+    me: string | null,
+    dt: number,
+    o: { seen?: Seen | undefined; w: number; feet: number; paused: boolean },
+  ) {
+    this.begin();
+    const m = (me ? s.byId.get(me) : undefined) ?? s.ball;
+    if (o.seen) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
+    this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
+    this.send(o.paused);
+  }
+}

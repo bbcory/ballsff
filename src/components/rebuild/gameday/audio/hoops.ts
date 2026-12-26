@@ -1,0 +1,160 @@
+/** Basketball: which moments of a game are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
+import { MOVES, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
+import type { Rand } from "./bodies";
+import { Ear, STREET, type Venue } from "./ear";
+
+/** The moves that change hands low and quick. */
+const CROSS = new Set(["cross", "between", "behind", "spin"]);
+/** Feet a second: a run, flat out. */
+const RUN = 14;
+const SPRINT = 18;
+/** From being knocked over to the floor, in seconds. */
+const TO_FLOOR = 0.32;
+
+export class HoopEar extends Ear {
+  private vel = new Map<number, [number, number]>();
+  private feetWas = 0;
+  private made = -99;
+  private stone: boolean;
+  private countAt = 0;
+  constructor(venue: Venue, roll?: Rand) {
+    super(venue, roll);
+    this.stone = STREET[venue];
+  }
+
+  private at(e: Ent | undefined) {
+    return e ? this.see(e.x, e.y) : undefined;
+  }
+  private bounceOf(how: "Hard" | "Soft" | "Cross") {
+    return `${this.stone ? "stone" : "wood"}${how}` as const;
+  }
+
+  /** A dribble has met the floor in the picture. `me` = the man the person has. */
+  bounce(s: HoopSim, me: number) {
+    const e = s.ball.state === "held" ? s.ents[s.ball.holder] : undefined;
+    if (!e) return;
+    const v = Math.hypot(e.vx, e.vy);
+    const hard = e.mv > 0 ? 1 : clamp01((v - 3) / RUN);
+    const how = e.mv > 0 && CROSS.has(MOVES[e.mk] ?? "") ? "Cross" : hard > 0.45 ? "Hard" : "Soft";
+    this.say(this.bounceOf(how), (0.2 + 0.2 * hard) * (e.i === me ? 1 : 0.6), this.at(e));
+  }
+
+  events(s: HoopSim, evs: readonly Ev[], home = 0) {
+    for (const ev of evs) this.event(s, ev, home);
+  }
+  private event(s: HoopSim, ev: Ev, home: number) {
+    // (At a street court everybody by the fence likes a good play, whoever makes it.)
+    const ours = (i: number) => this.stone || (s.ents[i]?.team ?? 0) === home;
+    const people = s.mode === "half";
+    const hoop = this.see(25, 5.25);
+    const close = s.game && !s.park && s.q >= 4 && Math.abs(s.score[0] - s.score[1]) <= 6;
+    if (ev.k === "bounce") {
+      if (ev.v > 4)
+        this.say(
+          this.bounceOf(ev.v > 12 ? "Hard" : "Soft"),
+          0.12 + 0.2 * clamp01(ev.v / 22),
+          this.see(s.ball.x, s.ball.y),
+        );
+    } else if (ev.k === "catch") this.say("hands", 0.11, this.at(s.ents[ev.e]));
+    else if (ev.k === "tip") this.say("hands", 0.22, this.at(s.ents[ev.by]));
+    else if (ev.k === "make" || (ev.k === "ft" && ev.made && s.n - this.made > 12)) {
+      this.made = s.n;
+      const big = ev.k === "make" && (ev.kind === "dunk" || !!ev.oop || ev.over !== undefined);
+      if (ev.k === "make" && ev.kind === "dunk") this.say("dunk", 0.62, hoop);
+      else if (ev.k === "ft" || ev.swish) this.say("swish", 0.4, hoop);
+      else this.say("rimNet", 0.36, hoop);
+      if (!people || ev.k === "ft") return;
+      if (ours(ev.e))
+        this.crowd(
+          big
+            ? ev.over !== undefined || ev.oop
+              ? "roar"
+              : "cheer"
+            : ev.pts === 3
+              ? "cheer"
+              : "clap",
+          close ? 1.15 : big ? 1 : 0.8,
+        );
+      else if (close && (big || ev.pts === 3)) this.crowd("groan", 0.8);
+    } else if (ev.k === "miss" || (ev.k === "ft" && !ev.made && s.n - this.made > 12)) {
+      this.made = s.n;
+      if (ev.k === "ft" || !ev.air) this.say("rim", 0.42, hoop);
+      if (ev.k === "miss" && people && close && ours(ev.e)) this.crowd("ooh", 0.8);
+    } else if (ev.k === "glass") this.say("glass", 0.4, hoop, ev.hit / 60);
+    else if (ev.k === "block") {
+      this.say("hands", 0.5, this.at(s.ents[ev.by]));
+      if (people && ours(ev.by)) this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
+    } else if (ev.k === "steal") {
+      this.say("hands", 0.36, this.at(s.ents[ev.by]));
+      if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
+    } else if (ev.k === "down") {
+      if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
+      else {
+        this.say("fallWood", 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
+        if (people)
+          this.crowd(ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh", 1, 0.3);
+      }
+    } else if (ev.k === "dive") this.say("fallWood", 0.3, this.at(s.ents[ev.e]), TO_FLOOR);
+    else if (ev.k === "clock") {
+      // (The table's horn when the clock beats them; the whistle when he throws it away. Both are words on the screen just then.)
+      if (ev.lost) this.whistle(0.1);
+      else if (!s.park) this.say("horn", 0.15);
+    } else if (ev.k === "foul" || ev.k === "charge") {
+      if (ev.k === "charge") this.say("fallWood", 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
+      // (In the park nobody has a whistle.)
+      this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.2);
+    } else if (ev.k === "period" || ev.k === "final") {
+      if (!s.park) this.say("horn", 0.2);
+      if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))
+        this.crowd("roar", 1, 0.5);
+    }
+  }
+  private whistle(late: number) {
+    if (!this.stone) this.say("whistle", 0.13, undefined, late);
+  }
+
+  /** Once a drawn frame. `down` = which of his feet are on the floor in the picture (1 right, 2 left), −1 = the picture doesn't say. */
+  frame(s: HoopSim, me: number, down: number, dt: number) {
+    this.calm(dt);
+    if (dt <= 0) return;
+    for (const e of s.ents) {
+      const was = this.vel.get(e.i);
+      // (A quarter of the way each frame at 60: what he has been doing for the last few hundredths of a second.)
+      const k = 1 - Math.exp(-dt * 11);
+      if (!was) {
+        this.vel.set(e.i, [e.vx, e.vy]);
+        continue;
+      }
+      // A hard stop or cut on clean boards: only from a run, and only now and then for the others.
+      const turn = Math.hypot(e.vx - was[0], e.vy - was[1]);
+      if (
+        !this.stone &&
+        turn > 13 &&
+        Math.hypot(was[0], was[1]) > RUN * 0.8 &&
+        e.z < 0.1 &&
+        (e.i === me || this.roll() < 0.05)
+      )
+        this.say("squeak", e.i === me ? 0.07 : 0.045, this.at(e));
+      was[0] += (e.vx - was[0]) * k;
+      was[1] += (e.vy - was[1]) * k;
+    }
+    const m = s.ents[me];
+    if (m && down >= 0) {
+      const v = Math.hypot(m.vx, m.vy);
+      // (His own flat-out running, very softly, and not under the ball: that has its own beat. Every step of a game was 1,300 sounds.)
+      if (down & ~this.feetWas && v > SPRINT && !(s.ball.state === "held" && s.ball.holder === me))
+        this.say("shoe", 0.05 + 0.03 * clamp01((v - SPRINT) / 6), this.at(m));
+      this.feetWas = down;
+    }
+    // The murmur follows the game: up as the ball gets near the rim late in a close one.
+    if (s.game && !s.park && s.q >= 4 && Math.abs(s.score[0] - s.score[1]) <= 6)
+      this.stir = Math.max(this.stir, 0.35);
+  }
+
+  /** The last seconds on his own shot clock (`left` as the board shows it): three soft taps, no more. */
+  count(left: number, his: boolean) {
+    if (his && left > 0 && left <= 3 && left !== this.countAt) this.say("tap", 0.13);
+    this.countAt = left;
+  }
+}
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));

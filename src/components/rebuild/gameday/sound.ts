@@ -3,6 +3,9 @@
  * touch on the field (browsers require that) and nothing plays at all when the
  * Sound setting is off. Every call is safe on the server and never throws.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { hushMade, playCrowd, playOne, useEngine } from "./audio/play";
+
 let ctx: AudioContext | null = null;
 let on = true;
 let bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -12,13 +15,20 @@ export function setGameSound(enabled: boolean) {
   on = enabled;
   if (!enabled) crowdBed(false);
 }
+/** The arcade look's sounds (audio/) play on this same engine, and only while it runs. */
+useEngine(() => ac());
 
 /** Call from a touch handler: starts (or wakes) the audio engine. */
 export function unlockGameSound() {
   if (!on || typeof window === "undefined") return;
   try {
     const Ctor = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) as typeof AudioContext | undefined;
-    if (!ctx && Ctor) ctx = new Ctor();
+    if (!ctx && Ctor) {
+      ctx = new Ctor();
+      // (Arcade: said out loud what is the iPhone's habit anyway: quiet on silent, and never in the way of his own music.)
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session && arcadeOn()) session.type = "ambient";
+    }
     // The phone can refuse to start audio: stay quiet rather than leave an unhandled error.
     if (ctx && ctx.state !== "running") void Promise.resolve(ctx.resume()).catch(() => undefined);
   } catch {
@@ -96,7 +106,7 @@ function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: nu
 
 const thud = (vol: number, low = 95) => (tone("sine", low, low * 0.45, 0.2, vol), hiss("lowpass", 900, 200, 0.12, vol * 0.7, 0.004));
 
-export const sfx = {
+const plainSfx = {
   snap: () => (thud(0.3, 120), hiss("bandpass", 1800, 900, 0.09, 0.12, 0.004, 1.2)),
   throw: (lob: boolean) => hiss("bandpass", lob ? 500 : 800, lob ? 1600 : 2600, lob ? 0.34 : 0.2, 0.16, 0.03, 1.4),
   catch: () => (tone("sine", 210, 130, 0.09, 0.28), hiss("highpass", 2500, 2000, 0.05, 0.1, 0.003)),
@@ -118,7 +128,7 @@ export const sfx = {
 };
 
 /** Basketball's own sounds: leather on hardwood, the net, the rim, sneakers, the horn. */
-export const hoopSfx = {
+const plainHoop = {
   /** One dribble. */
   dribble: () => (tone("sine", 150, 62, 0.085, 0.34), hiss("lowpass", 1100, 300, 0.05, 0.16, 0.002)),
   /** Nothing but net. */
@@ -157,8 +167,34 @@ export const hoopSfx = {
   ooh: () => hiss("bandpass", 420, 300, 0.9, 0.2, 0.08, 1.6),
 };
 
+/**
+ * With the arcade look on, whoever still asks for one of these by name (the kick meter, the final card, career's table, the
+ * play-by-play screen) gets the made one, or nothing where the old one was a beep. The two games themselves don't come by here.
+ */
+type Said<F> = F extends (...a: infer A) => unknown ? (...a: A) => void : never;
+type Quiet<T> = { [K in keyof T]: Said<T[K]> };
+const nothing = () => undefined;
+function either<T extends object>(plain: T, made: Partial<Quiet<T>>): Quiet<T> {
+  const pick = (k: keyof T) => (...a: unknown[]) => void ((arcadeOn() ? (made[k] ?? nothing) : plain[k]) as (...x: unknown[]) => unknown)(...a);
+  return Object.fromEntries(Object.keys(plain).map((k) => [k, pick(k as keyof T)])) as unknown as Quiet<T>;
+}
+export const sfx = either(plainSfx, {
+  catch: () => playOne("hands", 0.12),
+  hit: () => playOne("kick", 0.4),
+  bigHit: () => playOne("padsHard", 0.5),
+  whistle: () => playOne("whistle", 0.1),
+  cheer: (big: boolean) => playCrowd(big ? "roar" : "cheer", 0.9),
+  groan: () => playCrowd("groan", 0.9),
+  tick: () => playOne("tap", 0.12),
+});
+export const hoopSfx = either(plainHoop, {
+  horn: () => playOne("horn", 0.15),
+});
+
 /** A quiet stadium murmur under the play. */
 export function crowdBed(play: boolean) {
+  // (Arcade: the murmur is the game's own, and moves with it. Here it only ends.)
+  if (arcadeOn()) return play ? undefined : hushMade();
   try {
     if (!play) {
       if (bed && ctx) {

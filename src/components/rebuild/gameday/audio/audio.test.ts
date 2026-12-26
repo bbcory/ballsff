@@ -1,0 +1,253 @@
+import { describe, expect, it } from "vitest";
+import type { Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { dice, make, MAKERS, PEAK, RATE, TAKES, type SoundId } from "./bodies";
+import { Ear, type Cue } from "./ear";
+import { FootEar } from "./foot";
+import { HoopEar } from "./hoops";
+import { echo } from "./room";
+
+const ids = (c: Cue[]) => c.map((x) => x.id);
+/** Runs time on and asks an ear for everything it let through. */
+const from = (ear: Ear, say: (t: number) => void, T: number, step = 1 / 60) => {
+  const all: Cue[] = [];
+  for (let t = 0; t < T; t += step) {
+    ear.now = t;
+    say(t);
+    all.push(...ear.take());
+  }
+  return all;
+};
+
+describe("made sounds", () => {
+  it("are all there, sound, end in silence, and every take differs", () => {
+    for (const id of Object.keys(MAKERS) as SoundId[]) {
+      const takes = Array.from({ length: Math.min(2, TAKES[id]) }, (_, k) => make(id, k));
+      for (const o of takes) {
+        let top = 0;
+        for (const v of o) top = Math.max(top, Number.isFinite(v) ? Math.abs(v) : 99);
+        expect(top, id).toBeCloseTo(PEAK, 3);
+        if (id !== "murmur") expect(Math.abs(o[o.length - 1]!), id).toBeLessThan(0.03);
+      }
+      if (takes[1])
+        expect(
+          takes[0]!.some((v, i) => Math.abs(v - (takes[1]![i] ?? 0)) > 0.02),
+          id,
+        ).toBe(true);
+    }
+  });
+  it("a take is the same every time it is made", () =>
+    expect(make("rim", 1)).toEqual(make("rim", 1)));
+  it("a phone's speaker can play them: most of each is over 200 Hz", () => {
+    for (const id of [
+      "woodHard",
+      "stoneHard",
+      "pads",
+      "padsHard",
+      "kick",
+      "rim",
+      "fallWood",
+    ] as const) {
+      const o = make(id);
+      // (One pole at 200 Hz: what is left over it.)
+      const k = 1 - Math.exp((-2 * Math.PI * 200) / RATE);
+      let [low, all, over] = [0, 0, 0];
+      for (const v of o) {
+        low += (v - low) * k;
+        all += v * v;
+        over += (v - low) ** 2;
+      }
+      expect(over / all, id).toBeGreaterThan(0.5);
+    }
+  });
+  it("there is no echo outdoors, and indoors it dies away", () => {
+    expect(echo("cage", 48000)).toBeNull();
+    const e = echo("arena", 48000)!;
+    const part = (a: number, b: number) =>
+      e.subarray(e.length * a, e.length * b).reduce((s, v) => s + v * v, 0);
+    expect(part(0, 0.3)).toBeGreaterThan(part(0.6, 0.9) * 50);
+  });
+});
+
+describe("what may be heard", () => {
+  it("two of a kind never fall together, nor the same take twice running", () => {
+    const ear = new Ear("arena", dice(3));
+    const c = from(ear, () => ear.say("woodHard", 0.4), 4);
+    expect(c.length).toBeGreaterThan(20);
+    for (let i = 1; i < c.length; i++) {
+      expect(c[i]!.at - c[i - 1]!.at).toBeGreaterThan(0.085);
+      expect(c[i]!.take).not.toBe(c[i - 1]!.take);
+    }
+  });
+  it("a far thing is quieter, and is heard from its side", () => {
+    const ear = new Ear("arena", () => 0.5);
+    ear.say("rim", 0.4, { pan: -0.8, near: 0.4 });
+    ear.now = 1;
+    ear.say("rim", 0.4, { pan: 0.5, near: 1 });
+    const [far, near] = ear.take();
+    expect(far!.vol).toBeLessThan(near!.vol * 0.5);
+    expect(far!.pan).toBeLessThan(0);
+    expect(near!.pan).toBeGreaterThan(0);
+  });
+  it("a whistle waits for a moment of its own, or isn't blown", () => {
+    const ear = new Ear("arena", dice(5));
+    ear.say("pads", 0.5);
+    ear.say("whistle", 0.1);
+    const [hit, blow] = ear.take();
+    expect(blow!.at - hit!.at).toBeGreaterThan(0.12);
+    const busy = new Ear("arena", dice(5));
+    for (let k = 0; k < 8; k++)
+      busy.say((["pads", "turf", "hands", "rim"] as const)[k % 4]!, 0.5, undefined, k * 0.09);
+    expect(busy.say("whistle", 0.1)).toBe(false);
+  });
+  it("the crowd answers one thing at a time; only a bigger one talks over it", () => {
+    const ear = new Ear("arena", dice(6));
+    ear.crowd("cheer");
+    ear.now = 0.4;
+    ear.crowd("clap");
+    ear.crowd("cheer");
+    ear.crowd("roar");
+    expect(ids(ear.take())).toEqual(["cheer", "roar"]);
+  });
+  it("nobody cheers in an empty gym", () => {
+    const ear = new Ear("empty", dice(6));
+    ear.crowd("roar");
+    expect(ear.take()).toEqual([]);
+  });
+});
+
+describe("basketball", () => {
+  const man = (i: number, o = {}) => ({
+    i,
+    team: i < 5 ? 0 : 1,
+    side: i < 5 ? 0 : 1,
+    x: 25,
+    y: 20,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    mv: 0,
+    mk: 0,
+    ...o,
+  });
+  const sim = (o = {}) =>
+    ({
+      n: 100,
+      q: 1,
+      game: true,
+      mode: "half",
+      park: null,
+      score: [0, 0],
+      ball: { state: "held", holder: 0, x: 25, y: 20 },
+      ents: Array.from({ length: 10 }, (_, i) => man(i)),
+      ...o,
+    }) as unknown as HoopSim;
+  const hear = (ev: object, s = sim(), venue: "arena" | "cage" = "arena") => {
+    const ear = new HoopEar(venue, dice(2));
+    ear.events(s, [{ n: 100, ...ev } as Ev]);
+    return ids(ear.take());
+  };
+  it("a pass, a gather, a trip and a move make no noise of their own", () => {
+    for (const k of ["pass", "gather", "trip", "move", "flip", "reach", "play", "cover", "hot"])
+      expect(hear({ k, e: 0, to: 1, kind: "jumper" }), k).toEqual([]);
+  });
+  it("the whistle is for a foul, a charge and a ball thrown away; the horn for the clock", () => {
+    expect(hear({ k: "foul", on: 0, by: 5, shots: 2 })).toEqual(["whistle"]);
+    expect(hear({ k: "charge", e: 0, by: 5 })).toContain("whistle");
+    expect(hear({ k: "clock", lost: true })).toEqual(["whistle"]);
+    expect(hear({ k: "clock" })).toEqual(["horn"]);
+  });
+  it("nobody has a whistle or a horn at a street court", () => {
+    for (const ev of [
+      { k: "foul", on: 0, by: 5, shots: 2 },
+      { k: "charge", e: 0, by: 5 },
+      { k: "clock", lost: true },
+    ])
+      expect(hear(ev, sim({ park: {} }), "cage")).not.toContain("whistle");
+    expect(hear({ k: "clock" }, sim({ park: {} }), "cage")).toEqual([]);
+  });
+  it("the ball sounds like what it lands on and how hard; his own is louder than another's", () => {
+    const one = (v: number, venue: "arena" | "cage", me: number, o = {}) => {
+      const ear = new HoopEar(venue, () => 0.5);
+      const s = sim();
+      Object.assign(s.ents[0]!, { vy: v, ...o });
+      ear.bounce(s, me);
+      return ear.take()[0]!;
+    };
+    expect(one(0, "arena", 0).id).toBe("woodSoft");
+    expect(one(18, "arena", 0).id).toBe("woodHard");
+    expect(one(18, "cage", 0).id).toBe("stoneHard");
+    expect(one(5, "arena", 0, { mv: 5, mk: 1 }).id).toBe("woodCross");
+    expect(one(18, "arena", 0).vol).toBeGreaterThan(one(18, "arena", 3).vol * 1.4);
+  });
+  it("a free throw is heard once, even when two words come for it", () => {
+    const ear = new HoopEar("arena", dice(2));
+    ear.events(sim(), [
+      { k: "make", n: 100, e: 0, pts: 1, swish: true, kind: "ft", grade: "good" },
+      { k: "ft", n: 100, e: 0, made: true, left: 0 },
+    ] as unknown as Ev[]);
+    expect(ids(ear.take()).filter((x) => x === "swish" || x === "rimNet").length).toBe(1);
+  });
+  it("three taps at the end of his own shot clock, none for theirs", () => {
+    const ear = new HoopEar("arena", dice(2));
+    const taps = (his: boolean) => from(ear, (t) => ear.count(5 - Math.floor(t), his), 5).length;
+    expect(taps(true)).toBe(3);
+    ear.now = 99;
+    expect(taps(false)).toBe(0);
+  });
+});
+
+describe("football", () => {
+  const men = [
+    { id: "rb", x: 26, y: 5, vx: 0, vy: 7 },
+    { id: "lb", x: 26, y: 6, vx: 0, vy: -4 },
+    { id: "wr", x: 45, y: 20, vx: 0, vy: 0 },
+  ];
+  const down = (o: object, more: object[] = []) => {
+    const ents = [...men, ...more];
+    return {
+      phase: "done",
+      ents,
+      byId: new Map(ents.map((e) => [(e as { id: string }).id, e])),
+      qb: ents[0],
+      ball: { x: 26, y: 5, held: "rb" },
+      result: { kind: "run", yards: 5, by: "lb", target: "rb", td: false, note: "", ...o },
+    } as unknown as PlaySim;
+  };
+  const hear = (e: string, s: PlaySim, onD = false) => {
+    const ear = new FootEar("stadium", dice(2));
+    ear.event(e, s, onD, "rb");
+    return ear.take();
+  };
+  it("an incompletion is a ball on the grass and nothing else", () => {
+    expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["ballTurf"]);
+    expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["ballTurf"]);
+  });
+  it("a tackle in the open: the hit, then the ground, then the whistle, one after the other", () => {
+    const c = hear("run", down({}));
+    expect(ids(c).filter((x) => x !== "cheer").length).toBe(3);
+    const at = (id: string) => c.find((x) => x.id.startsWith(id))!.at;
+    expect(at("turf")).toBeGreaterThan(at("pads") + 0.2);
+    expect(at("whistle")).toBeGreaterThan(at("turf") + 0.12);
+  });
+  it("no whistle in a pile, for a short gain, out of bounds or a touchdown", () => {
+    const pile = [{ id: "dl", x: 26.5, y: 5, vx: 0, vy: 0 }];
+    for (const s of [down({}, pile), down({ yards: 2 }), down({ note: "Out of bounds" })])
+      expect(ids(hear("run", s))).not.toContain("whistle");
+    expect(ids(hear("td", down({ td: true, yards: 30 })))).toEqual(["roar"]);
+  });
+  it("a perfect press, a switch and a missed one are not beeps", () => {
+    for (const e of [
+      "star:rb",
+      "perfect",
+      "snag:perfect",
+      "play:perfect",
+      "switch",
+      "whiff",
+      "snag:early",
+      "read:right",
+      "throw:touch",
+    ])
+      expect(ids(hear(e, down({}))), e).toEqual([]);
+  });
+});
