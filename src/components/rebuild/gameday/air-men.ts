@@ -368,7 +368,8 @@ export class AirMan {
       }
       this.met = null;
     }
-    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 && !w.held ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    // (Somebody has it: that touch is over, though the rules leave it on him. He would run on with his hands up where it was.)
     // (`both`: it hops between the two of them. The other one is the one who has let it go, but this hand is on it as well.)
     const touches = !!soon && (soon.his || ("both" in soon && !!soon.both));
     let near: Hands | null = null;

@@ -164,4 +164,16 @@ describe("a man who goes up for it, as he is seen", () => {
     for (let i = 1; i < clock.length; i++) expect(clock[i]! - clock[i - 1]!).toBeCloseTo(1 / 60, 4);
     expect(clock.at(-1)!).toBeCloseTo(-1 / 60, 3);
   });
+  it("runs on with his arms his own once he has it, though the rules leave the touch on him", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 97, hold: 80 }) as ReturnType<typeof newMan> & { contact?: Contact | null }, w = newAir([m]), man = new AirMan("a"), r = dummy();
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5.3, z: 1.9 }, 1);
+    const c = { n: 3, who: "a", at: 0.6, t: 1, ball: { x: 20, y: 5.3, z: 1.9, vx: 0, vy: 15, vz: -5 }, body: { x: 20, y: 5, up: 0, dir: 0, speed: 0 }, stance: "stand", press: null, way: "still", height: "chest", side: "middle", at3: { ahead: 0.3, right: 0 }, hands: "both", ends: "caught", gap: 0, foe: null, by: null, after: "run", lands: null } as unknown as Contact;
+    for (let i = 0; i < 180; i++) {
+      stepAir(w);
+      m.contact = w.t < 0.6 ? null : c;
+      man.step(r, m, w, 1 / 60);
+    }
+    expect(w.held).toBe("a");
+    expect(Math.max(...(r.toBall?.k ?? [0]))).toBe(0);
+  });
 });
