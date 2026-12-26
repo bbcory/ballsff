@@ -11,7 +11,7 @@ const { padBuild } = await import("../../../src/components/rebuild/gameday/body3
 const { CATCH_AT, isFootballMove, ONE_HAND, TUCK, WAIST_UP } = await import("../../../src/components/rebuild/gameday/football-moves");
 await import("../../../src/components/rebuild/gameday/football-moves2");
 await loadAthletes("nfl");
-for (const p of ["nfl-catches", "nfl-coverage", "nfl-stars"] as const) await want(p);
+for (const p of ["nfl-catches", "nfl-coverage", "nfl-stars", "nfl-park"] as const) await want(p);
 const H = 6.5;
 const R = (0.158 * 1.5 * 0.98 * 0.62 * H) / (6.5 * 1);
 const dt = 1 / 60;

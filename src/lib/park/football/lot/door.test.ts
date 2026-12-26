@@ -88,6 +88,37 @@ describe("park football, the front door without a screen", () => {
     alone(b);
     expect(b.picture().score).toEqual(a.picture().score);
   });
+  it("a far phone that loads the save and gets the same thumbs at the same steps shows the same game", { timeout: 120_000 }, () => {
+    const a = new LotDoor("bus", 11, undefined, 0, undefined, undefined, false, guest());
+    a.seat(1, true);
+    // Play a few downs first, so the far phone joins in the middle of a game.
+    for (let d = 0; d < 3; d++) {
+      until(a, ["play"]);
+      until(a, ["call", "try", "over"]);
+    }
+    while (!a.top) a.step();
+    const b = LotDoor.load(JSON.parse(JSON.stringify(a.save())) as LotSave, undefined, guest());
+    b.at = a.at;
+    // (Who is seated comes with the save, and the save of the loaded door reads the same, letter for letter.)
+    expect(JSON.stringify(b.save())).toBe(JSON.stringify(a.save()));
+    // The same thumbs, stamped a few steps ahead, given to both; the far phone runs twenty steps behind.
+    const thumbs: [number, number, Parameters<LotDoor["stamp"]>[2], ...unknown[]][] = [];
+    const pics: string[] = [];
+    for (let i = 0; i < 2400; i++) {
+      if (i % 37 === 5) thumbs.push([a.at + 6, i % 2, "stick", (i % 5) / 5 - 0.4, 0.8]);
+      if (i % 211 === 40) thumbs.push([a.at + 6, 0, "call", "deep", false], [a.at + 6, 1, "call", "flood", false]);
+      if (i % 97 === 60) thumbs.push([a.at + 6, i % 2, "press", "flick", "left"], [a.at + 6, 1 - (i % 2), "press", "grab", 0]);
+      for (const t of thumbs.splice(0)) (a.stamp(...t), b.stamp(...t));
+      a.step();
+      pics.push(JSON.stringify(a.picture()));
+      if (i >= 20) {
+        b.step();
+        expect(JSON.stringify(b.picture())).toBe(pics[i - 20]);
+      }
+    }
+    expect(a.late + b.late).toBe(0);
+    expect(a.at).toBe(b.at + 20);
+  });
   it("seats a second person on the other team: his call, his snap, his try, his presses, and the free man without the ball", { timeout: 120_000 }, () => {
     const door = new LotDoor("night", 6, undefined, 1, undefined, undefined, false, guest());
     door.seat(1, true);
@@ -96,17 +127,20 @@ describe("park football, the front door without a screen", () => {
     expect(door.call(0, "deep", true)).toBe(false);
     expect(door.call(1, "deep", true)).toBe(true);
     let p = door.picture();
-    expect(p.job).toEqual(["def", "qb"]);
+    // Two people: the one with the ball is the receiver, the other one covers exactly him. Nobody throws to a computer.
+    expect(p.job).toEqual(["def", "skill"]);
+    expect(door.game.now!.against!.id).toBe("guest");
     expect(door.cast()[p.who[1]]!.id).toBe("guest");
     expect(door.cast()[p.who[1]]!.side).toBe(1);
     expect(door.cast()[p.who[0]]!.side).toBe(0);
-    expect(p.turn).toBe(1);
+    // (At the line it is nobody's turn: his teammate snaps it.)
+    expect(p.turn).toBe(-1);
     expect(door.snap(0)).toBe(false);
-    expect(door.snap(1)).toBe(true);
+    until(door, ["play"]);
     for (let i = 0; i < 30; i++) door.step();
-    expect(door.press(1, "lunge")).toBe(false); // a defender's press, and he has the ball
+    expect(door.press(1, "lunge")).toBe(false); // a defender's press, and his team has the ball
     expect(door.press(0, "throwAway")).toBe(false);
-    expect(door.press(1, "throwAway")).toBe(true);
+    expect(door.press(1, "throwAway")).toBe(false); // his teammate throws
     until(door, ["call", "try", "over"]);
     // He goes away: his man is the computer's from here, and the game still ends.
     door.seat(1, false);

@@ -16,16 +16,6 @@ const WHITE = "#ffffff", GOLD = "#ffd447", RED = "#ff5a4f", GREEN = "#5dff9b", I
 /** Is this the duel's screen right now: from the line-up until the ball is somebody's. */
 export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.result && (s.phase === "pre" || s.phase === "motion" || s.phase === "live" || (s.phase === "air" && s.ball.air?.to === s.oo.me));
 
-/**
- * A little to one side, so the two of them are next to each other in the picture and never one behind the other: the man in front of him, from that
- * man's side; the man behind him, from the free side. (`near` = the one the camera is behind, `other` = the other one; both in the way the camera looks.)
- */
-const beside = (dx: number, dy: number, lean: number): number => {
-  const k = Math.max(-1, Math.min(1, (Math.abs(dx) > 0.25 ? dx : lean || dx) / 0.5));
-  const near = Math.max(0, 1 - Math.max(0, Math.abs(dx) - 1.4) / 1.6);
-  return 0.36 * k * Math.max(-1, Math.min(1, dy / 0.8)) * near;
-};
-
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
 /**
  * The camera stands a step to the side the field is wider on, looking across the two of them, so neither stands behind the other and his
@@ -48,7 +38,7 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: foe ? beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) : 0 };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, me, foe) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
@@ -62,33 +52,24 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
   if (!foe || !me) return;
   c.save();
   if (oo.guard && s.phase === "live") {
-    // What the receiver shows. His head first: a small arrow over it, real or not. If it is real his hips follow, and that is under him, gold.
-    const l = oo.lean, t = s.t, side = (w: number) => -w; // (The picture is turned round.)
-    const off = !oo.line && t > oo.off.at - GUARD.lean ? oo.off.way : 0;
-    const head = st.headOf(me.id), way = l && !l.answered ? l.way : off;
-    if (way && head?.[3]) {
-      const k = side(way), [x, y] = [head[0] + k * 30, head[1]];
-      c.globalAlpha = 0.95;
-      c.beginPath();
-      c.moveTo(x - k * 7, y - 9), c.lineTo(x + k * 8, y), c.lineTo(x - k * 7, y + 9);
-      c.closePath();
-      c.fillStyle = WHITE;
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = INK;
-      c.stroke();
-    }
-    if ((l && l.real && !l.answered && t >= l.sinks) || off) {
-      const p = [st.project(me.x + way * 0.5, me.y - 0.6, 0), st.project(me.x + way * 1.7, me.y, 0), st.project(me.x + way * 0.5, me.y + 0.6, 0)];
+    // What the receiver shows, on the grass beside him on the side he looks to: an open arrow while it is only his head, real or not; filled in gold as
+    // his hips go too, and then it is real. (Off the line there is no fake: gold at once.)
+    const l = oo.lean, t = s.t, off = !oo.line && t > oo.off.at - GUARD.lean ? oo.off.way : 0;
+    const way = l && !l.answered ? l.way : off, real = off !== 0 || (!!l && l.real && t >= l.sinks);
+    if (way) {
+      const p = [[1.7, -1], [3.5, 0], [1.7, 1], [2.2, 0]].map(([x, y]) => st.project(me.x + way * x!, me.y + 0.2 + y!, 0));
       if (p.every((q) => q[3])) {
-        c.globalAlpha = 0.95;
+        c.globalAlpha = 1;
+        c.lineJoin = "round";
         c.beginPath();
         p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
         c.closePath();
-        c.fillStyle = GOLD;
-        c.fill();
-        c.lineWidth = 2;
+        c.lineWidth = 8;
         c.strokeStyle = INK;
+        c.stroke();
+        if (real) (c.fillStyle = GOLD), c.fill();
+        c.lineWidth = 4;
+        c.strokeStyle = real ? GOLD : WHITE;
         c.stroke();
       }
     }
