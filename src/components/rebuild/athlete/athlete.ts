@@ -927,6 +927,14 @@ export class Athlete {
   private strides: ArcadeWalk | null = null;
   /** How far round his stride he is (arcade), and the shape he was in as he set off. */
   private stride = 0;
+  /** Where he is in his round of two steps (arcade football), 0 to 1: both ways of running put the left foot down at 0. Set it as a move begins or ends, so that
+   *  the drawing and his legs are at the same step and no foot slips. */
+  get step() {
+    return this.stride;
+  }
+  set step(u: number) {
+    if (Number.isFinite(u)) this.stride = ((u % 1) + 1) % 1;
+  }
   private ways: { id: AnyMove; mirror: boolean; k: number }[] = [];
   private gallop(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
     const { of, v } = gaits(vf, vl, g.arcade === "heavy", g.low);
