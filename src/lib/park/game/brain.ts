@@ -16,6 +16,7 @@ import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { PARK, worthOf } from "./rules";
+import { crowded, gapOf, GUARDS, guards, habitOf, mayShoot, plays, sideOf, stands } from "./stand";
 
 /** How a team's computer players think. Every number is 0…1 unless it says otherwise. */
 export interface Brain {
@@ -209,6 +210,10 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
     sim.drive = 0;
   }
   if (!p.clear) return takeBack(sim, h);
+  if (p.rules.run && plays(sim, h)) {
+    if (h.act === "shoot") waits(sim, h, br);
+    return;
+  }
   if (p.since <= 1) callSet(sim, h, br);
   // On fire, with the lane open: off the glass to himself, about every other time it is there.
   if (!a.tell && sim.n % 4 === 0 && sim.n < a.fire[h.team] && parkGlassy(sim, h)) return offGlass(sim, h, h);
@@ -217,6 +222,7 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
     if (forces(sim, h, br)) return;
   }
   cpuArcade(sim, side);
+  if (p.rules.run) sideOf(sim, h);
   waits(sim, h, br);
 }
 
@@ -228,6 +234,21 @@ function waits(sim: HoopSim, h: Ent, br: Brain) {
   const s = h.shot;
   if (!s || s.t !== 0 || h.act !== "shoot" || s.show) return;
   const left = sim.hurry();
+  // One on one: what he always does goes before what the shot is worth.
+  const k = sim.park!.rules.run ? habitOf(sim, h.team) : null;
+  if (k && s.kind === "jumper") {
+    if (k === "fakes" && !sim.park!.faked && left > 2) {
+      sim.park!.faked = s.show = true;
+      return;
+    }
+    if (!mayShoot(sim, h, left)) return never(sim, h);
+    if (k !== "fakes" && !GUARDS.includes(k)) {
+      const left = crowded(sim, h);
+      release(sim, h, br);
+      if (left < 1) s.read = { ...s.read, base: s.read.base * left };
+      return;
+    }
+  }
   if (left < 2.2) return release(sim, h, br);
   const now = s.read.base * worthOf(sim, s.read.three) + (s.kind === "jumper" ? value(sim, h, br) - worth(sim, h) : 0);
   let kick: Ent | null = null;
@@ -243,13 +264,18 @@ function waits(sim: HoopSim, h: Ent, br: Brain) {
     }
     if (!kick) return release(sim, h, br);
   } else if (now >= 0.5 + br.patience * 0.56 - Math.max(0, 6.5 - left) * 0.075) return release(sim, h, br);
+  never(sim, h);
+  if (kick) quick(sim, h, kick, 7);
+}
+
+/** The shot never happened: he looks again. */
+function never(sim: HoopSim, h: Ent) {
   h.act = "idle";
   h.shot = null;
   const last = sim.events[sim.events.length - 1];
   if (last?.k === "gather" && last.e === h.i && last.n === sim.n) sim.events.pop();
   for (const d of sim.ents) if (d.side !== h.side && d.react >= 0) d.react = -1;
   sim.arc!.think = sim.n + 5;
-  if (kick) quick(sim, h, kick, 7);
 }
 
 /** The shot is going up: how well he lets go of it, judged as a person's release is (shot.ts `judge`), from the same windows. */
@@ -468,8 +494,16 @@ export function parkDefense(sim: HoopSim) {
     if (on && cpu.includes(on) && on.stun <= 0) {
       // The man taking it back is not let go: his defender goes out with him, so that he is there when it is cleared. (Every
       // team: the free shot the moment the ball is past the line was a fault, not a weakness.)
-      [on.tx, on.ty] = [h.x + ((CT.rimX - h.x) / hr) * 3, Math.min(PARK.deep, h.y + ((CT.rimY - h.y) / hr) * 3)];
+      const gap = gapOf(sim, on);
+      [on.tx, on.ty] = [h.x + ((CT.rimX - h.x) / hr) * gap, Math.min(PARK.deep, h.y + ((CT.rimY - h.y) / hr) * gap)];
       on.late = 0;
+    }
+    return;
+  }
+  if (p.rules.run) {
+    if (on && cpu.includes(on)) {
+      stands(sim, h, on);
+      guards(sim, h, on);
     }
     return;
   }
