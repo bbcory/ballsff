@@ -10,6 +10,9 @@ import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, writeCareer } from "@/lib/career/store";
 import { GOLD } from "@/lib/park/gold-gloves";
+import { dayOf, today, TODAY } from "@/lib/park/today";
+// (&man=12.8.15: today's man switched on, here only, with these as his last goes; &beaten=1: he has beaten him already.)
+{ const g = new URLSearchParams(location.search).get("man"); localStorage.removeItem("bb.park.today"); if (g !== null) { TODAY.on = true; localStorage.setItem("bb.park.today", JSON.stringify({ goes: g.split(".").filter(Boolean).map(Number) })); const t = today()!; if (new URLSearchParams(location.search).has("beaten")) localStorage.setItem("bb.park.today", JSON.stringify({ goes: [], day: dayOf(), num: t.num, beaten: true })); console.log(`TODAY ${t.man.n} of ${t.man.team.name}, ${t.num}`); } }
 if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), sport = (q.get("sport") ?? "nba") as CareerSport, on = q.get("s") === "on", want = q.get("want") ?? "play";

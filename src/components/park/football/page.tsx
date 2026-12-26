@@ -17,11 +17,13 @@ import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { today } from "@/lib/park/today";
 import { invited } from "@/lib/park/net/invite";
 
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
+const ONE_IS = "One corner, four balls. Catch it over him and take it in.";
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
@@ -77,6 +79,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
       </Suspense>
     );
   const best = on ? 0 : bestOne();
+  // (Off: null, and the card is about his own best.)
+  const man = on ? null : today();
   const next = footballNext(last ?? "", record);
   const team = footballTeam(next.id);
   const seed = () => Math.floor(Math.random() * 1e6);
@@ -88,7 +92,14 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
         who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
         // (Park game's: him against one corner at the Lot, four balls a go. The warm-up without a corner is inside it.)
-        feature={{ name: "One on one", line: "One corner, four balls. Catch it over him and take it in.", best, prize: goldPrize(), onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }}
+        feature={{
+          name: "One on one",
+          line: ONE_IS,
+          ...(man && !man.beaten
+            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four balls over one corner. ${man.man.n} is only here today.` }
+            : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : "One corner, four balls." }),
+          onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
+        }}
         doors={[
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
