@@ -37,6 +37,8 @@ export function useOne() {
   const [was, setWas] = useState(best);
   /** The last ball's points, for the number that goes up; and which ball that was. */
   const [got, setGot] = useState<{ n: number; points: number } | null>(null);
+  /** The go is over and its end may be shown. */
+  const [closed, setClosed] = useState(false);
   const at = useRef(newCount());
   const hooks = useMemo<OneHooks>(
     () => ({
@@ -46,6 +48,8 @@ export function useOne() {
       next: () => nextBall(at.current.go, at.current.goes),
       ended: (s) => {
         const c = at.current, facts = countBall(c, s);
+        // (The end of a go waits until he stands again after the last ball: its hit and its word are seen first.)
+        if (goOver(c.go) && s.ready !== false) setClosed(true);
         if (!facts) return;
         setGo(c.go);
         setGot({ n: c.go.balls.length, points: pointsOf(facts) });
@@ -58,14 +62,15 @@ export function useOne() {
     countAgain(at.current);
     setWas(bestOne());
     setGot(null);
+    setClosed(false);
     setGo(at.current.go);
   }, []);
-  return { go, best, was, got, hooks, again };
+  return { go, best, was, got, closed, hooks, again };
 }
 
 /** Over the picture: lights and score at the top; the end of a go in the middle. Only the buttons take a touch. */
-export function OneOver({ go, was, got, onAgain, onLeave, onAlone, board }: { /** The place's own board shows the score (the Lot's): only the four lights here. */ board?: boolean; go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
-  const score = goScore(go), over = goOver(go);
+export function OneOver({ go, was, got, closed, onAgain, onLeave, onAlone, board }: { /** The go is over and he stands: the end is shown (useOne). Not given: as soon as the fourth ball is counted. */ closed?: boolean; /** The place's own board shows the score (the Lot's): only the four lights here. */ board?: boolean; go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
+  const score = goScore(go), over = closed ?? goOver(go);
   const ten = got?.points === MOST.ball, tenAt = got?.n;
   const [big, setBig] = useState(false);
   useEffect(() => {
