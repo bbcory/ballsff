@@ -2,8 +2,8 @@
  * Park · courts — the people round a court. They stand right at the fence, a few steps from the players, so they are
  * built like the players are: big head and hands, wide shoulders, a real stance. Each is put together from a pose
  * (where the joints are) and what is on his head, so there are people with their fingers in the fence, arms folded,
- * hands in a hoodie's pocket, filming on a phone, and two ways of sitting. Seven such casts near the court and two
- * plain ones for whoever stands further back: nine draws however many people there are. No two the same height, build
+ * hands in a hoodie's pocket, filming on a phone, and two ways of sitting. Seven such casts near the court and three
+ * plain ones for whoever stands or sits further back: ten draws at most, however many people there are. No two the same height, build
  * or colors. They shift their weight, and when it gets loud they are off the ground with their arms up.
  */
 import * as THREE from "three";
@@ -360,6 +360,7 @@ const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 
   { pose: "sitB", head: "hood", fine: true, for: 1 },
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
+  { pose: "sitB", head: "short", fine: false, for: 1 },
 ];
 /** The same for a place in the sun. */
 const BEACH: typeof STREET = [
@@ -372,6 +373,7 @@ const BEACH: typeof STREET = [
   { pose: "sitB", head: "big", fine: true, for: 1 },
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
+  { pose: "sitB", head: "short", fine: false, for: 1 },
 ];
 
 export class People {
@@ -397,7 +399,10 @@ export class People {
     for (const p of all) {
       const far = p.far || plain;
       const every = CASTS.map((c, i) => [c, i] as const);
-      const sits = every.filter(([c]) => c.for === 1);
+      // (Whoever sits further back is a plainer figure too.)
+      const seats = every.filter(([c]) => c.for === 1);
+      const near = seats.filter(([c]) => c.fine === !far);
+      const sits = near.length ? near : seats;
       const asked = sits.filter(([c]) => (c.pose === "sitG") === !!p.ground);
       const fit =
         p.pose === 1

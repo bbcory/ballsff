@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines } from "./ground";
+import { Board } from "./board";
 import { Hoops } from "./hoop";
 import {
   at,
@@ -206,6 +207,13 @@ class Gym extends Spot {
   private bk: Baker;
   private air: THREE.Object3D[] = [];
   private lampMat: THREE.MeshBasicMaterial[] = [];
+  /** The old bulb board, over the door right of each basket: the score, or the call of the moment. */
+  private board!: Board;
+  private slam = 0;
+  private bright = true;
+  private fire = 0;
+  /** The net answers a big one too: set by whoever made the hoops. */
+  onBig: ((end: number) => void) | null = null;
   readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uCourt: { value: 1 } };
 
   constructor(private readonly ctx: PlaceCtx) {
@@ -246,6 +254,7 @@ class Gym extends Spot {
     );
     this.room();
     this.crowd();
+    this.group.add(this.board.mesh);
     if (!ctx.lite) this.light();
   }
 
@@ -275,6 +284,7 @@ class Gym extends Spot {
         o.glow ? c : bk.lit(c),
         at(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0),
       );
+    const boards: { a: [number, number, number]; b: [number, number, number]; h: number }[] = [];
     const Z0 = -WALL_Z;
     const Z1 = CT.len + WALL_Z;
     const L = Z1 - Z0;
@@ -297,8 +307,9 @@ class Gym extends Spot {
             p1,
             12,
             [(len * (i / n)) / 8, (j * 12) / 8, (len * ((i + 1) / n)) / 8, ((j + 1) * 12) / 8],
-            bk.at(white, mid[0], j * 12 + 1, mid[1], nx, 0.15, nz, 1.5),
-            bk.at(white, mid[0], j * 12 + 12, mid[1], nx, 0.15, nz, 1.5),
+            // (Held well under the players: old brick drinks the light, and more of it the higher it goes.)
+            bk.at(white, mid[0], j * 12 + 1, mid[1], nx, 0.15, nz, 0.92 - j * 0.1),
+            bk.at(white, mid[0], j * 12 + 12, mid[1], nx, 0.15, nz, 0.82 - j * 0.1),
           );
         }
     };
@@ -410,6 +421,8 @@ class Gym extends Spot {
       }
       // Banners: three either side of the basket, hung where the eye lands.
       for (let i = 0; i < 6; i++) {
+        // (The sixth would hang behind the board.)
+        if (i === 5) continue;
         const x = (i < 3 ? -24.5 + i * 6.2 : 12.1 + (i - 3) * 6.2) * sx;
         const a: [number, number, number] = [x - 2.3 * face, 7.3, z(WALL_Z - 0.6)];
         const b: [number, number, number] = [x + 2.3 * face, 7.3, z(WALL_Z - 0.6)];
@@ -422,14 +435,12 @@ class Gym extends Spot {
         );
       }
       // The old board over one door, and the house's shield over the other.
-      cloth.put(
-        [sx * 27.5 - 6.5 * face, 9.6, z(WALL_Z - 0.7)],
-        [sx * 27.5 + 6.5 * face, 9.6, z(WALL_Z - 0.7)],
-        5.4,
-        part(0, 290, 448, 200),
-        white.clone().multiplyScalar(1.1),
-      );
-      box(hard, 13.6, 6, 0.5, col("#241a14"), sx * 27.5, 12.3, z(WALL_Z - 0.4), { r: 0.2 });
+      boards.push({
+        a: [sx * 27 - 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        b: [sx * 27 + 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        h: 4.6,
+      });
+      box(hard, 13.4, 5.2, 0.5, col("#241a14"), sx * 27, 11.6, z(WALL_Z - 0.4), { r: 0.2 });
       // A rack of balls and a mop bucket: somebody still looks after this floor.
       for (let i = 0; i < 4; i++)
         hard.add(
@@ -482,6 +493,21 @@ class Gym extends Spot {
     box(hard, 6.4, 2.8, 2.2, col("#6a4428"), 28.2, 1.4, CT.half, { ry: Math.PI / 2, r: 0.2 });
     box(hard, 6.6, 0.24, 2.5, k.main, 28.2, 2.9, CT.half, { ry: Math.PI / 2 });
 
+    this.bright = ctx.bright;
+    this.board = new Board(
+      {
+        title: kit.name.toUpperCase(),
+        band: [k.main, k.deep],
+        letter: k.letter,
+        dark: "#1b1410",
+        home: "#ffb52e",
+        away: "#f2e6c8",
+        star: k.glow,
+      },
+      boards,
+      this.keep,
+      ctx.bright ? 1.15 : 1,
+    );
     this.group.add(solid(hard, this.keep));
     const glow = solid(lamp, this.keep);
     this.lampMat.push(glow.material as THREE.MeshBasicMaterial);
@@ -491,15 +517,36 @@ class Gym extends Spot {
     // Brick: fat courses, four tones, pale mortar.
     const [bc, b] = canvas(256, 256);
     const rnd = roll(5);
-    b.fillStyle = "#c2ae94";
+    b.fillStyle = "#8f7c68";
     b.fillRect(0, 0, 256, 256);
-    const tones = ["#9a4a34", "#8a3f2e", "#a6553a", "#924433", "#7e3a2c"];
+    const tones = ["#7e3c2c", "#6f3326", "#8a4632", "#74382a", "#5e2c22", "#83503c"];
     for (let r = 0; r < 8; r++)
       for (let i = -1; i < 4; i++) {
         b.fillStyle = tones[Math.floor(rnd() * tones.length)]!;
         b.fillRect(i * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);
         if (i === 3 && r % 2) b.fillRect(-32 + 2, r * 32 + 2, 60, 28);
       }
+    // Age: a few bricks replaced in a paler clay, soot in soft patches, a run of damp down from a sill.
+    b.fillStyle = "#a8684a";
+    for (const [bx, by] of [
+      [66, 34],
+      [194, 130],
+      [34, 194],
+    ] as const)
+      b.fillRect(bx, by, 60, 28);
+    for (const [sx0, sy0, sr] of [
+      [60, 70, 70],
+      [190, 200, 80],
+      [230, 40, 50],
+    ] as const) {
+      const sg = b.createRadialGradient(sx0, sy0, 0, sx0, sy0, sr);
+      sg.addColorStop(0, "rgba(20,10,8,0.34)");
+      sg.addColorStop(1, "rgba(20,10,8,0)");
+      b.fillStyle = sg;
+      b.fillRect(0, 0, 256, 256);
+    }
+    b.fillStyle = "rgba(20,12,10,0.22)";
+    b.fillRect(118, 0, 14, 256);
     const bt = this.keep(new THREE.CanvasTexture(bc));
     bt.colorSpace = THREE.SRGBColorSpace;
     bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
@@ -598,6 +645,8 @@ class Gym extends Spot {
             legs,
             k: 0.45 + rnd() * 0.55,
             pose: 1,
+            // (The two rows by the floor are the ones anybody looks at.)
+            far: r >= 2,
             size: 0.93 + rnd() * 0.17,
           });
         }
@@ -666,15 +715,37 @@ class Gym extends Spot {
     this.group.add(shafts, d);
   }
 
-  protected live() {
+  // Three answers and no more: the net and the bleachers on a dunk, the hanging lamps shaken by it, and a glow on
+  // the players while a squad is on fire.
+  override shout(text: string, mine = true) {
+    this.board.shout(text, mine);
+    if (/ON FIRE/.test(text)) this.fire = 10;
+    if (/DUNK|OOP|GLASS/.test(text)) {
+      this.slam = 1;
+      this.onBig?.(this.end);
+      this.hype = Math.max(this.hype, 1);
+    }
+  }
+  override setScore(home: number, away: number) {
+    this.board.setScore(home, away);
+  }
+  protected live(dt: number, clock: number) {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
     this.people.tick(this.u.t.value, this.u.loud.value, this.u.hush.value);
-    this.ground.uCourt.value = 1 - this.mood.show * 0.7;
+    this.board.tick(dt);
+    this.slam = Math.max(0, this.slam - dt * 0.7);
+    this.fire = Math.max(0, this.fire - dt);
+    this.heat += (Math.min(1, this.fire) - this.heat) * Math.min(1, dt * 2.5);
+    // The lamps flicker as the floor shakes, and the whole hall dips and comes back with them.
+    const jolt = this.slam * this.slam * (0.5 + 0.5 * Math.sin(clock * 31));
+    if (this.bright) for (const m of this.lampMat) m.color.setScalar(1.7 * (1 - jolt * 0.45));
+    this.ground.uCourt.value = (1 - this.mood.show * 0.7) * (1 - jolt * 0.22);
   }
   override noBeams() {
     for (const o of this.air) o.visible = false;
   }
   override plain() {
+    this.bright = false;
     for (const m of this.lampMat) m.color.setScalar(1);
   }
   override thin(part: number) {
@@ -683,9 +754,8 @@ class Gym extends Spot {
 }
 
 export function make(ctx: PlaceCtx): Made {
-  return {
-    spot: new Gym(ctx),
-    hoops: new Hoops(
+  const spot = new Gym(ctx);
+  const hoops = new Hoops(
       {
         kind: "wall",
         main: ctx.k.main,
@@ -695,7 +765,11 @@ export function make(ctx: PlaceCtx): Made {
         wall: WALL_Z,
       },
       ctx.keep,
-    ),
+    );
+  spot.onBig = (end) => hoops.whip(end);
+  return {
+    spot,
+    hoops,
     lights: {
       key: { c: "#fff0d4", i: 3, at: [-16, 44, 15] },
       fixed: false,

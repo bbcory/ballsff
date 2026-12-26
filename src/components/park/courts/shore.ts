@@ -607,7 +607,8 @@ class Shore extends Spot {
         key: new THREE.Vector4(...new THREE.Vector3(...SUN).normalize().toArray(), 0),
         keyC: col("#fff0d8").multiplyScalar(0.95),
         reach: 1,
-        shade: col("#6a7fa8").multiplyScalar(0.75),
+        // (Enough from the sky that a face with the sun behind it is still a face.)
+        shade: col("#6a7fa8").multiplyScalar(1.05),
         rim: col("#d8ecff").multiplyScalar(0.18),
         haze: HAZE,
         thick: 0.0022,

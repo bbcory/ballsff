@@ -9,7 +9,7 @@ team logos. Shop names, slogans and banners are invented.
 |---|---|---|---|
 | **The Cage** (`cage.ts`) | Squad against the computer's boss teams | Night. Chain-link all round, wet blacktop under four floodlights, a street with lit shops running away behind each basket, people on the fence and in three rows of bleachers, a chain net. It is the boss team's: their color in the lane, their name on the board and banner on the fence, their mural across the street. | Built, playable on the test page, measured |
 | **The Shore** (`shore.ts`) | 3 on 3 against people, winner stays | Full sun. Sea-green court with a coral border and sand drifted into its corners, shade of palm fronds across one side, a low rail people lean on, sunshades, its own board on two posts, open water with light on the waves, floats, sails, a pier, a town across the bay. | Third pass, measured (82 draws, 534k triangles, 47.6 MB, 5.1 ms; lighter build stepped down 42 draws, 103k, 38.7 MB). People in beach clothes in groups at the rail and on towels; gulls go up on a dunk; a warm glow on the players when on fire. Left: the sky |
-| **The Old Gym** (`gym.ts`) | 5 on 5 pickup | Brick, a padded end wall, banners, an old bulb scoreboard, wooden bleachers, afternoon sun through tall windows lying in gold on a worn floor with other sports' lines on it. | Rough for the look only |
+| **The Old Gym** (`gym.ts`) | 5 on 5 pickup | Brick, a padded end wall, banners, a bulb scoreboard that shows the score and the calls, wooden bleachers right by the line, afternoon sun through tall windows lying in gold on a worn floor with other sports' lines on it. Old brick held darker than the players. | Midway (85 draws, 480k triangles, 50.5 MB, 5.2 ms; lighter build stepped down 43 draws, 93k, 41.7 MB) |
 | Your team's arena, the stage, football's street, beach and rooftop | | | Not started |
 
 ## Where things are (`src/components/park/courts/`)
@@ -143,10 +143,12 @@ towels on a strip of sand, two young palms low enough to show sideways, real hul
 fire, the far basket's end looked at, the lighter build measured. Left: the sky (hardly seen while playing), and the
 far end's people have the sun behind them and are dim.
 
-### Left on the Old Gym (still the first rough)
-Its own `Board` in place of the painted scoreboard; the brick aged (it is one bright tone: the players must stand out
-against it); people in the bleachers checked with the new figures; the three reactions (net, bleachers stamping, the
-light for "on fire"); the far end; the lighter build; numbers. One set of pictures to the lead midway.
+### Left on the Old Gym
+Done Dec 25 night: its own `Board` over the door right of each basket, brick aged and darker, the new people (the two
+rows by the floor detailed, the three behind plain: with all five detailed it was over the arena's triangles), three
+answers (net and bleachers on a dunk, the hanging lamps and the hall's light shaken by it, a glow on the players when on
+fire), the lighter build measured. Left: the far basket's end and the upright view looked at properly; the floor's
+window light and the walls judged again by the lead and Cory; the pads and doors are plain.
 
 ### Later
 The team's own arena that grows, the stage, football's street, beach and rooftop. Sound for every place. The people
