@@ -1,6 +1,6 @@
 # Football's second lot of arcade moves (Dec 25, 2026)
 
-138 moves in five packs (`docs/arcade-packs.md`): route cuts and releases 32, catches 38, coverage 20, celebrations 32, before the game 16.
+147 moves in five packs (`docs/arcade-packs.md`): route cuts and releases 32, catches 47, coverage 20, celebrations 32, before the game 16.
 Only with the arcade look on. They show what the game has already decided; no result, mark, route or control changed.
 
 ## Making and checking (`scripts/athlete/football/`)
@@ -25,6 +25,10 @@ Only with the arcade look on. They show what the game has already decided; no re
 - A foot is said to be down from the frame after it lands, and not in the first fifth of a second: the game pins it where it is when first said to be.
 - Catches on the run are waist up: the game keeps his legs. The ball is in his hands at frame 11.
 - `football-moves2.ts` picks. It answers null when a pack isn't here, and `football-moves.ts` picks as before.
+- **A ball that isn't where he'd like it.** `hands-at.ts` (written by `hands_at.py`, run it after `two.sh catches`) says where each catch has his hands as
+  the ball lands. `catchFor` in `football-moves2.ts` takes where the ball will be from where he stands (heights: left, up, ahead) and gives a catch
+  that has its hands there, and how far the ball still is from them. Nine catches are for that: `ctFarWide`, `ctFarLow`, `ctFarOne`, `ctTurnBack`,
+  `ctTurnLow`, `ctOutFront`, `ctOutLow`, `ctHighBack`, `ctDiveSide`. The stage has to ask it; until it does, `catch2` picks as before.
 - Two men together (`Stage.together`): they walk to their places after the whistle, face each other, and both play the same move.
 
 ## The scene before a game (`src/components/rebuild/gameday/pregame/`)
@@ -46,5 +50,5 @@ opens afterwards exactly as it does without it. Every frame of it: `/hoops2/tip.
 ## Not done
 - The four downfield blocks (`rc...`) pass the bar but are not picked: tried on ten runs, hands jumped where a block starts straight after another
   move (3.22 jumps per 1,000 against 3.10 without). Worth another try once a move can be started from the end of the last one.
-- Below the bar, so the game never picks it (137 of 138 pass): `ctAbove`, by a hair, and only when it is broken off a fifth of the way in.
+- Below the bar, so the game never picks it (146 of 147 pass): `ctAbove`, by a hair, and only when it is broken off a fifth of the way in.
 - The scene on defense: his own arch and screen, but the end zone they run over is painted for the visitors (the field's colors, not this scene's).

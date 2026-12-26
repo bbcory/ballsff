@@ -395,6 +395,72 @@ def ctSlideIn():
     return laid("ctSlideIn", ("sit", [(0, 0), (1, 0), (7, 1)]), (0, 0.76, 0.31), "basket", dict(high=0.43, bow=[(0, 0.1), (6, -0.02)]), [(0, 1, 6, (0, -8, 22), ["hips", "thighp", "thighn", "footp", "shinp", "footn", "shinn"]), (0, 1, 7, (0, -1, -6), UPPER_)], [(0, 0.5), (20, 0.36), (33, 0.14)], (1, 2), mu=0.3, look=(0, 0.6, 2), plan=(("p", -2, 3),))
 
 
+# ── not where he'd like it. On his feet, everything he has thrown at the ball ───────────────────────────────────────────
+def stretch(name, ball, grip, t, b, h, steps, fwd, left, n=36, hands="lr", tuck=(20, 28), eye=(1.5, 1.0, 1.0), elbow=None, other=None, push=1.3, via=None):
+    """t, b, h = hips turned, chest turned, hips as he gets there; `steps` put a foot down under the reach and leave it there.
+    via = where his hands go by on the way (over his thighs, for a low one)."""
+    one = hands != "lr"
+    m = draw(n, [(0, dict(h=(0, 0.475, 0), t=(0.20, 0, 0), b=(0.08, 0, 0), eye=tuple(np.array(eye) * [1.3, 1.2, 1.3]), **LOOSE)), *([(4, dict(e="io", **on(via, "side")))] if via else []), (A - 3, dict(e="snap", h=h, t=t, b=b, eye=eye, **on(ball, grip, hands, elbow), **(other or {}))), (A + 1, dict(e="io")),
+                 (17, dict(e="io", h=tuple(np.array(h) * [0.7, 1, 0.7] - [0, 0.01, 0]), t=tuple(np.array(t) * 0.6 + [0.08, 0, 0]), b=tuple(np.array(b) * 0.4 + [0.10, 0, 0]), eye=(0.3, 0.5, 0.8), **({**on(CHEST, "hug", "r"), **GUARDL} if one else on(CHEST, "hug")))),
+                 (tuck[1], dict(e="io", h=(0, 0.45, 0.02), t=(0.26, 0, 0), b=(0.12, 0, 0), eye=(0, 0.9, 5), **AWAY, **GUARDL)), (n - 1, dict(e="io", h=(0, 0.48, 0), t=(0.22, 0, 0), **AWAY, **FREE))],
+             (fwd, left), steps, tight=1.15, every=9, push=push, swing=0.3, tame=False, wrist=k1(grip_(n, tuck), n))
+    return done(name, m, tuck, one)
+
+
+@move
+def ctFarWide():
+    # way out to the side, off one long step, both arms out straight
+    return stretch("ctFarWide", (0.36, 1.00, 0.24), "side", (0.10, -0.40, 0.25), (0.0, -0.22, 0.22), (0.17, 0.405, 0), [("p", -4, 1.5, 0.05), ("n", -4, 13, 0.10, -0.06), ("p", 6, 21, 0.28, 0.06, 0.4), ("n", 19, 26, 0.02, 0.05)], [(0, 0.8), (5, 0.35), (12, 0.06), (22, 0.06), (28, 0.8), (35, 1.6)], [(0, 0.5), (5, 0.35), (11, 0.05), (35, 0)])
+
+
+@move
+def ctFarLow():
+    # the same, down by the grass: knee nearly on it
+    return stretch("ctFarLow", (0.36, 0.82, 0.42), "basket", (0.36, -0.36, 0.35), (0.20, -0.22, 0.28), (0.16, 0.335, 0.02), [("p", -4, 1.5, 0.05), ("n", -4, 14, 0.10, -0.12), ("p", 6, 22, 0.28, -0.05, 0.4), ("n", 20, 27, 0.02, 0.05)], [(0, 0.8), (5, 0.35), (12, 0.06), (22, 0.06), (28, 0.8), (35, 1.6)], [(0, 0.5), (5, 0.35), (11, 0.05), (35, 0)], eye=(1.6, 0.3, 0.9), via=(0.16, 0.86, 0.38))
+
+
+@move
+def ctFarOne():
+    # one hand, the last inch of it, the other thrown out behind to keep him up
+    return stretch("ctFarOne", (-0.42, 1.06, 0.18), "side", (0.08, 0.42, -0.25), (0.0, 0.24, -0.22), (-0.17, 0.41, 0), [("n", -4, 1.5, 0.05), ("p", -4, 13, 0.10, -0.06), ("n", 6, 21, 0.28, 0.06, -0.4), ("p", 19, 26, 0.02, 0.05)], [(0, 0.8), (5, 0.35), (12, 0.06), (22, 0.06), (28, 0.8), (35, 1.6)], [(0, -0.5), (5, -0.35), (11, -0.05), (35, 0)], hands="r", eye=(-1.6, 1.0, 0.8), elbow=(1, -0.1, 0.1), other=dict(l=(0.33, 0.70, 0.0), lf=(0.6, -0.1, 0.5), lp=(0, -0.9, 0.2), le=(0.6, -0.1, -0.8)))
+
+
+@move
+def ctTurnBack():
+    # thrown well behind him: sits, whips hips and chest right round and takes it going the other way
+    return stretch("ctTurnBack", (0.20, 0.88, 0.30), "side", (0.06, -0.10, 0.95), (0.0, -0.12, 0.85), (0.02, 0.40, -0.09), [("p", -3, 1.5, 0.06, 0.03), ("n", 3, 20, 0.12, 0.10, -0.1), ("p", 7, 19, 0.15, -0.12, 0.9), ("p", 24.5, 30, 0.06, 0.04)], [(0, 1.8), (5, 0.7), (12, 0.15), (20, 0.4), (35, 1.9)], 0.0, eye=(2.0, 0.95, -1.6))
+
+
+@move
+def ctTurnLow():
+    # behind him and down at his knees
+    return stretch("ctTurnLow", (0.19, 0.72, 0.41), "scoop", (0.34, -0.12, 0.95), (0.30, -0.10, 0.80), (0.02, 0.335, -0.09), [("p", -3, 1.5, 0.06, 0.03), ("n", 3, 21, 0.14, 0.10, -0.1), ("p", 7, 20, 0.17, -0.12, 0.9), ("p", 25, 30.5, 0.06, 0.04)], [(0, 1.8), (5, 0.7), (12, 0.12), (20, 0.35), (35, 1.9)], 0.0, eye=(1.6, 0.2, -1.3), via=(0.10, 0.86, 0.38))
+
+
+@move
+def ctOutFront():
+    # a step too far: one great stride and his whole body after it, fingertips
+    return stretch("ctOutFront", (0, 1.06, 0.37), "basket", (0.60, 0, 0), (0.16, 0, 0), (0, 0.40, 0.12), [("n", -3, 5, 0.04), ("p", 7, 16, 0.06, 0.20), ("n", 16, 22, 0.05, 0.10), ("p", 24, 29, 0.05, 0.04)], [(0, 2.6), (11, 2.0), (22, 1.9), (35, 2.4)], 0.0, eye=(0, 0.7, 2.0))
+
+
+@move
+def ctOutLow():
+    # a step too far and dying: folds over the front knee and digs it out
+    return stretch("ctOutLow", (0, 0.86, 0.42), "basket", (0.80, 0, 0), (0.26, 0, 0), (0, 0.33, 0.12), [("n", -3, 5, 0.05), ("p", 7, 18, 0.09, 0.20), ("n", 18, 23.5, 0.06, 0.08), ("p", 25.5, 30, 0.05, 0.04)], [(0, 2.4), (11, 1.4), (20, 1.3), (35, 2.2)], 0.0, eye=(0, 0.3, 1.5))
+
+
+@move
+def ctHighBack():
+    # over his head and behind: goes up backwards, back bent like a bow
+    return leap("ctHighBack", (0.02, 1.13, 0.09), "up", (-0.40, 0, 0.05), (-0.24, 0, 0), ((0.12, 0.12, 0.16, 0.2), (0.11, 0.18, 0.10, 0.4)), 0.70, vel=0.2, take=("p", "n"), elbow=(1, 0.0, 0.1), eye=(0, 2.4, -0.4), t2=(0.24, 0, 0), hold=14, low=(0.22, 0.80, 0.20), quick_=0.112)
+
+
+@move
+def ctDiveSide():
+    # laid out flat to the side
+    return laid("ctDiveSide", ("long", [(0, 0), (1, 0), (7, 1)]), (0.10, 1.10, 0.20), "basket", dict(high=0.46, bow=[(0, 0.35), (5, 0.7)], turn=[(0, 0.1), (9, 0.95)]), [(0, 2, 6, (13, 7.0, 2), None), (0, 3, 7, (0, -5, 0), UPPER_)], [(0, 0.6), (20, 0.5), (33, 0.25)], (1, 1), v=1.5, mu=0.5, look=(2, 0.9, 1))
+
+
 # ── not caught ──────────────────────────────────────────────────────────────
 @move
 def ctKneel():
@@ -433,5 +499,7 @@ INFO = dict(
     ctFade=("ctBack", "Back shoulder: falling away"), ctBackHip=("ctBack", "Back shoulder: low"), ctTap=("ctToe", "Sideline: tap, tap"), ctDrag=("ctToe", "Sideline: toe drag"), ctLean1=("ctToe", "Sideline: one hand over the line"),
     ctBrace=("ctTraffic", "In traffic: curls up for the hit"), ctRipAway=("ctSnatch", "In traffic: ripped away"), ctThread=("ctTraffic", "In traffic: slips between two"),
     ctDiveFar=("ctDive", "Dive: both hands"), ctDiveOne=("ctDive", "Dive: one hand"), ctSlideIn=("ctSlide", "Slide: feet first"),
+    ctFarWide=("ctAcross", "Stretch: way out to the side"), ctFarLow=("ctLow", "Stretch: out and low"), ctFarOne=("ctOneRun", "Stretch: one hand, way out"), ctTurnBack=("ctAcross", "Behind him: whips right round"), ctTurnLow=("ctLow", "Behind him: round and low"),
+    ctOutFront=("ctOver", "Too far: one great stride"), ctOutLow=("ctLow", "Too far and low: digs it out"), ctHighBack=("ctBack", "Behind and high: up backwards"), ctDiveSide=("ctDive", "Dive: out to the side"),
     ctKneel=("ctDrop1", "Drop: down on his knees"), ctStare=("ctDrop1", "Drop: looks at his hands"), ctSwing=("ctDrop2", "Drop: swings at the air"),
 )

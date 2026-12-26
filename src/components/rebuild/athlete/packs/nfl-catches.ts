@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "2c681393",
-  bytes: 104730,
+  file: "8b58a000",
+  bytes: 132350,
   like: {
     ctPunch: "ctChest",
     ctBelly: "ctChest",
@@ -38,6 +38,15 @@ export default {
     ctDiveFar: "ctDive",
     ctDiveOne: "ctDive",
     ctSlideIn: "ctSlide",
+    ctFarWide: "ctAcross",
+    ctFarLow: "ctLow",
+    ctFarOne: "ctOneRun",
+    ctTurnBack: "ctAcross",
+    ctTurnLow: "ctLow",
+    ctOutFront: "ctOver",
+    ctOutLow: "ctLow",
+    ctHighBack: "ctBack",
+    ctDiveSide: "ctDive",
     ctKneel: "ctDrop1",
     ctStare: "ctDrop1",
     ctSwing: "ctDrop2",
