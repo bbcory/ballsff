@@ -2,7 +2,7 @@
  * What you wear in Park, and what everybody has on in a game with you. Your outfit is kept on this phone until closets are saved for real
  * (docs/park-data.md); whatever is in there comes back only through `readOutfit`.
  */
-import { parkTeam } from "@/lib/park/game/teams";
+import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
 import { SQUAD_NOW } from "./park-outfits";
 import { TEAM_OUTFITS } from "./team-outfits";
 import { type Outfit, outfitText, readOutfit } from "./wear";
@@ -46,6 +46,20 @@ export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undef
       return [m.id, { ...o, topA: main, topB: second }] as const;
     });
   return Object.fromEntries([...wear(ours, a), ...wear(theirs, c)]);
+}
+
+/** The Old Gym, five on five: men from different teams on one side, so everybody keeps his own clothes and takes his side's color. You lead yours. */
+export function gymOutfits(squad: readonly { id: string }[], them: readonly { id: string }[], mine: Outfit, you = "you"): Record<string, Outfit> {
+  const own = (id: string): Outfit | undefined => {
+    for (const t of PARK_TEAMS) {
+      const i = t.players.findIndex((p) => p.id === id);
+      if (i >= 0) return TEAM_OUTFITS[t.id]?.[i];
+    }
+    return SQUAD_NOW[id];
+  };
+  const dressed = (s: typeof squad) => s.map((m) => ({ id: m.id, outfit: m.id === you ? mine : own(m.id) }));
+  const all = sideOutfits([{ id: you, outfit: mine }, ...dressed(squad).filter((m) => m.id !== you)], dressed(them));
+  return { ...all, [you]: mine };
 }
 
 /**

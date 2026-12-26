@@ -31,3 +31,5 @@ CAST["bigX"] = { ...CAST["big"]!, fit: { ...CAST["big"]!.fit, hat: "none", band:
 CAST["tallX"] = { ...CAST["tall"]!, fit: { ...CAST["tall"]!.fit, glasses: "square", glassC: "#6d4bb8", shoes: "hightop" } };
 CAST["bigR"] = { ...CAST["bigT"]!, fit: { ...CAST["bigT"]!.fit, shoes: "runner" } };
 CAST["bigH"] = { ...CAST["bigT"]!, fit: { ...CAST["bigT"]!.fit, shoes: "hightop" } };
+// Tank top and jeans, with ink on the arms.
+for (const k of ["slim", "you", "big"]) CAST[`${k}J`] = { ...CAST[`${k}T`]!, fit: { ...CAST[`${k}T`]!.fit, top: "tank", low: "jeans", lowA: "#34507c", lowB: "#d9a441", hat: k === "big" ? "none" : CAST[`${k}T`]!.fit!.hat!, band: k === "big" ? "wide" : "none", chain: k === "slim" ? "none" : "gold", topP: k === "slim" ? "stripes" : "plain", number: k !== "slim" } };

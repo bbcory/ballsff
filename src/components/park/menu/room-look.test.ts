@@ -16,6 +16,6 @@ describe("the squad in the waiting room", () => {
     expect(standing([seat({}), seat({ outfit: "nonsense" })])[1]!.outfit).toEqual(SQUAD_NOW["mate1"]);
   });
   it("says one thing about each", () => {
-    expect([seat({ kind: "computer", ready: true }), seat({ host: true }), seat({ ready: true }), seat({})].map(wordFor)).toEqual(["Open spot", "Host", "Ready", "Getting ready"]);
+    expect([seat({ kind: "computer", ready: true }), seat({ host: true }), seat({ ready: true }), seat({})].map(wordFor)).toEqual(["for now", "Host", "Ready", "Getting ready"]);
   });
 });
