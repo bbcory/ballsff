@@ -37,11 +37,11 @@ LANDS = {
         right=[(3, (-0.28, 0.72, 0.20), (-0.1, 0.75, 0.65), (0.3, -0.45, 0.85)), (8, (-0.26, 0.58, 0.20), (0.0, 0.4, 0.9), (0.6, -0.4, 0.7))], left=[(3, (-0.28, 0.72, 0.20), (-0.1, 0.75, 0.65), (0.3, -0.45, 0.85)), (8, (-0.26, 0.58, 0.20), (0.0, 0.4, 0.9), (0.6, -0.4, 0.7))]),
 }
 WHO = {
-    "one": "d_glide d_walk d_torch d_360 d_oopback d_stretch d_late l_over l_scoop l_offer l_sweep l_euro2 l_high l_360 j_oneleg j_onelegl j_onelegr j_run j_flare j_split j_kick j_heel",
-    "stumble": "d_poster d_lean d_side d_put d_putone d_cradle d_pump l_under l_runner l_duck l_inside l_rock l_spin2 j_lean j_into j_under j_double j_heave2",
-    "back": "d_star d_switch d_revone l_float l_drop l_hang j_fade j_fadeup j_left j_right j_pose j_rainbow j_ankles j_away j_side j_archer j_sling",
-    "run": "d_one d_quick d_base d_mule d_oopside d_putleft l_quick l_roll l_switch j_catch j_snap j_pull j_flick j_logo j_sidestep",
-    "heavy": "d_hammer d_axe d_drop d_puttwo d_stand d_toma d_cuff d_cannon l_power l_two l_hop2 j_push j_heave j_cellar j_star",
+    "one": "d_glide d_walk d_torch d_360 d_oopback d_stretch d_late l_over l_scoop l_offer l_sweep l_euro2 l_high l_360 l_mill l_shelf j_oneleg j_onelegl j_onelegr j_run j_flare j_split j_kick j_heel",
+    "stumble": "d_poster d_lean d_side d_put d_putone d_cradle d_pump l_under l_runner l_duck l_inside l_rock l_spin2 l_dip l_heave j_lean j_into j_under j_double j_heave2",
+    "back": "d_star d_switch d_revone l_float l_drop l_hang l_rainbow j_fade j_fadeup j_left j_right j_pose j_rainbow j_ankles j_away j_side j_archer j_sling",
+    "run": "d_one d_quick d_base d_mule d_oopside d_putleft l_quick l_roll l_switch l_wrong l_bait j_catch j_snap j_pull j_flick j_logo j_sidestep",
+    "heavy": "d_hammer d_axe d_drop d_puttwo d_stand d_toma d_cuff d_cannon l_power l_two l_hop2 l_careful l_put j_push j_heave j_cellar j_star",
     "drop": "d_two d_eagle d_knees d_split d_oop d_ooptwo d_clutch d_swing j_pin j_high j_tuck j_hang j_knees j_frog",
 }
 LAND_OF = {m: k for k, ms in WHO.items() for m in ms.split()}
