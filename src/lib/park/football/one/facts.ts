@@ -8,7 +8,7 @@ import type { BallFacts } from "./go";
 
 /** The few things read of the practice: its end, and the run after the catch once it is over. */
 export interface BallSeen {
-  end: { kind: AirEnd["kind"]; over?: boolean; perfect?: boolean } | null;
+  end: { kind: AirEnd["kind"]; bobbled?: boolean; over?: boolean; perfect?: boolean } | null;
   ran?: { td?: boolean } | null | undefined;
   /** The next ball may come (the practice's `ready`). A catch with no run after it (feel A) is over by this. */
   ready?: boolean | undefined;
