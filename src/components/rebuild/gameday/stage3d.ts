@@ -26,7 +26,7 @@ import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
-import { fenceHold, fenceShot, fenceSwing } from "./fence-cam";
+import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -4579,7 +4579,9 @@ export class Stage {
     this.camera.fov = vf * (1 - punch * 0.05) * (1 + this.rush * 0.03);
     this.camera.aspect = aspect;
     const swing = Math.abs(c.orbit) > 0.01;
-    const panX = swing ? c.fx - HALF : (c.fx - HALF) * c.pan;
+    // (After a play at a Park field the shot swings round the man who did it. The switch below put the camera six yards
+    //  across in one frame as the swing began; there it comes on with the swing, slow at both ends: fence-cam.ts.)
+    const panX = parkField() && sim.result ? (c.fx - HALF) * swingPan(c.orbit, c.pan) : swing ? c.fx - HALF : (c.fx - HALF) * c.pan;
     const sx = o.shake > 0.2 ? Math.sin(o.clock * 90) * o.shake * 0.03 : 0;
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
