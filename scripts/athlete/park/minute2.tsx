@@ -1,6 +1,6 @@
 // The first minute as somebody new has it, for the other two games: park/minute2.html?door=three|foot&name=m3 : Park's page with nothing kept, the game tapped, and a person
 // who does only what the screen tells him, a moment after it is there (nothing is said: he drags and taps what he sees, after &lost=8 seconds). A picture of every moment something new
-// is there; until his first basket or catch. (The Cage's: minute.tsx.)
+// is there (the game stands still while it is taken); until his first basket or catch. (The Cage's: minute.tsx.)
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -9,9 +9,9 @@ import { FootballPark } from "@/components/park/football/page";
 import { ParkGame } from "@/lib/park/game/game";
 import { AirPractice } from "@/lib/rebuild/play/air-practice";
 const q = new URLSearchParams(location.search), foot = q.get("door") === "foot", name = q.get("name") ?? "m2", upTo = Number(q.get("for") ?? 40), lost = Number(q.get("lost") ?? 8);
-if (sessionStorage.getItem("once") !== location.search) { sessionStorage.setItem("once", location.search); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); localStorage.setItem("bb-arcade", "1"); location.reload(); await new Promise(() => undefined); }
+if (sessionStorage.getItem("once") !== location.search) { sessionStorage.setItem("once", location.search); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); localStorage.setItem("bb-arcade", "1"); if (q.get("knows")) localStorage.setItem("bb-hoop-thumb", JSON.stringify(Object.fromEntries(q.get("knows")!.split(",").map((k) => [k, 9])))); location.reload(); await new Promise(() => undefined); }
 let sim: ParkGame["sim"] | null = null, air: AirPractice | null = null, balls = 0, lastEnd = ""; const step0 = ParkGame.prototype.step, air0 = AirPractice.prototype.step;
-ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; step0.call(this); };
+ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; if (!frozen) step0.call(this); };
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)); let n = 0, paused = 0, t0 = 0, frozen = false;
 const word = () => document.querySelector("[role=status].absolute .font-display")?.textContent ?? "";
 const sent: Record<string, number> = {};
@@ -36,17 +36,19 @@ if (!foot) {
   let busy = false, held = false, idle = performance.now(), turn = 0;
   setInterval(() => void (async () => {
     if (busy || !sim || !t0 || /Loading the court/.test(document.body.textContent ?? "")) return void (idle = performance.now() * (busy ? 0 : 1) || idle); const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"];
-    if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k ? 1200 : 0); const W = innerWidth, H = innerHeight;
+    if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k === "steal" ? 450 : k ? 1200 : 0); const W = innerWidth, H = innerHeight;
     if (k === "attack" || k === "block" || k === "cut") await drag(W * 0.7, H * 0.7, 0, -90, 7);
     else if (k === "cross" || k === "stay") await drag(W * 0.7, H * 0.6, 90, 0, 7);
     else if (k === "back") await drag(W * 0.7, H * 0.5, 0, 90, 7);
-    else if (k === "pass" || k === "call" || k === "steal") await drag(W * 0.7, H * 0.55, 0, 0, 7);
+    else if (k === "steal" || k === "take") { const b = button(/^Steal$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 30, r.y + 30, 6); await wait(80); send(b, "pointerup", r.x + 30, r.y + 30, 6); } }
+    else if (k === "pass" || k === "call") await drag(W * 0.7, H * 0.55, 0, 0, 7);
     else if (k === "walk") await drag(140, H * 0.65, 50, -20, 5, 500);
+    else if (k === "guard") await drag(140, H * 0.65, 30, -40, 5, 900);
     // (He holds it, and lets go when the light is in the gold: near enough.)
-    else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(220); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(200); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
     // (Nothing said: a drag on the left, then a tap on the biggest button.)
     else if (turn++ % 2 === 0) await drag(140, H * 0.65, 50, -20, 5, 700);
-    else { const b = button(/^(Shoot|Block|Steal)$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(120); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    else { const b = button(/^(Shoot|Contest|Steal)$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(held && b.getAttribute("aria-label") === "Shoot" ? 600 : 120); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
     console.log("DID", k ?? "something of his own", "at", sec()); await wait(700); idle = performance.now() - (k ? 0 : lost * 1000 - 1500); busy = false;
   })(), 100);
 }
@@ -61,7 +63,7 @@ while (Number(sec()) < upTo && !over) {
   for (const [w, at] of since) if (!now.has(w)) { if (!/^\d+(\.\d)?$/.test(w)) console.log(`READ ${at} to ${sec()} s: ${w}`); since.delete(w); }
   const fresh2 = fresh.filter((w) => !/^\d+(\.\d)?$/.test(w) && !seen.has(w)); fresh2.forEach((w) => seen.add(w));
   if (fresh2.length || Number(sec()) - last > 4) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
-  over = foot ? !!air?.carry?.over : !!sim && sim.score[0] > 0; await wait(60);
+  over = foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(60);
 }
 await wait(500); await snap(foot ? `ball ${lastEnd}` : `score ${sim?.score.join(" to ")}`); for (const [w, at] of since) console.log(`READ ${at} on: ${w}`);
 console.log(`MINUTE: ${over ? "first basket or catch" : "nothing yet"} at ${sec()} s, ${n} pictures`); document.title = "done";

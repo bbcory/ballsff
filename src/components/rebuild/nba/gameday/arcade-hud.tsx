@@ -8,6 +8,7 @@ import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ARC, cueFor, onFire, type Light } from "@/lib/rebuild/nba/play/arcade";
 import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { chaserOf, lobLight } from "@/lib/rebuild/nba/play/stunts";
+import { defends, readLearned } from "./teach";
 
 /** The one thing it needs from the court: where a spot on the floor is on the screen. */
 interface Floor {
@@ -57,6 +58,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
   const ball = useRef<HTMLDivElement>(null);
   const chase = useRef<HTMLDivElement>(null);
   const was = useRef("");
+  const told = useRef({ yes: false, at: -1e9 });
   useImperativeHandle(ref, () => ({
     frame(sim, me, floor, page, tick) {
       const a = sim.arc;
@@ -110,7 +112,10 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
       }
       const h = hint.current;
       if (h) {
-        const say = me.side === 1 && c.what === "lane" ? (c.steal === 2 ? "JUMP THE PASS" : "PASS COMING") : "";
+        // (Park, new to defending: one thing at a time, teach.ts. The button lights all the same. Looked up twice a second until he knows.)
+        const lane = me.side === 1 && c.what === "lane";
+        if (lane && !!sim.park && !told.current.yes && performance.now() - told.current.at > 500) told.current = { yes: defends(readLearned()), at: performance.now() };
+        const say = lane && (!sim.park || told.current.yes) ? (c.steal === 2 ? "JUMP THE PASS" : "PASS COMING") : "";
         if (h.textContent !== say) h.textContent = say;
         h.style.opacity = say ? "1" : "0";
       }

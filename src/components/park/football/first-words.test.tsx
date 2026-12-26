@@ -14,3 +14,6 @@ describe("ONE ON ONE, the first go's words", () => {
     expect(at(0.1, -0.1)).toBe("rotate(-90.0deg)");
   });
 });
+it("says he has it before it says run, on either side of the ball", () => {
+  for (const w of ["take", "back"] as const) expect(renderToStaticMarkup(<FirstWords word={w} spot={spot} />)).toContain("Caught! Run");
+});
