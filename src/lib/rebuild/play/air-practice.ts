@@ -38,7 +38,7 @@ const manOf = (e: Ent): Man =>
   });
 
 export class AirPractice extends PlaySim {
-  free: Air;
+  override free: Air;
   readonly mode: AirMode;
   readonly kind: Throw;
   /** The person's man, and the other one. */
@@ -56,9 +56,9 @@ export class AirPractice extends PlaySim {
   private react: number;
   private past: { t: number; x: number; y: number; vx: number; vy: number }[] = [];
 
-  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ public skill = 0.5) {
+  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ readonly level = 0.5) {
     super({ ...o, look: "man", arcade: { o: 0, d: 0 } });
-    const self = this as unknown as { ents: Ent[]; skill: Ent[] | number; targets: Ent[]; order: Ent[] };
+    const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[]; order: Ent[] };
     const wr = this.ents.find((e) => e.role === "WR1")!, cb = this.ents.find((e) => e.role === "CB1")!, qb = this.qb;
     const x = FIELD_W / 2 + side * 15.5;
     Object.assign(qb, { x: FIELD_W / 2, y: -6, sx: FIELD_W / 2, sy: -6 });
@@ -67,7 +67,7 @@ export class AirPractice extends PlaySim {
     const three = mode === "alone" ? [qb, wr] : [qb, wr, cb];
     self.ents = three;
     self.order = three;
-    self.targets = [wr];
+    [self.targets, self.skill] = [[wr], [wr]];
     this.byId = new Map(three.map((e) => [e.id, e]));
     [this.mode, this.kind] = [mode, kind];
     this.wr = manOf(wr);
@@ -75,8 +75,8 @@ export class AirPractice extends PlaySim {
     this.me = mode === "corner" ? this.cb! : this.wr;
     this.free = newAir(this.cb ? [this.wr, this.cb] : [this.wr], FIELD_W);
     const rng: Rng = o.rng;
-    this.err = rng.normal() * (0.2 - skill * 0.13) + (rng.next() < 0.3 * (1 - skill) ? 0.14 : 0);
-    this.react = 0.45 - skill * 0.2;
+    this.err = rng.normal() * (0.2 - level * 0.13) + (rng.next() < 0.3 * (1 - level) ? 0.14 : 0);
+    this.react = 0.45 - level * 0.2;
     // The computer's receiver: up the field, then a change of mind or two.
     const turn = () => (rng.next() < 0.5 ? -1 : 1) * (0.35 + rng.next() * 0.7);
     this.route = [{ at: 0, way: 0 }, { at: 0.6 + rng.next() * 0.35, way: turn() }, { at: 1.15 + rng.next() * 0.3, way: kind === "short" ? Math.PI * 0.8 : turn() * 0.5 }];
@@ -92,10 +92,10 @@ export class AirPractice extends PlaySim {
   press(kind: LeapKind): boolean {
     return this.phase === "live" && leap(this.free, this.me, kind);
   }
-  snap() {
+  override snap() {
     if (this.phase === "pre") (this.phase = "live"), this.events.push("snap");
   }
-  step(dt = 1 / 60) {
+  override step(dt = 1 / 60) {
     if (this.phase === "pre") return;
     const w = this.free, n0 = w.events.length;
     this.t += dt;

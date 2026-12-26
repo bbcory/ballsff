@@ -123,7 +123,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
           const n0 = s.free.events.length;
           s.step();
           for (const e of s.free.events.slice(n0)) {
-            if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) haptic("heavy");
+            if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) haptic("success");
             else if (e.startsWith("hands:") || e.startsWith("bump:")) haptic("light");
           }
         }
