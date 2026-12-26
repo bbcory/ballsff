@@ -11,6 +11,8 @@ localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const W = num("w", 230), H = num("h", 260), N = num("n", 8), GAP = num("gap", 10), EACH = num("each", 2), PW = 844, PH = 390, BIG = num("big", 2), KIND = q.get("kind") ?? "show";
 const { loadHero } = await import("@/components/rebuild/athlete/hero");
+// (&court=cage, shore or gym: where the park is really played. Left out: the arena.)
+if (q.has("court")) { const { setParkCourt } = await import("@/lib/park/court"); setParkCourt(q.get("court") as never, false, { name: "Night Watch", ab: "NW", c: "#1d4f91", c2: "#f4f4f2" }); }
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
 const { want } = await import("@/components/rebuild/athlete/packs");
 await Promise.all(["lobs", "falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle", "stars", "street"].map((p) => want(`nba-${p}` as never)));

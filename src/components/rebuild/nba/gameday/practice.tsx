@@ -648,6 +648,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
   const checkWas = useRef(false);
+  const callWas = useRef(0);
   const flatRef = useRef(false);
   flatRef.current = no3d;
   const gearRef = useRef(false);
@@ -960,6 +961,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             sfx.tick();
           }
           checkWas.current = checking;
+          // (A friend in the squad has just called for the ball: a short sound for the others.)
+          let last = 0;
+          for (const i of s.park.people) if (i !== me.i && s.ents[i]!.team === me.team) last = Math.max(last, s.park.calls.get(i) ?? 0);
+          if (last > callWas.current && s.n - last < 30) sfx.tick();
+          callWas.current = last;
         }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
         if (s.park) setBoard({ h: s.score[0], a: s.score[1], q: 0, t: parkBoard(s) });

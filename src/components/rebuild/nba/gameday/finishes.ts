@@ -22,8 +22,6 @@ export interface Scene {
   fire?: boolean;
   /** It came to him off the glass. */
   glass?: boolean;
-  /** Steps from leaving the floor to the top. */
-  air?: number;
   from?: number;
   kind: ShotKind;
   /** The game step he went up on. */
@@ -311,7 +309,7 @@ export function roll(...of: (string | number)[]): number {
  * ever picked for those, so they are seen about as often as a man gets there on fire.
  */
 export const EARNED: readonly { id: string; from: number; hang: number; glass?: boolean }[] = [
-  // (Thrown off the glass to himself: from anywhere, if the game gives him the time up there for it, 24 steps and more.)
+  // (Thrown off the glass to himself: from anywhere. The park gives him the time up there for it a step after he is told: rules.ts, `lob` by a man on fire.)
   { id: "d_nape", from: 0, hang: 0.5, glass: true },
   { id: "d_line", from: 12.5, hang: 0.45 },
   // (Not with a foot under the rim: he needs the air for it.)
@@ -321,7 +319,7 @@ export const EARNED: readonly { id: string; from: number; hang: number; glass?: 
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
-  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !!s.glass === s.oop ? EARNED.find((x) => !!x.glass === s.oop && (s.oop ? (s.air ?? 0) >= 24 : s.from! >= x.from)) : undefined;
+  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !!s.glass === s.oop ? EARNED.find((x) => !!x.glass === s.oop && (s.oop || s.from! >= x.from)) : undefined;
   if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: !!earned.glass };
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
@@ -400,7 +398,6 @@ export class Finishes {
       foot: e.shot?.foot,
       fire,
       glass: ago(this.glass) < 90,
-      air: e.shot ? e.shot.ideal - e.shot.lift : 0,
       from: two ? 0 : (e.shot?.read.dist ?? 0),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {

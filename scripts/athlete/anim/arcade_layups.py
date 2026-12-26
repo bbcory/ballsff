@@ -110,10 +110,10 @@ def layups(C):
     o["l_careful"] = F(L=10, Rl=18, N=29, E=40, two=True, ball=[(0, (-0.03, 0.55, 0.2)), (10, (-0.09, 0.84, 0.24)), (14, (-0.10, 0.96, 0.26)), (18, (-0.09, 1.08, 0.29))],
         right=([(0, BOTH, HIPR), (10, LOAD, OUTR), (18, PUSH, (-0.6, -0.6, 0.5))], 18), left=([(0, BOTH, HIPR), (10, ((-0.95, -0.15, -0.2), (0, 0.85, 0.5)), OUTR), (16, ((-0.95, -0.1, -0.2), (0, 0.9, 0.4)), OUTR)], 16), off="shield",
         legs=[(13, "long"), (18, "long"), (23, "long")], spine=[(0, 0.18, 0, 0), (12, 0.06, 0, 0), (18, 0.02, 0, 0)], land="wide")
-    # both hands round it all the way, like putting a box on a shelf
-    o["l_shelf"] = F(L=10, Rl=18, N=29, E=40, lead="n", ball=[(0, (0, 0.56, 0.21)), (10, (0, 0.76, 0.30)), (14, (0, 0.92, 0.36)), (18, (0, 1.05, 0.38))],
-        right=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.80, -0.5, -0.3), (0, 0.6, 0.8)), OUTR)], 18), left=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.80, -0.5, -0.3), (0, 0.6, 0.8)), OUTR)], 18),
-        legs=[(13, "stride"), (18, "long"), (23, "long")], spine=[(0, 0.10, 0, 0), (12, 0.14, 0, 0), (18, 0.10, 0, 0)], chest=[(0, 0, 0, 0), (18, 0.06, 0, 0)], land="stag")
+    # both hands round it all the way, swung up and out to the side of him, past the man: from behind, both arms are over there
+    o["l_shelf"] = F(L=10, Rl=18, N=29, E=40, lead="n", ball=[(0, (0.05, 0.56, 0.21)), (10, (0.02, 0.70, 0.30)), (14, (-0.17, 0.92, 0.27)), (18, (-0.29, 1.07, 0.21))],
+        right=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.62, -0.72, -0.2), (-0.25, 0.7, 0.65)), OUTR)], 18), left=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.80, 0.05, -0.55), (0.25, 0.85, 0.4)), (-0.6, -0.6, 0.4))], 18),
+        legs=[(13, "side"), (18, "side"), (23, "long")], hips=[(0, 0, 0, 0), (10, 0, 0.20, -0.05), (14, 0, -0.10, 0.10), (18, 0, -0.18, 0.16), (29, 0, 0, 0), (40, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (10, 0.12, 0.12, -0.05), (18, 0.0, -0.22, 0.10)], chest=[(0, 0, 0, 0), (18, 0, -0.22, 0.06)], land="stag")
     # put up from his shoulder like a shot, the other arm stuck out
     o["l_put"] = F(L=10, Rl=18, N=29, E=40, lead="n", ball=[(0, (-0.09, 0.56, 0.18)), (10, (-0.19, 0.86, 0.10)), (13, (-0.20, 0.90, 0.09)), (18, (-0.12, 1.12, 0.27))],
         right=([(0, SIDE, HIPR), (10, WAITER, (-0.8, -0.6, 0.1)), (13, WAITER, (-0.8, -0.6, 0.1)), (18, PUSH, (-0.6, -0.5, 0.5))], 18), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 7), off="wing",
@@ -147,7 +147,7 @@ NAMES = {
     "l_rainbow": ("l_high", "High off the glass, falling back"),
     "l_dip": ("l_under", "Down between his knees and up again"),
     "l_careful": ("l_power", "Stops and pushes it up"),
-    "l_shelf": ("l_power", "Both hands, like onto a shelf"),
+    "l_shelf": ("l_power", "Both hands, swung up and out round him"),
     "l_put": ("l_over", "Put up from his shoulder"),
     "l_heave": ("l_scoop", "Heaved up from his waist"),
 }
