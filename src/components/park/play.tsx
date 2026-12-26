@@ -16,14 +16,22 @@ import {
 import { Check } from "lucide-react";
 import { Sheet } from "@/components/gameday/parts";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
-import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
-import { TEAM_OUTFITS } from "@/components/park/clothes/team-outfits";
+import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
+import type { Me } from "@/components/park/menu/closet";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
-import { gymSides, parkPicks, parkSquadFor, type ParkPick } from "@/lib/park/game/squad";
+import {
+  gymAfter,
+  gymGame,
+  gymRun,
+  parkPicks,
+  parkSquadFor,
+  type GymRun,
+  type ParkPick,
+} from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
 import type { CareerPlayer } from "@/lib/career/contract";
 import { loadCareer } from "@/lib/career/store";
@@ -66,6 +74,16 @@ const Friends = lazy(async () => {
     },
   };
 });
+
+/** What he wears: his player stands there and tries it on. (Brings the 3D with it.) */
+const Closet = lazy(() =>
+  import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })),
+);
+const closetMan = (slot: number | null): Promise<Me> =>
+  Promise.all([
+    import("@/components/park/menu/closet"),
+    parkSquadFor(slot).catch(() => parkSquadFor(null)),
+  ]).then(([m, squad]) => m.meOf(squad[0]!));
 
 /** His career player, drawn. (Brings the 3D with it, so only where there is one.) */
 const Face = lazy(() => import("@/components/career/figure").then((m) => ({ default: m.Figure })));
@@ -125,6 +143,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  /** The man in the closet, while it is open. */
+  const [closet, setCloset] = useState<Me | null>(null);
   // Who he is: one of his own career players on this phone, or the stand-in.
   const [picks, setPicks] = useState<ParkPick[]>([]);
   const [said, setSaid] = useState(() => whoIsYou(phone()));
@@ -186,6 +206,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         <Friends onClose={() => setFriends(false)} />
       </Suspense>
     );
+  if (closet)
+    return (
+      <Suspense fallback={null}>
+        <Closet me={closet} onClose={() => setCloset(null)} />
+      </Suspense>
+    );
   return (
     <Sheet title="Park" onClose={onClose}>
       {cut && (
@@ -215,6 +241,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           keepYou(phone(), slot);
           setSaid(slot);
         }}
+        onCloset={() => void closetMan(you).then(setCloset, () => undefined)}
       />
       {/* (A game to go on with is against the team he played last: once is enough.) */}
       {!cut && (
@@ -244,7 +271,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         <p className="mt-2 text-[14px] leading-snug">
           Walk in and get put on a team.{" "}
           {beatenTeams(record).length > 1 && "Two of them are men you've beaten. "}
-          The whole floor, first to 21, and it never stops.
+          The whole floor, first to 21, and it never stops. Win and your five stay on.
         </p>
         <button type="button" onClick={() => play(GYM)} className="rx-alt mt-3">
           Play five on five
@@ -307,15 +334,17 @@ function Won({ n, text }: { n: number; text: (n: number) => string }) {
   );
 }
 
-/** One small row: his face, his name, and who else he could be. (His closet's button goes at the end of it.) */
+/** Him: his face, his name, who else he could be, and what he wears. */
 function You({
   picks,
   you,
   onPick,
+  onCloset,
 }: {
   picks: ParkPick[];
   you: number | null;
   onPick: (slot: number | null) => void;
+  onCloset: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [man, setMan] = useState<CareerPlayer | null>(null);
@@ -360,14 +389,23 @@ function You({
                 : "Make a player in Career and play as him here"}
           </span>
         </span>
+      </div>
+      <div className={`mt-3 grid gap-2 ${picks.length ? "grid-cols-2" : ""}`}>
+        <button
+          type="button"
+          onClick={onCloset}
+          className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
+        >
+          Closet
+        </button>
         {picks.length > 0 && (
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="min-h-11 shrink-0 rounded-xl border border-border px-3 text-[14px] font-bold"
+            className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
           >
-            Change
+            Change player
           </button>
         )}
       </div>
@@ -427,23 +465,14 @@ function Game({
   onDone: () => void;
 }) {
   const me = men[0]!;
-  // Street clothes for three on three. Ten men on one floor stay in uniform: nobody could tell the sides apart.
-  useDressed(() =>
-    foe === GYM
-      ? {}
-      : {
-          ...SQUAD_NOW,
-          [me.id]: SQUAD_NOW["you"],
-          ...Object.fromEntries(
-            parkTeam(foe).players.map((p, i) => [p.id, TEAM_OUTFITS[foe]?.[i]]),
-          ),
-        },
-  );
+  // Street clothes for three on three, his from the closet. Ten men on one floor stay in uniform: nobody could tell the sides apart.
+  useDressed(() => (foe === GYM ? {} : gameOutfits(foe, myOutfit(), me.id)));
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
   // (It is the other team's court: the place wears their name and colors.)
-  const [{ seed, start }, setRun] = useState(() => {
+  const [{ seed, start, gym }, setRun] = useState(() => {
     theirCourt(foe, court);
-    return { seed: from?.seed ?? newSeed(), start: from as ParkSave | null };
+    const seed = from?.seed ?? newSeed();
+    return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
   });
   /** Nothing moves while he is asked whether he wants to leave. */
   const hold = useRef(false);
@@ -452,10 +481,6 @@ function Game({
     hold.current = v;
     setAsking(v);
   }, []);
-  const again = useCallback(() => {
-    ask(false);
-    setRun({ seed: newSeed(), start: null });
-  }, [ask]);
   useEffect(() => {
     theirCourt(foe, court);
     return () => setParkCourt(null);
@@ -466,8 +491,7 @@ function Game({
     [foe, court, seed, you],
   );
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
-    const five =
-      foe === GYM ? gymSides(me, beatenTeams(recordOf(phone())), seed, PARK_TEAMS) : null;
+    const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS) : null;
     const game = new ParkGame({
       seed,
       squad: five?.squad ?? men,
@@ -549,7 +573,13 @@ function Game({
       },
     };
     return [online, game];
-  }, [foe, seed, start, me, men, keep]);
+  }, [foe, seed, start, gym, me, men, keep]);
+  // (In the gym the winners stay on, and the next five come up.)
+  const again = useCallback(() => {
+    ask(false);
+    const won = game.over && game.winner === 0;
+    setRun((r) => ({ seed: newSeed(), start: null, gym: gymAfter(r.gym, won) }));
+  }, [ask, game]);
   // Leaving in the middle is asked about once; after the end there is nothing to lose.
   const leave = useCallback(() => (game.over ? onDone() : ask(true)), [game, onDone, ask]);
   return (
@@ -564,6 +594,7 @@ function Game({
             hold={hold}
             asking={asking}
             foe={foe}
+            row={gym.wins}
             onAway={() => keep(game)}
             onLeave={leave}
             onStay={() => ask(false)}
@@ -583,6 +614,7 @@ function Game({
 /** What the court's own screen doesn't say here: who has to take it back, win by two, "Leave?", and how it ended. */
 function Hud({
   foe,
+  row,
   game,
   hold,
   asking,
@@ -593,6 +625,8 @@ function Hud({
   onTeams,
 }: {
   foe: string;
+  /** The gym: how many in a row his five had won before this one. */
+  row: number;
   game: ParkGame;
   hold: RefObject<boolean>;
   asking: boolean;
@@ -642,7 +676,7 @@ function Hud({
       <>
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
-        {ended && <End foe={foe} game={game} onAgain={onAgain} onTeams={onTeams} />}
+        {ended && <End foe={foe} row={row} game={game} onAgain={onAgain} onTeams={onTeams} />}
       </>
     );
   if (asking)
@@ -709,11 +743,13 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
 /** Over the top and along the bottom: what is between them is the winners putting their hands in, and everybody walking off. */
 function End({
   foe,
+  row,
   game,
   onAgain,
   onTeams,
 }: {
   foe: string;
+  row: number;
   game: ParkGame;
   onAgain: () => void;
   onTeams: () => void;
@@ -743,7 +779,13 @@ function End({
         </p>
         <p className="mt-1.5 text-[14px] leading-snug">
           {nameOf(foe)}
-          {wins > 0 && `. ${foe === GYM ? wonThere(wins) : beaten(wins)}`}
+          {foe === GYM
+            ? won
+              ? row > 0
+                ? `. ${row + 1} in a row, your five stay on`
+                : ". Your five stay on"
+              : ". The next team takes you"
+            : wins > 0 && `. ${beaten(wins)}`}
           {me && (
             <span className="text-muted-foreground">
               . You: {n(me.pts, "point")}, {n(me.orb + me.drb, "rebound")}, {n(me.ast, "assist")}
@@ -764,7 +806,7 @@ function End({
           onClick={onAgain}
           className="min-h-12 rounded-2xl bg-primary px-7 font-bold text-primary-foreground"
         >
-          Run it back
+          {foe !== GYM ? "Run it back" : won ? "Next five" : "Get back in"}
         </button>
       </div>
     </div>
