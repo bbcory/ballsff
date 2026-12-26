@@ -125,19 +125,36 @@ describe("football Park through the link", () => {
       const thumbs = [wander(far, 1), wander(host, 2)];
       // What the running phone's game looked like at each step, to hold the far phone's against.
       const was = new Map<number, string>();
+      let hooked = false;
       const game = () => host.game as FootGame<LotDoor>;
       let [checked, behind, most, bytes, pictures] = [0, 0, 0, 0, 0];
       const look = (d: LotDoor) =>
-        JSON.stringify([d.picture().men, d.picture().ball, d.picture().stage]);
+        JSON.stringify([
+          d.picture().stage,
+          d.picture().left,
+          d.picture().turn,
+          d.save(),
+          d.picture().men,
+          d.picture().ball,
+        ]);
       f.run(150, (now) => {
         me.tick(now);
         him.tick(now);
         for (const t of thumbs) t(now);
         if (!host.game) return;
-        was.set(game().n, look(game().door));
-        was.delete(game().n - 600);
+        if (!hooked) {
+          // The running game as it is just before each step, with everything done at that step.
+          hooked = true;
+          const d = game().door;
+          const step = d.step.bind(d);
+          d.step = () => {
+            was.set(game().n, look(d));
+            was.delete(game().n - 600);
+            step();
+          };
+        }
         const c = copyOf(far);
-        if (c.door && c.told) {
+        if (c.door && c.told && c.behind > 0) {
           const mine = c.told.n - c.behind;
           const then = was.get(mine);
           if (then !== undefined) {
@@ -187,17 +204,15 @@ describe("football Park through the link", () => {
       f.run(20, him.tick);
       const c = copyOf(far);
       expect(c.mended).toBe(0);
-      // Its game goes wrong by itself (as two different phones' arithmetic might): a stick the other phone never sent.
-      c.door!.seat(0, true);
-      for (let i = 0; i < 400 && c.door!.picture().stage !== "play"; i++) f.run(0.1, him.tick);
-      c.door!.stick(0, 1, 1);
-      c.door!.press(0, "dive");
+      // Its game goes wrong by itself (as two different phones' arithmetic might): a touchdown the other phone never saw.
+      c.door!.game.g.score[0] += 7;
       f.run(40, him.tick);
       expect(c.mended).toBeGreaterThanOrEqual(1);
       const host = f.phones.get(3)!.game as FootGame<LotDoor>;
       f.run(1);
       expect(c.door!.picture().score).toEqual(host.door.picture().score);
-      expect(c.behind).toBeLessThan(40);
+      // (Between plays the running phone speaks less often, so the far one is told less often how far it may go.)
+      expect(c.behind).toBeLessThan(150);
     },
   );
 

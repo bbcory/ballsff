@@ -364,6 +364,8 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   private tops = new Map<number, FootTop>();
   private next = 0;
   private owed = 0;
+  /** The step this phone's game was last started from: that choice needs no checking again. */
+  private from = -1;
 
   constructor(private readonly make: Make<D>) {}
   /** The game to draw. Null until this phone has one. */
@@ -377,6 +379,7 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   private start([n, save, i, on, sticks]: FootTop) {
     this.core = new FootCore(this.make(save), n);
     this.core.set(on, sticks);
+    this.from = n;
     this.next = i;
     for (const k of this.ins.keys()) if (k < i) this.ins.delete(k);
     for (const k of this.tops.keys()) if (k <= n) this.tops.delete(k);
@@ -385,11 +388,15 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     const s = picture as FootSent | null;
     if (!s || typeof s !== "object" || !Number.isInteger(s.n) || !Number.isInteger(s.i)) return;
     this.told = s;
+    if (s.t && s.t[0] > this.from && this.core) this.tops.set(s.t[0], s.t);
     if (!s.t || !s.q) return;
     for (const c of s.q) if (c[0] >= this.next || !this.core) this.ins.set(c[0], c);
     // No game here yet, or one that can't go on (a call it never got): start from the game as this down began.
     const whole = s.q.length === s.i - s.t[2];
-    if (whole && (!this.core || this.stuck())) this.start(s.t);
+    if (whole && (!this.core || this.stuck())) {
+      this.start(s.t);
+      this.calls();
+    }
   }
   /** The next call hasn't come though the other phone has made it: this phone can't play on until it has. */
   private stuck() {
@@ -402,8 +409,10 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   }
   happened(event: unknown) {
     if (!Array.isArray(event)) return;
-    if (event[0] === "t") this.tops.set(event[1] as number, event.slice(1) as FootTop);
-    else if (typeof event[0] === "number" && event[0] >= this.next)
+    if (event[0] === "t") {
+      if ((event[1] as number) > this.from)
+        this.tops.set(event[1] as number, event.slice(1) as FootTop);
+    } else if (typeof event[0] === "number" && event[0] >= this.next)
       this.ins.set(event[0], event as FootIn);
   }
   ease(dt: number) {
@@ -414,11 +423,17 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     let steps = Math.floor(this.owed);
     this.owed -= steps;
     if (told.n - core.n > steps + 12) steps += FOOT.hurry;
-    for (let s = 0; s < steps && this.core!.n < told.n; s++) if (!this.one()) break;
+    for (let s = 0; s < steps && this.core!.n < told.n; s++) {
+      if (!this.calls()) return;
+      this.core!.step();
+    }
+    // What was done at the step this phone has reached is done here as soon as it is known: a choice shows at once.
+    this.calls();
   }
-  /** One step, with the calls that were made before it. False: a call is missing. */
-  private one() {
+  /** Make the calls that were made at or before this step. False: one is missing, and this phone can't play on. */
+  private calls() {
     let core = this.core!;
+    // First, a choice between plays reached: is this the same game?
     const top = this.tops.get(core.n);
     if (top) {
       this.tops.delete(core.n);
@@ -430,16 +445,11 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     }
     for (;;) {
       const call = this.ins.get(this.next);
-      if (!call) {
-        if (this.next < this.told!.i) return false;
-        break;
-      }
-      if (call[1] > core.n) break;
+      if (!call) return this.next >= this.told!.i;
+      if (call[1] > core.n) return true;
       this.ins.delete(this.next++);
       core.take(call);
     }
-    core.step();
-    return true;
   }
   reset() {
     // Another phone runs the game now, from the top of a down: this one starts again from what it sends.
@@ -447,6 +457,7 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     this.ins.clear();
     this.tops.clear();
     this.next = 0;
+    this.from = -1;
     this.told = null;
   }
 }
