@@ -89,7 +89,7 @@ export class AirMan {
     const v = Math.hypot(m.vx, m.vy), l = m.leap!;
     if (kind === "dive") {
       // (Set to his own time in the air, held until he is down. Out of a jump he only tips over: no push off the grass.)
-      const over = ((l as { from?: number }).from ?? 0) > 0 ? 2 / DIVE : 0;
+      const over = l.from > 0 ? 2 / DIVE : 0;
       r.show("auDive", { in: over ? 0.12 : 0.05, out: 0.25, hold: true, from: over, speed: Math.max(0.7, Math.min(2, ((DIVE / 30) * (1 - over)) / Math.max(0.2, l.len))) });
       return;
     }
