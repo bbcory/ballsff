@@ -63,6 +63,10 @@ export interface FieldPlace {
   setKit?(kit: Kit): void;
   celebrate?(text: string, color: string): void;
   event?(ev: string): void;
+  /** The score, and the down and yards to go (0 = between downs). */
+  score?(home: number, away: number, down: number, toGo: number): void;
+  /** What a hit throws up off this ground, as a color (the stadium's is grass). */
+  dust?: number;
   tick?(clock: number, hype: number): void;
   noAir?(): void;
   thin?(part: number): void;
@@ -647,6 +651,13 @@ export function fieldArena<T extends new () => object>(
       };
       for (const c of this.over.children)
         if (c !== this.rings.group && c !== me.party?.group) c.visible = false;
+      // What a hit throws up is the place's own ground, not turf: no clods of grass, and its own color.
+      const party = (me as unknown as { party?: { dust(...a: unknown[]): void } }).party;
+      if (party && place.dust !== undefined) {
+        const dust = party.dust.bind(party);
+        party.dust = (now, x, z, count, size, _clods, way, _tint, high) =>
+          dust(now, x, z, (count as number) + 4, size, 0, way ?? [0, 0], place.dust, high ?? 0);
+      }
       // Sparks that belong to a stadium's upper deck (phones, fireworks) have nowhere to be here.
       const [emit, burst] = [
         this.sparks.emit.bind(this.sparks),
@@ -664,6 +675,10 @@ export function fieldArena<T extends new () => object>(
     override event(ev: string, sim: unknown) {
       super.event(ev, sim);
       this.place.event?.(ev);
+    }
+    /** The score and the down, for the place's board (stage3d.ts passes it on; the stadium has no such call). */
+    setScore(home: number, away: number, down = 0, toGo = 0) {
+      this.place.score?.(home, away, down, toGo);
     }
     /** A phone that can't keep up: what is in the air goes first, then half the people. */
     override level(n: number, high: number, wide?: number) {

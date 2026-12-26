@@ -253,3 +253,21 @@ call; it needs a call from the game, as basketball's `setScore`), goalposts (a p
 dust a hit throws up is still the stadium's grass green, and the yard numbers lie on their sides.
 On the bench, edits to this folder are not seen until `http://127.0.0.1:5334/fresh` is opened: its watcher skips
 anything under `places/`.
+
+### The Lot, second pass (Dec 25, late night)
+After the lead's look from the normal camera. Behind both end lines: a wall painted from end to end and washed with
+light, trucks and cars facing the field with their lights on, people on them, and a crowd three deep behind the far
+line (two behind the near one). Shop fronts are pictures now (one sheet: four fronts with neon names and things in the
+windows, and the wall), the field between the goal lines is painted a deep blue in five-yard bands with a gold edge,
+the pools are stronger, the ropes are fuller, the people start at a big hit as well as a touchdown, and what a hit
+throws up is grey with no clods of grass (`FieldPlace.dust`).
+
+The score and the down: `Stage.score(home, away, down, toGo)` in stage3d.ts (the one line added to a shared file, with
+the lead's leave) passes them to a place that has `setScore`; the stadium has none and nothing happens there. The Lot
+puts the score on its board and "2ND & 7" along the top. Nobody calls it yet: the football screens have to.
+
+Numbers at 50 by 40 yards (whole frame, 22 men, as before): 98 draws, 481k triangles; lighter build stepped all the way
+down 69 draws, 178k (stadium 71, 294k). One plain picture without the shadow and finish passes, to compare by the number
+of men: stadium with 22 men 73 draws, 297k; the Lot with 22 men 76, 369k; with 14 men 60 draws, 328k. So with Park's
+5 to 7 a side it is well under on draws and still about 30k triangles over the stadium with all 22. (Measured before
+the last thinning of the second rope row and the near end; not measured again after it.)

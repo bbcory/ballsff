@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { Board } from "../courts/board";
+import { Sheet } from "../courts/kit";
 import {
   at,
   Baker,
@@ -150,6 +151,17 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   };
   zone(-L - EZ, kit?.ez ?? "#8a2a3a", kit?.ezName ?? "Visitors", true);
   zone(0, kit?.own?.c ?? kit?.oc ?? "#2a4a8a", kit?.own?.name ?? "Home", false);
+  // The field's own paint between the goal lines: deep blue in bands five yards wide, and a fat gold edge.
+  for (let y = 0; y < size.len; y += 5) {
+    c.globalAlpha = (y / 5) % 2 ? 0.62 : 0.5;
+    c.fillStyle = "#143a5e";
+    box(-H, -y * 3, H, -(y + 5) * 3);
+  }
+  c.globalAlpha = 0.9;
+  c.strokeStyle = "#e0a03a";
+  c.lineWidth = 2.2 * PX;
+  c.strokeRect(px(-H - 1.6), pz(-L - EZ - 1.6), (W + 3.2) * PX, (L + 2 * EZ + 3.2) * PX);
+  c.globalAlpha = 1;
   c.strokeStyle = "#f4f1e6";
   c.fillStyle = "#f4f1e6";
   c.lineCap = "butt";
@@ -209,6 +221,134 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   return cv;
 }
 
+const SHEET = [1024, 512] as const;
+const shopUv = (i: number): [number, number, number, number] => {
+  const [x, y] = [(i % 2) * 512, Math.floor(i / 2) * 192];
+  return [
+    (x + 2) / SHEET[0],
+    1 - (y + 190) / SHEET[1],
+    (x + 510) / SHEET[0],
+    1 - (y + 2) / SHEET[1],
+  ];
+};
+const wallUv: [number, number, number, number] = [
+  2 / SHEET[0],
+  1 - 510 / SHEET[1],
+  1022 / SHEET[0],
+  1 - 386 / SHEET[1],
+];
+const FRONTS: { name: string; ink: string; wall: string; awn: string; in: number }[] = [
+  { name: "TYRES & BRAKES", ink: "#ffb52e", wall: "#3a2a36", awn: "#b23a48", in: 1 },
+  { name: "NOODLES", ink: "#ff4fa8", wall: "#2c3350", awn: "#e0a03a", in: 2 },
+  { name: "CORNER STORE", ink: "#3ff0e0", wall: "#40283c", awn: "#2f6f8a", in: 0 },
+  { name: "KEYS CUT", ink: "#5dff7a", wall: "#2a2748", awn: "#3f7f6a", in: 3 },
+];
+/** Four shop fronts and the long wall behind the end lines, on one sheet. Every name is made up. */
+function paintFronts(lite: boolean): HTMLCanvasElement {
+  const k = lite ? 0.5 : 1;
+  const [cv, c] = canvas(SHEET[0] * k, SHEET[1] * k);
+  c.scale(k, k);
+  const rnd = roll(23);
+  const glow = (text: string, x: number, y: number, h: number, ink: string, max: number) => {
+    c.save();
+    c.shadowColor = ink;
+    c.shadowBlur = h * 0.7;
+    word(c, text, x, y, h, ink, { max, lean: 0.1 });
+    word(c, text, x, y, h, ink, { max, lean: 0.1 });
+    c.shadowBlur = 0;
+    c.globalAlpha = 0.6;
+    word(c, text, x, y, h * 0.96, "#ffffff", { max: max * 0.99, lean: 0.1 });
+    c.restore();
+  };
+  FRONTS.forEach((sh, i) => {
+    const [x0, y0] = [(i % 2) * 512, Math.floor(i / 2) * 192];
+    c.fillStyle = sh.wall;
+    c.fillRect(x0, y0, 512, 192);
+    c.fillStyle = "#15122c";
+    c.fillRect(x0 + 26, y0 + 6, 460, 52);
+    glow(sh.name, x0 + 256, y0 + 33, 34, sh.ink, 420);
+    const ag = c.createLinearGradient(0, y0 + 62, 0, y0 + 86);
+    ag.addColorStop(0, sh.awn);
+    ag.addColorStop(1, "#1a1626");
+    c.fillStyle = ag;
+    c.fillRect(x0 + 14, y0 + 62, 484, 22);
+    const [wx, wy] = [x0 + 34, y0 + 92];
+    const lit = c.createLinearGradient(0, wy, 0, wy + 88);
+    lit.addColorStop(0, "#fff0c4");
+    lit.addColorStop(1, "#f0a850");
+    c.fillStyle = lit;
+    c.fillRect(wx, wy, 318, 88);
+    c.fillStyle = "rgba(60,26,40,0.62)";
+    if (sh.in === 0)
+      for (let r = 0; r < 3; r++)
+        for (let j = 0; j < 12; j++)
+          c.fillRect(wx + 8 + j * 26, wy + 12 + r * 26 + (rnd() < 0.5 ? 4 : 0), 18, 18);
+    else if (sh.in === 1)
+      for (let j = 0; j < 5; j++) {
+        c.beginPath();
+        c.arc(wx + 36 + j * 62, wy + 50, 26, 0, TAU);
+        c.fill();
+        c.fillStyle = "rgba(255,240,200,0.7)";
+        c.beginPath();
+        c.arc(wx + 36 + j * 62, wy + 50, 11, 0, TAU);
+        c.fill();
+        c.fillStyle = "rgba(60,26,40,0.62)";
+      }
+    else if (sh.in === 2) {
+      c.fillRect(wx, wy + 62, 318, 26);
+      for (let j = 0; j < 5; j++) {
+        const x = wx + 30 + j * 62 + rnd() * 14;
+        c.beginPath();
+        c.ellipse(x, wy + 46, 13, 22, 0, 0, TAU);
+        c.fill();
+        c.beginPath();
+        c.arc(x, wy + 18, 10, 0, TAU);
+        c.fill();
+      }
+    } else
+      for (let r = 0; r < 4; r++)
+        for (let j = 0; j < 14; j++) c.fillRect(wx + 8 + j * 22, wy + 8 + r * 20, 4, 14);
+    c.fillStyle = "rgba(20,14,44,0.9)";
+    for (const x of [wx - 5, wx + 104, wx + 212, wx + 318]) c.fillRect(x, wy - 4, 6, 96);
+    c.fillStyle = "#1b1838";
+    c.fillRect(x0 + 380, y0 + 92, 96, 100);
+    c.fillStyle = "#f6c878";
+    c.fillRect(x0 + 392, y0 + 102, 72, 58);
+  });
+  // The wall: the lot's name from end to end in fat letters, arrows and shapes in loud paint over old brick.
+  const [y0, h] = [386, 124];
+  c.fillStyle = "#3a2c3a";
+  c.fillRect(0, y0, 1024, h);
+  const inks = ["#3ff0e0", "#ff4fa8", "#ffb52e", "#7d6bff", "#f2f0e6", "#5dff7a"];
+  for (let i = 0; i < 26; i++) {
+    c.fillStyle = inks[i % 6]!;
+    c.globalAlpha = 0.8;
+    c.beginPath();
+    const x = (i * 41 + 13) % 1024;
+    if (i % 3 === 0) c.arc(x, y0 + 20 + ((i * 37) % 84), 10 + (i % 4) * 5, 0, TAU);
+    else if (i % 3 === 1) c.rect(x, y0 + 8 + ((i * 53) % 96), 46, 12);
+    else {
+      c.moveTo(x, y0 + 110);
+      c.lineTo(x + 22, y0 + 60);
+      c.lineTo(x + 44, y0 + 110);
+    }
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  for (const [text, x, ink] of [
+    ["THE LOT", 190, "#ffb52e"],
+    ["RUN IT BACK", 512, "#f2f0e6"],
+    ["THE LOT", 834, "#3ff0e0"],
+  ] as const)
+    word(c, text, x, y0 + h / 2, 70, ink, {
+      max: 300,
+      out: "#120f33",
+      outW: 0.24,
+      drop: "#120f33",
+    });
+  return cv;
+}
+
 export function make(
   g: THREE.Group,
   keep: Keep,
@@ -249,7 +389,13 @@ export function make(
     y: number,
     z: number,
     o: { r?: number; glow?: boolean } = {},
-  ) => void m.add(chunk(w, h, d, o.r ?? 0.2), o.glow ? c : bk.lit(c), at(x, y, z));
+  ) =>
+    // (What only glows is a plain box: nobody sees its corners.)
+    void m.add(
+      o.glow ? new THREE.BoxGeometry(w, h, d) : chunk(w, h, d, o.r ?? 0.2),
+      o.glow ? c : bk.lit(c),
+      at(x, y, z),
+    );
   const hard = new Mass();
   const lamp = new Mass();
   const heads = new Mass();
@@ -301,7 +447,7 @@ export function make(
             pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 1.9));
             ${lite ? "" : "vec3 d = normalize(uLamp[i] - vFl); streak += pow(max(dot(r, d), 0.0), 110.0) + 0.12 * pow(max(dot(r, d), 0.0), 12.0);"}
           }
-          float on = clamp(pools * 0.95, 0.0, 1.12) * (1.0 - uDip * 0.3);
+          float on = clamp(pools * 1.15, 0.0, 1.28) * (1.0 - uDip * 0.3);
           vec3 shade = vec3(0.11, 0.1, 0.19);
           float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
           vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
@@ -309,6 +455,10 @@ export function make(
           // The shops' light lying across the pavement and out onto the lot's edge.
           float edge = exp(-max(uSize.z + 14.0 - abs(vFl.x), 0.0) * 0.07);
           outgoingLight += (paint + 0.02) * vec3(1.0, 0.66, 0.3) * edge * 0.8;
+          // Behind each end line: headlights across the ground, and the wall's lamps.
+          float past = max(-(vFl.z + uSize.y + 30.0), vFl.z - 30.0);
+          float ends = step(0.0, past) * exp(-past * 0.035) * smoothstep(uSize.x + 70.0, uSize.x + 10.0, abs(vFl.x));
+          outgoingLight += (paint + 0.03) * vec3(1.15, 0.98, 0.72) * ends * 1.1;
           float fr = 0.14 + 0.5 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
           ${
             lite
@@ -362,7 +512,9 @@ export function make(
 
   // ── what stands on it ──
   const paints = ["#d8d2c2", "#b23a48", "#2f6f6a", "#4a4a7a", "#8a8298", "#3a6a8a", "#c98a3a"];
+  /** Where somebody sits on a car: the spot, and which way he faces. */
   const seats: [number, number, number, number][] = [];
+  const pics = new Sheet();
   for (const s of [-1, 1]) {
     // Ropes on posts three yards off the line; cars nosed in behind them; then the pavement, the shops, flats above.
     for (let z = EZ + 6; z >= -L - EZ - 6; z -= 14)
@@ -383,8 +535,9 @@ export function make(
         box(lamp, 0.16, 0.5, 1.1, col("#ff3a30"), cx + s * 7.6, 2.9, z + dz, { glow: true });
       }
       // Somebody on the hood, somebody on the roof.
-      seats.push([cx - s * 5.2, van ? 3.9 : 2.0, z + (rnd() - 0.5) * 2, s]);
-      if (rnd() < 0.6) seats.push([cx + s * 0.6, van ? 4.1 : 4.05, z + (rnd() - 0.5) * 2, s]);
+      seats.push([cx - s * 5.2, van ? 3.9 : 2.0, z + (rnd() - 0.5) * 2, -s * (Math.PI / 2)]);
+      if (rnd() < 0.6)
+        seats.push([cx + s * 0.6, van ? 4.1 : 4.05, z + (rnd() - 0.5) * 2, -s * (Math.PI / 2)]);
     }
     hard.quad(
       V(s * WALK, 0.05, NEAR + 60),
@@ -398,7 +551,14 @@ export function make(
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
       box(hard, 64, tall, 58, wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
-      box(lamp, 0.3, 8, 40, col(i % 3 ? "#ffd28a" : "#fff0c4"), face, 5.4, z, { glow: true });
+      // Its front: a lit window with what is inside, a door, its name in neon.
+      pics.put(
+        [face, 0, z + (s > 0 ? -23 : 23)],
+        [face, 0, z + (s > 0 ? 23 : -23)],
+        15,
+        shopUv((i + (s > 0 ? 2 : 0)) % 4),
+        col("#ffffff"),
+      );
       box(
         hard,
         3.6,
@@ -408,17 +568,6 @@ export function make(
         face - s * 1.8,
         10.2,
         z,
-      );
-      box(
-        lamp,
-        0.3,
-        2.8,
-        26,
-        col(["#3ff0e0", "#ff4fa8", "#ffb52e", "#7d6bff", "#5dff7a"][(i + (s > 0 ? 2 : 0)) % 5]!),
-        face,
-        13.6,
-        z,
-        { glow: true },
       );
       for (let f = 0; f < Math.floor((tall - 18) / 11); f++)
         for (let w = 0; w < 5; w++)
@@ -446,7 +595,7 @@ export function make(
   // it): a yard wall with the lot's name on it in bulbs, a food truck with its hatch lit, a few more fronts.
   for (let x = -H - 200; x <= H + 200; x += 62)
     box(hard, 3, 34, 3, col("#2c3050"), x, 17, FAR - 46, { r: 0.5 });
-  box(hard, W + 520, 5, 34, col("#32365a"), 0, 36, FAR - 46);
+  box(hard, W + 520, 5, 34, col("#4a4f7c"), 0, 36, FAR - 46);
   for (let x = -H - 200; x <= H + 200; x += 40)
     box(lamp, 1.2, 1.2, 1.2, col("#ffb060"), x, 44, FAR - 30, { glow: true });
   for (let i = 0; i < 22; i++) {
@@ -492,14 +641,74 @@ export function make(
   }
   // The board's legs and back (the board itself is made further down).
   for (const [bx, bz] of [
-    [H * 0.2 + 17, FAR - 6.6],
-    [-H * 0.2 - 17, NEAR + 30.6],
+    [H * 0.2 + 17, FAR - 13.6],
+    [-H * 0.2 - 17, NEAR + 13.6],
   ] as const) {
     for (const dx of [-13, 13])
-      hard.add(chunk(0.8, 13, 0.8, 0.2), bk.lit(steel), at(bx + dx, 6.5, bz));
-    hard.add(chunk(35.4, 11.8, 0.6, 0.4), bk.lit(col("#1a1826")), at(bx, 18.3, bz));
+      hard.add(chunk(0.8, 18.5, 0.8, 0.2), bk.lit(steel), at(bx + dx, 9.25, bz));
+    hard.add(chunk(35.4, 11.8, 0.6, 0.4), bk.lit(col("#1a1826")), at(bx, 23.8, bz));
+  }
+  // Behind both end lines, where the eye goes: a wall painted from end to end and washed with light, and in front
+  // of it trucks and cars facing the field with their lights on, people on them and three deep in front of them.
+  const steady: [number, number, number][] = [];
+  for (const [zl, out, turn] of [
+    [-L - EZ, -1, 0],
+    [EZ, 1, Math.PI],
+  ] as const) {
+    const wz = zl + out * 40;
+    box(hard, W + 150, 17, 2, col("#3a3040"), 0, 8.5, wz + out * 1.2);
+    pics.put(
+      [(out < 0 ? -1 : 1) * (W / 2 + 74), 0.4, wz],
+      [(out < 0 ? 1 : -1) * (W / 2 + 74), 0.4, wz],
+      16.4,
+      wallUv,
+      // (Paint on brick under a few lamps, not a lit sign: held well under the players.)
+      col("#ffffff").multiplyScalar(0.56),
+    );
+    for (let x = -W / 2 - 60; x <= W / 2 + 60; x += 30)
+      box(lamp, 3, 0.5, 1.4, col("#ffe2b0"), x, 17.4, wz - out * 1.4, { glow: true });
+    for (let x = -H * 1.05, i = 0; x <= H * 1.05; x += 12.5, i++) {
+      const big = i % 3 === 1;
+      const vz = zl + out * 24;
+      const body = col(paints[(i + (out > 0 ? 2 : 5)) % paints.length]!);
+      box(hard, big ? 7.4 : 6.4, big ? 6.6 : 2.6, big ? 20 : 15, body, x, big ? 4.3 : 2.3, vz, {
+        r: 0.7,
+      });
+      if (!big)
+        box(hard, 5.8, 2.1, 7.6, mixed(body, col("#ffffff"), 0.08), x, 4.5, vz + out * 1, {
+          r: 0.7,
+        });
+      box(hard, 6.6, 0.6, (big ? 20 : 15) + 0.4, col("#141428"), x, 1.15, vz, { r: 0.25 });
+      const nose = vz - out * (big ? 10 : 7.5);
+      for (const dx of [-2.2, 2.2]) {
+        box(lamp, 1.1, 0.6, 0.16, col("#fff0c8"), x + dx, big ? 3 : 2.6, nose - out * 0.1, {
+          glow: true,
+        });
+        box(heads, 1.3, 0.8, 0.16, col("#fff4d8"), x + dx, big ? 3 : 2.6, nose - out * 0.2, {
+          glow: true,
+        });
+        steady.push([x + dx, big ? 3 : 2.6, nose - out * 0.4]);
+      }
+      seats.push([x + (rnd() - 0.5) * 2, big ? 6.2 : 2.0, nose + out * (big ? 3 : 2.4), turn]);
+      if (rnd() < 0.7) seats.push([x + (rnd() - 0.5) * 2, big ? 6.2 : 4.05, vz + out * 1.5, turn]);
+    }
   }
   g.add(solid(hard, keep));
+  const sheet = keep(new THREE.CanvasTexture(paintFronts(lite)));
+  sheet.colorSpace = THREE.SRGBColorSpace;
+  sheet.anisotropy = lite ? 2 : 4;
+  const picM = keep(
+    new THREE.MeshBasicMaterial({
+      map: sheet,
+      vertexColors: true,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  picM.color.setScalar(1.25);
+  const picMesh = new THREE.Mesh(keep(pics.build()), picM);
+  picMesh.frustumCulled = false;
+  g.add(picMesh);
   const glow = solid(lamp, keep);
   const glowM = glow.material as THREE.MeshBasicMaterial;
   glowM.color.setScalar(1.8);
@@ -543,6 +752,8 @@ export function make(
           c: col("#8a7ab8").multiplyScalar(0.45),
           rise: 36,
         });
+    for (const h of steady)
+      list.push({ at: h, size: 5, kind: 0, c: col("#fff0c8").multiplyScalar(0.55) });
     air.push(dots(list, keep, t));
     g.add(...air);
   }
@@ -559,8 +770,8 @@ export function make(
       star: col("#3ff0e0"),
     },
     [
-      { a: [H * 0.2, 13, FAR - 6], b: [H * 0.2 + 34, 13, FAR - 6], h: 10.6 },
-      { a: [-H * 0.2, 13, NEAR + 30], b: [-H * 0.2 - 34, 13, NEAR + 30], h: 10.6 },
+      { a: [H * 0.2, 18.5, FAR - 13], b: [H * 0.2 + 34, 18.5, FAR - 13], h: 10.6 },
+      { a: [-H * 0.2, 18.5, NEAR + 13], b: [-H * 0.2 - 34, 18.5, NEAR + 13], h: 10.6 },
     ],
     keep,
     1.2,
@@ -569,7 +780,7 @@ export function make(
 
   // ── people: at the ropes down both sides, on the cars behind, and a knot behind each end line ──
   // (A longer field has more people along it: the ones drawn in detail are spread thinner, so the cost stays put.)
-  const near = Math.max(6, Math.round(size.len / 8));
+  const near = Math.max(13, Math.round(size.len / 3.5));
   const all: Person[] = [];
   const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, farOne: boolean) => {
     const [shirt, legs2] = dress(rnd, col("#e0a03a"), 0.12, 0.85);
@@ -593,18 +804,29 @@ export function make(
       const n = 2 + Math.floor(rnd() * 3);
       for (let k = 0; k < n && z > -L - EZ - 4; k++, z -= 2.1, i++)
         add(s * (ROPE + 1.7 + rnd() * 0.5), 0, z, -s * (Math.PI / 2), 0, i % near !== 0);
-      z -= 1.5 + rnd() * 4;
+      z -= 0.8 + rnd() * 2.2;
     }
     for (let zz = EZ; zz > -L - EZ; zz -= 6.5)
-      if (rnd() < 0.3) add(s * (ROPE + 6 + rnd() * 3), 0, zz, -s * (Math.PI / 2), 0, true);
+      if (rnd() < 0.25) add(s * (ROPE + 5 + rnd() * 3), 0, zz, -s * (Math.PI / 2), 0, true);
   }
-  for (const [x, y, z, s] of seats) add(x, y, z, -s * (Math.PI / 2), 1, rnd() < 0.8);
-  for (const [z, turn] of [
-    [NEAR - 10, Math.PI],
-    [FAR + 10, 0],
+  for (const [x, y, z, turn] of seats) add(x, y, z, turn, 1, rnd() < 0.93);
+  // Three deep behind the far end line (the picture people will remember), two deep behind the near one.
+  for (const [zl, out, turn, deep] of [
+    [-L - EZ, -1, 0, 3],
+    [EZ, 1, Math.PI, 2],
   ] as const)
-    for (let x = -H * 0.9; x <= H * 0.9; x += 3.2)
-      if (rnd() < 0.5) add(x, 0, z + (rnd() - 0.5) * 3, turn, 0, rnd() < 0.85);
+    for (let r = 0; r < deep; r++)
+      for (let x = -H * 1.1; x <= H * 1.1; x += 2.5)
+        // (Thinner behind the near end line: the camera looks that way only on defense and after a score.)
+        if (rnd() < (out < 0 ? 0.85 : 0.6))
+          add(
+            x + (rnd() - 0.5) * 0.6,
+            0,
+            zl + out * (5 + r * 3.4),
+            turn,
+            0,
+            r > 0 || Math.round(x / 2.5) % 7 !== 0,
+          );
   const people = new People(
     lite ? all.filter((_, i) => i % 2 === 0) : all,
     {
@@ -644,6 +866,7 @@ export function make(
   return {
     people,
     ownGround: true,
+    dust: 0x8a8894,
     setKit(kit) {
       const key = `${kit.ez}|${kit.ezName}|${kit.own?.c}|${kit.own?.name}|${kit.oc}`;
       if (key === kitKey) return;
@@ -655,6 +878,12 @@ export function make(
     celebrate(text, color) {
       // (The game's own red is for what went against the offense.)
       board.shout(text, color !== "#e33d3d");
+    },
+    score(home, away, down, toGo) {
+      board.setScore(home, away);
+      board.title = down
+        ? `${["1ST", "2ND", "3RD", "4TH"][down - 1] ?? down} & ${toGo > 0 ? toGo : "GOAL"}`
+        : "THE LOT";
     },
     event(ev) {
       // A touchdown: every car's headlights and the floods. A big hit: the lights jolt and everybody starts. On fire:
@@ -677,7 +906,7 @@ export function make(
       u.uDip.value = jolt;
       u.uFire.value = heat;
       board.tick(dt);
-      people.tick(clock, Math.min(1, hype + (td > 0 ? 0.8 : 0) + hit * 0.7), 0);
+      people.tick(clock, Math.min(1, hype + (td > 0 ? 0.9 : 0) + hit * 0.95), 0);
     },
     noAir() {
       for (const o of air) o.visible = false;

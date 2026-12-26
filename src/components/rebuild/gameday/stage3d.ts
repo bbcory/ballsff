@@ -2524,6 +2524,11 @@ export class Stage {
   private loose: { p: THREE.Vector3; v: THREE.Vector3 } | null = null;
   /** How fast the ball was going (yards a second) on the last frame it was in the air. */
   private lastBall = new THREE.Vector3();
+  /** The score, and the down and yards to go (0 = between downs), for a place that has a board to put them on: a Park
+   *  field (components/park/fields). The stadium has no such call and nothing happens there. */
+  score(home: number, away: number, down = 0, toGo = 0) {
+    (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
+  }
   events(sim: PlaySim, events: string[]) {
     for (const ev of events) {
       this.arena?.event(ev, sim);
