@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { crew } from "../people";
 import { LOT_CLOCK, LotDoor, type LotSave } from "./door";
+
+/** A second person's man. */
+const guest = () => ({ ...crew("Guest", 5)[4]!, id: "guest", n: "Guest" });
 
 /** Step until the stage is one of these (or give up). */
 function until(door: LotDoor, stages: readonly string[], most = 200_000) {
@@ -54,6 +58,8 @@ describe("park football, the front door without a screen", () => {
     expect(door.call(1, "deep", true)).toBe(false);
     expect(door.call(0, "deep", true)).toBe(true);
     expect(door.stage).toBe("line");
+    expect(door.picture().job).toEqual(["qb", null]);
+    expect(door.picture().turn).toBe(0);
     expect(door.picture().men).toHaveLength(10);
     expect(door.cast()).toHaveLength(10);
     expect(door.press(0, "throwAway")).toBe(false); // not snapped yet
@@ -75,5 +81,49 @@ describe("park football, the front door without a screen", () => {
     // He throws (his last choice stands) and never snaps: the ball is snapped for him.
     for (let i = 0; i <= LOT_CLOCK.snap; i++) door.step();
     expect(door.stage).toBe("play");
+  });
+  it("is exactly the one-seat game while the second seat is never sat in", { timeout: 120_000 }, () => {
+    const [a, b] = [new LotDoor("cold", 4), new LotDoor("cold", 4, undefined, 0, undefined, undefined, false, guest())];
+    alone(a);
+    alone(b);
+    expect(b.picture().score).toEqual(a.picture().score);
+  });
+  it("seats a second person on the other team: his call, his snap, his try, his presses, and the free man without the ball", { timeout: 120_000 }, () => {
+    const door = new LotDoor("night", 6, undefined, 1, undefined, undefined, false, guest());
+    door.seat(1, true);
+    // Their ball first: it is his to call, and seat 0 can't.
+    expect(door.picture().turn).toBe(1);
+    expect(door.call(0, "deep", true)).toBe(false);
+    expect(door.call(1, "deep", true)).toBe(true);
+    let p = door.picture();
+    expect(p.job).toEqual(["def", "qb"]);
+    expect(door.cast()[p.who[1]]!.id).toBe("guest");
+    expect(door.cast()[p.who[1]]!.side).toBe(1);
+    expect(door.cast()[p.who[0]]!.side).toBe(0);
+    expect(p.turn).toBe(1);
+    expect(door.snap(0)).toBe(false);
+    expect(door.snap(1)).toBe(true);
+    for (let i = 0; i < 30; i++) door.step();
+    expect(door.press(1, "lunge")).toBe(false); // a defender's press, and he has the ball
+    expect(door.press(0, "throwAway")).toBe(false);
+    expect(door.press(1, "throwAway")).toBe(true);
+    until(door, ["call", "try", "over"]);
+    // He goes away: his man is the computer's from here, and the game still ends.
+    door.seat(1, false);
+    door.seat(0, false);
+    let [downs, his] = [0, 0];
+    while (door.over() === null && downs < 300) {
+      // Back for every third down, away in the middle of some.
+      door.seat(1, downs % 3 === 0);
+      until(door, ["play", "over"]);
+      p = door.picture();
+      if (p.job[1]) his++;
+      if (downs % 6 === 0) for (let i = 0; i < 40; i++) door.step(), door.seat(1, false);
+      until(door, ["call", "try", "over"]);
+      downs++;
+    }
+    expect(door.over()).not.toBeNull();
+    expect(his).toBeGreaterThan(3);
+    expect(his).toBeLessThan(downs);
   });
 });
