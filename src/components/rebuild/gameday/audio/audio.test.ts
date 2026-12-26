@@ -707,6 +707,25 @@ describe("football", () => {
               }
           });
         });
+        it("tackled: one hit at the word, and no fall that nobody sees", () => {
+          const c = play("B", [
+            [1, "tackle:wr:cb"],
+            [1, "ran:wr:tackled"],
+          ]);
+          expect(ids(c)).toEqual(["pads"]);
+          expect(c[0]!.at).toBeLessThan(1.02);
+          expect(ids(play("A", [[1, "tackle:wr:cb"]]))).toEqual([]);
+        });
+        it("three lunges in a run are three times heard", () =>
+          expect(
+            ids(
+              play("C", [
+                [1, "lunge:cb"],
+                [2.1, "lunge:cb"],
+                [3.2, "lunge:cb"],
+              ]),
+            ),
+          ).toEqual(Array(3).fill("lungeGrass")));
         it("not his: one dull nothing a ball, however it went", () => {
           expect(
             ids(
