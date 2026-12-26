@@ -2812,6 +2812,8 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
   private airBall = new AirBall();
+  /** Has the rules move a man this much farther until the ball is at him (play/contact.ts): set by whoever runs them. */
+  bring: ((id: string, dx: number, dy: number) => void) | null = null;
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
@@ -2823,7 +2825,7 @@ export class Stage {
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null);
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, this.bring ? ((dx, dy) => this.bring!(e.id, dx, dy)) : undefined);
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;

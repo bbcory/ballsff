@@ -32,7 +32,7 @@ const HALF = FIELD_W / 2;
 const scene = (x: number, y: number, z: number): V3 => [x - HALF, z, -y];
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** All jumps are drawn on one clock: this many seconds from the press to their end. */
-const DRAWN = 35 / 30;
+const DRAWN = 35 / 30, DOWN = 0.75;
 /** From his chest to where he carries it. */
 const AWAY = 0.2;
 /** Frames of the dive from the press to his chest on the grass. */
@@ -114,7 +114,7 @@ export class AirMan {
     [this.wasUp, this.had, this.spent] = [!!m.leap, w.held, m.spent];
     if (w.held !== this.id) this.met = null;
     // Out of a bump and still up there: on with the jump where it is by now.
-    if (this.jump && m.leap?.kind === "jump" && !r.doing && w.t - m.leap.at < 0.68) r.show(this.jump.id, { flip: this.jump.flip, in: 0.1, out: 0.22, from: (w.t - m.leap.at) / DRAWN });
+    if (this.jump && m.leap?.kind === "jump" && !r.doing && w.t - m.leap.at < m.leap.len * 0.9) r.show(this.jump.id, { flip: this.jump.flip, in: 0.1, out: 0.22, from: ((w.t - m.leap.at) * (DOWN / m.leap.len)) / DRAWN, speed: DOWN / m.leap.len });
     const c = (m as Man & { contact?: Contact | null }).contact ?? null, whole = this.catches(r, m, w, c, bring);
     this.hands(r, m, w, rising, other, dt, c, whole);
   }
@@ -178,7 +178,8 @@ export class AirMan {
       return;
     }
     this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth);
-    r.show(this.jump.id, { flip: this.jump.flip, in: 0.05, out: 0.22 });
+    // (Drawn with 0.75 s from the press to the grass; the rules say how long it is, and its top moves along.)
+    r.show(this.jump.id, { flip: this.jump.flip, in: 0.04, out: 0.22, speed: DOWN / l.len });
   }
   private touches(r: Shown, w: Air, how: string) {
     const j = r.joints(), c = j.chest, ball = w.ball!, me: Man3 = { shoulders: j.shoulders, v: [0, 0, 0], ahead: [Math.sin(r.heading), -Math.cos(r.heading)], H: r.tall };
