@@ -5,18 +5,19 @@ import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { LotFootball } from "@/components/park/football/game";
-import { setParkField } from "@/lib/park/field";
+import { FOOT_RULES } from "@/lib/park/football/rules";
 
 const q = new URLSearchParams(location.search);
+// to=8: a short game, to see the end of one.
+const rules = q.get("to") ? { ...FOOT_RULES, to: Number(q.get("to")) } : undefined;
 if (q.get("frames")) {
   window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16) as unknown as number;
   window.cancelAnimationFrame = (id) => clearTimeout(id);
 }
-setParkField("lot");
 function Page() {
   return (
     <div className="rebuild gmd">
-      <LotFootball team={q.get("team") ?? "night"} seed={Number(q.get("seed") ?? 1)} onLeave={() => location.reload()} />
+      <LotFootball team={q.get("team") ?? "night"} seed={Number(q.get("seed") ?? 1)} rules={rules} onLeave={() => location.reload()} />
     </div>
   );
 }

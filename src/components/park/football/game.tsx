@@ -2,56 +2,106 @@
  * Park football · the screen: five on five in the Lot, one man all game (lib/park/football/lot/game.ts keeps the game; this draws it).
  * It is the Jump In field (rebuild/gameday PlayField) with its one-man add-on switched on, as football's career uses it. Between plays:
  * four big buttons and who throws, never a play book. First version: nothing wild, no friends, the computer's eight teams.
+ *
+ * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
+ * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
-import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
+import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
+import { setParkField } from "@/lib/park/field";
 import { LotGame, type LotCall, type LotDown } from "@/lib/park/football/lot/game";
+import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
+import type { FootRules } from "@/lib/park/football/rules";
 import type { Player, Team } from "@/lib/rebuild/types";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
-const HOW: Record<ParkPlay["id"], string> = { cross: "Two cut across the middle", deep: "Two go long, one sits", flood: "Three to one side", pitch: "A toss outside, to you" };
 type Stage = "call" | "play" | "after" | "try" | "over";
+/** How long the ball waits at the line when he isn't the one who snaps it, and how long the line about his job stays up. */
+const BEAT = 1000;
+const HINT = 2000;
 
-export function LotFootball({ team, seed, me, onLeave }: { team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: Player | undefined; onLeave: () => void }) {
-  const game = useMemo(() => new LotGame(team, seed, me), [team, seed, me]);
+export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: Player | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
+  const [at, setAt] = useState({ team, n: 0 });
+  // The football stage asks which field when it makes its arena; with none it builds the stadium.
+  useMemo(() => setParkField("lot", !!lite), [lite]);
+  useEffect(() => () => setParkField(null), []);
+  return (
+    <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />
+    </Screen>
+  );
+}
+
+function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: Player | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
+  const game = useMemo(() => new LotGame(team, seed, me, 0, rules), [team, seed, me, rules]);
   const [stage, setStage] = useState<Stage>("call");
   const [now, setNow] = useState<LotDown | null>(null);
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
   const [mine, setMine] = useState(true);
-  const [, redraw] = useState(0);
+  /** The ball may be snapped for him (a teammate throws, or their ball), and the line about his job is up. */
+  const [go, setGo] = useState(false);
+  const [hint, setHint] = useState(false);
+  /** Times he has beaten them, counted when the game ended. */
+  const [wins, setWins] = useState(0);
   const lights = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => void timers.current.push(setTimeout(fn, ms));
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // Leaving asks first; the app put away is a pause, never a play that runs on without him.
+  const pause = usePause(onLeave);
+  const pauseRef = useRef(pause);
+  pauseRef.current = pause;
+  const overRef = useRef(false);
+  overRef.current = stage === "over";
+  useEffect(() => {
+    const away = () => void (document.hidden && !overRef.current && pauseRef.current());
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, []);
 
   const them = { name: game.team.name, nick: game.team.name, ab: game.team.ab, c: game.team.c, c2: game.team.c2 };
-  const theirs = now ? now.theirs : !game.ours;
+  const g = game.g;
+  const calling = (stage === "call" || stage === "try") && game.ours && !game.over;
+  const theirs = calling ? false : now ? now.theirs : !game.ours;
   const kit = theirs ? kitForDefense(US, them) : kitFor(US, them);
   const lineUp = (call?: LotCall) => {
     setNow(game.start(call));
+    setGo(false);
+    setHint(true);
     setStage("play");
+    later(() => setGo(true), BEAT);
+    later(() => setHint(false), HINT);
   };
   // Their ball: nothing to choose, so they come to the line by themselves.
   useEffect(() => {
     if (stage !== "call" || game.ours || game.over) return;
-    timer.current = setTimeout(() => lineUp(), 900);
-    return () => clearTimeout(timer.current);
+    const t = setTimeout(() => lineUp(), 700);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, game.g.snaps]);
+  }, [stage, g.snaps]);
 
   const onResult = () => {
     if (!game.now) return;
     game.finish();
     setStage("after");
-    timer.current = setTimeout(() => setStage(game.over ? "over" : game.choosing ? "try" : "call"), 1700);
+    later(() => {
+      if (game.over) setWins(countLot(phone(), team, g.won === 0));
+      setStage(game.over ? "over" : game.choosing ? "try" : "call");
+    }, 1700);
   };
-  const g = game.g;
+  // While he chooses he looks at his five at the line, not at where the last play ended.
+  const peek = useMemo(() => (calling ? game.peek(mine) : null), [calling, game, mine, g.snaps, g.yl]);
+  const sim = calling ? (peek?.sim ?? null) : (now?.down.sim ?? null);
+  const next = g.won === 0 ? nextLotTeam(team) : undefined;
   const bug = (
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
       <span>YOU {g.score[0]}</span>
-      <span className="text-muted-foreground">{them.ab} {g.score[1]}</span>
+      <span className="text-muted-foreground">
+        {them.ab} {g.score[1]}
+      </span>
       <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>
       <span ref={lights} className="flex gap-1" aria-hidden>
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
@@ -59,27 +109,37 @@ export function LotFootball({ team, seed, me, onLeave }: { team: string; seed: n
       </span>
     </div>
   );
-  const calling = (stage === "call" || stage === "try") && game.ours && !game.over;
-  // While he chooses he looks at his five at the line, not at where the last play ended.
-  const peek = useMemo(() => (calling ? game.peek(mine) : null), [calling, game, mine, g.snaps, g.yl]);
-  const sim = calling ? (peek?.sim ?? null) : (now?.down.sim ?? null);
+  const big = "min-h-12 rounded-2xl px-6 font-bold";
   const panel =
     stage === "over" ? (
-      <Card>
-        <div className="font-display text-4xl leading-none">{g.won === 0 ? "You win" : "They win"}</div>
-        <div className="mt-1 text-[15px] tabular-nums">
-          {g.score[0]} to {g.score[1]}
+      <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/80 px-4 text-center">
+        <div>
+          <div className="font-display text-6xl leading-none">{g.won === 0 ? "You win" : "They win"}</div>
+          <p className="mt-2 text-[15px] tabular-nums">
+            {g.score[0]} to {g.score[1]} · {game.team.name}
+            {wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
+          </p>
         </div>
-        <button type="button" onClick={onLeave} className="mt-3 h-12 w-full bg-primary text-sm font-semibold text-primary-foreground">
-          Done
-        </button>
-      </Card>
+        <div className="flex justify-center gap-3">
+          <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
+            Other teams
+          </button>
+          <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
+            Run it back
+          </button>
+          {next && (
+            <button type="button" onClick={() => onNext(next.id)} className={`${big} bg-primary text-primary-foreground`}>
+              Next team: {next.name}
+            </button>
+          )}
+        </div>
+      </div>
     ) : stage === "try" ? (
       <Card>
-        <div className="font-display text-3xl leading-none">Touchdown</div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2">
+          <div className="pr-2 font-display text-3xl leading-none">Touchdown</div>
           {([1, 2] as const).map((n) => (
-            <button key={n} type="button" onClick={() => (game.tryFor(n), setStage("call"))} className="h-14 border border-border bg-background text-left px-3">
+            <button key={n} type="button" onClick={() => (game.tryFor(n), setStage("call"))} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
               <b className="block text-[15px]">{n === 1 ? "One more" : "Two more"}</b>
               <span className="text-[12px] text-muted-foreground">{n === 1 ? "From the 3" : "From the 10"}</span>
             </button>
@@ -91,14 +151,14 @@ export function LotFootball({ team, seed, me, onLeave }: { team: string; seed: n
         {/* One row, low: his own man stands just above it. */}
         <div className="grid grid-cols-[repeat(4,1fr)_auto] gap-2">
           {game.plays.map((p) => (
-            <button key={p.id} type="button" onClick={() => lineUp({ play: p.id, mine })} className="flex h-16 flex-col justify-center border border-border bg-background px-2 text-left active:bg-muted">
+            <button key={p.id} type="button" onClick={() => lineUp({ play: p.id, mine })} aria-label={p.name} className="flex h-16 items-center gap-2 border border-border bg-background px-2 text-left active:bg-muted">
+              <Routes id={p.id} />
               <b className="font-display text-2xl leading-none">{p.name}</b>
-              <span className="mt-1 text-[11px] leading-tight text-muted-foreground">{HOW[p.id]}</span>
             </button>
           ))}
           <div className="flex h-16 flex-col justify-between text-[12px]">
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => (setMine(v), redraw((n) => n + 1))} aria-pressed={mine === v} className={`h-[30px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[30px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
               </button>
             ))}
@@ -106,34 +166,23 @@ export function LotFootball({ team, seed, me, onLeave }: { team: string; seed: n
         </div>
       </Card>
     ) : null;
-  const top =
-    stage === "after" && game.last ? (
-      <div className="mx-3 mt-12 flex justify-center">
-        <span className={`rounded px-3 py-1.5 font-display text-2xl leading-none ${game.last.good ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}`}>{game.last.text}</span>
-      </div>
-    ) : stage === "play" && now && sim && (sim.phase === "pre" || sim.phase === "motion") ? (
-      <div className="mx-3 mt-12 flex justify-center">
-        <span className="rounded bg-background/85 px-3 py-1 text-[13px] font-semibold">{now.task}</span>
-      </div>
-    ) : stage === "call" && !game.ours ? (
-      <div className="mx-3 mt-12 flex justify-center">
-        <span className="rounded bg-background/85 px-3 py-1 text-[13px] font-semibold">Their ball</span>
-      </div>
-    ) : null;
+  const say = stage === "after" && game.last ? game.last : null;
+  const word = say ? say.text : stage === "play" && hint && now ? now.task : stage === "call" && !game.ours ? "Their ball" : "";
 
   return (
-    <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <>
       <PlayField
         sim={sim}
         kit={kit}
         side={theirs ? "d" : "o"}
         locked={stage !== "play"}
-        ready={stage === "play"}
+        ready={stage === "play" && go}
         toGo={stage === "play" ? game.need : 0}
         onResult={onResult}
         bug={bug}
-        top={top}
+        top={null}
         panel={null}
+        board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
         career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step: () => peek?.step(), idle: () => false } : now ? { me: game.me.id, job: now.job, step: () => game.step(), idle: () => false } : undefined}
         onFrame={() => {
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
@@ -144,17 +193,40 @@ export function LotFootball({ team, seed, me, onLeave }: { team: string; seed: n
           for (let i = 0; i < 2; i++) (el.children[i] as HTMLElement).style.opacity = i < on ? "1" : "0.15";
         }}
       />
+      {/* One line, low between the thumbs: the place's own board is in the middle at the top. */}
+      {word && stage !== "over" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[24%] z-20 flex justify-center">
+          <span className={`rounded px-3 py-1 ${say ? `font-display text-2xl leading-none ${say.good ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}` : "bg-background/85 text-[13px] font-semibold"}`}>{word}</span>
+        </div>
+      )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
-      {panel && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">{panel}</div>}
+      {panel && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
       {stage !== "over" && (
-        <button type="button" onClick={onLeave} className="absolute left-2 top-2 z-10 h-9 rounded-full border border-border bg-background/80 px-3 text-[12px] font-semibold">
+        <button type="button" onClick={pause} className="absolute left-2 top-2 z-30 h-9 rounded-full border border-border bg-background/80 px-3 text-[12px] font-semibold">
           Leave
         </button>
       )}
-    </Screen>
+    </>
   );
 }
 
 function Card({ children }: { children: React.ReactNode }) {
   return <div className="pointer-events-auto mx-auto mb-1 w-[min(700px,97%)] border border-border bg-background/90 p-2">{children}</div>;
+}
+
+/** A play as its three lines, the way it would be drawn in the dirt (lib/park/football/plays.ts): the line at the bottom, the goal up. */
+const DRAWN: Record<ParkPlay["id"], string[]> = {
+  cross: ["M6 30 V21 L26 17", "M34 30 V14 L14 10", "M28 30 V26 L20 23"],
+  deep: ["M5 30 V5", "M35 30 V10 L28 3", "M28 30 V14"],
+  flood: ["M28 30 V14 L37 12", "M33 30 V5", "M8 30 V21 L30 18"],
+  pitch: ["M23 34 Q30 34 36 26 V8", "M9 30 V20", "M33 30 V22"],
+};
+function Routes({ id }: { id: ParkPlay["id"] }) {
+  return (
+    <svg viewBox="0 0 40 36" className="h-11 w-11 shrink-0 text-foreground" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {DRAWN[id].map((d, i) => (
+        <path key={d} d={d} opacity={i === 0 ? 1 : 0.5} />
+      ))}
+    </svg>
+  );
 }
