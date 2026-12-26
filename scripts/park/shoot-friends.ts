@@ -313,7 +313,7 @@ async function gymTap() {
 
 /** People on both sides, three on three: the room, the game, the card, Again on both, the next game. */
 async function each() {
-  if (!(await intoRoom("men=1&versus=1&to=1"))) return;
+  if (!(await intoRoom("men=1&versus=1&easy=1&to=1"))) return;
   await until("one a side", "says(0).includes('Each other') || says(0).includes('each other')", 6);
   await Bun.sleep(800);
   await shot("each-1-room");

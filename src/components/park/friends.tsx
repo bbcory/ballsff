@@ -164,6 +164,12 @@ async function ownCard(): Promise<unknown> {
   }
 }
 
+/** Test pages only: a man with every rating the same, so a picture run can see a win. */
+const rated = <P extends { a: Record<string, number> }>(p: P, v: number): P => ({
+  ...p,
+  a: Object.fromEntries(Object.keys(p.a).map((k) => [k, v])) as P["a"],
+});
+
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
 function FriendsGame({
   code,
@@ -215,11 +221,11 @@ function FriendsGame({
     const g = go.foe === GYM_ROOM && !go.away ? gymFromRoom(go, to) : null;
     // (Test pages only: the first five of a run can't play, so a picture run sees a win and then a loss.)
     if (!g || !testEasy || (runIn(go.run, go.ids.length)?.run.wins ?? 0) > 1) return g;
-    const weak = (p: (typeof g.squad)[number]) => ({
-      ...p,
-      a: Object.fromEntries(Object.keys(p.a).map((k) => [k, 5])) as typeof p.a,
-    });
-    return { ...g, gym: { them: g.gym!.them.map(weak) } };
+    return {
+      ...g,
+      squad: g.squad.map((p) => rated(p, 99)),
+      gym: { them: g.gym!.them.map((p) => rated(p, 25)) },
+    };
   });
   const foe = parkTeam(go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
@@ -231,7 +237,7 @@ function FriendsGame({
       ? ownMen(
           testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k + 1}` })),
           cards.slice(AWAY),
-        ).map((p, k) => named(p, AWAY + k))
+        ).map((p, k) => named(testEasy ? rated(p, 25) : p, AWAY + k))
       : null,
   );
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
@@ -308,7 +314,9 @@ function FriendsGame({
       : {
           seed: go.seed,
           // Everybody as himself: his own player where his phone told one that passes, the stand-in otherwise.
-          squad: ownMen(testSquad(), cards).map(named),
+          squad: ownMen(testSquad(), cards)
+            .map((p) => (testEasy ? rated(p, 99) : p))
+            .map(named),
           seats,
           foe: go.foe,
           ...(to ? { to } : {}),
