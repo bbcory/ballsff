@@ -80,14 +80,18 @@ export interface BallAt {
   right: number;
   up?: number | undefined;
 }
+/** An arm finds the rest of the way by itself from this near (heights): all of those are as good as each other. */
+const NEAR = 0.15;
 /** One of those that come about as near as the nearest does: they take turns, the nearer the more often. */
 function near<T extends { id: string; far: number }>(of: T[], m: Man, when: number, last: string | undefined): T {
-  const best = Math.min(...of.map((c) => c.far));
+  const best = Math.max(NEAR, Math.min(...of.map((c) => c.far)));
   const each = new Map<string, T>();
   for (const c of [...of].sort((a, b) => a.far - b.far)) if (c.far < best + 0.1 && !each.has(c.id)) each.set(c.id, c);
   const all = [...each.values()];
-  return all.length > 1 ? each.get(choose(all.map((c) => [c.id, Math.exp(-(((c.far - best) / 0.07) ** 2))] as const), m, when, last))! : all[0]!;
+  return all.length > 1 ? each.get(choose(all.map((c) => [c.id, Math.exp(-((Math.max(0, c.far - best) / 0.07) ** 2))] as const), m, when, last))! : all[0]!;
 }
+/** Nobody knows how high it comes: then it comes about chest high, and a hand by the grass has to be the only one that gets there. */
+const plain = (h: number, usual: number) => Math.max(0, Math.abs(h - usual) - 0.25);
 /** The catches whose hands are where the ball will be, the nearest ones taking turns; `off` = how far the ball still is from those hands. */
 export function catchFor(look: string, m: Man, when: number, last: string | undefined, at: { line: number; hands: number; ball: BallAt; steal?: boolean }): { id: string; flip: boolean; off: { ahead: number; right: number; up: number } } | null {
   const soft = up(at.hands, 72, 94);
@@ -106,7 +110,7 @@ export function catchFor(look: string, m: Man, when: number, last: string | unde
       if (toe && flip !== (id === "ctLean1" ? at.line < 0 : at.line > 0)) continue;
       const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
       // (One hand is for good hands, or for when nothing else gets there.)
-      of.push({ id, flip, off, far: Math.hypot(off.ahead, off.right, off.up) + (ONE_HAND.has(id) ? 0.12 * (1 - soft) : 0) });
+      of.push({ id, flip, off, far: Math.hypot(off.ahead, off.right, off.up) + (ONE_HAND.has(id) ? 0.12 * (1 - soft) : 0) + (high === undefined && !jump && look !== "dive" ? plain(h, 0.7) : 0) });
     }
   }
   if (!of.length) return null;
@@ -165,7 +169,7 @@ export function swatFor(m: Man, when: number, last: string | undefined, at: { ba
     const late = Math.max(0, frame / 30 - 0.1 - at.left);
     for (const flip of [false, true]) {
       const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
-      of.push({ id, flip, at: frame / 30, off, far: Math.hypot(off.ahead, off.right, off.up) + late * 4 });
+      of.push({ id, flip, at: frame / 30, off, far: Math.hypot(off.ahead, off.right, off.up) + late * 4 + (high === undefined ? plain(h, 1.1) * 0.5 : 0) });
     }
   }
   if (!of.length) return null;

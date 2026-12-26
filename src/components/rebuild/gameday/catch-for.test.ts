@@ -54,6 +54,19 @@ describe("a catch for where the ball will be", () => {
       expect(off.includes(c.id), c.id).toBe(false);
     }
   });
+  it("on real passes keeps many kinds of catch in play, and none off his shoes for a ball like any other", () => {
+    // (Where 192 passes came down ahead of the man, by tenths: fit.html, Dec 25.)
+    const ahead = [-0.6, -0.5, -0.4, -0.35, -0.3, -0.2, -0.15, -0.1, -0.05, 0, 0, 0, 0.05, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
+    const tally: Record<string, number> = {};
+    let all = 0;
+    for (const [look, times] of [["jump", 8], ["traffic", 5], ["hands", 3]] as const)
+      for (const a of ahead) for (let n = 0; n < times; n++) (tally[go(look, { ahead: a, right: 0 }, all * 7).id] ??= 0, tally[go(look, { ahead: a, right: 0 }, all * 7).id]!++, all++);
+    const most = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+    if (process.env["SHOW"]) console.log(all, most.map((x) => x.join(" ")).join(", "));
+    expect(most.length).toBeGreaterThan(18);
+    expect(most[0]![1] / all, most[0]![0]).toBeLessThan(0.2);
+    expect(((tally["ctLace"] ?? 0) + (tally["ctPickLow"] ?? 0)) / all).toBeLessThan(0.03);
+  });
   it("takes turns where more than one fits", () => {
     expect(new Set([...Array(40).keys()].map((n) => go("hands", { ahead: 0.25, right: -0.2, up: 0.7 }, n).id)).size).toBeGreaterThan(1);
   });
@@ -64,6 +77,12 @@ describe("a defender's hands", () => {
   it("a hand on a pass goes through where the ball is, high, at his chest or by his side", () => {
     for (const [ahead, right, up] of [[0.1, 0.1, 1.35], [0.4, 0.1, 0.95], [0.4, 0.2, 0.55], [0, 0.6, 0.9], [0, -0.6, 0.9], [0.2, -0.3, 1.25]] as const)
       for (let n = 0; n < 12; n++) expect(size(swat({ ahead, right, up }, 0.5, n).off), `${[ahead, right, up]}`).toBeLessThan(0.25);
+  });
+  it("a ball whose height nobody knows gets many kinds of hand", () => {
+    const got = new Set<string>();
+    for (const ahead of [-0.25, -0.1, 0, 0.1, 0.25]) for (const right of [-0.15, 0, 0.15]) for (let n = 0; n < 6; n++) got.add(swat({ ahead, right }, 0.45, n * 5).id);
+    if (process.env["SHOW"]) console.log([...got].join(" "));
+    expect(got.size).toBeGreaterThan(5);
   });
   it("is one there is time for, and he dives only if he may", () => {
     for (let n = 0; n < 40; n++) {
