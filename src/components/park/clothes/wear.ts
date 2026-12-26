@@ -798,11 +798,11 @@ export function paintFor(needs: Iterable<string> | "all"): Paint {
 /** What the men being made now have between them. Null: nobody has said, and each has his own. */
 let asked: { needs: ReadonlySet<string> | "all"; paint: Paint } | null = null;
 const ask = (needs: Iterable<string> | "all") => {
-  const set = needs === "all" ? needs : new Set(needs);
+  const set: ReadonlySet<string> | "all" = needs === "all" ? "all" : new Set(needs);
   return (asked = set !== "all" && !set.size ? null : { needs: set, paint: paintFor(set) });
 };
 /** (arcade.ts's side of it: what every man's paint has, dressed or not.) */
-const seam: { paint?: (Paint & { uniforms: () => Record<string, THREE.IUniform> }) | undefined } = street;
+const seam: { paint?: (Paint & { uniforms: () => Record<string, THREE.IUniform> }) | undefined } = street as object;
 /** Hands it to the men in uniform too, or takes it back. */
 const share = () => void (seam.paint = asked ? { ...asked.paint, uniforms: () => paintOf({}) } : undefined);
 /** The paint for this man: the one of everybody here, which grows if he has on what nobody had said. */
