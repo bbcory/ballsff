@@ -72,8 +72,8 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
       </span>
       {best > 0 && (
         <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3 py-1" aria-hidden>
-          {face && <img src={face} alt="" width={64} height={64} className="-mb-1 h-16 w-16" draggable={false} />}
-          <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
+          {face && <img src={face} alt="" width={64} height={64} className="mb-2 h-16 w-16 rounded-b-lg" draggable={false} />}
+          <span className={`font-display ${face ? "text-[3.5rem]" : "text-[4.5rem]"} leading-[.85] tabular-nums text-warning`}>{best}</span>
           <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
         </span>
       )}
