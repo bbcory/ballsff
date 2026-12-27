@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
+import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
 import { letGo } from "../../gameday/let-go";
@@ -638,6 +639,7 @@ export class Court3D {
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
     packsSoon("nba");
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;

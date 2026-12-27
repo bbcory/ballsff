@@ -4,6 +4,7 @@
  * Same floor in feet as court3d.ts; nothing here decides anything.
  */
 import * as THREE from "three";
+import { glassOnly } from "../../glass";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { ROOM, type Room, type Style } from "./arcade-light";
 import { CORNER_Y, CT } from "@/lib/rebuild/nba/play/court";
@@ -358,7 +359,7 @@ export function layFloor(
   aniso: number,
 ) {
   const tex = (cv: HTMLCanvasElement) => {
-    const t = keep(new THREE.CanvasTexture(cv));
+    const t = keep(glassOnly(new THREE.CanvasTexture(cv)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = aniso;
     return t;
@@ -522,7 +523,7 @@ export class ArcadeHoops {
     c.strokeStyle = css(k.main);
     c.lineWidth = 7;
     c.strokeRect(166, 158, 180, 126);
-    const glassT = keep(new THREE.CanvasTexture(cv));
+    const glassT = keep(glassOnly(new THREE.CanvasTexture(cv)));
     glassT.colorSpace = THREE.SRGBColorSpace;
     glassT.anisotropy = 4;
     // Thick glass: bright where it is cut, more mirror the flatter you look at it, and a highlight that slides as you move.
@@ -570,7 +571,7 @@ export class ArcadeHoops {
     p.fillStyle = css(k.main);
     p.fillRect(-128, -128, 256, 256);
     badge(p, 122, kit, k);
-    const padT = keep(new THREE.CanvasTexture(pc));
+    const padT = keep(glassOnly(new THREE.CanvasTexture(pc)));
     padT.colorSpace = THREE.SRGBColorSpace;
     const padM = keep(new THREE.MeshLambertMaterial({ map: padT }));
     const padG = keep(new THREE.CircleGeometry(1.18, 28));

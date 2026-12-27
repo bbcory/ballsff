@@ -4,6 +4,7 @@
  * lines of light say what is out there (a street, sand, a gym's walls). Same floor in feet as the game's (court.ts).
  */
 import * as THREE from "three";
+import { glassOnly } from "@/components/rebuild/glass";
 import { CORNER_Y, CT } from "@/lib/rebuild/nba/play/court";
 import { canvas, type Keep } from "./kit";
 
@@ -113,7 +114,7 @@ export function layGround(
   key: string,
   reach = 420,
 ) {
-  const t = keep(new THREE.CanvasTexture(cv));
+  const t = keep(glassOnly(new THREE.CanvasTexture(cv)));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = aniso;
   const mat = keep(new THREE.MeshLambertMaterial({ map: t, fog: false }));
