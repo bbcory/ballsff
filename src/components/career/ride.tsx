@@ -9,11 +9,13 @@ import type { RideAnswer, RideFrom, RideMessage } from "@/lib/career/tale/ride";
 
 /** How long it takes if he doesn't tap. */
 const LONG = 2800;
+/** How much longer at most, if his seat is all but there. */
+const MORE = 1500;
 
 /** Who it says it is from. (Every name comes from the career; the message itself carries none.) */
 const FROM: Record<RideFrom, string> = { parent: "Home", friend: "Your friend", rival: "Your rival", coach: "Coach", team: "Team chat" };
 
-export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** What comes on the phone on the way; then the ride waits for him. */ message?: RideMessage | undefined; onAnswer?: ((a: RideAnswer) => void) | undefined; onDone: () => void }) {
+export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: { ask: GameAsk; /** What comes on the phone on the way; then the ride waits for him. */ message?: RideMessage | undefined; onAnswer?: ((a: RideAnswer) => void) | undefined; /** His seat is all but there: then the ride goes on for it, a moment at most. */ nearly?: () => boolean; /** He has read his message and put the phone away: only the rest of the way. */ rest?: boolean; onDone: () => void }) {
   const [said, setSaid] = useState<RideAnswer | null>(null);
   const done = useRef(onDone);
   done.current = onDone;
@@ -25,7 +27,9 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
   };
   useEffect(() => {
     if (message) return;
-    const t = window.setTimeout(go, LONG);
+    const end = performance.now() + (rest ? 0 : LONG) + MORE;
+    const on = () => (nearly?.() && performance.now() < end ? void (t = window.setTimeout(on, 60)) : go());
+    let t = window.setTimeout(on, rest ? 0 : LONG);
     return () => window.clearTimeout(t);
   }, []);
   const { starter, share } = ask.role;
