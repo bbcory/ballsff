@@ -23,7 +23,7 @@ import { habitBody } from "./habits";
 import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
-import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
+import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -457,6 +457,10 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 const TURN = 1.05;
 /** ...and how long it stays on his own dunk first: until he is on his feet. */
 const SLAM_SEEN = 0.5;
+/** Walking the ball back up top: so far from his spot he turns round (feet). */
+const TURNS_AT = 5.5;
+/** The check, tapped: live so many steps later (lib/park/game/rules.ts). */
+const LIVE_AFTER = 10;
 /** One on one: the longest it takes after a basket until somebody has the ball (`RUN.most` in lib/park/game/rules.ts). */
 const GIVEN = RUN.most;
 /** How hard the picture may set off when it slides over to have you in it (feet a second, a second). */
@@ -1905,13 +1909,21 @@ export class Court3D {
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
-      if (ck.k === "check" && this.park(sim) && !sim.park?.rules.run && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
-        this.checked = checkOf(ck.n, this.checked);
+      if (ck.k === "check" && this.park(sim) && !this.flows(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+        this.tapped = !!this.park(sim)?.check?.skip;
+        this.checked = this.wants ?? checkOf(ck.n, this.checked, ck.T, sim.score[sim.ents[ck.by]!.team]! > sim.score[sim.ents[ck.e]!.team]!);
+        if (!has(`k_${this.checked}_b`, "nba")) this.checked = "firm";
         // (The clock ran out: the game puts the two up top there and then, as in a cut. The ball goes with them, it doesn't race after them across the court.)
         const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
         const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
         this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, cut ? null : (this.ball.position.toArray() as [number, number, number]));
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
+        // (Tapped on the way up there: no time for anything but the nod, and down.)
+        if ((ck.T ?? 84) < CHECK_SHORT) {
+          const c = this.check;
+          c.hurry(ck.T!);
+          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+        }
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e), !!sim.game && sim.q >= 4 && sim.gclock < 24 * 60 && Math.abs(sim.score[0] - sim.score[1]) <= 3);
@@ -1999,7 +2011,7 @@ export class Court3D {
   }
   /** The park (src/lib/park): its own state in the game, where there is one. */
   private park(sim: HoopSim) {
-    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
+    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { t: number; given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
   private trailAt = 0;
@@ -2020,13 +2032,24 @@ export class Court3D {
   private stepped(i: number, way: "x" | "z") {
     return this.off || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
   }
+  /** One on one as it was: nothing is handed over, the game goes on. (With the court rules there is a check up top there too.) */
+  private flows(sim: HoopSim) {
+    return !!sim.park?.rules.run && !sim.park.rules.court;
+  }
   private checks(sim: HoopSim, dt: number) {
     // (From the basket until the two of them have the ball between them.)
     const stopped = this.park(sim)?.check;
     if (this.back && sim.n > this.back.n + 2 && (!stopped || stopped.given >= 0)) this.back = null;
-    if (!this.off) for (const [i, r] of this.rigs.entries()) r.walks = this.back ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
+    if (!this.off) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && i === stopped.top) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
     const c = this.check;
     if (c) {
+      // (Tapped after they had begun: it is live ten steps after that. Tapped on the way up there, it is a short one from the start.)
+      if (stopped && stopped.given >= 0 && stopped.skip && !this.tapped) {
+        this.tapped = true;
+        const left = Math.max(4, LIVE_AFTER - Math.max(0, stopped.t - (stopped.tapped ?? stopped.t)));
+        c.hurry(left);
+        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+      }
       c.on(dt);
       if (c.over || !(stopped || sim.phase === "dead")) {
         this.check = null;
@@ -2042,9 +2065,12 @@ export class Court3D {
           if (!this.rigs[i]!.in(id)) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
         }
     }
+    // (With the ball he looks at the basket whatever he does. Not here: he walks up there like anybody, and turns round over the last steps.)
+    const up = stopped && stopped.given < 0 && sim.ball.state === "held" && sim.ball.holder === stopped.top ? sim.ents[stopped.top] : undefined, his = up && stopped?.spots?.[up.i];
+    if (up && his && Math.hypot(up.vx, up.vy) > 2.5 && Math.hypot(his[0] - up.x, his[1] - up.y) > TURNS_AT) this.rigs[up.i]!.facing = Math.atan2(this.wx(up.x + up.vx) - this.wx(up.x), this.wz(up.y + up.vy) - this.wz(up.y));
     // (The phone looks over the shoulder of the man up top. So the two of them stand across it, half side on: they step into it as they get
     // there and out of it as it goes live, and the ball is seen going between them.)
-    const spots = sim.park?.rules.run ? undefined : stopped?.spots;
+    const spots = this.flows(sim) ? undefined : stopped?.spots;
     if (stopped && spots && !this.across && spots[stopped.top] && spots[stopped.by]) {
       const [p, q] = [spots[stopped.top]!, spots[stopped.by]!].map(([x, y]) => [this.wx(x), this.wz(y)] as const) as [readonly [number, number], readonly [number, number]];
       const gap = (CHECK_GAP * (sim.ents[stopped.top]!.pl.ht + sim.ents[stopped.by]!.pl.ht)) / 24;
@@ -2053,9 +2079,9 @@ export class Court3D {
     const w = this.across;
     if (!w) return;
     const was = smooth(w.k);
-    // (He is on his way there: the last half a second of the walk. At the start of a game they are there already.)
-    const near = stopped && (stopped.given >= 0 || [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < 6));
-    w.k = clamp(w.k + dt * (near ? 1 / 0.45 : stopped ? 0 : -1 / 0.6), 0, 1);
+    // (He is on his way there: it goes into his last steps, or he would be standing there and then be pushed aside. The last three quarters of a second of the walk. At the start of a game they are there already.)
+    const near = stopped && (stopped.given >= 0 || [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < 13));
+    w.k = clamp(w.k + dt * (near ? 1 / 0.75 : stopped ? 0 : -1 / 0.6), 0, 1);
     if (!stopped && w.k <= 0) return void (this.across = null);
     const k = smooth(w.k), v = dt > 0 ? (k - was) / dt : 0;
     for (const [h, i] of [w.a, w.b].entries()) {
@@ -2065,7 +2091,7 @@ export class Court3D {
     if (!stopped) return;
     const [ra, rb] = [this.rigs[w.a]!, this.rigs[w.b]!].map((r, h) => [this.wx(sim.ents[h ? w.b : w.a]!.x) + r.aside.x, this.wz(sim.ents[h ? w.b : w.a]!.y) + r.aside.z]) as [number[], number[]];
     const yaw = Math.atan2(rb[0]! - ra[0]!, rb[1]! - ra[1]!);
-    if (w.k > 0.5 || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
+    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
     if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
         const r = this.rigs[i]!;
         r.grips = this.check ? c.who === x : null;
@@ -2076,6 +2102,9 @@ export class Court3D {
   /** One on one: how far the next man is into coming in (0…1), or null (comes-in.ts). The game stands still for it. */
   nextIn: number | null = null;
   private readonly nextMan = new ComesIn();
+  /** A test page's: which exchange it is to be. */
+  readonly wants: string | undefined;
+  private tapped = false;
   /** The park: whoever has the ball is showing off with it. */
   private shows = false;
   /** The park: who is telling whom something. */
@@ -2590,13 +2619,15 @@ export class Court3D {
       const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
+      // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
+      cx.carry = cx.has && !!sim.park?.check && sim.park.check.given < 0 && this.shown.distanceTo(this.rigs[i]!.root.position) < 4.6;
       cx.guard = sim.mode === "half" && e.side === 1;
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.habit = this.park(sim) ? habitBody(sim, own) : null;
       // (Before the first ball, coming in or already there, he stands the way he always does and not as if it were over.)
       // (And so before every ball after it: there is no handing over here, they are at it from the moment he has it.)
       if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
-      if (sim.park?.rules.run && sim.park.check && sim.phase === "live") cx.dead = false;
+      if (this.flows(sim) && sim.park?.check && sim.phase === "live") cx.dead = false;
       // (The last step of PLAY. A check counts as live to the game, and he would be dealt another way of walking back with every picture of it.)
       cx.stop = sim.phase === "live" && !this.park(sim)?.check ? sim.n : cx.stop;
       cx.n = sim.n;

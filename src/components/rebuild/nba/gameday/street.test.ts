@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pack from "@/components/rebuild/athlete/packs/nba-street";
+import feel from "@/components/rebuild/athlete/packs/nba-feel";
 import { EARNED, pickFinish } from "./finishes";
 import { Check, checkOf, CHECKS, showOf, showsOff, standAcross, talkOf, WalkOff, type Off } from "./street";
 
@@ -85,7 +86,8 @@ describe("the check up top", () => {
         if (c.who !== who.slice(-1) && c.who) who += c.who;
         was = at;
       }
-      expect(who).toBe("aba");
+      // (The nod: it never leaves him.)
+      expect(who).toBe(id === "nod" ? "a" : "aba");
       expect(low < 0.6).toBe(CHECKS[id]!.how === "bounce");
     });
   it("takes its time over a hand-over between two who stand far apart, in half a second too", () => {
@@ -110,7 +112,35 @@ describe("the check up top", () => {
     }
     expect(Math.hypot(was[0]!, was[1]! - 3, was[2]!)).toBeLessThan(0.6);
   });
-  it("is never the same twice running, and has all three", () => {
+  const far = b, near = [[0.4, 3.1, 0.7], [-0.4, 3.1, 0.7]] as const;
+  it("tapped, it is his and over in ten steps, wherever it was, and the ball never jumps", () => {
+    for (const id of Object.keys(CHECKS)) for (let at = 1; at < 47; at += 3) {
+      const c = new Check(0, 3, id, 48);
+      // (Hand to hand their hands meet; these two stand further apart.)
+      const b = CHECKS[id]!.how === "hand" ? near : far;
+      let was = c.ball(a, b, R), k = 0;
+      for (; k < at; k++) c.on(1 / 60), (was = c.ball(a, b, R));
+      if (c.over) continue;
+      c.hurry(10);
+      for (k = 0; k < 10; k++) {
+        c.on(1 / 60);
+        const now = c.ball(a, b, R);
+        expect(Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2])).toBeLessThan(CHECKS[id]!.how === "hand" ? 0.5 : 1.9);
+        was = now;
+      }
+      expect(c.over).toBe(true);
+      expect(c.who).toBe("a");
+    }
+  });
+  it("behind his back only for one who leads, and in a hurry only the calm ones", () => {
+    const seen = (T: number, leads: boolean) => new Set(Array.from({ length: 60 }, (_, n) => checkOf(n * 131, "", T, leads)));
+    expect(seen(84, false).has("flip")).toBe(false);
+    expect(seen(84, true).has("flip")).toBe(true);
+    expect([...seen(48, true)].sort()).toEqual(["bounce", "firm", "nod"]);
+    // (Tapped on the way up there: twice running, too, it stays with him.)
+    expect(checkOf(5, "nod", 10)).toBe("nod");
+  });
+  it("is never the same twice running, and has them all", () => {
     let last = "";
     const seen = new Set<string>();
     for (let n = 0; n < 4000; n += 131) {
@@ -118,10 +148,10 @@ describe("the check up top", () => {
       expect(now).not.toBe(last);
       seen.add((last = now));
     }
-    expect(seen.size).toBe(3);
+    expect(seen.size).toBe(Object.keys(CHECKS).length);
   });
   it("has both halves drawn", () => {
-    for (const id of Object.keys(CHECKS)) for (const w of ["a", "b"]) expect(Object.keys(pack.like)).toContain(`k_${id}_${w}`);
+    for (const id of Object.keys(CHECKS)) for (const w of ["a", "b"]) expect([...Object.keys(pack.like), ...Object.keys(feel.like)]).toContain(`k_${id}_${w}`);
   });
 });
 it("stands the two of the check across the picture, the right way apart and not far from their spots", () => {
