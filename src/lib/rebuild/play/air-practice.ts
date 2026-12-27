@@ -533,6 +533,7 @@ export class AirPractice extends PlaySim {
     const m = this.me, b = this.free.ball;
     if (this.end || !this.flying || !b || b.loose) return;
     if (m.leap && this.jumped?.at !== m.leap.at) this.jumped = { at: m.leap.at, kind: m.leap.kind };
+    if (m.asked) this.jumped = { at: m.asked.at, kind: m.leap?.kind ?? m.asked.kind };
     this.meantAt = b.aim.t;
     const far = Math.hypot(b.x - m.x, b.y - m.y);
     if (far < this.passes.far) this.passes = { far, t: this.free.t };

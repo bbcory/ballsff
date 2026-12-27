@@ -340,13 +340,13 @@ export class TwoOnTwo extends AirPractice {
     let air = 1, x = m.x, y = m.y;
     for (let i = 0; i < 4; i++) {
       air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / A.pace + (high ? A.high : A.flat)));
-      const k = air * (moving > 2 ? (this.feel === "A" ? 0.94 : 0.86) : 0.25);
+      const k = air * (moving > 2 ? (this.feel === "A" ? 0.94 : 0.88) : 0.25);
       [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
     }
     void top;
     const off = A.wild * (TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y)), away = c.x > x ? -1 : 1;
     const to = {
-      x: Math.max(1.8, Math.min(FIELD_W - 1.8, x + rng.normal() * off + away * 0.3)),
+      x: Math.max(1.8, Math.min(FIELD_W - 1.8, x + rng.normal() * off + away * (this.feel === "A" ? 0.3 : 1.0))),
       y: Math.max(w.near + 2, Math.min(this.room.far - 1.5, y + rng.normal() * off)),
       z: m.tall * (high ? topOf(m) + COVER.reach : 0.7),
     };
