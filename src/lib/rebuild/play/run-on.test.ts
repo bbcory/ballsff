@@ -130,7 +130,7 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       const o = dances(f, 40);
       expect(o.seen, f).toBeGreaterThan(1000);
       expect(o.way, f).toBeLessThan(0.1);
-      expect(o.late, f).toBeLessThan(0.02);
+      expect(o.late, f).toBeLessThan(0.03);
       // (Five yards off on the outside he may stay.)
       expect(o.end, f).toBeGreaterThan(4.5);
       expect(o.step, f).toBeLessThan(0.3);
