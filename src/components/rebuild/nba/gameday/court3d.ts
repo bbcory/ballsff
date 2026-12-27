@@ -1934,7 +1934,7 @@ export class Court3D {
   }
   /** The park (src/lib/park): its own state in the game, where there is one. */
   private park(sim: HoopSim) {
-    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
+    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { t: number; given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
   private trailAt = 0;
