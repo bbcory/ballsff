@@ -117,6 +117,59 @@ describe("what may be heard", () => {
   });
 });
 
+describe("two on two", () => {
+  const men = {
+    wr: { id: "wr", x: 20, y: 20, side: "o" as const },
+    mate: { id: "mate", x: 30, y: 20, side: "o" as const },
+    cb: { id: "cb", x: 20, y: 21, side: "d" as const },
+  };
+  const man = (id: string) => men[id as "wr"];
+  const down = (arm: string, air = 1.8) => {
+    const ear = new FootEar("lot", dice(5));
+    [ear.practice, ear.feel, ear.watched] = ["wr", "B", true];
+    const w = {
+      t: 0,
+      held: null,
+      dead: false,
+      ball: null as null | {
+        x: number;
+        y: number;
+        loose: boolean;
+        aim: { x: number; y: number; t: number };
+      },
+    };
+    const q = { arm, x: 25, y: -5, has: true, pre: true };
+    const see = (now: number) => {
+      ear.now = w.t = now;
+      ear.quarterback({ ...q }, w);
+      return ear.take();
+    };
+    expect(see(0)).toEqual([]);
+    q.pre = false;
+    const hike = see(0.3);
+    q.has = false;
+    w.ball = { x: 25, y: -5, loose: false, aim: { x: 30, y: 20, t: 2 + air } };
+    return { ear, w, hike, thrown: see(2) };
+  };
+  it("hike at the snap, his own ball as it leaves him, and a breath only for one that hangs", () => {
+    expect(ids(down("old").hike)).toEqual(["hike"]);
+    expect(ids(down("loud", 0.7).thrown)).toEqual(["throwHard"]);
+    expect(ids(down("old").thrown)).toEqual(["throwSoft", "breath"]);
+    expect(down("loud").thrown[0]!.vol).toBeGreaterThan(down("old").thrown[0]!.vol * 1.3);
+    expect(down("old").hike[0]!.rate).toBeLessThan(down("young").hike[0]!.rate * 0.85);
+  });
+  it("his mate's catch is gloves, not a miss; the corner's is still one", () => {
+    const catches = (who: string, how: string) => {
+      const { ear, w } = down("calm");
+      ear.now = 3;
+      ear.air(`hands:${who}:${how}:1`, man, w.ball, 3);
+      return ids(ear.take());
+    };
+    expect(catches("mate", "snap")).toEqual(["catchTwo"]);
+    expect(catches("cb", "pick")).toEqual(["catchTwo", "miss"]);
+  });
+});
+
 describe("basketball", () => {
   const man = (i: number, o = {}) => ({
     i,

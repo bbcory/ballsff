@@ -1,7 +1,7 @@
 /**
  * The park's court rules (gold, a hand in the face, OUT, the check) and football's run after a catch, as the ears decide them.
  *   bun scripts/sound/court.ts games [how many]        whole games without a picture: how often each is heard
- *   bun scripts/sound/court.ts hoops|foot <wav>        one of each, one after another, to listen to
+ *   bun scripts/sound/court.ts hoops|foot|two <wav>    one of each, one after another, to listen to
  */
 import { writeFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
@@ -92,6 +92,24 @@ if (what === "games") {
   go("a dunk off the back of the rim", 1.8, (_, at) => at(0) && (say(miss), ear.struck({ rim: 1.8, board: 0 })));
   go("off the board, hard", 1.8, (_, at) => at(0) && ear.struck({ rim: 0, board: 1 }));
   writeFileSync(out, wav(mixdown(reel, Math.ceil(clock), make, "cage")));
+} else if (what === "two") {
+  const ear = new FootEar("lot", dice(5));
+  [ear.practice, ear.feel, ear.watched] = ["wr", "B", true];
+  const men = [{ id: "wr", side: "o" as const, x: 20, y: 20 }, { id: "mate", side: "o" as const, x: 30, y: 22 }, { id: "cb", side: "d" as const, x: 21, y: 21 }];
+  for (const [name, arm, air, who] of [["Deuce to him", "calm", 1.1, "wr"], ["Siren, hard", "loud", 0.7, "wr"], ["Unc, soft and high", "old", 2, "wr"], ["Junior to his mate, and in", "young", 1.4, "mate"], ["Siren again", "loud", 0.7, "wr"]] as const) {
+    const w = { t: 0, held: null, dead: false, ball: null as null | { x: number; y: number; loose: boolean; aim: { x: number; y: number; t: number } } };
+    const q = { arm, x: 27, y: -5, has: true, pre: true };
+    scene(name, ear, who === "mate" ? 7 : 4, (t, first) => {
+      w.t = t;
+      if (first(0.5)) q.pre = false;
+      if (first(1.8)) (q.has = false), (w.ball = { x: q.x, y: q.y, loose: false, aim: { x: 20, y: 20, t: 1.8 + air } });
+      ear.quarterback({ ...q }, w);
+      ear.coming(w, { ...men[0]!, vx: 0, vy: 0, top: 9, up: 0, down: 0 }, -1);
+      if (first(1.8 + air)) ear.air(`hands:${who}:snap:1`, (id) => men.find((m) => m.id === id), null, t);
+      if (who === "mate" && first(3.3 + air)) ear.touchdown();
+    });
+  }
+  writeFileSync(out, wav(mixdown(reel, Math.ceil(clock), make, "lot")));
 } else {
   const ear = new FootEar("lot", dice(5));
   [ear.practice, ear.feel, ear.watched] = ["wr", "B", true];

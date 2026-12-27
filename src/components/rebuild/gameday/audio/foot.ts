@@ -1,7 +1,7 @@
 /** Football: which moments of a down are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
-import { RISE, RUSH, type Rand } from "./bodies";
+import { RISE, RUSH, type Rand, type SoundId } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The share of his own top speed that counts as flat out: only then are his steps heard. */
@@ -56,6 +56,23 @@ export interface Hit {
   perfect?: boolean | undefined;
   over?: boolean | undefined;
 }
+/** TWO ON TWO's quarterback as the screen has him: who, whether he still has it, whether it is snapped, where he stands. */
+export interface Passing {
+  readonly arm: string;
+  readonly has: boolean;
+  readonly pre: boolean;
+  readonly x: number;
+  readonly y: number;
+}
+/** Each quarterback's ball as it leaves him, and how high he calls. */
+const ARM: Record<string, { out: SoundId; vol: number; high: number }> = {
+  calm: { out: "toss", vol: 0.28, high: 0.94 },
+  loud: { out: "throwHard", vol: 0.4, high: 1.04 },
+  old: { out: "throwSoft", vol: 0.15, high: 0.86 },
+  young: { out: "toss", vol: 0.3, high: 1.14 },
+};
+/** A ball that is up at least this long hangs, and they draw a breath (seconds). */
+const HANGS = 1.1;
 /** What the man with the ball does (the rules' own word, play/air-practice.ts). */
 export interface RunMove {
   readonly kind: string;
@@ -260,6 +277,8 @@ export class FootEar extends Ear {
       b &&
       this.hits &&
       this.watched &&
+      // (With a quarterback they draw a breath instead, as it leaves him.)
+      !this.inTwo &&
       !w.held &&
       !w.dead &&
       !b.loose &&
@@ -341,6 +360,26 @@ export class FootEar extends Ear {
   private lying = new Set<string>();
   private moved: { at: number; won: boolean | null } | null = null;
   private breathed = -99;
+  /** TWO ON TWO, and the quarterback as he was last seen. */
+  private inTwo = false;
+  private passing: (Passing & { of: object }) | null = null;
+  /** Once a drawn frame, before the ball's own words are heard. Null: there is no quarterback. */
+  quarterback(q: Passing | null, w: Coming) {
+    const was = this.passing;
+    this.inTwo = !!q;
+    this.passing = q && { ...q, of: w };
+    if (!q || was?.of !== w) return;
+    const arm = ARM[q.arm] ?? ARM["calm"]!;
+    const at = this.see(q.x, q.y);
+    const where = { pan: at.pan, near: Math.max(0.8, at.near) };
+    if (was.pre && !q.pre && this.say("hike", 0.3, where)) this.pitch("hike", arm.high);
+    if (was.has && !q.has) {
+      this.say(arm.out, arm.vol, where);
+      const b = w.ball;
+      if (b && !b.loose && b.aim.t - w.t > HANGS && this.murmurs("breath", 0.26, 0.3, 0.6))
+        this.breathed = this.now;
+    }
+  }
   /** Somebody has been left standing: they draw a breath, now and then, and only if they aren't saying something already. */
   private gasps() {
     if (!this.watched || this.now - this.breathed < BREATHS) return;
@@ -482,6 +521,12 @@ export class FootEar extends Ear {
         this.unsay("leather");
         this.steps = STEPS;
         this.running = his;
+        // (His mate has it: gloves on the ball, and nothing missed about it.)
+        const mine = this.practice === null ? undefined : man(this.practice);
+        if (!his && how === "snap" && m && mine && m.side === mine.side) {
+          this.say("catchTwo", 0.4, w);
+          return true;
+        }
         if (this.hits && his) {
           // Right on him when he took it, both of them off the grass.
           const over =

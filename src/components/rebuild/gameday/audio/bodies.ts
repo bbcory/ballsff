@@ -873,6 +873,30 @@ export const MAKERS = {
       grass(o, r, 0.001, 0.06, 0.4)
     ),
   ),
+  // ── two on two: the quarterback ──
+  /** "Hike!": one man, short and low, the k bitten off. */
+  hike: whole(0.34, (o, r) => {
+    const own = near(r, 1, 0.07);
+    voice(o, r, 0.004, near(r, 0.17, 0.12), [150 * own, 175 * own, 132 * own], "ah", "eh", 1);
+    slap(o, r, near(r, 0.21, 0.08), 8, near(r, 2600, 0.1), 0.12);
+  }),
+  /** Thrown hard: the fingers snap off the leather and it rips away. */
+  throwHard: whole(0.3, (o, r) => {
+    slap(o, r, 0.001, 9, near(r, 2200, 0.1), 0.9);
+    ring(o, 0.001, near(r, 310, 0.07), 0.035, 0.5, 0.0015);
+    rush(o, r, 0.008, near(r, 0.22, 0.12), 2100, 700, 1, 0.4, 0.08, 1.7);
+  }),
+  /** Put up softly: it rolls off his hand, a low brush of air and hardly any leather. */
+  throwSoft: whole(0.34, (o, r) => {
+    slap(o, r, 0.001, 14, near(r, 900, 0.1), 0.3);
+    rush(o, r, 0.004, near(r, 0.29, 0.12), 1000, 520, 0.7, 0.34, 0.3, 1.7);
+  }),
+  /** The same between the two. */
+  toss: whole(0.3, (o, r) => {
+    slap(o, r, 0.001, 11, near(r, 1500, 0.1), 0.6);
+    ring(o, 0.001, near(r, 290, 0.07), 0.035, 0.35, 0.002);
+    rush(o, r, 0.006, near(r, 0.24, 0.12), 1500, 640, 0.9, 0.36, 0.18, 1.7);
+  }),
   // ── the ball in the air (free football) ──
   /** The ball snapping into two hands at the top of a jump: a dry crack, the leather's own short note under it, the second hand a hair later. */
   snapIn: whole(0.24, (o, r) => {
@@ -1352,6 +1376,10 @@ export type SoundId = keyof typeof MAKERS;
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
   gold: 4,
+  hike: 5,
+  throwHard: 4,
+  throwSoft: 4,
+  toss: 4,
   shiver: 3,
   contest: 4,
   out: 3,
