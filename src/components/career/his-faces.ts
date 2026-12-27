@@ -21,7 +21,7 @@ export function useHisFaces(player: Pick<CareerPlayer, "id" | "last" | "num" | "
       try {
         const { PlayerView, lookPatch } = await import("./player3d-view");
         if (gone) return;
-        const view = new PlayerView(document.createElement("canvas"), 176);
+        const view = new PlayerView(176);
         end = () => view.dispose();
         const gear = player.gear["home"] ?? {};
         for (const head of heads) {

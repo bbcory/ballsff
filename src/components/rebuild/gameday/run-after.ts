@@ -46,9 +46,12 @@ export function beatenBy(n: number, last: string | undefined, move = ""): string
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
 /** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
-export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" | "stands" = false): { id: string; speed: number; flip: boolean } {
+/** (The three side ones of the arcade look alone: with it off the picture stays as it was.) */
+const ARCADE_SIDE = new Set(["tkToss", "tkSide2", "tkHitSide"]);
+export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" | "stands" = false, plain = false): { id: string; speed: number; flip: boolean } {
   if (over) return { ...(Math.abs(from) < 0.8 ? OVER.front : OVER.else), flip: from > 0 };
-  const list = (laid === "low" ? LOW : laid === "stands" ? RUN_DOWN : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
+  const all: readonly { id: string; speed: number }[] = (laid === "low" ? LOW : laid === "stands" ? RUN_DOWN : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"];
+  const list = plain ? all.filter((x) => !ARCADE_SIDE.has(x.id)) : all, k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }

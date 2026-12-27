@@ -3105,13 +3105,16 @@ export class Stage {
     const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing) || foe.doing.startsWith("dv") || (has("lyWrap", "nfl") && "stands")), side = (r: Rig) => turn(him.heading, Math.atan2(r.spot[0] - x, r.spot[1] - y));
     // (TWO ON TWO: the other corner has him too, from the other side.)
     const other = air || over ? undefined : others.map((id) => this.rigs.get(id)).find((r): r is Rig => !!r && r !== foe && !/^(ly|tk|ls|ov(Slide|Pound)|up|ad)/.test(r.doing) && Math.hypot(r.spot[0] - x, r.spot[1] - y) < HELPS && side(r) * (from || 1) < 0), both = other && has("tkGang3", "nfl") ? gangDown(from, this.lastDown, has("lyTwo", "nfl")) : null;
-    const first = both ?? bringDown(from, this.lastDown, this.tackles++, over, laid);
+    // (From the side he never goes down as the man before him from the side did, whatever came in between.)
+    const sideways = arcadeFootball() && Math.abs(from) >= 0.8 && Math.abs(from) <= 2.2, was = sideways ? (this.lastSide ?? this.lastDown) : this.lastDown;
+    const first = both && both.id !== this.lastSide ? both : bringDown(from, was, this.tackles++, over, laid, !arcadeFootball());
     // (Lying over the goal line without a touchdown would look like robbery; and running straight at the fence he would lie behind it.)
     // (Thrown away from his man he would go through the fence: then only the ones that lay him down on the spot.)
     const besideFence = (from > 0 === Math.cos(him.heading) >= 0 ? x : FIELD_W - x) < 2.6;
-    const stopped = over || air || !has("tkSling", "nfl") ? null : shortOf(first.id, besideFence ? Math.PI * (from < 0 ? -1 : 1) : from, Math.min(left, toSide(x, him.heading, FIELD_W)), him.tall, this.tackles, this.lastDown);
+    const stopped = over || air || !has("tkSling", "nfl") ? null : shortOf(first.id, besideFence ? Math.PI * (from < 0 ? -1 : 1) : from, Math.min(left, toSide(x, him.heading, FIELD_W)), him.tall, this.tackles, was);
     const { t, face } = keepIn(air ? { ...OUT_OF_THE_AIR, flip: false } : (stopped ?? first), x, him.heading, him.tall, FIELD_W);
     this.lastDown = him.last["down"] = foe.last["tackle"] = t.id;
+    if (sideways) this.lastSide = t.id;
     this.fellAt = now;
     this.fell = [runner, tackler];
     const o = { keeps: true, flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face } };
@@ -3329,6 +3332,7 @@ export class Stage {
   /** The two of that tackle: who had the ball, who has him. */
   private fell: [string, string] = ["", ""];
   private tackles = 0;
+  private lastSide: string | undefined;
   /** How far his ring is from where the rules have him just now, and whose it is. */
   private ringBy: [number, number] = [0, 0];
   private ringOf = "";
@@ -3392,7 +3396,8 @@ export class Stage {
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
     // (The beat after a play: its drawings have to be there by the first one.)
-    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"), void want("nfl-tackles"));
+    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
+    if (sim.free && arcadeFootball()) void want("nfl-tackles");
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
@@ -6061,6 +6066,7 @@ export class Stage {
     this.renderer.dispose();
     // Give the graphics context back now: phones only allow a handful at once, and every down's field and every kick makes one.
     this.renderer.forceContextLoss();
+    this.renderer.domElement.width = this.renderer.domElement.height = 1;
   }
 }
 
@@ -6114,10 +6120,15 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
 }
 
 /** Can this phone draw the 3D field at all? */
+let can = false;
 export function canStage(): boolean {
+  if (can) return true;
   try {
     const cv = document.createElement("canvas");
-    return !!(cv.getContext("webgl2") || cv.getContext("webgl"));
+    const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    cv.width = cv.height = 1;
+    return (can = !!gl);
   } catch {
     return false;
   }

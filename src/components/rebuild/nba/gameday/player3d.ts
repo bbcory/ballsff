@@ -4330,7 +4330,8 @@ export class Rig {
       if (f <= off || f >= land) this.ballOff.copy(palm(f <= off ? first : last));
       else if (f < floor) this.ballOff.multiplyScalar(Math.max(0, 1 - (dt * (infoOf(m.clip).n - 1)) / m.T / Math.max(0.5, floor - f)));
       else this.ballOff.copy(palm(last)).multiplyScalar(((f - floor) / (land - floor)) ** 2);
-      if (!m.sent && f >= floor) {
+      // (The picture nearest the floor, for the sound.)
+      if (!m.sent && f + (dt * (infoOf(m.clip).n - 1)) / m.T / 2 >= floor) {
         m.sent = true;
         this.bounces++;
       }

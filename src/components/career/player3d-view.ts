@@ -4,6 +4,7 @@
  * it's on screen, thrown away when it isn't.
  */
 import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
+import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surface";
 import * as THREE from "three";
 import { letGo } from "@/components/rebuild/gameday/let-go";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -87,6 +88,7 @@ const _hd = new THREE.Vector3();
 
 export class PlayerView {
   private r: THREE.WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 80);
   private rig: Rig | null = null;
@@ -115,8 +117,9 @@ export class PlayerView {
   private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
 
   /** `still`: never on the page, one picture at a time (`snap`), this many pixels wide and high. */
-  constructor(private canvas: HTMLCanvasElement, still?: number) {
-    const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" }));
+  constructor(still?: number) {
+    const r = (this.r = lendSurface());
+    this.canvas = r.domElement;
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.02;
@@ -465,6 +468,8 @@ export class PlayerView {
     return !!this.rig;
   }
   dispose() {
+    // (Once only: the surface is somebody else's after that.)
+    if (this.dead) return;
     this.report?.close();
     this.dead = true;
     cancelAnimationFrame(this.raf);
@@ -486,8 +491,6 @@ export class PlayerView {
     });
     this.blob.dispose();
     this.shadow.dispose();
-    this.r.dispose();
-    // Hand the graphics back now. Left to the browser, an iPhone runs out after a few visits and the next game draws black.
-    this.r.forceContextLoss();
+    takeBack(this.r);
   }
 }

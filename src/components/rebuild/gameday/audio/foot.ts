@@ -2,6 +2,7 @@
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import { RISE, RUSH, type Rand, type SoundId } from "./bodies";
+import { SWITCHES } from "./switches";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The share of his own top speed that counts as flat out: only then are his steps heard. */
@@ -103,6 +104,10 @@ export class FootEar extends Ear {
   constructor(venue: Venue, roll?: Rand) {
     super(venue, roll);
     this.stone = STREET[venue];
+  }
+  /** (On the Lot a step is a step too; basketball's other shoes stay quiet.) */
+  protected override standIn(id: SoundId) {
+    return super.standIn(id === "shoe" && !SWITCHES.shoe ? "cleat" : id);
   }
   private at(e: Ent | undefined | null) {
     return e ? this.see(e.x, e.y) : undefined;
@@ -625,6 +630,8 @@ export class FootEar extends Ear {
     const r = s.result;
     if (!r) return;
     const yards = r.yards;
+    // The whistle: every down ends with it where there is a referee, however it ended. (Now and then only, it sounded like chance.)
+    if (!this.stone) this.say("whistle", 0.1, undefined, 0.75);
     if (word === "inc" || word === "away") {
       // Everybody can see it: the ball hits the ground, and that is all.
       if (r.note !== "Out of bounds")
@@ -653,16 +660,6 @@ export class FootEar extends Ear {
       this.hit(s, by, on, word === "sack" ? 0.6 : 0);
       this.ground(this.at(on) ?? ball, 0.3);
     }
-    // The whistle: once they are down, for a tackle in the open past the line, a sack, or the ball changing hands. Not in a pile, not out of bounds.
-    if (
-      !this.stone &&
-      !out &&
-      (word === "sack" ||
-        word === "int" ||
-        word === "fum" ||
-        (yards >= 4 && on && this.open(s, on, by)))
-    )
-      this.say("whistle", 0.1, undefined, 0.75);
     const good = onD ? word === "sack" || yards < 0 : yards >= 10;
     const bad = onD ? yards >= 20 : word === "sack";
     if (word === "int" || word === "fum") return;

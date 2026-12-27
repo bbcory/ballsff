@@ -1585,7 +1585,9 @@ export class Athlete {
         const k = (u - B) / (1 - B);
         out.y = mix(floor, to.y, k * (1.3 - 0.3 * k));
       }
-      hit = was < B && u >= B;
+      // (Said on the picture nearest the floor, for the sound: waiting until it is past was a picture late in half of them.)
+      const half = (u - was) / 2;
+      hit = was + half < B && u + half >= B;
       if (u >= 1) {
         this.flight = -1;
         this.wait = 0;

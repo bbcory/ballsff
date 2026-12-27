@@ -9,6 +9,7 @@
  */
 import type { Rand, SoundId } from "./bodies";
 import { takesOf } from "./clips";
+import { heardAs, stepOf } from "./switches";
 
 /** Where a thing is in the picture: −1 left … 1 right, and how near it is beside his own man (1 = as near as him). */
 export interface Where {
@@ -264,7 +265,9 @@ export class Ear {
   ) {}
 
   /** One sound, if it may. `late` = seconds from now. Says whether it was let through. */
-  say(id: SoundId, vol: number, where: Where = HERE, late = 0): boolean {
+  say(asked: SoundId, vol: number, where: Where = HERE, late = 0): boolean {
+    const id = this.standIn(asked);
+    if (!id) return false;
     const f = FAMILY[id];
     let at = this.now + late;
     // (Far things are quieter, but a thing on the screen is never quite silent.)
@@ -304,16 +307,21 @@ export class Ear {
     let take = Math.floor(this.roll() * takes);
     if (takes > 1 && take === this.lastTake[id]) take = (take + 1) % takes;
     this.lastTake[id] = take;
-    const flat = id === "horn" || f === "crowd" || f === "rush" ? 0.015 : 0.05;
     this.out.push({
       id,
       take,
-      vol: v * (1 + (this.roll() - 0.5) * 0.24),
+      // (No two heights or loudnesses by chance: the same cause, the same sound.)
+      vol: stepOf(id, v),
       pan: clamp(where.pan, -1, 1) * 0.75,
-      rate: 1 + (this.roll() * 2 - 1) * flat,
+      rate: 1,
       at,
     });
     return true;
+  }
+
+  /** What is asked for, as it will be heard (switches.ts), or nothing. */
+  protected standIn(id: SoundId): SoundId | null {
+    return heardAs(id);
   }
 
   /** The first moment from `at` on with nothing else but the crowd near it, or null when there is none in half a second. */
@@ -399,7 +407,8 @@ export class Ear {
 
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
   protected unsay(...ids: SoundId[]) {
-    this.out = this.out.filter((c) => !(ids.includes(c.id) && Math.abs(c.at - this.now) < 0.02));
+    const as = ids.map((i) => this.standIn(i));
+    this.out = this.out.filter((c) => !(as.includes(c.id) && Math.abs(c.at - this.now) < 0.02));
   }
 
   /** What is to stop now though it hasn't run out (mix.ts), since last asked. */

@@ -49,8 +49,8 @@ export function useLive({ list, pics, line, order }: { list: Person[]; pics: Rec
     void (async () => {
       const [{ PlayerView: View, lookPatch }, { want }] = await Promise.all([import("../player3d-view"), import("@/components/rebuild/athlete/packs")]);
       if (!(await want("nba-talk")) || gone) return;
-      const canvas = document.createElement("canvas");
-      const view = new View(canvas, SIZE);
+      const view = new View(SIZE);
+      const canvas = view.canvas;
       stage.current = { view, canvas, here: new Set(), on: null };
       const turns = [...new Set([...order, ...list.map((x) => x.id)])].map((id) => list.find((x) => x.id === id)).filter((x) => !!x);
       for (const x of turns) {

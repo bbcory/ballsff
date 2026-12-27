@@ -1,5 +1,6 @@
 /** What draws the squad (squad-stage.tsx). Loaded only when a squad is shown. Colors here are light and paint, not app theme. */
 import { watchScreen } from "@/lib/rebuild/phone-report";
+import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surface";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { letGo } from "@/components/rebuild/gameday/let-go";
@@ -26,12 +27,12 @@ interface Up {
   seed: number;
 }
 /** `level`: how finely he is made (0 for one man close up). */
-export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
-  // (Not the one that is built ahead in a picture nobody sees: warm.ts.)
+export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture nobody sees (warm.ts): not a screen for the phone report. */ ahead = false) {
   let paint = 0;
-  const report = canvas.isConnected ? watchScreen(LEVEL ? "Park menu" : "Closet", () => ({ level: LEVEL, sharp: r.getPixelRatio(), paint })) : null;
+  const report = ahead ? null : watchScreen(LEVEL ? "Park menu" : "Closet", () => ({ level: LEVEL, sharp: r.getPixelRatio(), paint }));
   await Promise.all([loadAthletes("nba"), loadHero(LEVEL)]);
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const r = lendSurface();
+  const canvas = r.domElement;
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.shadowMap.enabled = true;
@@ -201,6 +202,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   };
   raf = requestAnimationFrame(frame);
   return {
+    canvas,
     show: (m: readonly StageMan[]) => void show(m),
     /** Whether somebody has been drawn yet (the first picture of a man is the long one: the screen says so meanwhile). */
     there: () => there,
@@ -265,6 +267,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       return out.toDataURL("image/webp", 0.85);
     },
     stop() {
+      if (dead) return;
       report?.close();
       dead = true;
       cancelAnimationFrame(raf);
@@ -275,8 +278,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       floor.geometry.dispose();
       floor.material.dispose();
       shape.dispose();
-      r.dispose();
-      r.forceContextLoss();
+      takeBack(r);
     },
   };
 }

@@ -1,9 +1,11 @@
 /**
  * The hobby box as a picture for the shelf: the same board, print and film as the box you
- * open, photographed once per kind. One small WebGL context, made for the job and given
- * back; pictures are kept for the session. Loaded only when a shelf is on screen.
+ * open, photographed once per kind. One lent drawing surface, given
+ * back after; pictures are kept for the session. Loaded only when a shelf is on screen.
  */
 import * as THREE from "three";
+
+import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surface";
 
 import type { PackArtSpec } from "@/lib/card-art";
 import { BOX3_D, BOX3_H, BOX3_W, drawBoxFace3, type BoxFace3 } from "@/lib/card-print3";
@@ -29,7 +31,7 @@ async function shoot(spec: BoxStillSpec, px: number): Promise<string | null> {
   const art = await loadOpeningArt();
   if (!art) return null;
   try { await document.fonts.ready; } catch { /* draw anyway */ }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const r = lendSurface(); // (the picture is read in the same breath as it is drawn)
   const trash: Array<{ dispose: () => void }> = [];
   try {
     const color = new THREE.Color(spec.setColor), S = new THREE.Scene(), env = studioEnv(r, color); trash.push(env);
@@ -51,6 +53,6 @@ async function shoot(spec: BoxStillSpec, px: number): Promise<string | null> {
     return u.length > 2000 ? u : null;
   } finally {
     for (const t of trash) t.dispose();
-    r.dispose(); r.forceContextLoss();
+    takeBack(r);
   }
 }

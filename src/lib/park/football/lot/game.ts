@@ -295,7 +295,7 @@ export class LotGame {
       const his = sim.carrier()?.id === who.id && sim.ball.held === who.id;
       const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
       if (caught && !his) cpuCarry(sim);
-      else if (sim.phase === "live" && job === "skill") deuceThrows(sim, sim.byId.get(who.id)!, this.arm);
+      else if (sim.phase === "live" && job === "skill") deuceThrows(sim, sim.byId.get(who.id)!, this.arm, !d.job1);
       else if (sim.phase === "run" && !his) (sim.o.play.kind !== "pass" ? botStep(sim) : botRun(sim));
     }
     d.follow?.step(sim);

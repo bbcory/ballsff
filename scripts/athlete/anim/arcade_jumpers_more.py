@@ -12,6 +12,7 @@ AIR.update({
     "high": ((0.17, 0.30, 0.16, 0.6), (0.17, 0.30, 0.16, 0.6)),
     "flare": ((0.36, 0.26, -0.10, 0.9), (0.10, 0.08, -0.05, 1.1)),
     "flareL": ((0.10, 0.08, -0.05, 1.1), (0.36, 0.26, -0.10, 0.9)),
+    "jab": ((0.105, 0.20, 0.32, 0.0), (0.12, 0.24, -0.24, 1.15)),
     "back": ((0.12, 0.34, -0.36, 1.3), (0.12, 0.34, -0.36, 1.3)),
     "hang": ((0.09, 0.03, -0.06, 1.2), (0.16, 0.24, 0.10, 0.7)),
 })
@@ -19,6 +20,8 @@ AIR.update({
 FIST = lambda R, N, E: [(0, (-0.24, 0.80, 0.22), (-0.1, 0.5, 0.85), (0.5, -0.6, 0.6)), (R, (-0.27, 0.62, 0.10), (0.0, -0.2, 0.98), (0.9, -0.2, 0.2)), (N - 2, (-0.27, 0.62, 0.10), (0.0, -0.2, 0.98), (0.9, -0.2, 0.2)), (N + 3, *DOWN), (E, *READY[:3])]
 WING = lambda R, N, E: [(0, (-0.26, 0.92, 0.20), (-0.2, 0.8, 0.5), (0.3, -0.5, 0.8)), (R, (-0.29, 0.96, 0.13), (-0.2, 0.92, 0.3), (0.0, -0.25, 0.96)), (N - 2, (-0.29, 0.92, 0.13), (-0.3, 0.88, 0.3), (0.0, -0.25, 0.96)), (N + 3, *DOWN), (E, *READY[:3])]
 POINT = lambda R, N, E: [(0, (-0.18, 0.96, 0.28), (0.0, 0.6, 0.8), (0.6, -0.6, 0.5)), (R, (-0.12, 0.94, 0.34), (0.05, 0.5, 0.86), (0.3, -0.8, 0.5)), (N - 3, (-0.14, 0.90, 0.34), (0.05, 0.4, 0.9), (0.3, -0.8, 0.5)), (N + 3, *DOWN), (E, *READY[:3])]
+# (the palm that made the room, left out there between them)
+STOP = lambda R, N, E: [(0, (-0.19, 0.86, 0.36), (0.0, 0.75, 0.65), (0.25, -0.5, 0.83)), (R, (-0.20, 0.78, 0.41), (-0.05, 0.72, 0.68), (0.1, -0.55, 0.83)), (N - 3, (-0.22, 0.74, 0.36), (-0.05, 0.6, 0.8), (0.1, -0.7, 0.7)), (N + 3, *DOWN), (E, *READY[:3])]
 G = (20, 31, 43)
 LATE = dict(L=8, R=24, N=34, E=46)
 G2 = (24, 34, 46)
@@ -49,6 +52,8 @@ def more():
     o["j_onelegr"] = dict(low=0.40, lean=0.26, tilt=-0.34, air="flareL", land=0.05, sett=(-0.18, 1.06, 0.06), top=(-0.18, 1.12, 0.12), start=(-0.08, 0.60, 0.2), dip=0.54, off=11, guide=WING(*G))
     o["j_into"] = dict(low=0.37, lean=-0.55, air="back", land=0.12, sett=(-0.08, 1.00, 0.32), top=(-0.07, 1.04, 0.42), off=9, guide=FIST(*G))
     o["j_away"] = dict(L=9, R=21, N=32, E=44, low=0.365, lean=0.40, air="hang", wide=0.21, stag=0.10, land=0.10, off=7, guide=swing(21, 32, 44))
+    # one hard hop back off his front foot: that leg kicked out straight at the man, a palm held out to him, the shot over both
+    o["j_room"] = dict(L=9, R=21, N=32, E=44, low=0.345, dip=0.33, lean=0.34, air="jab", wide=0.19, stag=0.13, land=0.09, off=12, guide=STOP(21, 32, 44), sett=(-0.09, 1.10, 0.06), top=(-0.08, 1.17, 0.12))
     o["j_sidestep"] = dict(L=9, R=21, N=32, E=44, low=0.37, tilt=0.26, lean=0.05, air="flareL", wide=0.22, stag=0.02, off=9, guide=POINT(21, 32, 44), sett=(-0.02, 1.08, 0.13), top=(0.0, 1.15, 0.18))
     o["j_spinaway"] = dict(L=10, R=22, N=33, E=45, low=0.385, lean=0.22, air="flare", turn=[(0, 2.5), (3, 2.2), (8, 0.6), (12, 0), (45, 0)], own=True, off=15, sett=(-0.07, 1.12, 0.06), top=(-0.06, 1.18, 0.12),
         ball=[(0, (-0.05, 0.60, 0.24)), (4, (-0.06, 0.58, 0.26)), (8, (-0.06, 0.70, 0.27)), (11, (-0.06, 0.92, 0.24)), (16, (-0.07, 1.12, 0.06)), (20, (-0.06, 1.15, 0.10))],
@@ -89,6 +94,7 @@ MORE = {
     "j_onelegr": ("j_fade", "One leg, going right"),
     "j_into": ("j_pull", "Into his chest"),
     "j_away": ("j_step", "Long step back"),
+    "j_room": ("j_step", "Step back, the front leg kicked out at him"),
     "j_sidestep": ("j_step", "Side step"),
     "j_spinaway": ("j_turn", "Turns the other way"),
     "j_hang": ("j_pull", "Hangs and waits"),
