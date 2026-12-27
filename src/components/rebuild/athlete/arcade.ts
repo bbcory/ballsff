@@ -1359,6 +1359,8 @@ function bodyMat(
   for (const i of inks) if (i[0]) worn.add(i[0] === 1 ? "old" : "sleeve");
   // (Football makes its men one by one, some after the first was built: it keeps the tattoos in, or a second build could land in play.)
   if (l.football) for (const w of ["foot", "old", "sleeve"]) worn.add(w);
+  // (The closet builds its paint ahead, for whatever gets picked there: tattoos too, or the first one picked would be a second wait.)
+  if ((l.street ?? street.paint)?.key.endsWith("-all")) for (const w of ["old", "sleeve"]) worn.add(w);
   const u = {
     ...mapUniforms(l.map),
     kitT: { value: kitPic },
