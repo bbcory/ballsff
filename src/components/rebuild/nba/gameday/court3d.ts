@@ -1703,7 +1703,7 @@ export class Court3D {
       this.slip.set(0, 0, 0);
       this.going.set(0, 0, 0);
       this.took = null;
-    } else if (whose !== this.whose || (!hit && !this.took && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+    } else if (whose !== this.whose || (!hit && !this.took && this.leaps(at, holder) > 0.9)) {
       this.took = null;
       // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
@@ -1800,6 +1800,12 @@ export class Court3D {
   /** After a basket, one on one: the step it was thrown to him on (−1 = not), and from where. */
   private sentAt = -1;
   private readonly sentFrom = new THREE.Vector3();
+  /** How far the ball is asked to be from where it was going. (A dribble down at the floor turns there, up or down: that is no leap.) */
+  private leaps(at: THREE.Vector3, holder: number): number {
+    _aim.copy(at).sub(this.aimed).sub(this.aimV);
+    if (holder >= 0 && Math.min(at.y, this.aimed.y) < 1.7 && Math.abs(at.y - this.aimed.y) < 1 && this.aimV.y < 0 && !this.rigs[holder]!.carries) _aim.y = 0;
+    return _aim.length();
+  }
   /** The pass on its way comes off the glass. */
   private glassed = false;
   /** A ball nobody had, just become somebody's: how long it has been, from where and how fast it came. */
