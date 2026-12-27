@@ -30,7 +30,7 @@ export const ONE = {
 
 /**
  * He covers: the same four balls, the same most a ball and a go can be. A hand on it 2, an interception 3 and 2 more for taking it back to the end zone, a perfect press doubles; and
- * brought down where he caught it is still 1. Caught and away: nothing.
+ * brought down where he caught it is still 1. Caught and away: nothing. Covered so that the passer threw it out of the field (cover-qb.ts): 2, as a hand on it.
  */
 export const COVER = { stop: 1, hand: 2, pick: 3, back: 2, /** Yards after the catch that still are "where he caught it". */ yards: 5 } as const;
 /** What the rules say of one ball when it is over (the run after the catch too). */
@@ -46,12 +46,14 @@ export interface BallFacts {
   cover?: boolean | undefined;
   /** The receiver caught it and was brought down where he stood. */
   stopped?: boolean | undefined;
+  /** He covers: nobody to throw to, it went out of the field. */
+  away?: boolean | undefined;
 }
 /** His, in his hands, however it got there. */
 export const caught = (b: BallFacts) => b.kind === "caught" || b.kind === "saved";
 export function pointsOf(b: BallFacts): number {
   if (b.cover) {
-    const n = b.kind === "picked" ? COVER.pick + (b.td ? COVER.back : 0) : b.kind === "knocked" ? COVER.hand : caught(b) ? (b.stopped ? COVER.stop : 0) : COVER.stop;
+    const n = b.kind === "picked" ? COVER.pick + (b.td ? COVER.back : 0) : b.kind === "knocked" || b.away ? COVER.hand : caught(b) ? (b.stopped ? COVER.stop : 0) : COVER.stop;
     return n * (b.perfect ? ONE.perfect : 1);
   }
   if (!caught(b)) return 0;

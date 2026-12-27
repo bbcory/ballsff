@@ -13,11 +13,11 @@ export const DEFENDERS = {
   random: { sees: 0, bites: 0, sd: 0.3, off: 3 },
 } as const;
 export type Who = keyof typeof DEFENDERS;
-export function cover(f: Feel, level: number, who: Who, balls: number, each?: (s: CoverOne) => void, seed0 = 0): CoverOne[] {
+export function cover(f: Feel, level: number, who: Who, balls: number, each?: (s: CoverOne) => void, seed0 = 0, /** Who makes a ball (cover-qb.ts has another quarterback). */ make: typeof coverOne = coverOne): CoverOne[] {
   setParkField("lot");
   const out: CoverOne[] = [], T = DEFENDERS[who];
   for (let n = 0; n < balls; n++) {
-    const r = makeRng((n + seed0) * 37 + 11), s = coverOne({ off: L[0]!, def: L[1]!, play, rng: makeRng(n + seed0 + 1) }, BREAKS[(n * 3 + (n >> 2)) % 4]!, n % 2 ? 1 : -1, level, f);
+    const r = makeRng((n + seed0) * 37 + 11), s = make({ off: L[0]!, def: L[1]!, play, rng: makeRng(n + seed0 + 1) }, BREAKS[(n * 3 + (n >> 2)) % 4]!, n % 2 ? 1 : -1, level, f);
     const press = ((T as { press?: number }).press ?? 0.25) + r.normal() * T.sd, ox = r.normal() * T.off, oy = r.normal() * T.off, bites = r.next() < T.bites, seen: { t: number; x: number; y: number; vx: number; vy: number }[] = [];
     let up = false, wild: [number, number] = [0, 0], till = 0, lunged = -9, cutTo = 0;
     s.snap();

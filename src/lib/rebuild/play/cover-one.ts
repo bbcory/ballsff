@@ -57,8 +57,9 @@ export class CoverOne extends AirPractice {
   readonly jabs: boolean;
   /** To which side he breaks: 1 to the right of the field, -1 to the left. */
   private readonly breaksTo: 1 | -1;
-  private readonly breakAt: number;
-  private readonly throwT: number;
+  protected readonly breakAt: number;
+  /** The moment the ball leaves. (cover-qb.ts: there the quarterback looks first, and this is only the earliest.) */
+  protected throwT: number;
   /** As the ball was thrown he was right on him: he has read it. Null: not thrown yet. */
   on: boolean | null = null;
   private dodged = -9;
