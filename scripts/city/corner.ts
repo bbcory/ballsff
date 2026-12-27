@@ -24,6 +24,7 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { alive, loadFull, person, walker } from "./full";
 import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
+import { heard } from "./life";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -208,8 +209,9 @@ async function stand(night: boolean): Promise<Stand> {
         both(p.id, one.ath.root, dark);
         if (goes) {
           rovers.push(one.ath.root);
+          // (By day she turns short of the kids and their chalk.)
           // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street.)
-          const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, 20, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
+          const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, night ? 20 : 15, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
           const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
           const round = 2 * long + 2 * Math.PI * rad;
           movers.push((t, dt) => {
@@ -384,6 +386,8 @@ if (LIVE) {
     const [p0, p1] = [((was % 50) + 50) % 50, ((t % 50) + 50) % 50];
     if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
+    // (The street's small stories say themselves what of them is heard. Not after the page has slept.)
+    if (t > was && t - was < 0.5) for (const h of heard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
     const dt = Math.min(0.1, Math.max(0, t - was));
     now.move(t, dt);
     was = t;

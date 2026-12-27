@@ -16,6 +16,8 @@ import { cuts, walls } from "./corner-paint";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { LID } from "./life";
+import { streetLife } from "./street-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
 export const MOON: V3 = [0.06, 0.125, -0.99];
@@ -1040,11 +1042,15 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     ),
   );
   const [wallTex, cutTex] = [sheet.solid(keep, o.aniso), holes.cut(keep, o.aniso)];
+  // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
+  const life = streetLife({ group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   group.add(T.mesh(keep, u.n), F.mesh(wallTex, "solid", keep, u), C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // Smoke off the grill by day and night; the lamps' glow and the light in the air after dark.
   const smoke: Parameters<typeof dots>[0] = [];
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: night ? c3(0.3, 0.24, 0.2) : c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: night ? c3(0.5, 0.36, 0.22) : c3(1.3, 1.2, 1.1), rise: 4 });
+  // (Out of the lid in the road, after dark.)
+  if (night) for (let i = 0; i < 26; i++) smoke.push({ at: [LID.x + 0.9 * Math.sin(i * 2.4), 0.2, LID.z + 0.9 * Math.cos(i * 2.4)], size: 4 + (i % 4), kind: 1, c: c3(0.6, 0.55, 0.52), rise: 7 + (i % 5) * 1.6 });
   group.add(dots(smoke, keep, u.t, false));
   const neon = neonT.mesh(keep, u.n);
   const leaf = new THREE.Group();
@@ -1102,12 +1108,14 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   return {
     group,
     lights: [key, fill, back],
-    walkers: (t) =>
-      goers.map((w): [number, number] => {
+    walkers: (t) => [
+      ...goers.map((w): [number, number] => {
         const m = (w.off + w.pace * t) % (2 * w.far);
         const along = m < w.far ? m : 2 * w.far - m;
         return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
       }),
+      ...life.movers(t),
+    ],
     tick(t) {
       u.t.value = t;
       for (const w of goers) {
@@ -1147,6 +1155,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
+      life.tick(t);
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },
@@ -1166,7 +1175,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood: [...life.sits, ...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 
