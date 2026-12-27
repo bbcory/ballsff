@@ -17,6 +17,7 @@ import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-fi
 import { TakeoverOn } from "./takeover-on";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { thumbPicked } from "@/lib/rebuild/thumb-pref";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
@@ -130,7 +131,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [askThumb] = useState(() => !!sess.arcade && sess.job !== "def" && !thumbPicked());
   const picker = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
   // (Receiver against corner: everything the right thumb does, where he can read it with the game stopped.)
-  const thumb = sess.arcade && (duels(sess.pos) || (DUELS.on && sess.pos === "RB")) ? (
+  const moves = sess.arcade && (duels(sess.pos) || (DUELS.on && sess.pos === "RB")) ? (
     <>
       <ul className="space-y-1 text-left text-[13px] leading-snug">
         {howDuel(sess.pos).map((x) => (
@@ -140,6 +141,23 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
       {picker}
     </>
   ) : picker;
+  // (Arcade: sound and how loud, in the pause menu as basketball has them.)
+  const thumb = sess.arcade ? (
+    <>
+      <div>
+        <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>Sound</div>
+        <div className="mt-1 flex gap-1.5">
+          {([true, false] as const).map((on) => (
+            <button key={String(on)} type="button" aria-pressed={prefs.sound === on} onClick={() => setPrefs({ sound: on })} className={`h-11 min-w-0 flex-1 px-1 text-xs font-semibold ${prefs.sound === on ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
+              {on ? "On" : "Off"}
+            </button>
+          ))}
+        </div>
+        {prefs.sound && <VolumeSliders />}
+      </div>
+      {moves}
+    </>
+  ) : undefined;
   /** The last play he was on the field for. */
   const left = useRef<{ down: Beat["down"]; career: React.ComponentProps<typeof PlayField>["career"]; score: [number, number]; q: number; clock: number } | null>(null);
   const final = useRef<GameResult | null>(null);
