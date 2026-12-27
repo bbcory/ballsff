@@ -27,6 +27,7 @@ import { footballCrew } from "@/lib/park/football/brain/men";
 import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
 import { keepPasser, keptPasser } from "@/lib/park/football/two/passer";
+import { thisWeek } from "@/lib/park/football/two/week";
 import { lineupOf } from "@/lib/park/football/down";
 import { TwoOnTwo } from "./two-on-two";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
@@ -206,8 +207,10 @@ const ALONE = 6;
  */
 function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefined; passer?: PasserId | undefined; seed: number; me?: LotYou | undefined; onLeave: () => void }) {
   // (Today's man, where he is switched on, is the corner: his team comes in place of the Lot's own. Read once, when the practice opens.)
-  const man = useMemo(() => today()?.man ?? null, []);
-  const foe = man?.team.id ?? "night";
+  // (TWO ON TWO, where this week's team is switched on: they cover, with their own two men. lib/park/football/two/week.ts.)
+  const week = useMemo(() => (two ? thisWeek() : null), [two]);
+  const man = useMemo(() => (week ? null : (today()?.man ?? null)), [week]);
+  const foe = week?.team.id ?? man?.team.id ?? "night";
   const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
   // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again. The stage makes a man who has changed anew by itself
   // (stage3d's `wore`), so the screen stays as it is: made anew, the field's picture was empty for a moment.)
