@@ -26,6 +26,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
+import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
 
 const q = new URLSearchParams(location.search);
@@ -238,10 +239,13 @@ async function stand(night: boolean): Promise<Stand> {
             const [px, pz] = [x + fx * f + nx * n, z + fz * f + nz * n];
             one.ath.root.position.set(px, y, pz);
             one.ath.root.rotation.y = turn + h * side;
-            one.step(dt, pace);
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, pace);
             dark?.position.set(px, y + 0.06, pz);
           });
-        } else if (LIVE) movers.push((_t, dt) => one.step(dt, 0));
+        } else if (LIVE)
+          movers.push((_t, dt) => {
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam))) one.step(dt, 0);
+          });
       }
       stats["four"] = "there";
     } catch (e) {
@@ -291,7 +295,10 @@ async function stand(night: boolean): Promise<Stand> {
     picture?.resize(r);
     for (const f of places) f(!wide);
   };
+  const shades = new Shades(street);
+  keep({ dispose: () => shades.gone() });
   const draw = () => {
+    shades.sync();
     r.toneMappingExposure = night ? 1.12 : 1.0;
     r.info.reset();
     if (picture) picture.render(r, scene, cam);
@@ -303,7 +310,10 @@ async function stand(night: boolean): Promise<Stand> {
     scene,
     draw,
     frame,
+    street: (t) => place.tick(t),
+    people: movers,
     move(t, dt) {
+      looking(cam);
       place.tick(t);
       for (const m of movers) m(t, dt);
     },
@@ -800,6 +810,21 @@ if (LIVE) {
       on = false;
       const total = gaps.reduce((a, b) => a + b, 0);
       return { hour: stats["hour"], size: `${W}x${Ht} x${r.getPixelRatio()}`, seconds, pictures: gaps.length, aSecond: +((gaps.length / total) * 1000).toFixed(1), apart: cut(gaps), pageWork: cut(work), draws: r.info.render.calls, triangles: r.info.render.triangles, picturesMB: stats["MB"], shapesMB: geometry(), pageMB: [before, heap()], builtMs: stats["builtMs"], late };
+    },
+    /**
+     * What a picture costs the page itself, part by part (ms): each part so many times in turns with the others, and of those the undisturbed ones (the tenth and the
+     * quarter from below), so that whatever else the machine does meanwhile hardly counts.
+     */
+    parts(times = 150) {
+      const list: [string, (t: number, dt: number) => void][] = [["the street", (t) => now.street(t)], ...now.people.map((m, i): [string, (t: number, dt: number) => void] => [`somebody ${i}`, m]), ["walking", (t, dt) => walking && (stride(dt, t), talk(t))], ["where everything is", () => now.scene.updateMatrixWorld()], ["drawing", () => now.draw()]];
+      const got = list.map(() => [] as number[]), t0 = hour();
+      for (let i = 0; i < times; i++) list.forEach(([, f], k) => { const a = performance.now(); f(t0 + i / 60, 1 / 60); got[k]!.push(performance.now() - a); });
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+      let things = 0, bones = 0;
+      now.scene.traverse((o) => (things++, (o as THREE.Bone).isBone && bones++));
+      const drawn: Record<string, number> = {};
+      now.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.geometry && m.layers.mask) { let q: THREE.Object3D = o; while (q.parent && q.parent !== now.scene && q.parent.parent !== now.scene) q = q.parent; const k = `${q.id}: ${o.type} ${(Array.isArray(m.material) ? m.material[0]! : m.material).type} ${m.geometry.index ? m.geometry.index.count / 3 : (m.geometry.getAttribute("position")?.count ?? 0) / 3 | 0}`; drawn[k] = (drawn[k] ?? 0) + 1; } });
+      return { things, bones, drawn, ...Object.fromEntries(got.map((g, k) => { const s = g.sort((a, b) => a - b); return [list[k]![0], [+s[Math.floor(times * 0.1)]!.toFixed(3), +s[Math.floor(times * 0.25)]!.toFixed(3)]]; })) };
     },
     /** One picture with the chip's share in it: drawn, then waited for (one dot is read back), so many times in a row. */
     one(pictures = 200) {

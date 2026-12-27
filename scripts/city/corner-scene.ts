@@ -1195,5 +1195,7 @@ export function shadowOf(x: number, z: number, night: boolean, keep: Keep, y = 0
   // (The sheet runs toward -z; turned so that is the way the shadow falls.)
   if (!night) mesh.rotation.y = Math.atan2(s.x, s.z);
   mesh.renderOrder = -1;
+  // (All of them are drawn as one: fewer.ts.)
+  mesh.userData["shade"] = true;
   return mesh;
 }
