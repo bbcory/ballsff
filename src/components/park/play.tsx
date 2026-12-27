@@ -5,6 +5,7 @@
 import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
+import { pairsOn } from "@/lib/park/game/pairs";
 import {
   lazy,
   Suspense,
@@ -18,6 +19,7 @@ import {
 } from "react";
 import { Sheet } from "@/components/gameday/parts";
 import { CageOne } from "@/components/park/cage-one";
+import { CagePairs } from "@/components/park/cage-pairs";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
@@ -183,6 +185,18 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const next1 = line1 && oneMan(line1.won.length + 1);
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
+  const [pairs, setPairs] = useState<{ me: PPlayer } | null>(null);
+  const openPairs = () => {
+    if (opens.current) return;
+    opens.current = true;
+    void parkSquadFor(you)
+      .catch(() => parkSquadFor(null))
+      .then((squad) => {
+        opens.current = false;
+        setPairs({ me: squad[0]! });
+      });
+  };
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
@@ -237,6 +251,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
       />
     );
   if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
+  if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
   if (friends)
     return (
       <Suspense fallback={null}>
@@ -299,6 +314,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
             onOpen: () => play(GYM),
           },
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
+          // (TWO ON TWO at the Cage with a mate he picks. Behind its own switch, off: lib/park/game/pairs.ts.)
+          ...(pairsOn() ? [{ name: "Two on two", line: "At the Cage with a mate you pick, first to 11", onOpen: openPairs }] : []),
           // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
           ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}
