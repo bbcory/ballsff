@@ -1042,6 +1042,9 @@ const LOOP_FLIP = [6, 12];
 const TURN_UP = 180;
 /** The tattoos he will have when he is made (the court says everybody's before it builds anybody: arcade.ts sayWorn). */
 export const inkOfMan = (pl: Ent["pl"]): Record<string, string> => inkOfLook(arcadeAppearance(appearanceOf(pl), pl.id), hash(pl.id));
+/** The park, on the ball: a man with a way of his own on it keeps to that; the rest ride along low and wide. */
+const onTheBall = (own: string) => (own === "sl_dig" || own === "sl_bar" ? own : "sl_stay");
+
 export class Rig {
   readonly root = new THREE.Group();
   /** The new man: made again when his photo says more about him. */
@@ -3107,7 +3110,7 @@ export class Rig {
     const k = 1 - smooth((r.t - (r.hold ?? 0.4)) / (r.back ?? 0.5));
     if (r.sx !== undefined && r.sz !== undefined) (r.x += r.sx * dt), (r.z += r.sz * dt), (r.sx *= Math.exp(-3.7 * dt)), (r.sz *= Math.exp(-3.7 * dt));
     // (Off after him: his legs are his own again first, and then he goes.)
-    if (r.t > 0.32 && /^x_(lost|wrong)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
+    if (r.t > 0.32 && /^x_(lost|wrong|drop)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
     if (snap || k <= 0) return void (this.rooted = null);
     let [x, z] = [(r.x - p.x) * k, (r.z - p.z) * k];
     const far = Math.hypot(x, z);
@@ -3424,7 +3427,7 @@ export class Rig {
       const m = lost ? this.pick("lost", id, n) : arcadeMoves() ? this.pick(wild ? "lunge" : e.stun < DOWN && bad ? (broke >= 24 ? "shook" : broke >= 12 ? "nearly" : "lunge") : broke >= 24 ? "ankles" : bad && broke >= 12 ? "fallen" : bad ? "lunge" : "beaten", id, n) : bad ? "x_slip" : "x_back";
       ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: lost ? 0.15 : 0.12, out: 0.22, top: lost ? false : !bad, mirror: way(cx.ball) < 0 });
     }
-    if (arcadeMoves() && cx.park && ath.playing !== on && /^x_(lost|wrong)$/.test(ath.playing ?? "")) (this.rooted = { x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, t: 0, vx: 0, vz: 0 }), this.stuckAt.set(0, 0);
+    if (arcadeMoves() && cx.park && ath.playing !== on && /^x_(lost|wrong|drop)$/.test(ath.playing ?? "")) (this.rooted = { x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, t: 0, vx: 0, vz: 0 }), this.stuckAt.set(0, 0);
     this.wasStun = e.stun;
     // (He threw himself into the lane and it is his: his hands go to it now.)
     if (ath.playing?.startsWith("x_") && !(cx.has && b?.k === "pick")) return true;
@@ -3686,7 +3689,7 @@ export class Rig {
     if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
       const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
       const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
-      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: cx.park && cx.onBall && here("sl_stay", "nba") ? "sl_stay" : this.stood && v > 1 && this.stood.slide !== "sl_stay" ? this.stood.slide : slideOf(e.pl.id) };
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: cx.park && cx.onBall && here("sl_stay", "nba") ? onTheBall(slideOf(e.pl)) : this.stood && v > 1 && this.stood.slide !== "sl_stay" ? this.stood.slide : slideOf(e.pl) };
     }
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }

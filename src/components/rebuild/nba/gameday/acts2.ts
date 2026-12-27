@@ -45,8 +45,16 @@ export function guardOf(e: Ent, n: number, onBall: boolean, away: number): strin
   if (onBall && away > 7 && roll("slap", e.pl.id, at) < 0.05) return ready("gd_slap", "nba");
   return ready(id, "nba");
 }
-export const SLIDES = ["g_side", "sl_low", "sl_high"] as const;
-export const slideOf = (id: string): string => ready(SLIDES[Math.floor(roll("slide", id) * SLIDES.length)]!, "nba");
+export const SLIDES = ["g_side", "sl_low", "sl_high", "sl_dig", "sl_bar"] as const;
+/** A man's OWN way of sliding, by his build and how he defends: a big one upright with a forearm out, a ball hawk sat down with a hand
+ *  on the ball. From his id, so both phones say the same. */
+export function slideOf(p: PPlayer): string {
+  const big = p.ht >= 80, hawk = !big && Math.max(p.a.stl, p.a.pdf) >= 77;
+  // (In the order of SLIDES.)
+  const w = big ? [1, 1, 1, 0, 3] : hawk ? [1, 1.5, 1.5, 2.5, 0] : [1, 1.5, 1.5, 1.2, 0.4];
+  let u = roll("slide", p.id) * w.reduce((a, b) => a + b, 0);
+  return ready(SLIDES[w.findIndex((x) => (u -= x) < 0)] ?? "g_side", "nba");
+}
 
 // ── one-offs ────────────────────────────────────────────────────────────────
 export const POOLS = {
@@ -62,8 +70,8 @@ export const POOLS = {
   reach: ["s_poke", "s_rip", "s_lunge", "s_rip"],
   swat: ["s_swipe", "s_two"],
   // (The park: no crouch in it, for that is what guarding looks like on a phone.)
-  lost: ["x_lost", "x_wrong"],
-  beaten: ["x_back", "x_grab", "x_skate", "x_whip", "x_heel"],
+  lost: ["x_lost", "x_wrong", "x_drop"],
+  beaten: ["x_drop", "x_back", "x_grab", "x_skate", "x_whip", "x_heel"],
   fallen: ["x_slip", "x_plant", "x_slip"],
   // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
   ankles: ["x_trip", "x_spill", "x_plant"],
