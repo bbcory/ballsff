@@ -10,6 +10,8 @@ export interface ShotSeen {
   t: number;
   ideal: number;
   pw: number;
+  /** Half of the green: a shot let go there is good about as often as not. */
+  gw?: number | undefined;
   gold?: { full: number; mid: number } | null | undefined;
 }
 /** A piece of the bar, in shares of it from below. */
@@ -20,13 +22,15 @@ export interface Piece {
 export interface Look {
   fill: number;
   gold: Piece;
+  /** The green edge round it; without it such a basket of his would look like luck. */
+  edge: Piece | null;
   /** As it would be with nobody on him; null: nothing has been taken from it that one could see. */
   was: Piece | null;
 }
 /** The middle of the gold stands always at the same height: the thumb learns one spot. */
 const MID = 0.76;
-/** Less than this much of the bar taken, at both ends together: not worth a second line. */
-const SEEN = 0.03;
+/** Shown from one step on: that is 0.02 of the bar, and of a small gold it is half. */
+const SEEN = 0.012;
 export function lookOf(s: ShotSeen): Look {
   const span = s.ideal / MID, at = (v: number) => Math.min(1, Math.max(0, v / span));
   const piece = (half: number): Piece => {
@@ -35,7 +39,7 @@ export function lookOf(s: ShotSeen): Look {
   };
   // (As small as it really is: a gold drawn bigger than it counts would be a lie. Without the rule the old least size.)
   const gold = piece(s.gold ? s.pw : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full / 2) : gold;
-  return { fill: at(s.t), gold, was: full.high - gold.high > SEEN ? full : null };
+  return { fill: at(s.t), gold, edge: s.gw === undefined ? null : piece(s.gw), was: full.high - gold.high > SEEN ? full : null };
 }
 
 /** One word after a shot, small over the shooter: was there somebody on him? (A third is a man standing right in front of him, without a jump.) In between it says nothing. */
@@ -55,7 +59,7 @@ export interface FoeBarHandle {
 /** How long it stays after he has let go, so that one sees where the line was (milliseconds). */
 const STAYS = 700;
 export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
-  const box = useRef<HTMLDivElement>(null), was = useRef<HTMLDivElement>(null), gold = useRef<HTMLDivElement>(null), fill = useRef<HTMLDivElement>(null), last = useRef(-1e9);
+  const box = useRef<HTMLDivElement>(null), edge = useRef<HTMLDivElement>(null), was = useRef<HTMLDivElement>(null), gold = useRef<HTMLDivElement>(null), fill = useRef<HTMLDivElement>(null), last = useRef(-1e9);
   useImperativeHandle(ref, () => ({
     draw(l, x, y, left, now) {
       const b = box.current;
@@ -64,6 +68,7 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
       last.current = now;
       b.style.opacity = "1";
       b.style.transform = `translate(${(x + (left ? -58 : 34)).toFixed(0)}px, ${(y - 66).toFixed(0)}px)`;
+      lay(edge.current, l.edge);
       lay(was.current, l.was);
       lay(gold.current, l.gold);
       if (fill.current) fill.current.style.height = pc(l.fill);
@@ -74,6 +79,7 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
       {/* (Two of two people new to it weren't sure whose bar that was: it looks like his own. As YOU stands over him, HIM stands over this.) */}
       <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-background/90 px-1.5 py-1 text-[12px] font-extrabold leading-none text-foreground">HIM</span>
       <div className="nbp-meter !left-0 !top-0">
+        <div ref={edge} className="nbp-meter-good" />
         <div ref={was} className="nbp-meter-was" />
         <div ref={gold} className="nbp-meter-best" />
         <div ref={fill} className="nbp-meter-fill" />
