@@ -9,7 +9,7 @@ export const TWO_TEXT: Record<TwoWord, string> = {
 };
 export const TWO_SAYS = {
   /** The men stand there so long before the very first snap, to read one sentence (seconds); it stays so long after it. */
-  breath: 1.6, away: 0.7,
+  breath: 2.2, away: 0.7,
   open: 0.9,
 } as const;
 export interface TwoSeen {

@@ -108,8 +108,10 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
       done={!!closed}
       board={[drive.tds, drive.n + (closed ? 1 : 0) - drive.tds]}
       top={
+        <>
+        {/* (Under the cover of a field that is still loading: nothing is said before he can see it.) */}
+        {!closed && <div className="pointer-events-none absolute inset-0 select-none overflow-hidden"><TwoWords ref={words} /></div>}
         <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
-          {!closed && <TwoWords ref={words} />}
           {!closed && <FirstWords word={ball} spot={spot} push={push} />}
           {!closed && (
             <div className="absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex -translate-x-1/2 flex-col items-center gap-1.5">
@@ -134,6 +136,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
           )}
           {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
         </div>
+        </>
       }
     />
   );
