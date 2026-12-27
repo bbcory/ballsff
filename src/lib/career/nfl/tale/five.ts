@@ -26,7 +26,7 @@ const either = (id: string, t: Test, c: Omit<TaleChoice, "id" | "if" | "do">, ye
 
 const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud" })];
 /** "Mom" or "Dad", as this career has it. */
-const folk = (n: TaleNow) => n.tale.people.parent?.name ?? "Dad";
+const folk = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Dad";
 const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`);
 type End = "came" | "bags" | "away" | "stopped" | "left";
 const goes = (end: End): TaleEffect[] => [

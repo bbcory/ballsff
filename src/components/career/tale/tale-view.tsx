@@ -47,17 +47,17 @@ function useCast({ scene, save, colors }: TaleProps) {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id) names.set(b.id, b.name);
     for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
-    return [...names].slice(0, 2).map(([id, name]) => someone(save, id, name));
+    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
   const pics = useStills([{ id: "me", model: me, colors }, ...cast.filter((w) => !w.flat).map((w) => modelOf(w, me, colors))]);
   return { cast, pics };
 }
-function Body({ w, pic, c, x, quiet, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; mood?: string | undefined }) {
+function Body({ w, pic, c, x, quiet, speaking, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; speaking?: boolean; mood?: string | undefined }) {
   const flat = w?.flat || pic === null;
   return (
-    <span className="ct-one" data-kid={w?.flat === "kid" ? "1" : undefined} data-quiet={quiet ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
+    <span className="ct-one" data-kid={w?.flat === "kid" ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
       {flat ? <Extra w={w ?? { id: "me", name: "", seed: 1, skin: "#8d5524", mate: true, flat: "man" }} c={c} mood={mood} /> : pic ? <img src={pic} alt="" draggable={false} /> : null}
     </span>
   );
@@ -94,7 +94,7 @@ const Answers = ({ scene, onPick }: { scene: TaleShow; onPick: (id: string) => v
 function Talk(p: TaleProps) {
   const { scene, save, colors, more, onDone, onLater } = p;
   useHeld();
-  const { cast, pics } = useCast(p);
+  const { cast: all, pics } = useCast(p);
   const quiet = scene.tale.kind === "moment";
   const asks = !!scene.choices?.length;
   // A scene he skipped before starts at its last words, with the choice under them.
@@ -106,6 +106,9 @@ function Talk(p: TaleProps) {
   const l = lines[Math.min(at, lines.length - 1)];
   const last = at >= lines.length - 1;
   const asking = asks && !pick && last;
+  // (Two of them stand with him. A third who speaks takes the second one's place for as long as he does.)
+  const third = l?.who === "anon" ? all.slice(2).find((w) => w.id === l.id) : undefined;
+  const cast = third ? [all[0]!, third] : all.slice(0, 2);
   const x = cast.length > 1 ? [20, 48] : [27];
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
@@ -137,13 +140,13 @@ function Talk(p: TaleProps) {
         <div className="ct-cam" data-cam={cam}>
           <Place place={scene.place ?? "tunnel"} colors={colors} />
           {cast.map((w, i) => (
-            <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} mood={l?.id === w.id ? l.mood : undefined} />
+            <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
           ))}
-          <Body w={null} pic={pics["me"]} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} />
+          <Body w={null} pic={pics["me"]} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
         </div>
       </div>
       <div className="ct-say" data-who={l?.who} aria-live="polite">
-        {l && l.who !== "narrator" && !quiet && <b>{l.who === "me" ? save.player.first : l.name}</b>}
+        {l && l.who !== "narrator" && <b>{l.who === "me" ? save.player.first : l.name}</b>}
         {l && <p>{l.t}</p>}
         {asking ? (
           <Answers scene={scene} onPick={choose} />
