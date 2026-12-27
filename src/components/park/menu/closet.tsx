@@ -51,10 +51,10 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     const w = waitForHim<Stage>({
       open: async () => {
         const { openStage } = await import("./squad-stage-view");
-        const canvas = document.createElement("canvas");
-        canvas.className = "block h-full w-full";
-        place.replaceChildren(canvas);
-        return openStage(canvas, 0);
+        const s = await openStage(0);
+        s.canvas.className = "block h-full w-full";
+        place.replaceChildren(s.canvas);
+        return s;
       },
       got: (s) => {
         setStage(s);

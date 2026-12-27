@@ -6032,6 +6032,7 @@ export class Stage {
     this.renderer.dispose();
     // Give the graphics context back now: phones only allow a handful at once, and every down's field and every kick makes one.
     this.renderer.forceContextLoss();
+    this.renderer.domElement.width = this.renderer.domElement.height = 1;
   }
 }
 
@@ -6084,10 +6085,15 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
 }
 
 /** Can this phone draw the 3D field at all? */
+let can = false;
 export function canStage(): boolean {
+  if (can) return true;
   try {
     const cv = document.createElement("canvas");
-    return !!(cv.getContext("webgl2") || cv.getContext("webgl"));
+    const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    cv.width = cv.height = 1;
+    return (can = !!gl);
   } catch {
     return false;
   }
