@@ -338,7 +338,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, beatOf: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
     let shown = "", lit = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
@@ -426,6 +426,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           Object.assign(r, runCount(r, good));
           setRow(r.row);
           if (r.best > beaten) setBest(r.best), props.current.flow?.onBest?.(r.best);
+        }
+        // (Everybody stands again: who won it shows it.)
+        if (s.beating && beatOf !== s.end) {
+          beatOf = s.end;
+          const p = s.beatPair;
+          stage.beat(p.won, p.lost);
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
@@ -566,7 +572,11 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{ touchAction: "none" }}
-        onPointerDownCapture={unlockGameSound}
+        onPointerDownCapture={() => {
+          unlockGameSound();
+          // (Any tap goes on from the beat after a play.)
+          if (sim.current?.beating) sim.current.press("jump");
+        }}
         onPointerDown={(e) => {
           if (done) return;
           const [x, y] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
