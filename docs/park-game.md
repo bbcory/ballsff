@@ -141,15 +141,16 @@ Weakest first. Each has one thing it does well and one way to beat it, and its c
 | | Team | Good at | Beaten by |
 |---|---|---|---|
 | 1 | Sunday Shift | Going after every miss | Nobody helps: beat your man and the lane is empty |
-| 2 | Rim Rattlers | Quick, above the rim: drives and dunks | None of them can shoot: stay off them, wall up the lane |
-| 3 | Deep End | All three shoot it | Small and soft inside: drive them, take their misses |
-| 4 | Quick Hands | Taking the ball: in your shirt all game | They gamble: a fake sends them flying, a cut goes behind them |
+| 2 | Deep End | All three shoot it | Small and soft inside: drive them, take their misses |
+| 3 | Quick Hands | Taking the ball: in your shirt all game | They gamble: a fake sends them flying, a cut goes behind them |
+| 4 | Rim Rattlers | Quick, above the rim: drives and dunks | None of them can shoot: stay off them, wall up the lane |
 | 5 | The Lighthouse | The biggest man in the park, at the rim at both ends | He can't leave the paint: shoot over them or pull him out |
 | 6 | Screen Door | The pick and roll | The third man can't hurt you: help off him |
 | 7 | Night Watch | Defense: they help, get back, and don't bite | One man does all their scoring: take him away |
 | 8 | The Regulars | No holes, and they change what isn't working | Late and close it is always the same man with the ball |
 
-All names are made up.
+All names are made up. The order is counted (Dec 27, `scripts/gameday/team-order.ts`): an ordinary thumb wins 85, 63, 59, 53, 51, 48, 49 and 46
+of 100, 1,200 games each. The Rattlers were second until then; nobody was made stronger or weaker for it (`mind` keeps what they are).
 
 ### How they get harder
 A team is three men and a way of thinking (`Brain`). What the men can do (shooting, legs, size, hands) is one budget for every

@@ -2909,9 +2909,9 @@ export class Stage {
     this.told = down;
     (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
   }
-  /** Five on five at the Lot (the big game's own rules, arcade). Its tackles are asked for with the first word of a play: the field is there by then. */
+  /** Five on five at the Lot, or a career game (the big game's own rules, arcade). Its tackles are asked for with the first word of a play: the field is there by then. */
   private lot(sim: PlaySim): boolean {
-    return !sim.free && arcadeFootball() && !!parkField() && has("lyDrag", "nfl");
+    return !sim.free && arcadeFootball() && (!!parkField() || this.career) && has("lyDrag", "nfl");
   }
   /** Five on five at the Lot: his jukes, spins and hurdles are the ones of ONE ON ONE (run-one.ts), never the same twice running. */
   private lotMoves = 0;
@@ -2929,7 +2929,7 @@ export class Stage {
     return back > 0.05 ? { x: -Math.sin(face) * back, z: Math.cos(face) * back, speed: t.speed } : undefined;
   }
   events(sim: PlaySim, events: string[]) {
-    if (events.length && !sim.free && parkField()) void want("nfl-lay");
+    if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
       this.arena?.event(ev, sim);
       const car = sim.carrier();
@@ -4968,6 +4968,8 @@ export class Stage {
   anims: Record<string, Partial<Record<string, string>>> = {};
   /** Career: what a player wears beyond the kit, by player id (gear3d.ts). Set it before his first frame. */
   gear: Record<string, Record<string, string>> = {};
+  /** A career player is in it: the big game gets the Lot's tackles on a stadium field too. */
+  career = false;
   /** Career: a created player's own skin and hair, by player id. Set it before his first frame too. */
   looks: Record<string, HeadLook> = {};
   private style(id: string | undefined | null, slot: string): string {

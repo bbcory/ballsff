@@ -1,0 +1,328 @@
+/**
+ * City — one of the four full people, built, dressed, standing (or sitting) as people.ts says, with what they hold: `await loadFull()` once,
+ * then `const m = person(p, night)`, put `m.ath.root` where they belong and turn it. `m.seat`: how high they sit (feet), if they do. A player of the game is 6.5 high. For pictures.
+ */
+import * as THREE from "three";
+import { gearOfOutfit, loadPrints, loadStreet, withPaint } from "@/components/park/clothes/wear";
+import { loadInk } from "@/components/rebuild/athlete/arcade";
+import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { want } from "@/components/rebuild/athlete/packs";
+import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
+import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
+import type { FullPerson } from "./people";
+
+const HT = 6.5;
+const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+/** `levels` and `pieces`: only these builds and these clothes are asked for (a page that knows who stands in it and how far off: corner.ts); left out, everything. */
+export const loadFull = (levels: readonly Level[] = [0, 1, 2], pieces?: readonly string[]): Promise<void> => Promise.all([loadAthletes("nba"), ...levels.flatMap((l) => [loadHero(l, !pieces), loadStreet(l, pieces)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
+
+/** Somebody of the corner, standing as they stand there. */
+/** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */
+function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): () => void {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
+  const own: THREE.Mesh[] = [];
+  root.traverse((o) => { if (!skip?.(o) && (o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh) own.push(o as THREE.Mesh); });
+  for (const o of own) {
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    const [at, no, co] = [g.getAttribute("position"), g.getAttribute("normal"), g.getAttribute("color")];
+    const col = (o.material as THREE.MeshStandardMaterial).color;
+    for (let i = 0; i < at.count; i++) {
+      p.push(at.getX(i), at.getY(i), at.getZ(i));
+      n.push(no.getX(i), no.getY(i), no.getZ(i));
+      c.push(col.r * (co ? co.getX(i) : 1), col.g * (co ? co.getY(i) : 1), col.b * (co ? co.getZ(i) : 1));
+    }
+    g.dispose();
+  }
+  for (const o of own) o.removeFromParent();
+  if (!p.length) return () => undefined;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  root.add(mesh);
+  return () => (g.dispose(), mat.dispose());
+}
+/** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2).
+ * `look`: how much further to the left they turn their head, in degrees (- = right), to look at somebody; chest and neck go along. At most 75. */
+export function person(p: FullPerson, night: boolean, bench = false, level: Level = 0, look = 0, live = false): { ath: Athlete; seat: number; step(dt: number, speed: number): void; gone(): void } {
+  // (Alive and standing: they breathe and glance about. Alive and walking: they go.)
+  const goes = live && !!p.walks;
+  const o = night ? p.night : p.day;
+  const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
+  const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
+  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
+    kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
+    ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
+  }));
+  if (p.mood) for (const m of man.meshes) {
+    const u = (m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined;
+    if (!u) continue;
+    const { up = 0, slant = 0, look: at = [0, 0], open = 1 } = p.mood;
+    u["browK"]!.value.y += up * 0.006;
+    u["browK"]!.value.w += slant * 0.28;
+    u["lookK"]!.value.x = at[0] * 0.0062;
+    u["lookK"]!.value.y = at[1] * 0.0045;
+    u["lidK"]!.value.x *= open;
+    u["lidK"]!.value.z *= open;
+  }
+  // A cut in the brow that can be seen on a phone: the game's is a hair wide and near the end of it. (On his right brow.)
+  if (p.look.hero?.brow?.cut) for (const m of man.meshes) {
+    const mat = m.material as THREE.Material;
+    const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+    mat.onBeforeCompile = function (sh, r) {
+      was.call(this, sh, r);
+      const wider = sh.fragmentShader
+        .replace("cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 );", "cutK > 0.5 && q.x < 0.0 ) { float s = abs( - q.x + ( q.y - 0.972 ) * 0.35 - 0.0375 );")
+        .replace("smoothstep( 0.0007, 0.0011, s )", "smoothstep( 0.0024, 0.0030, s )");
+      if (wider === sh.fragmentShader) console.error("the brow's cut has moved");
+      sh.fragmentShader = wider;
+    };
+    mat.customProgramCacheKey = () => key + "wide-cut";
+  }
+  const bits: (() => void)[] = [() => man.dispose()];
+  const d = new Drive();
+  if (p.walks) {
+    // His own walk, stopped where that foot is farthest ahead.
+    const [pace, dt] = [0.72, 1 / 60];
+    const apart = () => (ath.root.updateMatrixWorld(true), (ath.bones[BI.footp]!.getWorldPosition(new THREE.Vector3()).z - ath.bones[BI.footn]!.getWorldPosition(new THREE.Vector3()).z) * p.walks!);
+    let was = -9;
+    for (let i = 0; i < 400; i++) {
+      ath.root.position.z += pace * ath.H * dt;
+      ath.move({ dt, vf: pace, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i * dt, seed: 0.3 });
+      ath.finish(d, dt, i === 0);
+      const now = apart();
+      if (i > 120 && now < was && was > 0.1 * ath.H) break;
+      was = now;
+    }
+    ath.root.position.set(0, 0, 0);
+  } else {
+    ath.play(p.pose as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+    for (let i = 0; i < 90; i++) {
+      ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 });
+      ath.finish(d, 1 / 60, i === 0);
+    }
+  }
+  ath.root.updateMatrixWorld(true);
+  // What makes this body theirs, on top of the game's own pose: every picture anew if they move.
+  const side = new THREE.Vector3();
+  const adjust = () => {
+  const Z = side.set(0, 0, 1).applyQuaternion(ath.root.quaternion);
+  if (p.close && !goes) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
+  if (p.feet) {
+    for (const f of [BI.footp, BI.footn]) ath.bones[f]!.scale.setScalar(p.feet);
+    if (!goes) ath.bones[BI.hips]!.position.y -= 0.042 * ath.H * (1 - p.feet);
+  }
+  const turn = (Math.max(-75, Math.min(75, look)) * Math.PI) / 180;
+  if (turn) for (const [b, k] of [[BI.chest, 0.2], [BI.neck, 0.3], [BI.head, 0.5]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), turn * k), ath.root.updateMatrixWorld(true));
+  if (p.bow) for (const [b, k] of [[BI.spine, 0.45], [BI.chest, 0.55]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0).applyQuaternion(ath.root.quaternion), p.bow * k), ath.root.updateMatrixWorld(true));
+  if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
+  ath.root.updateMatrixWorld(true);
+  p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
+  };
+  adjust();
+  if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
+  if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
+  ath.root.updateMatrixWorld(true);
+  if (p.tape) wristTape(ath, p.tape === "words");
+  if (p.ankle) ankleTape(ath);
+  if (p.hood) hood(ath, man.meshes, p.hood);
+  if (p.laughs) laugh(ath, man.meshes);
+  if (p.walrus) walrus(ath, man.meshes, p.walrus);
+  if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
+  if (p.skirt) bits.push(skirt(ath, man.meshes, p.skirt.color, p.skirt.low));
+  const H = ath.H;
+  const place = (x: number, y: number, z: number) => ath.root.localToWorld(new THREE.Vector3(x, y, z).multiplyScalar(H));
+  const thing = (g: THREE.BufferGeometry, color: string, at: THREE.Vector3) => {
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+    m.castShadow = true;
+    m.position.copy(at);
+    ath.root.add(m);
+    return m;
+  };
+  let follow: ((far: number, how: number) => void) | null = null;
+  let hang: typeof follow = null;
+  const alone = new Set<THREE.Object3D>();
+  if (p.holds === "ball" || p.holds === "pass") {
+    const r = 0.39;
+    // Under his arm, or held out to somebody in both hands.
+    const at = p.holds === "pass" ? place(0, 0.69, 0.29) : place(0.2, 0.55, 0.03);
+    if (p.holds === "pass") for (const s of [0, 1] as const) (ath.stretch(s, place(s ? -0.09 : 0.09, 0.67, 0.25), 1), ath.hug(s, at, r, 1));
+    else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
+    const b = thing(new THREE.SphereGeometry(r, 32, 20), "#c8622b", at);
+    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
+  }
+  if (p.holds === "spatula" || p.holds === "toolbox") {
+    const low = p.holds === "toolbox";
+    ath.root.updateMatrixWorld(true);
+    const h = ath.palm(low ? 0 : 1, new THREE.Vector3());
+    if (low) {
+      const box = thing(new THREE.BoxGeometry(0.62, 0.62, 1.4), "#e8735a", h.clone().add(new THREE.Vector3(0.06, -0.58, 0.1)));
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 1.46), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.4, roughness: 0.4 }));
+      lid.position.y = 0.32;
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: "#2b2f36" }));
+      bow.rotation.y = Math.PI / 2;
+      bow.position.y = 0.36;
+      box.add(lid, bow);
+      box.rotation.y = 0.35;
+      // It hangs from his hand and swings a little; it doesn't turn with his wrist.
+      const [at, off] = [new THREE.Vector3(), box.position.clone().sub(h)];
+      if (goes) {
+        const all = new THREE.Group();
+        all.position.copy(box.position);
+        ath.root.add(all);
+        all.attach(box);
+        alone.add(all);
+        bits.push(joined(all));
+        hang = (far, how) => {
+          ath.root.worldToLocal(ath.palm(0, at));
+          const a = Math.sin((far / (0.8 * H)) * Math.PI * 2) * 0.13 * how;
+          all.rotation.x = a;
+          all.position.set(at.x + off.x, at.y + off.y * Math.cos(a), at.z + off.z + off.y * Math.sin(a));
+        };
+      }
+    } else {
+      const rod = thing(new THREE.CylinderGeometry(0.035, 0.045, 1.0, 10), "#2b2f36", h.clone().add(new THREE.Vector3(0, 0.32, 0.12)));
+      rod.rotation.x = 0.35;
+      const flat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.03), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.6, roughness: 0.3 }));
+      flat.position.y = 0.68;
+      rod.add(flat);
+    }
+  }
+  if (p.earrings) {
+    const head = ath.bones[BI.head]!;
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 8, 18), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
+      e.position.set(s * 0.0665 * H, 0.012 * H, 0.004 * H);
+      e.rotation.y = 0.5 * s;
+      head.add(e);
+    }
+  }
+  if (p.serves) {
+    // A plate with a fish and a slice of lemon, on the hand held out.
+    const at = ath.palm(0, new THREE.Vector3()).add(new THREE.Vector3(0, 0.16, 0.3));
+    const plate = thing(new THREE.CylinderGeometry(0.62, 0.38, 0.09, 26), "#fbf6ea", at);
+    const gold = new THREE.MeshStandardMaterial({ color: "#d98a35", roughness: 0.7 });
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12).scale(1.7, 0.75, 0.85), gold);
+    fish.position.set(-0.04, 0.16, 0);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 12).rotateZ(Math.PI / 2).scale(1, 1, 0.45), gold);
+    tail.position.set(0.36, 0.19, 0);
+    const lemon = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 18).rotateX(1.1), new THREE.MeshStandardMaterial({ color: "#f7d94c", roughness: 0.5 }));
+    lemon.position.set(-0.18, 0.24, 0.17);
+    plate.add(fish, tail, lemon);
+  }
+  if (p.holds === "dog") {
+    const dog = biscuit(level === 0, !!p.walks && !goes, goes);
+    dog.mesh.position.set(1.7, 0, 2.6);
+    dog.mesh.rotation.y = 0.15;
+    ath.root.add(dog.mesh);
+    const rope = lead(ath.root, "#1f8f95");
+    const [hand, neck] = [new THREE.Vector3(), new THREE.Vector3()];
+    const tie = () => {
+      ath.root.updateMatrixWorld(true);
+      rope.set(ath.root.worldToLocal(ath.palm(0, hand)), ath.root.worldToLocal(dog.mesh.localToWorld(neck.copy(dog.neck))));
+    };
+    tie();
+    bits.push(dog.gone, rope.gone);
+    if (goes) {
+      alone.add(dog.mesh).add(rope.mesh);
+      follow = (far, how) => (dog.trot(far, how), tie());
+    }
+  }
+  const seat = p.pack ? Math.max(0.68, ath.bones[BI.hips]!.getWorldPosition(new THREE.Vector3()).y - 0.54) : 0;
+  if (seat && bench) {
+    const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.0), "#a5533c", new THREE.Vector3(0, seat - 0.14, -0.4));
+    for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
+  }
+  if (goes) {
+    // What is in a hand goes with the hand, what is on the head with the head: a piece for each that has something.
+    ath.root.updateMatrixWorld(true);
+    for (const o of [...ath.root.children]) if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !alone.has(o)) ath.bones[p.holds === "spatula" ? BI.handn : BI.handp]!.attach(o);
+    for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o)));
+  } else if (live) {
+    // What is on the head goes with the head; the rest stays where it is, a breath is less than one sees.
+    bits.push(joined(ath.bones[BI.head]!), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }));
+  } else bits.push(joined(ath.root));
+  ath.root.updateMatrixWorld(true);
+  let [clock, far, pace, first] = [0, 0, 0, true];
+  const still = [BI.spine, BI.chest, BI.neck, BI.head].map((b) => ath.bones[b]!.quaternion.clone());
+  const [own, little] = [p.id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7), new THREE.Quaternion()];
+  let [glance, nod] = [0, 0];
+  const breathe = (t: number) => {
+    const b = Math.sin(t * 1.55 + own) * 0.011;
+    // Every few seconds the head goes somewhere else, a little.
+    const n = Math.floor(t / 2.7 + own * 0.13);
+    const h = (k: number) => ((Math.imul(n * 7 + k + own, 2246822519) >>> 21) / 2048 - 0.5) * 2;
+    glance += (h(1) * 0.11 - glance) * 0.045;
+    nod += (h(2) * 0.05 - nod) * 0.045;
+    const turns = [[b, 0], [-b * 1.6, 0], [b * 0.6 + nod * 0.4, glance * 0.4], [nod * 0.6, glance * 0.6]] as const;
+    [BI.spine, BI.chest, BI.neck, BI.head].forEach((q, i) => ath.bones[q]!.quaternion.copy(still[i]!).multiply(little.setFromEuler(new THREE.Euler(turns[i]![0], turns[i]![1], 0))));
+  };
+  // A player's walk is low, ready to go. Somebody on the way home stands taller: hips up, and each leg reaches for the place its foot already has.
+  const [foot, turned, hips] = [[new THREE.Vector3(), new THREE.Vector3()], [new THREE.Quaternion(), new THREE.Quaternion()], ath.bones[BI.hips]!] as const;
+  const LEGS = [[BI.thighp, BI.footp], [BI.thighn, BI.footn]] as const;
+  const legs = ath as unknown as { bend(i: number, to: THREE.Vector3, foot: boolean, end: number): void };
+  const joint = new THREE.Vector3();
+  const reachOf = (ath.bones[BI.shinp]!.position.length() + ath.bones[BI.footp]!.position.length()) * 0.992;
+  let lift: number | null = null;
+  const tall = (dt: number) => {
+    const [H, low] = [ath.H, 0.042 * ath.H * (1 - (p.feet ?? 1))];
+    LEGS.forEach(([, f], k) => {
+      ath.root.worldToLocal(ath.bones[f]!.getWorldPosition(foot[k]!));
+      foot[k]!.x *= 1 - (p.close ?? 0) * 3;
+      foot[k]!.y -= low;
+      ath.root.localToWorld(foot[k]!);
+      ath.bones[f]!.getWorldQuaternion(turned[k]!);
+    });
+    // Only as far as both legs still reach the ground.
+    let up = 0.03 * H;
+    LEGS.forEach(([t], k) => {
+      const [h, f] = [ath.bones[t]!.getWorldPosition(joint), foot[k]!];
+      up = Math.min(up, Math.sqrt(Math.max(0, reachOf ** 2 - (h.x - f.x) ** 2 - (h.z - f.z) ** 2)) - (h.y - f.y));
+    });
+    // (Not from one picture to the next.)
+    lift = lift === null ? up : lift + (up - lift) * Math.min(1, dt * 16);
+    hips.position.y += Math.max(-low, lift);
+    ath.root.updateMatrixWorld(true);
+    LEGS.forEach(([t, f], k) => {
+      legs.bend(t, foot[k]!, true, 2);
+      ath.root.updateMatrixWorld(true);
+      ath.bones[f]!.quaternion.copy(ath.bones[f]!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned[k]!));
+    });
+    ath.root.updateMatrixWorld(true);
+  };
+  const step = (dt: number, speed: number) => {
+    if (!live) return;
+    if (!goes) {
+      clock += dt;
+      breathe(clock);
+      return;
+    }
+    clock += dt;
+    far += speed * dt;
+    const was = pace;
+    pace += (speed - pace) * Math.min(1, dt * 8);
+    ath.move({ dt, vf: speed / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 });
+    ath.finish(d, dt, first);
+    first = false;
+    ath.root.updateMatrixWorld(true);
+    tall(dt);
+    adjust();
+    follow?.(far, Math.min(1, pace / 2.5));
+    hang?.(far, Math.min(1, pace / 2.5));
+  };
+  return { ath, seat, step, gone: () => bits.forEach((b) => b()) };
+}
+/**
+ * Somebody who walks: Dad, or Mrs. Pell with Biscuit. Put `ath.root` where they are and turn it (position, rotation.y), then `step(dt, speed)` once a
+ * picture, speed in feet a second (they stroll at about 4; 0 stands). The game's own walk. What they carry hangs on their hand; the lead and the dog go along.
+ */
+export const walker = (p: FullPerson, night: boolean, level: Level = 1) => person(p, night, false, level, 0, true);
+/** Somebody who stands (or sits) and is alive: `step(dt, 0)` once a picture. They breathe and glance; the game itself makes them blink. */
+export const alive = (p: FullPerson, night: boolean, level: Level = 1, look = 0) => person(p, night, false, level, look, true);

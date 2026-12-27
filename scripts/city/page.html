@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Banner Bay</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#0d1320;overflow:hidden;touch-action:none}canvas{display:block}#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px system-ui,sans-serif;letter-spacing:.08em;color:#f3e6cc;animation:w 1.2s ease-in-out infinite alternate}@keyframes w{from{opacity:.45}to{opacity:1}}</style>
+<canvas id="c"></canvas><div id="wait">Loading Banner Bay</div>
+<script>
+// The corner as a few plain files for a private page: index.html, page.js, town.js (the players' files, as one script), pics.js (two
+// pictures, as a script) and three fonts, all flat beside each other. Nothing is asked from anywhere else. (corner-build.ts makes it.)
+window.CITY_PAGE = true;
+// (Should something go wrong on a phone, one line on the screen says what.)
+window.SAY = function (w) { var e = document.getElementById("oops") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "oops" })); e.style.cssText = "position:fixed;left:8px;top:8px;max-width:70%;font:12px/1.35 system-ui;color:#fff;background:rgba(0,0,0,.6);padding:6px 8px;border-radius:6px;z-index:9"; if (e.textContent.length < 400) e.textContent += w + " "; };
+addEventListener("error", function (e) { SAY(e.message || "a file did not load"); });
+addEventListener("unhandledrejection", function (e) { SAY(String((e.reason && e.reason.message) || e.reason)); });
+// (A page shown inside a locked frame has no storage and no cache of its own: these stand in, and forget when it closes.)
+(function () {
+  var works = false; try { window.localStorage.setItem("bay", "1"); window.localStorage.removeItem("bay"); works = true; } catch (e) {}
+  if (!works) { var made = function () { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } }; };
+    ["localStorage", "sessionStorage"].forEach(function (n) { try { Object.defineProperty(window, n, { value: made(), configurable: true }); } catch (e) { SAY(n); } }); }
+  try { void window.caches; if (!works) throw 0; } catch (e) { try { Object.defineProperty(window, "caches", { value: undefined, configurable: true }); } catch (e2) { SAY("caches"); } }
+})();
+(function () {
+  // BUILT: the folder corner-build.ts made (everything flat, the players' files inside town.js). Not built: this PC's test server, where
+  // the files lie where the game has them. MAN: where each of the players' files lies inside town.js [from, length].
+  var BUILT = /*BUILT*/false, MAN = /*MAN*/{};
+  var here = function (u) { if (typeof u !== "string") return u; var m = BUILT && /(?:^|\/)(?:fonts|rebuild-data\/arcade)\/([^\/]+\.(?:woff2|webp))$/.exec(u); return m ? m[1] : u.charAt(0) === "/" && u.charAt(1) !== "/" ? u.slice(1) : u; };
+  var part = function (u) { var s = typeof u === "string" ? u : (u && (u.url || u.href)) || "", i = s.indexOf("rebuild-data/"); return i < 0 ? null : MAN[s.slice(i).split("?")[0]] || null; };
+  // (As a script: a page shown inside a frame may not be let near a plain data file.)
+  var town = !BUILT ? null : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "./town.js"; s.onerror = function () { no(new Error("town.js did not load")); }; s.onload = function () { var t = atob(window.TOWN), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); window.TOWN = null; ok(a.buffer); }; document.head.appendChild(s); });
+  var F = window.FontFace;
+  window.FontFace = function (name, src, more) { return new F(name, typeof src === "string" ? src.replace(BUILT ? /url\((["']?)\/?(?:fonts\/)?/g : /url\((["']?)\//g, "url($1") : src, more); };
+  window.FontFace.prototype = F.prototype;
+  var f = window.fetch;
+  // (The built page.js asks through TAKE; on the test server the game's own fetch is pointed at it.)
+  window.TAKE = function (u, o) { var p = town && part(u); return p ? town.then(function (b) { return new Response(b.slice(p[0], p[0] + p[1]), { headers: { "Content-Type": "application/octet-stream" } }); }) : f.call(window, here(u), o); };
+  if (!BUILT) try { window.fetch = window.TAKE; } catch (e) {}
+  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  Object.defineProperty(HTMLImageElement.prototype, "src", { get: d.get, set: function (u) { var v = here(u); d.set.call(this, (window.PICS && window.PICS[v]) || v); }, configurable: true });
+})();
+</script>
+<!--PICS-->
+<script type="module" src="./corner.ts"></script>

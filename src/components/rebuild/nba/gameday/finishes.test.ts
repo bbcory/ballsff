@@ -3,7 +3,7 @@ import type { NAttrs } from "@/lib/rebuild/nba/types";
 import { GuestLink, HostLink } from "@/lib/rebuild/nba/play/net";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { CLIPS } from "@/components/rebuild/athlete/athlete-data";
-import { DUNKS, Finishes, formOf, LAYUPS, pickFinish, STEPS, type Scene } from "./finishes";
+import { AFTER, DUNKS, Finishes, formOf, LAYUPS, pickFinish, STEPS, type Scene } from "./finishes";
 
 const attrs = (v: number): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -13,6 +13,21 @@ const right = () => true;
 const scene = (o: Partial<Scene> = {}): Scene => ({ kind: "layup", n: 1, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, ...o });
 
 describe("dunks and layups", () => {
+  it("goes on from the move that left his man behind, and is his own all the same", () => {
+    const man = game(3).ents[0]!.pl, count = (move: Scene["move"], clean: boolean, arcade = true) => {
+      let n = 0;
+      for (let k = 0; k < 400; k++) if (AFTER[move ?? "cross"]!.includes(pickFinish(man, scene({ kind: k % 2 ? "dunk" : "layup", n: k * 97, move, clean }), true, "", [], arcade).id)) n++;
+      return n / 400;
+    };
+    for (const move of Object.keys(AFTER) as NonNullable<Scene["move"]>[]) {
+      expect(count(move, true), move).toBeGreaterThan(0.7);
+      // (Not every time after a small one: there is a lot else he can do.)
+      expect(count(move, false), move).toBeLessThan(0.85);
+      expect(count(move, false), move).toBeGreaterThan(count(null, false) * 0.5);
+    }
+    const plain = (clean: boolean) => Array.from({ length: 60 }, (_, k) => pickFinish(man, scene({ kind: "dunk", n: k * 31, move: clean ? "spin" : null, clean }), true).id);
+    expect(plain(true)).toEqual(plain(false));
+  });
   it("in real games nobody repeats himself, and there is plenty to see", () => {
     const seen = { d: [] as string[], l: [] as string[] };
     for (const seed of [1, 2]) {
