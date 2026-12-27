@@ -92,7 +92,7 @@ def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.
     a, b = AIR[air]
     # Up there his legs work: knees tucked on the way, shot out straight as he lets it go (or kicked, or swung), then under him.
     tuck = {"sweep": ((0.12, 0.16, -0.12, 1.0), (0.12, 0.18, -0.14, 1.0)), "kick": ((0.11, 0.20, -0.16, 1.1), (0.11, 0.18, -0.18, 1.1)), "knee": (a, b)}.get(air, ((a[0], a[1] * 1.25 + 0.05, a[2] - 0.07, 1.15), (b[0], b[1] * 1.25 + 0.06, b[2] - 0.07, 1.15)))
-    long_ = (a, b) if air in ("sweep", "kick", "knee") else ((a[0] + 0.01, 0.045, -0.03, 1.15), (b[0] + 0.01, 0.055, 0.0, 1.1))
+    long_ = (a, b) if air in ("sweep", "kick", "knee", "jab") else ((a[0] + 0.01, 0.045, -0.03, 1.15), (b[0] + 0.01, 0.055, 0.0, 1.1))
     from arcade_lands import LANDS, at as on
 
     # (Free throws stay on the floor.)

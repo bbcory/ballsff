@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "0d69ebcc",
-  bytes: 145882,
+  file: "47d8c5ca",
+  bytes: 150011,
   like: {
     j_sling: "j_side",
     j_heave: "j_high",
@@ -31,6 +31,7 @@ export default {
     j_onelegr: "j_fade",
     j_into: "j_pull",
     j_away: "j_step",
+    j_room: "j_step",
     j_sidestep: "j_step",
     j_spinaway: "j_turn",
     j_hang: "j_pull",

@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "fc9f15d8",
-  bytes: 96452,
+  file: "0da27893",
+  bytes: 110277,
   like: {
     l_sweep: "l_high",
     l_hang: "l_under",
@@ -10,6 +10,9 @@ export default {
     l_drop: "l_float",
     l_runner: "l_float",
     l_duck: "l_scoop",
+    l_hide: "l_scoop",
+    l_hide2: "l_euro",
+    l_hide3: "l_hop",
     l_blind: "l_rev",
     l_rock: "l_roll",
     l_inside: "l_quick",
