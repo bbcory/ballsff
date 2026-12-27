@@ -28,7 +28,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { type Held, ring } from "./ring";
+import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
@@ -3342,7 +3342,14 @@ export class Stage {
   /** He has been brought down in free football (arcade): the others stay out of a ring round the two (ring.ts), and turn to them from its edge. */
   private apart(sim: PlaySim, dt: number): Map<string, [number, number]> | null {
     const carry = sim.free ? (sim as { carry?: { over?: unknown } | null }).carry : null;
-    if (!arcadeFootball() || carry?.over !== "tackled") return (this.ring9 = null);
+    if (!arcadeFootball() || carry?.over !== "tackled") {
+      this.ring9 = null;
+      // (A dead ball, free football: the two who went for it end on one spot.)
+      const free = sim.free;
+      if (!arcadeFootball() || !free || !(sim as { end?: unknown }).end || carry) return null;
+      const up = free.men.filter((m) => !m.leap && m.down <= 0 && this.rigs.has(m.id));
+      return spread(up.map((m) => ({ id: m.id, x: m.x + this.rigs.get(m.id)!.owes[0], y: m.y + this.rigs.get(m.id)!.owes[1] })));
+    }
     const two = sim.ents.filter((e) => this.fell.includes(e.id));
     if (two.length < 2) return null;
     // (Where it happened: the middle of the two, held from then on.)
@@ -5592,7 +5599,7 @@ export class Stage {
       if (far9) (ox += far9[0]), (oy += far9[1]);
       // (A new down: everybody is where it starts, nothing left over from the last one.)
       // (Out of the ring he is drawn where it says, at once: eased, one who runs at it would be a yard inside before he stopped.)
-      rig.nudge(ox, oy, this.apartOf === sim || !arcadeFootball() ? (far9 && (far9[0] || far9[1]) ? dt * 4 : dt) : 1);
+      rig.nudge(ox, oy, this.apartOf === sim || !arcadeFootball() ? (this.ring9 && far9 && (far9[0] || far9[1]) ? dt * 4 : dt) : 1);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
