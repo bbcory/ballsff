@@ -2672,6 +2672,13 @@ export class Stage {
     this.look.resize(px.x, px.y, this.tier);
     this.arena?.level(this.pace.level, px.y, px.x);
   }
+  private paints = 0;
+  /** Paint has just been built in the middle of it (a ball in his hands, a board, a crowd on its feet): how long that took says nothing. */
+  private newPaint(): boolean {
+    const n = this.renderer.info.programs?.length ?? 0, more = n > this.paints;
+    this.paints = n;
+    return more;
+  }
   private get tier() {
     return TIERS[this.pace.level] ?? TIERS[0]!;
   }
@@ -5295,7 +5302,7 @@ export class Stage {
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
     // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
-    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || this.toMake.length)) this.pace.skip();
+    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || this.toMake.length || this.newPaint())) this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
     else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
       this.shade();

@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
+import { Beat } from "../../gameday/beat";
 import { letGo } from "../../gameday/let-go";
 import { downToo } from "./falls";
 import { Finishes, roll } from "./finishes";
@@ -585,6 +586,12 @@ export class Court3D {
   private slow = 0;
   private quality = 0;
   private warm = 0;
+  /** Arcade: the watch over how fast it goes, by the clock on the wall (the game's own steps are never longer than a tenth of a second). */
+  private readonly beat = new Beat();
+  private beatAt = 0;
+  private made = 0;
+  private settle = 0;
+  private long = false;
   private restored = false;
   private spin = 0;
   private disposables: { dispose(): void }[] = [];
@@ -2639,6 +2646,10 @@ export class Court3D {
    * on. A phone that can't build off the frame goes straight on, as before.
    */
   built(sim: HoopSim, kits: [CourtKit, CourtKit]): boolean {
+    // (Nothing is drawn meanwhile: how fast this phone goes by itself.)
+    const now = performance.now();
+    if (this.paints === 1 && this.beatAt) this.beat.blank(now - this.beatAt);
+    this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
     this.paints = 1;
     const done = () => void (this.paints = 2);
@@ -3220,8 +3231,22 @@ export class Court3D {
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
     // The first seconds are spent building things; don't judge the phone on those.
-    // (Arcade: longer, and a single long stop is something being built, not a slow phone: a new iPhone was given the plain picture for it, for two weeks.)
-    if ((this.warm += dt) < (this.arc ? 7 : 3) || (this.arc && dt > 0.2)) return;
+    // (Arcade: longer, and never while paint is being built, nor by a single long stop: a new iPhone was given the plain picture for that, for two
+    // weeks. Nor when the phone itself holds it at 30, Low Power Mode: beat.ts.)
+    if (this.arc) {
+      const now = performance.now(), ms = this.beatAt ? now - this.beatAt : 0, made = this.renderer.info.programs?.length ?? 0;
+      this.beatAt = now;
+      if (made > this.made) (this.settle = 1), (this.slow = 0);
+      this.made = made;
+      // (One long stop is something else; one after another is a phone that can barely draw it.)
+      const long = ms > 200, again = long && this.long;
+      this.long = long;
+      if (ms <= 0 || (long && !again)) return;
+      this.beat.drew(ms);
+      dt = Math.min(ms, 200) / 1000;
+      if ((this.warm += dt) < 7 || (this.settle = Math.max(0, this.settle - dt)) > 0) return;
+      if (this.beat.held) return void (this.slow = 0);
+    } else if ((this.warm += dt) < 3) return;
     // Under about 45 frames a second the stick starts to feel heavy, so that is the bar, not 30.
     if (dt > 0.022) this.slow += dt;
     else this.slow = Math.max(0, this.slow - dt * 0.5);
@@ -3297,11 +3322,15 @@ export class Court3D {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     } else if (this.quality === 2) {
-      this.picture?.dispose();
-      this.picture = null;
-      if (this.vig) this.vig.visible = true;
-      a.plain();
-      this.fx.bright = 1;
+      if (this.picture && this.beatAt) this.picture.light();
+      else {
+        // (A phone remembered as slow, before its first picture: it never has the buffer at all.)
+        this.picture?.dispose();
+        this.picture = null;
+        if (this.vig) this.vig.visible = true;
+        a.plain();
+        this.fx.bright = 1;
+      }
       r.setPixelRatio(Math.min(this.pr, 1.3));
     } else {
       a.arena.thin(0.55);
