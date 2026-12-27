@@ -1320,7 +1320,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {GRADE_WORD[call.grade]}
               </div>
             )}
-            <div className="nbp-you" data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
+            {/* (Park: it steps aside while a big word is said, they lay across each other. His ring stays. Higher up the word would cover the hoop as the ball falls.) */}
+            <div key={online?.sim.park && word ? `away${word.id}` : "you"} className={`nbp-you ${online?.sim.park && word ? "nbp-away" : ""}`} data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
             <div ref={meter} className={`nbp-meter ${online?.sim.park ? "!h-[150px]" : ""}`} style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
               <div ref={meterWas} className="nbp-meter-was" style={{ opacity: 0 }} />
