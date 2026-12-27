@@ -11,9 +11,10 @@ const at = (s: string) => new Date(s);
 afterEach(() => void (TODAY.on = false));
 
 describe("today's man", () => {
-  it("is switched off as it ships, shows nobody and keeps nothing", () => {
+  it("is switched on as it ships; switched off it shows nobody and keeps nothing", () => {
     const s = box();
-    expect(TODAY.on).toBe(false);
+    expect(TODAY.on).toBe(true);
+    TODAY.on = false;
     countGo(20, at("2026-12-27T15:00:00Z"), s);
     expect([today(at("2026-12-27T15:00:00Z"), s), todayAfter(40, at("2026-12-27T15:00:00Z"), s), s.size()]).toEqual([null, null, 0]);
   });

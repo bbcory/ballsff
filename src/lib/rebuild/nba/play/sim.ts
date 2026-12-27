@@ -47,6 +47,8 @@ export interface PPlayer {
   /** Weight in pounds, and a created player's chosen look (appearance.ts). Looks only: the game never reads them. */
   wt?: number;
   look?: LookPatch;
+  /** The computer's man with a look of his own: drawn like everybody else on the floor, not in the finer model a person's own player has. */
+  far?: boolean;
   a: NAttrs;
   td: NTend;
   /** A Career player's finer ratings, badges and chosen moves (career.ts). Nobody else has this. */
