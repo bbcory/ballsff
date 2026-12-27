@@ -1,6 +1,6 @@
 // Who is brought down how in the Lot's games, by whole games of a made-up thumb: brought.html?arcade=1&game=two|lot&n=20&from=0 (away.ts runs it on GitHub). window.lot: every tackle and every beaten
 // man as he was SEEN (the move, never what was asked for), how often the same came twice running, who went farther in one picture than he ran, and who lay off the field or past a line he didn't reach.
-// &sheet=8: the first so many tackles as rows of pictures from the game's camera, shots/tk/<save>.png
+// &only=tkFront1,tkHit &every=0.2: only these, so often. &sheet=8: the first so many tackles as rows of pictures from the game's camera, shots/tk/<save>.png
 import * as THREE from "three";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
@@ -28,13 +28,13 @@ const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezNam
 const said: Record<string, number> = {}, seen: Record<string, number> = {}, beaten: Record<string, number> = {}, order: string[] = [], leaps: string[] = [], off: string[] = [], why: Record<string, number> = {}; let twice = 0, clock = 0, downs = 0, pictures = 0;
 const add = (o: Record<string, number>, k: string) => void (o[k] = (o[k] ?? 0) + 1), hips = new Map<string, THREE.Vector3>(), was = new Map<string, string>();
 const TACKLE = /^(ly|tk(?!Wh|Ready|Low|Square)|sack|ko(?!U|Flex|Stare|Truck)|rbDrag)/, BEATEN = /^(ls|adStumble|tkWh|miss|lnShed|dbLost|pkUnder|koTruck)/;
-const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
+const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; let had: { he: string; by: string; name: string; near: number } | null = null; const rooms: Record<string, number[]> = {}; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
   for (const e of ev) { const m = /^(air:(tackle|cut|lunge|td)|beat|broken|run$|pass$|sack|ko)/.exec(e); if (m) add(said, m[0] + (e.endsWith(":low") ? ":low" : "")); }
   st.events(s, two ? ev.filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)) : ev);
   const f = s.byId.get(s.ball.held) ?? s.qb; st.aim({ fx: f.x, fy: f.y + 3, back: 11, height: 5, ahead: 2, flip: false, lift: 0, speed: 99, orbit: 0, lookUp: 1.4 }, g, clock === 0);
-  const take = shot && clock - shot.at >= shot.n * 0.14; if (take) eye.render = draw;
+  const take = shot && clock - shot.at >= shot.n * N("every", 0.14); if (take) eye.render = draw;
   st.frame(s, kit, { clock: (clock += g), shake: 0, toGo: two ? 0 : 75 - s.o.los > 0 ? 75 - s.o.los : 0, side: "o", me: s.me?.id ?? s.qb.id, plain: true }, g); pictures++;
   if (take && shot) {
     const r = st.rigs.get(shot.id); r.ath.bones[0].getWorldPosition(v); st.camera.updateMatrixWorld(); v.project(st.camera); const cx = ((v.x + 1) / 2) * W, cy = ((1 - v.y) / 2) * H;
@@ -43,6 +43,9 @@ function look(s: Any, ev: string[]) {
   }
   // (How far any joint of the man who goes down is over the side line, at the worst.)
   if (fence && st.rigs.get(fence.id)?.doing === fence.name) for (const b of st.rigs.get(fence.id).ath.bones) { b.getWorldPosition(v); const x = v.x + FIELD_W / 2; fence.out = Math.max(fence.out, -x, x - FIELD_W); } else fence = null;
+  // (Getting up: how near his chest comes to the chest of the man who had him, once he is off the grass. `had` = that man, by the move.)
+  if (fence && !had) { const f1 = fence; for (const [id, r] of st.rigs) if (id !== f1.id && r.doing === `${f1.name}b`) had = { he: f1.id, by: id, name: f1.name, near: 9 }; }
+  if (had) { const [r1, r2] = [st.rigs.get(had.he), st.rigs.get(had.by)]; if (/^up/.test(r1.doing) && r1.upright) had.near = Math.min(had.near, r1.chest(new THREE.Vector3()).distanceTo(r2.chest(new THREE.Vector3()))); if (!/^(up|ly|tk)/.test(r1.doing) || s.phase === "pre") { if (had.near < 9) (rooms[had.name] ??= []).push(+had.near.toFixed(1)); had = null; } }
   for (const e of s.ents) {
     const r = st.rigs.get(e.id); if (!r?.ath) continue;
     const p = r.ath.bones[0].getWorldPosition(new THREE.Vector3()), o = hips.get(e.id), d = o ? Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(e.vx, e.vy) * g : 0, had = was.get(e.id) ?? ""; hips.set(e.id, p); was.set(e.id, r.doing);
@@ -57,7 +60,7 @@ function look(s: Any, ev: string[]) {
       add(seen, r.doing + ([...st.rigs.values()].some((x: Any) => x.doing === `${r.doing}c`) ? "+c" : "")); if (order.at(-1) === r.doing) twice++; order.push(r.doing);
       fence = { id: e.id, name: r.doing, x: e.x, out: 0 }; fences.push(fence);
       // (&edge=1: only the ones beside the fence.)
-      if (sheet && !shot && row < sheet && (!q.get("edge") || Math.min(e.x, FIELD_W - e.x) < 3)) shot = { id: e.id, name: r.doing, at: clock, n: 0 };
+      if (sheet && !shot && row < sheet && (!q.get("only") || q.get("only")!.split(",").includes(r.doing)) && (!q.get("edge") || Math.min(e.x, FIELD_W - e.x) < 3)) shot = { id: e.id, name: r.doing, at: clock, n: 0 };
       off.push(`${r.doing}|${e.id}|${s.o.los}|${downs}`);
     }
   }
@@ -65,7 +68,7 @@ function look(s: Any, ev: string[]) {
 /** Where the last one lies now that it is over. */
 function lies(s: Any) {
   const o = off.at(-1); if (!o || !o.endsWith(`|${downs}`)) return; const [id, who] = o.split("|"), h = st.rigs.get(who!)?.hipsAt(), e = s.byId.get(who); if (!h || !e) return;
-  const line = two ? s.goal : 100 - s.o.los, mid = two ? 99 : 75 - s.o.los, td = two ? s.carry?.over === "touchdown" : s.result?.td, bad = [h.x < 0.2 || h.x > FIELD_W - 0.2 ? "off the field" : "", !td && e.y < line - 0.2 && h.y > line + 0.3 ? "over the goal" : "", !two && e.y < mid - 0.2 && h.y > mid + 0.3 ? "past the middle" : ""].filter(Boolean).join(" ");
+  const line = two ? s.goal : 100 - s.o.los, mid = two ? 99 : 75 - s.o.los, td = two ? s.carry?.over === "touchdown" : s.result?.td, hd = st.rigs.get(who!).ath.bones[4].getWorldPosition(new THREE.Vector3()), bad = [h.x < 0.2 || h.x > FIELD_W - 0.2 ? "off the field" : "", !td && e.y < line - 0.2 && Math.max(h.y, -hd.z) > line ? `over the goal, he was ${(line - e.y).toFixed(1)} short` : !td && e.y > line - 6 && e.y < line ? "near the goal, short of it" : "", !two && e.y < mid - 0.2 && h.y > mid + 0.3 ? "past the middle" : ""].filter(Boolean).join(" ");
   if (bad) add(why, `${id}: ${bad}`); add(why, `lies ${Math.round(h.y - e.y)} yd past`);
 }
 if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
@@ -86,4 +89,4 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
 }
 if (sheet) await fetch(`/shot?name=tk/${q.get("save") ?? "brought"}`, { method: "POST", body: await new Promise<Blob>((ok) => pic.toBlob((b) => ok(b!), "image/png")) });
 const top = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]));
-(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
+(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
