@@ -680,7 +680,7 @@ function clothSheet(): THREE.Texture {
   if (sheet) return sheet;
   if (!CLOTH_FILE || typeof Image === "undefined" || typeof document === "undefined") return noSheet();
   // (Plain cloth until it is there: one black point says that nothing is printed.)
-  const t = (sheet = noSheet().clone());
+  const t = (sheet = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)); // (not a clone of the blank: a clone shares its picture, and the blank would get this one too)
   t.needsUpdate = true;
   const im = new Image();
   im.src = `/rebuild-data/arcade/${CLOTH_FILE}`;
