@@ -4,7 +4,7 @@ import { dayOf, five, HAND, tear, TORN, waits, type Card } from "./pack-day";
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body,#room{height:100%;overflow:hidden;background:#0d1320;font:600 14px system-ui,sans-serif;color:#f6efe0;touch-action:none}
+#room{height:100%;overflow:hidden;background:#0d1320;font:600 14px system-ui,sans-serif;color:#f6efe0;touch-action:none}
 #room{position:relative;display:flex;flex-direction:column}
 .back{flex:0 0 36%;min-height:0;position:relative;background:linear-gradient(#1b2440,#232d4d);overflow:hidden}
 .shelf{position:absolute;left:0;right:0;height:11px;background:#8a6236;box-shadow:0 5px 12px #0007}
@@ -47,8 +47,19 @@ html,body,#room{height:100%;overflow:hidden;background:#0d1320;font:600 14px sys
 @media (prefers-reduced-motion:reduce){.pack,.card{animation:none;transition:none}}
 `;
 const el = (tag: string, cls = "", text = ""): HTMLElement => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-document.head.append(Object.assign(document.createElement("style"), { textContent: CSS }));
-const room = document.getElementById("room")!, back = el("div", "back"), counter = el("div", "counter"), stage = el("div", "stage"), say = el("p", "say"), under = el("div", "under");
+/**
+ * The room, opened inside `host` (a page of its own: pack-page.ts; from the street: corner.ts), in a sealed box so its looks touch nothing
+ * outside. `out`: he tapped Back. The answer closes the room again.
+ */
+export function packDay(host: HTMLElement, out: () => void): () => void {
+const box = document.createElement("div");
+box.style.cssText = "position:fixed;inset:0;z-index:30;background:#0d1320";
+const sh = box.attachShadow({ mode: "open" });
+const room = el("div");
+room.id = "room";
+sh.append(Object.assign(document.createElement("style"), { textContent: CSS }), room);
+host.append(box);
+const back = el("div", "back"), counter = el("div", "counter"), stage = el("div", "stage"), say = el("p", "say"), under = el("div", "under");
 say.setAttribute("role", "status");
 
 // The shop behind the counter: binders on two shelves, the lamp, the handwritten sign, and the keeper, who counts cards without looking.
@@ -88,7 +99,7 @@ back.append(keeper, sign);
 for (let i = 0; i < 7; i++) under.append(el("i"));
 counter.append(under, stage);
 const leave = el("button", "btn leave", "Back"), more = el("button", "btn more", "Another pack");
-leave.onclick = () => history.back();
+leave.onclick = () => out();
 room.append(back, counter, leave);
 
 const face = (c: Card): HTMLElement => {
@@ -96,7 +107,7 @@ const face = (c: Card): HTMLElement => {
   // (His team's color fills the card: the face stands on it.)
   f.style.background = `linear-gradient(${c.c} 55%,#0d1320)`;
   f.style.borderColor = c.c2;
-  const img = Object.assign(document.createElement("img"), { src: `park/men/${c.id}.webp`, alt: "" }), num = el("em", "", c.j);
+  const img = Object.assign(document.createElement("img"), { src: (window as { PICS?: Record<string, string> }).PICS?.[`${c.id}.webp`] ?? `park/men/${c.id}.webp`, alt: "" }), num = el("em", "", c.j);
   f.append(img, num, el("b", "", c.n));
   return f;
 };
@@ -164,4 +175,8 @@ more.onclick = () => {
   lay();
 };
 lay();
-document.title = "done";
+return () => {
+  counting.forEach((a) => a.cancel());
+  box.remove();
+};
+}

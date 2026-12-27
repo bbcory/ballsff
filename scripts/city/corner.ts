@@ -24,7 +24,11 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
+import { freshCuts } from "./cuts";
+import { packDay } from "./pack-room";
+import { shoeStore } from "./shoe";
+import { CHIN, CUTS } from "./cuts-data";
+import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
@@ -63,6 +67,8 @@ await Promise.all([faces(), letters()]);
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 Object.assign(town, { r, env });
 
+/** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
+let cut: { hair: string; beard: string } | null = null;
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -150,7 +156,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       /** Him, in what he has on now. */
       const dressed = () => {
         const a = new Athlete(6.5, ap.build, "arcade", true);
-        const m = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+        const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
+        const as = cut ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, cut.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, cut.beard), color: "#1d1512" } } : ap;
+        const m = withPaint("all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
         // (Walking, nothing is held: his own legs take him.)
         if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
         for (let i = 0; i < 90; i++) {
@@ -521,12 +529,61 @@ if (LIVE) {
     if (town.on && leaves("coral", me.z)) town.cross("hoops", me.x, pushed);
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane" : `${door} · walk in`) : on;
       sign.style.opacity = door || on ? "1" : "0";
     }
     // At DRIP SHOP's door, walking at it: in.
     if (want > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
+    // At FRESH CUTS' door, or off the kerb toward PACK DAY: that room, as a screen of its own.
+    const room = want > 0 ? roomAt(me.x, me.z, goes(p, me.yaw), true) : null;
+    if (room) visit(room);
   };
+  /**
+   * Into a room that is a screen of its own, and back out: the picture goes dark, the street stands still behind it, the room opens over
+   * it; its Out or Back button shuts it and he stands outside the door, facing the street.
+   */
+  let away = false;
+  const visit = (room: Room) => {
+    if (away) return;
+    away = true;
+    [thumb.id, me.wait, me.door, sign.style.opacity] = [-1, true, null, "0"];
+    hush();
+    dim.style.transition = "none";
+    dim.style.opacity = "1";
+    town.aside?.();
+    let shut: (() => void) | null = null;
+    /** (What he changed in there is on him when the street is seen again.) */
+    const back = async (got?: { hair: string; beard: string } | Outfit) => {
+      if (!away || !shut) return;
+      shut();
+      shut = null;
+      if (got) {
+        if ("top" in got) wear = got;
+        else cut = got;
+        await now.you?.dress();
+      }
+      town.back?.();
+      const [x, z, heading] = ROOMS[room];
+      Object.assign(me, { x, z, heading, yaw: Math.PI, back: CAM.back, door: null, wait: true });
+      away = false;
+      stride(0, hour());
+      requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
+    };
+    const failed = (e: unknown) => {
+      (window as { SAY?: (w: string) => void }).SAY?.(`${room} did not open: ${e instanceof Error ? e.message : String(e)}`);
+      shut ??= () => undefined;
+      void back();
+    };
+    try {
+      const opened = (s: () => void) => (away ? (shut = s) : s());
+      if (room === "PACK DAY") shut = packDay(document.body, () => void back());
+      else if (room === "THE SHOE WALL") void shoeStore(document.body, (w) => void back(w), wear, now.night).then(opened, failed);
+      else void freshCuts(document.body, (c) => void back(c), cut ?? {}).then(opened, failed);
+    } catch (e) {
+      failed(e);
+    }
+  };
+  (window as unknown as { AWAY: unknown }).AWAY = () => away;
   // ── what people say as he walks by (src/lib/city/says.ts): a bubble by them, a tap on it for more ──
   const heard: Record<string, Heard> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
@@ -583,6 +640,7 @@ if (LIVE) {
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
     Object.assign(me, { shop: inn, x, z, heading, yaw: Math.PI, back: CAM.back, door: null, rack: "", wait: true });
     now.inside(inn);
+      (inn ? town.aside : town.back)?.();
     hush();
     sign.style.opacity = "0";
     shelf.style.display = "none";
@@ -714,8 +772,11 @@ if (LIVE) {
       return void requestAnimationFrame(step);
     }
     const a = performance.now();
-    move(hour());
-    now.draw();
+    // (In a room that is a screen of its own the street stands still and is not drawn.)
+    if (!away) {
+      move(hour());
+      now.draw();
+    }
     if (on) {
       const w = performance.now() - a;
       if (last) gaps.push(at - last);

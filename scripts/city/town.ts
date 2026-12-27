@@ -33,6 +33,10 @@ export interface Town {
   there: Partial<Record<Part, () => boolean>>;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
   come: Partial<Record<Part, (x: number, push: number | null) => void>>;
+  /** He goes into a room: it counts as the second street in memory, so the other one gives up what it holds on the graphics chip. */
+  aside?: () => void;
+  /** Out of the room again: the other one is put back, out of sight, before anybody walks there. */
+  back?: () => void;
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }

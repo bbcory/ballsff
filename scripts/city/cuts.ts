@@ -7,15 +7,41 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
 import { type FullPerson, wear } from "./people";
 
+const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  #say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(90vw,520px);background:#fff8ec;color:#20242c;border-radius:16px;padding:8px 14px;text-align:center;transition:opacity .15s}
+  #bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:rgba(20,12,10,.72)}
+  .row{display:flex;gap:6px;max-width:100%;overflow-x:auto}
+  button{font:inherit;color:#20242c;background:#f3e6cc;border:3px solid transparent;border-radius:12px;padding:0;min-width:56px;min-height:48px;cursor:pointer}
+  button img{display:block;width:56px;height:56px}
+  button span{display:block;font-size:10px;padding:1px 2px 2px;white-space:nowrap}
+  button[aria-pressed="true"]{border-color:#e8735a;background:#fff}
+  #beards button{padding:4px 10px;min-height:44px}
+  #out{position:absolute;left:8px;top:8px;min-width:64px;min-height:44px}
+  @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button img{width:48px;height:48px}button{min-width:48px}}`;
+/**
+ * The room, opened inside `host` (a page of its own: cuts-page.ts; from the street: corner.ts). It lives in a sealed box, so its looks touch
+ * nothing outside. `out(me)`: he tapped Out, with what is on his head now. The answer closes the room again.
+ */
+export async function freshCuts(host: HTMLElement, out: (me: { hair: string; beard: string }) => void, has: { hair?: string; beard?: string } = {}): Promise<() => void> {
+const shell = document.createElement("div");
+shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none";
+const sh = shell.attachShadow({ mode: "open" });
+sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out">Out</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
+host.append(shell);
+const off = new AbortController();
+let left = false;
+
 const still = new URLSearchParams(location.search).has("still");
+const stillWas = (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL;
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
-await loadFull();
 
 const [CORAL, CREAM, TEAL, INK, WHITE, WOOD, NAVY] = ["#e8735a", "#f3e6cc", "#1f8f95", "#20242c", "#f4f4f0", "#8a5a3c", "#27324f"];
-const me = { hair: "curls", beard: "none" };
+const me = { hair: "curls", beard: "none", ...has };
 const you = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
@@ -30,6 +56,8 @@ const others = (id: string, size: number, skin: string, head: string, hair: [str
 const BARBER = others("barber", 0.95, "#c78d63", "j", ["slick", "#15110f"], ["mustache", "#15110f"], { smile: 0.4 }, WHITE, INK, "i_tall");
 const OLD = others("old", 0.93, "#603a26", "r", ["shaved", "#c9c6c0"], ["beard", "#d9d6d0"], { age: 1, lids: 0.6 }, "#69704a", "#5d6673", "b_sit");
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
+// (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
+await loadFull([1], [...new Set([you(), BARBER, OLD, KID].flatMap((p) => piecesOf(p.day)))]);
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -111,7 +139,7 @@ const seatFor = (c: THREE.Group, y: number) => {
   for (const x of [-0.92, 0.92]) box(c, [0.18, 0.18, 1.5], [x, y + 0.75, 0], WOOD);
 };
 
-const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
+const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
 r.shadowMap.enabled = true;
 r.toneMapping = THREE.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -200,7 +228,7 @@ const size = () => {
   camera.updateProjectionMatrix();
 };
 
-const say = document.getElementById("say")!;
+const say = sh.getElementById("say")!;
 const speak = (t: string) => { say.textContent = t; say.style.opacity = t ? "1" : "0"; };
 speak(SAYS.sit[Math.floor(Math.random() * SAYS.sit.length)]!);
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
@@ -269,7 +297,7 @@ const faces = (() => {
   return out;
 })();
 const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
-  const el = document.getElementById(id)!;
+  const el = sh.getElementById(id)!;
   for (const [i, c] of list.entries()) {
     const b = document.createElement("button");
     b.type = "button";
@@ -280,17 +308,17 @@ const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readon
     el.append(b);
   }
 };
-const press = () => document.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String(me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
+const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String(me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
 row("cuts", CUTS, "hair", faces);
 row("beards", CHIN, "beard");
 press();
-document.getElementById("out")!.addEventListener("click", () => history.back());
+sh.getElementById("out")!.addEventListener("click", () => out(me));
 
 let drag: number | null = null;
 r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));
-addEventListener("pointerup", () => (drag = null));
-addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); });
-addEventListener("resize", size);
+addEventListener("pointerup", () => (drag = null), { signal: off.signal });
+addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); }, { signal: off.signal });
+addEventListener("resize", size, { signal: off.signal });
 size();
 let last = performance.now();
 const frame = (now: number) => {
@@ -305,8 +333,18 @@ const frame = (now: number) => {
     if (cutting >= 0) t.position.set(-0.55 + Math.sin(now / 90) * 0.18, head.y + 0.25 + Math.sin(now / 37) * 0.04 + Math.sin(now / 210) * 0.25, Z + Math.cos(now / 160) * 0.2);
   }
   r.render(scene, camera);
-  if (!still) requestAnimationFrame(frame);
+  if (!still && !left) requestAnimationFrame(frame);
 };
 frame(last);
 // (For pictures: put something on him, spin him, and draw.)
 Object.assign(window, { cuts: { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) }, READY: true });
+
+return () => {
+  left = true;
+  off.abort();
+  (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = stillWas;
+  r.dispose();
+  r.forceContextLoss();
+  shell.remove();
+};
+}

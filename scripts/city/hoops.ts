@@ -357,6 +357,21 @@ if (LIVE) {
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
     town.there.coral = () => nextId === "coral" && !building;
+    // (While he is in a room of Coral Street's this part is the second street: its shapes and pictures leave the graphics chip, and go back after.)
+    let gone = false;
+    if (town.on) {
+      town.aside = () => {
+        if (gone || town.at !== "coral" || building) return;
+        gone = true;
+        now.gone();
+      };
+      town.back = () => {
+        if (!gone) return;
+        gone = false;
+        seen(now);
+        town.draw?.();
+      };
+    }
     if (town.on)
       town.come.hoops = (x, push2) => {
         const size = r.getSize(new THREE.Vector2());
