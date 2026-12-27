@@ -52,10 +52,11 @@ export function sideOf(m: Man3, at: V3, was: Hands | null): 0 | 1 | null {
   return !alone ? null : (was?.one ?? (right > 0 ? 1 : 0));
 }
 /** It won't be his: his hands go up for it and don't get there. As far as this from the shoulder (heights), towards it, and no farther. */
-const FALLS_SHORT = 0.24, UNDER = 0.05;
+const FALLS_SHORT = 0.24, UNDER = 0.05, CLEAR = 0.24;
 export function shortOf(m: Man3, p: V3, one: 0 | 1 | null): V3 {
   const [l, r] = m.shoulders, o: V3 = one === null ? [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2] : m.shoulders[one];
-  const n = far(p, o), f = Math.min(1, (FALLS_SHORT * m.H) / (n || 1));
+  // (However near him it is taken: his hands stay this clear of it, or it reads as off his hands.)
+  const n = far(p, o), f = Math.min(1, (FALLS_SHORT * m.H) / (n || 1), Math.max(0, n - CLEAR * m.H) / (n || 1));
   // (And a little under it: seen from behind there has to be air between them.)
   return [o[0] + (p[0] - o[0]) * f, o[1] + (p[1] - o[1]) * f - UNDER * m.H, o[2] + (p[2] - o[2]) * f];
 }

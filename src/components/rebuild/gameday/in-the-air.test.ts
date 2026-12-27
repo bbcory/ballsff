@@ -33,6 +33,13 @@ describe("hands that go to the ball", () => {
     // (One he has already is left where it is.)
     expect(atHand(man(), [0, 2.2, -0.2], null)).toEqual([0, 2.2, -0.2]);
   });
+  it("keeps the hands clear of a ball that is taken right in front of him: it must not read as off his own hands", () => {
+    const m = man(), mid: V3 = [(m.shoulders[0][0] + m.shoulders[1][0]) / 2, (m.shoulders[0][1] + m.shoulders[1][1]) / 2, (m.shoulders[0][2] + m.shoulders[1][2]) / 2];
+    for (const d of [0.25, 0.4, 0.6, 1.2]) {
+      const p: V3 = [mid[0], mid[1] + d * m.H * 0.3, mid[2] + d * m.H * 0.95], h = shortOf(m, p, null);
+      expect(Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2]), `${d}`).toBeGreaterThan(0.2 * m.H);
+    }
+  });
   it("falls visibly short of one that won't be his", () => {
     for (const p of [[0, 2.75, -0.2], [1.1, 1.9, 0]] as const) {
       const one = sideOf(man(), p, null), h = shortOf(man(), p, one);
