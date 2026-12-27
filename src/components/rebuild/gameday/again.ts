@@ -5,7 +5,7 @@
  */
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import type { RunMove } from "@/lib/rebuild/play/sim";
+import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import type { CamWant } from "./stage3d";
 
 /** Off, there is none; turning it on is this one line, once Cory has seen it. */
