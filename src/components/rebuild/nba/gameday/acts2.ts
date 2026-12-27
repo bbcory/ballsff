@@ -79,9 +79,14 @@ export const POOLS = {
   chasePin: ["k_pin", "k_pin2", "k_pin"],
   after: ["e_stare", "e_no"],
   up: ["h_up", "h_tall", "h_wave"],
-  box: ["h_box", "h_wedge", "h_seat"],
+  box: ["h_box", "h_wedge", "h_seat", "h_wide", "h_hip"],
+  // The ball after a basket: standing there, or already on his way to the line (pack nba-more).
+  net: ["n_get", "n_get2"],
+  netGo: ["n_getgo"],
   // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
   pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over", "p_hip"],
+  // (The same straight ahead, on the run: pack nba-more's chest pass with it.)
+  passGo: ["p_chest", "pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over", "p_hip"],
   passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
   passRun: ["p_outlet"],
   passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
@@ -120,7 +125,7 @@ export type Pool = keyof typeof POOLS;
 /** Straight at the shot, by how tall he is. */
 export const contestBy = (p: PPlayer): Pool => (big(p) ? "contestBig" : p.ht <= 76 ? "contestSmall" : "contest");
 /** Pools that share moves: the last one counts for all of them. */
-export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : /^(nearly|lunge|shook)$/.test(p) ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
+export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : /^(nearly|lunge|shook)$/.test(p) ? "beaten" : p === "three" || p === "slam" ? "cheer" : p === "netGo" ? "net" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills, /** And what somebody else on the floor did last from it: not that either, while there is a third. */ theirs = ""): string {
@@ -223,7 +228,7 @@ export function passPool(side: number, far: number, hands: number, st?: string, 
   if (st === "lob") return "passLob";
   // (Ahead to a man who has run out, on the move himself: one hand, like a baseball.)
   if (a < 0.6 && far > 32 && going > 4) return "passRun";
-  if (a < 0.6) return far > 24 ? "passFar" : "pass";
+  if (a < 0.6) return far > 24 ? "passFar" : going > 3 ? "passGo" : "pass";
   return far < 7 ? "passNear" : hands >= 60 ? "passSlick" : "passSide";
 }
 /** What is going on as he throws it (the park). */
