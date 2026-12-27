@@ -71,15 +71,17 @@ describe("the new story, 200 careers a sport", () => {
     }
     expect(late.slice(0, 12), `${late.length} of 200`).toEqual([]);
   }, 600_000);
-  it("football: every career's friend comes to one of his three endings", () => {
-    const never: number[] = [];
+  it("football: everybody sits at the table on signing day, whatever he left unanswered before, and every friend comes to one of his three endings", () => {
+    const never: number[] = [], table: number[] = [];
     let steps = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const c = career("nfl", seed, 400);
       steps += c.s.story.step;
       if (c.endAt < 0) never.push(seed);
+      if (!c.shown.some((x) => x.id === "nfl.friend.the-table")) table.push(seed);
     }
     expect(steps / 200).toBeGreaterThan(20);
+    expect(table.slice(0, 12), `${table.length} of 200 never saw the table`).toEqual([]);
     expect(never.slice(0, 12), `${never.length} of 200`).toEqual([]);
   }, 900_000);
 });
