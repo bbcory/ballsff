@@ -22,6 +22,8 @@ import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/foot
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { LotGame } from "@/lib/park/football/lot/game";
 import { overWords } from "@/lib/park/football/lot/over";
+import { lotThrowsOn } from "@/lib/park/football/lot/throws";
+import { LotThrows, type LotThrowsHandle } from "./lot-throws";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballCrew } from "@/lib/park/football/brain/men";
 import { keptTwo } from "@/lib/park/football/two/kept";
@@ -349,6 +351,9 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
   /** His first downs as the passer (lot/first.ts): the throw tip is up; the down it was last said in, and the one whose snap was counted. */
   const [tip, setTip] = useState(false);
   const tipped = useRef<LotDown | null>(null);
+  /** His men's buttons while he is the passer (lot-throws.tsx). */
+  const throws = useRef<LotThrowsHandle>(null);
+  const buttons = lotThrowsOn();
   const snapped = useRef<LotDown | null>(null);
   const sacked = useRef<LotDown | null>(null);
   const why = useRef("");
@@ -553,6 +558,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     <>
       <PlayField
         park
+        throws={buttons && passer}
         sim={sim}
         kit={kit}
         side={theirs ? "d" : "o"}
@@ -570,6 +576,9 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
           if (hintRef.current && live === sim && sim !== peek?.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);
           // His first downs as the passer: a snap counted once a down, and how to throw said as the ball comes to him.
           const at = game.now;
+          throws.current?.frame(passerRef.current && at && live === at.down.sim && !live.result ? live : null);
+          // (The ball is on its way: the line about throwing it is out of the way of where it goes.)
+          if (buttons && live.ball.air) setTip(false);
           if (passerRef.current && at && live === at.down.sim && live.phase === "live") {
             if (snapped.current !== at) ((snapped.current = at), (from.current = 0), lotFirstDid(phone(), "snap"), redraw((n) => n + 1));
             const qb = live.ents.find((e) => e.id === mineIs.id), r = at.down.rusher;
@@ -589,6 +598,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
           for (let i = 0; i < 2; i++) (el.children[i] as HTMLElement).style.opacity = i < on ? "1" : "0.15";
         }}
       />
+      {buttons && stage === "play" && <LotThrows ref={throws} />}
       {/* One line: what happened, low between the thumbs; what he is there to do, up under the score for two seconds and gone at the snap. */}
       {word && stage !== "over" && (
         <div className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center ${say || stage !== "play" ? "bottom-[24%]" : "top-11"}`}>
@@ -609,7 +619,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       {tip && passer && stage === "play" && (
         <div data-lot-throw className="pointer-events-none absolute inset-x-0 top-[88px] z-20 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
-            {LOT_SAYS.throw}
+            {buttons ? LOT_SAYS.tap : LOT_SAYS.throw}
             <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{LOT_SAYS.stick}</span>
           </span>
         </div>
