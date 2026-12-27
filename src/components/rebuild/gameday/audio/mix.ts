@@ -7,6 +7,7 @@
  * Sounds are made a few thousandths of a second at a time after a game is up (bodies.ts), never in the way of a frame, and
  * kept for as long as the app is open. A recording, once there is one, takes a made sound's place (clips.ts).
  */
+import { levelOf, LOUDNESS } from "./level";
 import { SWITCHES } from "./switches";
 import { making, RATE, TAKES, type SoundId } from "./bodies";
 import { clip, loudOf, tapeState } from "./clips";
@@ -117,7 +118,9 @@ export class Mix {
     stop.release.value = 0.08;
     this.dry.connect(low);
     this.wet.connect(low);
-    low.connect(squeeze).connect(stop).connect(c.destination);
+    const out = c.createGain();
+    out.gain.value = LOUDNESS;
+    low.connect(squeeze).connect(stop).connect(out).connect(c.destination);
   }
 
   /** The room they are in now. */
@@ -182,7 +185,7 @@ export class Mix {
       src.buffer = b;
       src.playbackRate.value = c.rate;
       const gain = this.ctx.createGain();
-      const vol = c.vol * loudOf(c.id);
+      const vol = c.vol * loudOf(c.id) * levelOf(c.id);
       gain.gain.value = vol;
       // (In the middle of it: no click.)
       if (c.from)

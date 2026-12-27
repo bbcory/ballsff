@@ -8,7 +8,8 @@
    "long": 0.3,
    "loud": 1,
    "source": "94647",
-   "what": "a football caught in two hands (also the snap, quieter)"
+   "what": "a football caught in two hands (also the snap, quieter)",
+   "cut": "hits"
   },
   {
    "id": "pads",
@@ -19,17 +20,19 @@
    "mix": [
     {
      "source": "94647",
-     "long": 0.3
+     "long": 0.3,
+     "cut": "hits"
     },
     {
      "source": "635051",
-     "long": 0.3
+     "long": 0.3,
+     "cut": "hits"
     }
    ]
   },
   {
    "id": "padsHard",
-   "takes": 2,
+   "takes": 1,
    "long": 0.45,
    "loud": 1,
    "source": "816987",
@@ -42,11 +45,12 @@
    "long": 0.18,
    "loud": 0.35,
    "source": "635051",
-   "what": "one step on grass, very low"
+   "what": "one step on grass, very low",
+   "cut": "hits"
   },
   {
    "id": "whistle",
-   "takes": 2,
+   "takes": 1,
    "long": 0.8,
    "loud": 0.6,
    "source": "538422",

@@ -5,14 +5,16 @@
   {
    "id": "woodHard",
    "takes": 7,
-   "long": 0.22,
+   "long": 0.2,
    "loud": 1,
    "source": "262508",
    "what": "dribble on boards",
    "hz": [
-    60,
-    1400
-   ]
+    900,
+    3500
+   ],
+   "cut": "hits",
+   "body": 0.85
   },
   {
    "id": "stoneHard",
@@ -25,25 +27,25 @@
    ],
    "what": "dribble on concrete or asphalt",
    "hz": [
-    60,
-    1800
-   ]
+    600,
+    3000
+   ],
+   "cut": "hits",
+   "body": 0.85
   },
   {
    "id": "swish",
    "takes": 4,
    "long": 0.6,
    "loud": 0.9,
-   "source": [
-    "655323",
-    "381410"
-   ],
+   "source": "655323",
    "what": "ball through a cord net",
    "hz": [
-    1500,
+    1800,
     12000
    ],
-   "least": 0.15
+   "least": 0.15,
+   "cut": "hits"
   },
   {
    "id": "chainNet",
@@ -53,10 +55,11 @@
    "source": "655323",
    "what": "the Cage's chain net: no chain recording, so the same swish; empty the source for silence",
    "hz": [
-    1500,
+    1800,
     12000
    ],
-   "least": 0.15
+   "least": 0.15,
+   "cut": "hits"
   },
   {
    "id": "rim",
@@ -64,19 +67,20 @@
    "long": 0.6,
    "loud": 1,
    "source": "244348",
-   "what": "ball on the rim"
+   "what": "ball on the rim",
+   "cut": "hits"
   },
   {
    "id": "glass",
-   "takes": 2,
-   "long": 0.45,
+   "takes": 1,
+   "long": 0.2,
    "loud": 0.9,
    "source": "324247",
    "what": "ball on the backboard"
   },
   {
    "id": "squeak",
-   "takes": 4,
+   "takes": 1,
    "long": 0.3,
    "loud": 0.5,
    "source": "190558",
@@ -84,7 +88,7 @@
   },
   {
    "id": "whistle",
-   "takes": 2,
+   "takes": 1,
    "long": 0.8,
    "loud": 0.6,
    "source": "218318",
@@ -93,7 +97,7 @@
   },
   {
    "id": "horn",
-   "takes": 2,
+   "takes": 1,
    "long": 1.2,
    "loud": 0.8,
    "source": "game-horn",
