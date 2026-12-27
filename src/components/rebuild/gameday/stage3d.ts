@@ -3347,6 +3347,11 @@ export class Stage {
     if (two.length < 2) return null;
     // (Where it happened: the middle of the two, held from then on.)
     if (this.ring9?.of !== carry) this.ring9 = { of: carry, cx: (two[0]!.x + two[1]!.x) / 2, cy: (two[0]!.y + two[1]!.y) / 2, held: new Map() };
+    // (The fall carries them on: the ring goes with the two while both are down, and stays there.)
+    if (two.every((e) => /^(tk|ly)/.test(this.rigs.get(e.id)?.doing ?? ""))) {
+      const h = two.map((e) => this.rigs.get(e.id)!.hipsAt());
+      if (h[0] && h[1]) (this.ring9.cx = (h[0].x + h[1].x) / 2), (this.ring9.cy = (h[0].y + h[1].y) / 2);
+    }
     const { cx, cy, held } = this.ring9;
     const men = sim.ents.filter((e) => !this.fell.includes(e.id) && this.rigs.has(e.id)).map((e) => ({ id: e.id, x: e.x + this.rigs.get(e.id)!.owes[0], y: e.y + this.rigs.get(e.id)!.owes[1] }));
     const by = ring(held, cx, cy, men, dt);
