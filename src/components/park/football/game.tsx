@@ -259,9 +259,10 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
   // (He covers, against the same quarterback: behind its own switch, off. Its door is Park menu's.)
-  if (two && youCoverOn() && covering) return <TwoCover off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
+  const picks = (id: PasserId | "me") => (keepMe(id === "me"), id !== "me" && keepPasser(id), setWho(id), setCovering(false));
+  if (two && youCoverOn() && covering) return <TwoCover canMe={youThrowOn()} onWho={picks} off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
   // (He throws himself: behind its own switch, off. Park menu's choice of who throws gets a fifth face for it.)
-  if (two) return <TwoOnTwo key={who === "me" ? "throw" : "catch"} youThrow={youThrowOn() && who === "me"} canMe={youThrowOn()} onCover={youCoverOn() ? () => setCovering(true) : undefined} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepMe(id === "me"), id !== "me" && keepPasser(id), setWho(id))} onLeave={onLeave} />;
+  if (two) return <TwoOnTwo key={who === "me" ? "throw" : "catch"} youThrow={youThrowOn() && who === "me"} canMe={youThrowOn()} onCover={youCoverOn() ? () => setCovering(true) : undefined} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={picks} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
