@@ -79,24 +79,23 @@ export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTw
   setParkField(null);
   return { downs, ends };
 }
-if (import.meta.main && process.argv[3] === "row") {
+export function report(N: number) {
   // How many touchdowns in a row, with the corners getting better: each step of it by itself, and the row that makes.
   TOUGHER.on = true;
-  const N = Number(process.argv[2]) || 100;
   // How soon the ball leaves once a man is open (as far as the passer goes by it), for the four of them.
   for (const arm of ["calm", "loud", "old", "young"] as const) {
-    const wait: number[] = []; let covered = 0, all = 0;
+    const wait: number[] = []; let covered = 0, all = 0, still = 0, away = 0;
     for (const row of [0, 2, 4]) {
       const since = new Map<object, Map<string, number>>(), told = new Set<object>();
       drives("B", "average", Math.round(N / 3), row, (s) => {
         if (told.has(s) || s.phase === "pre") return;
         const m = since.get(s) ?? since.set(s, new Map()).get(s)!, need = Math.max(0.6, { calm: 2.7, loud: 2.8, old: 2.4, young: 0.7 }[arm] - (pairOf(row).how.trusts ?? 0));
         if (s.gone0) for (const x of [s.me, s.mate]) s.freeBy(x) > need ? m.has(x.id) || m.set(x.id, s.t) : s.passer.throws?.to === x.id || m.delete(x.id);
-        else { told.add(s); if (s.thrownAway) return; all++; const a = m.get(s.wr.id); a === undefined ? covered++ : wait.push(s.t - a); }
+        else { told.add(s); if (s.thrownAway) return void away++; all++; if (s.freeBy(s.wr) > need - 0.3) still++; const a = m.get(s.wr.id); a === undefined ? covered++ : wait.push(s.t - a); }
       }, arm, row);
     }
     wait.sort((a, b) => a - b);
-    console.log(arm.padEnd(6), `open to thrown: middle ${wait[Math.floor(wait.length / 2)]?.toFixed(2)} s, within 0.6 s ${Math.round((100 * wait.filter((x) => x <= 0.6).length) / Math.max(1, wait.length))} of 100, within 0.8 s ${Math.round((100 * wait.filter((x) => x <= 0.8).length) / Math.max(1, wait.length))} | thrown to a covered man ${Math.round((100 * covered) / Math.max(1, all))}`);
+    console.log(arm.padEnd(6), `open to thrown: middle ${wait[Math.floor(wait.length / 2)]?.toFixed(2)} s, within 0.6 s ${Math.round((100 * wait.filter((x) => x <= 0.6).length) / Math.max(1, wait.length))} of 100, within 0.8 s ${Math.round((100 * wait.filter((x) => x <= 0.8).length) / Math.max(1, wait.length))} | still open as it leaves ${Math.round((100 * still) / Math.max(1, all))} | thrown away ${Math.round((100 * away) / Math.max(1, all + away))}`);
   }
   const ps = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b));
   for (const who of ["good", "average"] as const) console.log(who.padEnd(8), "each pair:", [0, 1, 2, 3, 4].map((row) => { const o = drives("B", who, N, row, undefined, "calm", row).downs, him = o.filter((s) => s.wr === s.me && !s.thrownAway && s.end), t = him.filter((s) => s.end!.timed === "good" || s.end!.timed === "perfect"); return `to him ${ps(him.length, o.length)} (to somebody ${ps(o.filter((s) => !s.thrownAway).length, o.length)}), in time and lost ${ps(t.filter((s) => s.end!.kind === "picked" || s.end!.kind === "knocked").length, t.length)}`; }).join(" | "));
@@ -107,6 +106,9 @@ if (import.meta.main && process.argv[3] === "row") {
     const at: number[] = p.map((x) => ((all *= x), (mean += all), all));
     console.log(who.padEnd(8), "touchdowns of 100 against pair 1 to 5:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length, "| drives won as it goes", Math.round(100 * (1 - 1 / (1 + mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)))));
   }
+}
+if (import.meta.main && process.argv[3] === "row") {
+  report(Number(process.argv[2]) || 100);
 } else if (import.meta.main && process.argv[3] === "arms") {
   // The four who throw, beside each other.
   const N = Number(process.argv[2]) || 200, pc = (n: number, of: number) => Math.round((100 * n) / Math.max(1, of));

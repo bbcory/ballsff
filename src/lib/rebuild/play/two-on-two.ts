@@ -73,11 +73,12 @@ export const TWO = {
 
 /**
  * How quick he is with it. Somebody covers against him: as TWO says, his eyes give him away. He throws TO somebody (Cory, Dec 27: "the qb was terrible so i didnt get good looks"): he sees an open man
- * within two tenths, out of the corner of his eye too, and turns to him as he winds up; covered, he goes to the other one sooner. `sooner`: his first ball may come so much earlier.
+ * within two tenths, out of the corner of his eye too, and turns to him as he winds up; covered, he goes to the other one sooner. `sure`: so much more than open (yards), so that he still is as the ball leaves. `knows`: the corners don't get quicker with him later in the down
+ * (TWO.knows). `sooner`: his first ball may come so much earlier.
  */
 const EYES = {
-  read: { sees: TWO.sees, holds: TWO.holds, turns: TWO.turns, looks: TWO.looks as readonly [number, number], winds: TWO.winds, glance: false, sooner: 0 },
-  sharp: { sees: 0.07, holds: 0.08, turns: 0.18, looks: [0.4, 0.6] as readonly [number, number], winds: 0.28, glance: true, sooner: 0.25 },
+  read: { sees: TWO.sees, holds: TWO.holds, turns: TWO.turns, looks: TWO.looks as readonly [number, number], winds: TWO.winds, glance: false, sooner: 0, sure: 0, knows: TWO.knows.times as number },
+  sharp: { sees: 0.07, holds: 0.08, turns: 0.18, looks: [0.4, 0.6] as readonly [number, number], winds: 0.28, glance: true, sooner: 0.25, sure: 0.9, knows: 1 },
 } as const;
 export const SHARP = EYES.sharp;
 /**
@@ -128,11 +129,11 @@ export interface Throws {
 }
 export const ARMS: Readonly<Record<Arm, Throws>> = {
   // Waits for the open man.
-  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, flat: 0.12, high: 0.42, air: TWO.air, wild: 1, lobs: 0 },
+  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, flat: 0.12, high: 0.42, air: [TWO.air[0], 1.7], wild: 1, lobs: 0 },
   // Hard and flat, there at once.
-  loud: { open: 2.8, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
+  loud: { open: 2.9, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
   // High and soft, it hangs; he takes his time.
-  old: { open: 2.4, last: 0.5, late: 3.9, first: 1.5, back: 0.8, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
+  old: { open: 2.4, last: 0.5, late: 3.9, first: 1.65, back: 0.85, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
   // Gone before anybody has looked, covered or not.
   young: { open: 0.7, last: 0, late: 1.9, first: 1.1, back: 0.35, pace: 21, flat: 0.1, high: 0.36, air: [0.7, 1.8], wild: 2.2, lobs: 0 },
 };
@@ -294,7 +295,10 @@ export class TwoOnTwo extends AirPractice {
     this.film.push({ you: this.freeBy(this.first1), mate: this.freeBy(this.mate) });
     const E = this.me.side === "o" ? EYES.sharp : EYES.read;
     const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = E.looks[0] + this.o.rng!.next() * (E.looks[1] - E.looks[0])));
-    const till = Math.max(1, this.film.length - Math.round(E.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(E.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], trusts = this.how.trusts ?? 0, opens = Math.max(0.6, A.open - trusts), need = opens - Math.max(0, t - 2.4) * TWO.settles;
+    const till = Math.max(1, this.film.length - Math.round(E.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(E.holds * 60)), till), now9 = this.film[this.film.length - 1]!, was9 = this.film[Math.max(0, this.film.length - 9)]!,
+      // (How open he will be as the ball leaves: he sees him getting free, and he sees a corner closing.)
+      soon = (k: "you" | "mate") => { const a = Math.min(...film.map((q) => q[k])); return E.glance ? Math.min(now9[k], now9[k] + ((now9[k] - was9[k]) / 0.133) * E.winds * 0.8) - E.sure : a; },
+      saw = { you: soon("you"), mate: soon("mate") }, A = ARMS[this.arm], trusts = this.how.trusts ?? 0, opens = Math.max(0.6, A.open - trusts), need = opens - Math.max(0, t - 2.4) * TWO.settles;
     p.open = [...(saw.you > opens ? [this.first1.id] : []), ...(saw.mate > opens ? [this.mate.id] : [])];
     // His feet: three steps back, then he stands and shuffles.
     const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
@@ -325,11 +329,11 @@ export class TwoOnTwo extends AirPractice {
       this.chose = { to: to.id, you: saw.you, mate: saw.mate };
       does("winds");
     };
-    const last = this.film[this.film.length - 1]!, still = (one: boolean) => !E.glance || (one ? last.you : last.mate) > need - 0.25;
-    // (`still`: the window isn't closing just as he sees it.)
+    const last = this.film[this.film.length - 1]!, still = (one: boolean) => !E.glance || (one ? last.you : last.mate) > need - 0.5;
+    // (`still`: not on a mere promise.)
     const may = t + E.winds >= A.first - E.sooner && u >= A.back;
     // (The one he isn't looking at is open and this one isn't: to him, at once; his head is there before his arm is.)
-    if (E.glance && may && since >= 0.1 && his <= need && other > need && still(!you)) {
+    if (E.glance && may && since >= 0.12 && his <= need && other > need && still(!you)) {
       const to = you ? this.mate : this.first1;
       look(to.id);
       return goes(to);
@@ -447,7 +451,7 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Where his man is, as he saw it a moment ago and reads it on; a little up the field of him and inside. A hard cut gets away from him, running on doesn't. */
   private shadows(r: Man, c: Man, past: readonly Seen[]): [number, number] {
-    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? this.slower : 1) * this.how.late, was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
+    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? (this.me === this.first1 ? EYES.sharp : EYES.read).knows : 1) * (r === this.mate ? this.slower : 1) * this.how.late, was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
     const x = was.x + was.vx * on + (r.x < FIELD_W / 2 ? 1 : -1) * K.inside, y = was.y + was.vy * on + this.how.over, k = mix(K.runs);
     const dx = x + was.vx * 0.12 - c.x, dy = y + was.vy * 0.12 - c.y, d = Math.hypot(dx, dy);
     // (Never up to a man who hasn't started.)
