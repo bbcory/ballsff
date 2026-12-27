@@ -3877,7 +3877,9 @@ export class Rig {
       return;
     }
     const ek = 1 - Math.exp(-dt * 18);
-    for (const h of [0, 1] as const) this.onBallK[h] = lerp(this.onBallK[h]!, g[h], ek);
+    // (A rebound is grabbed with both: the second hand is on its way with the first, from wherever it is, and not once the first has brought the ball to it.)
+    const grabs = arcadeMoves() && this.grab > 0.12 && !e.shot && /^c_(snag|high)/.test(ath.playing ?? "");
+    for (const h of [0, 1] as const) this.onBallK[h] = lerp(this.onBallK[h]!, grabs ? 1 : g[h], grabs ? 1 - Math.exp(-dt * 40) : ek);
     const r = CT.ballR;
     const at = _bp2.set(0, 0, 0);
     // (Arcade hands come from further: until both are there it stays with the nearer one, not in the air between them.)
@@ -3920,7 +3922,7 @@ export class Rig {
         w.getWorldPosition(this.pull[h]).negate();
         // (A hand still a long way off is on its way there by itself: pulled the rest of it in one go, the arm would snap.)
         const far = Math.abs(ath.palm(h, _bp1).distanceTo(at) - r);
-        ath.hug(h, at, r, this.onBallK[h]! * (1 - smooth((far - 0.35 - this.kept.length()) / 1.1)));
+        ath.hug(h, at, r, this.onBallK[h]! * (1 - smooth((far - 0.35 - this.kept.length()) / (grabs ? 6 : 1.1))));
         this.pull[h].add(w.getWorldPosition(_bn));
         this.pullK[h] = 1;
       }
@@ -4053,6 +4055,32 @@ export class Rig {
     } else if (!ball) ath.flow(dt, snap);
     this.keepOff(ath, cx);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
+    this.watch(ath, e, cx, dt, snap);
+  }
+  private watchK = 0;
+  /** A ball up at the board that is about to be his: he watches it all the way into his hands. (A head that only turns with the rest of him stops forty
+   *  degrees short of a ball that high and that near.) Neck and head share it, as far as a neck goes. */
+  private watch(ath: Athlete, e: Ent, cx: RigCtx, dt: number, snap: boolean) {
+    const on = ath.playing ?? "", ball = cx.has ? this.ballPos : (cx.shown ?? cx.ball), head = ath.bones[BI.head]!, neck = ath.bones[BI.neck]!;
+    const from = head.getWorldPosition(_bp1), d = _bp2.copy(ball).sub(from), l = d.length();
+    const his = cx.has ? this.grab > 0.3 : (!!cx.lob && cx.incoming > 0) || /^(p_glass|c_lob)/.test(on) || (cx.ballState === "loose" && ball.y > 0.8 * this.H && Math.hypot(d.x, d.z) < 14);
+    const want = arcadeMoves() && his && !e.shot && e.stun <= 0 && !cx.dead && l > 0.5 ? 1 : 0;
+    this.watchK = snap ? want : lerp(this.watchK, want, 1 - Math.exp(-dt * (want ? 14 : 8)));
+    if (this.watchK < 0.02 || l < 0.5) return;
+    d.divideScalar(l);
+    // (No further round than this from where his chest is turned.)
+    const chest = _bn.set(0, 0, 1).applyQuaternion(ath.bones[BI.chest]!.getWorldQuaternion(_wq)), off = chest.angleTo(d);
+    if (off > NECK) d.lerp(chest, 1 - NECK / off).normalize();
+    const now = _bs.set(0, 0, 1).applyQuaternion(head.getWorldQuaternion(_wq));
+    _wt.setFromUnitVectors(now, d);
+    for (const [b, k] of [[neck, 0.4], [head, 1]] as const) {
+      // (What the neck has done the head needn't do again.)
+      if (b === head) _wt.setFromUnitVectors(now.set(0, 0, 1).applyQuaternion(head.getWorldQuaternion(_wq)), d);
+      const part = _wp.identity().slerp(_wt, b === head ? (this.watchK * 0.6) / (1 - 0.4 * this.watchK) : k * this.watchK);
+      b.parent!.getWorldQuaternion(_wq);
+      b.quaternion.premultiply(_wr.copy(_wq).invert().multiply(part).multiply(_wq));
+      b.updateWorldMatrix(false, true);
+    }
   }
 
   /** Seconds he has been in a dunk or layup. */
@@ -4438,6 +4466,9 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
 const _bs = new THREE.Vector3();
 const _hv = new THREE.Vector3();
 const _hh = new THREE.Vector3();
+const _wq = new THREE.Quaternion(), _wt = new THREE.Quaternion(), _wp = new THREE.Quaternion(), _wr = new THREE.Quaternion();
+/** How far round a head goes from where his chest is turned (radians). */
+const NECK = 1.3;
 const _kp = new THREE.Vector3();
 const _bs2 = new THREE.Vector3();
 /** What his hands are in a move: the pack's own word for it, or acts.ts. */

@@ -19,6 +19,7 @@ import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { twoOn } from "@/lib/park/football/two/on";
 import { billOf } from "@/components/park/menu/bill";
 import { lastScore } from "@/lib/park/last-score";
@@ -37,6 +38,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean; two?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
   const [friend, setFriend] = useState<LotYou | null>(null);
+  /** (With the friend: TWO ON TWO together, and not against each other.) */
+  const [mates, setMates] = useState(false);
   const { picks, you, choose, sure } = useYou("nfl");
   const done = useCallback(() => setOn(null), []);
   useParkClothes();
@@ -76,7 +79,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   if (friend)
     return (
       <Suspense fallback={null}>
-        <FootFriendsDoor me={friend} onClose={() => setFriend(null)} />
+        <FootFriendsDoor me={friend} two={mates} onClose={() => (setFriend(null), setMates(false))} />
       </Suspense>
     );
   if (closet)
@@ -122,6 +125,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         }}
         doors={[
           ...(twoOn() ? [{ name: "Warm up", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
+          // (Park online's: TWO ON TWO with a friend, both receivers. Behind its own switch, off: lib/park/net/two-on.ts.)
+          ...(twoOn() && twoFriendsOn() ? [{ name: "With a friend", line: "Two on two, same team, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
