@@ -32,7 +32,7 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
-import { oneMan } from "@/lib/park/game/one";
+import { numberOf, oneMan } from "@/lib/park/game/one";
 import {
   gymAfter,
   gymGame,
@@ -182,7 +182,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const row = useMemo(() => (one ? null : keptOne(phone())), [one]);
   // (A rematch he left waiting: the card is about the row it would save.)
   const line1 = row && (row.offer ? { won: row.offer, best: row.row.best } : row.row);
-  const next1 = line1 && oneMan(line1.won.length + 1);
+  const next1 = line1 && oneMan(numberOf(line1));
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
   /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
