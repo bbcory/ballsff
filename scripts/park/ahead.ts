@@ -3,7 +3,7 @@
  * (rebuild/play/air.ts `legs`), and the running phone's word about him comes later. How far off is he drawn when that word
  * comes, and how big is the step by which he is put right?
  *
- *   bun scripts/park/ahead.ts [seconds=600] [accel: 0 = the legs as they are, else yards a second each second]
+ *   bun scripts/park/ahead.ts [seconds=600] [accel: 0 = the legs as they are, else yards a second each second] [feel: A, B or C = how they run (play/feel.ts)]
  *
  * The line: a stick moved at step t on the second phone is used by the running phone `up` steps later (a leg, a quarter
  * more or less, two steps in the pipes, one move in twenty sent again six steps later). What the running phone did at
@@ -14,8 +14,11 @@
  * again up to now, each move at the step it is believed to be used.
  * NOT in it: anything the game does to him that his phone can't know yet (a bump from the other man, a catch pulling him).
  */
-import { legs, newAir, newMan, type Man } from "../../src/lib/rebuild/play/air";
+import { legs, newAir, newMan, setFeel, type Man } from "../../src/lib/rebuild/play/air";
+import type { Feel } from "../../src/lib/rebuild/play/feel";
 const SECONDS = Number(process.argv[2] ?? 600), ACCEL = Number(process.argv[3] ?? 0), N = SECONDS * 60;
+const FEEL = (["A", "B", "C"].includes(process.argv[4] ?? "") ? process.argv[4] : "A") as Feel;
+console.log(`feel ${FEEL}`);
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const body = { id: "a", side: "o" as const, tall: 3, x: 26, y: 30, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 };
@@ -47,6 +50,7 @@ for (const ms of [30, 60, 100, 120]) {
   }
   // The running phone: the man at every step.
   const w = newAir([newMan(body)], { left: 0, right: 53.3, near: 0, far: 120 }), m = w.men[0]!;
+  setFeel(w, w.men, FEEL);
   if (ACCEL) m.accel = ACCEL;
   const told: Man[] = [];
   for (let s = 0, k = 0; s < N + 40; s++) {
@@ -61,6 +65,7 @@ for (const ms of [30, 60, 100, 120]) {
   let prev: Man | null = null, soft: [number, number] = [0, 0], wasS: [number, number] | null = null;
   let known = -1, was: [number, number] | null = null, seenUp: number[] = [];
   const w2 = newAir([newMan(body)], { left: 0, right: 53.3, near: 0, far: 120 });
+  setFeel(w2, [], FEEL);
   for (let t = 60; t < N; t++) {
     const down = Math.round(leg * (0.75 + rnd() * 0.5) + 1);
     known = Math.max(known, Math.min(t - down, N - 1));
