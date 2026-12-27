@@ -46,6 +46,8 @@ export interface Scene {
   peak?: boolean;
   /** The steps the game has him taking. */
   foot?: Foot | undefined;
+  /** A man is under the rim in his way, taller than him or close enough to reach. */
+  under?: boolean;
 }
 export interface Finish {
   id: Move;
@@ -395,7 +397,9 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   const next = arcade && s.move && !set && !s.oop && !s.put ? AFTER[s.move] : undefined;
   if (next) open = open.map((x) => (next.includes(x.r.id) ? { ...x, w: x.w * (s.clean ? FITS.clean : FITS.move) } : x));
   let u = roll("finish", s.n, p.id) * open.reduce((t, x) => t + x.w, 0);
-  const r = (open.find((x) => (u -= x.w) <= 0) ?? open[open.length - 1] ?? at[0]!).r;
+  let r = (open.find((x) => (u -= x.w) <= 0) ?? open[open.length - 1] ?? at[0]!).r;
+  // With a tall one in the way he slings it up from his hip, about one time in four; never twice running.
+  if (laid && s.under && not[0] !== "l_sling" && roll("under", s.n, p.id) < 0.25) r = LAID.find((x) => (x.id as string) === "l_sling") ?? r;
   // A dunk is his strong hand; a layup is the outside one, if he has a second one worth using.
   const right = s.kind === "dunk" || p.a.hnd < 60 || s.wide < 12 ? righty : s.right;
   const h = roll("hang", s.n, p.id);
@@ -460,6 +464,8 @@ export class Finishes {
       foot: e.shot?.foot,
       fire,
       glass: ago(this.glass) < 90,
+      // (Online the two phones don't have everybody in exactly the same place, so neither asks.)
+      under: arcade && !two && ev.kind === "layup" && ents.some((o) => o.side !== e.side && o.stun <= 0 && Math.hypot(o.x - CT.rimX, o.y - CT.rimY) < 8 && (o.pl.ht > e.pl.ht || Math.hypot(o.x - e.x, o.y - e.y) < 5)),
       from: two ? 0 : (e.shot?.read.dist ?? 0),
       peak: arcade && !two && !!e.pl.cx && (tight || (ev.n - this.stop < 330 && ents.every((o) => o.side === e.side || Math.hypot(o.x - e.x, o.y - e.y) > 9))),
     };

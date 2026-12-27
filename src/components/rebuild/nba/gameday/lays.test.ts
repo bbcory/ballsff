@@ -39,3 +39,24 @@ describe("lay-ups by how good a finisher he is", () => {
     for (const id of Object.keys(pack.like).filter((x) => !/2$/.test(x) && x !== "l_360")) expect(seen).toContain(id);
   });
 });
+describe("the sidearm one, under a tall man", () => {
+  const picks = (under: boolean, arcade = true) => {
+    let last = "", twice = 0, n = 0;
+    for (let k = 0; k < 2000; k++) {
+      const f = pickFinish(man(70, 75, "a"), { kind: "layup", n: k * 37, wide: 30, right: true, oop: false, put: false, quick: false, fast: false, move: null, under }, true, "", [last], arcade);
+      if ((f.id as string) === "l_sling") (n++, (last as string) === "l_sling" && twice++);
+      last = f.id;
+    }
+    return { share: n / 2000, twice };
+  };
+  it("is about one in four with somebody there, and never twice running", () => {
+    const u = picks(true);
+    expect(u.share).toBeGreaterThan(0.15);
+    expect(u.share).toBeLessThan(0.3);
+    expect(u.twice).toBe(0);
+  });
+  it("is left as it was in an open lane, and with the arcade off", () => {
+    expect(picks(false).share).toBeLessThan(0.1);
+    expect(picks(true, false).share).toBe(0);
+  });
+});
