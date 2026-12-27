@@ -71,3 +71,24 @@ export function LeftGame({ who, score, back }: { who: string; score: [number, nu
     </div>
   );
 }
+
+/** TWO ON TWO, the field standing: the friend is not heard. Once they have never been heard for a long while (net/two-mates.ts), this person may go on. */
+export function FriendWait({ never, carryOn, leave }: { never: boolean; carryOn: () => void; leave: () => void }) {
+  return (
+    <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-2">
+      <span role="status" className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">
+        Waiting for your friend
+      </span>
+      {never && (
+        <div className="pointer-events-auto flex w-full max-w-xs flex-col gap-2 px-4">
+          <button type="button" onClick={carryOn} className="min-h-12 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">
+            Play with a computer teammate
+          </button>
+          <button type="button" onClick={leave} className="min-h-12 rounded-2xl border border-border bg-background/90 px-5 font-semibold text-foreground">
+            Leave
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
