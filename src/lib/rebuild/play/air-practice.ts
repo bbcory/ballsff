@@ -30,14 +30,9 @@ export const THROWS: Record<Throw, { air: number; lead: number; high: number; ou
   over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 4.1 },
   wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 4.1, turn: 0.45 },
 };
-/**
- * B and C, thrown to a person: led so that nine tenths of his speed get him there in time, with a step to spare (Cory, Dec 27: "the qb was terrible so i didnt get good looks"). `lead`: a share of
- * the way he makes while it is in the air; `out`: yards to the side line. (A, and what is thrown at a corner, as it always was.)
- */
-const LED: Readonly<Partial<Record<Throw, { lead: number; out: number }>>> = { deep: { lead: 0.88, out: 0 }, fade: { lead: 0.84, out: 1 }, shoulder: { lead: 0.88, out: 0.4 }, short: { lead: 0.6, out: 0 }, low: { lead: 0.9, out: 0.3 }, chest: { lead: 0.88, out: 0 } };
-export const ORDER: readonly Throw[] = ["chest", "deep", "fade", "short", "shoulder", "deep", "low", "fade", "chest", "over", "deep", "fade"];
+export const ORDER: readonly Throw[] = ["chest", "deep", "over", "fade", "short", "wide", "shoulder", "low", "deep", "over", "fade", "wide"];
 /** With a man on him the passer only throws what can be fought for. */
-export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "chest", "short", "shoulder", "deep", "fade", "over", "deep"];
+export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "over", "short", "shoulder", "deep", "wide", "fade"];
 /** CATCH.md, slice A: over the shoulder on the run, a high one in a jump, a full stretch dive to the side, one over a corner who jumps too. Again and again. */
 export const FOUR: readonly [Throw, AirMode][] = [["shoulder", "alone"], ["fade", "alone"], ["wide", "alone"], ["fade", "covered"]];
 /** He covers: what a corner can fight for. (An overthrown one falls into his hands; one far to the side is enough for his dive.) */
@@ -372,7 +367,7 @@ export class AirPractice extends PlaySim {
       e.dir = faces(e.dir, fast > 0.8 ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y), dt);
     }
     // Where the next ball will find him: past this one's ring, or on this side of it if he turns there.
-    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * this.led.lead) };
+    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * THROWS[this.kind].lead) };
     const left = W > 0 ? w.far - at.y : at.y - w.near, on = left < ROOM[this.soon ?? this.kind] && w.far - w.near - left > left ? -W : W;
     const spot = Math.max(w.near + 2, Math.min(w.far - 2, at.y + on * 12)), aside = at.x > this.mid ? -2.5 : 2.5, x = Math.max(w.left + 2, Math.min(w.right - 2, at.x + aside));
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
@@ -526,14 +521,11 @@ export class AirPractice extends PlaySim {
       if (by && this.runsWith(by)) this.carry = { x: by.x, y: by.y, at: this.t, yards: 0, over: null, overAt: 0 };
     }
   }
-  /** When this ball was meant to be there (the clock of free football). */
-  private due = 0;
   /** When he jumped for this ball, and when it was nearest to him. */
   private times() {
     const m = this.me, b = this.free.ball;
     if (this.end || !this.flying || !b || b.loose) return;
     if (m.leap && this.jumped?.at !== m.leap.at) this.jumped = { at: m.leap.at, kind: m.leap.kind };
-    this.due = b.aim.t;
     const far = Math.hypot(b.x - m.x, b.y - m.y);
     if (far < this.passes.far) this.passes = { far, t: this.free.t };
   }
@@ -542,8 +534,7 @@ export class AirPractice extends PlaySim {
     // (In B and C the rules have said it with the touch.)
     const perfect = his && w.events.slice(this.n0).some((e) => e.startsWith(`hands:${m.id}:`) && e.endsWith(":2"));
     if (this.jumped === null) return { timed: null, perfect: false, off: 0, over };
-    // (B and C: against the moment it was due. A corner who got to it before that doesn't make a good jump a late one.)
-    const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.due ? this.due : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
+    const off = (his ? w.t : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
     return { timed: perfect ? "perfect" : Math.abs(off) <= TIMED.good ? "good" : off > 0 ? "early" : "late", perfect, off, over };
   }
   /** Who has it and runs, who is after him, and which way his end zone is. (Cover-one.ts has it the other way round after an interception.) */
@@ -684,12 +675,8 @@ export class AirPractice extends PlaySim {
     const t = this.free.t;
     [d.down, d.ground] = [secs, { at: t, from: t + Math.max(0.05, secs - LEAP.rises), up: t + secs, why: "knock" }];
   }
-  /** How far this throw leads him. */
-  private get led(): { lead: number; out: number } {
-    return (this.feel !== "A" && this.mode !== "corner" && LED[this.kind]) || THROWS[this.kind];
-  }
   protected toss() {
-    const w = this.free, m = this.wr, k = THROWS[this.kind], led = this.led, v = Math.hypot(m.vx, m.vy);
+    const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);
     // He leads him where he is running; a man who has stopped gets it a little up the field of him.
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45 * this.way], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
     // (To the outside while there is ground there, else to the inside.)
@@ -698,8 +685,8 @@ export class AirPractice extends PlaySim {
     const short = this.mode === "corner" && k.past ? m.top * (k.air * (1 - this.effort) + (0.3 + this.effortless) * LATE * (k.turn ?? 0)) + SURE : 0;
     const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0) * this.way, far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0) - short;
     const to = {
-      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * led.lead + out * led.out)),
-      y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * led.lead)),
+      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
+      y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead)),
       // (With a corner on him one over the shoulder is put up where only a jump gets it.)
       z: m.tall * (k.jump ? topOf(m) + COVER.reach : this.cb && this.kind === "shoulder" ? 1.05 : k.high),
     };

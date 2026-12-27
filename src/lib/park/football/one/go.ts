@@ -82,8 +82,7 @@ export const lightOf = (b: BallFacts): Light => (b.cover ? (b.kind === "picked" 
 export const lights = (g: Go): Light[] => Array.from({ length: ONE.balls }, (_, i) => (g.balls[i] ? lightOf(g.balls[i] as BallFacts) : "next"));
 
 /** What the passer throws in a go: only what can be fought for, a different order each go. */
-// (Every one of them he can get to: no overthrown ones here any more. Cory, Dec 27.)
-const THROWN: readonly Throw[] = ["fade", "short", "deep", "shoulder", "chest", "deep"];
+const THROWN: readonly Throw[] = ["fade", "short", "deep", "shoulder", "over", "wide"];
 /** The ball that comes next in this go (null: the go is over). `n`: how many goes he has played this visit; it only turns the order. */
 export function nextBall(g: Go, n = 0, /** He covers. */ cover = false): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** Which way the receiver breaks. */ breaks?: Break } | null {
   if (goOver(g)) return null;

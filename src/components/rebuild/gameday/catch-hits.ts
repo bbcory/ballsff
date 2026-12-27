@@ -56,10 +56,6 @@ export function closeRing(c: CanvasRenderingContext2D, at: readonly [number, num
   c.restore();
 }
 
-/** The ball wasn't his: his own timing if it was that, else who won it, else that he never got there. One of the three, always the same words (Cory, Dec 27). */
-export const lostWord = (e: Pick<AirEnd, "timed" | "kind">): string | null =>
-  e.kind === "caught" || e.kind === "saved" ? null : e.timed === "early" ? "TOO EARLY" : e.timed === "late" ? "TOO LATE" : e.kind === "picked" ? "PICKED OFF" : e.kind === "knocked" ? "KNOCKED AWAY" : "OUT OF REACH";
-
 export class CatchHits {
   private t = 99;
   private hit: Hit | null = null;
@@ -68,9 +64,8 @@ export class CatchHits {
   private mark: { off: number; t: number } | null = null;
 
   /** The ball is decided. `his` = the thumb's man has it. Gives what the touch is called; null: no touch of his. */
-  end(e: Pick<AirEnd, "timed" | "off" | "over">, his: boolean, /** What it is called when he covers: a hand on it, or his. */ word?: string, /** Not his: why, in a word or two (lostWord). */ lost?: string | null): Hit | null {
+  end(e: Pick<AirEnd, "timed" | "off" | "over">, his: boolean, /** What it is called when he covers: a hand on it, or his. */ word?: string): Hit | null {
     if (e.timed === "early" || e.timed === "late") this.mark = { off: e.off, t: 0 };
-    if (!his && lost) this.says = { text: lost, gold: false, t: 0 };
     if (!his) return null;
     this.t = 0;
     this.hit = { perfect: e.timed === "perfect", over: e.over };

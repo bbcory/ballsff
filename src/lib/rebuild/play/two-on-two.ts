@@ -118,7 +118,7 @@ export const ARMS: Readonly<Record<Arm, Throws>> = {
   // High and soft, it hangs; he takes his time.
   old: { open: 2.4, last: 0.5, late: 3.9, first: 1.8, back: 0.95, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
   // Gone before anybody has looked, covered or not.
-  young: { open: 0.7, last: 0, late: 1.9, first: 1.1, back: 0.35, pace: 21, flat: 0.1, high: 0.36, air: [0.7, 1.8], wild: 2.2, lobs: 0 },
+  young: { open: 0.7, last: 0, late: 1.9, first: 1.1, back: 0.35, pace: 21, flat: 0.1, high: 0.36, air: [0.7, 1.8], wild: 4.5, lobs: 0 },
 };
 
 /** Where a receiver runs: yards to his own side line (minus: to the middle) and up the field from where he lined up. */
@@ -340,7 +340,7 @@ export class TwoOnTwo extends AirPractice {
     let air = 1, x = m.x, y = m.y;
     for (let i = 0; i < 4; i++) {
       air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / A.pace + (high ? A.high : A.flat)));
-      const k = air * (moving > 2 ? (this.feel === "A" ? 0.94 : 0.86) : 0.25);
+      const k = air * (moving > 2 ? 0.94 : 0.25);
       [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
     }
     void top;

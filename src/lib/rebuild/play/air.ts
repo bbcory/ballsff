@@ -298,10 +298,6 @@ export function reach(m: Man, b: { x: number; y: number; z: number }, t: number,
 }
 export const snapOf = (m: Man) => m.tall * (m.grabs?.snap ?? 1) * (BODY.snap[0] + (BODY.snap[1] - BODY.snap[0]) * m.hands);
 
-/** B and C: the computer's corner has to be better by this much (what `worth` counts in); about equal, it is the receiver's. */
-const CLEAR = 0.3;
-/** B and C: nobody of the other side at it, and he is there: then his hands go to it as far as they really do (yards). */
-const FREE = 0.5;
 /** Where the ball is `s` seconds from now if nobody touches it. */
 export const ballIn = (b: Ball, s: number) => ({ x: b.x + b.vx * s, y: b.y + b.vy * s, z: b.z + b.vz * s - (b.pull * s * s) / 2 });
 /** Seconds until it comes down to this height (its way down; null: it never gets there). */
@@ -651,7 +647,7 @@ function hands(w: Air) {
     const later = !!m.leap?.meets && time < 2 && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && gap > 0 && gap <= m.near;
     // With a man at it too: at the top, his whole reach and a bit more; near it, only what his hands are really on; on the way up or down he only gets fingers to it.
     const slap = m.slaps !== undefined && m.leap?.kind === "jump" && Math.abs(w.t - m.leap.at - LEAP.jump.peak - m.slaps.late) <= m.slaps.wide;
-    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? gap <= (quickOf(w) ? Math.max(snap, FREE) : snap) && !later : gap <= (quickOf(w) && !b.loose ? FREE * 0.5 : 0)) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= (quickOf(w) ? snap * 0.5 : -snap * 0.3) : false) : gap <= 0;
+    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? gap <= snap && !later : gap <= 0) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= -snap * 0.3 : false) : gap <= 0;
     // It is going away from him again: that was as near as it gets.
     const past = gap > m.near + 1e-4;
     m.near = Math.min(m.near, gap);
@@ -664,7 +660,7 @@ function hands(w: Air) {
   if (over) for (const t of tries) if (t.m.side === "d" && t.m.slaps === undefined && off(t.m, w.t) > off(over, over.leap!.meets!.t) + (t.m.edge ?? -0.02)) t.took = t.close = false;
   const took = tries.filter((t) => t.took);
   if (took.length) {
-    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35) + (t.m.fights ?? 0) + (quickOf(w) && t.m.side === "o" && t.time > 0 && !w.men.some((x) => x.slaps || x.reads) ? CLEAR : 0);
+    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35) + (t.m.fights ?? 0);
     took.sort((p, q) => worth(q) - worth(p));
     const best = took[0]!, foe = tries.filter((t) => t.m.side !== best.m.side && (t.took || t.gap <= t.snap)).sort((p, q) => worth(q) - worth(p))[0];
     const lead = foe ? worth(best) - worth(foe) : 9;
@@ -672,8 +668,7 @@ function hands(w: Air) {
     if (foe && foe.m.side === "d" && foe.m.fights !== undefined && foe.m.leap && lead < 0) return foe.m.reads && foe.took ? hold(w, foe.m, foe.time) : away(w, foe.m);
     // Two pairs of hands on it at once and nobody clearly better: up it goes again.
     // (Once. The second time the better of the two has it, however little better.)
-    // (B and C: no. The better of the two has it, at once: he wins it or the corner does, and it is seen who.)
-    if (!quickOf(w) && lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
+    if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
     // With a receiver at his side a defender only gets a hand on it, unless he is right at the very top of his jump.
     const rule = best.m.plain ? BESIDE.plain : BESIDE;
     // (A person's corner has his own rule for it.)
@@ -691,8 +686,7 @@ function hands(w: Air) {
     // (B and C: his or not his. It hops only between two pairs of hands.)
     if (quickOf(w)) {
       const foe = w.men.find((x) => x.side !== t.m.side && (reach(x, b, w.t) ?? 9) <= snapOf(x));
-      // (Both have a hand at it and he isn't right: the corner's.)
-      if (foe && t.time > 0) return away(w, foe);
+      if (foe && t.time > 0 && !b.shared) return (b.shared = true), pop(w, t.m, "bobble", foe);
       continue;
     }
     if (t.m.near <= 0 || t.time > 0) return pop(w, t.m, "bobble");
@@ -737,11 +731,7 @@ function away(w: Air, m: Man) {
     if (m.slaps) x.spent = AGAIN;
     else if (again(w, x, off) && again(w, x, [b.vx, b.vy, b.vz])) return void ([m.spent, m.near, m.told] = [2.5, 9, true]);
   }
-  // (B and C: hard and down. It is over, nobody plucks it out of the air again.)
-  if (quickOf(w)) {
-    [b.vx, b.vy, b.vz] = [dx * 6.5, dy * 6.5, -5];
-    for (const x of w.men) x.spent = Math.max(x.spent, 1.2);
-  } else [b.vx, b.vy, b.vz] = off;
+  [b.vx, b.vy, b.vz] = off;
   b.loose = true;
   b.pull = PULL;
   // (Done with it: he doesn't slap the same ball again and again.)
