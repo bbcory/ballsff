@@ -132,6 +132,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (cut) playing(null);
   }, [cut]);
 
+  // One short line goes by on its own. Anything longer waits to be read.
+  const tellNotes = (ns: string[], when: string) => {
+    if (ns.length === 1 && ns[0]!.length < 90) toast(ns[0]);
+    else if (ns.length) (setNotes(ns), setNotesWhen(when));
+  };
+  // What a step said waits until the scene it brought has been read, or until he goes on without reading it. (Up here with the others: every
+  // render has to run the same hooks, also the ones before the career has loaded.)
+  const unread = useRef(false);
+  useEffect(() => {
+    if (!held || reading || unread.current) return;
+    tellNotes(held.notes, held.when);
+    setHeld(null);
+  });
+
   if (!open)
     return (
       <div className="rebuild gmd rx-hub">
@@ -168,22 +182,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const led = !!front && lead?.id === `${front.id}${front.at}`;
   const scene = !front || !led ? front : isTale(front) ? { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t, id: "narrator" }, ...front.beats] } : { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t }, ...front.beats] };
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
-  const unread = waiting.some((q) => !putOff(q));
-  useEffect(() => {
-    if (!held || reading || unread) return;
-    tellNotes(held.notes, held.when);
-    setHeld(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, reading, unread]);
+  unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
   const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
 
-  // One short line goes by on its own. Anything longer waits to be read.
-  const tellNotes = (ns: string[], when: string) => {
-    if (ns.length === 1 && ns[0]!.length < 90) toast(ns[0]);
-    else if (ns.length) (setNotes(ns), setNotesWhen(when));
-  };
   /** `picked`: he chose something on a page (a school to visit, his top three). */
   const settle = (out: Out, picked = false) => {
     set(out.save);

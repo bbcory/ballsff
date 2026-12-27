@@ -75,14 +75,6 @@ function Place({ place, colors }: { place: string; colors: Colors }) {
     </div>
   );
 }
-/**
- * Who isn't there, by scene, though they have words in it: the man the paper says is hurt, until he is visited; and the coach, while you are up in the
- * rival's top row with your friend. Somebody left out is drawn again the moment he speaks.
- */
-const AWAY: Record<string, (pick: string | null) => string[]> = {
-  "nba.bell.the-chair": (pick) => (pick === "go" ? [] : ["bell"]),
-  "nba.bell.film-or-top-row": (pick) => (pick === "watch" ? ["Your coach"] : []),
-};
 /** No scrolling behind it, and Escape or the phone's back does what "not now" does. */
 function useHeld() {
   useEffect(() => {
@@ -124,10 +116,7 @@ function Talk(p: TaleProps) {
   const asking = asks && !pick && last;
   // (Two of them stand with him. A third who speaks takes the second one's place for as long as he does.)
   const third = l?.who === "anon" ? all.slice(2).find((w) => w.id === l.id) : undefined;
-  // (Somebody the words say is somewhere else isn't stood in the picture: see AWAY.)
-  const gone = AWAY[scene.id]?.(pick) ?? [];
-  const here = all.filter((w) => w.id === l?.id || !gone.includes(w.id));
-  const cast = third ? [here[0]!, third] : here.slice(0, 2);
+  const cast = third ? [all[0]!, third] : all.slice(0, 2);
   const x = cast.length > 1 ? [20, 48] : [27];
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
