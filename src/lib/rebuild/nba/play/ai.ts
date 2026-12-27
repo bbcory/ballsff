@@ -144,13 +144,14 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
     if (!d || d.side === e.side || r < 14 || dist(e, e.tx, e.ty) > 6) continue;
     // Overplayed (his man up on him or turned to the ball) is when a cutter goes; a shooter left alone stays put.
     const gap = Math.hypot(d.x - e.x, d.y - e.y);
-    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06;
+    // (One who never stops running goes before anybody else, his man near him or not.)
+    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06 + (e.pl.way === "runs" ? 9 : 0);
     if (sc > top) {
       top = sc;
       who = e;
     }
   }
-  if (who && roll < (sim.human[side] ? 0.34 : 0.2)) {
+  if (who && roll < (who.pl.way === "runs" ? 0.7 : sim.human[side] ? 0.34 : 0.2)) {
     sim.startCut(who);
     return;
   }

@@ -37,7 +37,7 @@ describe("one lesson a game", () => {
       for (const on of [true, false]) {
         let s = structuredClone(old[name]!);
         const k = kits.nfl;
-        for (let n = 0; n < 14; n++) {
+        for (let n = 0; n < 20; n++) {
           const t = k.world.now(s.world, s.player).todos.find((x) => x.id !== "skip");
           if (!t) break;
           if (t.kind !== "game") {

@@ -21,6 +21,15 @@ export interface TaleShow extends Omit<Played, "beats" | "choices"> {
   tale: { kind: Moment["kind"]; thread: string; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
 }
 export const isTale = (p: Played | undefined): p is TaleShow => !!p && "tale" in p;
+/**
+ * One of today's scenes that only goes on from a moment of the new story he has just been through: its last line and its question are left.
+ * (Football: "The table" has him sign, with the pen, his parent and the friend. "Signing day" right after it set the table a second time.)
+ */
+const GOES_ON: Record<string, string> = { "all.hs.signing": "nfl.friend.the-table" };
+export function readsOn<T extends Played>(q: T, save: Pick<CareerSave, "tale">): T {
+  const from = GOES_ON[q.id];
+  return from && !isTale(q) && save.tale?.seen[from] && q.beats.length > 1 ? { ...q, beats: q.beats.slice(-1) } : q;
+}
 export type TaleKit = { tale?: TalePack[] | undefined; world: Pick<WorldKit, "now"> & Partial<Pick<WorldKit, "nudge" | "people">> };
 
 /** What just happened, in the core's words. */
