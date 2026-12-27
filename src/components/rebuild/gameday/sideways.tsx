@@ -104,6 +104,8 @@ export function lockEdges(box: HTMLElement): () => void {
 /** The pause menu is up (solo games stop while it is). */
 let paused = false;
 export const isPaused = () => paused;
+/** A screen's own sheet over a game played alone: it stands still as under the pause menu. */
+export const holdGame = (on: boolean) => void (paused = on);
 
 interface Pause {
   /** Open the pause menu. `leave` is what Leave game does. */

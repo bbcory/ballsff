@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
+import { TWO_HOW } from "@/components/park/football/two-on-two";
 import { kitFor } from "@/components/rebuild/gameday/draw";
 import { setParkField } from "@/lib/park/field";
 import { footballCrew } from "@/lib/park/football/brain/men";
@@ -76,6 +77,7 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
       kit={kitFor(US, them)}
       onClose={onLeave}
       start="covered"
+      gear={{ solo: false, how: TWO_HOW.catches }}
       one={hooks}
       done={!!d.over}
       top={

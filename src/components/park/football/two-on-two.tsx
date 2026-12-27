@@ -27,6 +27,11 @@ import { FirstWords, pushTo, standAt, type Word } from "./first-words";
 import { TwoWords, type TwoWordsHandle } from "./two-words";
 
 type Screen = Parameters<typeof AirPracticeScreen>[0];
+/** How to play, in the gear's sheet (settings.tsx): catching, and throwing. */
+export const TWO_HOW = {
+  catches: ["Your left thumb runs you. Get away from your man and he throws it to you.", "JUMP for a high ball, DIVE for one out of reach. Four tries to get it all the way."],
+  throws: ["A gold ring means your man is open. Tap the button on his side to throw, hold it for a high ball.", "Four tries to get it all the way."],
+} as const;
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
@@ -182,6 +187,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
       kit={kit}
       onClose={onLeave}
       start="covered"
+      gear={{ solo: true, how: youThrow ? TWO_HOW.throws : TWO_HOW.catches }}
       one={hooks}
       done={!!closed}
       board={[drive.tds, drive.n + (closed ? 1 : 0) - drive.tds]}
