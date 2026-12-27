@@ -96,6 +96,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [lead, setLead] = useState<{ id: string; t: string } | null>(null);
   /** Picked so far on a page where several are picked at once. */
   const [several, setSeveral] = useState<string[]>([]);
+  /** Lets the held notes go once nothing is in front of them. (Up here: the screen leaves early while the career loads, and a hook may not come after that.) */
+  const release = useRef<() => void>(() => undefined);
+  useEffect(() => release.current());
   const [menu, setMenu] = useState(false);
   /** The page of the player to open at once, when his home page sent somebody there. */
   const [first, setFirst] = useState<"badges" | "skills" | null>(null);
@@ -169,12 +172,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const scene = !front || !led ? front : isTale(front) ? { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t, id: "narrator" }, ...front.beats] } : { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t }, ...front.beats] };
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   const unread = waiting.some((q) => !putOff(q));
-  useEffect(() => {
+  release.current = () => {
     if (!held || reading || unread) return;
     tellNotes(held.notes, held.when);
     setHeld(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, reading, unread]);
+  };
   const next = now.todos[0];
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
   const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
@@ -200,7 +202,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (arcade && picked) {
       setReading(true);
       const said = out.notes.filter((n) => !/^Visited /.test(n)).join(" ");
-      if (said.length <= LEAD_MAX && !(isTale(fresh) && fresh.tale.brief)) return setLead(said ? { id: `${fresh.id}${fresh.at}`, t: said } : null);
+      // (Only for a talk of the old kind, which is about the pick: a visit, the signing. The new story's moments have a place and people of their own, and a school's promise over the friend in his gym read as his.)
+      if (said.length <= LEAD_MAX && !isTale(fresh)) return setLead(said ? { id: `${fresh.id}${fresh.at}`, t: said } : null);
     }
     if (out.notes.length) setHeld({ notes: out.notes, when: now.when });
   };
@@ -463,7 +466,17 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
       {todo && ["choice", "decision"].includes(todo.kind) && (
-        <Page title={todo.title} onBack={() => setTodo(null)}>
+        <Page
+          title={todo.title}
+          onBack={() => setTodo(null)}
+          foot={
+            todo.many ? (
+              <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta disabled:opacity-50">
+                {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
+              </button>
+            ) : undefined
+          }
+        >
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
             {(todo.options ?? []).map((o) => (
@@ -490,11 +503,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             ))}
           </div>
-          {todo.many && (
-            <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta sticky bottom-3 mt-4 w-full disabled:opacity-50">
-              {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
-            </button>
-          )}
         </Page>
       )}
       {ride && <Ride ask={ride.ask} onDone={ride.open} />}
