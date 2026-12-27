@@ -117,7 +117,7 @@ const OVER =
   '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
 /** The rules of the court, at the end of the page. */
 const RULES =
-  "You and two teammates. First to 21, win by two. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
+  "You and two teammates. First to 21, win by two. Twelve seconds to shoot. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
 /** The same in a line, before his first game, and what the gym is. */
 const FIRST = "You and two teammates. First to 21, win by two.";
 const GYM_LINE = "Five on five, the whole floor. Win and your five stay on.";
