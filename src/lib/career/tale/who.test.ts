@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { gearOfOutfit, outfitText, readOutfit } from "@/components/park/clothes/wear";
+import { BEARDS, FACE_GROUPS, FRAMES, HAIRS, HEADS } from "@/components/rebuild/athlete/hero-look";
+import type { CareerSave } from "../contract";
+import { PACK as HOOPS } from "../nba/tale/index";
+import { PACK as FOOTBALL } from "../nfl/tale/index";
+import { SHARED } from "./shared";
+import { figurePlayer, TALE_FACES } from "./faces";
+import { OTHERS, whoIs } from "./who";
+
+const look = TALE_FACES[0]!.look;
+const save = (sport: "nba" | "nfl", o: { seed?: number; age?: number; people?: Record<string, { where: string }> } = {}) =>
+  ({ seed: o.seed ?? 7, player: { sport, age: o.age ?? 17, look, body: { ht: 76, wt: 200 } }, tale: { people: o.people ?? {} } }) as unknown as CareerSave;
+/** Everybody a line of a pack is said by, and everybody it puts on the stage. */
+const speakers = (moments: readonly object[]) => {
+  const all = new Set<string>();
+  const walk = (x: unknown) => {
+    if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) k === "who" && typeof v === "string" ? all.add(v) : k === "with" && Array.isArray(v) ? v.forEach((y) => typeof y === "string" && all.add(y)) : walk(v);
+  };
+  walk(moments);
+  return [...all];
+};
+const NOT = ["narrator", "you", "me", "Unknown number"];
+
+describe("who is standing there", () => {
+  it("nobody who says something in any scene is without a face", () => {
+    for (const [sport, pack] of [["nba", HOOPS], ["nfl", FOOTBALL], ["nba", SHARED], ["nfl", SHARED]] as const) {
+      const who = speakers(pack.moments);
+      expect(who.length).toBeGreaterThan(4);
+      expect(who.filter((w) => !NOT.includes(w) && !whoIs(save(sport), w, w)), sport).toEqual([]);
+    }
+    for (const w of NOT) expect(whoIs(save("nba"), w, w)).toBeNull();
+  });
+  it("everybody is made of parts the game has, and clothes it can keep", () => {
+    const sliders = new Set(FACE_GROUPS.flatMap((g) => g.list.map((x) => x.k)));
+    for (const f of OTHERS) {
+      const l = f.look;
+      expect([HEADS.some((x) => x.v === l.head), HAIRS.some((x) => x.v === l.hair.style), BEARDS.some((x) => x.v === l.beard.style), FRAMES.some((x) => x.v === l.frame)], `${f.id} ${l.head} ${l.hair.style} ${l.beard.style} ${l.frame}`).toEqual([true, true, true, true]);
+      expect(Object.keys(l.face).filter((k) => !sliders.has(k)), f.id).toEqual([]);
+      for (const o of Object.values(f.wear)) expect(readOutfit(outfitText(o)), f.id).toEqual(o);
+      expect(figurePlayer(f, gearOfOutfit(f.wear["usual"]!)).gear.home["clTop"]).toBeTruthy();
+    }
+    expect(new Set(OTHERS.map((f) => f.id)).size).toBe(OTHERS.length);
+  });
+  it("Mom and Dad are his: his skin, his head, and the one the career has", () => {
+    const s = save("nba");
+    const [mom, dad] = [whoIs(s, "parent", "Mom")!, whoIs(s, "parent", "Dad")!];
+    expect([mom.face.id, dad.face.id, mom.face.look.skin, dad.face.look.head]).toEqual(["mom", "dad", look.skin, look.head]);
+    expect(mom.outfit).toBeDefined();
+  });
+  it("the coach wears his team's color and stays the same man; the reporter goes by the name", () => {
+    const s = save("nba", { seed: 12 });
+    const c = whoIs(s, "Your coach", "Your coach", undefined, "#7a1c2b")!;
+    expect(c.outfit!.topA).toBe("#7a1c2b");
+    expect(JSON.stringify(c)).not.toContain("#000001");
+    expect(whoIs(s, "coach.hs", "Coach Banks")!.face.look).toEqual(whoIs(s, "promiser", "Coach Banks")!.face.look);
+    expect(new Set(Array.from({ length: 30 }, (_, i) => whoIs(s, "coach.hs", `Coach N${i}`)!.face.id)).size).toBe(3);
+    expect([whoIs(s, "writer", "Dana Mercer")!.face.id, whoIs(s, "writer", "Omar Pratt")!.face.id]).toEqual(["writer-her", "writer-him"]);
+  });
+  it("players stand there in uniform, in his own team's when they are on it, and the kid grows up", () => {
+    const s = save("nfl", { people: { friend: { where: "team" }, tull: { where: "other" } } });
+    expect([whoIs(s, "friend", "Gus Pearce")!.outfit, whoIs(s, "friend", "Gus Pearce")!.mate, whoIs(s, "tull", "Emory Tull")!.mate]).toEqual([undefined, true, false]);
+    expect(whoIs(s, "friend", "Gus Pearce")!.face).toMatchObject({ id: "manny", name: "Gus Pearce" });
+    expect([whoIs(save("nba", { age: 18 }), "kid", "Eli Boone")!.face.id, whoIs(save("nba", { age: 30 }), "kid", "Eli Boone")!.face.id]).toEqual(["kid", "kid-grown"]);
+  });
+  it("a mood is another still face, and an unknown one changes nothing", () => {
+    const s = save("nfl"), plain = whoIs(s, "tull", "Emory Tull")!;
+    expect(whoIs(s, "tull", "Emory Tull", "hurt")!.face.look.face["smile"]).toBe(-0.8);
+    expect(whoIs(s, "tull", "Emory Tull", "none such")).toEqual(plain);
+  });
+});
