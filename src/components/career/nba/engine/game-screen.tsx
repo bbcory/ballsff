@@ -11,6 +11,7 @@ import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/sl
 import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
+import { withWatched } from "@/lib/career/nba/tale/floor";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -301,7 +302,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(result)} />
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(withWatched(ask, game.eng, result))} />
     ) : null;
   const hud = stage === "play" && shown && (
     <>
