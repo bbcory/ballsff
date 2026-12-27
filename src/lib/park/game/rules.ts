@@ -184,6 +184,13 @@ export class Park {
   readonly sticks = new Map<number, [number, number]>();
   /** The men people play, by their place on the floor. */
   readonly people = new Set<number>();
+  /** When each of them last had his thumb on the stick, and when one of them last cut a drive off (onball.ts). */
+  readonly steered = new Map<number, number>();
+  walled = -999;
+  /** When each of them last slid along with the man with the ball. */
+  readonly slid = new Map<number, number>();
+  /** And when he was last crossed over while he did. */
+  readonly crossed = new Map<number, number>();
   /** People on the away team: the one of them who has that team's buttons right now (his id; "" = nobody). */
   lead1 = "";
   constructor(readonly rules: ParkRules) {}
