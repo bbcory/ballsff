@@ -8,8 +8,9 @@ import { useEffect, useState } from "react";
 import { BEARDS, HAIRS, HEADS, SKINS } from "@/components/rebuild/athlete/hero-look";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { READY_FITS } from "@/components/park/clothes/ready-fits";
-import { gearOfOutfit, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
-import { faceOf, figurePlayer, parentFace, type TaleFace } from "@/lib/career/tale/faces";
+import { gearOfOutfit, loadPrints, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
+import { figurePlayer } from "@/lib/career/tale/faces";
+import { type Person, whoIs } from "@/lib/career/tale/who";
 import type { CareerLook, CareerPlayer, CareerSave } from "@/lib/career/contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 
@@ -20,16 +21,16 @@ export interface Someone {
   name: string;
   seed: number;
   skin: string;
-  /** Drawn flat, as this; without it he is a player and gets the model. */
+  /** What he is drawn as on a phone that can't draw the model (extra.tsx). */
   flat?: ExtraKind;
   /** On his team: in his colors. */
   mate: boolean;
-  /** One of the story's own people, as they were made. */
-  face?: TaleFace;
+  /** Who he is in this story: face, clothes (career/tale/who.ts). */
+  who?: Person;
 }
 /** Where nobody is in a uniform: at home, at Lou's cart after the game, on the bus, in the car. */
 export const awayFromTheGame = (scene: { id: string; place?: string }) => ["home", "bus", "campus"].includes(scene.place ?? "") || /^(nba|nfl|all)\.(home|parent)\./.test(scene.id);
-/** Ids and names that are no players. A sport's own people are players unless their id or name says otherwise: name a coach "…coach" or "Coach …". */
+/** Ids and names that are no players, for the flat stand-in. */
 const FLAT: [RegExp, ExtraKind][] = [
   [/coach|promiser/i, "coach"],
   [/^writer$|reporter|press/i, "writer"],
@@ -38,31 +39,13 @@ const FLAT: [RegExp, ExtraKind][] = [
   [/^dad$|father/i, "dad"],
   [/scout|agent|doctor|teacher|owner|driver|janitor|principal|\bgm\b/i, "man"],
 ];
-export function someone(save: CareerSave, id: string, name: string): Someone {
+export function someone(save: CareerSave, id: string, name: string, team?: string): Someone {
   const seed = mixSeed(save.seed, `tale-face-${id}`), r = makeRng(seed);
-  // (Family has his skin, near enough.)
-  const mine = SKINS.reduce((best, s, i) => (far(s, save.player.look.skin) < far(SKINS[best]!, save.player.look.skin) ? i : best), 0);
-  const skin = SKINS[id === "parent" ? Math.max(0, Math.min(SKINS.length - 1, mine + r.int(3) - 1)) : r.int(SKINS.length)]!;
-  const young = id === "kid" && save.player.age < 22;
-  const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : young ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
-  const face = id === "parent" ? parentFace({ look: save.player.look, ht: save.player.body.ht }, /dad/i.test(name) ? "dad" : "mom", save.seed) : young ? undefined : (faceOf(id) ?? faceOf(name));
-  return { id, name, seed, skin, mate: save.tale?.people[id]?.where === "team" || (id === "kid" && save.player.age >= 29), ...(flat ? { flat } : {}), ...(face ? { face } : {}) };
+  const skin = SKINS[r.int(SKINS.length)]!;
+  const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : id === "kid" && save.player.age < 22 ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
+  const who = whoIs(save, id, name, undefined, team) ?? undefined;
+  return { id, name, seed, skin, mate: who?.mate ?? save.tale?.people[id]?.where === "team", ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
 }
-/** What somebody who is no player and was never made by hand has on, by what they are, and how old they look. */
-const PLAIN: Record<ExtraKind, { age: number; ht: number; wt: number; top: Outfit["top"]; low: Outfit["low"]; tops: readonly string[] }> = {
-  coach: { age: 48, ht: 73, wt: 205, top: "polo", low: "track", tops: [] },
-  writer: { age: 36, ht: 69, wt: 165, top: "jacket", low: "jeans", tops: ["#69704a", "#5d6673", "#6d4a35"] },
-  light: { age: 30, ht: 71, wt: 180, top: "hoodie", low: "joggers", tops: ["#3a3f49", "#27324f"] },
-  man: { age: 45, ht: 71, wt: 195, top: "zipped", low: "cargo", tops: ["#27324f", "#3a3f49", "#7d332c"] },
-  kid: { age: 10, ht: 54, wt: 80, top: "tee", low: "shorts", tops: ["#f0b84a", "#1f8f95", "#e8735a"] },
-  mom: { age: 45, ht: 66, wt: 145, top: "jacket", low: "jeans", tops: ["#4b2142"] },
-  dad: { age: 47, ht: 71, wt: 190, top: "polo", low: "jeans", tops: ["#27324f"] },
-};
-const outfit = (top: Outfit["top"], low: Outfit["low"], a: string, b: string): Outfit => ({ top, topA: a, topB: b, topP: "plain", low, lowA: low === "jeans" ? "#4a6f9e" : "#3a3f49", lowB: "#8b919c", shoes: "court", shoe: "#f4f4f0", shoeB: "#3a3f49", sole: "#d8c39a", hat: "none", hatA: a, hatB: b });
-/** Somebody's own clothes, the same every time. */
-const ownClothes = (seed: number): Outfit => READY_FITS[seed % READY_FITS.length]!.outfit;
-const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const far = (a: string, b: string) => rgb(a).reduce((n, v, i) => n + Math.abs(v - (rgb(b)[i] ?? 0)), 0);
 
 /** A player nobody made by hand: a head, a cut and a beard that go together, always the same for the same person. */
 export function lookFor(w: Someone, age: number): CareerLook {
@@ -86,7 +69,7 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   const { PlayerView, lookPatch } = await import("../player3d-view");
   // (Clothes come down as small files of their own; without them he would be drawn in a plain uniform.)
   const worn = p.gear["home"];
-  if (worn?.["clTop"]) await loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined);
+  if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
   const view = new PlayerView(document.createElement("canvas"), 560);
   try {
     const gear = p.gear["home"] ?? {};
@@ -116,29 +99,33 @@ export function useStills(list: { id: string; model: Model; colors: Colors }[]):
 const plain = { c: "#4a5262", c2: "#d6d9df", word: "" };
 type Drawn = { id: string; model: Model; colors: Colors };
 const dressed = (model: Model, o: Outfit): Model => ({ ...model, sport: "nba", gear: { home: gearOfOutfit(o) } });
-/** The player himself: as he is in uniform, or in the clothes picked in the closet. */
-export const mine = (me: CareerPlayer, colors: Colors, street: boolean): Drawn => ({ id: "me", model: street ? dressed(me, myOutfit()) : me, colors });
-/** The model of somebody who isn't him. `street`: away from the game, in their own clothes. */
+/** Clothes of his own with no number on them, the same every time: for whoever has picked none. */
+const ownClothes = (seed: number): Outfit => {
+  const fits = READY_FITS.filter((x) => !x.outfit.number);
+  return fits[seed % fits.length]!.outfit;
+};
+const picked = () => {
+  try {
+    return !!window.localStorage.getItem("bb-park-outfit");
+  } catch {
+    return false;
+  }
+};
+/** The player himself: as he is in uniform, or away from the game in the clothes picked in the closet. */
+export const mine = (me: CareerPlayer, colors: Colors, street: boolean, seed: number): Drawn => ({ id: "me", model: street ? dressed(me, picked() ? myOutfit() : ownClothes(seed)) : me, colors });
+/** The model of somebody who isn't him. `street`: away from the game, so nobody is in a uniform. */
 export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = false): Drawn {
   const shirt = w.mate ? colors : plain;
-  if (w.face) {
-    const f = w.face, num = f.game ? Object.values(f.game)[0]! : "";
-    // (A player of the story is in uniform where the game is; everybody else, and he too away from it, in clothes.)
-    const own = !f.game || street;
-    const o = f.wear["usual"];
-    return { id: w.id, model: own && o ? (dressed(figurePlayer(f) as unknown as Model, o) as Model) : { ...(figurePlayer(f) as unknown as Model), num, sport: me.sport }, colors: shirt };
-  }
-  if (w.flat) {
-    const p = PLAIN[w.flat], r = makeRng(mixSeed(w.seed, "body"));
-    // (The coach is in the team's colors wherever he stands.)
-    const a = w.flat === "coach" ? colors.c : p.tops[r.int(p.tops.length)]!;
-    const look = lookFor(w, p.age);
-    return { id: w.id, model: dressed({ id: `tale-${w.id}`, last: "", num: "", sport: "nba", body: { ...me.body, ht: p.ht + r.int(3) - 1, wt: p.wt, arm: p.ht + 3 }, look: w.flat === "kid" ? { ...look, beard: { style: "none", color: "#17120f" } } : look, gear: {} }, outfit(p.top, p.low, a, colors.c2)), colors: shirt };
-  }
   const r = makeRng(mixSeed(w.seed, "body"));
-  const age = w.id === "kid" ? me.age - 11 : me.age;
+  if (w.who) {
+    const { face, outfit } = w.who;
+    const model = figurePlayer(face) as unknown as Model;
+    const own = outfit ?? (street ? (face.wear["usual"] ?? ownClothes(w.seed)) : undefined);
+    if (own) return { id: w.id, model: dressed(model, own), colors: shirt };
+    const num = face.game ? Object.values(face.game)[0]! : face.num || String((w.seed % 54) + 1);
+    return { id: w.id, model: { ...model, sport: me.sport, num: num === me.num ? "8" : num }, colors: shirt };
+  }
   const ht = Math.round(me.body.ht + (r.next() - 0.5) * 5), wt = Math.round(me.body.wt + (r.next() - 0.5) * 24);
-  const num = String((w.seed % 54) + 1);
-  const model: Model = { id: `tale-${w.id}`, last: w.name.split(" ").at(-1) ?? "", num: num === me.num ? "8" : num, sport: me.sport, body: { ...me.body, ht, wt }, look: lookFor(w, age), gear: {} };
-  return { id: w.id, model: street ? dressed(model, ownClothes(w.seed)) : model, colors: shirt };
+  const model: Model = { id: `tale-${w.id}`, last: w.name.split(" ").at(-1) ?? "", num: "8", sport: me.sport, body: { ...me.body, ht, wt }, look: lookFor(w, me.age), gear: {} };
+  return { id: w.id, model: dressed(model, ownClothes(w.seed)), colors: shirt };
 }

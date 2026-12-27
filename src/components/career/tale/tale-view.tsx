@@ -48,18 +48,18 @@ function useCast({ scene, save, colors }: TaleProps) {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id) names.set(b.id, b.name);
     for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
-    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name));
+    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
   const street = awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
-  const pics = useStills([mine(me, colors, street), ...cast.map((w) => modelOf(w, me, colors, street))]);
+  const pics = useStills([mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))]);
   return { cast, pics };
 }
 function Body({ w, pic, c, x, quiet, speaking, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; speaking?: boolean; mood?: string | undefined }) {
   const flat = pic === null;
   return (
-    <span className="ct-one" data-kid={w?.flat === "kid" ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
+    <span className="ct-one" data-kid={w?.flat === "kid" || (w?.who && w.who.face.ht < 62) ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
       {flat ? <Extra w={w ?? { id: "me", name: "", seed: 1, skin: "#8d5524", mate: true, flat: "man" }} c={c} mood={mood} /> : pic ? <img src={pic} alt="" draggable={false} /> : null}
     </span>
   );
