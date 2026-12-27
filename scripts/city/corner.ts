@@ -20,6 +20,7 @@ import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { alive, loadFull, person, walker } from "./full";
+import { camAt, camTurn, doorAt, goes, groundY, paceOf, push, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
@@ -36,7 +37,9 @@ const said: string[] = [];
 const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: string) => void }).SAY?.(w));
 const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
-const LIVE = q.get("live") === "1";
+/** walk=1: the trial of walking (walk-map.ts). A thumb on the left of the screen, or the arrow keys, walks the player down the street; the camera follows behind. */
+const WALK = q.get("walk") === "1";
+const LIVE = q.get("live") === "1" || WALK;
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !LIVE;
 try {
   localStorage.setItem("bb-arcade", "1");
@@ -61,6 +64,10 @@ interface Stand {
   move(t: number, dt: number): void;
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
+  /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void };
+  view(from: [number, number, number], to: [number, number, number]): void;
+  others: Post[];
   gone(): void;
 }
 
@@ -72,6 +79,7 @@ async function stand(night: boolean): Promise<Stand> {
   /** The two who stand elsewhere in the upright view: put where the view has them. */
   const places: ((upright: boolean) => void)[] = [];
   const scene = new THREE.Scene();
+  let you: Stand["you"];
   const t0 = performance.now();
   const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
@@ -102,7 +110,8 @@ async function stand(night: boolean): Promise<Stand> {
       const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
       const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
       keep(man);
-      ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+      // (Walking, nothing is held: his own legs take him.)
+      if (!WALK) ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
       const d = new Drive();
       for (let i = 0; i < 90; i++) {
         ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
@@ -114,7 +123,26 @@ async function stand(night: boolean): Promise<Stand> {
       ath.root.updateMatrixWorld(true);
       const dark = shadowOf(x, z, night, keep);
       scene.add(ath.root, dark);
-      both("you", ath.root, dark);
+      if (WALK) {
+        let [clock, pace, first] = [0, 0, true];
+        you = {
+          at: [x, y, z, turn],
+          put(px, py, pz, heading) {
+            ath.root.position.set(px, py, pz);
+            ath.root.rotation.y = heading;
+            dark.position.set(px, py + 0.06, pz);
+          },
+          step(dt, speed) {
+            clock += dt;
+            const was = pace;
+            pace += (speed - pace) * Math.min(1, dt * 8);
+            ath.move({ dt, vf: pace / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+            ath.finish(d, dt, first);
+            first = false;
+            ath.root.updateMatrixWorld(true);
+          },
+        };
+      } else both("you", ath.root, dark);
       stats["man"] = "there";
     } catch (e) {
       tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -211,6 +239,18 @@ async function stand(night: boolean): Promise<Stand> {
       place.tick(t);
       for (const m of movers) m(t, dt);
     },
+    ...(you ? { you } : {}),
+    view(from, to) {
+      cam.position.set(...from);
+      cam.lookAt(...to);
+    },
+    // (Those who stand: Dad and Mrs. Pell walk their own way and are stepped round by eye.)
+    others: [
+      ...Object.entries(place.spots)
+        .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
+        .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 })),
+      ...place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })),
+    ],
     gone() {
       for (const o of trash) o.dispose();
     },
@@ -278,9 +318,90 @@ if (LIVE) {
     const [p0, p1] = [((was % 50) + 50) % 50, ((t % 50) + 50) % 50];
     if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
-    now.move(t, Math.min(0.1, Math.max(0, t - was)));
+    const dt = Math.min(0.1, Math.max(0, t - was));
+    now.move(t, dt);
     was = t;
+    if (WALK) stride(dt);
   };
+  // ── walking: the trial ──
+  /** Where he is, which way he faces, which way the camera looks; the thumb, from where it came down; the keys held. */
+  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, set: false, speed: 0, door: "" as string | null };
+  const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
+  const keys = new Set<string>();
+  const round = { side: 0 };
+  const ring = document.createElement("div");
+  const knob = document.createElement("div");
+  const sign = document.createElement("div");
+  const stride = (dt: number) => {
+    const u = now.you;
+    if (!u) return;
+    if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+    const key = { x: (keys.has("ArrowRight") || keys.has("d") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0), y: (keys.has("ArrowUp") || keys.has("w") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("s") ? 1 : 0) };
+    const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: keys.has("Shift") ? 1 : 0.6 } : { x: 0, y: 0, much: 0 };
+    const want = paceOf(p.much);
+    let went = 0;
+    if (want > 0 && dt > 0) {
+      const way = goes(p, me.yaw);
+      me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
+      const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, now.others, round);
+      went = Math.hypot(x - me.x, z - me.z) / dt;
+      [me.x, me.z] = [x, z];
+    }
+    // (Against a wall his legs go no faster than he does.)
+    me.speed = went;
+    me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
+    const y = groundY(me.x);
+    u.put(me.x, y, me.z, me.heading);
+    u.step(dt, went);
+    const c = camAt(me.x, y, me.z, me.yaw);
+    now.view(c.from, c.to);
+    const door = doorAt(me.x, me.z);
+    if (door !== me.door) {
+      me.door = door;
+      sign.textContent = door ? `${door} · opens soon` : "";
+      sign.style.opacity = door ? "1" : "0";
+    }
+  };
+  if (WALK) {
+    ring.style.cssText = "position:fixed;z-index:8;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none";
+    knob.style.cssText = "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none";
+    sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
+    document.body.append(ring, knob, sign);
+    cv.style.touchAction = "none";
+    const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
+    const place2 = () => {
+      const len = Math.hypot(thumb.dx, thumb.dy);
+      const k = len > 56 ? 56 / len : 1;
+      knob.style.left = `${thumb.x0 + thumb.dx * k}px`;
+      knob.style.top = `${thumb.y0 + thumb.dy * k}px`;
+    };
+    // The thumb comes down anywhere on the left of the screen: the stick is there.
+    cv.addEventListener("pointerdown", (e) => {
+      if (thumb.id >= 0 || e.clientX > window.innerWidth * 0.6) return;
+      Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+      cv.setPointerCapture(e.pointerId);
+      ring.style.left = `${e.clientX}px`;
+      ring.style.top = `${e.clientY}px`;
+      place2();
+      show(true);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== thumb.id) return;
+      [thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0];
+      place2();
+    });
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== thumb.id) return;
+      thumb.id = -1;
+      show(false);
+    };
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+    window.addEventListener("keydown", (e) => keys.add(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener("keyup", (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener("blur", () => keys.clear());
+    (window as unknown as { WALK: unknown }).WALK = me;
+  }
   const step = (at: number) => {
     const a = performance.now();
     move(hour());

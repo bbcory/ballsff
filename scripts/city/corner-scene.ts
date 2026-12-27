@@ -33,6 +33,8 @@ export interface Corner {
   /** How far each of the full ones turns the head, to look at you (degrees, to their left +). */
   looks: Record<string, number>;
   counts: { people: number; wallsUsed: number; cutsUsed: number };
+  /** Where the street's plain people stand still (x, z): walking, one goes round them. */
+  stood: [number, number][];
 }
 
 export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean; far?: FarLook }): Corner {
@@ -1156,6 +1158,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
+    stood: [...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 
