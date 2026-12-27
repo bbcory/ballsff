@@ -62,3 +62,21 @@ it("skill decides", () => {
   expect(a).toBeGreaterThan(r + 0.3);
   void qbDown;
 }, 60000);
+it("hit as he throws: the ball goes, he goes down after it, and the picture stays with him that long", () => {
+  for (let n = 1; n < 30; n++) {
+    const s = one(n);
+    s.snap();
+    while (s.gone0 && !s.end && s.t < 8) {
+      if (s.rushTells && s.rushTells.t > 0.2) s.throwTo2("left", false);
+      s.step();
+    }
+    if (s.kept || !s.passer.hit) continue;
+    expect([s.passer.does === "down", s.justThrew]).toEqual([false, true]);
+    steps(s, 0.2);
+    expect([s.passer.does, s.justThrew]).toEqual(["down", true]);
+    steps(s, 0.3);
+    expect(s.justThrew).toBe(false);
+    return;
+  }
+  throw new Error("never hit");
+});
