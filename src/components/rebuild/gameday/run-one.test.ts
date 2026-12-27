@@ -1,59 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { HARD, RunOne, turnMove, TURNS } from "./run-one";
+import type { RunMove } from "@/lib/rebuild/play/air-practice";
+import { LOOKS, moveLook, RunOne, struts } from "./run-one";
 
-const go = (r: RunOne, from: number, secs: number, vx: number, vy: number) => {
-  const out: string[] = [];
-  for (let i = 0; i < Math.round(secs * 60); i++) {
-    const m = r.step(from + i / 60, vx, vy, [vx, vy]);
-    if (m) out.push(m.id);
-  }
-  return out;
-};
-describe("a hard turn with the ball", () => {
-  it("straight on he only runs; to the right is a move to the right, once", () => {
+const move = (o: Partial<RunMove>): RunMove => ({ kind: "juke", at: 1, way: 1, turn: 1.5, speed: 9, foe: null, won: false, ...o });
+const of = (kind: keyof typeof LOOKS, id: string) => LOOKS[kind].some((x) => id === x.id || id === `${x.id}L` || id === `${x.id}R`);
+describe("a runner's move", () => {
+  it("each of the rules' moves is one picture, to its side", () => {
+    const r = new RunOne(), m = move({ way: -1 });
+    expect(r.step(m, 3)!.id.endsWith("L")).toBe(true);
+    expect(r.step(m, 3)).toBeNull();
+    expect(r.step({ ...m, won: true }, 3)).toBeNull();
+    expect(r.won).toEqual({ id: r.last, side: -1, at: 1 });
+  });
+  it("the big ones only with a man near him, and one that beats somebody always", () => {
+    expect(of("small", moveLook(move({}), 12, 0, undefined)!.id)).toBe(true);
+    expect(of("fast", moveLook(move({}), 3, 0, undefined)!.id)).toBe(true);
+    expect(of("small", moveLook(move({ speed: 5.5 }), 3, 0, undefined)!.id)).toBe(true);
+    expect(of("beat", moveLook(move({ won: true, speed: 5.5 }), 3, 0, undefined)!.id)).toBe(true);
+  });
+  it("no second one at once for a wobble, but there and back again there is", () => {
     const r = new RunOne();
-    expect(go(r, 0, 0.5, 0, 8)).toEqual([]);
-    const m = go(r, 0.5, 0.35, 8, 2);
-    expect(m.length).toBe(1);
-    expect(m[0]!.endsWith("R")).toBe(true);
+    r.step(move({ at: 1 }), 3);
+    expect(r.step(move({ at: 1.32, way: 1, turn: 1.1 }), 3)).toBeNull();
+    expect(r.step(move({ at: 1.35, way: -1, turn: 2.1 }), 3)!.id.endsWith("L")).toBe(true);
+    expect(r.step(move({ at: 1.9, way: -1, turn: 1.1 }), 3)).not.toBeNull();
   });
-  it("to the left, to the left; the same whichever way the field goes", () => {
-    for (const s of [1, -1]) {
-      const r = new RunOne();
-      go(r, 0, 0.4, 0, 8 * s);
-      expect(go(r, 0.4, 0.3, -8 * s, 2 * s)[0]!.endsWith("L")).toBe(true);
-    }
-  });
-  it("the next ball begins at nought again, and he still has them", () => {
-    const r = new RunOne();
-    go(r, 5, 0.4, 0, 8);
-    expect(go(r, 5.4, 0.3, 8, 2).length).toBe(1);
-    go(r, 0.5, 0.4, 0, 8);
-    expect(go(r, 0.9, 0.3, 8, 2).length).toBe(1);
-  });
-  it("back where he came from is a spin, and never the same one twice running", () => {
-    expect(turnMove({ by: 2.8, speed: 8, beat: false }, 0, undefined).id).toMatch(/^spin/);
-    for (const kind of ["beat", "sharp", "small"] as const) {
+  it("never the same twice running, and every one is over well before a second", () => {
+    for (const kind of ["juke", "spin", "hurdle"] as const) {
       let last: string | undefined;
       for (let n = 0; n < 12; n++) {
-        const m = turnMove({ by: kind === "small" ? 0.8 : 1.4, speed: 8, beat: kind === "beat" }, n, last);
-        expect(m.id.slice(0, -1)).not.toBe(last?.slice(0, -1));
+        const m = moveLook(move({ kind, way: n % 2 ? 1 : -1 }), 3, n, last)!;
+        expect(m.id.replace(/[LR]$/, "")).not.toBe(last?.replace(/[LR]$/, ""));
         last = m.id;
       }
     }
+    for (const l of Object.values(LOOKS)) for (const m of l) expect(m.secs).toBeLessThan(0.8);
   });
-  it("how far his thumb has it decides, not how far he has come: across is a sharp one, back is a spin", () => {
-    for (const [to, kind] of [[[1, 0], "sharp"], [[-0.4, -1], "round"], [[0.8, 0.8], "small"]] as const) {
-      const r = new RunOne();
-      go(r, 0, 0.4, 0, 8);
-      const m = r.step(0.42, to[0] * 2, 5, to);
-      expect(TURNS[kind].some((x) => m!.id.startsWith(x.id))).toBe(true);
-    }
+  it("knees high only for the last yards with nobody near, and it doesn't flicker", () => {
+    expect(struts(9, 8, 8, false)).toBe(true);
+    expect(struts(20, 30, 8, false)).toBe(false);
+    expect(struts(9, 5, 8, false)).toBe(false);
+    expect(struts(8, 5, 8, true)).toBe(true);
+    expect(struts(8, 3, 8, true)).toBe(false);
   });
-  it("walking, he makes none, and every one is over well before a second", () => {
+  it("the next ball begins at nought again, and he still has them", () => {
     const r = new RunOne();
-    go(r, 0, 0.4, 0, HARD.speed - 1);
-    expect(go(r, 0.4, 0.4, 3, 0)).toEqual([]);
-    for (const l of Object.values(TURNS)) for (const m of l) expect(m.secs).toBeLessThanOrEqual(0.8);
+    r.step(move({ at: 5 }), 3);
+    r.step(null, 3);
+    expect(r.step(move({ at: 0.9 }), 3)).not.toBeNull();
   });
 });

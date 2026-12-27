@@ -51,6 +51,6 @@ if (import.meta.main) {
   const N = Number(process.argv[2]) || 120, pc = (a: readonly Ran[], is: (x: Ran) => boolean) => Math.round((100 * a.filter(is).length) / Math.max(1, a.length));
   for (const f of ["B", "C"] as const) for (const how of ANSWERS) {
     const o = runs(f, how, N).filter((x) => x.over !== "down"), won = (k: string) => (o.reduce((n, x) => n + x.moves.filter((m) => m.kind === k && m.won).length, 0) / o.length).toFixed(2), all = (k: string) => (o.reduce((n, x) => n + x.moves.filter((m) => m.kind === k).length, 0) / o.length).toFixed(2);
-    console.log(f, how.padEnd(10), `touchdown ${pc(o, (x) => x.td)} of ${o.length} | a run: low lunges ${(o.reduce((n, x) => n + x.lows, 0) / o.length).toFixed(2)}, juke ${won("juke")}/${all("juke")} spin ${won("spin")}/${all("spin")} hurdle ${won("hurdle")}/${all("hurdle")} stiff ${won("stiff")}/${all("stiff")}`);
+    console.log(f, how.padEnd(10), `touchdown ${pc(o, (x) => x.td)} of ${o.length} | a run: low lunges ${(o.reduce((n, x) => n + x.lows, 0) / o.length).toFixed(2)}, juke ${won("juke")}/${all("juke")} spin ${won("spin")}/${all("spin")} hurdle ${won("hurdle")}/${all("hurdle")} stiff ${won("stiff")}/${all("stiff")} stumble ${all("stumble")}`);
   }
 }
