@@ -1,6 +1,6 @@
 /**
  * What TWO ON TWO draws over the picture: YOU over his man, the ring at his feet that turns gold while the passer would throw to him (gold means now, as everywhere in the Park), and in his
- * first drive the sentences (lib/park/football/two/words.ts). All of it is moved in every picture without React; only a new word draws again.
+ * first drive two short sentences (lib/park/football/two/words.ts). All of it is moved in every picture without React; only a new word draws again.
  */
 import { ArrowUp } from "lucide-react";
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
@@ -10,10 +10,7 @@ import { pushTo } from "./first-words";
 type At = (x: number, y: number, z: number) => readonly [number, number, number, boolean];
 export interface TwoPicture {
   me: { x: number; y: number };
-  mate: { x: number; y: number };
   passer: { x: number; y: number };
-  /** The end zone's line, in the down's own yards. */
-  goal: number;
   /** Where the drawn way goes first; null: none any more. */
   way: readonly [number, number] | null;
   you: boolean;
@@ -23,7 +20,6 @@ export interface TwoPicture {
 export interface TwoWordsHandle {
   frame(p: TwoPicture | null, at: At): void;
 }
-const FIELD = 53.3;
 const put = (el: HTMLElement | null, p: readonly [number, number, number, boolean] | null, how = "translate(-50%, -100%)") => {
   const box = el?.offsetParent;
   if (!el || !box) return;
@@ -34,7 +30,7 @@ const put = (el: HTMLElement | null, p: readonly [number, number, number, boolea
   el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${how}`;
 };
 export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
-  const you = useRef<HTMLDivElement>(null), ring = useRef<HTMLElement>(null), bubble = useRef<HTMLDivElement>(null), push = useRef<HTMLDivElement>(null), zone = useRef<HTMLElement>(null), last = useRef<TwoWord | null>(null);
+  const you = useRef<HTMLDivElement>(null), ring = useRef<HTMLElement>(null), bubble = useRef<HTMLDivElement>(null), push = useRef<HTMLDivElement>(null), last = useRef<TwoWord | null>(null);
   const [word, setWord] = useState<TwoWord | null>(null);
   useImperativeHandle(ref, () => ({
     frame(p, at) {
@@ -52,24 +48,14 @@ export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
       }
       if (!p) return;
       const w = p.word;
-      if (w) put(bubble.current, w === "there" ? at(FIELD / 2, p.goal - 4, 0) : w === "away" ? at(p.passer.x, p.passer.y, 2.7) : w === "his" ? at(p.mate.x, p.mate.y, 3) : at(p.me.x, p.me.y, 3.9));
+      if (w) put(bubble.current, w === "away" ? at(p.passer.x, p.passer.y, 2.7) : at(p.me.x, p.me.y, 3.9));
       if (w === "away" && p.way) pushTo(push.current, p.way[0] - p.me.x, p.way[1] - p.me.y);
-      const z = zone.current;
-      if (z && w === "there") {
-        const [l, q, t] = [at(0, p.goal, 0), at(FIELD, p.goal, 0), at(0, p.goal + 8, 0)];
-        z.style.visibility = l[3] && q[3] && t[3] ? "visible" : "hidden";
-        z.style.left = `${l[0].toFixed(0)}px`;
-        z.style.width = `${(q[0] - l[0]).toFixed(0)}px`;
-        z.style.top = `${t[1].toFixed(0)}px`;
-        z.style.height = `${Math.max(6, l[1] - t[1]).toFixed(0)}px`;
-      }
     },
   }));
   return (
     <>
       <i ref={ring} className="invisible absolute left-0 top-0 rounded-[50%] border-[5px] border-warning shadow-[0_0_20px_var(--warning)]" aria-hidden />
       <div ref={you} className="invisible absolute left-0 top-0 rounded-xl border-[3px] border-background bg-warning px-2.5 py-1 font-display text-xl leading-none text-background" aria-hidden>YOU</div>
-      {word === "there" && <i ref={zone} className="invisible absolute animate-pulse bg-warning/45 shadow-[0_0_24px_var(--warning)] motion-reduce:animate-none" aria-hidden />}
       {word === "away" && (
         <div ref={push} className="invisible absolute bottom-[82px] left-[calc(var(--al,1.5rem)+58px)] h-0 w-0" aria-hidden>
           <i className="absolute -left-5 -top-[78px] grid h-10 w-10 place-items-center rounded-full bg-foreground text-background">

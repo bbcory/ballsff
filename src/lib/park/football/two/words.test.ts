@@ -1,25 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { countTwo, keptTwo } from "./kept";
-import { nothingTold, triedFor, triesLeft, type TwoSeen, TWO_SAYS, twoWord } from "./words";
+import { triedFor, triesLeft, type TwoSeen, type TwoTold, twoWord } from "./words";
 
-const seen = (o: Partial<TwoSeen> = {}): TwoSeen => ({ pre: false, t: 5, seesMe: false, to: null, ...o });
+const seen = (o: Partial<TwoSeen> = {}): TwoSeen => ({ pre: false, t: 5, seesMe: false, thrown: false, ...o });
 describe("TWO ON TWO, the first drive's words", () => {
-  it("where it goes, what he has to do, that he is open; each once", () => {
-    const told = nothingTold();
-    expect(twoWord(seen({ pre: true, t: 0.2 }), 1, told, 0.2)).toBe("there");
-    expect(twoWord(seen({ pre: true, t: TWO_SAYS.there + 0.1 }), 1, told, 1.5)).toBe("away");
-    expect(twoWord(seen({ t: 0.3 }), 1, told, 3.2)).toBe("away");
-    expect(twoWord(seen({ t: 1.4 }), 1, told, 4.2)).toBeNull();
-    expect(twoWord(seen({ t: 1.6, seesMe: true }), 1, told, 4.4)).toBe("open");
-    expect(twoWord(seen({ t: 3, seesMe: true }), 1, told, 5.8)).toBeNull();
-    expect(twoWord(seen({ pre: true, t: 0.2 }), 2, told, 9)).toBeNull();
-    expect(twoWord(seen({ t: 1, seesMe: true }), 2, told, 11)).toBeNull();
-  });
-  it("says whose ball it is the first time it goes to his mate, and leaves his own to the three words he knows", () => {
-    const told = nothingTold();
-    expect(twoWord(seen({ to: "mate" }), 1, told, 1)).toBe("his");
-    expect(twoWord(seen({ to: "mate" }), 1, told, 1 + TWO_SAYS.his)).toBeNull();
-    expect(twoWord(seen({ to: "me", seesMe: true }), 1, nothingTold(), 1)).toBeNull();
+  it("what he has to do, before the first snap and a moment after it; and once that he is open", () => {
+    const told: TwoTold = {};
+    expect([twoWord(seen({ pre: true, t: 0.2 }), 1, told, 0.2), twoWord(seen({ t: 0.3 }), 1, told, 2), twoWord(seen({ t: 1.4 }), 1, told, 3)]).toEqual(["away", "away", null]);
+    expect([twoWord(seen({ t: 1.6, seesMe: true }), 1, told, 4), twoWord(seen({ t: 3, seesMe: true }), 1, told, 5)]).toEqual(["open", null]);
+    expect([twoWord(seen({ pre: true, t: 0.2 }), 2, told, 9), twoWord(seen({ t: 2, seesMe: true, thrown: true }), 1, {}, 9)]).toEqual([null, null]);
   });
   it("counts tries and yards in plain words", () => {
     expect([1, 2, 3, 4].map((d) => triesLeft(d, 4))).toEqual(["4 tries", "3 tries", "2 tries", "Last try"]);

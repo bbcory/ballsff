@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
-import { nothingTold, triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
+import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
@@ -30,7 +30,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
   const [ball, setBall] = useState<FirstWord | null>(null);
   const spot = useRef<HTMLDivElement | null>(null), push = useRef<HTMLDivElement | null>(null), words = useRef<TwoWordsHandle>(null);
   const at = useRef<{ drive: Drive; told: unknown }>({ drive, told: null });
-  const [first] = useState(() => ({ on: !keptTwo().played, told: nothingTold(), ball: isFirst(bestOne()) ? nothingDone() : { run: true, jump: true, take: true } }));
+  const [first] = useState(() => ({ on: !keptTwo().played, told: {}, ball: isFirst(bestOne()) ? nothingDone() : { run: true, jump: true, take: true } }));
   /** This down on the clock: since he stands there, and since the snap. (Its own clock: a pause doesn't count.) */
   const clock = useRef<{ of: unknown; now: number; last: number; since: number; pre: boolean }>({ of: null, now: 0, last: 0, since: 0, pre: true });
   useEffect(() => {
@@ -45,7 +45,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
         const d = at.current.drive;
         if (d.over) return null;
         const s = twoOnTwo(o, d, feel);
-        // (Before the very first snap there are two sentences to read.)
+        // (Before the very first snap there is a sentence to read.)
         if (first.on && d.n === 0 && d.down === 1) s.breath = TWO_SAYS.breath;
         return s;
       },
@@ -56,7 +56,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
         const pre = s.phase === "pre";
         if (c.of !== s || c.pre !== pre) (c.of = s), (c.pre = pre), (c.since = c.now);
         setFlying(s.flying);
-        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, to: !s.flying || s.thrownAway ? null : mine ? "me" : "mate" }, d.down, first.told, c.now) : null;
+        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
         const due = first.on && !over && (mine || (!s.carry && !s.flying)) ? firstWord(s, first.ball) : null;
         setBall(due);
         const aim = s.free.ball?.aim;
@@ -66,7 +66,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
           pushTo(push.current, aim.x - s.me.x, aim.y - s.me.y);
         }
         const busy = s.flying || !!s.carry || !!s.end || over;
-        words.current?.frame({ me: s.me, mate: s.mate, passer: s.qb, goal: d.toGo, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
+        words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
       },
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
