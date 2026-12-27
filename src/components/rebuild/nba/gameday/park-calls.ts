@@ -16,6 +16,8 @@ export interface Whose {
   team: 0 | 1;
   /** The name behind the first one, big. */
   name: (i: number) => string;
+  /** Is this man on his team? */
+  ally?: (i: number) => boolean;
   /** A move that got past his man is said when he really is past him, not here (`ahead`). */
   later?: boolean;
 }
@@ -39,6 +41,10 @@ export function mateCall(ev: Ev, w: Pick<Whose, "me" | "team">, teamOf: (i: numb
 export function parkCall(ev: Ev, w: Whose): Call | null {
   const mine = (i: number | undefined) => i === w.me, yes = (text: string): Call => ({ text, good: true }), no = (text: string): Call => ({ text, good: false });
   const they = w.solo ? "HE" : "THEY";
+  // (Out of bounds, and then the check at the top: "OUT", and whose ball it is as he gets it. After a basket only the second one.)
+  const line = ev as { k: string; to?: 0 | 1 };
+  if (line.k === "line") return line.to === w.team ? yes("OUT") : no("OUT");
+  if (ev.k === "check") return !w.ally ? null : w.ally(ev.e) ? yes("YOUR BALL") : no(w.solo ? "HIS BALL" : "THEIR BALL");
   // (By a name it could be read both ways: "FOUL ON TEE".)
   const whistle = (our: boolean, more = ""): Call => (our ? no(`YOUR TEAM'S FOUL${more}`) : yes(`THEIR FOUL${more}`));
   switch (ev.k) {

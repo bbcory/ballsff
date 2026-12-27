@@ -77,7 +77,7 @@ export class SquadGame implements LinkGame {
     readonly setup: ParkSetup,
     save: SquadSave | null,
   ) {
-    this.g = save ? ParkGame.load(setup, save.p) : new ParkGame(setup);
+    this.g = save ? ParkGame.load({ ...setup, old: true }, save.p) : new ParkGame({ ...setup, old: true });
     this.link = new HostLink(this.g.sim, 0, 7);
     this.eye = new HostLink(this.g.sim, 0, 7);
     this.done = save?.over ? save : null;
@@ -203,7 +203,7 @@ export class SquadCopy implements LinkCopy {
     readonly setup: ParkSetup,
     readonly seat: number,
   ) {
-    this.view = new ParkGame(setup);
+    this.view = new ParkGame({ ...setup, old: true });
     this.sim = this.view.sim;
     // On this phone the game's one player is always this seat's own man.
     // (A seat of the other team, 3 to 5, is found by its own man in `apply`: the game's one player is a squad man.)

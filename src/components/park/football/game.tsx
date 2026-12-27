@@ -207,9 +207,9 @@ function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed:
   const man = useMemo(() => today()?.man ?? null, []);
   const foe = man?.team.id ?? "night";
   const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
-  // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again, and the next go's figure is made in them.)
+  // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again. The stage makes a man who has changed anew by itself
+  // (stage3d's `wore`), so the screen stays as it is: made anew, the field's picture was empty for a moment.)
   const [dress, setDress] = useState(0);
-  const [worn, setWorn] = useState(0);
   useDressed(() => footballOutfits(foe, (two ? [game.me, ...game.mates] : [game.me]).map((x) => ({ id: x.id })), myOutfit(), game.me.id), `${seed}:${dress}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
@@ -235,11 +235,11 @@ function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed:
   if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
-  const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1), onWorn: () => setWorn((n) => n + 1) };
-  return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key={`catch${worn}`} off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
+  const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
+  return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key="catch" off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
 }
 /** One side of ONE ON ONE. `def`: the defense for this ball of the go (today's man has the first and the last; a teammate of his the two between). */
-function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onWorn, onAlone }: { onDress: () => void; onWorn: () => void; cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
+function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onAlone }: { onDress: () => void; cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
   const one = useOne(cover);
   useEffect(() => {
     if (one.gold) onDress();
@@ -256,7 +256,7 @@ function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onWorn, o
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.gold ? onWorn : one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
+      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
     />
   );
 }
