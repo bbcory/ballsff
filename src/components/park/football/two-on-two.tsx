@@ -1,42 +1,102 @@
 /**
  * TWO ON TWO at the Lot (BB Players/FREE-FOOTBALL.md, Cory's words at its end): one drive with a real quarterback, he is one of the two receivers. What stands round the picture: how
- * far it still is and which of the four tries this is; and at the end of the drive what came of it. The down is the engine's (rebuild/play/two-on-two.ts), the drive
- * lib/park/football/two/drive.ts, the picture the practice's screen's.
+ * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
+ * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
+import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
+import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
+import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
+import { bestOne } from "@/lib/park/football/one/kept";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
 import type { TwoOnTwo as Down } from "@/lib/rebuild/play/two-on-two";
+import { TwoEnd } from "@/components/park/menu/two-end";
+import { FirstWords, pushTo, standAt } from "./first-words";
+import { TwoWords, type TwoWordsHandle } from "./two-words";
 
 type Screen = Parameters<typeof AirPracticeScreen>[0];
-const ENDS: Record<NonNullable<Drive["over"]>, string> = { touchdown: "Touchdown", stopped: "Stopped", picked: "Picked off" };
+/** What a try has brought stands so long (milliseconds). */
+const TRIED = 1300;
 
 export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; onLeave: () => void }) {
   const [drive, setDrive] = useState<Drive>(() => newDrive());
-  /** The drive is over, and he stands again. */
-  const [closed, setClosed] = useState(false);
+  /** The drive is over, and he stands again: his row before it and after it. */
+  const [closed, setClosed] = useState<{ row: number; was: number; best: number } | null>(null);
+  /** A ball is in the air: nothing at the top, that is where it is seen. */
+  const [flying, setFlying] = useState(false);
+  const [tried, setTried] = useState<{ id: number; text: string } | null>(null);
+  /** ONE ON ONE's three words for the ball that comes to him: only for somebody who doesn't know them from there. */
+  const [ball, setBall] = useState<FirstWord | null>(null);
+  const spot = useRef<HTMLDivElement | null>(null), push = useRef<HTMLDivElement | null>(null), words = useRef<TwoWordsHandle>(null);
   const at = useRef<{ drive: Drive; told: unknown }>({ drive, told: null });
+  const [first] = useState(() => ({ on: !keptTwo().played, told: {}, ball: isFirst(bestOne()) ? nothingDone() : { run: true, jump: true, take: true } }));
+  /** This down on the clock: since he stands there, and since the snap. (Its own clock: a pause doesn't count.) */
+  const clock = useRef<{ of: unknown; now: number; last: number; since: number; pre: boolean }>({ of: null, now: 0, last: 0, since: 0, pre: true });
+  useEffect(() => {
+    if (!tried) return;
+    const t = setTimeout(() => setTried(null), TRIED);
+    return () => clearTimeout(t);
+  }, [tried]);
   const hooks = useMemo<OneHooks>(
     () => ({
       next: () => null,
-      makes: (o, feel) => (at.current.drive.over ? null : twoOnTwo(o, at.current.drive, feel)),
+      makes: (o, feel) => {
+        const d = at.current.drive;
+        if (d.over) return null;
+        const s = twoOnTwo(o, d, feel);
+        // (Before the very first snap there is a sentence to read.)
+        if (first.on && d.n === 0 && d.down === 1) s.breath = TWO_SAYS.breath;
+        return s;
+      },
+      sees: (seen, project) => {
+        const s = seen as unknown as Down, d = at.current.drive, c = clock.current, t = performance.now() / 1000;
+        c.now += Math.min(0.1, Math.max(0, t - c.last));
+        c.last = t;
+        const pre = s.phase === "pre";
+        if (c.of !== s || c.pre !== pre) (c.of = s), (c.pre = pre), (c.since = c.now);
+        setFlying(s.flying);
+        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
+        const due = first.on && !over && (mine || (!s.carry && !s.flying)) ? firstWord(s, first.ball) : null;
+        setBall(due);
+        const aim = s.free.ball?.aim;
+        if (due === "run" && aim) {
+          const [x, y, , front] = project(aim.x, aim.y, 0.03);
+          if (front) standAt(spot.current, x, y);
+          pushTo(push.current, aim.x - s.me.x, aim.y - s.me.y);
+        }
+        const busy = s.flying || !!s.carry || !!s.end || over;
+        words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
+      },
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
         if (a.told !== s) {
           const d = driveAfter(a.drive, s);
-          if (d) (a.told = s), (a.drive = d), setDrive(d);
+          if (d) {
+            if (!d.over) setTried({ id: performance.now(), text: triedFor(a.drive.toGo, d.toGo, !!s.carry) });
+            (a.told = s), (a.drive = d), setDrive(d);
+          }
         }
-        if (a.told === s && a.drive.over && s.ready) setClosed(true);
+        if (a.told === s && a.drive.over && s.ready && !closing.current) {
+          closing.current = true;
+          const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
+          first.on = false;
+          words.current?.frame(null, project0);
+          setClosed({ row: now.row, was: was.row, best: was.best });
+        }
       },
     }),
-    [],
+    [first],
   );
+  const closing = useRef(false);
   const again = useCallback(() => {
     at.current.drive = newDrive(at.current.drive);
     setDrive(at.current.drive);
-    setClosed(false);
+    setTried(null);
+    closing.current = false;
+    setClosed(null);
   }, []);
-  const gone = Math.max(0, Math.min(1, 1 - drive.toGo / DRIVE.toGo));
+  const left = DRIVE.downs - drive.down + 1;
   return (
     <AirPracticeScreen
       off={off}
@@ -45,39 +105,37 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
       onClose={onLeave}
       start="covered"
       one={hooks}
-      done={closed}
+      done={!!closed}
       board={[drive.tds, drive.n + (closed ? 1 : 0) - drive.tds]}
       top={
-        <div className="pointer-events-none absolute inset-0 z-30 select-none">
+        <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
+          {!closed && <TwoWords ref={words} />}
+          {!closed && <FirstWords word={ball} spot={spot} push={push} />}
           {!closed && (
-            <div role="status" aria-label={`${drive.toGo} yards to go, try ${drive.down} of ${DRIVE.downs}`} className="absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/75 px-4 py-2">
-              <span key={drive.toGo} className="min-w-[2ch] text-right font-display text-2xl leading-none text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
-              <span className="text-[12px] font-bold text-foreground/80">yards</span>
-              {/* (From where the drive began to the end zone.) */}
-              <span className="relative block h-2 w-20 overflow-hidden rounded-full bg-foreground/20">
-                <span className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500" style={{ width: `${gone * 100}%` }} />
-              </span>
-              <span className="flex items-center gap-1.5">
-                {Array.from({ length: DRIVE.downs }, (_, i) => (
-                  <span key={i} className={`block h-3 w-3 rounded-full ${i < drive.down - 1 ? "bg-foreground/25" : i === drive.down - 1 ? "bg-foreground ring-2 ring-foreground/40" : "border-2 border-foreground/60"}`} />
-                ))}
-              </span>
+            <div className="absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex -translate-x-1/2 flex-col items-center gap-1.5">
+              <div role="status" aria-label={`${drive.toGo} yards to go, ${triesLeft(drive.down, DRIVE.downs)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+                <span key={drive.toGo} className="min-w-[1.6ch] text-right font-display text-[26px] leading-none tabular-nums text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
+                <span className="text-[13px] font-bold leading-none text-foreground/85">{drive.toGo === 1 ? "yard" : "yards"} to go</span>
+                <i className="h-5 w-px bg-foreground/30" aria-hidden />
+                <span className="flex items-center gap-1.5" aria-hidden>
+                  {Array.from({ length: DRIVE.downs }, (_, i) => (
+                    <i key={i} className={`block h-3 w-3 rounded-full ${i < left ? "bg-foreground" : "border-2 border-foreground/35"}`} />
+                  ))}
+                </span>
+                <span className={`text-[13px] font-bold leading-none ${left === 1 ? "text-warning" : "text-foreground/85"}`}>{triesLeft(drive.down, DRIVE.downs)}</span>
+              </div>
+              {tried && !drive.over && <span key={tried.id} role="status" className="rounded-xl bg-background/85 px-3.5 py-1.5 font-display text-2xl leading-none text-foreground animate-in fade-in zoom-in-90 duration-150">{tried.text}</span>}
             </div>
           )}
-          <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
-            Done
-          </button>
-          {closed && drive.over && (
-            <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/65 animate-in fade-in duration-200">
-              <p role="status" className={`font-display text-7xl leading-none ${drive.over === "touchdown" ? "text-primary" : "text-foreground"}`}>{ENDS[drive.over]}</p>
-              {drive.over !== "touchdown" && <p className="text-sm font-semibold text-foreground/80">{drive.toGo} yards short</p>}
-              <button type="button" autoFocus onClick={again} className="h-14 min-w-56 rounded-2xl bg-primary px-8 font-display text-2xl text-primary-foreground active:scale-95">
-                Again
-              </button>
-            </div>
+          {!closed && (
+            <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+              Done
+            </button>
           )}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
         </div>
       }
     />
   );
 }
+const project0 = () => [0, 0, 0, false] as const;

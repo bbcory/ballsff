@@ -31,6 +31,25 @@ Why these, where there was a choice:
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
   twos a three is worth double. It is a setting (`ones`).
 
+## Cory's court rules (Dec 26, 2026)
+
+`ParkRules.court`, on at the Cage and in three on three against the computer's teams; not in the Old Gym, and not in games with friends (`old: true`).
+Where something further down says otherwise for those two, this goes.
+
+- **Gold is in** (`gold.ts`, all the numbers). What is let go in the gold goes in, unless it is really blocked. Its size, in whole steps of a sixtieth of a
+  second, is the shooter's rating and the distance: a 74 has 3 from three, 5 from the middle, 6 close in; twelve points are about one step. The green edge
+  beside it is good 65 of 100 times with nobody on him and 28 with somebody all over him; outside both it is a miss.
+- **A man on him makes it smaller** while he holds the ball (`bothered`): by standing there, by how near and how long he is, and most by a jump at the right
+  moment. The same for everybody: the computer's men let go with a hand of their own (`handOf`) against the same gold.
+- **A check after every score**, ball to whoever was scored on, live and cleared: nothing is taken back. Only what is won in play (a defensive rebound, a
+  steal, a loose ball) goes back past the arc. It takes about 2 s, 0.93 of it the exchange (`QUICK`), and the computer's man
+  stands a fifth of a second before he goes; a tap has it live a sixth of a second later.
+- **Over the line is dead**: a loose ball that comes down beyond it, or a person who walks over it with the ball. (Nobody is put out by somebody
+  else's body: without his own thumb he stops at the line.) The other side's, up top. Nothing plays off
+  the fence any more. The computer's men stay inside.
+
+`scripts/gameday/court.ts` counts it, `OLD=1` the rules of before.
+
 ## What only the park has
 Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's
 really cool". So these, and no more until Cory asks:

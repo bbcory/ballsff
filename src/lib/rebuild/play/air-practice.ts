@@ -90,13 +90,14 @@ export const RUNS = { grab: 1.2, rush: 1.05, first: 1.2, grace: 0.4, lunge: { at
  *  out of the air. Landing he is slow for a moment, and the next one not before `rests`.
  *  STIFF ARM: the thumb leaned into the corner, by so much from straight on (radians), after he began his lunge and for at least `holds`: he is shed for `loses` seconds. Once in a run.
  */
-export const MOVES = { spin: (115 * Math.PI) / 180, told: 5, low: { share: 0.35, reach: 0.1, miss: 0.7 }, hurdle: { len: 0.45, high: 0.34, clear: [0.08, 0.38], down: 1, slow: 0.4, rests: 0.9 }, stiff: { from: (20 * Math.PI) / 180, to: (58 * Math.PI) / 180, holds: 0.1, loses: 0.42 } } as const;
+export const MOVES = { spin: (115 * Math.PI) / 180, told: 5, low: { share: 0.35, reach: 0.1, miss: 0.7, brushes: { after: 0.3, near: 1.6 } }, hurdle: { len: 0.45, high: 0.34, clear: [0.08, 0.38], down: 1, slow: 0.4, rests: 0.9 }, stiff: { from: (20 * Math.PI) / 180, to: (58 * Math.PI) / 180, holds: 0.1, loses: 0.42 } } as const;
 /** What the man with the ball is doing now, for the pictures: it stays until the next one. */
 export interface RunMove {
-  kind: "juke" | "spin" | "hurdle" | "stiff";
+  /** `stumble`: he cut round a low one, but only just: a hand at his legs. Only to be seen: it costs him nothing. */
+  kind: "juke" | "spin" | "hurdle" | "stiff" | "stumble";
   /** `sim.t` as it began. */
   at: number;
-  /** To his left or right as he runs; a stiff arm: the side the corner is on. */
+  /** To his left or right as he runs; a stiff arm, a stumble: the side the corner is on. */
   way: -1 | 1;
   /** Radians of the turn (a cut); else 0. */
   turn: number;
@@ -133,6 +134,8 @@ export const STAYS = 0.6;
 const GOES = 0.75;
 /** The last ball leaves his hands this long before the next one is thrown. */
 export const FLICK = 0.3;
+/** The same in B and C: early enough that the thrower is seen to get it, wind up and throw. (Balls that come faster after each other: at once.) */
+export const FLICK_EARLY = 0.8;
 /** Yards of field a ball needs in front of him: his run before it, and its flight. */
 const ROOM: Record<Throw, number> = { deep: 26, fade: 24, shoulder: 27, short: 16, low: 20, chest: 16, over: 33, wide: 28 };
 /** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
@@ -190,6 +193,8 @@ export class AirPractice extends PlaySim {
   private hurdleAt = -9;
   private leansAt: number | null = null;
   private leansTo: 1 | -1 = 1;
+  /** A low one he has cut round: when it is told how near it was. */
+  private brush: { at: number; near: number } | null = null;
   private stiffed = false;
   /** When he last turned hard without anything coming of it. */
   protected swung = -9;
@@ -289,7 +294,7 @@ export class AirPractice extends PlaySim {
     this.past = [];
     for (const x of [m, ...this.corners]) delete x.rush;
     [this.both, this.leans, this.lunged] = [null, null, 0];
-    [this.low, this.move, this.hurdleAt, this.leansAt, this.stiffed] = [false, null, -9, null, false];
+    [this.low, this.move, this.hurdleAt, this.leansAt, this.stiffed, this.brush] = [false, null, -9, null, false, null];
     this.swung = -9;
     [this.carry, this.lost, this.jumped, this.passes] = [null, { until: -9, n: 0, way: [0, 0], turned: false, stood: true }, null, { far: 99, t: 0 }];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
@@ -428,6 +433,8 @@ export class AirPractice extends PlaySim {
     const H = MOVES.hurdle, w = this.free, d = this.afterHim, speed = Math.hypot(m.vx, m.vy);
     if (this.t < this.hurdleAt + H.rests || m.down > 0 || !leap(w, m, "jump")) return false;
     Object.assign(m.leap!, { len: H.len, top: m.tall * H.high });
+    // (Whom he brushes on the way doesn't bring him down: he lands on his feet and runs on.)
+    m.clean = m.leap!.at;
     this.hurdleAt = this.t;
     this.move = { kind: "hurdle", at: this.t, way: d && (d.x - m.x) * this.goesFor < 0 ? -1 : 1, turn: 0, speed, foe: null, won: null };
     return true;
@@ -473,7 +480,7 @@ export class AirPractice extends PlaySim {
     }
     if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < COVER.throws) || this.t > this.throwAt0 + 1.4)) this.toss();
     // The last ball: just before the next throw he flicks it away (`flick:<who>`), and it is in the thrower's hands, behind the picture. It never lies or floats about.
-    if (this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - FLICK)) {
+    if (this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - (this.feel === "A" ? FLICK : FLICK_EARLY))) {
       if (!this.flicked) (this.flicked = true), w.held && w.events.push(`flick:${w.held}`);
       const b = w.ball, q = this.qb;
       Object.assign(b, { x: q.x, y: q.y, z: TALL * 0.6, vx: 0, vy: 0, vz: 0, loose: false });
@@ -537,7 +544,7 @@ export class AirPractice extends PlaySim {
   protected get afterHim(): Man | null {
     return this.mode === "covered" ? this.cb : null;
   }
-  protected get goesFor(): 1 | -1 {
+  get goesFor(): 1 | -1 {
     return this.way;
   }
   /** Does he run on with it. */
@@ -545,7 +552,7 @@ export class AirPractice extends PlaySim {
     return by === this.wr && this.me === by && this.feel !== "A";
   }
   /** The goal line he runs for. (On a field without one there: its end.) */
-  protected get goal() {
+  get goal() {
     const los = this.o.los, w = this.free, f = parkField(), [near, far] = f ? [f.from - los, f.from + f.len - los] : [-los, 100 - los];
     return this.goesFor > 0 ? Math.min(far, w.far - 1) : Math.max(near, w.near + 1);
   }
@@ -598,6 +605,14 @@ export class AirPractice extends PlaySim {
     const q = RUNS.cut, f = this.feel === "C" ? "C" : "B", old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
     if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, (this.low = this.o.rng!.next() < MOVES.low.share), (this.leansAt = null), w.events.push(`lunge:${d.id}${this.low ? ":low" : ""}`);
     const lunges = this.leans !== null && this.t < this.leans, into = lunges ? this.t - this.leans! + RUNS.lunge.lasts : 0, tells = RUNS.lunge.tells[Math.max(1, Math.min(this.lunged, RUNS.lunge.tells.length)) - 1]!, winds = lunges && into < tells, answers = winds && into >= RUNS.lunge.seen;
+    // (Cut round a low one: how near it was is seen a moment later.)
+    if (this.brush) {
+      this.brush.near = Math.min(this.brush.near, far);
+      if (this.t >= this.brush.at) {
+        if (d && this.brush.near < MOVES.low.brushes.near && !m.leap) this.move = { kind: "stumble", at: this.t, way: (d.x - m.x) * this.goesFor > 0 ? 1 : -1, turn: 0, speed: Math.hypot(m.vx, m.vy), foe: d.id, won: true };
+        this.brush = null;
+      }
+    }
     // (Low, and it has found nobody: he lies there.)
     if (d && this.low && !lunges) {
       this.low = false;
@@ -620,6 +635,7 @@ export class AirPractice extends PlaySim {
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
       this.lost = { until: this.t + (first ? q.less[f] : winds ? (1 - Math.max(0, into / tells - 0.82) * q.falls) * (q.early * (tells - into) + Math.max(0.02, q.beats[f] + q.yard[f] * ((this.goal - m.y) * this.goesFor - 17))) : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
       if (lunges) this.leans = this.t;
+      this.brush = this.low ? { at: this.t + MOVES.low.brushes.after, near: far } : null;
       this.low = false;
       cuts(true);
       w.events.push(`cut:${m.id}:${d.id}`);

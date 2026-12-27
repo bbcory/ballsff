@@ -50,6 +50,20 @@ Only CC0 or public domain, only with Cory's yes. The originals stay outside the 
 `taken` for a strip (a flat hand on it, it is dragged away, it lands in the other's hands), `pickedOff` for a pass. Louder when his own man is in it, and no dribble for a quarter of a
 second after. `bun scripts/sound/steals.ts <wav>`.
 
+## The park's court rules (Dec 26, 2026)
+`HoopEar.lets()` and `.check()` in `audio/hoops.ts`; `bun scripts/sound/court.ts hoops <wav>`, and `games 4` counts whole games.
+- `gold`: his own shot let go in the gold, as it leaves his hand. Nobody else's, and not when it is swatted.
+- `contest`: only when it cost the shot: his would have been gold with nobody there, or he himself went up in time at the man he guards. At every "Contested" it was half of all shots.
+- `out`: one voice by the fence. The check: as the picture shows it (`street.ts` CHECKS: the bounce, or the other's hands), and `live`, the ball smacked in his hands, last. Tapped away or
+  one on one there is only `live`, the moment it goes.
+
+- Rim and board: `court3d.hits()` says what is hit in the picture and how hard; `HoopEar.struck()` makes it as loud, and `shiver` only when it shakes hard. A dunk that goes in has its own rattle (`jam`).
+
+## Football's run after a catch
+`FootEar.after()`: the ground is heard when the picture has a man's hips on it (`stage.hipsOf`), so any tackle that is drawn later is in step by itself. The hit is harder head on and has no
+pads in it by the ankle. `stiff` and the hurdle come from the rules' `sim.move`, where there is one. `breath`: they draw one when somebody is left standing, at most every 4 seconds.
+`bun scripts/sound/court.ts foot <wav>`.
+
 ## An iPhone's rules (read Dec 26, 2026; none of it tried on one)
 What `audio/keeper.ts` is built on, and where it was read:
 - The ring switch mutes Web Audio as long as the page's audio session is "ambient" (the default, said out loud since iOS 16.4) and no `<audio>` or

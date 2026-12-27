@@ -32,6 +32,8 @@ export const PARK_NET = {
   lineGap: 1500,
   /** A seat silent this long is played by the computer. */
   seatQuiet: 2000,
+  /** A word a phone sent before its goodbye can arrive after it (the line is uneven). For this long after a goodbye such a word doesn't bring him back. */
+  byeHolds: 1500,
   /** After saying "I'm host now": how long to wait for a newer save from the others before starting. */
   claimWait: 400,
   /** A save at least this often (and at every basket, at once). */
@@ -171,6 +173,11 @@ export class ParkPhone {
   private who = (1 << MOST_SEATS) - 1;
   /** One bit a seat: its phone said goodbye itself. The host keeps it and says it in every picture. */
   private byes = 0;
+  /** This phone's words to the host are numbered, so that the host can tell one sent before a goodbye from one sent after it. */
+  private upNo = 0;
+  /** Host: the number of each seat's goodbye, and when it came. */
+  private byeNo: number[] = [];
+  private byeAt: number[] = [];
   /** The seats whose phone has been heard at least once in this game (a page still loading the court has not). */
   private met = 0;
   private held: Saved | null;
@@ -280,17 +287,20 @@ export class ParkPhone {
         this.copy.reset?.();
       }
     } else if (this.claimAt === null) {
-      this.send(this.up(this.seat), {
-        y: "U",
-        t: this.round,
-        s: this.seat,
-        k: this.lastK,
-        st: [0, 0],
-        b: [],
-        e: this.lastEv,
-        sv: this.held?.id ?? null,
-        bye: 1,
-      });
+      // Three times, in case one is lost: there is no later, the page stands still from here on. (One alone was lost in one game of ten on a line that loses a tenth.)
+      for (let k = 0; k < 3; k++)
+        this.send(this.up(this.seat), {
+          y: "U",
+          t: this.round,
+          s: this.seat,
+          n: ++this.upNo,
+          k: this.lastK,
+          st: [0, 0],
+          b: [],
+          e: this.lastEv,
+          sv: this.held?.id ?? null,
+          bye: 1,
+        });
       this.pend = [];
     }
     this.hidden = true;
@@ -493,6 +503,7 @@ export class ParkPhone {
       y: "U",
       t: this.round,
       s: this.seat,
+      n: ++this.upNo,
       k: this.lastK,
       st: this.stickNow,
       b: this.pend.slice(0, 12).map((p) => [p[0], p[1], p[2], p[3], p[4]]),
@@ -875,8 +886,10 @@ export class ParkPhone {
     if (m["t"] !== this.round || m["k"] === -1 || m["q"] === 1) this.picDue = true;
     // Still following an earlier host: not this game's player until it has seen this one.
     if (m["t"] !== this.round) return;
+    const no = int(m["n"]) ? m["n"] : null;
     if (m["bye"] === 1) {
       // His app went to the background: the computer has his man from now, not two seconds from now.
+      if (no !== null) (this.byeNo[seat] = Math.max(this.byeNo[seat] ?? -1, no)), (this.byeAt[seat] = this.now);
       this.byes |= 1 << seat;
       this.followAt[seat] = -1e9;
       if (this.present[seat]) {
@@ -885,6 +898,8 @@ export class ParkPhone {
       }
       return;
     }
+    // Sent before his goodbye and overtaken by it on the way: he is not back. (Only for a moment after it: a page that was loaded anew counts from one again.)
+    if (no !== null && no <= (this.byeNo[seat] ?? -1) && this.now - (this.byeAt[seat] ?? -1e9) < PARK_NET.byeHolds) return;
     this.heard[seat] = this.now;
     this.met |= 1 << seat;
     this.byes &= ~(1 << seat);
