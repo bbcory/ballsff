@@ -107,7 +107,7 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     box(x - 0.9, x + 0.9, 0, 0.12, zb - 0.3, za + 0.3, WOOD);
     // Nine things on it, the three pieces three times, turned a little so each is seen from the door.
     for (let i = 0; i < 9; i++) {
-      const p = rack.pieces[i % 3]!;
+      const p = rack.pieces[i % rack.pieces.length]!;
       const z = za - 0.5 - i * 0.78;
       const c = C(p.shown).multiplyScalar(1 - 0.07 * Math.floor(i / 3));
       const turn = new THREE.Matrix4().makeRotationY(into * 0.95);

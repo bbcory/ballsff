@@ -21,7 +21,7 @@ import {
   MARKS,
   SKINS,
 } from "@/components/rebuild/athlete/hero-look";
-import { ALL_INKS, FLASH, FLASH_COLS, HALVES, oldInk, PATTERNS, SINGLES, SLEEVES, SMALLS, WORN } from "@/components/rebuild/athlete/arcade-ink";
+import { ALL_INKS, BACKED, FLASH, FLASH_COLS, HALVES, oldInk, PATTERNS, SINGLES, SLEEVES, SMALLS, WORN } from "@/components/rebuild/athlete/arcade-ink";
 import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
@@ -93,7 +93,7 @@ export function randomLook(): CareerLook {
   const color =
     Math.random() < 0.08 ? any(DYES) : light ? any(DYES.slice(0, 9)) : any(DYES.slice(0, 3));
   const straight = light || asia > 0.6;
-  const styles = HAIRS.filter((h) =>
+  const styles = HAIRS.filter((h) => ARCADE || !h.more).filter((h) =>
     straight
       ? h.group === "Long" || (h.group === "Short" && h.v !== "waves") || h.v === "curly"
       : h.group !== "Long" && !["straight", "slick", "sidepart", "spiky", "crew"].includes(h.v),
@@ -139,7 +139,7 @@ const OUTFITS = [
 ] as const;
 /** The arcade look's tattoos, by kind. The old look keeps its six. */
 const INK_GROUPS = [
-  { v: "sleeves", label: "Sleeves", list: SLEEVES },
+  { v: "sleeves", label: "Sleeves", list: [...SLEEVES, ...BACKED] },
   { v: "halves", label: "Half sleeves", list: HALVES },
   { v: "smalls", label: "A few small ones", list: SMALLS },
   { v: "patterns", label: "Patterns", list: PATTERNS },
@@ -405,7 +405,7 @@ export function LookEditor({
               sheet={TILES["hair"]}
               cols={8}
               all={HAIRS.map((h) => h.v)}
-              options={cut === "All" ? HAIRS : HAIRS.filter((h) => h.group === cut)}
+              options={HAIRS.filter((h) => (ARCADE || !h.more) && (cut === "All" || h.group === cut))}
               value={hd.v}
               onPick={(style) => {
                 const hair = { ...l.hair, style };

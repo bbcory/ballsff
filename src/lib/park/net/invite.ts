@@ -9,12 +9,14 @@
  */
 export type InviteGame = "hoops" | "foot";
 /** What a link can be for: football has two games for two phones, and "two" is TWO ON TWO together (&pg=two). */
-export type InviteFor = InviteGame | "two";
+export type InviteFor = InviteGame | "two" | "one";
 /** An invitation as it is read. `two`: football's TWO ON TWO together, and not against each other. */
 export interface Invite {
   code: string;
   game: InviteGame;
   two?: true;
+  /** Basketball's ONE ON ONE at the Cage against a friend (&pg=one), and not Park with friends. */
+  one?: true;
 }
 
 const SITE = "https://bbsports.app";
@@ -26,11 +28,13 @@ export const cleanCode = (v: unknown): string => {
 };
 
 export const inviteLink = (code: string, game: InviteFor, site = SITE): string =>
-  `${site}/rebuild?at=gameday&sport=${game === "hoops" ? "nba" : `nfl&pg=${game}`}&park=${code}`;
+  `${site}/rebuild?at=gameday&sport=${game === "hoops" ? "nba" : game === "one" ? "nba&pg=one" : `nfl&pg=${game}`}&park=${code}`;
 
 /** What the maker sends: the link first (one tap), the code after it for whoever would rather type. */
 export const inviteText = (code: string, game: InviteFor, site = SITE): string =>
-  game === "two"
+  game === "one"
+    ? `Play me one on one on BB Sports: ${inviteLink(code, game, site)}\nOr open Park, One on one with a friend, Join with a code: ${code}`
+    : game === "two"
     ? `Play two on two with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, With a friend under Two on two, Join with a code: ${code}`
     : game === "foot"
     ? `Play football with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, With a friend, Join with a code: ${code}`
@@ -46,7 +50,7 @@ export function readInvite(search: string): Invite | null {
   }
   const code = cleanCode(q.get("park"));
   const pg = q.get("pg");
-  return code ? (pg === "two" ? { code, game: "foot", two: true } : { code, game: pg === "foot" ? "foot" : "hoops" }) : null;
+  return code ? (pg === "one" ? { code, game: "hoops", one: true } : pg === "two" ? { code, game: "foot", two: true } : { code, game: pg === "foot" ? "foot" : "hoops" }) : null;
 }
 
 let taken = false;

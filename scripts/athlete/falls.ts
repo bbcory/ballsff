@@ -13,7 +13,7 @@ const roster = (tag: string): PPlayer[] => [0, 1].flatMap((b) => POS.map((p, k) 
 const { loadHero } = await import("@/components/rebuild/athlete/hero");
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
 const { want } = await import("@/components/rebuild/athlete/packs");
-await Promise.all(["falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle"].map((p) => want(`nba-${p}` as never)));
+await Promise.all(["falls", "falls2", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle"].map((p) => want(`nba-${p}` as never)));
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as const;
 const cv = document.getElementById("c") as HTMLCanvasElement, court = new Court3D(cv, kits[0], kits[1]);
 court.resize(PW * BIG, PH * BIG);
@@ -25,7 +25,7 @@ const { packNames } = await import("@/components/rebuild/athlete/packs");
 while (s.n < num("t", 5) * 60 || !s.handler()) s.step();
 court.events(s, []);
 for (let i = 0; i < 40; i++) court.frame(s, kits as never, 1 / 60, s.handler()?.i ?? 0, false);
-const ids = [...(q.get("only") ?? "x_trip,x_spill,x_plant,x_slip,bk_,pf_").split(",")].flatMap((p) => (p.endsWith("_") ? packNames("nba-falls").map(([id]) => id).filter((id) => id.startsWith(p)) : [p]));
+const ids = [...(q.get("only") ?? "x_trip,x_spill,x_plant,x_slip,bk_,pf_").split(",")].flatMap((p) => (p.endsWith("_") ? [...packNames("nba-falls"), ...packNames("nba-falls2")].map(([id]) => id).filter((id) => id.startsWith(p)) : [p]));
 const e = s.ents[s.handler()!.man]!, r = c3.rigs[e.i], T0: Record<string, number> = { x: 74, bk: 84, pf: 80 };
 const C = num("crop", 100) * BIG, K = 8, out = document.createElement("canvas"); out.width = (K * C + 70) * 2; out.height = Math.ceil(ids.length / 2) * C;
 const g = out.getContext("2d")!; g.fillStyle = "#111"; g.fillRect(0, 0, out.width, out.height); g.font = "11px sans-serif"; g.fillStyle = "#fff";

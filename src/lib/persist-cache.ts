@@ -85,6 +85,9 @@ const ALLOW: string[][] = [
   ["engine", "scoreboard"], ["engine", "teamweek"], ["engine", "my-team-open"], ["engine", "my-matchup"], ["engine", "projection-moves"],
   // Dynasty HQ: shown from the phone at once on open, then checked with the server.
   ["engine", "dynasty"], ["engine", "dynasty-rankings"], ["engine", "dynasty-report"], ["engine", "dynasty-forecast"], ["engine", "rookie-scouting"], ["engine", "scouting-hub"], ["engine", "value-timeline"],
+  // Trade HQ (Dec 26, 2026): rosters, values and the block, so the builder opens at once. No offers are in it
+  // ("trades" stays unsaved), and the server checks every player and team again when an offer is sent.
+  ["engine", "trade-hub"],
   ["lab", "intel"], ["lab", "pool"], ["lab", "trending"], ["lab", "breakout-calls"], ["lab", "daily"],
   ["lab", "leagues"], ["lab", "league"],
   ["awards"], ["badges"], ["standings"], ["team-page"], ["team-roster"], ["team-stats"], ["player-page"],
@@ -100,7 +103,7 @@ const ALLOW: string[][] = [
 ];
 
 /** Never saved, even if a prefix above matches (live, private, exact-state data). */
-const DENY = ["draft", "draft-queue", "draft-room", "waivers", "trades", "trade-hub", "chat", "predict", "bank",
+const DENY = ["draft", "draft-queue", "draft-room", "waivers", "trades", "chat", "predict", "bank",
   "wallet", "admin", "score-game", "live", "plays", "boxscore", "social-inbox", "contact-state", "mock-room", "shop"];
 
 export function isPersistable(key: QueryKey): boolean {
