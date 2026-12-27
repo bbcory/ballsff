@@ -16,6 +16,7 @@
  *
  * Pure and seeded: the same ask and the same thumbs give the same game.
  */
+import { sitFirst } from "../tale/floor";
 import type { GameAsk, GameResult, Level } from "../../contract";
 import { mixSeed } from "@/lib/games/rng";
 import { usualPro, type Usual } from "@/lib/rebuild/nba/play/keyed";
@@ -221,6 +222,7 @@ export class CareerGame {
     const all = [...usL, ...themL];
     const edge = ask.level === "pro" ? 0 : clamp((ask.us.ovr - ask.them.ovr) * 0.0026, -0.045, 0.045);
     const usSide: SideInput = buildSide(this.side, usL, (p) => all.indexOf(p), planWith(usL, id, ask.role.share, ask.role.starter), { offB: lv.off + (ask.chem - 50) * 0.00006 + edge });
+    sitFirst(ask, usSide, usSide.pl.findIndex((p) => p.id === id));
     const themSide: SideInput = buildSide(1 - this.side, themL, (p) => all.indexOf(p), null, { offB: lv.off - edge });
     this.idx = usSide.pl.findIndex((p) => p.id === id);
     this.id = id;
