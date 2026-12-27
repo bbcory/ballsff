@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { type BallFacts, MOST, shortOf } from "@/lib/park/football/one/go";
-import { GOLD, goldNow } from "@/lib/park/gold-gloves";
+import { goldNow, goldSaid } from "@/lib/park/gold-gloves";
 import { countGo, type Today, todayAfter } from "@/lib/park/today";
 import { type Ball, GoEnd } from "./go-end";
 
@@ -16,7 +16,7 @@ export const NEAR = 5;
  */
 export function endWord(score: number, was: number, man: (Today & { now: boolean }) | null = null): string {
   // (Once: the go that got them. A better one later is a new best again.)
-  if (goldNow(score, was)) return GOLD.name;
+  if (goldNow(score, was)) return goldSaid();
   // (Today's man comes before his own best while he stands there: he is who this go was for.)
   if (man?.now) return `${man.man.n} beaten`;
   if (man && !man.beaten && score <= was) return man.num + 1 - score <= NEAR ? `${man.num + 1 - score} short of ${man.man.n}` : "";

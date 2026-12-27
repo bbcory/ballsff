@@ -35,7 +35,7 @@ describe("one on one: his habit in his body", () => {
   });
   it("where nothing drawn says it, nothing is promised", () => {
     expect(bodyOf("shadesLeft", false, 2.7, false)).toEqual({ guard: "guard" });
-    expect(bodyOf("pulls", true, 7, true)).toEqual({});
+    expect(bodyOf("quick", true, 7, true)).toEqual({});
     expect(bodyOf("back", true, 7, true)).toEqual({});
   });
   it("left and right are a hand and his weight, only with the ball", () => {
