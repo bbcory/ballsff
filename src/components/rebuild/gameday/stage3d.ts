@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import * as THREE from "three";
+import { letGo as letSceneGo } from "./let-go";
 import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/components/rebuild/athlete/athlete";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -5934,6 +5935,8 @@ export class Stage {
 
   dispose() {
     this.dropUnder();
+    // (While the men are still in the scene: let-go.ts.)
+    letSceneGo(this.renderer, this.scene);
     for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();
     this.ribbons.dispose();
     this.scene.traverse((o) => {
