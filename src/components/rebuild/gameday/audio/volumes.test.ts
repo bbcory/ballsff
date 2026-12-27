@@ -1,3 +1,4 @@
+import { levelOf } from "./level";
 import { describe, expect, it } from "vitest";
 import { setSlider, slider, volumeOf } from "./volumes";
 import { SWITCHES } from "./switches";
@@ -12,13 +13,9 @@ describe("the sliders", () => {
     expect(slider("game")).toBe(50);
     setSlider("bed", 50);
   });
-  it("football's catch, tackles and steps are off", () => {
-    expect([SWITCHES.catchTwo, SWITCHES.pads, SWITCHES.padsHard, SWITCHES.cleat]).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+  it("football's catch and tackles are heard quietly, its steps not at all", () => {
+    expect([SWITCHES.catchTwo, SWITCHES.pads, SWITCHES.padsHard, SWITCHES.cleat]).toEqual([true, true, true, false]);
+    for (const id of ["catchTwo", "pads", "padsHard"]) expect(levelOf(id)).toBeLessThan(0.5);
   });
 });
 
