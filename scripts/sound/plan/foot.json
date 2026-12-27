@@ -13,10 +13,28 @@
   {
    "id": "pads",
    "takes": 4,
+   "long": 0.3,
+   "loud": 1,
+   "what": "an ordinary tackle: leather with turf under it (no pads recording)",
+   "mix": [
+    {
+     "source": "94647",
+     "long": 0.3
+    },
+    {
+     "source": "635051",
+     "long": 0.3
+    }
+   ]
+  },
+  {
+   "id": "padsHard",
+   "takes": 2,
    "long": 0.45,
    "loud": 1,
    "source": "816987",
-   "what": "two players hitting"
+   "what": "a hard one: the helmets; silent rather than a thin clank",
+   "body": 0.15
   },
   {
    "id": "cleat",
@@ -32,7 +50,8 @@
    "long": 0.8,
    "loud": 0.6,
    "source": "538422",
-   "what": "a referee's whistle"
+   "what": "a referee's whistle",
+   "goes": true
   }
  ]
 }

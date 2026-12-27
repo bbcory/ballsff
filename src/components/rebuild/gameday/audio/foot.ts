@@ -116,10 +116,11 @@ export class FootEar extends Ear {
     const as = this.standIn(id);
     const at = this.now + late;
     if (as === "catchTwo" && Math.abs(at - this.caughtAt) < 0.6) return false;
-    if (as === "pads" && Math.abs(at - this.hitAt) < 1.2) return false;
+    const hit = as === "pads" || as === "padsHard";
+    if (hit && Math.abs(at - this.hitAt) < 1.2) return false;
     const said = super.say(id, vol, where, late);
     if (said && as === "catchTwo") this.caughtAt = at;
-    if (said && as === "pads") this.hitAt = at;
+    if (said && hit) this.hitAt = at;
     return said;
   }
   /** (On the Lot a step is a step too; basketball's other shoes stay quiet.) */

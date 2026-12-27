@@ -3,7 +3,7 @@
  * consistent or relistic". Everything else stays written and is off until there is a recording for it, or an ear has said yes.
  *
  * Basketball: the dribble (boards / asphalt), the net (cord / chain), the rim, the board, a shoe on a hard cut, the whistle and the buzzer.
- * Football: the catch (the snap is the same ball in the same hands), the hit, steps (very low), the whistle.
+ * Football: the catch (the snap is the same ball in the same hands), the hit (an ordinary one and a hard one), steps (very low), the whistle.
  */
 import type { SoundId } from "./bodies";
 
@@ -93,7 +93,7 @@ export const SWITCHES: Record<SoundId, boolean> = {
   tap: false,
   padsSoft: false,
   pads: true,
-  padsHard: false,
+  padsHard: true,
   line: false,
   turf: false,
   fallStone: false,
@@ -133,7 +133,8 @@ export const STEPS: Partial<Record<SoundId, readonly number[]>> = {
   whistle: [0.12],
   horn: [0.18],
   catchTwo: [0.18, 0.55],
-  pads: [0.3, 0.48, 0.66],
+  pads: [0.3, 0.48],
+  padsHard: [0.66],
   cleat: [0.05],
 };
 export const stepOf = (id: SoundId, vol: number): number => {
@@ -159,7 +160,6 @@ export const STAND_IN: Partial<Record<SoundId, SoundId>> = {
   thump: "catchTwo",
   thumpBest: "catchTwo",
   padsSoft: "pads",
-  padsHard: "pads",
   bodies: "pads",
   stiff: "pads",
   stride: "cleat",

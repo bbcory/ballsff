@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TAKES, type SoundId } from "../../src/components/rebuild/gameday/audio/bodies";
 import { TAPES, type Cut, type Sport } from "../../src/components/rebuild/gameday/audio/tapes";
+import { judge } from "./quality";
 import { fft, wav } from "./tape";
 
 const R = 44100;
@@ -52,8 +53,8 @@ export function find(o: Float32Array): [from: number, long: number, top: number]
   return out;
 }
 
-type Take = { id: SoundId; file: string; from: number; long: number };
-export interface Wanted { id: SoundId; takes: number; long: number; loud?: number; source?: string | string[]; after?: number; before?: number; /** Only single sounds whose weight lies here (Hz). */ hz?: [number, number]; /** ...and that last at least so long (s). */ least?: number }
+type Take = { id: SoundId; file: string; from: number; long: number; over?: { file: string; from: number; long: number; level: number } };
+export interface Wanted { id: SoundId; takes: number; long: number; loud?: number; source?: string | string[]; after?: number; before?: number; /** Only single sounds whose weight lies here (Hz). */ hz?: [number, number]; /** ...and that last at least so long (s). */ least?: number; /** A thing that goes on (a whistle, a buzzer). */ goes?: boolean; /** At least this share of it under 600 Hz. */ body?: number; /** Each take is one of these laid over one of those: a hit that no one recording has. */ mix?: [Omit<Wanted, "id" | "takes">, Omit<Wanted, "id" | "takes">] }
 /** Where a single sound's weight lies (Hz): a dribble low, a net high, a ring between. */
 export function weight(o: Float32Array, from: number, long: number): number {
   const N = 4096, re = new Float64Array(N), im = new Float64Array(N), a = Math.round(from * R);
@@ -69,29 +70,37 @@ export function weight(o: Float32Array, from: number, long: number): number {
 }
 /** A source named by its number or the start of its name, as the file came down. */
 export const named = (files: readonly string[], source: string) => files.find((f) => f === source) ?? files.filter((f) => f.startsWith(source)).sort()[0];
-/** The ready plan's takes: the loudest single sounds of the right kind in each source, in the order they come. A short file with one sound in it is taken whole. */
+/** The ready plan's takes: of the single sounds of the right kind in each source, those that pass the judge (quality.ts), the cleanest first. */
 export function picked(sounds: readonly Wanted[], files: readonly string[], heard: (file: string) => Float32Array): Take[] {
-  return sounds.flatMap((w) => {
-    const sources = [w.source ?? []].flat().filter(Boolean);
-    const all = sources.flatMap((source) => {
+  const from = (w: Omit<Wanted, "takes">, takes: number) => {
+    const all = [w.source ?? []].flat().filter(Boolean).flatMap((source) => {
       const file = named(files, source);
       if (!file) return void console.log(`${w.id}: ${source} is not there`) ?? [];
       const o = heard(file), found = find(o);
+      // (A short file with one sound in it has no quiet to measure it against: taken whole.)
       if (!found.length && o.length < R * 3) {
         const top = o.reduce((a, v) => Math.max(a, Math.abs(v)), 0), start = Math.max(0, o.findIndex((v) => Math.abs(v) > top * 0.04));
-        return [{ file, from: start / R, long: o.length / R - start / R, top: 0 }];
+        return [{ file, from: start / R, long: o.length / R - start / R }];
       }
       return found
         .filter(([f, l]) => f >= (w.after ?? 0) && f <= (w.before ?? Infinity) && l >= (w.least ?? 0))
         .filter(([f, l]) => !w.hz || (weight(o, f, l) >= w.hz[0] && weight(o, f, l) <= w.hz[1]))
-        .map(([from, long, top]) => ({ file, from, long, top }));
+        .map(([f, l]) => ({ file, from: f, long: l }));
     });
-    const best = [...all].sort((a, b) => b.top - a.top).slice(0, w.takes);
-    if (sources.length && best.length < w.takes) console.log(`${w.id}: only ${best.length} of ${w.takes}`);
-    return best.sort((a, b) => a.file.localeCompare(b.file) || a.from - b.from).map((t) => {
-      console.log(`${w.id}: ${t.file} at ${t.from.toFixed(2)} s, weight ${Math.round(weight(heard(t.file), t.from, Math.min(t.long, w.long)))} Hz`);
-      return { id: w.id, file: t.file, from: t.from, long: w.long };
-    });
+    const judged = all.map((t) => ({ t, v: judge(heard(t.file), t.from, w.long, { goes: w.goes, body: w.body }) }));
+    for (const { t, v } of judged) if (v.bad.length) console.log(`${w.id}: left out ${t.file} at ${t.from.toFixed(2)} s: ${v.bad.join(", ")}`);
+    return judged.filter((x) => !x.v.bad.length).sort((a, b) => b.v.clean - a.v.clean).slice(0, takes).map((x) => x.t)
+      .sort((a, b) => a.file.localeCompare(b.file) || a.from - b.from);
+  };
+  return sounds.flatMap((w) => {
+    let best: Take[];
+    if (w.mix) {
+      const [one, two] = w.mix.map((part) => from({ ...part, id: w.id }, w.takes));
+      best = one!.length && two!.length ? Array.from({ length: Math.min(w.takes, Math.max(one!.length, two!.length)) }, (_, k) => ({ id: w.id, ...one![k % one!.length]!, long: w.long, over: { ...two![k % two!.length]!, long: w.long, level: 0.7 } })) : [];
+    } else best = from(w, w.takes).map((t) => ({ id: w.id, ...t, long: w.long }));
+    if ((w.mix || w.source) && best.length < w.takes) console.log(`${w.id}: only ${best.length} of ${w.takes}`);
+    for (const t of best) console.log(`${w.id}: ${t.file} at ${t.from.toFixed(2)} s${t.over ? ` with ${t.over.file} at ${t.over.from.toFixed(2)} s` : ""}`);
+    return best;
   });
 }
 
@@ -115,6 +124,12 @@ if (import.meta.main) {
       if (!(t.id in TAKES)) throw new Error(`no such sound: ${t.id}`);
       const all = heard(t.file);
       const o = Float32Array.from(all.subarray(Math.round(t.from * R), Math.round((t.from + t.long) * R)));
+      if (t.over) {
+        const under = heard(t.over.file).subarray(Math.round(t.over.from * R), Math.round((t.over.from + t.over.long) * R));
+        const top = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-9);
+        const k = (t.over.level * top(o)) / top(under);
+        for (let i = 0; i < o.length && i < under.length; i++) o[i]! += under[i]! * k;
+      }
       let top = 0;
       for (const v of o) top = Math.max(top, Math.abs(v));
       if (!top) throw new Error(`${t.file} at ${t.from}: nothing there`);

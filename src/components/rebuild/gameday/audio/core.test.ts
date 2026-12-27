@@ -14,6 +14,7 @@ const ON = [
   "glass",
   "horn",
   "pads",
+  "padsHard",
   "rim",
   "squeak",
   "stoneHard",
@@ -24,13 +25,13 @@ const ON = [
 beforeEach(() => everySound(false));
 
 describe("what ships: the few sounds everybody knows", () => {
-  it("twelve are on, everything else off", () =>
+  it("thirteen are on, everything else off", () =>
     expect(
       Object.keys(SWITCHES)
         .filter((id) => SWITCHES[id as SoundId])
         .sort(),
     ).toEqual(ON));
-  it("whatever is asked for, only one of the twelve comes out, always at the same height and loudness", () => {
+  it("whatever is asked for, only one of the thirteen comes out, always at the same height and loudness", () => {
     const ear = new Ear("cage", dice(3));
     const heard = new Map<string, number>();
     let t = 0;
@@ -121,6 +122,8 @@ describe("what ships: the few sounds everybody knows", () => {
     expect(said(2, "thump")).toEqual(["catchTwo"]);
     expect(said(5, "padsSoft")).toEqual(["pads"]);
     expect(said(5.6, "padsHard")).toEqual([]);
+    expect(said(9, "padsHard")).toEqual(["padsHard"]);
+    expect(said(9.5, "pads")).toEqual([]);
     expect(said(7, "pads")).toEqual(["pads"]);
     const man = () => ({ x: 20, y: 20, side: "o" as const });
     ear.now = 20;
