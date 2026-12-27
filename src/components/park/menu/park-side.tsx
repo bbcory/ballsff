@@ -173,7 +173,7 @@ export function ParkSide({ next, who, court, cut, feature, doors, teams, record,
           {who}
           {ways.length > 0 && <div className={`grid gap-2 ${ways.length > 1 ? "grid-cols-2" : ""} ${ways.length === 3 ? "landscape:grid-cols-3" : ""}`} role="group" aria-label="Other ways to play">
             {ways.map((d) => (
-              <button key={d.name} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left landscape:min-h-12 landscape:px-3">
+              <button key={d.name + d.line} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left landscape:min-h-12 landscape:px-3">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold leading-tight">{d.name}</span>
                   <span className={`mt-0.5 block text-[13px] leading-tight text-muted-foreground ${ways.length > 1 ? "landscape:hidden" : ""}`}>{d.line}</span>
