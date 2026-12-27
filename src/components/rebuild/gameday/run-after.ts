@@ -8,7 +8,8 @@ export const SHORT = {
   behind: [{ id: "tkTrip", speed: 1.3 }, { id: "tkBack1", speed: 1.35 }],
   // (Two in three tackles of ONE ON ONE come from the side, none from in front.)
   side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkSwing", speed: 1.15 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide1", speed: 1.35 }],
-  front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }],
+  // (In TWO ON TWO: the second corner is the last man and meets him. Stopped there, or run over backwards.)
+  front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkHit", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }, { id: "tkDrive", speed: 1.35 }],
 } as const;
 /** The same out of the corner's dive (pack nfl-lay): he is laid out in the air when he has him, so nobody stands up beside the man first, and both go on the way they ran. */
 export const LAID = {
@@ -42,6 +43,42 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }
+
+/** Two men have him at once, one from each side: `c` is the second one (runner, tackler …b, helper …c). */
+export const gangDown = (from: number, last: string | undefined): { id: string; speed: number; flip: boolean } | null => {
+  const id = Math.abs(from) > 2.2 ? "tkGang3" : "tkGang1";
+  return id === last ? null : { id, speed: 1.25, flip: from > 0 };
+};
+/** TWO ON TWO, the last man: a cut this near to him leaves him standing (the rules' own TWO.last2.cut); nearer than the second he has thrown himself at him (yards). */
+export const LAST = { near: 3.4, dives: 2.5 } as const;
+/** So near to the runner the other corner is in it too (yards). */
+export const HELPS = 2.4;
+
+/**
+ * Five on five at the Lot (arcade; the big game's own rules): the tackles of a man at full speed there too. `said` = what the big game would show. Only with both of them really running,
+ * and never where he would lie past a line he didn't reach or off the field: these go on so far (`AHEAD`, yards). Null: as the big game has it.
+ */
+export const AHEAD = 5.5;
+export interface LotHit {
+  from: number;
+  /** Yards a second. */
+  runner: number;
+  tackler: number;
+  /** Yards from the spot up to each line that counts (behind him: below zero). */
+  lines: readonly number[];
+  /** Yards to the side lines, and how much of his way goes to that side (sine of it: + = right). */
+  left: number;
+  right: number;
+  aside: number;
+  said: string;
+}
+export function lotDown(h: LotHit, last: string | undefined, n: number): { id: string; speed: number; flip: boolean } | null {
+  if (h.runner < 4.5 || h.tackler < 4 || Math.abs(h.from) < 0.8 || /^(tkGang|sack|ko|tkHit|tkFlip)/.test(h.said)) return null;
+  if (h.lines.some((l) => l > -0.2 && l < AHEAD) || h.left < 1 + Math.max(0, -h.aside) * AHEAD || h.right < 1 + Math.max(0, h.aside) * AHEAD) return null;
+  return bringDown(h.from, last, n, false, true);
+}
+/** ...and a man who was beaten there while he ran at him (yards a second): not laid out for good, he is up again. Null: as the big game has it. */
+export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : null);
 
 /** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
 export const DANCES = ["clArms", "clThrice", "clRound", "clFlex", "clRoar", "clSky"] as const;
