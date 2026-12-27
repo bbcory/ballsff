@@ -68,7 +68,7 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 Object.assign(town, { r, env });
 
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
-let cut: { hair: string; beard: string } | null = null;
+let barber: { hair: string; beard: string } | null = null;
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -157,7 +157,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const dressed = () => {
         const a = new Athlete(6.5, ap.build, "arcade", true);
         const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
-        const as = cut ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, cut.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, cut.beard), color: "#1d1512" } } : ap;
+        const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
         const m = withPaint("all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
         // (Walking, nothing is held: his own legs take him.)
         if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
@@ -559,7 +559,7 @@ if (LIVE) {
       shut = null;
       if (got) {
         if ("top" in got) wear = got;
-        else cut = got;
+        else barber = got;
         await now.you?.dress();
       }
       town.back?.();
@@ -578,7 +578,7 @@ if (LIVE) {
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(document.body, () => void back());
       else if (room === "THE SHOE WALL") void shoeStore(document.body, (w) => void back(w), wear, now.night).then(opened, failed);
-      else void freshCuts(document.body, (c) => void back(c), cut ?? {}).then(opened, failed);
+      else void freshCuts(document.body, (c) => void back(c), barber ?? {}).then(opened, failed);
     } catch (e) {
       failed(e);
     }
