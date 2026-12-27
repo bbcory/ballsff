@@ -28,7 +28,7 @@ function behindHim(s: TwoOnTwo): CamWant {
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {
   const m = s.forWhom, me = s.me, wide = Math.min(6, Math.hypot(m.x - me.x, m.y - me.y) * 0.2);
-  return { fx: m.x * 0.62 + me.x * 0.38, fy: m.y * 0.6 + me.y * 0.4, back: 11 + wide, height: 6.4 + wide * 0.3, ahead: 7, speed: 5, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
+  return { fx: m.x * 0.72 + me.x * 0.28, fy: Math.min(m.y, m.y * 0.8 + me.y * 0.2), back: 12 + wide, height: 6.8 + wide * 0.3, ahead: 6, speed: 7, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {

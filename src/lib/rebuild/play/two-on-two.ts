@@ -213,8 +213,9 @@ export class TwoOnTwo extends AirPractice {
         // Nobody: to the one who has at least a chance, or away with it.
         const best = saw.you >= saw.mate ? this.me : this.mate, g = Math.max(saw.you, saw.mate);
         if (g > TWO.tight && best.id === p.looks) return goes(best);
+        // (To the side he is looking at.)
         this.thrownAway = true;
-        return goes(best);
+        return goes(you ? this.me : this.mate);
       }
     }
     if (since > this.lookFor) look(you ? this.mate.id : this.me.id);
