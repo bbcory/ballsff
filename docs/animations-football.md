@@ -198,7 +198,7 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
 
 ## Park football: over a tackler's head (Dec 26)
-`pk_fpark.py`, pack nfl-fpark. Drawn and through the bar; **no game plays it yet**, because Park football has no screen.
+`pk_fpark.py`, pack nfl-fpark. Hooked up at the Lot (stage3d.ts `overhead`): the side with the ball on fire (`sim.lit.o`) and the hurdle said clean. To see it: `lot-film.html?arcade=1&only=head`.
 - `pkOver`: a hand on the man's back, a whole turn in the air, and he runs on. `pkUnder`: the man he goes over. For a side on fire only.
 - When: the hurdle starts as `hurdle4`, whose first 8 frames it shares. On `beat:hurdle:<runner>:<tackler>:2` (clean) show `pkOver` with
   `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
@@ -214,7 +214,7 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - `jam:…:miss`: a person's corner → `cbStumble`. The computer's has had his hands knocked away: `dlKnock` and `cbBite`, not from this pack.
 - A person's corner who hits as the ball comes (`ooBall.play` 2): `Stage.drives()` starts `cbPop` or `cbPopOff` before the ball is there; `oo:ball:hit` → `wrPopDrop` or `wrPopHold`.
 - `oo:ball:swat`: the swat already on its way to the ball stays; only with none does `cbLate` / `cbLateMiss` play. `oo:ball:pick:1` → `wrRobbed`; the corner's half is a catch of his.
-- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used: `cbWhiff`, `cbOver`.
+- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used and so not in the pack: `cbWhiff`, `cbOver`.
 - See them with the real rules and camera: `duel-film.html?arcade=1&only=jam,held,gone,swat,swat0,pick,pop,pop0`.
 - `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.
 
@@ -247,3 +247,54 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **The ball decided** (`man.yields`): the corner is off the man at once, `twLetGo` or `twMissed` by turns, from the waist up while the game takes him aside. They are apart about
   0.3 to 0.4 seconds after they land.
 - Measured on 400 balls (Dec 26, with the ten dives in): the corner's leaps 86 without this part, 39 with it, none of them in these moves; picture and result disagree 13 and 10 times.
+
+## Feel first: mossed, and after the catch (BB Players/FEEL.md)
+- **Mossed** (`pk_moss.py`, pack nfl-moss): when the loser of a fight goes down for it (`contact.after` "down", the other one has it) he gets `mossBack` or `mossSit` by turns instead of his
+  half of the pair: over backwards in the air, on his back at frame 17. He lies there as long as the rules say (`man.down`), and gets up in the last 0.45 seconds of it.
+- **Brought down** (`run-after.ts`): the word `air:tackle:<one>:<other>`; the runner is the one with the ball. They lie until 0.85 s after it. From in front `tkFront2` or `tkFront1`, from behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
+  on one spot of the grass from then on: the rules have to stop them both.
+- **In the end zone**: the word `air:ran:<who>:touchdown`. Six big ones (`clArms`, `clThrice`, `clRound`, `clFlex`, `clRoar`, `clSky`), everybody keeps his own, 1.45 seconds.
+- To see them without the rules: `four.html?arcade=1&only=over&moss=1`, `&then=tackle`, `&then=td`.
+- With the rules (feels B and C): `&feel=C&over=tackled`, or `&feel=C&over=touchdown&los=70`; `&lie=0.45` keeps them down that much longer.
+- **A cut loses the corner**: the word `air:cut:<runner>:<corner>`; he stumbles on the way he was going (`adStumble`). To see it: `&feel=C&cut=1`.
+- Where the tackles of ONE ON ONE come from (3000 balls by its rules): two in three from the side, one in three from behind, none from in front. So the side has four (`tkSide3`, `tkSwing`,
+  `tkTrip`, `tkSide1`), each in its turn.
+- **Over the line** (`pk_over.py`, pack nfl-over): `air:td` with the corner within 1.2 yards, on his feet: `tkOver` (from in front `tkFwd`), laid out over it with the ball in his palm. About one catch in a hundred.
+- `clRound`: up, once right round in the air, the fist high; one of the six dances. To see one of those: `&over=tackled&where=side`, `&over=touchdown&yard=1&los=58&tries=400`.
+- **The lunge**: the word `air:lunge:<corner>`: `ovLunge`, one long low bound with both arms out, laid out flat about 0.15 s after the word (he can grab from 0.3 s on). Then the tackle, or `air:cut`. To see it: `&feel=C&lunge=1`, with `&over=tackled` or `&cut=1`. (A name that begins with `df` is a jump: air-men.ts ends it on the grass.)
+- Is it drawn the same to a hair? `asame.html?arcade=1&feel=A&n=14` on two versions: one number a ball. Feel A has to come out the same as on main.
+- **A lunge that got nothing** and the run is over (`air:ran` touchdown, out or free): `ovSlide`, flat on the grass and on, down for a second. After a tackle the corner gets up 0.4 s after the man.
+- **Up again** in B and C (`Rig.goOn`): from the moment the rules let him run he goes on from where he is seen and makes up the rest at 7 yards a second. `asame.html?arcade=1&on=1&feel=C&n=3` plays balls one after the other and lists everybody who goes farther in one picture than he runs (`leaps`: none).
+- **Room**: football's packs may be 1.5 MB together (packs.test.ts). What is drawn and asked for by nothing stands as `@rests` in its pk_ file and is not packed: `adSide`, `adBack`, `adOn`, `ldHit`, `cbWhiff`, `cbOver`.
+- **Close up** (nearer than 1.6 yards) the lunge is `ovGrab`: one step into him and both arms round him; `ovLunge` needs room.
+- In a spin and a juke his feet go as drawn (athlete.ts `steps`): held to the grass as in running, they were dragged round (0.44 of his height). nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
+
+## Tackles out of the dive, and the dive that got nothing (pack `nfl-lay`, ONE ON ONE in feels B and C)
+
+The older pairs (`tk…`) have a tackler who comes on his feet. After the corner's lunge (`ovLunge`) he stood up beside the man for a moment before anything happened, and both stopped where they were.
+`run-after.ts` therefore has two lists: `SHORT` for a corner on his feet, `LAID` for one who lunges (`ovLunge`, and `ovGrab` from close up). Frame 0 of the corner in every `ly…b` is `ovLunge` laid out.
+
+- `lyBig` (side): off both feet, carried two yards. `lySide` (side): arms round his thighs, over together. `lyDrag` (behind): he drags the man three steps and falls with the ball out in front.
+  `lyAnkle` (behind and side): a hand on his foot, two long stumbling steps, down full length. Drawn from the runner's left; the stage turns them over.
+- On his feet (`RUN_DOWN`, 24 of 52 tackles in the count of December 27, 2026): `lyWrap` (side, round his waist), `lyRide` (behind, up on his back), `lyWheel` (side, the two wheel round each other), two older ones in between.
+- They go on the way he ran, so his ring and the pictures of `tackles.ts` follow his hips (`Rig.hipsAt`), not the spot of the rules.
+- A cut that answers the lunge (`air:cut`): `lsFace` (chest, slide, springs up), `lsRound` (swings right round, a hand to the grass), `lsRoll` (over his shoulder), each in its turn (`beatenBy`). They end where he runs again,
+  as long as `RUNS.cut.beats` has him. On his feet it stays `adStumble`.
+- The bar starts all of these out of `ovLunge`, as the game does. `not-yet.ts` switches a move off altogether: a pair that is in it shows its stand-in.
+- `scripts/athlete/football/tackles.html?arcade=1&feel=B&ids=side:lyBig,cut:lsRoll` films any of them out of a real run from the game's camera.
+
+- In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
+- **The low lunge** (`air:lunge:<id>:low`, two-on-two.ts and ONE ON ONE from batch 11): `lnLow`, down at once. If the rules lay him down after it (nobody there, or hurdled) it is `ovSlide`, up again `UP_FROM` seconds
+  before he may run. Out of it he tackles by the feet or legs (`LOW`). **Stiff arm** (`sim.move`, won, foe): `lnShed`. **Jumped into a standing man** (hurdle, not won, then `tackle:`): `tkFlipOver`.
+  **A plain miss** as the run ends: `ovSlide` and `ovPound` (slaps the grass) one after the other. All of them are in the pack (13 moves); without it the game shows what it did before (`has`).
+
+### In TWO ON TWO and in five on five at the Lot (arcade)
+
+- **TWO ON TWO**: `sim.corners` are both men against him; the rules of the ball know only the one it is about. If the other is within `HELPS` yards on the other side it is a tackle by both (`gangDown`, `…c`). The last man meets him from
+  in front (`SHORT.front`, four ways). A cut that beats him is said like every other one (`air:cut:<runner>:<him>`); nearer than `DIVES` he throws himself at him.
+- **Five on five** (`lotDown`, `lotBeaten`): only with both really running, no line that counts within `AHEAD` yards ahead of him, and room at the side. What was just seen isn't seen again (`Stage.lastDown`).
+- **The fence** (`keepIn`): beside the side line the fall is turned toward the field, as little as it takes, both men together; `lyBig` is not picked there.
+- `Rig.show({ keeps: true })` (`Athlete.keeps`): a man whose hips are twisted sideways comes into a move on its own ground from where he is seen. Without it he jumped up to 1.5 yards in the first picture. Only the tackles ask for it.
+- `scripts/athlete/football/brought.html?arcade=1&game=two|lot&n=60` plays whole games and says what was seen: tackles, repeats, jumps, and how far anybody is over the side line.
+- **Near the goal line** (`shortOf`): where he would lie over it and the rules say it is no touchdown, he is stopped where he was caught (`SHORT_OF`).
+- **Up again** (`Stage.offHim`): both make room for each other while they get up (`Rig.makesRoom`, `ELBOW_ROOM`); after `tkHit` the tackler is still on his feet and only straightens up. The ring stays under him (`Rig.middle`, eased).

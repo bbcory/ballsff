@@ -9,6 +9,7 @@
  * guarding it, or whoever pressed last. He plays through the game's own one-player controls, with every wind-up to read.
  * The other seats' men are steered from their sticks, and a button makes its seat the lead for that press.
  */
+import type { Habit } from "./stand";
 import { CALL_FOR } from "@/lib/rebuild/nba/play/ai";
 import { cueFor, type Cue } from "@/lib/rebuild/nba/play/arcade";
 import { HoopSim, IN, MOVES, type Ent, type MoveKind, type PPlayer, type SimOptions } from "@/lib/rebuild/nba/play/sim";
@@ -27,17 +28,31 @@ export interface ParkSetup {
   to?: number;
   by?: number;
   ones?: boolean;
+  /** One on one (rules.ts `run`): no checks; who has the ball after a basket. */
+  run?: "loser" | "winner";
+  /** One on one: the one thing the away man always does (stand.ts). */
+  habit?: Habit;
+  /** The rules from before Cory's court rules (rules.ts `court`): games with friends. */
+  old?: boolean;
+  /** The first game he ever plays here: a wide gold on his shot bar until he has made a basket (rules.ts). Only the door sets it. */
+  wide?: boolean;
+  /** One on one: after this many steps the next basket wins (rules.ts). */
+  last?: number;
   /** Who has it first (left out: the seed decides). */
   first?: 0 | 1;
   /** How the squad's computer men think (left out: good teammates). */
   mates?: Brain;
   /** The arcade game's "knowing what is coming" rules for whoever defends in person. */
   read?: boolean;
+  /** Park's button on B: the man on the ball slides with him and cuts him off (ahead.ts). Left out: as it always was. */
+  ahead?: boolean;
   /**
    * People on the other team too: its three men, and which of them people play (seats 3, 4 and 5, in that order). Left out,
    * the other team is the computer's team `foe`. (With it, `foe` only names the look, and both teams' computer men think alike.)
    */
   away?: { squad: PPlayer[]; seats: number[] };
+  /** How that team's computer men think (left out: as the squad's do). */
+  awayBrain?: Brain;
   /** How many games in a row his team had won before this one (sim.park.wins: for the drawing only, no rule reads it). */
   wins?: number;
   /** The Old Gym: five on five on the whole floor against these five. (`squad` is then five, and `foe` only names the game.) */
@@ -56,6 +71,8 @@ export interface ParkSave {
   v: 1;
   /** Steps played when it was taken. */
   n: number;
+  /** Steps played before that, if this game had itself been carried on (one on one: what `last` counts from). */
+  ago?: number;
   score: [number, number];
   /** Who has the ball: 0 the squad, 1 the computer. */
   off: 0 | 1;
@@ -68,6 +85,8 @@ export interface ParkSave {
 /** One recorded input: [step, seat, code, a, b]. Codes are the game's own (`IN`), and 20 = a seat is handed to the computer (a = 0) or back (1). */
 export type ParkInput = [number, number, number, number, number];
 export const SIT = 20;
+/** 21 = how they guard from here on: `a` 1 = B, 0 = A (`ParkSetup.ahead`). */
+export const GUARD = 21;
 /** The first seat of the other team. */
 export const AWAY = 3;
 
@@ -106,9 +125,9 @@ export function parkOptions(s: ParkSetup): SimOptions {
     // (No clock: a "quarter" long enough that it never ends, and that nobody's legs go.)
     quarter: 600,
     human: [ids.length > 0, ids1.length > 0],
-    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
+    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), ...(s.habit ? { habit: s.habit } : {}), ...(s.wide ? { wide: true } : {}), ...(s.old ? {} : { court: true }), ...(s.last ? { last: s.last, ago: from ? from.n + (from.ago ?? 0) : 0 } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
 }
 
@@ -176,7 +195,8 @@ export class ParkGame {
 
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
-    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on) };
+    const ago = this.sim.park!.rules.ago;
+    return { v: 1, n: this.sim.n, ...(ago ? { ago } : {}), score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on) };
   }
   /** A game carried on from a save, on any machine. */
   static load(setup: ParkSetup, save: ParkSave): ParkGame {
@@ -188,6 +208,14 @@ export class ParkGame {
     if (k !== undefined) this.lead0(k);
   }
 
+  /** His gold is still wide: he hasn't made a basket yet. */
+  get wide(): boolean {
+    return this.sim.park!.wide > 0;
+  }
+  /** One on one: it has gone on long enough, and the next basket wins. (The event `sudden` is there once, as it begins.) */
+  get sudden(): boolean {
+    return this.sim.park!.sudden;
+  }
   get over(): boolean {
     return this.sim.phase === "final";
   }
@@ -264,6 +292,11 @@ export class ParkGame {
     if (s && s.on !== person) this.apply([this.sim.n, seat, SIT, person ? 1 : 0, 0]);
   }
 
+  /** The button in the corner: how they guard, A (false) or B (true). For both teams, from the next step on, and part of the recording. */
+  guard(ahead: boolean) {
+    if (!!this.sim.arc?.rules.ahead !== ahead) this.apply([this.sim.n, this.setup.seats.length ? 0 : -1, GUARD, ahead ? 1 : 0, 0]);
+  }
+
   /** One button as it comes off the wire: `[code, a, b]` (the game's own codes), seen `late` steps ago on that phone. */
   press(seat: number, [code, a, b]: readonly [number, number, number], late = 0) {
     this.seen(seat, late);
@@ -283,6 +316,10 @@ export class ParkGame {
     this.inputs.push(inp);
     const p = sim.park!;
     const t = s.team;
+    if (code === GUARD) {
+      sim.arc!.rules.ahead = a === 1;
+      return;
+    }
     if (code === SIT) {
       s.on = a === 1;
       const me = this.manOf(seat);
@@ -296,7 +333,7 @@ export class ParkGame {
     if (!s.on) return;
     // The ball is being checked: any button is "get on with it" and nothing else. (The stick is kept, for when it is live.)
     if (p.check && code !== IN.stick) {
-      if (code !== IN.seen && code !== IN.shootUp) p.check.skip = true;
+      if (code !== IN.seen && code !== IN.shootUp) (p.check.skip = true), (p.check.tapped ??= p.check.t);
       return;
     }
     if (code === IN.stick) {

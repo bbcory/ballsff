@@ -3,6 +3,7 @@
 //   two=1&seat=0 (or 1): two people, as Park online's link would hand the game to this screen: the door is made and stepped here, outside
 //   the screen, and every choice and press goes through `drive`. The other seat's person is "there" and presses nothing.
 //   practice=1: catch practice instead of a game.
+//   today=1: with practice=1, Today's man switched on for this page.
 //   frames=1: a stand-in for the browser's frame clock, for a pane that is not on screen (looking only).
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -13,8 +14,22 @@ import type { FootballPos } from "@/lib/career/contract";
 import { testPlayer } from "@/lib/career/nfl/world/testkit";
 import { FOOT_RULES } from "@/lib/park/football/rules";
 import { lotPlayer } from "@/lib/park/football/you";
+import { TODAY } from "@/lib/park/today";
+import { AirPractice } from "@/lib/rebuild/play/air-practice";
+
+// (This test page only: the practice's ball in the air can be read by a script that plays it, ?practice=1. `window.__one` is the one being stepped.)
+{
+  const P = AirPractice.prototype as unknown as { step: (...a: unknown[]) => unknown };
+  const step = P.step;
+  P.step = function (this: AirPractice, ...a: unknown[]) {
+    (window as unknown as { __one?: AirPractice }).__one = this;
+    return step.apply(this, a);
+  };
+}
 
 const q = new URLSearchParams(location.search);
+// (This test page only, ?today=1: Today's man as if he were switched on, to look at him as the corner.)
+if (q.get("today")) TODAY.on = true;
 // to=8: a short game, to see the end of one.
 // ?me=QB (or WR, CB...): a made-up career player of that position instead of the stand-in, as the page would hand him over.
 const me = q.get("me") ? lotPlayer({ ...testPlayer(q.get("me") as FootballPos, 72, { seed: 5 }), first: "Cory", last: "Rines", num: "12" }) : undefined;

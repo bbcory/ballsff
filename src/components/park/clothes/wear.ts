@@ -14,6 +14,7 @@ import { clamp, downArm, HC, KIND, lerp, type Part, type Skull, smooth, tube, ty
 import { ART_COLS, cellOf, CLOTH_FILE, FORM, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILE, TILES } from "./art";
 import { PATTERNS, type Pattern, TOP_GLSL } from "./patterns";
 import { STREET_FILES, STREET_LEVELS } from "./street-data";
+import { GOLD } from "@/lib/park/gold-gloves";
 
 type Level = 0 | 1 | 2;
 export { PATTERNS, type Pattern } from "./patterns";
@@ -61,8 +62,8 @@ export interface Outfit {
   /** On his back, the strap across his chest. Not over a vest. */
   bag?: "none" | "yes";
   bagC?: string;
-  /** Gloves on both hands. */
-  gloves?: "none" | "both";
+  /** Gloves on both hands. Gold: won, never picked by color (lib/park/gold-gloves.ts). */
+  gloves?: "none" | "both" | "gold";
   gloveC?: string;
   /** What is printed on it (art.ts): a pattern all over his top or his legs, a drawing on his chest and on his back, and their own color. */
   topX?: string;
@@ -90,7 +91,7 @@ const ONE_OF = {
   socks: ["low", "high"],
   sleeve: ["none", "left", "right", "both"],
   bag: ["none", "yes"],
-  gloves: ["none", "both"],
+  gloves: ["none", "both", "gold"],
 } as const;
 /** Drawings that were drawn anew under another name: an outfit kept or sent with the old one has the new one on. */
 const REDRAWN = new Map<unknown, string>([["fireball", "fuse"], ["gator", "bones"]]);
@@ -120,11 +121,13 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC", "gloveC", "printC", "shoeC2"]) if (hex(o[k])) out[k] = o[k];
   for (const k of ["front", "back", "hatF"]) o[k] = REDRAWN.get(o[k]) ?? o[k];
   for (const [k, l] of Object.entries(PRINTED)) if (o[k] === "none" || l.some((x) => x.v === o[k])) out[k] = o[k];
+  // (Switched off, nobody has them: whoever kept or sent them has plain ones.)
+  if (out["gloves"] === "gold" && !GOLD.on) out["gloves"] = "both";
   if (typeof o["number"] === "boolean") out["number"] = o["number"];
   return out as unknown as Outfit;
 }
 /** The outfit as his gear, which every scene already hands to him. */
-export const gearOfOutfit = (o: Outfit): GearPick => ({ ...(o.topX ? { clTopX: o.topX } : {}), ...(o.lowX ? { clLowX: o.lowX } : {}), ...(o.front ? { clFront: o.front } : {}), ...(o.back ? { clBack: o.back } : {}), ...(o.printC ? { clPrintC: o.printC } : {}), ...(o.numX ? { clNumX: o.numX } : {}), ...(o.hatX ? { clHatX: o.hatX } : {}), ...(o.hatF ? { clHatF: o.hatF } : {}), ...(o.shoeX ? { clShoeX: o.shoeX, clShoeC2: o.shoeC2 ?? o.printC ?? o.topA } : {}), ...(o.gloves === "both" ? { clGlove: o.gloveC ?? o.topB } : {}), clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && !closed(o.top) ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
+export const gearOfOutfit = (o: Outfit): GearPick => ({ ...(o.topX ? { clTopX: o.topX } : {}), ...(o.lowX ? { clLowX: o.lowX } : {}), ...(o.front ? { clFront: o.front } : {}), ...(o.back ? { clBack: o.back } : {}), ...(o.printC ? { clPrintC: o.printC } : {}), ...(o.numX ? { clNumX: o.numX } : {}), ...(o.hatX ? { clHatX: o.hatX } : {}), ...(o.hatF ? { clHatF: o.hatF } : {}), ...(o.shoeX ? { clShoeX: o.shoeX, clShoeC2: o.shoeC2 ?? o.printC ?? o.topA } : {}), ...(o.gloves === "gold" ? { clGlove: GOLD.hex, clGold: "yes" } : o.gloves === "both" ? { clGlove: o.gloveC ?? o.topB } : {}), clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && !closed(o.top) ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
 
 /** The pieces that are here, by size of player. Each is a small file of its own. */
 const packs: Record<string, Shaped>[] = [{}, {}, {}];
@@ -744,16 +747,17 @@ function printed(gear: GearPick) {
  * everybody on the floor, uniforms too: one version to build. Whoever makes men says first who they are: `dressGame` for a game, `withPaint` for
  * a stage. The closet shows him in his own first and gets everything ready behind him.
  */
-type Paint = { key: string; head: string; body: string };
+type Paint = { key: string; head: string; body: string; gold?: boolean };
 const HEAD_TEXT = `${HEAD_GLSL}\nuniform float hatSeam;`;
 const texts = new Map<string, Paint>();
-/** What an outfit needs of it, as words: k33 a garment, t2 a two-color pattern, h-1 a kind of hat, f3 a worked-out form, pattern, drawing, n1 a number. */
+/** What an outfit needs of it, as words: k33 a garment, t2 a two-color pattern, h-1 a kind of hat, f3 a worked-out form, pattern, drawing, n1 a number, gold what is of gold. */
 export function needsOf(gear: GearPick): string[] {
   const [top, low] = [gear["clTop"], gear["clLow"]];
   if (!top || !low) return [];
   const out = [`k${top === "hoodie" ? KINDS.top : KINDS[top as "tee"]}`, `k${low === "joggers" ? KINDS.low : KINDS[low as "jeans"]}`];
   const shoes = gear["clShoes"] ?? "plain";
   if (shoes !== "plain") out.push(`k${KINDS[shoes as "runner"]}`);
+  if (gear["clGold"]) out.push("gold");
   const hat = gear["clHat"] ?? "none";
   if (hat !== "none" && hat !== "phones") out.push(`k${KINDS.hat}`, `h${hatSeamOf(gear)}`);
   if ((gear["clChain"] ?? "none") !== "none") out.push(`k${KINDS.chain}`);
@@ -792,7 +796,7 @@ export function paintFor(needs: Iterable<string> | "all"): Paint {
       .replace(/\bUSE_FORM\b/g, String(some("f")))
       .replace(/\bUSE_DRAWING\b/g, String(on("drawing")))
       .replace(/\bUSE_NUMBER\b/g, String(some("n")));
-  const made = { key, head: cut(HEAD_TEXT), body: cut(BODY_GLSL) };
+  const made = { key, head: cut(HEAD_TEXT), body: cut(BODY_GLSL), ...(all ? GOLD.on : has.has("gold")) ? { gold: true } : {} };
   texts.set(key, made);
   return made;
 }
@@ -847,8 +851,8 @@ const paintOf = (gear: GearPick): Record<string, THREE.IUniform> => ({
   bagC: { value: color(gear["clBagC"], "#1b1e26") },
   longA: { value: color(highSocks(gear) ? gear["clSockC"] : undefined, "#f4f4f2") },
   longB: { value: color(gear["trimC"], "#1d4ed8") },
-  // (Gloves: football's own, painted on his hands.)
-  ...(gear["clGlove"] ? { gloveOn: { value: 1 }, gloveC: { value: color(gear["clGlove"], "#f4f4f2") }, edgeC: { value: color(gear["clGlove"], "#f4f4f2").multiplyScalar(0.55) } } : {}),
+  // (Gloves: football's own, painted on his hands. 2: gold.)
+  ...(gear["clGlove"] ? { gloveOn: { value: gear["clGold"] ? 2 : 1 }, gloveC: { value: color(gear["clGlove"], "#f4f4f2") }, edgeC: { value: color(gear["clGlove"], "#f4f4f2").multiplyScalar(0.55) } } : {}),
   ...printed(gear),
 });
 

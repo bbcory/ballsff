@@ -8,7 +8,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { highFor, HighShow } from "./air-highs";
 import { DiveShow, diveFor, handsOf, stretches } from "./air-dives";
 import { PairMan } from "./air-pair";
-import { type Chosen, chooseCatch } from "./catch-choice";
+import { type Chosen, chooseCatch, goesOn, tightCatch } from "./catch-choice";
 import { HIGHS } from "./highs";
 import { atHand, broughtIn, from, type Hands, helps, IN, IN_LOW, letGo, type Man3, shortOf, sideOf, SNAP, SOON, type ToBall, type V3 } from "./in-the-air";
 import { beside, follow, type Rival, type Struck } from "./up-together";
@@ -22,7 +22,7 @@ export interface Shown {
   readonly doing: string;
   /** Where the ball is when he has it tucked away (scene). */
   readonly hand: { x: number; y: number; z: number };
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; /** Only from the waist up: his legs go on with what they do. */ top?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Where in a held move he is (0 to 1). */
   seek?(u: number): void;
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
@@ -43,12 +43,26 @@ export interface Shown {
   joints(): { shoulders: [V3, V3]; chest: V3 };
   /** Where a ball is that he has in his hands (or in that one), as they are drawn now; `aim` = which of them is nearer to it counts when they are far apart. */
   inPalms?(one: 0 | 1 | null, aim: V3): V3;
+  /** Where the ball is in his hands or on its way from them to his arm. */
+  ballAt?(): V3;
 }
 const HALF = FIELD_W / 2;
 const scene = (x: number, y: number, z: number): V3 => [x - HALF, z, -y];
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** All jumps are drawn on one clock: this many seconds from the press to their end. */
 const DRAWN = 35 / 30, DOWN = 0.75;
+/** Out of its way a ball goes no quicker than this (yards a second), and to a hand that only knocks it away no farther than this (yards). */
+const ASIDE_AT = 13, KNOCKED = 0.5;
+/** So long after he has it his eyes are still on it (seconds). */
+const WATCHES = 0.5;
+/** Back to his place (yards a second). */
+const HOME = 4;
+/** What his arm is short of a ball he is drawn nearer to it: so fast (yards a second), and no farther from his place than this (yards). */
+const GOES = 7, FARTHEST = 1.1;
+/** So far apart two are drawn who are laid out side by side (yards, middle to middle). */
+const APART = 1.3;
+/** And one laid out from one on his feet. */
+const PAST = 1.15;
 /** From his chest to where he carries it. */
 const AWAY = 0.2;
 
@@ -127,16 +141,21 @@ export class AirMan {
    *  this much farther until the ball is there (contact.ts). */
   step(r: Shown, m: Man, w: Air, dt = 1 / 60, other: Rival | null = null, bring?: (dx: number, dy: number) => void, foe: Man | null = null) {
     // (Another ball, another world: nothing of the last one.)
-    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = this.high = null), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
+    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = this.high = null), (this.less = [0, 0]), (this.beside = [0, 0]), (this.gap = this.late = null), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
-    if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
+    if (m.leap && m.leap !== this.left) {
+      // (Off his feet: the catch he was going to make on them is none any more. Left standing, nobody brought the ball in.)
+      if ((w.feel ?? "A") !== "A" && this.plan) (this.plan = null), (r.grab = null);
+      this.leaves(r, m, m.leap.kind);
+    }
     this.left = m.leap;
     this.pair.avoid = this.caught.slice(0, 2);
+    this.pair.falls = (w.feel ?? "A") !== "A";
     const paired = this.pair.step(r, m, foe, w.t, bring);
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
-    if (this.wasUp && !m.leap) this.lands(r, m);
+    if (this.wasUp && !m.leap) this.lands(r, m, (w.feel ?? "A") !== "A" && w.held === this.id);
     // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
     if (!m.leap && /^(au|hi)/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
     // (One of the pair's or the defender's that nobody plays any more: settled anew as he came down, it would hold him for good.)
@@ -160,7 +179,16 @@ export class AirMan {
     if (w.held !== this.id) this.met = null;
     // Out of a bump and still up there: on with the jump where it is by now.
     if (!paired && this.jump && m.leap?.kind === "jump" && !r.doing && w.t - m.leap.at < m.leap.len * 0.9) r.show(this.jump.id, { flip: this.jump.flip, in: 0.1, out: 0.22, from: ((w.t - m.leap.at) * (DOWN / m.leap.len)) / DRAWN, speed: DOWN / m.leap.len });
-    if (this.dive && !this.dive.step(r, m, w.t, dt)) this.dive = null;
+    if (this.dive) {
+      if ((w.feel ?? "A") !== "A") this.dive.falls(m, w.t, dt);
+      if (!this.dive.step(r, m, w.t, dt)) (this.less = this.dive.short), (this.dive = null);
+      else this.less = this.dive.short;
+    } else if (!this.aside(m, w, dt) && (this.less[0] || this.less[1])) {
+      // (Up again with something of it left: he makes it up as he runs.)
+      const far = Math.hypot(...this.less), q = Math.max(0, 1 - (4 * dt) / Math.max(1e-3, far));
+      this.less = q < 0.01 ? [0, 0] : [this.less[0] * q, this.less[1] * q];
+    }
+    if ((w.feel ?? "A") !== "A") this.parts(m, foe, dt, r.doing);
     // One at the top of his jump, nobody up there with him: it has a drawing of its own.
     const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
     // (Not one of his last two: then it is one of his other jumps.)
@@ -183,8 +211,14 @@ export class AirMan {
     return this.pair.face;
   }
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
-  away(r: Shown, now: number) {
+  away(r: Shown, now: number, dt = 1 / 60) {
+    // (Still drawn a little beside his place: he makes it up on his way, not in one picture.)
+    const far = Math.hypot(...this.owes), q = far < 0.02 ? 0 : Math.max(0, 1 - (HOME * dt) / far);
+    [this.less, this.beside] = [[this.less[0] * q, this.less[1] * q], [this.beside[0] * q, this.beside[1] * q]];
+    this.owes = [this.owes[0] * q, this.owes[1] * q];
     this.pair.away(r, now);
+    // (What he was about to catch is nothing to him any more: left standing, the next ball was drawn towards him, yards from where it is.)
+    this.pull = this.holds = this.shown = this.was = this.went = this.met = null;
     // (A stumble or a jump of his doesn't hold him either.)
     if (/^(ldTrip|au|hi)/.test(r.doing)) r.quit(0.16);
     [r.up, r.toBall, this.world, this.jump] = [0, null, null, null];
@@ -204,11 +238,20 @@ export class AirMan {
     if (!h || !r.inPalms || !(this.pull || this.shown)) return;
     const c = r.inPalms(h.one, h.to);
     if (this.pull) this.pull.by = [c[0] - h.to[0], c[1] - h.to[1], c[2] - h.to[2]];
-    if (this.shown && h.rest) this.shown = c.map((x, i) => x * h.e + h.rest![i]! * (1 - h.e)) as unknown as V3;
+    // (Where his arm has it as he is drawn now: where it was a picture ago is half a foot behind him at a run.)
+    const rest: V3 | null = h.rest && (this.world?.feel ?? "A") !== "A" ? [r.hand.x, r.hand.y, r.hand.z] : h.rest;
+    if (this.shown && rest) this.shown = c.map((x, i) => x * h.e + rest[i]! * (1 - h.e)) as unknown as V3;
   }
 
   /** The dive he is in, from the press until he runs. */
   private dive: DiveShow | null = null;
+  /** Where he is drawn against where the game has him (yards, map), in a dive and until he has made it up (air-dives.ts `short`). */
+  owes: [number, number] = [0, 0];
+  private less: [number, number] = [0, 0];
+  /** How far his hand is short of the ball (yards, map), and how long until it is there. */
+  private gap: { by: [number, number]; left: number } | null = null;
+  /** When he began to go for this ball: seconds before it is there. */
+  private late: { n: number; left: number } | null = null;
   /** The way he has to be turned for it (radians, as `dir`); null: as the rules have him. */
   get face(): number | null {
     return this.dive?.face ?? null;
@@ -248,19 +291,60 @@ export class AirMan {
     if (a || b) bring((s * a + k * b) * m.tall, (k * a - s * b) * m.tall);
   }
 
-  private lands(r: Shown, m: Man) {
+  private lands(r: Shown, m: Man, /** He has it and is going on with it (tight feels). */ runs = false) {
     // (Clean: the jump he is in comes down by itself.)
     this.jump = null;
     // (Those drawings have a landing of their own, a stumble too; only a fall is not in them.)
-    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && m.down <= 0)) return;
+    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && (m.down <= 0 || this.pair.lies))) return;
     if (m.down > 0) r.show("ldBack", { in: 0.1, out: m.side === "d" ? 0.4 : 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
     else if (m.slow > 0.3) r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
+    // (In stride: his chest takes the landing and his arms catch up. Only that: his legs are the thumb's the moment he is down.)
+    else if (runs && Math.hypot(m.vx, m.vy) > 3.5) r.show("lnRun", { flip: this.nth % 2 === 1, in: 0.08, out: 0.22, top: true, speed: 1.25 });
+  }
+  /** On his feet: he is drawn that much beside his place that the ball comes into the hands of his catch, all of it as it is there. True: he is on his way to it. */
+  private aside(m: Man, w: Air, dt: number): boolean {
+    if (this.gap) {
+      const { by, left } = this.gap, all = Math.hypot(...by), q = all < 0.04 ? 0 : Math.min(1, dt / Math.max(dt, left), (GOES * dt) / all), next: [number, number] = [this.less[0] + by[0] * q, this.less[1] + by[1] * q];
+      if (Math.hypot(...next) < FARTHEST) this.less = next;
+      return true;
+    }
+    const c = m.contact, p = this.plan;
+    if ((w.feel ?? "A") === "A" || !c || !p?.c || p.n !== c.n || m.leap || c.ends === "short" || w.held || c.t <= w.t) return false;
+    const [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)], { ahead, right } = p.c.left, to = [(s * ahead + k * right) * m.tall, (k * ahead - s * right) * m.tall] as const;
+    const ox = to[0] - this.less[0], oy = to[1] - this.less[1], far = Math.hypot(ox, oy), q = Math.min(1, dt / Math.max(dt, c.t - w.t), (6 * dt) / Math.max(1e-6, far));
+    this.less = [this.less[0] + ox * q, this.less[1] + oy * q];
+    return true;
+  }
+  /** The corner, laid out for the same ball: the game may have the two in one place. He is drawn beside the other one, on the side he is on, until they get up. */
+  private beside: [number, number] = [0, 0];
+  private flew = 0;
+  private parts(m: Man, foe: Man | null, dt: number, doing: string) {
+    const laid = (x: Man) => x.leap?.kind === "dive" || (x.down > 0 && x.leap === null);
+    let to: [number, number] = [0, 0];
+    if (m.side === "d" && foe && laid(m) && laid(foe)) {
+      const way = foe.leap?.way ?? foe.dir, s = Math.sin(way), k = Math.cos(way), dx = m.x - foe.x, dy = m.y - foe.y, on = dx * s + dy * k, off = dx * k - dy * s;
+      // (Head to feet they are two yards long and more.)
+      if (Math.abs(on) < 0.8 * m.tall && Math.abs(off) < APART) {
+        const side = Math.abs(this.beside[0] * k - this.beside[1] * s) > 0.05 ? Math.sign(this.beside[0] * k - this.beside[1] * s) : off < 0 ? -1 : 1, by = side * APART - off;
+        to = [k * by, -s * by];
+      }
+    } else if (m.side === "d" && foe && !foe.leap && foe.down <= 0 && laid(m) && !/^(tk|br)/.test(doing)) {
+      // (He is on his feet: past him, not through his legs. Along the way he flew, for as long as he lies there.)
+      if (m.leap) this.flew = m.leap.way;
+      const s = Math.sin(this.flew), k = Math.cos(this.flew), dx = m.x - foe.x, dy = m.y - foe.y, on = dx * s + dy * k, off = dx * k - dy * s, now = this.beside[0] * k - this.beside[1] * s;
+      const near = Math.max(0, Math.min(1, (1.3 * m.tall - Math.abs(on)) / (0.5 * m.tall))), side = Math.abs(now) > 0.05 ? Math.sign(now) : off < 0 ? -1 : 1, by = Math.max(0, Math.min(1.3, PAST - side * off)) * near * side;
+      to = [k * by, -s * by];
+    }
+    const ox = to[0] - this.beside[0], oy = to[1] - this.beside[1], far = Math.hypot(ox, oy), most = (m.leap ? 8 : HOME) * dt, q = far > most ? most / far : 1;
+    this.beside = [this.beside[0] + ox * q, this.beside[1] + oy * q];
+    this.owes = [this.less[0] + this.beside[0], this.less[1] + this.beside[1]];
   }
   /** On his feet: the catch made for this ball, begun so that its hands are there as the ball is. True: it has him, hands and ball and all. */
   private catches(r: Shown, m: Man, w: Air, c: Contact | null, bring?: (dx: number, dy: number) => void): boolean {
     if (c && (c.stance === "stand" || c.stance === "run") && this.plan?.n !== c.n) {
       // Settled anew: another ball for him, or the same one otherwise. (What he has begun he goes on with, if it is still that one.)
-      const his = this.pair.alone, one = !his ? (c.ends === "short" ? null : chooseCatch(c, this.last)) : his.id.startsWith("ct") ? his : null;
+      const his = this.pair.alone, tight = (w.feel ?? "A") !== "A", on = tight && this.plan?.on ? this.plan.c : null;
+      const one = !his ? (c.ends === "short" ? null : (goesOn(c, on) ?? (tight ? tightCatch(c, this.last) : chooseCatch(c, this.last)))) : his.id.startsWith("ct") ? his : null;
       this.plan = { n: c.n, c: one, on: !!r.taking && !!one && r.taking.id === one.id };
       if (one && bring) {
         const [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)], { ahead, right } = one.left;
@@ -319,7 +403,7 @@ export class AirMan {
   }
 
   private hands(r: Shown, m: Man, w: Air, rising: number, other: Rival | null, dt: number, c0: Contact | null, whole: boolean) {
-    this.shown = this.pull = this.holds = null;
+    this.shown = this.pull = this.holds = this.gap = null;
     // (As he was drawn last, and as far on as he has gone since: at a full run a picture is a hand's breadth.)
     const on = (p: V3): V3 => [p[0] + m.vx * dt, p[1] + rising * dt, p[2] - m.vy * dt];
     const old = r.joints(), j = { shoulders: [on(old.shoulders[0]), on(old.shoulders[1])] as [V3, V3], chest: on(old.chest) }, c = j.chest, H = r.tall, b = w.ball, inAir = !!m.leap;
@@ -368,7 +452,8 @@ export class AirMan {
       }
       this.met = null;
     }
-    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 && !w.held ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    // (Somebody has it: that touch is over, though the rules leave it on him. He would run on with his hands up where it was.)
     // (`both`: it hops between the two of them. The other one is the one who has let it go, but this hand is on it as well.)
     const touches = !!soon && (soon.his || ("both" in soon && !!soon.both));
     let near: Hands | null = null;
@@ -388,7 +473,18 @@ export class AirMan {
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
-        if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
+        // (A touch that is over stays on him for a moment by the rules: the ball isn't coming to him any more, it is somebody else's to draw.)
+        // (Settled at the last moment, or his hand goes late: from then on, all of it from nothing. It never leaps over to him.)
+        const tight = (w.feel ?? "A") !== "A", ball9 = c0?.n ?? -1;
+        if (!this.late || this.late.n !== ball9) this.late = { n: ball9, left: Math.max(0.05, Math.min(BENDS, t + dt)) };
+        const v = tight ? Math.max(0, Math.min(1, 1 - t / this.late.left)) : u;
+        if ((tight ? v : u) > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: v * v * (3 - 2 * v) };
+        if (tight && this.pull && c0 && c0.ends !== "caught") {
+          const off9 = Math.hypot(...this.pull.by), k9 = off9 > KNOCKED ? KNOCKED / off9 : 1;
+          this.pull = { by: [this.pull.by[0] * k9, this.pull.by[1] * k9, this.pull.by[2] * k9], k: this.pull.k };
+        }
+        // (What his arm is short of it he goes himself.)
+        if (tight && c0 && !this.dive && !this.pair.on && !this.plan?.c) this.gap = { by: [p[0] - at[0], at[2] - p[2]], left: t };
         if (this.pull) this.holds = { one, to: p, e: 1, rest: null };
       }
     }
@@ -431,8 +527,11 @@ export class AirMan {
       const p: V3 = [sh[0] - ahead[1] * out + ((to[0] - sh[0]) / d) * 0.2 * H * u, sh[1] - (0.3 - 0.2 * u) * H, sh[2] + ahead[0] * out + ((to[2] - sh[2]) / d) * 0.2 * H * u], a = t < 0.22 ? 1 : Math.max(0, 1 - (t - 0.22) / 0.1);
       r.toBall = { at: p, k: s ? [0, a] : [a, 0], palm: 0, into: 0.1, trunk: [0, 0], look: to, eyes: 0.5 * a };
     }
-    // He has it: one glance down into his hands.
-    if (!r.toBall && this.has > 0 && this.has < 0.5) {
+    // He has it: he watches it all the way in, whatever else his hands are doing, and then looks up.
+    if ((w.feel ?? "A") !== "A" && w.held === this.id && this.has > 0 && this.has < WATCHES) {
+      const h = on(r.ballAt?.() ?? [r.hand.x, r.hand.y, r.hand.z]), up = Math.min(1, (WATCHES - this.has) / 0.2);
+      r.toBall = r.toBall ? { ...r.toBall, look: h, eyes: Math.max(r.toBall.eyes, up) } : { at: h, k: [0, 0], palm: 1, trunk: [0, 0], look: h, eyes: up };
+    } else if (!r.toBall && this.has > 0 && this.has < 0.5) {
       const h: V3 = [r.hand.x, r.hand.y, r.hand.z];
       r.toBall = { at: h, k: [0, 0], palm: 1, trunk: [0, 0], look: h, eyes: 0.9 };
     }
@@ -445,7 +544,8 @@ export class AirBall {
   private of: object | null = null;
   /** How far it is on its way into his hands (0 to 1): drawn big so that it can be seen, it is a real ball by the time he has it. */
   k = 0;
-  step(w: Air, of: Iterable<AirMan>, dt: number): V3 | null {
+  /** `ahead`: seconds of the game the clock is past the last whole step. In the air the ball is drawn that much farther along its own flight, so that it moves in every picture and not only in those with a step in them. */
+  step(w: Air, of: Iterable<AirMan>, dt: number, ahead = 0, /** The thrower's hand: the last ball comes back into it. */ hand: V3 | null = null): V3 | null {
     const men = [...of];
     const b = w.ball;
     if (!b || w.held) return null;
@@ -453,7 +553,7 @@ export class AirBall {
     if (b !== this.of) (this.of = b), (this.off = [0, 0, 0]), (this.k = 0);
     // Flicked back: out of his hand and away, and it is where the thrower has it as he throws again. One ball, never gone.
     for (const m of men) if (m.flick) {
-      const u = Math.min(1, Math.max(0, m.flick.t - 0.05) / (THROWN - 0.05)), e = u * u * (3 - 2 * u), to = scene(b.x, b.y, b.z), a = m.flick.from;
+      const u = Math.min(1, Math.max(0, m.flick.t - 0.05) / (THROWN - 0.05)), e = u * u * (3 - 2 * u), to = hand ?? scene(b.x, b.y, b.z), a = m.flick.from;
       this.k = 1 - e;
       return [a[0] + (to[0] - a[0]) * e, a[1] + (to[1] - a[1]) * e + Math.sin(Math.PI * e) * 1.6, a[2] + (to[2] - a[2]) * e];
     }
@@ -462,7 +562,11 @@ export class AirBall {
     this.k = best?.k ?? Math.max(0, this.k - dt * 5);
     // On its way in as far as he says; what is left of it afterwards is gone in a moment.
     const f = Math.exp(-dt * 14);
-    for (const i of [0, 1, 2] as const) this.off[i] = best ? best.by[i] * best.k : this.off[i] * f;
-    return [b.x - HALF + this.off[0], Math.max(0.12, b.z + this.off[1]), -b.y + this.off[2]];
+    const to = this.off.map((x, i) => (best ? best.by[i]! * best.k : x * f)), by = to.map((x, i) => x - this.off[i]!), far = Math.hypot(...by), most = (w.feel ?? "A") === "A" ? Infinity : ASIDE_AT * dt;
+    // (Never quicker than a hand would take it there, whatever has been settled anew: what is left of it goes as he has it.)
+    for (const i of [0, 1, 2] as const) this.off[i] += by[i]! * (far > most ? most / far : 1);
+    // (Not once it lies dead, and less and less as it comes into his hands: there it is where his hands are.)
+    const a = w.dead ? 0 : ahead * (1 - (best?.k ?? 0));
+    return [b.x + b.vx * a - HALF + this.off[0], Math.max(0.12, b.z + b.vz * a - (b.pull * a * a) / 2 + this.off[1]), -(b.y + b.vy * a) + this.off[2]];
   }
 }

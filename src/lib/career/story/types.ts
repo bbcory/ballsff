@@ -98,6 +98,8 @@ export interface Scene {
   do?: Effect[];
   /** 3 = main line, always plays when it can. 2 = belongs right now (a benching, a title). 1 = ordinary (the default). */
   rank?: 1 | 2 | 3;
+  /** Takes the place of that scene when they come one at a time (arcade): only one of the two is ever played in a career. */
+  insteadOf?: string;
   /** Steps before it may play again. Left out = once in a career. */
   again?: number;
 }

@@ -49,6 +49,18 @@ const FADE_ELSE = { from: 31, years: [3.5, 4.5, 5.5, 6], late: 7 };
 export const growth: GrowthTable = {
   groups: GROWTH_GROUPS,
   physical: PHYSICAL,
+  // Counted over whole careers (CAREER-GROWTH.md): with a fifth off he is, year by year, where he was before.
+  lesson: 0.8,
+  // How he plays (career/form.ts). `of`: what a lazy and a good scripted thumb answer of what is asked of them (scripts/gameday/career-marks.ts).
+  hand: {
+    of: { QB: [0.7, 0.91], RB: [0.23, 0.56], WR: [0.33, 0.6], TE: [0.32, 0.58], EDGE: [0.5, 0.84], LB: [0.48, 0.82], CB: [0.52, 0.87], S: [0.45, 0.81] },
+    pace: [0.6, 1.3],
+    shut: 9,
+    // (A quarterback's awards raise his ceilings much further than anyone's, whatever his thumb did.)
+    shutAt: { QB: 14 },
+    weigh: { hs: 0.25, college: 0.12, pro: 0.07 },
+    full: 25,
+  },
   age(pos, age) {
     // Fast through 23, slower to 27, steady to 30, then a trickle: skill and reads never stop, they just slow down.
     const gain = age <= 23 ? 1 : age <= 27 ? 1 - (age - 23) * 0.1 : age <= 30 ? 0.6 - (age - 27) * 0.05 : Math.max(0.2, 0.45 - (age - 30) * 0.05);

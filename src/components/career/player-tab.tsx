@@ -4,6 +4,7 @@ import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
 import { categories, spendOf, usedIn } from "@/lib/career/badge-points";
+import { formOf, openTo } from "@/lib/career/form";
 import { animOpen, breakthrough, buildOf, raisedTo, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
 import { abilitiesOf, carried, sliceOk } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
@@ -38,8 +39,8 @@ export interface TabProps {
 /** Basketball files its badges under short codes. */
 const KIND: Record<string, string> = { sht: "Shooting", fin: "Finishing", ply: "Playmaking", def: "Defense", reb: "Rebounding", phy: "Physical", sig: "Takeover" };
 
-export function PlayerTab({ kit, save, set, colors }: TabProps) {
-  const [open, setOpen] = useState<Open>(null);
+export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & { /** The page to open at once. */ first?: "badges" | "skills" | null }) {
+  const [open, setOpen] = useState<Open>(first);
   const p = save.player;
   const t = tableOf(kit, p)!;
   const now = kit.world.now(save.world, p);
@@ -175,6 +176,10 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
   const [mode, setMode] = useState<"train" | "raise">(p.breaks && !p.points ? "raise" : "train");
   const group = t.groups.find((x) => x.k === g)!;
   const raise = mode === "raise" && p.breaks > 0;
+  const arcade = useArcade();
+  // (Arcade: the last points up to a ceiling are open to a man who has been playing well.)
+  const open = arcade && kit.engine.growth.hand ? openTo(p, kit.engine) : p.ceil;
+  const shut = Object.keys(p.now).some((k) => (open[k] ?? 0) < (p.ceil[k] ?? 0));
   return (
     <Page title="Skills" onBack={onBack}>
       {p.points + p.breaks > 0 && (
@@ -183,18 +188,33 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
           <p className="mt-2.5 text-[14px] leading-snug text-muted-foreground">{raise ? "A raise lets one skill go higher than you built it. You earned it. Tap a skill." : `${p.points} training ${p.points === 1 ? "point" : "points"}. Tap a skill to work on it. A point goes further where you have more room to grow.`}</p>
         </div>
       )}
+      {arcade && kit.engine.growth.hand && (
+        <div className="mb-3">
+          <p className="flex justify-between text-[14px] font-semibold">
+            <span>Your form</span>
+            <span>{Math.round(formOf(p) * 100)} of 100</span>
+          </p>
+          <span className="cr-budget-bar mt-1 block">
+            <i style={{ width: `${Math.round(formOf(p) * 100)}%` }} />
+          </span>
+          <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
+            {shut ? "Play your games well and you grow faster, and further: the last points of a skill only open to a man in form. What you have stays yours." : "You are playing well enough to reach every ceiling you have."}
+          </p>
+        </div>
+      )}
       <Chips label="Group" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
       <ul className="rx-panel rx-rows mt-3">
         {[...group.attrs.filter((k) => !(p.open && isIdle(t, k))), ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
-          const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < ceil;
+          const top = open[k] ?? ceil;
+          const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < top;
           return (
             <li key={k}>
-              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k)))} className="cr-skill">
+              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k, open)))} className="cr-skill">
                 <span>
                   <b>{t.attrName[k] ?? "Feel for the game"}</b>
-                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${raisedTo(t, p, k) - ceil}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
+                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${raisedTo(t, p, k) - ceil}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : now >= top ? `Better form opens ${ceil}` : top < ceil ? `Open to ${top}, can reach ${ceil}` : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
                 <strong>{now}</strong>

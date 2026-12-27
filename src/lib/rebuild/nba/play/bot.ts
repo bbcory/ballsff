@@ -3,6 +3,7 @@
  * person does, so what they measure is what a person gets.
  */
 import type { Rng } from "@/lib/games/rng";
+import { worthOf } from "@/lib/park/game/rules";
 import { canGlass, lobLeft } from "./stunts";
 import { cueFor, type Cue } from "./arcade";
 import { CT, rimDist } from "./court";
@@ -313,7 +314,7 @@ export class WholeThumb {
     if (me.shot && me.shot.rel < 0 && !me.shot.auto) {
       if (this.relAt < 0 && this.pump) this.relAt = 5;
       this.pump = false;
-      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round(this.rng.normal() * (s.arcade ? (o === "sharp" && !slow ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
+      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round((me.shot.gold?.mid ?? 0) + this.rng.normal() * (s.arcade ? (o === "sharp" && !slow ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
       if (me.shot.t >= this.relAt) {
         this.act.shootUp(t);
         this.relAt = -1;
@@ -370,7 +371,7 @@ export class WholeThumb {
     const d = s.ents[me.man];
     const left = s.hurry();
     const read = s.peek(me);
-    const worth = read.base * (read.three ? 3 : 2);
+    const worth = read.base * worthOf(s, read.three);
     const open = s.openness(me);
     const jumpy = this.bites.reduce((x, y) => x + y, 0) >= 2;
     const shoot = () => {
@@ -442,7 +443,7 @@ export class WholeThumb {
     for (const m of s.side(0)) {
       if (m === me) continue;
       const r = s.readAt(m, s.openness(m), 0, 0);
-      const w = r.base * (r.three ? 3 : 2) - s.passRisk(me, m).p * 1.5;
+      const w = r.base * worthOf(s, r.three) - s.passRisk(me, m).p * 1.5;
       if (w > top) [top, best] = [w, m.i];
     }
     if (best >= 0 && this.now - this.got > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.throwIt(best);

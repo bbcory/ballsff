@@ -18,8 +18,10 @@ export interface ParkTeam {
   ab: string;
   c: string;
   c2: string;
-  /** 1 (the first team anybody meets) to 8. */
+  /** 1 (the first team anybody meets) to 8: in the order they are beaten, most often first (scripts/gameday/team-order.ts counts it). */
   level: number;
+  /** What it thinks like, where that isn't its place in the order: the level it was made at. */
+  mind?: number;
   /** One line each, for the menu: who they are, what they do well, how they are beaten. */
   about: string;
   strength: string;
@@ -60,8 +62,8 @@ export const shootingOf = (touch: number | undefined) =>
 
 function team(t: Omit<ParkTeam, "players" | "brain" | "shooting"> & { men: [string, Kind, Tweak?][]; brain: Partial<Brain> }): ParkTeam {
   const { men, brain, ...rest } = t;
-  const iq = iqOf(t.level);
-  const br: Brain = { ...LEVEL(t.level), ...brain };
+  const iq = iqOf(t.mind ?? t.level);
+  const br: Brain = { ...LEVEL(t.mind ?? t.level), ...brain };
   return { ...rest, shooting: shootingOf(br.touch), players: men.map(([n, kind, tw], k) => man(`${t.id}${k}`, n, [3, 11, 24][k] ?? k, kind, { iq, ...tw })), brain: br };
 }
 
@@ -76,15 +78,7 @@ export const PARK_TEAMS: ParkTeam[] = [
     brain: { help: 0, rotate: 0, set: "post", rate: 0.35 },
   }),
   team({
-    id: "rattlers", name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b", level: 2,
-    about: "Young legs. Everything goes to the rim, hard.",
-    strength: "Quick and above the rim: they drive and dunk.",
-    weakness: "None of them can shoot. Stay off them and wall up the lane.",
-    men: [["Jet", "guard", { ath: 90, ins: 82, tp: 56, mid: 60, hnd: 86, rim: 80, t3: 10, us: 58 }], ["Spring", "wing", { ath: 92, ins: 84, tp: 54, mid: 58, rim: 82, t3: 8 }], ["Hammer", "big", { ath: 84, ins: 86, mid: 54, tp: 40, ft: 55 }]],
-    brain: { set: "iso", rate: 0.55, patience: 0.3 },
-  }),
-  team({
-    id: "deep", name: "Deep End", ab: "DEP", c: "#1f6fb5", c2: "#e8f4ff", level: 3,
+    id: "deep", name: "Deep End", ab: "DEP", c: "#1f6fb5", c2: "#e8f4ff", level: 2, mind: 3,
     about: "Small, quick to let it go, and happy out there all day.",
     strength: "All three shoot it. Leave one and it is three.",
     weakness: "Small and soft inside: post them, drive them, take their misses.",
@@ -92,12 +86,20 @@ export const PARK_TEAMS: ParkTeam[] = [
     brain: { set: "spread", motion: 0.7, vision: 0.6, scheme: "man" },
   }),
   team({
-    id: "hands", name: "Quick Hands", ab: "QCK", c: "#2e8b57", c2: "#0f1f17", level: 4,
+    id: "hands", name: "Quick Hands", ab: "QCK", c: "#2e8b57", c2: "#0f1f17", level: 3, mind: 4,
     about: "They are in your shirt from the moment you have it.",
     strength: "They take the ball: lazy passes and loose dribbles are theirs.",
     weakness: "They gamble. A fake sends them flying and a cut goes behind them.",
     men: [["Ghost", "guard", { stl: 92, pdf: 84, ath: 84, iq: 60 }], ["Flick", "guard", { stl: 90, pdf: 82, tp: 74, ht: 75, iq: 60 }], ["Magpie", "wing", { stl: 86, pdf: 80, blk: 50, idf: 58, iq: 62 }]],
     brain: { scheme: "press", help: 0.25, rotate: 0.3, set: "spread" },
+  }),
+  team({
+    id: "rattlers", name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b", level: 4, mind: 2,
+    about: "Young legs. Everything goes to the rim, hard.",
+    strength: "Quick and above the rim: they drive and dunk.",
+    weakness: "None of them can shoot. Stay off them and wall up the lane.",
+    men: [["Jet", "guard", { ath: 90, ins: 82, tp: 56, mid: 60, hnd: 86, rim: 80, t3: 10, us: 58 }], ["Spring", "wing", { ath: 92, ins: 84, tp: 54, mid: 58, rim: 82, t3: 8 }], ["Hammer", "big", { ath: 84, ins: 86, mid: 54, tp: 40, ft: 55 }]],
+    brain: { set: "iso", rate: 0.55, patience: 0.3 },
   }),
   team({
     id: "light", name: "The Lighthouse", ab: "LHT", c: "#e3b23c", c2: "#22313f", level: 5,
@@ -128,7 +130,7 @@ export const PARK_TEAMS: ParkTeam[] = [
     about: "This is their court. Everybody else is visiting.",
     strength: "No holes: they see everything and change what isn't working.",
     weakness: "Late and close, it is always the same man with the ball.",
-    men: [["Chief", "guard", { tp: 82, mid: 82, hnd: 88, pas: 86, us: 66 }], ["Sarge", "wing", { tp: 80, pdf: 82, ins: 80 }], ["Doc", "big", { mid: 74, pas: 72, idf: 86, ath: 72 }]],
+    men: [["Boss", "guard", { tp: 82, mid: 82, hnd: 88, pas: 86, us: 66 }], ["Sarge", "wing", { tp: 80, pdf: 82, ins: 80 }], ["Doc", "big", { mid: 74, pas: 72, idf: 86, ath: 72 }]],
     brain: { set: "pick", rate: 0.5, star: 0, feed: 0.3, closer: true },
   }),
 ];

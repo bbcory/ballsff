@@ -14,21 +14,29 @@ import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
+import { onFire } from "@/lib/rebuild/nba/play/arcade";
+import { CutOff } from "./cutoff";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
-import { beatenMan, endOf, feelOf } from "./acts2";
+import { beatenMan, endOf, feelOf, momentOf, floorFree } from "./acts2";
+import { ComesIn } from "./comes-in";
+import { habitBody } from "./habits";
+import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
-import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
+import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
+import { alike, spareFor } from "@/lib/park/colors";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
 import { parkCourt } from "@/lib/park/court";
+import { RUN } from "@/lib/park/game/rules";
+import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
@@ -448,6 +456,18 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** ...and how long it stays on his own dunk first: until he is on his feet. */
+const SLAM_SEEN = 0.5;
+/** Walking the ball back up top: so far from his spot he turns round (feet). */
+const TURNS_AT = 5.5;
+/** The check, tapped: live so many steps later (lib/park/game/rules.ts). */
+const LIVE_AFTER = 10;
+/** One on one: the longest it takes after a basket until somebody has the ball (`RUN.most` in lib/park/game/rules.ts). */
+const GIVEN = RUN.most;
+/** How hard the picture may set off when it slides over to have you in it (feet a second, a second). */
+const SHOVE = 900;
+/** Park: the corner of the screen where the big button is, from the right and from the bottom (pixels), and over how much of the height it begins to count. */
+const THUMB = { right: 132, low: 136, soft: 0.14 } as const;
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
@@ -463,6 +483,16 @@ export interface Guest {
   move: string;
   top?: boolean;
 }
+
+/** Seconds the mark takes to the man who is you now. */
+const GOES = 0.2;
+/** Steps until the hand that knocks it loose is on it, and until it is in his hand off the floor. */
+const TAKEN = 5;
+const AWAY = 18;
+/** How far along a bounce pass is when it comes off the floor. */
+const FLOOR_AT = 0.6;
+/** How far over the joint his head sits on the sign ends (feet): his head, his hair, and a hand. */
+const SIGN = 1.12;
 
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
@@ -506,6 +536,8 @@ export class Court3D {
   /** Non-stop: seconds the camera stays where it was before it goes round (after a charge, so that the hit is seen). */
   private stay = 0;
   private hitAt = -9;
+  /** The last dunk: whose, and when it went in. */
+  private slam = { e: -1, at: -9 };
   private turnAt: { from: THREE.Vector3; look: THREE.Vector3; way: number } | null = null;
   private readonly looked = new THREE.Vector3(0, 4.5, 10);
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
@@ -520,6 +552,17 @@ export class Court3D {
   private wasMe = -1;
   private openRings: THREE.Mesh[] = [];
   /** Park, several people in a squad: a friend who has called for the ball (a ring at his feet, an arrow over him). */
+  private loud = false;
+  /** Arcade: the light edge of the ball, and how much of it there is now. */
+  private rim: { on: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; through: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; ball: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; k: number } | null = null;
+  /** Arcade: how far the picture has slid over to have all of whoever is you in it (feet: right, up). */
+  private readonly slid = new THREE.Vector2();
+  private readonly slides = new THREE.Vector2();
+  /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
+  private readonly slidBy = new THREE.Vector3();
+  /** Arcade: where the mark was when it had to go to another man, and how far along it is. */
+  private readonly markFrom = new THREE.Vector3();
+  private markGo = 1;
   private callMarks: { ring: THREE.Mesh; arrow: THREE.Mesh }[] = [];
   private fireAt = 0;
   private hoops: THREE.Group[] = [];
@@ -566,8 +609,12 @@ export class Court3D {
   private tall: TallCamera | null = null;
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
+  /** The last shot anybody let go of was a three (the park counts it as fewer points). */
+  private wasThree = false;
   private trailOn = 0;
   private punch = 0;
+  /** The same without the shake: a jump shot has gone in. */
+  private lean = 0;
   private clockTex: THREE.CanvasTexture | null = null;
   private clockText = "";
   /** What the screen's own board says, so the one over the rim says the same (null: worked out here). */
@@ -697,6 +744,41 @@ export class Court3D {
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
+    // Arcade: the one strong mark in the picture, and nobody else's. Gold with a dark edge, on any floor, and through whoever stands in front of it.
+    if (arcadeOn()) {
+      const edge = new THREE.RingGeometry(1.32, 2.34, 56);
+      const gold = new THREE.RingGeometry(1.5, 2.16, 56);
+      this.mark.geometry = gold;
+      const dark = new THREE.MeshBasicMaterial({ color: 0x0b0d14, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const through = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.2, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const [under, over] = [new THREE.Mesh(edge, dark), new THREE.Mesh(gold, through)];
+      under.position.z = -0.012;
+      under.renderOrder = 1;
+      over.renderOrder = 6;
+      this.mark.add(under, over);
+      this.disposables.push(edge, gold, dark, through);
+      // (Who is open, and a friend who calls: there to be seen by somebody who looks for it.)
+      openMat.opacity = 0.36;
+      callMat.color.setHex(0xffffff);
+      callMat.opacity = 0.7;
+      this.loud = true;
+      // The ball: a thin light edge, whatever it is in front of. And where somebody stands before it, the ball itself through him, orange and with
+      // its seams, in a dark line: only a light edge, on a man, was "a necklace" to people. (Drawn just where something is nearer: over the ball in sight it is nothing.)
+      const rim = new THREE.RingGeometry(CT.ballR * 1.0, CT.ballR * 1.24, 32);
+      const clear = new THREE.MeshBasicMaterial({ color: 0xffe7c2, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const faint = new THREE.MeshBasicMaterial({ color: 0x1a0f08, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide });
+      const ghost = new THREE.MeshBasicMaterial({ map: ballTex, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth });
+      this.rim = { on: new THREE.Mesh(rim, clear), through: new THREE.Mesh(rim, faint), ball: new THREE.Mesh(this.ball.geometry, ghost), k: 0 };
+      this.rim.ball.renderOrder = 6;
+      this.rim.ball.visible = false;
+      this.scene.add(this.rim.ball);
+      for (const m of [this.rim.on, this.rim.through]) {
+        m.renderOrder = 7;
+        m.visible = false;
+        this.scene.add(m);
+      }
+      this.disposables.push(rim, clear, faint, ghost);
+    }
     const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
     this.job = new THREE.Mesh(jobGeo, jobMat);
@@ -905,6 +987,14 @@ export class Court3D {
   /** Which of a man's feet are on the floor in the picture: 1 the right, 2 the left (for the sound). */
   feetOf(i: number): number {
     return this.rigs[i]?.feet ?? -1;
+  }
+
+  /** What has been hit in the picture since last asked, and how hard (for the sound: heard when it shakes, and by as much). */
+  private hit = { rim: 0, board: 0 };
+  hits(): { rim: number; board: number } {
+    const h = this.hit;
+    this.hit = { rim: 0, board: 0 };
+    return h;
   }
 
   /** Floor, walls, lights and the hoop. */
@@ -1243,8 +1333,10 @@ export class Court3D {
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     if (!this.looks.length) {
       this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
+      // (Park, in uniform because the clothes haven't come: not in the other side's color either. Real teams keep their own.)
+      const spare = arcadeOn() && (sim as { park?: unknown }).park && alike(kits[0].c, kits[1].c) ? spareFor(kits[0].c) : "";
       this.looks = kits.map((kit, side) => {
-        const { main, trim } = paints(kit);
+        const { main, trim } = paints(side && spare ? { ...kit, c: spare } : kit);
         // Home wears the color, visitors wear white. A home team whose color IS white (Brooklyn, San Antonio) wears
         // its dark one, or both teams would be in white.
         const pale = side === 0 && lumOf(main) > 0.5;
@@ -1276,6 +1368,10 @@ export class Court3D {
       rig.did = this.did;
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
+      // (A gesture after every three of his: feel.ts.)
+      rig.proud = true;
+      // (A dunk lands: a short hang, the floor hits him, and he makes something of it. Arcade's moves only, feels A and B.)
+      rig.quick = true;
     });
     this.rigFor = key;
   }
@@ -1291,6 +1387,7 @@ export class Court3D {
   private whose = "";
   /** Seconds it has been his. */
   private hisT = 9;
+  private readonly cuts = new CutOff();
   private lastHeld = -1;
   private lowPass = false;
   /** What a shot is about to do, for whoever has a hand up at it. */
@@ -1308,7 +1405,7 @@ export class Court3D {
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The pass in the air: from where, after how many steps in his hand, and how far it goes out to the side and up on its way. */
-  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
+  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, floor: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
   /** A pass is one flight. Out of the hand it was in, to where the hands of the man it is for are going to be, and round or over whoever stands
    *  in between by one curve that is chosen as it leaves: nothing takes hold of it on the way. */
   private flies(sim: HoopSim, dt: number): THREE.Vector3 {
@@ -1325,7 +1422,7 @@ export class Court3D {
     const thrower = this.lastHeld;
     if (f.of !== b.to || b.pt < f.pt) {
       f.of = b.to;
-      f.set = false;
+      f.set = f.floor = false;
       f.side = f.up = 0;
       f.start.copy(this.shown);
       const gap = thrower >= 0 && this.rigs[thrower] ? near(thrower, this.shown, _fp).distanceTo(this.shown) : 0;
@@ -1427,8 +1524,17 @@ export class Court3D {
       // (How high it goes by itself: what it is judged by is what is drawn.)
       const arc = Math.min(0.9, (T / 60) * 2);
       f.set = true;
+      // He throws it at the floor: then that is where it goes, and up from there into the hands. (Which throw it is shows a step or so after it has left.)
+      const down = !f.floor && b.pt <= f.hold + 3 && !b.lob && b.pick < 0 && l > 7 && T - f.hold >= 12 && Math.hypot(0.6 * l, 5) / (0.6 * (T - f.hold)) < 1.2 && !!this.rigs[thrower]?.offFloor;
+      if (down) f.floor = true;
+      const high = (k: number, up: number) => {
+        if (!f.floor) return lerp(f.from.y, to.y, k) + (arc + up) * 4 * k * (1 - k);
+        const [u, v] = [k / FLOOR_AT, (k - FLOOR_AT) / (1 - FLOOR_AT)];
+        return v < 0 ? lerp(f.from.y, CT.ballR, u * (0.75 + 0.25 * u)) : lerp(CT.ballR, to.y, v * (1.5 - 0.5 * v));
+      };
+      if (f.floor && w >= FLOOR_AT && w - 1 / Math.max(1, T - f.hold) < FLOOR_AT && this.rigs[thrower]) this.rigs[thrower]!.bounces++;
       // (A lob goes over everybody as it is.)
-      if (!b.lob && (first || w < 0.8)) {
+      if (!b.lob && (first || down || w < 0.8)) {
         // (Chosen as it leaves. After that it only gives a little, for a man still ahead of it who has moved.)
         // The one curve: as little of it as gets it past everybody. Not much to the side in a short time, or it would swerve: then it brushes him.
         const N = T - f.hold;
@@ -1452,22 +1558,33 @@ export class Court3D {
           });
           if (at_.length) men.push({ at: at_, top: _fp.y + 0.9, low: m.root.position.y + 2.4 });
         });
-        let best = 1e9;
-        let [side_, up_] = [f.side, f.up];
-        for (let j = -6; j <= 6; j++)
-          for (const up of N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
-            const side = (j / 6) * wide;
-            let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
-            for (const m of men)
-              for (const p of m.at) {
-                const c = 4 * p.w * (1 - p.w);
-                const y = lerp(f.from.y, to.y, p.w) + (arc + up) * c;
-                if (y > m.top || y < m.low) continue;
-                bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
-              }
-            if (bad < best) [best, side_, up_] = [bad, side, up];
-          }
-        if (first) [f.side, f.up] = [side_, up_];
+        const way = (): [number, number, number] => {
+          let best = 1e9;
+          let [side_, up_] = [f.side, f.up];
+          for (let j = -6; j <= 6; j++)
+            for (const up of f.floor ? [0] : N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
+              const side = (j / 6) * wide;
+              let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
+              for (const m of men)
+                for (const p of m.at) {
+                  const c = 4 * p.w * (1 - p.w);
+                  const y = high(p.w, up);
+                  if (y > m.top || y < (f.floor ? 0 : m.low)) continue;
+                  bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
+                }
+              if (bad < best) [best, side_, up_] = [bad, side, up];
+            }
+          return [best, side_, up_];
+        };
+        let [least, side_, up_] = way();
+        // (Off the floor only if that is as free as straight across: it comes up right in front of whoever stands by the man it is for.)
+        if (down) {
+          f.floor = false;
+          const straight = way();
+          if (straight[0] < least - 0.15) [least, side_, up_] = straight;
+          else f.floor = true;
+        }
+        if (first || down) [f.side, f.up] = [side_, up_];
         else {
           f.side += clamp((side_ - f.side) * 0.12, -0.06, 0.06);
           f.up += clamp((up_ - f.up) * 0.12, -0.08, 0.08);
@@ -1478,7 +1595,7 @@ export class Court3D {
       at.x += (f.side * c * dz) / l;
       at.z -= (f.side * c * dx) / l;
       if (b.lob) at.y = lerp(b.z + (f.from.y - 4.6) * (1 - w), to.y, smooth((w - 0.55) / 0.45));
-      else at.y += (arc + f.up) * c;
+      else at.y = high(w, f.up);
     }
     at.y = Math.max(at.y, CT.ballR);
     if (dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
@@ -1488,6 +1605,66 @@ export class Court3D {
     this.whose = whose;
     this.slipT = 1;
     this.aimV.copy(at).sub(this.aimed);
+    this.aimed.copy(at);
+    this.shown.copy(at);
+    return at;
+  }
+  /** Knocked out of his dribble: since when, whose it is now, where it was and where it goes. */
+  private away: { n: number; by: number; from: THREE.Vector3; at: THREE.Vector3; side: number } | null = null;
+  private readonly awayTo = new THREE.Vector3();
+  /** Who has just got it that way, and when. */
+  private gotAt = -99;
+  private gotBy = -1;
+  /** Still on its way to him? Anything he does with it, and it is simply his. */
+  private getsAway(sim: HoopSim): boolean {
+    const a = this.away;
+    if (!a) return false;
+    const e = sim.ents[a.by]!;
+    const t = sim.n - a.n;
+    if (t >= 0 && t < AWAY && sim.ball.state === "held" && sim.ball.holder === a.by && !e.shot && e.mv <= 0 && !this.snap) return true;
+    this.away = null;
+    return false;
+  }
+  /** His hand is on it by the fifth step; then down past the other one, off the floor, and up into his hand on the open side. */
+  private goesAway(sim: HoopSim, dt: number): THREE.Vector3 {
+    const a = this.away!;
+    const t = sim.n - a.n;
+    [this.gotAt, this.gotBy] = [sim.n, a.by];
+    const e = sim.ents[a.by]!;
+    const me = this.rigs[a.by]!.root.position;
+    const other = this.rigs[this.lastHeld >= 0 && this.lastHeld !== a.by ? this.lastHeld : e.man]?.root.position ?? a.from;
+    const [ux, uz] = [other.x - me.x, other.z - me.z];
+    const l = Math.hypot(ux, uz) || 1;
+    // (The side of the two of them it is on already.)
+    if (!a.side) a.side = ((a.from.x - me.x) * uz - (a.from.z - me.z) * ux) / l < 0 ? -1 : 1;
+    const left = (AWAY - t) / 60;
+    this.awayTo.set(me.x + (0.5 * ux + 1.25 * a.side * uz) / l + (this.wx(e.x + e.vx) - this.wx(e.x)) * left, 2.9, me.z + (0.5 * uz - 1.25 * a.side * ux) / l + (this.wz(e.y + e.vy) - this.wz(e.y)) * left);
+    const at = this.at;
+    const palm = (to: THREE.Vector3) => [0, 1].map((i) => this.rigs[a.by]!.palmAt(i as 0 | 1, new THREE.Vector3())).sort((p, q) => p.distanceToSquared(to) - q.distanceToSquared(to))[0]!;
+    if (t <= TAKEN) {
+      // (He was taking it across to that side himself: it goes to meet the hand.)
+      const p = palm(this.shown);
+      at.copy(p.sub(a.from).clampLength(0, 3.4).multiplyScalar(smooth(t / TAKEN)).add(a.from));
+      a.at.copy(at);
+    } else {
+      const w = (t - TAKEN) / (AWAY - TAKEN);
+      // (Up into the hand that is there for it, wherever that has got to.)
+      this.awayTo.lerp(palm(this.awayTo), smooth(w * 1.4 - 0.4));
+      at.copy(a.at).lerp(this.awayTo, w);
+      const c = 4 * w * (1 - w) * 0.7 * a.side;
+      at.x += (c * uz) / l;
+      at.z -= (c * ux) / l;
+      at.y = w < 0.5 ? lerp(a.at.y, CT.ballR, (w * 2) ** 1.4) : lerp(CT.ballR, this.awayTo.y, 1 - (2 - w * 2) ** 1.6);
+    }
+    at.y = Math.max(at.y, CT.ballR);
+    if (dt > 0) {
+      at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
+      this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
+    }
+    this.whose = "away";
+    this.hisT = 0;
+    this.slipT = 1;
+    this.aimV.set(0, 0, 0);
     this.aimed.copy(at);
     this.shown.copy(at);
     return at;
@@ -1505,11 +1682,38 @@ export class Court3D {
       return both && p.distanceTo(q) < 1.6 ? p.lerp(q, 0.5) : p.distanceToSquared(at) < q.distanceToSquared(at) ? p : q;
     };
     if (arcadeMoves() && b.state === "pass" && b.pT > 0 && !(b.lob && (sim.arc as { stunt?: { glass?: unknown } | null } | null)?.stunt?.glass) && !this.snap && this.shown.y > -50) return this.flies(sim, dt);
+    // One on one, after a basket: it is known whose it is, and that he has it at the latest `GIVEN` steps on, wherever he is. Too far off to fetch it, he
+    // is thrown it: it is in his hands as it becomes his, not only on its way then.
+    const run = b.state === "net" && holder < 0 ? ((this.park(sim) as { run?: { t: number; to: number } | null } | null)?.run ?? null) : null;
+    const taker = run && sim.ents[run.to];
+    if (!run || !taker) this.sentAt = -1;
+    else {
+      const left = GIVEN - run.t;
+      if (this.sentAt < 0 && left <= 28 && left > 6 && Math.hypot(taker.x - b.x, taker.y - b.y) > 3.4 + left / 3) {
+        this.sentAt = run.t;
+        this.sentFrom.copy(this.shown);
+      }
+      const to = this.sentAt >= 0 ? palm(run.to, true) : null;
+      // (Right there under it: his hands are on it by the time it is his.)
+      const by = this.sentAt < 0 && taker.act === "idle" && !taker.down ? smooth((run.t - 6) / (RUN.net - 6)) * (1 - smooth((Math.hypot(taker.x - b.x, taker.y - b.y) - 2) / 1.4)) : 0;
+      if (by > 0) at.lerp(palm(run.to, true) ?? at, by);
+      if (to) {
+        const u = clamp((run.t - this.sentAt) / (GIVEN - this.sentAt), 0, 1);
+        const high = Math.min(3.5, this.sentFrom.distanceTo(to) * 0.14);
+        at.copy(this.sentFrom).lerp(to, u);
+        at.y += 4 * high * u * (1 - u);
+      }
+    }
     if (b.state === "pass" && b.pT > 0) {
+      const off = this.offGlass(sim, dt);
+      if (off) return off;
       const him = b.pick >= 0 ? b.pick : b.to;
       const u = b.pt / b.pT / (b.pick >= 0 ? Math.max(0.05, b.pickAt) : 1);
       const to = palm(him, b.pick < 0);
-      const end = smooth((u - 0.15) / 0.85);
+      // (Off the glass to himself: up to the board and back the way it really goes, whoever it is for. His hands are still down by his hips meanwhile, and
+      //  drawn to them it never got there. He takes it out of the air once it is his: below.)
+      this.glassed = arcadeMoves() && !!b.lob && !!(sim.arc as { stunt?: { glass?: unknown } | null } | null)?.stunt?.glass;
+      const end = this.glassed ? 0 : smooth((u - 0.15) / 0.85);
       if (to) at.lerp(to, end);
       // Round a man in the way (of where it is drawn), on the side it was going to go by him on already.
       if (b.pt <= 1) this.dodge.clear();
@@ -1583,6 +1787,14 @@ export class Court3D {
           at.z -= (this.tipSide * past * dx) / l;
         }
       }
+    } else if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && (sim as unknown as { pinned?: boolean }).pinned) {
+      // Held on the glass: it is there at once, flat on it, and stays until his hand brings it down.
+      const f = b.fl;
+      if (f.t <= 1) this.pinFrom.copy(this.shown);
+      const u = Math.min(1, f.t / 4);
+      _aim.set(this.wx(f.x1), f.z1, this.wz(CT.boardY + CT.ballR));
+      at.lerpVectors(this.pinFrom, _aim, u * (2 - u));
+      if (f.t === 4) this.knock(_aim, 45);
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);
@@ -1595,17 +1807,32 @@ export class Court3D {
     // Somebody else's now, or suddenly somewhere else: on from where it was seen, at the pace it had, and over to there as fast as a ball goes.
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
     const hit = b.state === "shot" && blockBy >= 0;
-    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > 24;
+    // (Rolled away from everybody it is simply given to one of them, from half a court away sometimes: then it is thrown back to him, not gone and there.)
+    // (So is one that is another man's after a foul, across the floor: both stand where they are, only the ball changes.)
+    const back = arcadeMoves() && holder >= 0 && (this.whose === "loose" || (/^\d+$/.test(this.whose) && this.whose !== `${holder}`)) && this.shown.distanceTo(at) > 7;
+    // (Until it is there, not only as it sets off.)
+    const coming = back || (this.tossed > 0 && this.slipT < 1 && holder >= 0 && this.whose === `${holder}`);
+    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > (coming ? 60 : 24);
     if (lost) {
       this.slipT = 1;
       this.slip.set(0, 0, 0);
       this.going.set(0, 0, 0);
-    } else if (whose !== this.whose || (!hit && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+      this.took = null;
+    } else if (whose !== this.whose || (!hit && !this.took && this.leaps(at, holder) > 0.9)) {
+      this.took = null;
       // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
       // (Just become a man's: it is in his hands within a few steps, faster the further it was.)
       this.slipD = holder >= 0 && whose !== this.whose && arcadeMoves() ? clamp(this.slip.length() / 50, 0.05, 0.14) : clamp(this.slip.length() / 26, 0.05, 0.3);
+      if (back) this.slipD = clamp(this.slip.length() / 55, 0.14, 0.5);
+      // (Off the floor, the rim or out of the net into his hands: below.)
+      if (holder >= 0 && (this.whose === "loose" || this.whose === "net" || (this.glassed && this.whose.startsWith("pass"))) && arcadeMoves() && !back) {
+        this.took = { t: 0, T: clamp(0.12 + this.slip.length() * 0.025, 0.14, 0.24), from: this.shown.clone(), go: this.going.clone().clampLength(0, 34) };
+        this.slipT = 1;
+      }
+      this.tossed = back ? Math.min(3.5, this.slip.length() * 0.14) : 0;
+      if (back) this.slip.copy(this.shown).sub(at);
       // (A pass is there when it is there.)
       if (b.state === "pass") this.slipD = Math.min(this.slipD, Math.max(0.05, ((b.pT - b.pt) / 60) * 0.7), b.pt <= 1 ? Math.max(0.04, this.slip.length() / 40) : 1);
     }
@@ -1615,7 +1842,20 @@ export class Court3D {
     else this.aimV.copy(at).sub(this.aimed);
     this.aimed.copy(at);
     this.slipT = Math.min(1, this.slipT + dt / this.slipD);
-    at.addScaledVector(this.slip, 1 - smooth(this.slipT));
+    at.addScaledVector(this.slip, 1 - (this.tossed ? this.slipT : smooth(this.slipT)));
+    at.y += 4 * this.tossed * this.slipT * (1 - this.slipT);
+    // It goes on the way it was going and is taken along by his hands, evenly: it doesn't stop dead and jump up to them.
+    const k = this.took;
+    // (His hands are suddenly somewhere else meanwhile: from here on again, the way it is going now.)
+    if (k && k.t > 0 && this.hisT > 0 && this.aimV.length() > 1.5) Object.assign(k, { t: 0, T: Math.max(0.12, k.T - k.t), from: this.shown.clone(), go: this.going.clone().clampLength(0, 34) });
+    if (k) {
+      k.t += dt;
+      const on = (1 - Math.exp(-14 * k.t)) / 14;
+      _aim.copy(k.from).addScaledVector(k.go, on);
+      _aim.y = Math.max(CT.ballR, _aim.y - 16 * k.t * k.t);
+      at.lerpVectors(_aim, at, smooth(k.t / k.T));
+      if (k.t >= k.T) this.took = null;
+    }
     at.y = Math.max(at.y, CT.ballR);
     // A miss comes off the outside of the ring, whoever has it next: on its way to his hands it never goes down through the hoop.
     if (b.state === "loose" || (holder >= 0 && !sim.ents[holder]!.shot && this.hisT < 0.3)) {
@@ -1623,7 +1863,9 @@ export class Court3D {
       const rz = Math.abs(at.z - rim.z) < Math.abs(at.z - (CT.len - rim.z)) ? rim.z : CT.len - rim.z;
       const [ox, oz] = [at.x - rim.x, at.z - rz];
       const o = Math.hypot(ox, oz);
-      const least = 1.2 * smooth((CT.rimH + 1.1 - at.y) / 0.6) * smooth((at.y - CT.rimH + 1.6) / 0.6);
+      // (Just off the iron and on its way up it can't fall through: moved aside there it seemed to jump half a foot as it hit.)
+      const falls = holder >= 0 ? 1 : smooth(-b.vz / 4);
+      const least = 1.2 * falls * smooth((CT.rimH + 1.1 - at.y) / 0.6) * smooth((at.y - CT.rimH + 1.6) / 0.6);
       if (o < least) {
         // (Straight out from the middle of it, or out over the floor if it is right there.)
         let [ux, uz] = o > 0.05 ? [ox / o, oz / o] : [0, rz < CT.half ? 1 : -1];
@@ -1642,10 +1884,13 @@ export class Court3D {
       }
     }
     // Whatever put it there, a pass goes by a man and not through him: by as much as it takes, on the side of him it is on.
-    if (arcadeMoves() && b.state === "pass" && !lost) {
-      if (this.byOf !== b.to || b.pt <= 1) this.bySide.clear();
-      this.byOf = b.to;
-      const [dx, dz] = [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
+    // (The one he is thrown after a basket as well.)
+    const sent = run && this.sentAt >= 0;
+    const his = sent ? run.to : b.to;
+    if (arcadeMoves() && (b.state === "pass" || sent) && !lost) {
+      if (this.byOf !== his || (sent ? run.t <= this.sentAt : b.pt <= 1)) this.bySide.clear();
+      this.byOf = his;
+      const [dx, dz] = sent ? [this.wx(taker!.x) - this.sentFrom.x, this.wz(taker!.y) - this.sentFrom.z] : [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
       const l = Math.hypot(dx, dz) || 1;
       this.rigs.forEach((r, i) => {
         const hips = r.hipsAt(_hipsAt);
@@ -1657,7 +1902,7 @@ export class Court3D {
         if (Math.abs(long) > 1.8 || Math.abs(lat) > 1.8) return void this.bySide.delete(i);
         const s = this.bySide.get(i) ?? (lat < 0 ? -1 : 1);
         this.bySide.set(i, s);
-        const need = (i === b.to || i === b.pick ? 0.55 : 0.85) * (1 - (long / 1.8) ** 2) - s * lat;
+        const need = (i === his || (!sent && i === b.pick) ? 0.55 : 0.85) * (1 - (long / 1.8) ** 2) - s * lat;
         if (need <= 0) return;
         at.x += (s * need * dz) / l;
         at.z -= (s * need * dx) / l;
@@ -1670,6 +1915,72 @@ export class Court3D {
     this.shown.copy(at);
     return at;
   }
+  /** After a basket, one on one: the step it was thrown to him on (−1 = not), and from where. */
+  private sentAt = -1;
+  private readonly sentFrom = new THREE.Vector3();
+  /** How far the ball is asked to be from where it was going. (A dribble down at the floor turns there, up or down: that is no leap.) */
+  private leaps(at: THREE.Vector3, holder: number): number {
+    _aim.copy(at).sub(this.aimed).sub(this.aimV);
+    if (holder >= 0 && Math.min(at.y, this.aimed.y) < 1.7 && Math.abs(at.y - this.aimed.y) < 1 && this.aimV.y < 0 && !this.rigs[holder]!.carries) _aim.y = 0;
+    return _aim.length();
+  }
+  /** Where it left his hand (off-board.ts has the rest of its way). */
+  private readonly letFrom = new THREE.Vector3();
+  /** Thrown off the glass, to himself or to the man behind him: up to the board and off it as a ball flies, and there when the game says. */
+  private offGlass(sim: HoopSim, dt: number): THREE.Vector3 | null {
+    const b = sim.ball;
+    const g = (sim.arc as { stunt?: { glass?: { x: number; y: number } | null } | null } | null)?.stunt?.glass;
+    this.glassed = arcadeMoves() && !!b.lob && !!g && b.pick < 0 && !this.snap && this.shown.y > -50;
+    if (!this.glassed || !g) return null;
+    const at = this.at;
+    const hand = this.lastHeld >= 0 ? this.rigs[this.lastHeld] : undefined;
+    if (b.pt <= LET && hand) {
+      // (Still on its way up in his hand: the nearer one, as he throws it.)
+      const [p, q] = [hand.palmAt(0, new THREE.Vector3()), hand.palmAt(1, new THREE.Vector3())];
+      at.copy(p.distanceToSquared(this.shown) < q.distanceToSquared(this.shown) ? p : q).sub(this.shown).clampLength(0, 60 * dt).add(this.shown);
+      this.letFrom.copy(at);
+    } else {
+      // (To where he will have it: that near to the rim, on the side he comes from.)
+      const e = sim.ents[b.to]!;
+      const near = Math.min(1, 3.6 / (Math.hypot(e.x - CT.rimX, e.y - CT.rimY) || 1));
+      const T = boardAt(b.pT, STUNT.hit);
+      const u = clamp((b.pt - T) / Math.max(1, b.pT - T), 0, 1) ** 2;
+      const board = [this.wx(g.x), STUNT.high, this.wz(CT.boardY + CT.ballR)] as const;
+      const to = [this.wx(lerp(CT.rimX + (e.x - CT.rimX) * near, e.x, u)), 10.3, this.wz(lerp(CT.rimY + (e.y - CT.rimY) * near, e.y, u))] as const;
+      at.fromArray(offBoard(b.pt, b.pT, STUNT.hit, this.letFrom.toArray(), board, to));
+      if (b.pt === T) this.knock(at, this.going.length());
+    }
+    if (dt > 0) this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
+    const whose = `pass ${b.to}`;
+    this.hisT = whose === this.whose ? this.hisT + dt : 0;
+    this.whose = whose;
+    this.slipT = 1;
+    this.took = null;
+    this.aimV.copy(at).sub(this.aimed);
+    this.aimed.copy(at);
+    this.shown.copy(at);
+    return at;
+  }
+  /** Where the ball was as a hand put it on the glass. */
+  private readonly pinFrom = new THREE.Vector3();
+  /** Seconds since something hit the backboard, and how hard; and how hard the rim was hit last (1: as a jumper that comes off it). */
+  private boardT = 9;
+  private boardK = 0;
+  private rimK = 1;
+  /** The board is hit, that fast (feet a second): it answers by as much, and the rim on it a little. */
+  private knock(at: THREE.Vector3, fast: number) {
+    this.boardT = 0;
+    this.hit.board = this.boardK = hardness(fast);
+    if (this.rimT > 0.3) (this.rimT = 0.12), (this.rimK = this.boardK * 0.5);
+    this.fx.spawn("star", at.x, at.y, at.z, 0xffffff, 0.6, 2.6, 0.2, 0.7);
+  }
+  /** The pass on its way comes off the glass. */
+  private glassed = false;
+  /** A ball nobody had, just become somebody's: how long it has been, from where and how fast it came. */
+  private took: { t: number; T: number; from: THREE.Vector3; go: THREE.Vector3 } | null = null;
+  /** How high a ball goes that is thrown back to him. */
+  private tossed = 0;
+  private readonly wall = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   /** The shot whose block he has been shown making. */
   private knocked: unknown = null;
 
@@ -1679,14 +1990,27 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
+      if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
-      if (ck.k === "check" && this.park(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
-        this.checked = checkOf(ck.n, this.checked);
-        this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, this.ball.position.toArray() as [number, number, number]);
+      if (ck.k === "check" && this.park(sim) && !this.flows(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+        this.tapped = !!this.park(sim)?.check?.skip;
+        this.checked = this.wants ?? checkOf(ck.n, this.checked, ck.T, sim.score[sim.ents[ck.by]!.team]! > sim.score[sim.ents[ck.e]!.team]!);
+        if (!has(`k_${this.checked}_b`, "nba")) this.checked = "firm";
+        // (The clock ran out: the game puts the two up top there and then, as in a cut. The ball goes with them, it doesn't race after them across the court.)
+        const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
+        const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
+        this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, cut ? null : (this.ball.position.toArray() as [number, number, number]));
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
+        // (Tapped on the way up there: no time for anything but the nod, and down.)
+        if ((ck.T ?? 84) < CHECK_SHORT) {
+          const c = this.check;
+          c.hurry(ck.T!);
+          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+        }
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e), !!sim.game && sim.q >= 4 && sim.gclock < 24 * 60 && Math.abs(sim.score[0] - sim.score[1]) <= 3);
@@ -1694,7 +2018,7 @@ export class Court3D {
       const rim = this.ctx.rim;
       if (ev.k === "make") {
         this.netT = 0;
-        if (!ev.swish) this.rimT = 0;
+        if (!ev.swish) (this.rimT = 0), (this.rimK = ev.kind === "dunk" ? 1.6 : 1);
         const col = this.teamHex[sim.ents[ev.e]?.team ?? 0];
         const big = ev.kind === "dunk" || ev.pts === 3;
         this.fx.spawn("ring", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, big ? 7 : 4.2, big ? 0.7 : 0.5, 0.85);
@@ -1704,9 +2028,22 @@ export class Court3D {
           this.fx.spawn("glow", rim.x, rim.y, rim.z, col, 3, 13, 0.6, 0.8);
           // And one across the floor under him.
           this.fx.spawn("ring", rim.x, 0.06, rim.z, col, 2, ev.oop || ev.over !== undefined ? 24 : 16, 0.7, 0.9);
+        } else if (ev.call === "perfect") {
+          // Let go on the very step: a flash at the net, and it runs out over the floor.
+          this.fx.spawn("star", rim.x, rim.y - 0.5, rim.z, 0xffffff, 2, 12, 0.36, 1);
+          this.fx.spawn("glow", rim.x, rim.y - 0.6, rim.z, 0x9dffc8, 3, 15, 0.5, 0.95);
+          this.fx.spawn("ring", rim.x, rim.y - 0.8, rim.z, 0x35e08a, 1, 13, 0.6, 1);
+          this.fx.spawn("ring", rim.x, 0.06, rim.z, 0x35e08a, 2, 18, 0.7, 0.8);
+        } else if (ev.call === "jumper") {
+          this.fx.spawn("star", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, ev.pts === 3 ? 8.5 : 6.5, 0.4, 1);
+          this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, ev.pts === 3 ? col : 0xffffff, 2.2, ev.pts === 3 ? 11 : 8, 0.55, 0.95);
         } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
       } else if (ev.k === "miss" && !ev.air) {
         this.rimT = 0;
+        // (As hard as it comes: a floater hardly, a dunk off the back of it with the board as well.)
+        this.rimK = ev.kind === "dunk" ? 1.8 : clamp(this.going.length() / 28, 0.35, 1.4);
+        this.hit.rim = this.rimK;
+        if (arcadeMoves()) (this.boardT = 0), (this.boardK = this.rimK * 0.35);
         this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xffc37a, 0.5, 2.1, 0.22, 0.8);
       } else if (ev.k === "block") this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xff6a4a, 1.2, 6.5, 0.4, 1);
       else if (ev.k === "steal") this.fx.spawn("star", this.lastBall.x, this.lastBall.y, this.lastBall.z, 0xffffff, 0.8, 4.2, 0.32, 0.95);
@@ -1759,9 +2096,11 @@ export class Court3D {
     r.act("cheer", undefined, how === "stand" ? c.id : undefined, sim.n);
     c.at = sim.n;
   }
+  /** The step somebody last won the ball. */
+  private wonAt = -999;
   /** The park (src/lib/park): its own state in the game, where there is one. */
   private park(sim: HoopSim) {
-    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
+    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { t: number; given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
   private trailAt = 0;
@@ -1782,13 +2121,24 @@ export class Court3D {
   private stepped(i: number, way: "x" | "z") {
     return this.off || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
   }
+  /** One on one as it was: nothing is handed over, the game goes on. (With the court rules there is a check up top there too.) */
+  private flows(sim: HoopSim) {
+    return !!sim.park?.rules.run && !sim.park.rules.court;
+  }
   private checks(sim: HoopSim, dt: number) {
     // (From the basket until the two of them have the ball between them.)
     const stopped = this.park(sim)?.check;
     if (this.back && sim.n > this.back.n + 2 && (!stopped || stopped.given >= 0)) this.back = null;
-    if (!this.off) for (const [i, r] of this.rigs.entries()) r.walks = this.back ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
+    if (!this.off) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && i === stopped.top) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
     const c = this.check;
     if (c) {
+      // (Tapped after they had begun: it is live ten steps after that. Tapped on the way up there, it is a short one from the start.)
+      if (stopped && stopped.given >= 0 && stopped.skip && !this.tapped) {
+        this.tapped = true;
+        const left = Math.max(4, LIVE_AFTER - Math.max(0, stopped.t - (stopped.tapped ?? stopped.t)));
+        c.hurry(left);
+        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+      }
       c.on(dt);
       if (c.over || !(stopped || sim.phase === "dead")) {
         this.check = null;
@@ -1804,9 +2154,12 @@ export class Court3D {
           if (!this.rigs[i]!.in(id)) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
         }
     }
+    // (With the ball he looks at the basket whatever he does. Not here: he walks up there like anybody, and turns round over the last steps.)
+    const up = stopped && stopped.given < 0 && sim.ball.state === "held" && sim.ball.holder === stopped.top ? sim.ents[stopped.top] : undefined, his = up && stopped?.spots?.[up.i];
+    if (up && his && Math.hypot(up.vx, up.vy) > 2.5 && Math.hypot(his[0] - up.x, his[1] - up.y) > TURNS_AT) this.rigs[up.i]!.facing = Math.atan2(this.wx(up.x + up.vx) - this.wx(up.x), this.wz(up.y + up.vy) - this.wz(up.y));
     // (The phone looks over the shoulder of the man up top. So the two of them stand across it, half side on: they step into it as they get
     // there and out of it as it goes live, and the ball is seen going between them.)
-    const spots = stopped?.spots;
+    const spots = this.flows(sim) ? undefined : stopped?.spots;
     if (stopped && spots && !this.across && spots[stopped.top] && spots[stopped.by]) {
       const [p, q] = [spots[stopped.top]!, spots[stopped.by]!].map(([x, y]) => [this.wx(x), this.wz(y)] as const) as [readonly [number, number], readonly [number, number]];
       const gap = (CHECK_GAP * (sim.ents[stopped.top]!.pl.ht + sim.ents[stopped.by]!.pl.ht)) / 24;
@@ -1815,9 +2168,9 @@ export class Court3D {
     const w = this.across;
     if (!w) return;
     const was = smooth(w.k);
-    // (He is on his way there: the last half a second of the walk. At the start of a game they are there already.)
-    const near = stopped && (stopped.given >= 0 || [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < 6));
-    w.k = clamp(w.k + dt * (near ? 1 / 0.45 : stopped ? 0 : -1 / 0.6), 0, 1);
+    // (He is on his way there: it goes into his last steps, or he would be standing there and then be pushed aside. The last three quarters of a second of the walk. At the start of a game they are there already.)
+    const near = stopped && (stopped.given >= 0 || [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < 13));
+    w.k = clamp(w.k + dt * (near ? 1 / 0.75 : stopped ? 0 : -1 / 0.6), 0, 1);
     if (!stopped && w.k <= 0) return void (this.across = null);
     const k = smooth(w.k), v = dt > 0 ? (k - was) / dt : 0;
     for (const [h, i] of [w.a, w.b].entries()) {
@@ -1827,7 +2180,7 @@ export class Court3D {
     if (!stopped) return;
     const [ra, rb] = [this.rigs[w.a]!, this.rigs[w.b]!].map((r, h) => [this.wx(sim.ents[h ? w.b : w.a]!.x) + r.aside.x, this.wz(sim.ents[h ? w.b : w.a]!.y) + r.aside.z]) as [number[], number[]];
     const yaw = Math.atan2(rb[0]! - ra[0]!, rb[1]! - ra[1]!);
-    if (w.k > 0.5 || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
+    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
     if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
         const r = this.rigs[i]!;
         r.grips = this.check ? c.who === x : null;
@@ -1835,6 +2188,12 @@ export class Court3D {
         r.lift = this.check ? (c.meets * 0.7 * (sim.ents[c.a]!.pl.ht + sim.ents[c.b]!.pl.ht - 2 * sim.ents[i]!.pl.ht)) / 24 : 0;
       }
   }
+  /** One on one: how far the next man is into coming in (0…1), or null (comes-in.ts). The game stands still for it. */
+  nextIn: number | null = null;
+  private readonly nextMan = new ComesIn();
+  /** A test page's: which exchange it is to be. */
+  readonly wants: string | undefined;
+  private tapped = false;
   /** The park: whoever has the ball is showing off with it. */
   private shows = false;
   /** The park: who is telling whom something. */
@@ -1909,6 +2268,10 @@ export class Court3D {
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
+      if (this.rigs[ev.e]) this.rigs[ev.e]!.moment = to && this.park(sim) ? momentOf(sim.ents, sim.ents[ev.e]!, to, sim.n - this.wonAt, onFire(sim, sim.ents[ev.e]!.team), sim.ents[ev.e]!.team === 0 ? ((this.park(sim) as { rules?: { wins?: number } }).rules?.wins ?? 0) : 0) : null;
+      const him = this.rigs[ev.to];
+      if (him) him.takes = to && this.park(sim) ? momentOf(sim.ents, to, sim.ents[ev.e]!, sim.n - this.wonAt, onFire(sim, to.team), 0) : null;
+      if (this.rigs[ev.e]) this.rigs[ev.e]!.mayBounce = !!to && floorFree(sim.ents, sim.ents[ev.e]!, to);
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "glass") {
       this.rigs[ev.e]?.act("pass", this.tmp.set(this.wx(ev.x), ev.z, this.wz(ev.y)), "glass", ev.n);
@@ -1924,13 +2287,15 @@ export class Court3D {
       this.tippedBy = ev.by;
     } else if (ev.k === "wall") {
       const go = sim.ents[ev.by]?.dash;
-      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, undefined, ev.n);
+      // (He was there already, on his own feet: it goes on his chest. Else he slides across to get there.)
+      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : "chest", ev.n);
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
     else if (ev.k === "release") {
+      this.wasThree = ev.three;
       const hot = !!sim.ents[ev.e]?.hot;
-      this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
+      this.trailOn = (hot || (sim.arc ? sim.ball.fl?.perfect : ev.grade === "perfect")) && ev.kind !== "ft" ? 1 : 0;
       for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a).multiplyScalar(this.picture ? (hot ? 3.2 : 1.9) : 1);
     } else if (ev.k === "hot" && ev.on) {
       const e = sim.ents[ev.e];
@@ -1946,13 +2311,16 @@ export class Court3D {
       // (His takeover came on with it: he makes something of that instead.)
       const beat = this.park(sim) && sim.ents[sim.ents[ev.e]?.man ?? -1];
       const says = beat ? talkOf(him, ev.n, Math.hypot(beat.x - sim.ents[ev.e]!.x, beat.y - sim.ents[ev.e]!.y)) : null;
-      if (this.comes?.i === ev.e) void 0;
+      if (this.wasThree && this.rigs[ev.e]?.dropped(ev.call ? ev.call === "perfect" : ev.grade === "perfect", him)) void 0;
+      else if (this.comes?.i === ev.e) void 0;
       else if (beat && says && has(says, "nba")) this.told = { i: ev.e, to: beat.i, n: ev.n, says };
       else if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
-      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
-      if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
+      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn(ev.over !== undefined && !!sim.ents[ev.over]?.down); // (somebody is jumped over in most dunks; put on the floor by it, one in seventeen)
+      if (ev.kind === "dunk") this.punch = ev.call ? (ev.call === "over" ? 1.9 : ev.oop ? 1.6 : 1.25) : ev.oop || ev.over !== undefined ? 1.7 : 1.25;
+      // (By kind: a lay-up a little, a jump shot more, a three more than a two, a perfect one the most of them.)
+      else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);
       if (big) a?.shout(ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
@@ -1989,7 +2357,16 @@ export class Court3D {
       a?.shout("STEAL!", home(ev.by));
       if (sim.arc && ev.how === "pass") this.rigs[ev.by]?.act("pick", undefined, undefined, ev.n);
       // (Out of a man's hands, with nothing before it: his hand goes and gets it.)
-      if (arcadeMoves() && ev.how === "strip" && !this.rigs[ev.by]?.reaching) this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
+      // (Out of a man's dribble: up from under it from in front, across it from the side, and it is his off the floor. Too far off to have done it: as before.)
+      const d = sim.ents[ev.by];
+      const h = sim.ents[ev.e];
+      if (arcadeMoves() && ev.how === "strip" && this.lastBallOf === ev.e && d && h && !this.snap && this.shown.y > -50 && Math.hypot(this.wx(d.x) - this.shown.x, this.wz(d.y) - this.shown.z) < 5.5) {
+        const [rx, ry] = [CT.rimX - h.x, CT.rimY - h.y];
+        const [ox, oy] = [d.x - h.x, d.y - h.y];
+        const front = (rx * ox + ry * oy) / ((Math.hypot(rx, ry) || 1) * (Math.hypot(ox, oy) || 1)) > 0.8;
+        this.away = { n: ev.n, by: ev.by, from: this.shown.clone(), at: this.shown.clone(), side: 0 };
+        this.rigs[ev.by]?.act("reach", this.shown, front ? "under" : "across", ev.n);
+      } else if (arcadeMoves() && ev.how === "strip" && !this.rigs[ev.by]?.reaching) this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
       if (home(ev.by)) a?.cheer(0.75);
     } else if (ev.k === "foul") {
       if (!this.rigs[ev.by]?.risen("foul", ev.n)) this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
@@ -2016,6 +2393,92 @@ export class Court3D {
     return [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
   }
 
+  /** Slides the picture over so that all of `r` is in it (frame). `still`: not now, the game is only opening. (On its way round to the other end as well: that is when he was cut off most.) `at`: at once. */
+  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean, corner?: readonly Rig[]) {
+    this.cam.updateMatrixWorld();
+    const tan = Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom;
+    const { x: rx, z: rz } = r.root.position;
+    const back = this.cam.position.z > rz ? 1 : -1;
+    const head = r.headAt(this.tmp2);
+    const spots: [number, number, number][] = [[rx, 0, rz + 2.6 * back], [rx - 2.6, 0, rz], [rx + 2.6, 0, rz], [head.x, head.y + 1.1, head.z]];
+    /** How far it still has to go (feet: right, up) from where it has slid to already, to have them all inside `low` and `side` of the picture. */
+    const over = (sx: number, sy: number, low: number, side: number): [number, number] => {
+      let [x, y] = [0, 0];
+      spots.forEach(([px, py, pz], i) => {
+        const v = this.tmp.set(px, py, pz).applyMatrix4(this.cam.matrixWorldInverse);
+        const h = -v.z * tan;
+        const w = h * this.cam.aspect;
+        const [vx, vy] = [v.x - sx, v.y - sy];
+        const by = Math.abs(vx) - side * w;
+        if (by > Math.abs(x)) x = Math.sign(vx) * by;
+        // (His feet before his head, if it can't be both.)
+        if (i < 3) y = Math.min(y, vy + low * h);
+        else if (!y) y = Math.max(0, vy - 0.98 * h);
+      });
+      // (Behind the big button nobody is seen either: Park moves the picture over for him, and for the man with the ball as long as he himself stays in it.)
+      if (corner) {
+        const edge = 1 - (2 * THUMB.right) / this.w;
+        const from = -1 + (2 * THUMB.low) / this.h + THUMB.soft;
+        const under = (px: number, pz: number) => {
+          const v = this.tmp.set(px, 0.6, pz).applyMatrix4(this.cam.matrixWorldInverse);
+          const h = -v.z * tan;
+          return Math.max(0, v.x - sx - edge * h * this.cam.aspect) * clamp((from - (v.y - sy) / h) / THUMB.soft, 0, 1);
+        };
+        const his = Math.max(x, under(rx + 1.6, rz));
+        const v = this.tmp.set(rx - 2.6, 0, rz).applyMatrix4(this.cam.matrixWorldInverse);
+        const room = Math.max(0, v.x - sx + side * -v.z * tan * this.cam.aspect);
+        x = x < 0 ? x : Math.max(his, Math.min(room, ...[Math.max(0, ...corner.map((o) => under(o.root.position.x + 1.6, o.root.position.z)))]));
+      }
+      return [x, y];
+    };
+    const [gx, gy] = still ? [0, 0] : over(0, 0, 0.8, 0.88);
+    // (It sets off gently and comes to rest gently, and goes back slower than it came: a picture that jumps is worse than a foot out of it.
+    //  Only on the way round it goes back as fast: what was down there is somewhere else in a moment.)
+    const { slid, slides } = this;
+    const step = Math.min(dt, 1 / 30);
+    for (const [k, to] of [["x", gx], ["y", gy]] as const) {
+      const f = Math.abs(to) > Math.abs(slid[k]) ? 14 : this.turnAt ? 10 : 2.4;
+      // (Never off with a jolt, however far it is: when the ball changes hands, you may be somebody at the other end. Braking is as it comes.)
+      const push = f * f * (to - slid[k]) - 2 * f * slides[k];
+      slides[k] += (push * slides[k] >= 0 ? clamp(push, -SHOVE, SHOVE) : push) * step;
+      slid[k] = at ? to : slid[k] + slides[k] * step;
+      if (at) slides[k] = 0;
+    }
+    const e = this.cam.matrixWorld.elements;
+    const was = this.slidBy.copy(this.cam.position);
+    this.cam.position.x += e[0]! * slid.x + e[4]! * slid.y;
+    this.cam.position.y = Math.max(5, this.cam.position.y + e[1]! * slid.x + e[5]! * slid.y);
+    this.cam.position.z += e[2]! * slid.x + e[6]! * slid.y;
+    this.slidBy.subVectors(this.cam.position, was);
+  }
+  /** Arcade: where "YOU" is written: over his head, and on its way there just after he has become you. */
+  youAt(e: Ent): [number, number] | null {
+    // (A hand above his own head as he is drawn, bent down or in the air or a step aside in a check. Hung where a man standing up would have his, it
+    //  pointed at whoever stood behind him. Eased up and down: his head nods as he runs, the sign doesn't.)
+    const rig = this.rigs[e.i];
+    if (rig) rig.headAt(this.tmp).setY(this.tmp.y + SIGN);
+    else this.tmp.set(this.wx(e.x), e.z + e.pl.ht / 12 + 0.5, this.wz(e.y));
+    const near = e.i === this.saidOf && Math.abs(this.tmp.y - this.saidY) < 4;
+    this.saidY = near ? this.saidY + (this.tmp.y - this.saidY) * (1 - Math.exp(-(this.clock - this.saidWhen) * 12)) : this.tmp.y;
+    this.saidWhen = this.clock;
+    this.tmp.y = this.saidY;
+    this.tmp.project(this.cam);
+    const p: [number, number] | null = this.tmp.z > 1 ? null : [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
+    if (!p) return null;
+    if (e.i !== this.saidOf) {
+      if (this.saidOf >= 0) (this.saidFrom = this.saidAt), (this.saidGo = this.clock);
+      this.saidOf = e.i;
+    }
+    const k = smooth(clamp((this.clock - this.saidGo) / GOES, 0, 1));
+    this.saidAt = this.saidFrom && k < 1 ? [lerp(this.saidFrom[0], p[0], k), lerp(this.saidFrom[1], p[1], k)] : p;
+    return this.saidAt;
+  }
+  private saidOf = -1;
+  private saidY = 0;
+  private saidWhen = 0;
+  private saidGo = -9;
+  private saidFrom: [number, number] | null = null;
+  private saidAt: [number, number] | null = null;
   /** Top of a player's head on the screen. */
   headOf(e: Ent): [number, number] | null {
     return this.project(e.x, e.y, e.z + e.pl.ht / 12 + 0.5);
@@ -2192,10 +2655,13 @@ export class Court3D {
     const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
-      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
+      // (His own dunk he sees to the floor: the others have the whole length to come yet. Not a teammate's, he may be on his way back and out of the picture;
+      //  and dunked on, the ball is his team's at once.)
+      const own = this.slam.e === focus && this.clock - this.slam.at < 0.7;
+      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : own ? SLAM_SEEN : 0;
       // Same picture as a moment ago, then swing round to the other basket.
       this.yaw += flip ? -Math.PI : Math.PI;
-      this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone(), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
+      this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone().sub(this.slidBy), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
       if (this.snap) this.yaw = 0;
     }
     this.flip = flip;
@@ -2211,7 +2677,11 @@ export class Court3D {
     cx.ballState = b.state;
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     // (In a check it is in the hands of whoever has it there, whatever the game says.)
-    const holder = b.state === "held" && !this.check ? b.holder : -1;
+    // (The man who slides with the ball: run into, or beaten.)
+    const cut = arcadeMoves() ? this.cuts.see(sim) : null;
+    if (cut) this.rigs[cut.i]?.act(cut.k, this.rigs[cut.by]!.root.position, cut.how, sim.n);
+    const away = this.getsAway(sim);
+    const holder = b.state === "held" && !this.check && !away ? b.holder : -1;
     // (He has only just got it: it is where it was drawn, not where the last man to hold one had it.)
     if (holder >= 0 && (holder === this.lastBallOf || !arcadeMoves())) cx.ball.copy(this.lastBall);
     else if (holder >= 0 && this.shown.y > -50 && this.shown.distanceTo(cx.ball) < 14) cx.ball.copy(this.shown);
@@ -2249,11 +2719,21 @@ export class Court3D {
     if (!arcadeMoves() || sim.phase !== "final") this.landing = null;
     else (this.landing ??= new Landing(sim.ents)).step(dt);
     for (let i = 0; i < sim.ents.length; i++) {
-      const e = this.landing?.men[i] ?? sim.ents[i]!;
+      const own = this.landing?.men[i] ?? sim.ents[i]!;
+      const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
+      const e = coming ?? own;
       cx.has = holder === i;
+      // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
+      cx.carry = cx.has && !!sim.park?.check && sim.park.check.given < 0 && this.shown.distanceTo(this.rigs[i]!.root.position) < 4.6;
       cx.guard = sim.mode === "half" && e.side === 1;
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
-      cx.stop = sim.phase === "live" ? sim.n : cx.stop;
+      cx.habit = this.park(sim) ? habitBody(sim, own) : null;
+      // (Before the first ball, coming in or already there, he stands the way he always does and not as if it were over.)
+      // (And so before every ball after it: there is no handing over here, they are at it from the moment he has it.)
+      if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
+      if (this.flows(sim) && sim.park?.check && sim.phase === "live") cx.dead = false;
+      // (The last step of PLAY. A check counts as live to the game, and he would be dealt another way of walking back with every picture of it.)
+      cx.stop = sim.phase === "live" && !this.park(sim)?.check ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
@@ -2266,6 +2746,11 @@ export class Court3D {
       const out = (sim.arc as { out?: { t: number; taken: boolean; by: number } | null } | undefined)?.out;
       cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
+      // (His man is on his way up with a shot, and he is near enough to be in his eyes.)
+      const up = cx.onBall ? sim.ents[holder]!.shot : null;
+      cx.face = !!up && up.rel < 0 && up.kind !== "dunk" && up.kind !== "layup" && Math.hypot(sim.ents[holder]!.x - e.x, sim.ents[holder]!.y - e.y) < 6.5;
+      this.rigs[i]!.gets = away && this.away!.by === i && sim.n - this.away!.n > TAKEN + 1 ? this.awayTo : null;
+      this.rigs[i]!.offBounce = this.fly.floor && b.to === i;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.lob = b.lob;
       cx.meet = arcadeMoves() && b.state === "pass" && !b.lob && this.fly.set && this.fly.of === b.to && b.pt > this.fly.hold && i === (b.pick >= 0 ? b.pick : b.to) ? this.fly.to : undefined;
@@ -2275,6 +2760,7 @@ export class Court3D {
         if (u > 0.45) cx.incoming = clamp(u, 0, 1);
       }
       cx.threat = null;
+      cx.wall = null;
       cx.show = false;
       if (cx.has) {
         let best = 99;
@@ -2284,6 +2770,7 @@ export class Court3D {
           if (d < best) {
             best = d;
             cx.threat = this.threat.set(this.wx(o.x), 0, this.wz(o.y));
+            if (arcadeMoves() && d < 6) cx.wall = [this.rigs[o.i]!.hipsAt(this.wall[0]), this.rigs[o.i]!.headAt(this.wall[1]), this.rigs[o.i]!.kneeAt(0, this.wall[2]), this.rigs[o.i]!.kneeAt(1, this.wall[3])];
           }
         }
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
@@ -2317,7 +2804,14 @@ export class Court3D {
       [wbx, by, wbz] = c.ball(hands(c.a), hands(c.b), CT.ballR);
       this.shown.set(wbx, by, wbz);
     } else if (arcadeMoves() && !this.staged) {
-      const at = this.showBall(sim, holder, dt, wbx, by, wbz);
+      // (Just got it: it stays in the hand that has it until that hand is dribbling.)
+      const since = sim.n - this.gotAt;
+      if (!away && holder >= 0 && holder === this.gotBy && since >= 0 && since < 9 && !sim.ents[holder]!.shot) {
+        const p = [0, 1].map((i) => this.rigs[holder]!.palmAt(i as 0 | 1, new THREE.Vector3())).sort((p, q) => p.distanceToSquared(this.shown) - q.distanceToSquared(this.shown))[0]!;
+        const k = smooth(since / 9);
+        [wbx, by, wbz] = [lerp(p.x, wbx, k), lerp(p.y, by, k), lerp(p.z, wbz, k)];
+      }
+      const at = away ? this.goesAway(sim, dt) : this.showBall(sim, holder, dt, wbx, by, wbz);
       [wbx, by, wbz] = [at.x, at.y, at.z];
     }
     if (holder >= 0) this.lastBall.set(wbx, by, wbz);
@@ -2385,7 +2879,15 @@ export class Court3D {
       net.position.y = -0.74 - Math.abs(nk) * 0.24;
     }
     const rk = this.rimT < 0.4 ? Math.sin(this.rimT * 46) * (1 - this.rimT / 0.4) : 0;
-    this.rims[this.end]!.rotation.x = rk * 0.045;
+    this.rims[this.end]!.rotation.x = rk * 0.045 * (arcadeMoves() ? this.rimK : 1);
+    // (The board answers too: back and forth on its arm, once hard and soon still.)
+    this.boardT += dt;
+    if (this.boardT < 0.5 || this.boardK > 0) {
+      const k = boardSwing(this.boardT, this.boardK);
+      const hoop = this.hoops[this.end];
+      if (hoop) hoop.rotation.x = k * 0.012;
+      if (this.boardT >= 0.5) this.boardK = 0;
+    }
 
     // Release cue.
     const me = sim.ents[focus];
@@ -2441,7 +2943,8 @@ export class Court3D {
     }
     // With the ball: a ring under the teammate PASS would go to right now.
     if (me && !guarding && sim.mode === "half" && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && me.act === "idle" && sim.human[0]) {
-      const to = sim.passTarget(me);
+      // (Arcade: that ring is thumb-help.tsx's.)
+      const to = this.loud ? null : sim.passTarget(me);
       if (to) {
         this.job.visible = true;
         this.job.position.set(this.wx(to.x), 0.03, this.wz(to.y));
@@ -2461,7 +2964,7 @@ export class Court3D {
         const r = this.openRings[used++]!;
         r.visible = true;
         r.position.set(this.wx(m.x), 0.04, this.wz(m.y));
-        r.scale.setScalar(1.05 + Math.sin(this.clock * 9) * 0.1);
+        r.scale.setScalar(this.loud ? 0.72 : 1.05 + Math.sin(this.clock * 9) * 0.1);
       }
     }
     for (let i = used; i < this.openRings.length; i++) this.openRings[i]!.visible = false;
@@ -2493,7 +2996,10 @@ export class Court3D {
     }
     // A new player under your thumb: a gold flash at his feet so the eye finds him.
     if (me && me.i !== this.wasMe) {
-      if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
+      // (Arcade: the mark itself goes over to him, across the floor, and the eye goes with it.)
+      if (this.loud && this.wasMe >= 0 && this.mark.position.lengthSq() > 0) (this.markFrom.copy(this.mark.position), (this.markGo = 0));
+      // (And nothing gold at the feet of the next one before it is there: people took him for the one.)
+      if (!this.loud && this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
       this.wasMe = me.i;
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
@@ -2503,7 +3009,16 @@ export class Court3D {
       // (In a check he is drawn a step to the side.)
       this.mark.position.x += this.stepped(me.i, "x");
       this.mark.position.z += this.stepped(me.i, "z");
-      this.markMat.opacity = 0.82 + Math.sin(this.clock * 5) * 0.14;
+      this.markMat.opacity = this.loud ? 1 : 0.82 + Math.sin(this.clock * 5) * 0.14;
+      if (this.loud) {
+        this.markGo = Math.min(1, this.markGo + dt / GOES);
+        const k = smooth(this.markGo);
+        this.mark.position.lerpVectors(this.markFrom, this.tmp2.copy(this.mark.position), k);
+        this.mark.position.y = 0.05;
+        // (A little bigger the further off he is: at the other end of the floor it is still the first thing you see.)
+        const off = clamp(this.cam.position.distanceTo(this.mark.position) / 60, 1, 1.5);
+        this.mark.scale.setScalar(off * (1 + 0.55 * Math.sin(Math.PI * this.markGo) + Math.sin(this.clock * 5) * 0.03));
+      }
     }
 
     // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
@@ -2598,11 +3113,15 @@ export class Court3D {
     }
     // It leans in a touch while a shot is going up.
     this.shotZoom += ((sim.ents.some((e) => e.shot && e.shot.rel < 0) ? 0.045 : b.state === "shot" ? 0.02 : 0) - this.shotZoom) * Math.min(1, dt * 5);
-    this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
+    this.lean = Math.max(0, this.lean - dt * 1.9);
+    this.cam.zoom = 1 + this.punch * 0.07 + this.lean * 0.075 + this.shotZoom;
     if (this.vig) this.vig.scale.z = 1;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(this.looked);
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
+    // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
+    // much as that takes and back when it doesn't; it never turns.
+    if (this.loud && me && !this.staged && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;
@@ -2619,6 +3138,24 @@ export class Court3D {
       this.cam.lookAt(this.debugView[1]);
     }
 
+    // Arcade: the ball's edge. Strong while it is nobody's, thin in somebody's hands, next to nothing in your own: there you know.
+    if (this.rim) {
+      const held = b.state === "held";
+      const want = !this.ball.visible || this.staged ? 0 : !held ? 0.95 : me && b.holder === me.i ? 0.1 : 0.5;
+      this.rim.k += (want - this.rim.k) * (1 - Math.exp(-dt * (want > this.rim.k ? 14 : 6)));
+      const { on, through, ball, k } = this.rim;
+      on.visible = through.visible = ball.visible = k > 0.02;
+      on.material.opacity = k;
+      // (Hidden is hidden, whoever has it: as strong in his hands as in the air, and in your own as well, with your back to the picture.)
+      const seen = want ? 1 : clamp(k / 0.3, 0, 1);
+      through.material.opacity = seen;
+      ball.material.opacity = seen * 0.92;
+      ball.quaternion.copy(this.ball.quaternion);
+      for (const m of [on, through]) (m.position.copy(this.ball.position), m.quaternion.copy(this.cam.quaternion));
+      // What shows through stands a little nearer, and that much smaller: so only somebody in front of the ball counts, not the fingers round it.
+      const far = this.cam.position.distanceTo(this.ball.position) || 1;
+      for (const [m, by] of [[ball, 0.5], [through, 0.9]] as const) (m.position.copy(this.ball.position).lerp(this.cam.position, by / far), m.scale.setScalar(1 - by / far));
+    }
     // A perfect release leaves a clean trail behind the ball.
     const live = this.trailOn > 0 && b.state === "shot";
     if (!live && this.trailOn > 0 && b.state !== "shot" && b.state !== "held") this.trailOn = Math.max(0, this.trailOn - dt * 3);
