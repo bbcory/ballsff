@@ -280,6 +280,30 @@ describe("a thousand whole careers", () => {
   });
 });
 
+describe("two players who choose differently", () => {
+  it("get different endings with both men", () => {
+    // One always takes the answer that brings people nearer, the other always the one that costs him most with them.
+    const worth = (c: TaleChoice) => (c.do ?? []).reduce((n, e) => n + ("by" in e && typeof e.by === "number" && ("close" in e || "respect" in e) ? e.by : 0), 0);
+    const by = (way: 1 | -1) => (_: Moment, o: TaleChoice[]) => [...o].sort((x, y) => way * (worth(y) - worth(x)))[0]!;
+    const ends = (way: 1 | -1) => {
+      const friend: Record<string, number> = {}, rival: Record<string, number> = {};
+      for (let i = 0; i < 40; i++) {
+        const out: Shown[] = [], s = later(highSchool(POS[i % 8]!, i + 1, out, undefined, by(way)), i + 1, out, by(way));
+        sound(out);
+        const f = s.tale.threads["friend.end"]!.end!, r = s.tale.threads["tull.end"]!.end!;
+        friend[f] = (friend[f] ?? 0) + 1;
+        rival[r] = (rival[r] ?? 0) + 1;
+      }
+      return { friend, rival };
+    };
+    const warm = ends(1), cold = ends(-1);
+    expect(warm.friend["beside"] ?? 0, JSON.stringify([warm, cold])).toBeGreaterThan(30);
+    expect(cold.friend["beside"] ?? 0, JSON.stringify([warm, cold])).toBeLessThan(10);
+    expect(warm.rival["friend"] ?? 0, JSON.stringify([warm, cold])).toBeGreaterThan(30);
+    expect(cold.rival["stranger"] ?? 0, JSON.stringify([warm, cold])).toBeGreaterThan(20);
+  });
+});
+
 describe("the pack", () => {
   it("has one id per scene, answers short enough to press, and only people it hands over", () => {
     expect(new Set(PACK.moments.map((m) => m.id)).size).toBe(PACK.moments.length);

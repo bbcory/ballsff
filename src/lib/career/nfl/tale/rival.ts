@@ -252,7 +252,7 @@ export const RIVAL_MOMENTS: Moment[] = [
   },
   {
     id: "nfl.tull.end-honest", thread: "tull.end", kind: "phone", when: "event", stage: ["retired"], title: "Emory Tull", end: "honest",
-    if: (n) => tull(n).close < 6 && tull(n).respect >= 5,
+    if: (n) => tull(n).close < 6 && tull(n).respect >= 6,
     lines: [
       emory("I've added it all up. Every season, side by side. I'd like to send it to you, but I'm going to tell you what it says first."),
       ...first("took",
@@ -266,7 +266,7 @@ export const RIVAL_MOMENTS: Moment[] = [
   },
   {
     id: "nfl.tull.end-stranger", thread: "tull.end", kind: "headline", when: "event", stage: ["retired"], title: "From the same class", end: "stranger",
-    if: (n) => tull(n).close < 6 && tull(n).respect < 5,
+    if: (n) => tull(n).close < 6 && tull(n).respect < 6,
     lines: [
       see((n) => `A long piece about you in the paper back home. Near the end they've asked an Emory Tull, who played the same position and came in the same year at ${school(W(n).hist.find((h) => h.stage === "college")?.ab ?? "").name}.`),
       see('"We were friendly," he says. "I always made sure he had what he needed. I don\'t think he ever liked me much, and I don\'t blame him. He was very good. I\'d have liked to have known him."'),
