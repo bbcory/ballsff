@@ -122,6 +122,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
   const [gone, setGone] = useState(false);
+  const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
   const [prefs, setPrefs] = useJumpPrefs();
@@ -377,6 +378,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     <Screen team={us} leaveNote={leaveNote} extra={thumb} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
+        onShown={arc ? () => setShown(true) : undefined}
         onFrame={arc ? (s) => setGone(s.phase === "air" || s.phase === "run" || s.phase === "ret" || s.phase === "done") : undefined}
         kit={kit}
         side={onD ? "d" : "o"}
@@ -448,7 +450,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               return (
                 <div className={wrap}>
                   {!called && meter && corner(meter)}
-                  {called ? meter : <InTurn key={sess.reports.length} turns={turns} />}
+                  {called ? meter : <InTurn key={sess.reports.length} turns={turns} shown={shown} />}
                 </div>
               );
             })()
@@ -542,13 +544,20 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
 
 type Turn = { words: string; box: React.ReactNode };
 /** One box after another, each for as long as it takes to read, then none. */
-function InTurn({ turns }: { turns: Turn[] }) {
+function InTurn({ turns, shown }: { turns: Turn[]; shown: boolean }) {
   const [n, setN] = useState(0);
+  const at = useRef<HTMLDivElement>(null);
   const words = turns[n]?.words;
   useEffect(() => {
-    if (words === undefined) return;
-    const t = setTimeout(() => setN((v) => v + 1), Math.max(1.8, readFor(words)) * 1000);
-    return () => clearTimeout(t);
-  }, [n, words]);
-  return <>{turns[n]?.box}</>;
+    if (words === undefined || !shown) return;
+    // (Its time only runs while it can be seen: not behind the loading screen or the game's opening.)
+    let left = Math.max(1.8, readFor(words)) * 1000;
+    const t = setInterval(() => {
+      if (at.current?.closest("[data-opening]")) return;
+      left -= 200;
+      if (left <= 0) setN((v) => v + 1);
+    }, 200);
+    return () => clearInterval(t);
+  }, [n, words, shown]);
+  return <div ref={at}>{turns[n]?.box}</div>;
 }
