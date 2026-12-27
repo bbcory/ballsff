@@ -10,6 +10,7 @@ import { overallNow } from "./roster";
 import { school, schoolsIn } from "./schools";
 import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run";
 import type { HsState, NflWorld, SchedGame } from "./state";
+import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 
@@ -98,6 +99,11 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   // Schools that play FBS the fall he arrives.
   for (const s of schoolsIn(w.start + 1)) {
     const v = interestOf(w.seed, s.ab, p.pos, w.start, hs.stars, (bump[s.ab] ?? 0) + (hs.visits.includes(s.ab) ? 12 : 0) + (hs.camps?.includes(s.ab) ? CAMP : 0) + hs.run.grades.length * 1.5);
+    // (The new story: a school that gave his Saturday to somebody else doesn't come back this year.)
+    if (doneWith(w, s.ab)) {
+      hs.interest[s.ab] = 0;
+      continue;
+    }
     hs.interest[s.ab] = v;
     if (v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
