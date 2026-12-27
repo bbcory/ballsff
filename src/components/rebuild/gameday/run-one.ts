@@ -51,6 +51,8 @@ export class RunOne {
   private at = -9;
   private lost = -9;
   last: string | undefined;
+  /** The move that has just lost him his man: which one, to which side of the way he was going (-1 his left, 1 his right), and when. For the man who misses. */
+  won: { id: string; side: -1 | 1; at: number } | null = null;
   /** His cut has lost the corner (the rules' word, air:cut). */
   beat(t: number) {
     this.lost = t;
@@ -66,17 +68,20 @@ export class RunOne {
     this.past.push({ t, vx, vy });
     while (this.past.length > 1 && t - this.past[0]!.t > HARD.within) this.past.shift();
     const old = this.past[0]!, was = Math.hypot(old.vx, old.vy), is = Math.hypot(vx, vy);
-    if (t - this.at < HARD.rests || was < HARD.speed || is < 0.8) return null;
+    if ((t - this.at < HARD.rests && t - this.lost > 0.1) || was < HARD.speed || is < 0.8) return null;
     // (x is to the right looking up the field.)
     const round = (x: number, y: number) => Math.atan2(x * old.vy - y * old.vx, x * old.vx + y * old.vy), begun = round(vx, vy);
-    if (Math.hypot(to[0], to[1]) < 0.3 || (Math.abs(begun) < HARD.begun && is > was * 0.75)) return null;
+    // (When the rules say it has lost him his man, it begins in that very picture: the two of them are seen together.)
+    const beat = t - this.lost < 0.1;
+    if (Math.hypot(to[0], to[1]) < 0.3 || (!beat && Math.abs(begun) < HARD.begun && is > was * 0.75)) return null;
     const by = round(to[0], to[1]);
     // (Braking to go back he has not turned at all yet: his thumb alone says which way round.)
     if (Math.abs(by) < HARD.from || (Math.abs(begun) >= HARD.begun && begun * by < 0 && Math.abs(by) < HARD.round)) return null;
     this.at = t;
     this.past = [];
-    const m = turnMove({ by, speed: was, beat: t - this.lost < 0.25 }, this.n++, this.last);
+    const m = turnMove({ by, speed: was, beat }, this.n++, this.last);
     this.last = m.id;
+    if (beat) this.won = { id: m.id, side: by < 0 ? -1 : 1, at: t };
     return m;
   }
   /** Not running with it. */

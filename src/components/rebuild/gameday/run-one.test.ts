@@ -50,6 +50,14 @@ describe("a hard turn with the ball", () => {
       expect(TURNS[kind].some((x) => m!.id.startsWith(x.id))).toBe(true);
     }
   });
+  it("a cut that loses his man begins in the picture the rules say so, one of the big ones, and says to which side", () => {
+    const r = new RunOne();
+    go(r, 0, 0.4, 0, 8);
+    r.beat(0.4);
+    const m = r.step(0.4, 0.1, 8, [-1, 0.2])!;
+    expect(TURNS.beat.some((x) => m.id === `${x.id}L`)).toBe(true);
+    expect(r.won).toEqual({ id: m.id, side: -1, at: 0.4 });
+  });
   it("walking, he makes none, and every one is over well before a second", () => {
     const r = new RunOne();
     go(r, 0, 0.4, 0, HARD.speed - 1);
