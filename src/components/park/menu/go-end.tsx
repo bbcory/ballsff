@@ -95,7 +95,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
     return k < 0 ? "" : k < n ? "one-ball" : "invisible";
   };
   return (
-    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word}.`}`}>
+    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word.replace(/\.$/, "")}.`}`}>
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />

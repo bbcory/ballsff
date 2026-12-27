@@ -236,10 +236,10 @@ worked out here; nothing is saved yet.
   - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first, whatever he does then: stay down.
 - With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
 
-**The first eight are known by one thing each** (`one-looks.ts` hair, beard and build; `clothes/one-outfits.ts` clothes), seen from the game's camera:
-Pops gray curls and beard, Deacon bald with a black beard and cream sleeves, Big Earl a belly and a bucket hat, Jet a white visor and tied-up dreads, Hammer a blond
-mohawk and bare arms, Owl lime headphones and glasses, Beacon a big afro on the tallest man, Net dreads in a coral band. Only in one on one; looks only. Nothing on
-them is ever the player's color. They keep their team's color on top unless it is his. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
+**Each of the 24 is known by one thing**, seen from the game's camera (`one-looks.ts`: hair, beard and build, with the list of who has what;
+`clothes/one-outfits.ts`: clothes). Only in one on one; looks only. Nothing on them is ever the player's color. They keep their team's color on top unless
+it is his. The two teams whose second color is a blue or next to one have another beside it (orchid, teal) against somebody in blue: before that, nine men
+came in the same orange. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
 
 Counted with the scripted good thumb and the test squad's first man, 150 games a man, give or take 8 (`scripts/gameday/row.ts`):
 

@@ -28,6 +28,8 @@ function TeamBlock({ team, score, right }: { team: Team | undefined; score: numb
 
 const GLASS = "pointer-events-auto bg-background/75";
 
+/** The X is 36 px in a score bar that clips whatever sticks out of it: this lies over it, unseen, as big as a finger (44 by 48). */
+const PauseReach = ({ onClick }: { onClick: () => void }) => <button type="button" tabIndex={-1} aria-hidden data-reach onClick={onClick} className="pointer-events-auto absolute right-0 top-[var(--safe-top,0px)] h-12 w-11" />;
 /**
  * Broadcast-style score bug that floats on the field: teams and score, quarter
  * and clock, then chips for down and distance, the spot and timeouts.
@@ -70,7 +72,7 @@ export function ScoreBug({
 }) {
   const askLeave = usePause(onClose);
   return (
-    <div className="mx-auto w-full max-w-[600px] px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
+    <div className="relative mx-auto w-full max-w-[600px] px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className="jp-bug">
         <TeamBlock team={away} score={score[1]} />
         <div className="flex w-[84px] shrink-0 items-center justify-center gap-1.5 leading-none">
@@ -93,6 +95,7 @@ export function ScoreBug({
           <X className="h-4 w-4" />
         </button>
       </div>
+      <PauseReach onClick={askLeave} />
       {!bare && <div className="mt-1 flex items-center gap-1.5">
         {down != null && togo != null ? (
           <span className="jp-bug-down">
@@ -121,7 +124,7 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
   const bg = me?.c ?? "#333333";
   const fg = them?.c ?? "#333333";
   return (
-    <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
+    <div className="relative px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className="jp-bug">
         <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg) }}>
           {me?.ab}
@@ -143,6 +146,7 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
           <X className="h-4 w-4" />
         </button>
       </div>
+      <PauseReach onClick={askLeave} />
       {!bare && (
         <div className="mt-1 flex">
           <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
