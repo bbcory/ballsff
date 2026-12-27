@@ -29,6 +29,8 @@ export class Again {
   what: "catch" | "hurdle" | null = null;
   /** The side it is seen from: not the one the other man is on, unless a fence is there. */
   private from: 1 | -1 = 1;
+  /** No room there: seen more from behind, so that the other man stands beside him and not before him. */
+  private tight = false;
   constructor(readonly real: AirPractice, readonly twin: AirPractice) {
     const r = real as unknown as Any;
     for (const name of TOLD) {
@@ -59,7 +61,8 @@ export class Again {
   private looks() {
     const s = this.real, m = s.wr, c = s.ents.filter((e) => e.side !== m.side).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
     this.from = c && c.x > m.x ? -1 : 1;
-    if (m.x + this.from * 8 < 0 || m.x + this.from * 8 > FIELD_W) this.from = this.from === 1 ? -1 : 1;
+    if (m.x + this.from * 8 < 0 || m.x + this.from * 8 > FIELD_W) (this.from = this.from === 1 ? -1 : 1), (this.tight = true);
+    else this.tight = false;
   }
   /** Is this it? The hurdle comes after the catch, and is what one wants to see then. */
   private sees() {
@@ -91,6 +94,6 @@ export class Again {
   /** Low, from the side there is more field on, and coming round a little as it goes. */
   shot(): CamWant {
     const m = this.twin.wr;
-    return { fx: m.x, fy: m.y, back: 8.9, height: 2.2, ahead: 0, lookUp: 2, speed: 7, orbit: this.from * (1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
+    return { fx: m.x, fy: m.y, back: 8.9, height: 2.2, ahead: 0, lookUp: 2.4, speed: 7, orbit: this.from * (this.tight ? 0.65 - this.through * 0.35 : 1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
   }
 }
