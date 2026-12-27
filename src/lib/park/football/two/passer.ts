@@ -25,3 +25,19 @@ export function keepPasser(id: PasserId, s: Store | null = store()) {
     // (Nothing kept: this visit's only.)
   }
 }
+/** He chose to throw it himself (the fifth face). Kept beside the four, so the one he had before is still there when he hands it back. */
+const ME = "bb.park.two.me";
+export function keptMe(s: Store | null = store()): boolean {
+  try {
+    return s?.getItem(ME) === "1";
+  } catch {
+    return false;
+  }
+}
+export function keepMe(on: boolean, s: Store | null = store()) {
+  try {
+    s?.setItem(ME, on ? "1" : "0");
+  } catch {
+    // (Nothing kept: this visit's only.)
+  }
+}
