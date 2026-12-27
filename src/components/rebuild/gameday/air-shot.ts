@@ -44,13 +44,13 @@ function facing(s: YouCover): CamWant {
   const his = s.gone0 ? 0.72 : 1, off = s.gone0 ? 9.5 : 13;
   return { fx: m.x * his + s.qb.x * (1 - his), fy: m.y, back: off + past, height: 6.2 + past * 0.18, ahead: 9, speed: 7, orbit: Math.PI, round: 2.2, flip: false, lift: 0, pan: 1, lookUp: b ? Math.min(4, 0.5 + Math.max(0, b.z - 3) * 0.5) : 0 };
 }
-/** His mate runs with it: so far off the middle at most (yards). */
-const RUNS = { off: 2.5 } as const;
+/** The ball is for his mate, or he runs with it: so far off the middle of the picture at most (yards), so that he is in its middle third, upright too. */
+const RUNS = { off: 2 } as const;
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {
   const m = s.forWhom, me = s.me, wide = Math.min(6, Math.hypot(m.x - me.x, m.y - me.y) * 0.2);
   // (He has it: he is what is to be seen, in the middle. The other one across the field no longer pulls it off him.)
-  const pull = (me.x - m.x) * 0.28, most = s.carry ? RUNS.off : 4, off = Math.max(-most, Math.min(most, pull));
+  const pull = (me.x - m.x) * 0.28, most = RUNS.off, off = Math.max(-most, Math.min(most, pull));
   return { fx: m.x + off, fy: Math.min(m.y, m.y * 0.8 + me.y * 0.2), back: 12 + wide, height: 6.8 + wide * 0.3, ahead: 6, speed: 7, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */

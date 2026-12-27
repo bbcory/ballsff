@@ -517,9 +517,11 @@ export class Court3D {
   private felt = new Map<string, string>();
   /** What each man did last of every kind (Rig.did), wherever on the floor he is. */
   private readonly did = new Map<string, string>();
+  private readonly heard = new Map<string, string>();
   /** Another phone is showing this same game: what the players do must match it. */
   set twoPhones(on: boolean) {
     this.finishes.twoPhones = on;
+    for (const x of this.rigs) if (x) x.heard = on || !arcadeMoves() ? null : this.heard;
   }
   private rigFor: string[] = [];
   private looks: TeamLook[] = [];
@@ -1368,6 +1370,7 @@ export class Court3D {
       }
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
       rig.did = this.did;
+      rig.heard = this.finishes.twoPhones || !arcadeMoves() ? null : this.heard;
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
       // (A gesture after every three of his: feel.ts.)

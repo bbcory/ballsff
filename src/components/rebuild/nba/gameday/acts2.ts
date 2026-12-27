@@ -123,9 +123,10 @@ export const contestBy = (p: PPlayer): Pool => (big(p) ? "contestBig" : p.ht <= 
 export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : /^(nearly|lunge|shook)$/.test(p) ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
-export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills): string {
+export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills, /** And what somebody else on the floor did last from it: not that either, while there is a third. */ theirs = ""): string {
   // (A list of one has nothing else to offer: the same again.)
-  const all = POOLS[pool] as readonly string[], l = all.length > 1 ? all.filter((m) => m !== last) : all;
+  const all = POOLS[pool] as readonly string[], own = all.length > 1 ? all.filter((m) => m !== last) : all;
+  const rest = own.filter((m) => m !== theirs), l = rest.length ? rest : own;
   return leaning(l, roll(pool, n, id), sk);
 }
 /** A wind-up, or a lunge, by which way it goes from him: `a` radians, + = to his left. `right` = the ball is in his right hand. */

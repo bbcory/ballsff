@@ -29,7 +29,7 @@ import { Farewell } from "./farewell";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { GameShell } from "./game-shell";
-import { RideAndSeat } from "./seat";
+import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
 import { LegacyTab } from "./legacy-tab";
@@ -80,11 +80,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const { state, open, again } = useCareer(sport, slot);
   useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
-  // (He is about to play: his seat before it is brought down while he picks how.)
-  const soon = arcade && todo?.kind === "game";
-  useEffect(() => {
-    if (soon) void import("./seat3d").then((m) => m.SeatScene.warm(sport === "nfl")).catch(() => undefined);
-  }, [soon, sport]);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
@@ -191,6 +186,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  /** The game that is next: he picks how to play it, it is the big button on his home page, or a new player goes straight to it. */
+  const soon = !arcade || !can.game || ride || game || drill || after ? null : todo ? (todo.kind === "game" ? todo : null) : straight ? (now.todos.find((x) => x.kind === "game") ?? null) : view === "home" && next?.kind === "game" ? next : null;
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
   const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
 
@@ -518,6 +515,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </Page>
       )}
+      {/* (His seat before a game is got ready while he is still at home.) */}
+      {soon && <SeatAhead key={soon.id} soon={!!todo || !!straight} ask={() => askFor(kit, save, soon.id, "sim", earn)} />}
       {ride && <RideAndSeat ask={ride.ask} message={ride.message} onDone={ride.open} />}
       {game && (
         <GameShell what="game" onLeave={() => (playing(null), setGame(null))}>
