@@ -962,7 +962,8 @@ export class Rig {
       [mvx, mvy] = [c.vx + gx, c.vy + gy];
     } else if (this.coast) this.coast = null;
     const rest = this.rest;
-    let [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
+    // (Free football: short of his place in a dive, so that he meets the ball at full stretch.)
+    let [ex, ey] = [e.x + (rest?.x ?? 0) + this.owes[0], e.y + (rest?.y ?? 0) + this.owes[1]];
     if (this.stays && !this.own?.ground) this.stays = null;
     if (this.stays) [ex, ey, mvx, mvy] = [this.stays.x, this.stays.y, 0, 0];
     else if (this.behind && dt > 0) {
@@ -2009,6 +2010,7 @@ export class Rig {
   private readonly gaze = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private seenAt: readonly [number, number, number] | null = null;
   toBall: ToBall | null = null;
+  owes: readonly [number, number] = [0, 0];
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
     const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
@@ -2286,6 +2288,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
+const NOTHING_OWED = [0, 0] as const;
 const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut", "nfl-high"] as const;
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 6;
@@ -3125,6 +3128,7 @@ export class Stage {
       this.scored = null;
       if (w.held === e.id && m.down <= 0) r.show(danceOf(r.about(e).seed, this.tds ?? 1), { in: 0.12, out: 0.25, secs: DANCE });
     }
+    r.owes = man.owes;
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
     const to = man.faces ?? man.face;
     if (to !== null) r.watch = to;
@@ -4786,6 +4790,9 @@ export class Stage {
     if (at) this.fenced = at.x > FIELD_W / 2 ? 1 : -1;
     else if (want.orbit === undefined) this.fenced = 0;
     want = at ? fenceShot(want, at, FIELD_W) : fenceSwing(want, this.fenced);
+    // (Free football: he is drawn short of his place in a dive, and the camera is where he is seen.)
+    const mine = (this.sim as { me?: { id: string } } | null)?.me?.id, owed = this.sim?.free && mine ? this.rigs.get(mine)?.owes : undefined;
+    if (owed && (owed[0] || owed[1])) want = { ...want, fx: want.fx + owed[0], fy: want.fy + owed[1] };
     const c = this.cam;
     const k = snap || !c.set ? 1 : dt * (want.rate ?? want.speed), r = want.rate;
     c.set = true;
@@ -5161,6 +5168,7 @@ export class Stage {
       // (The run is over, no thumb waits for his body any more: he turns as in B, whichever tight feel it is.)
       if (rig.taut && (sim as { carry?: { over?: unknown } | null }).carry?.over) rig.taut = LOOKS.B;
       flatOut(!!sim.free);
+      rig.owes = NOTHING_OWED;
       if (sim.free) this.airborne(sim, e, rig, dt);
       else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
@@ -5403,8 +5411,9 @@ export class Stage {
     // (The practice has no defender of the game's own: he is the one the thumb is on.)
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
-      this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
-      this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
+      const [mx, my] = this.rigs.get(mine.id)?.owes ?? NOTHING_OWED;
+      this.ring(mine.x + mx, mine.y + my, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
+      this.ring(mine.x + mx, mine.y + my, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
     this.paintUnder(own, o.under, o.clock, dt);
     const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
