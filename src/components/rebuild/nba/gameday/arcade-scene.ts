@@ -3,6 +3,7 @@
  * `arcadeOn()`: the building, the floor, the hoops, the lights and the color finish. Loaded only then, so with the
  * switch off none of this is even downloaded.
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { ArcadeArena, type Mood } from "./arcade-arena";
 import { room, styleOf, type Room } from "./arcade-light";
@@ -168,6 +169,6 @@ export class ArcadeSet {
 
   dispose() {
     this.arena.dispose();
-    for (const t of this.trash) t.dispose();
+    for (const t of this.trash) (t.dispose(), emptied(t));
   }
 }

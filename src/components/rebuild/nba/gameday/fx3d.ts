@@ -3,6 +3,7 @@
  * was blocked, dust off the floor when somebody lands. A fixed pool, drawn once each, nothing allocated while playing.
  * Fixed paint (it is light, not app theme).
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 
 export type FxKind = "ring" | "star" | "puff" | "glow";
@@ -137,6 +138,6 @@ export class Fx {
   }
 
   dispose() {
-    for (const t of this.trash) t.dispose();
+    for (const t of this.trash) (t.dispose(), emptied(t));
   }
 }

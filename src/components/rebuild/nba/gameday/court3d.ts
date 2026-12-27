@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -3402,7 +3403,7 @@ export class Court3D {
     this.coming.forEach((c) => c?.rig.dispose());
     this.coming = [];
     for (const r of this.rigs) r.dispose();
-    for (const d of this.disposables) d.dispose();
+    for (const d of this.disposables) (d.dispose(), emptied(d));
     this.picture?.dispose();
     this.flames?.dispose();
     this.blobGeo.dispose();
