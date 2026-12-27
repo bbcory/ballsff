@@ -294,6 +294,7 @@ function FootGameOn({
       call: (play, mine) => phone.press(footCall(play, mine)),
       snap: () => void (lit.snap(performance.now()) && phone.press(footSnap())),
       shown: () => void (lit.here = true),
+      dark: () => lit.gone(performance.now()),
       tryFor: (n) => phone.press(footTry(n)),
       press: (what, ...args) => {
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);

@@ -2479,6 +2479,8 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
     canvas.addEventListener("webglcontextlost", paintBack);
+    canvas.addEventListener("webglcontextlost", () => this.recovers && this.chipGone());
+    canvas.addEventListener("webglcontextrestored", () => this.recovers && (this.scene.environment = nightRoom(this.renderer)));
     this.renderer.info.autoReset = false;
     // (For checking a level: scripts/athlete/football/look.ts.)
     const set = (globalThis as { __LOOK?: number }).__LOOK;
@@ -2787,6 +2789,17 @@ export class Stage {
   /** A build is going on; and the first one is through (no picture is drawn before that). */
   private painting = false;
   private ready = false;
+  /** The phone let go of the graphics: this many times (a paint that was being built for the ones before says nothing). */
+  chip = 0;
+  /** Its screen covers the field again when that happens, and waits (play-field.tsx). Else all is drawn anew by the next picture, however long the page stands still for it. */
+  recovers = false;
+  private chipGone() {
+    this.chip++;
+    this.screen++;
+    this.painted = new WeakMap();
+    this.painting = this.ready = this.seen = this.settling = false;
+    this.blank = true;
+  }
   /** Seconds of paint built off the frame so far (the phone report, lib/rebuild/phone-report.ts). */
   private paintSecs = 0;
   facts() {
@@ -5428,6 +5441,8 @@ export class Stage {
    * paint counts as new when its material is new or its key (customProgramCacheKey) has changed.
    */
   private aheadOf(sim: PlaySim): THREE.Object3D[] | null {
+    // (Nothing can be built while the graphics are gone.)
+    if (this.recovers && this.lost) return null;
     const late = this.late;
     late.length = 0;
     const fresh = this.fresh;
@@ -5448,8 +5463,9 @@ export class Stage {
     if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
       this.painting = true;
       const began = performance.now();
-      const these = fresh.slice();
+      const these = fresh.slice(), chip = this.chip;
       const done = () => {
+        if (chip !== this.chip) return;
         for (const [x, key] of these) this.painted.set(x, key);
         this.painting = false;
         this.paintSecs += (performance.now() - began) / 1000;

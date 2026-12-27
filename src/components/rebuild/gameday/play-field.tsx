@@ -279,6 +279,7 @@ export function PlayField({
   board,
   calling = false,
   onShown,
+  onDark,
   busy = false,
   shownN = 0,
   onLine,
@@ -320,8 +321,10 @@ export function PlayField({
   buzz?: boolean | undefined;
   /** On defense: switch to the defender nearest the ball by itself. Off unless the setting is on. */
   autoSwitch?: boolean | undefined;
-  /** Called once, when the first picture of the field is there (at once with the classic look; with the arcade look, when the men's paints are built). */
+  /** Called when the first picture of the field is there (at once with the classic look; with the arcade look, when the men's paints are built). */
   onShown?: (() => void) | undefined;
+  /** The phone dropped the graphics in the middle of the game: the cover is over the field again, until `onShown`. Not against a person in a ranked match, whose clock waits for nobody. */
+  onDark?: (() => void) | undefined;
   /** The other side is a person on another phone: no computer offense, no auto-snap. */
   human?: boolean | undefined;
   /** Another person's game on a second phone, shown here (the Lot with a friend): only the picture asks. */
@@ -429,8 +432,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -616,11 +619,13 @@ export function PlayField({
     const w = (report.current = watchScreen(() => `Football, ${cb.current.park ? "five on five" : cb.current.career ? "career" : cb.current.human ? "ranked" : "big game"}`, () => stage.current?.facts() ?? {}));
     return () => w.close();
   }, []);
+  const drops = useRef(0);
   useEffect(() => {
+    if (fieldUp) return;
     // (Said to whoever waits for it as well: what is there now is all there will be.)
     const t = setTimeout(() => !upSaid.current && ((upSaid.current = true), setFieldUp(true), cb.current.onShown?.()), 60_000);
     return () => clearTimeout(t);
-  }, []);
+  }, [fieldUp]);
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
@@ -703,6 +708,15 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
+      const o9 = stage.current;
+      if (o9) {
+        o9.recovers = !cb.current.human && o9.ahead;
+        // (The phone let go of the graphics: all of it has to be built again. The cover, and the play stands still, as when it was first loading.)
+        if (o9.chip !== drops.current) {
+          drops.current = o9.chip;
+          if (upSaid.current) ((upSaid.current = false), setFieldUp(false), cb.current.onDark?.());
+        }
+      }
       if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
       if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
