@@ -24,6 +24,12 @@ export const DEUCE = {
   /** Seconds after the snap he has to win his man, when it is the one-on-one. */
   duel: 3,
 } as const;
+/**
+ * The eye TWO ON TWO's passer has (Cory, Dec 27: "the qb was terrible so i didnt get good looks"), for a game against the computer (seconds). Set, he throws the moment the
+ * man is open: that is as it was. Who gives up soon looks so much longer (`loud`), and who throws at once looks for so long whether he comes open, or nearly (`young`, `nearly`), and then throws it all the same.
+ * (With two people the passer stays as he is: both phones play by the same rules.)
+ */
+export const EYE = { loud: 0.45, young: 0.3, nearly: 0.5 } as const;
 
 /**
  * The other three who can throw (his pick): each is Deuce with something changed, and the line about him on the picker says what (two/how.ts). Siren is set sooner, waits less and
@@ -36,7 +42,7 @@ export const HANDS: Readonly<Record<PasserId, { set: readonly [number, number]; 
   young: { set: [0.7, 0.95], waits: 0, duel: 0, fight: 0, early: true },
 };
 
-export function deuceThrows(sim: PlaySim, me: Ent, arm: PasserId = "calm") {
+export function deuceThrows(sim: PlaySim, me: Ent, arm: PasserId = "calm", /** He has the eye. */ eye = false) {
   if (sim.phase !== "live" || sim.o.play.kind !== "pass") return;
   const p = sim.open[me.id] ?? 0;
   const h = HANDS[arm];
@@ -45,9 +51,9 @@ export function deuceThrows(sim: PlaySim, me: Ent, arm: PasserId = "calm") {
   const called = since >= DEUCE.hears && since < CALL_LASTS;
   // His eyes are on him from the start: there is nobody else to look at.
   sim.eyes = me.id;
-  if (sim.t < (called ? Math.min(set, 0.75) : set)) return;
   const ball = () => void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05, [0, 0], h.kind);
-  if (h.early) return ball();
+  if (sim.t < (called ? Math.min(set, 0.75) : set)) return;
+  if (h.early) return eye && p < EYE.nearly && sim.t < set + EYE.young && sim.pressure < DEUCE.rushed ? undefined : ball();
   // Receiver against corner (rebuild/play/duel.ts): a break won is the moment and the ball comes at once, into a tight window too
   // (the same rule career's passer has). He is given until DEUCE.duel to win it; then it is the ball to fight for, or away.
   const oo = sim.oo?.me === me.id ? sim.oo : null;
@@ -60,5 +66,5 @@ export function deuceThrows(sim: PlaySim, me: Ent, arm: PasserId = "calm") {
   if (p >= DEUCE.open) return ball();
   if (called && p >= h.fight) return ball();
   // Out of time, or the rush is on him: a ball to fight for if there is anything there, away if there isn't.
-  if (sim.t >= set + h.waits || sim.pressure >= DEUCE.rushed) return p >= h.fight ? ball() : void sim.throwAway();
+  if (sim.t >= set + h.waits + (eye && arm === "loud" ? EYE.loud : 0) || sim.pressure >= DEUCE.rushed) return p >= h.fight ? ball() : void sim.throwAway();
 }

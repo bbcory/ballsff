@@ -4076,7 +4076,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-next > p { margin-top: .3rem; font-size: .9375rem; color: color-mix(in oklab, var(--foreground) 72%, transparent); }
 .cr-next .rx-cta { margin-top: .85rem; }
 .cr-also { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; margin-top: .5rem; }
-.cr-also button { display: flex; height: 2.75rem; min-width: 0; align-items: center; justify-content: space-between; gap: .3rem; padding: 0 .75rem 0 .95rem; border-radius: 1rem; font-size: .875rem; font-weight: 600; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.cr-also button { display: flex; min-height: 3rem; min-width: 0; align-items: center; justify-content: space-between; gap: .3rem; padding: 0 .75rem 0 .95rem; border-radius: 1rem; font-size: .875rem; font-weight: 600; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
 .cr-also button:active { background: color-mix(in oklab, var(--foreground) 14%, transparent); }
 .cr-face { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 999px; font-weight: 700; letter-spacing: 0; color: oklch(.96 .02 var(--h)); background: linear-gradient(160deg, oklch(.56 .1 var(--h)), oklch(.36 .08 var(--h))); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2); }
 

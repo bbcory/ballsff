@@ -1,5 +1,5 @@
 /** Career — Player: what he is now, what he can become, his badges, his moves, how he looks. */
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode, useEffect } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
@@ -13,6 +13,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
 import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
+import { freePainter } from "./tale/people";
 import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
 import { isIdle } from "@/lib/career/open";
@@ -41,6 +42,10 @@ const KIND: Record<string, string> = { sht: "Shooting", fin: "Finishing", ply: "
 
 export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & { /** The page to open at once. */ first?: "badges" | "skills" | null }) {
   const [open, setOpen] = useState<Open>(first);
+  // (So does the closet.)
+  useEffect(() => {
+    if (open === "clothes") freePainter();
+  }, [open]);
   const p = save.player;
   const t = tableOf(kit, p)!;
   const now = kit.world.now(save.world, p);

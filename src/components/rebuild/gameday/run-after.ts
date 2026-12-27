@@ -7,7 +7,8 @@
 export const SHORT = {
   behind: [{ id: "tkTrip", speed: 1.3 }, { id: "tkBack1", speed: 1.35 }],
   // (Two in three tackles of ONE ON ONE come from the side, none from in front.)
-  side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkSwing", speed: 1.15 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide1", speed: 1.35 }],
+  // (Every other one is one of the three that look like nothing else: thrown round on to his back, over the top of the man, carried and put down.)
+  side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkToss", speed: 1.2 }, { id: "tkSwing", speed: 1.15 }, { id: "tkSide2", speed: 1.3 }, { id: "tkTrip", speed: 1.3 }, { id: "tkHitSide", speed: 1.25 }, { id: "tkSide1", speed: 1.35 }],
   // (In TWO ON TWO: the second corner is the last man and meets him. Stopped there, or run over backwards.)
   front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkHit", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }, { id: "tkDrive", speed: 1.35 }],
 } as const;
@@ -22,7 +23,7 @@ export const LAID = {
 /** On his feet, both at full speed (pack nfl-lay): nearly every second tackle. The two older ones of each side that still fit stay in between. */
 export const RUN_DOWN = {
   behind: [{ id: "lyRide", speed: 1.1 }, { id: "tkBack1", speed: 1.35 }, { id: "lyWrap", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }],
-  side: [{ id: "lyWrap", speed: 1.1 }, { id: "lyWheel", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide3", speed: 1.15 }],
+  side: [{ id: "lyWrap", speed: 1.1 }, { id: "tkToss", speed: 1.2 }, { id: "lyWheel", speed: 1.1 }, { id: "tkSide2", speed: 1.3 }, { id: "tkTrip", speed: 1.3 }, { id: "tkHitSide", speed: 1.25 }, { id: "tkSide3", speed: 1.15 }],
   front: FRONT,
 } as const;
 /** Out of the LOW lunge, at his ankles. */
@@ -45,9 +46,12 @@ export function beatenBy(n: number, last: string | undefined, move = ""): string
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
 /** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
-export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" | "stands" = false): { id: string; speed: number; flip: boolean } {
+/** (The three side ones of the arcade look alone: with it off the picture stays as it was.) */
+const ARCADE_SIDE = new Set(["tkToss", "tkSide2", "tkHitSide"]);
+export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" | "stands" = false, plain = false): { id: string; speed: number; flip: boolean } {
   if (over) return { ...(Math.abs(from) < 0.8 ? OVER.front : OVER.else), flip: from > 0 };
-  const list = (laid === "low" ? LOW : laid === "stands" ? RUN_DOWN : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
+  const all: readonly { id: string; speed: number }[] = (laid === "low" ? LOW : laid === "stands" ? RUN_DOWN : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"];
+  const list = plain ? all.filter((x) => !ARCADE_SIDE.has(x.id)) : all, k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }

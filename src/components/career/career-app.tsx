@@ -21,6 +21,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
 import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
+import { freePainter } from "./tale/people";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
@@ -84,6 +85,10 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
+  // (A game or a drill needs the phone's graphics now: the story's painter gives its own back.)
+  useEffect(() => {
+    if (game || drill) freePainter();
+  }, [game, drill]);
   const [draft, setDraft] = useState(false);
   const [reading, setReading] = useState(false);
   /** Whom he told "later" since this was opened. */
@@ -413,7 +418,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   <div className="cr-also">
                     {now.todos.slice(1, 3).map((t) => (
                       <button key={t.id} type="button" onClick={() => start(t)}>
-                        <span className="truncate">{t.title}</span>
+                        <span className="line-clamp-2 text-left leading-tight">{t.title}</span>
                         <ChevronRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
                       </button>
                     ))}
