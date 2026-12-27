@@ -3126,6 +3126,26 @@ export class Stage {
     const one = this.onePasser.says({ t: sim.t, gone: s.gone, likely, throwAt0: s.throwAt0, flicked: s.flicked, high: /^(deep|fade|shoulder|over|wide)$/.test(s.kind ?? ""), qb: s.qb, wr: s.wr, held: f.held, ball: !!f.ball }, back);
     if (one) this.threw1 = { ...one, way: (s.way ?? 1) < 0 ? -1 : 1 };
   }
+  /** Free football, somebody plays the quarterback: the one who comes for him misses, or has him. */
+  private rush9: object | null = null;
+  private rushed(sim: PlaySim, r: Rig, q: Ent, p: Passer) {
+    const what = p.slips && p.slips !== this.rush9 && p.slips.at >= sim.t - 0.1 ? p.slips : p.hit && p.does === "down" && p.hit !== this.rush9 ? p.hit : null;
+    if (!what) return;
+    this.rush9 = what;
+    const by = sim.byId.get(what.by), foe = by && this.rigs.get(by.id);
+    if (!by || !foe) return;
+    if (what === p.slips) return void foe.show(whiffOf(foe.about(by), this.when(sim, foe), p.slips.clean), { flip: turn(foe.heading, Math.atan2(q.x - by.x, q.y - by.y)) < 0, in: 0.08, out: 0.25 });
+    // (Hit as he threw it, his arm has come through by now, and the two of them go down like any other two: from in front, straight over.)
+    const going = Math.hypot(q.vx, q.vy) > 1.5 ? Math.atan2(q.vx, q.vy) : r.heading, from = turn(going, Math.atan2(by.x - q.x, by.y - q.y));
+    const id = r.doing.startsWith("thHit") && Math.abs(from) < 1 ? ready("tkFront2", "nfl") : tackleMove({ from, runner: Math.hypot(q.vx, q.vy), tackler: Math.hypot(by.vx, by.vy), sack: true, load: 0, close: false, heavier: (by.p.wt || 210) - (q.p.wt || 210), help: false, more: false }, r.about(q), this.when(sim, r), r.last["down"], undefined);
+    r.last["down"] = foe.last["tackle"] = id;
+    const o = { flip: from > 0, hold: true, in: 0.1, ground: { x: r.spot[0], y: r.spot[1], face: going } };
+    r.show(id, o);
+    foe.show(`${id}b`, { ...o, in: 0.16, far: r.tall / foe.tall });
+    // (From now on they lie there: how long, and who gets up when, is the same as after any other tackle.)
+    this.fellAt = sim.free!.t;
+    this.laid.add(by.id);
+  }
   /** A ball that has just left his hand: from where that was drawn to where the rules have it, in a moment. */
   private leaves9: { ball: object | null; by: THREE.Vector3; t: number } = { ball: null, by: new THREE.Vector3(), t: 9 };
   private leaving(sim: PlaySim, dt: number): number {
@@ -5361,7 +5381,7 @@ export class Stage {
         const aims = !!o.aim && sim.phase === "live" && e === sim.qb;
         // (Free football has a quarterback of its own rules: passer.ts.)
         const thrower = (sim as { passer?: Passer | null }).passer;
-        if (thrower?.who === e.id && sim.free) this.passing.step(rig, thrower, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig));
+        if (thrower?.who === e.id && sim.free) this.rushed(sim, rig, e, thrower), this.passing.step(rig, thrower, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), 0, Math.hypot(e.vx, e.vy) > 2, e.vx, this.heatOn(sim).near);
         else if (this.threw1?.passer.who === e.id) this.passing.step(rig, this.threw1.passer, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), this.threw1.way < 0 ? Math.PI : 0, Math.hypot(e.vx, e.vy) > 2), (this.wasPasser = e.id);
         else if (this.wasPasser === e.id) this.passing.rest(rig), (this.wasPasser = null);
         else if (e === sim.qb) this.pocket(sim, rig, aims);
