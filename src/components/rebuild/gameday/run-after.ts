@@ -10,12 +10,21 @@ export const SHORT = {
   side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkSwing", speed: 1.15 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide1", speed: 1.35 }],
   front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }],
 } as const;
+/** The same out of the corner's dive (pack nfl-lay): he is laid out in the air when he has him, so nobody stands up beside the man first, and both go on the way they ran. */
+export const LAID = {
+  behind: [{ id: "lyDrag", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
+  side: [{ id: "lyBig", speed: 1.1 }, { id: "lySide", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
+  front: SHORT.front,
+} as const;
+/** The dive that a cut has answered: what becomes of him, each in its turn. As long as the rules have him off his balance (RUNS.cut.beats), and a little. */
+export const BEATEN = ["lsFace", "lsRound", "lsRoll"] as const;
+export const beatenBy = (n: number, last: string | undefined) => (BEATEN[n % BEATEN.length] !== last ? BEATEN[n % BEATEN.length]! : BEATEN[(n + 1) % BEATEN.length]!);
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
-/** `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
-export function bringDown(from: number, last: string | undefined, n = 0, over = false): { id: string; speed: number; flip: boolean } {
+/** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
+export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid = false): { id: string; speed: number; flip: boolean } {
   if (over) return { ...(Math.abs(from) < 0.8 ? OVER.front : OVER.else), flip: from > 0 };
-  const list = SHORT[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
+  const list = (laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }

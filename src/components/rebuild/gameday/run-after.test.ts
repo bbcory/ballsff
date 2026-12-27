@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { bringDown, danceOf, DANCES, MORE, SHORT } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, MORE, SHORT } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -19,6 +19,25 @@ describe("after the catch", () => {
     let last: string | undefined;
     for (let i = 0; i < 12; i++) seen.add((last = bringDown(1.4, last, i).id));
     expect(seen.size).toBe(SHORT.side.length);
+  });
+  it("out of his dive the corner is never on his feet beside him, and no way comes twice running", () => {
+    let last: string | undefined;
+    for (let i = 0; i < 24; i++) {
+      const from = [Math.PI, 1.4, -1.4][i % 3]!, id = bringDown(from, last, i, false, true).id;
+      expect((Math.abs(from) > 2.2 ? LAID.behind : LAID.side).map((x) => x.id as string)).toContain(id);
+      expect(id).not.toBe(last);
+      last = id;
+    }
+  });
+  it("a dive that got nothing ends in another way each time", () => {
+    let last: string | undefined;
+    const seen = new Set<string>();
+    for (let i = 0; i < 9; i++) {
+      const id = beatenBy(i, last);
+      expect(id).not.toBe(last);
+      seen.add((last = id));
+    }
+    expect(seen.size).toBe(BEATEN.length);
   });
   it("falls over the line with the ball out in front of him", () => {
     expect([bringDown(2.8, "tkOver", 3, true).id, bringDown(-1.4, undefined, 0, true).id, bringDown(0.2, undefined, 0, true).id]).toEqual(["tkOver", "tkOver", "tkFwd"]);
