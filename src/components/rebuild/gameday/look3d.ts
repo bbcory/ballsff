@@ -413,9 +413,17 @@ export class Finish {
     this.kind = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType;
   }
   /** Another finish for the picture (the arcade look's): GLSL that takes the light in `c` to the color on the screen. */
+  /** The grade as it was written, and the finish that is on it now. */
+  private plain = "";
+  private finished = "";
   regrade(finish: string) {
-    const f = this.grade.fragmentShader;
+    // (The field is kept from game to game and asked at every one. Written over what was there last time, the text grew by a line each time: a new
+    // program compiled at every game, and every old one kept.)
+    if (finish === this.finished) return;
+    this.finished = finish;
+    const f = (this.plain ||= this.grade.fragmentShader);
     const [a, b] = [f.indexOf("vec2 q = vUv - 0.5;"), f.indexOf("c += ( fract( sin(")];
+    this.grade.dispose();
     this.grade.fragmentShader = f.slice(0, a) + finish + "\n" + f.slice(b);
     this.grade.needsUpdate = true;
   }
