@@ -1,5 +1,5 @@
 // The Park, from a basket until the ball is live again, as a phone shows it (844 by 390, the game's own camera), 30 pictures a second of real time:
-// hoops2/checkfilm.html?n=5&seed=5&save=film/ck[&one=4: the Cage against that man][&tap=0.3: he taps so long after the exchange begins][&sheet=1: one sheet of every fourth picture, cut out round the two of them]
+// hoops2/checkfilm.html?n=5&seed=5&save=film/ck[&one=4: the Cage against that man][&tap=0.3: he taps so long after the exchange begins; -1: on the way up there][&sheet=1: one sheet of every fourth picture, cut out round the two of them]
 import * as THREE from "three";
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -24,7 +24,7 @@ const say: string[] = [], toes = new Map<number, THREE.Vector3>(), ball = { was:
 for (let k = 0; k < 60 * 400 && !game.over; k++) {
   if (ONE && sim.handler()?.team === 0 && !sim.park.check) game.stick(0, 0, 0.6); game.step(); const fresh = sim.events.slice(seen); seen = sim.events.length; court.events(sim, fresh);
   for (const ev of fresh) { if (ev.k === "make" && sim.n > 60 && made < N && !on) (on = true), (n0 = sim.n), (live = 0), (tapped = false), (cell = 0), made++, say.push(`basket ${made}`), (ball.most = ball.off = 0), (slide = [0, 0]); if (on && ev.k === "check") say.push(`exchange at ${((sim.n - n0) / 60).toFixed(2)} for ${(ev.T / 60).toFixed(2)}`); }
-  const c = sim.park.check; if (on && c && q.has("tap") && !tapped && c.given >= 0 && c.t - c.given >= num("tap", 0.3) * 60) (tapped = true), (c.skip = true), say.push("tap");
+  const c = sim.park.check; if (on && c && q.has("tap") && !tapped && (num("tap", 0.3) < 0 ? c.given < 0 && c.t >= 25 : c.given >= 0 && c.t - c.given >= num("tap", 0.3) * 60)) (tapped = true), (c.skip = true), (c.tapped ??= c.t), say.push("tap");
   if (on && !c && sim.phase === "live" && !live && sim.n - n0 > 30) (live = sim.n), say.push(`live at ${((sim.n - n0) / 60).toFixed(2)}`);
   const t = (sim.n - n0) / 60, take = on && (SHEET ? (sim.n - n0) % num("step", 8) === 0 && (!q.has("late") || (c && c.given >= 0) || live > 0) && cell < COLS * ROWS && made > num("skip", 0) : sim.n % 2 === 0), me = sim.ents.find((e: Any) => e.team === 0 && e.i === sim.handler()?.i) ?? sim.ents[0]; court.frame(sim, kits, 1 / 60, me.i, take || k < 3);
   if (on) {

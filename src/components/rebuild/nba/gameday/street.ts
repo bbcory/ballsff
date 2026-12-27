@@ -49,11 +49,14 @@ export const CHECK_LONG = 42;
 export const CHECK_GAP = 0.8;
 /** With fewer steps than this for it, only the ones with little in them: the others would flicker by. */
 export const CHECK_CALM = 56;
+/** And with fewer than this only the nod: the ball stays with him (somebody tapped before they were up there). */
+export const CHECK_SHORT = 24;
 /**
  * Which one, by the step it began on: never the one before. `T`: how many steps there are for it. `leads`: the man guarding is ahead (behind his
  * back is for somebody who can afford it).
  */
 export function checkOf(n: number, last: string, T = 84, leads = true): string {
+  if (T < CHECK_SHORT) return "nod";
   const l = Object.keys(CHECKS).filter((x) => x !== last && (leads || x !== "flip") && (T >= CHECK_CALM || x === "nod" || x === "firm" || x === "bounce"));
   return l[Math.floor(roll("check", n) * l.length)]!;
 }

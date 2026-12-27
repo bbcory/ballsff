@@ -137,6 +137,8 @@ describe("the check up top", () => {
     expect(seen(84, false).has("flip")).toBe(false);
     expect(seen(84, true).has("flip")).toBe(true);
     expect([...seen(48, true)].sort()).toEqual(["bounce", "firm", "nod"]);
+    // (Tapped on the way up there: twice running, too, it stays with him.)
+    expect(checkOf(5, "nod", 10)).toBe("nod");
   });
   it("is never the same twice running, and has them all", () => {
     let last = "";
