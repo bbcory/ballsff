@@ -291,7 +291,7 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 ### In TWO ON TWO and in five on five at the Lot (arcade)
 
 - **TWO ON TWO**: `sim.corners` are both men against him; the rules of the ball know only the one it is about. If the other is within `HELPS` yards on the other side it is a tackle by both (`gangDown`, `…c`). The last man meets him from
-  in front (`SHORT.front`, four ways). A hard cut near him has no word of its own: read off `sim.move` with the numbers of `TWO.last2` (`LAST`).
+  in front (`SHORT.front`, four ways). A cut that beats him is said like every other one (`air:cut:<runner>:<him>`); nearer than `DIVES` he throws himself at him.
 - **Five on five** (`lotDown`, `lotBeaten`): only with both really running, no line that counts within `AHEAD` yards ahead of him, and room at the side. What was just seen isn't seen again (`Stage.lastDown`).
 - **The fence** (`keepIn`): beside the side line the fall is turned toward the field, as little as it takes, both men together; `lyBig` is not picked there.
 - `Rig.show({ keeps: true })` (`Athlete.keeps`): a man whose hips are twisted sideways comes into a move on its own ground from where he is seen. Without it he jumped up to 1.5 yards in the first picture. Only the tackles ask for it.
