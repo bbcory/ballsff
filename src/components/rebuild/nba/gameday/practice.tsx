@@ -1102,15 +1102,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           meterGood.current!.style.height = at(sh.gw * 2);
           meterBest.current!.style.bottom = at(top - half);
           meterBest.current!.style.height = at(half * 2);
-          // (Park: the same numbers on a bar that can be read, and what a man on him has taken of the gold, hollow. shot-bar.tsx.)
-          if (s.park) {
+          // (The gold, Park's and five on five's and career's: the same numbers on a bar that can be read, and what a man on him has taken, hollow. shot-bar.tsx.)
+          if (s.park || sh.gold) {
             const look = lookOf(sh);
             meterFill.current!.style.height = `${(look.fill * 100).toFixed(2)}%`;
             lay(meterGood.current, look.edge), lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
-          } else if (sh.free !== undefined) {
-            // (Five on five, career: hollow is what the man on him has taken.)
-            const was = Math.max(sh.free, 1.2);
-            lay(meterWas.current, was - half > 0.35 ? { at: clamp01((sh.ideal - was) / span), high: clamp01((was * 2) / span) } : null);
           } else if (meterWas.current) meterWas.current.style.opacity = "0";
           meterHold.current = now;
         } else {

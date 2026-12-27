@@ -7,6 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
+import { FIVE } from "../../src/lib/park/game/gold";
 import { cueFor } from "../../src/lib/rebuild/nba/play/arcade";
 import { WholeThumb, type DefStyle, type OffStyle } from "../../src/lib/rebuild/nba/play/bot";
 import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/sim";
@@ -22,6 +23,8 @@ const GUARD = process.env["GUARD"] === "1", STEERS = process.env["STEERS"] === "
 const PLAYS = !!process.env["PLAYS"];
 /** SIM=1: nobody plays, the league's own engine does the whole game (what the box scores should look like). */
 const simmed = process.env["SIM"] === "1";
+// (FIVE='{"green":0.8}': other sizes for the gold of five on five and career, on trial.)
+Object.assign(FIVE, JSON.parse(process.env["FIVE"] ?? "{}"));
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number): PPlayer[] => {

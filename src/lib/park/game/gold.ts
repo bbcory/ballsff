@@ -42,6 +42,13 @@ export const GOLD = {
   mate: 4.8,
 } as const;
 
+/**
+ * The same gold on the person's own shots in five on five and career against the computer (`ArcadeRules.guard`), sized so that his shooting stays where
+ * it was: how much of Park's gold a jump shot and a lay-up get there, how much of Park's odds a release on the edge has, and how much of the gold tired
+ * legs take. What his night adds to a shot (a pass that found him, fire, badges) is added to the edge.
+ */
+export const FIVE = { jumper: 0.55, layup: 0.6, green: 0.75, tired: 0.35 };
+
 /** What a shot has of it right now. */
 export interface Gold {
   /** Steps of gold now, and with nobody on him. */
@@ -69,7 +76,7 @@ export function bothered(sim: HoopSim, e: Ent): number {
     c = Math.max(c, near * (front ? 1 : GOLD.behind) * (GOLD.there + up) * clamp(long, 0.75, 1.3));
   }
   // (Cage: a man who always takes the same shot, with somebody right up on him, has next to nothing left. stand.ts)
-  if (sim.park!.rules.run && crowded(sim, e) < 1) c = Math.max(c, 0.95);
+  if (sim.park?.rules.run && crowded(sim, e) < 1) c = Math.max(c, 0.95);
   return clamp(c, 0, 1);
 }
 /** The gold with nobody on him, in steps (not whole ones yet). */
