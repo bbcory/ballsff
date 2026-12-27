@@ -192,7 +192,9 @@ export class Grader {
         break;
       case "release": {
         const sh = sim.ents[ev.e]!;
-        if (ev.e === i && !ev.auto) this.did1(ev.grade === "perfect" ? 1 : ev.grade === "good" ? 0.75 : 0.2, 2);
+        // (The gold is much narrower than the windows the grade was set by: the same hands keep the same grade.)
+        const touch = ev.touch ?? ev.grade;
+        if (ev.e === i && !ev.auto) this.did1(touch === "perfect" ? 1 : touch === "good" ? 0.75 : 0.2, 2);
         if (ev.kind === "ft") break;
         if (ev.e === i && me) {
           const post = ev.kind !== "dunk" && ev.dist < 13 && sim.openness(me) < -0.25 && Math.hypot(me.vx, me.vy) < 3.5;
@@ -221,7 +223,7 @@ export class Grader {
               this.add(WORTH.forced, n);
               this.count("forced");
             }
-            if (ev.grade === "perfect" && ev.kind === "jumper") {
+            if (touch === "perfect" && ev.grade !== "early" && ev.grade !== "late" && ev.kind === "jumper") {
               this.add(WORTH.perfect, n);
               this.count("perfect");
             }

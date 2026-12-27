@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "./bot";
 import { CT, rimDist } from "./court";
-import { perfectHalf, shotRating } from "./shot";
 import { HoopSim, type PPlayer } from "./sim";
 
 const five = (id: string): PPlayer[] =>
@@ -69,21 +68,33 @@ describe("Park's defense in five on five", () => {
     others(2.2);
     s.step();
     const covered = me.shot!.pw;
-    const press = Math.min(1, Math.max(0, -s.openness(me)));
+    const bothered = me.shot!.gold!.con;
     others(20);
     s.step();
-    expect(covered).toBeLessThan(alone * 0.75);
+    expect(covered).toBeLessThan(alone);
+    expect(bothered).toBeGreaterThan(0.3);
     expect(me.shot!.pw).toBeCloseTo(alone, 5);
-    expect(me.shot!.free).toBeCloseTo(alone, 5);
-    // (In the same measure as the release is judged by.)
-    const half = (p: number) => perfectHalf(shotRating(me.pl.a, me.shot!.read.spot, "jumper"), "jumper", p);
-    expect(covered / alone).toBeCloseTo(half(press) / half(0), 2);
+  });
+  it("a release in the gold goes in unless a hand gets to it", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = def(seed, { guard: true }, [true, false]);
+      for (let k = 0; k < 400 && !(s.phase === "live" && s.handler()?.act === "idle"); k++) s.step();
+      const me = s.handler()!;
+      Object.assign(me, { x: 25, y: 24, vx: 0, vy: 0, mv: 0 });
+      s.ents.forEach((e) => e.side !== me.side && Object.assign(e, { x: 25, y: 46, jump: 0, stun: 0 }));
+      s.gather(me, false);
+      while (me.shot && me.shot.rel < 0) {
+        if (me.shot.t >= me.shot.ideal) s.shootUp(me.side as 0 | 1);
+        s.step();
+      }
+      expect(s.ball.fl?.make).toBe(true);
+    }
   });
   it("without it nothing of it exists", () => {
     const s = def(9, {}, [true, false]);
     for (let k = 0; k < 400 && !(s.phase === "live" && s.handler()?.act === "idle"); k++) s.step();
     s.gather(s.handler()!, false);
-    expect(s.handler()?.shot?.free).toBeUndefined();
+    expect(s.handler()?.shot?.gold).toBeUndefined();
     expect(s.arc!.guarding.slid.size).toBe(0);
   });
 });
