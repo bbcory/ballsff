@@ -1052,7 +1052,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         swung.current = c.swinging;
       }
       const bounces = c?.takeBounces() ?? 0;
-      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, hits: c?.hits(), paused: isPaused() || !!gearRef.current });
+      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces, fell: c?.fell, feet: c?.feetOf(me.i) ?? -1, hits: c?.hits(), paused: isPaused() || !!gearRef.current });
       else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = arcade ? c.youAt(me) : c.headOf(me);

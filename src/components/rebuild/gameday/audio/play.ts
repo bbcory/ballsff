@@ -284,6 +284,8 @@ export class HoopHearing extends Hearing<HoopEar> {
       seen?: Seen | undefined;
       w: number;
       bounces: number;
+      /** How fast it came down (feet a second). */
+      fell?: number | undefined;
       feet: number;
       /** What was hit in the picture since the last frame, and how hard (1: as a jumper that comes off the rim). */
       hits?: { rim: number; board: number } | undefined;
@@ -293,7 +295,7 @@ export class HoopHearing extends Hearing<HoopEar> {
     this.begin();
     const m = s.ents[me];
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 6, [m.x, m.y]);
-    if (o.bounces > 0) this.ear.bounce(s, me);
+    if (o.bounces > 0) this.ear.bounce(s, me, o.fell);
     if (o.hits) this.ear.struck(o.hits);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
     this.send(o.paused);

@@ -160,7 +160,6 @@ export const STAND_IN: Partial<Record<SoundId, SoundId>> = {
   thumpBest: "catchTwo",
   padsSoft: "pads",
   padsHard: "pads",
-  line: "pads",
   bodies: "pads",
   stiff: "pads",
   stride: "cleat",

@@ -105,6 +105,23 @@ export class FootEar extends Ear {
     super(venue, roll);
     this.stone = STREET[venue];
   }
+  /** When the ball was last heard in somebody's hands, and when two bodies were last heard. */
+  private caughtAt = -9;
+  private hitAt = -9;
+  /**
+   * One touch of the ball and one hit make one sound: a catch is the first picture a hand is on it (what the hands do with it after is the same
+   * catch), and a tackle is the first contact (the ground and the pile after it are the same hit).
+   */
+  override say(id: SoundId, vol: number, where?: Where, late = 0): boolean {
+    const as = this.standIn(id);
+    const at = this.now + late;
+    if (as === "catchTwo" && Math.abs(at - this.caughtAt) < 0.6) return false;
+    if (as === "pads" && Math.abs(at - this.hitAt) < 1.2) return false;
+    const said = super.say(id, vol, where, late);
+    if (said && as === "catchTwo") this.caughtAt = at;
+    if (said && as === "pads") this.hitAt = at;
+    return said;
+  }
   /** (On the Lot a step is a step too; basketball's other shoes stay quiet.) */
   protected override standIn(id: SoundId) {
     return super.standIn(id === "shoe" && !SWITCHES.shoe ? "cleat" : id);
@@ -170,9 +187,9 @@ export class FootEar extends Ear {
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
     else if (word === "stiff" || word === "wrap") this.say("padsSoft", 0.2, ball);
+    // (A rusher getting free is the person's own body only when they are on defense: else it is somebody in the line.)
+    else if (word === "shed" && onD) this.say("padsSoft", 0.2, this.at(him) ?? ball);
     // (A rusher getting free is the person only when they are on defense: else it is somebody in the line.)
-    else if (word === "fit" || (word === "shed" && onD))
-      this.say("padsSoft", 0.2, this.at(him) ?? ball);
     else if (word === "dive" || word === "lunge") this.ground(this.at(him) ?? ball, 0.24, 0.42);
     else if (word === "strip" || word === "swat") this.say("hands", 0.1, this.at(him) ?? ball);
     else if (word === "ko") {
@@ -586,10 +603,11 @@ export class FootEar extends Ear {
           this.gasped = this.now;
           this.crowd("ooh", 1, 0.2);
         }
-      } else if (how === "bobble") this.say("bobble", 0.32, w);
-      else if (how === "off") this.say("hands", 0.22, w);
-      else if (how === "swat") this.say("swatAway", 0.42, w);
-      else if (
+      } else if (how === "bobble" || how === "off" || how === "swat") {
+        // (A hand is on it: that is heard now, as a catch is.)
+        if (!this.say(how === "bobble" ? "bobble" : how === "off" ? "hands" : "swatAway", 0.42, w))
+          this.say("catchTwo", 0.55, w);
+      } else if (
         how === "nothing" &&
         !ball?.loose &&
         his &&
@@ -631,7 +649,7 @@ export class FootEar extends Ear {
     if (!r) return;
     const yards = r.yards;
     // The whistle: every down ends with it where there is a referee, however it ended. (Now and then only, it sounded like chance.)
-    if (!this.stone) this.say("whistle", 0.1, undefined, 0.75);
+    if (!this.stone) this.say("whistle", 0.1);
     if (word === "inc" || word === "away") {
       // Everybody can see it: the ball hits the ground, and that is all.
       if (r.note !== "Out of bounds")
