@@ -11,7 +11,7 @@ import { YOU_THROW } from "./you-throw";
 
 afterEach(() => setParkField(null));
 const one = (n = 1) => (setParkField("lot"), twoOnTwo({ off: L[0]!, def: pairLine(0), play, rng: makeRng(n) }, newDrive(), "B", "throw") as YouThrow), steps = (s: YouThrow, secs: number) => { for (let i = 0; i < secs * 60; i++) s.step(); };
-it("is off as it ships", () => expect(YOU_THROW.on).toBe(false));
+it("is on, by its one line (the lead, batch 23)", () => expect(YOU_THROW.on).toBe(true));
 it("he is the quarterback until the ball is gone, then the man it goes to; the thumb he still holds doesn't take that one along", () => {
   for (const side of ["left", "right"] as const) {
     const s = one();
