@@ -58,6 +58,16 @@ It goes in like basketball's Park: its own folder, and every line in shared file
 
 What they cost: on the same 400 games the better player won 74% before and 69% after. Caught (62%), touchdown drives (55%) and length (under 8 minutes) held. Quick means let go in the first 1.1 seconds; most people take 1.4 or more, so only somebody who does it on purpose ever meets it.
 
+## Who is who
+**Each of the forty is known by one thing** big enough to tell him from behind at 20 to 30 yards on the Lot's dark blue ground: his hair, a hat, light legs, a bag, one
+orange arm (`lib/park/football/lot-looks.ts`: hair, beard, build, with the list of who has what; `components/park/clothes/football-outfits.ts`: clothes). Looks only, and the
+same in every game he is in. `lot-outfits.test.ts` holds it: forty different heads, and no paint the phone hasn't built already. Change one of them, and his face for
+the card has to be taken again (`scripts/athlete/park/faces.ts`).
+
+**ONE ON ONE and TWO ON TWO have three colors** (`lotOutfits`): yours, which nobody else has on anywhere; theirs, their own unless that is one like yours; and one plain color,
+mostly white, for your quarterback and your mate. The quarterback is one of four (`PASSERS`: calm, loud, old, young); they throw the same.
+`LotFootball` takes `passer`; left out it is the calm one. Pictures: `scripts/park/lot-men.html` through `cage-men-shot.ts`.
+
 ## The biggest risk
 
 **Whether anybody is open, or everybody is.** Our passing is tuned for eleven men and a line that holds. With four receivers, five defenders and three seconds of peace it could be a catch every time, or never. So before anything is drawn, the computer plays a few hundred games against itself: about six or seven passes in ten caught, half the drives a touchdown, the better thumb winning three games of four. If we can't get there, the format is wrong, and we have lost only the rules.
