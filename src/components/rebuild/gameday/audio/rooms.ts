@@ -96,13 +96,34 @@ export function gymHum(): () => void {
   };
 }
 
+/**
+ * As soon as the engine can be heard, within so many seconds: the tap that opened the scene has only just started it, and the first sound of a visit
+ * was always lost. `play` may return what stops it. Returns what stops it, or the waiting for it.
+ */
+function soon(play: () => void | (() => void), seconds: number): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  let stop: void | (() => void) = undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const until = performance.now() + seconds * 1000;
+  const go = () => {
+    if (engine()) stop = play();
+    else if (performance.now() < until) timer = setTimeout(go, 120);
+  };
+  go();
+  return () => (clearTimeout(timer), stop?.());
+}
+
 /** A story scene opens: the phone for what comes by phone, two knocks at home or in an office, a gym's hum round one that happens in a gym. Returns what stops it. */
 export function sceneSound(kind: string, place?: string): () => void {
   if (kind === "text" || kind === "group" || kind === "call")
-    return (roomSound("buzz"), () => undefined);
+    return soon(() => roomSound("buzz"), 1.2);
   if (kind !== "scene") return () => undefined;
-  if (place === "home" || place === "office") return (roomSound("knock"), () => undefined);
-  if (place === "locker" || place === "training") return (roomSound("door"), gymHum());
-  if (place === "gym" || place === "tunnel") return gymHum();
+  if (place === "home" || place === "office") return soon(() => roomSound("knock"), 1.2);
+  if (place === "locker" || place === "training") {
+    const [door, hum] = [soon(() => roomSound("door"), 1.2), soon(gymHum, 60)];
+    return () => (door(), hum());
+  }
+  // (The hum may come in later too: at the first tap in the scene, if the one before it didn't count.)
+  if (place === "gym" || place === "tunnel") return soon(gymHum, 60);
   return () => undefined;
 }

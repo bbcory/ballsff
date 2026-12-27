@@ -682,7 +682,7 @@ function first(w: Air, m: Man): boolean {
  * is clearly in front of him, between him and the ball, and in time himself, can still take it from him.
  *  `spot`, `feet`: this near to where it comes down (yards), up for it or on his feet. `ahead`, `beside`: the corner is so far before him on the ball's way, and no farther from that way. `sharp`: in time, for the corner (seconds).
  */
-const HIS = { spot: 1.4, feet: 1.1, ahead: 0.8, beside: 0.6, sharp: 0.07 } as const;
+const HIS = { spot: 1.7, feet: 1.2, ahead: 0.95, beside: 0.6, sharp: 0.07 } as const;
 /** Is he in time and there for it, whatever the other one does. */
 function claims(w: Air, m: Man): boolean {
   const b = w.ball;

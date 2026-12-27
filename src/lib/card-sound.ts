@@ -2,24 +2,19 @@
  * Card sounds, synthesized — no audio files. Off until the person turns them
  * on (see card-motion.ts); every call is a no-op before that or on the server.
  */
-let ctx: AudioContext | null = null;
+import { smallEngine, wishSound } from "./small-sound";
+
 let enabled = false;
 
 export function setCardSound(on: boolean) {
   enabled = on;
-  if (on) {
-    try {
-      const Ctor = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) as typeof AudioContext | undefined;
-      if (!ctx && Ctor) ctx = new Ctor();
-      // The phone can refuse to start audio ("Failed to start the audio device"): stay quiet, don't throw.
-      if (ctx) void Promise.resolve(ctx.resume()).catch(() => undefined);
-    } catch { ctx = null; }
-  }
+  // (Remembered as on, this is said as a page opens, and an iPhone starts nothing then: the next tap does it.)
+  wishSound(on);
 }
 
-export function cardSoundOn() { return enabled && !!ctx; }
+export function cardSoundOn() { return enabled; }
 
-function ac(): AudioContext | null { return enabled && ctx ? ctx : null; }
+function ac(): AudioContext | null { return enabled ? smallEngine() : null; }
 
 /** A crystalline tick: the sound of a facet catching a light. */
 export function tick(vol = 0.25) {

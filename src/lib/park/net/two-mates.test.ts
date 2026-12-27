@@ -39,7 +39,8 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(r.wrong).toBe(0);
     // (Two seconds unheard and it stands: no step from then until he is back.)
     expect(frames[499]).toBe(frames[340]);
-    expect(frames[560]!).toBeGreaterThan(frames[499]!);
+    // (Then it goes on: this down's steps, or already the next one's, which count from the start.)
+    expect(new Set(frames.slice(505, 561)).size).toBeGreaterThan(20);
   }, 60_000);
   it("one leaves for good in the middle of a down: the other plays the drive to its end with the computer as the second receiver", () => {
     for (const who of [0, 1] as const) {
