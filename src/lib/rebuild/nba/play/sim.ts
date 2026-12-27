@@ -28,6 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
+import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
@@ -287,6 +288,8 @@ export type Ev =
   | { k: "catch"; n: number; e: number }
   /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
   | { k: "wall"; n: number; e: number; by: number }
+  /** Park: `by`, a person's man, went up at the shot of `e` at the right moment (onball.ts). */
+  | { k: "hand"; n: number; e: number; by: number }
   /** `one`: Park, the first finger he has got on it this trip: the next one is his ball (rules.ts `parkSecond`). */
   | { k: "tip"; n: number; e: number; by: number; one?: boolean }
   | { k: "show"; n: number; e: number }
@@ -1368,8 +1371,11 @@ export class HoopSim {
           beat = 0;
         } else {
           const said = this.arc.settling?.said;
+          // (Park: whoever slides along with him isn't caught leaning. It costs him a step.)
+          const set = !!this.park && onHisFeet(this, d);
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
-          if (playing2(this)) {
+          if (set) beat = stepped(this, d, beat);
+          else if (playing2(this)) {
             // (`read`: only a person has been asked anything. The computer's men are judged by their feet.)
             const asked = reading(this) && this.ctrl[1] === d.i;
             const caught = leaning(this, d, e.mvx, e.mvy);
@@ -2212,6 +2218,7 @@ export class HoopSim {
     this.pin();
     if (this.park) parkSteer(this);
     for (const e of this.ents) this.move(e);
+    if (this.park) cutsOff(this);
     if (this.mode === "half") this.bodies();
     this.moveBall();
     if (this.park) parkLines(this);
@@ -2677,8 +2684,10 @@ export class HoopSim {
           const pd = Math.hypot(px, py);
           const td = Math.hypot(tx, ty) || 1;
           const agree = pd > 0.3 ? (px * tx + py * ty) / (pd * td) : 0;
+          const along = this.park ? slides(this, e, tx, ty, top) : null;
+          if (along) [tx, ty] = along;
           // (`read`: he plays the man with his head, so his feet find the spot for him as long as his thumb is roughly right. Never against it.)
-          if (reading(this)) {
+          else if (reading(this)) {
             if (agree > READ.agree) {
               const k = READ.help * Math.min(1, agree + 0.35);
               const v = Math.min(top, pd * 5.5) / pd;

@@ -1,16 +1,17 @@
 // How a career's rating goes, season by season, both sports: a man of the open builder, every so many games really played by a scripted thumb and the ones between
-// them like the last one. One line of JSON a career goes to OUT.   [OUT=file] [SHOW=1] bun scripts/gameday/career-growth.ts <POS,POS> <0.2|0.9|sim> <seed> [every]
+// them like the last one. One line of JSON a career goes to OUT.   [OUT=file] [SHOW=1] bun scripts/gameday/career-growth.ts <POS,POS> <0.2|0.55|0.9|sim> <seed> [every]
 import { appendFileSync, readFileSync } from "node:fs";
 import type { CareerPos, CareerSport } from "@/lib/career/contract";
 import { act, askFor, finishGame, newCareer, ovrOf, simGame, type Kit } from "@/lib/career/core";
-import { attrsOf, blankBuild, breakthrough, breakWorth, feed, raiseMax } from "@/lib/career/math";
+import { openTo } from "@/lib/career/form";
+import { attrsOf, blankBuild, breakthrough, breakWorth, place, raiseMax } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
-import { autoDown } from "@/lib/career/nfl/engine/auto";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { makeRng } from "@/lib/games/rng";
+import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = (f: string) => JSON.parse(readFileSync(`public/rebuild-data/${f}`, "utf8"));
 const kits: Record<CareerSport, Kit> = {
@@ -20,6 +21,8 @@ const kits: Record<CareerSport, Kit> = {
 await (await import("@/lib/career/nfl/world")).ready().catch(() => {});
 (await import("@/lib/career/nfl/world/world")).setPack(pack("nfl.v7.json"));
 (await import("@/lib/career/nba/world/league")).givePack(pack("nba.v1.json"));
+// NOFORM=1: without how-he-plays (form.ts), for the "before" of a count.
+if (process.env["NOFORM"]) for (const x of Object.values(kits)) delete x.engine.growth.hand;
 // SHOW=1: with the arcade look's rules (one lesson a game in football).
 const SHOW = !!process.env["SHOW"];
 const [list = "WR", thumb = "sim", seed0 = "1", every0 = "8"] = process.argv.slice(2), skill = thumb === "sim" ? null : Number(thumb), EVERY = Number(every0), OUT = process.env["OUT"], T0 = Date.now();
@@ -31,7 +34,7 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
   const sport: CareerSport = NBA.has(pos) ? "nba" : "nfl", k = kits[sport], t = k.engine.tables[pos]!, i = Number(seed0), earn = sport === "nba" ? { earn: true } : undefined;
   const cut = t.pies!.sets.skill[i % t.pies!.sets.skill.length]!, body = t.pies!.sets.body[i % t.pies!.sets.body.length]!, roles = rolesOf(t);
   const build = spendFor(t, scratch(t, blankBuild(t).body, pieOf(t, cut, body)), roles[i % roles.length]!);
-  let s = newCareer(k, sport, 0, { first: "Test", last: "Player", num: "7", town: "Town", origin: k.world.origins[i % 4]!.id, build, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} } as never, gear: {} }, 2026, 700 + i * 13, 1);
+  let s = newCareer(k, sport, 0, { first: "Test", last: "Player", num: "7", town: "Town", origin: k.world.origins[i % 4]!.id, build, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} } as never, gear: {} }, 2026, 700 + i * 13, 1, SHOW);
   if (old) s = { ...old, story: { ...old.story, queue: [] } };
   const opt = { ...earn, show: SHOW };
   const attrs = attrsOf(t), worth = Object.fromEntries(attrs.map((x) => { const at = (v: number) => t.overall(Object.fromEntries(attrs.map((y) => [y, 75 + (y === x ? v : 0)]))); return [x, at(20) - at(-20) + 0.01]; }));
@@ -61,7 +64,7 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
             last = g.result();
           } else {
             const g = new CareerSession(ask, { rotate: true }); (g as any).arcade = [0, 0];
-            for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) g.done(autoDown(b.down, skill, rng));
+            for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) g.done(thumbDown(b.down, skill, rng));
             last = g.result();
           }
           } catch (e) { trouble.push(`${now.season} ${now.stage} ${s.player.age}: ${(e as Error).message} | role ${JSON.stringify(ask.role)}, his team has ${(ask.us.roster as any[]).filter((x) => x.p === pos).length} at his spot, seed ${ask.seed}`); if (process.env["KEEP"]) (await import("node:fs")).writeFileSync(process.env["KEEP"]!, JSON.stringify(ask)); last = simGame(k, s, todo.id, opt).result; }
@@ -77,19 +80,19 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
       s = out.save; games++;
       const up = attrs.filter((a) => s.player.now[a]! > was.now[a]!).length;
       y.raw += whole(s.player) - whole(was);
-      y.games++; y.ups += up; if (!up) y.none++; y.grade += out.result.grade;
+      y.games++; y.ups += up; if (!up) y.none++; y.grade += out.result.grade; y.form = s.player.form;
       for (const [a, v] of Object.entries(out.result.stats as Record<string, number>)) y.stats[a] = (y.stats[a] ?? 0) + v;
       if (up && !firstUp) firstUp = games;
       if (!firstOvr && ovrOf(k, s.player) > o0) firstOvr = games;
     } else {
       const open = todo.options?.filter((x) => !x.locked) ?? [], col = k.world.history(s.world).filter((l) => l.stage === "college").length;
       const o = open.find((x) => x.id === "declare" && col >= (sport === "nfl" ? 3 : 1)) ?? (/choice/.test(todo.id) ? (open.find((x) => x.id === "film" && now.stage !== "hs" && sport === "nfl") ?? open.find((x) => /reps|weights|lift|extra/.test(x.id))) : undefined) ?? open.find((x) => !/retire|declare|transfer/.test(x.id)) ?? open[0];
-      s = act(k, s, todo.id, { ...(o ? { option: o.id } : {}), score: skill === null ? 60 : skill > 0.5 ? 85 : 45 }, { show: SHOW }).save;
+      s = act(k, s, todo.id, { ...(o ? { option: o.id } : {}), score: skill === null ? 60 : Math.round(34 + skill * 57) }, { show: SHOW }).save;
     }
     s = { ...s, story: { ...s.story, queue: [] } };
     let p = s.player, gave = 0;
     while (p.breaks > 0) { const c = attrs.filter((x) => p.ceil[x]! < raiseMax(t, p, x)).sort((a, b) => worth[b]! * breakWorth(p.ceil[b]!) - worth[a]! * breakWorth(p.ceil[a]!))[0]; if (!c) break; const q = breakthrough(p, c, t); if (q === p) break; p = q; }
-    while (p.points > 0) { const c = attrs.filter((x) => p.now[x]! < p.ceil[x]!).sort((a, b) => worth[b]! - worth[a]!)[0]; if (!c) break; p = { ...feed(p, { [c]: 5 }).player, points: p.points - 1 }; y.pts++; y.fromPts += whole(p) - whole(s.player) - gave; gave = whole(p) - whole(s.player); }
+    while (p.points > 0) { const top = SHOW ? openTo(p, k.engine) : p.ceil, c = attrs.filter((x) => p.now[x]! < top[x]!).sort((a, b) => worth[b]! - worth[a]!)[0]; if (!c) break; p = place(p, c, top); y.pts++; y.fromPts += whole(p) - whole(s.player) - gave; gave = whole(p) - whole(s.player); }
     s = { ...s, player: p };
     y.to = ovrOf(k, p); y.best = Math.max(y.best, y.to);
   }

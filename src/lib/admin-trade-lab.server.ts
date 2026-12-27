@@ -118,7 +118,19 @@ async function nflSchedule(season: number, fromWeek: number, toWeek: number) {
  */
 export async function cachedValueBoard(leagueId: string): Promise<LabBoard> {
   const { durableLab } = await import("./lab-cache.server");
-  return durableLab(await valueBoardKey(leagueId), 10 * 60_000, 6 * 60 * 60_000, () => buildLabBoard(leagueId));
+  return durableLab(await valueBoardKey(leagueId), 10 * 60_000, 6 * 60 * 60_000, () => buildSavedBoard(leagueId));
+}
+
+/** Player id → value, without the picks. */
+export function boardValues(board: Pick<LabBoard, "assets">): Map<string, number> {
+  return new Map(board.assets.filter((a) => a.kind !== "pick").map((a) => [a.id, a.value]));
+}
+
+/** A league's board, with its numbers also kept on their own for Trade HQ (trade-block.server savedValues). Every saved board goes through here, so the list and the grades use the same values. */
+export async function buildSavedBoard(leagueId: string): Promise<LabBoard> {
+  const board = await buildLabBoard(leagueId);
+  await (await import("./trade-block.server")).saveTradeValues(leagueId, boardValues(board)).catch(() => null);
+  return board;
 }
 
 /** Dynasty values (players and picks, both 0–10,000) on the board's trade-points scale. One function so they always match. */

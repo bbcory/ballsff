@@ -61,8 +61,10 @@ export class HoopEar extends Ear {
     // (One on one nobody hands it over: the two of them are up there, and it goes.)
     if (ev.by < 0 || s.park?.rules?.run) return;
     // (The same one the picture shows: court3d.ts asks with the same things.)
-    const has = s.ents[ev.e]?.team, guards = s.ents[ev.by]?.team;
-    const leads = has === undefined || guards === undefined || (s.score?.[guards] ?? 0) > (s.score?.[has] ?? 0);
+    const has = s.ents[ev.e]?.team,
+      guards = s.ents[ev.by]?.team;
+    const leads =
+      has === undefined || guards === undefined || (s.score?.[guards] ?? 0) > (s.score?.[has] ?? 0);
     this.checked = checkOf(ev.n, this.checked, ev.T, leads);
     if (T < TAPPED) return;
     const c = CHECKS[this.checked]!;

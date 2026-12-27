@@ -64,6 +64,10 @@ second after. `bun scripts/sound/steals.ts <wav>`.
 pads in it by the ankle. `stiff` and the hurdle come from the rules' `sim.move`, where there is one. `breath`: they draw one when somebody is left standing, at most every 4 seconds.
 `bun scripts/sound/court.ts foot <wav>`.
 
+## Two on two's quarterback (Dec 26, 2026)
+`FootEar.quarterback()`: `hike` at the snap (higher or lower by who he is), his own ball as it leaves him (Siren `throwHard`, Unc `throwSoft`, the others `toss`), a soft `breath` for a ball that
+hangs over 1.1 s (instead of the fence that rises). His mate's catch is `catchTwo`, never `miss`. The touchdown is the same crowd as everywhere. `bun scripts/sound/court.ts two <wav>`.
+
 ## An iPhone's rules (read Dec 26, 2026; none of it tried on one)
 What `audio/keeper.ts` is built on, and where it was read:
 - The ring switch mutes Web Audio as long as the page's audio session is "ambient" (the default, said out loud since iOS 16.4) and no `<audio>` or

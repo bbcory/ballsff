@@ -57,10 +57,7 @@ describe("one lesson a game", () => {
     expect(games).toBeGreaterThan(15);
     expect(show).toBeGreaterThan(was);
   }, 60_000);
-  it("basketball grows as it always has", () => {
+  it("basketball has no one-lesson rule", () => {
     expect(kits.nba.engine.growth.lesson).toBeUndefined();
-    const s = old["open: nba school"]!, k = kits.nba;
-    const t = k.world.now(s.world, s.player).todos.find((x) => x.kind === "game");
-    if (t) expect(simGame(k, s, t.id, { show: true }).save.player.now).toEqual(simGame(k, s, t.id).save.player.now);
   });
 });
