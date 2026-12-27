@@ -45,7 +45,8 @@ import type { TallCamera } from "./arcade-camera";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
+import { hash, Rig, inkOfMan, type Bit, type RigCtx, type TeamLook } from "./player3d";
+import { sayWorn } from "@/components/rebuild/athlete/arcade";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
 /** How long a friend's call for the ball is shown on the others' screens, in steps (two seconds). */
@@ -1366,6 +1367,10 @@ export class Court3D {
     // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
     const first = !this.rigs.length || this.rigs.length !== sim.ents.length;
     if (first) {
+      // (Both teams with their benches, before anybody is built: the paint is built once, for whoever can come in.)
+      if (arcadeOn()) sayWorn([...sim.rosters.flat(), ...sim.ents.map((e) => e.pl)].map(inkOfMan));
+      this.coming.forEach((c) => c?.rig.dispose());
+      this.coming = [];
       for (const r of this.rigs) {
         this.scene.remove(r.root, r.blob);
         r.dispose();
@@ -1376,21 +1381,44 @@ export class Court3D {
     sim.ents.forEach((e, i) => {
       const old = this.rigs[i];
       if (old && this.rigFor[i] === key[i]) return;
-      if (old) {
-        this.scene.remove(old.root, old.blob);
-        old.dispose();
-      }
+      this.coming[i]?.rig.dispose();
+      this.coming[i] = undefined;
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
       rig.did = this.did;
       rig.heard = this.finishes.twoPhones || !arcadeMoves() ? null : this.heard;
-      this.scene.add(rig.root, rig.blob);
-      this.rigs[i] = rig;
       // (A gesture after every three of his: feel.ts.)
       rig.proud = true;
       // (A dunk lands: a short hang, the floor hits him, and he makes something of it. Arcade's moves only, feels A and B.)
       rig.quick = true;
+      const enter = () => {
+        const was = this.rigs[i];
+        if (was) {
+          this.scene.remove(was.root, was.blob);
+          was.dispose();
+        }
+        this.scene.add(rig.root, rig.blob);
+        this.rigs[i] = rig;
+      };
+      // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
+      if (!old || !arcadeOn()) return enter();
+      const come = (this.coming[i] = { rig });
+      this.ready(rig.root, () => {
+        if (this.coming[i] !== come) return;
+        this.coming[i] = undefined;
+        enter();
+      });
     });
     this.rigFor = key;
+  }
+  /** Whoever is being got ready to come in, by his place on the floor. */
+  private coming: ({ rig: Rig } | undefined)[] = [];
+  /** `then`, once everything it takes to draw this is built (built here if it has not been), off the frame. */
+  private ready(what: THREE.Object3D, then: () => void) {
+    const r = this.renderer;
+    r.setRenderTarget(this.picture?.target ?? null);
+    const built = r.compileAsync(what, this.cam, this.scene);
+    r.setRenderTarget(null);
+    void Promise.race([built, new Promise((ok) => setTimeout(ok, 45000))]).then(then, then);
   }
 
   /** Arcade: where the ball was drawn last and how it was going, whose it was, and how far it still is from where it should be. */
@@ -2554,6 +2582,12 @@ export class Court3D {
       const e = Object.assign(Object.create(sim.ents[0]!) as Ent, { i: 99, pl: g.pl, team: g.team, vx: 0, vy: 0, z: 0, act: "idle", shot: null, stun: 0, mv: 0, jump: 0, hands: 0, cut: 0, caught: 999, since: 999, hot: false });
       r = this.guestRig = { key, rig: new Rig(e, this.looks[g.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy()), e, move: "" };
       this.scene.add(r.rig.root, r.rig.blob);
+      // (Out of sight until his paint is there.)
+      if (arcadeOn()) {
+        const rig = r.rig;
+        rig.root.visible = rig.blob.visible = false;
+        this.ready(rig.root, () => void (rig.root.visible = rig.blob.visible = true));
+      }
     }
     const flip = this.flip;
     const s = flip ? -1 : 1;
@@ -3364,6 +3398,8 @@ export class Court3D {
     letGo(this.renderer, this.scene, this.blobGeo);
     this.guestRig?.rig.dispose();
     this.guestRig = null;
+    this.coming.forEach((c) => c?.rig.dispose());
+    this.coming = [];
     for (const r of this.rigs) r.dispose();
     for (const d of this.disposables) d.dispose();
     this.picture?.dispose();

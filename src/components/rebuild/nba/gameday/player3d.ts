@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { arcadeAppearance } from "./arcade-looks";
+import { inkOfLook } from "@/components/rebuild/athlete/arcade";
 import { appearanceOf, knownLook, type Appearance, type Sides } from "@/lib/rebuild/nba/play/appearance";
 import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
@@ -1038,6 +1039,8 @@ const LOOP_FLIP = [6, 12];
 
 /** How quickly a turn may get going (radians a second, a second). */
 const TURN_UP = 180;
+/** The tattoos he will have when he is made (the court says everybody's before it builds anybody: arcade.ts sayWorn). */
+export const inkOfMan = (pl: Ent["pl"]): Record<string, string> => inkOfLook(arcadeAppearance(appearanceOf(pl), pl.id), hash(pl.id));
 export class Rig {
   readonly root = new THREE.Group();
   /** The new man: made again when his photo says more about him. */
