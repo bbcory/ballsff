@@ -28,9 +28,12 @@ function pair() {
 }
 
 describe("a phone's own jump shot begins on its own screen", () => {
-  it("is off unless switched on", () => {
+  it("can be switched off", () => {
     const { copy } = pair();
+    copy.early = false;
     copy.pressed([IN.shootDown, 0, 0]);
+    copy.pressed([IN.pass, -1, 0]);
+    expect(copy.sim.events.some((e) => e.k === "pass")).toBe(false);
     expect(copy.man()!.shot).toBeNull();
     expect(copy.earlyN.begun).toBe(0);
   });
@@ -98,5 +101,48 @@ describe("a phone's own jump shot begins on its own screen", () => {
     const n = [...seen].reduce((a, c) => a + c.earlyN.begun, 0);
     expect(n).toBeGreaterThan(0);
     expect(t.wrong).toBe(0);
+  });
+
+  it("his pass: the arm begins in the picture of the press and isn't swung again when the host's word comes", () => {
+    const { game, copy, sim, real, show } = pair();
+    copy.lag(120);
+    const me = copy.man()!;
+    const before = copy.sim.events.length;
+    copy.pressed([IN.pass, -1, 0]);
+    const mine = copy.sim.events.slice(before).filter((e) => e.k === "pass");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ e: me.i });
+    // The ball is still in his hands on this phone until the host has passed it.
+    expect(copy.sim.ball.holder).toBe(me.i);
+    const from = sim.events.length;
+    game.press(1, [IN.pass, -1, 0], 0);
+    game.step();
+    show();
+    const said = sim.events.slice(from).find((e) => e.k === "pass");
+    expect(said).toBeDefined();
+    copy.happened(said);
+    expect(copy.sim.events.slice(before).filter((e) => e.k === "pass")).toHaveLength(1);
+    expect(copy.earlyN.arms).toBe(1);
+    expect(copy.earlyN.armStood + copy.earlyN.armOther).toBe(1);
+    expect(real.i).toBe(me.i);
+    // The next pass is heard as always.
+    copy.happened({ ...said!, n: said!.n + 200 });
+    expect(copy.sim.events.slice(before).filter((e) => e.k === "pass")).toHaveLength(2);
+  });
+
+  it("his pass: no arm at once on a slow line, and one the host never makes is counted as taken back", () => {
+    const { copy } = pair();
+    // (Not before the way there and back has been measured.)
+    copy.pressed([IN.pass, -1, 0]);
+    expect(copy.earlyN.arms).toBe(0);
+    copy.lag(EARLY.arm * 1000 + 50);
+    copy.pressed([IN.pass, -1, 0]);
+    expect(copy.earlyN.arms).toBe(0);
+    copy.lag(100);
+    for (let i = 0; i < 30; i++) copy.lag(100);
+    copy.pressed([IN.pass, -1, 0]);
+    expect(copy.earlyN.arms).toBe(1);
+    for (let i = 0; i < 60; i++) copy.ease(1 / 60);
+    expect(copy.earlyN.armBack).toBe(1);
   });
 });
