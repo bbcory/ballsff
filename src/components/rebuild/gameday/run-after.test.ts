@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, gangDown, goesOn, keepIn, onHisWay, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, SHORT_OF, shortOf, toSide } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, gangDown, goesOn, keepIn, onHisWay, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, outOfTheWay, SHORT_OF, shortOf, toSide } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -86,6 +86,10 @@ describe("after the catch", () => {
       last = id;
     }
     expect([onHisWay(0), onHisWay(40)]).toEqual([0, 1]);
+    // (The quarterback behind a man who is stopped at once: out to his side, further if he has to cross; far off he stays.)
+    expect(outOfTheWay(0.3, -1, 1)).toBeCloseTo(2);
+    expect(outOfTheWay(-0.3, -1, -1)).toBeCloseTo(-2);
+    expect([outOfTheWay(2.5, 0, 1), outOfTheWay(0, -5, 1)]).toEqual([0, 0]);
     // (At the side line: straight at it he has no room, along it all he wants.)
     expect(toSide(0.7, -1.4, 53.3)).toBeLessThan(0.5);
     expect(toSide(0.7, 0.05, 53.3)).toBe(99);

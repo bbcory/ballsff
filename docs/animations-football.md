@@ -307,3 +307,4 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
   where it comes down, is on the ball). A set he has picked himself (`Stage.picked`: juke, spin, power, tackle) stays the one that is seen. In a high school game of 53 downs 22 of 36 tackles were the new ones, before none.
 - **Straight at the side line** (`toSide`): he has no room there and is laid down on the spot, also in TWO ON TWO.
 - **He covers** (TWO ON TWO, you-cover.ts): DIVE at the man with the ball is the tackler's (`ovLunge`, then the tackle or `ovSlide`), not one for a ball.
+- **The quarterback gets out of the way** (`outOfTheWay`, Stage.clears; the Lot's look only): the man he has just handed it to is stopped right there, and he steps to his side, drawn only, so that nobody falls through his legs.

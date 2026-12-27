@@ -98,6 +98,9 @@ export function lotDown(h: LotHit, last: string | undefined, n: number): { id: s
   if (share < 0.12) return where === "front" ? null : { ...SHORT_OF[where].find((x) => x.id !== last)!, flip: h.from > 0, share: 1 };
   return { id, speed: 1.1, flip: h.from > 0, share };
 }
+/** The man with the ball goes down where his quarterback has just handed it to him: how far the quarterback gets out of the way, to his side (`way`: -1, 1), so that nobody falls through his legs or lies behind him.
+ *  (dx, dy: the quarterback from the hips of the man who goes down, yards, + = up the field.) */
+export const outOfTheWay = (dx: number, dy: number, way: number): number => (dy < -3.4 || dy > 2.2 ? 0 : way * Math.max(0, 2.3 - dx * way));
 /** Running at the side line: yards until he would lie over it, on his way (`face`: radians, 0 = up the field, + = right). Far off if he runs along it. */
 export const toSide = (x: number, face: number, wide: number): number => (Math.abs(Math.sin(face)) < 0.15 ? 99 : Math.max(0, (Math.sin(face) > 0 ? wide - x : x) - 0.4) / Math.abs(Math.sin(face)));
 /** How much of the way on is behind him, so long after the tackle began (frames as drawn, 30 a second). */

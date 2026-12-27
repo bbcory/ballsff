@@ -27,7 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -596,6 +596,9 @@ export class Rig {
   private ny = 0;
   /** Draw him this far off his spot (see Stage.frame). */
   private aside: [number, number] = [0, 0];
+  get off(): number {
+    return this.nx;
+  }
   nudge(x: number, y: number, dt: number) {
     const [wx, wy] = [this.nx, this.ny];
     // (Near enough is near enough: nobody shuffles about for an inch.)
@@ -3278,6 +3281,8 @@ export class Stage {
   private beaten = 0;
   /** When his dive at the man with the ball began (the clock of free football). */
   private dives = -9;
+  /** To which side the quarterback gets out of the way of the man he gave it to (0: he doesn't). */
+  private clears = 0;
   private slides = 0;
   /** The stiff arm that has been seen already. */
   private heldOff: RunMove | null = null;
@@ -5470,6 +5475,12 @@ export class Stage {
       if (this.real && e.side === "o" && !has && sim.phase === "live" && !sim.mirrorAct && /^(WR|SLOT|TE|RB)/.test(e.role)) this.corners(sim, e, rig);
       // A rusher the quarterback has slipped: the game holds him where he missed. He is drawn going on by, wide of him, and then back.
       if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
+      // (Arcade: he has handed it off and the man is stopped right there: he gets out of the way.)
+      if (e === sim.qb && this.lot(sim) && (sim.phase === "run" || sim.phase === "done")) {
+        const him = sim.ents.find((m) => m.side === "o" && m !== e && /^(ly|tk|ko)/.test(this.rigs.get(m.id)?.doing ?? "")), at = him && this.rigs.get(him.id)!.hipsAt();
+        if (at) ox = outOfTheWay(e.x - at.x, e.y - at.y, (this.clears ||= e.x >= at.x ? 1 : -1));
+        else if (this.clears) ox = rig.off;
+      } else if (e === sim.qb) this.clears = 0;
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
