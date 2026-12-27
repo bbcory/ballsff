@@ -5,10 +5,10 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { finish, letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
-import { atRing, backFor, camFor, FIELD_GROUND, groundAt } from "./football-map";
+import { atRing, backFor, camFor, FIELD_GROUND, groundAt, lineAt, yawAt } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
-import { BODY, CAM, camTurn, free, goes, paceOf, push, turnTo, walk, type Post } from "./walk-map";
+import { BODY, CAM, free, goes, paceOf, push, turnTo, walk, type Post } from "./walk-map";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -70,7 +70,7 @@ async function stand(night: boolean) {
 }
 let now = await stand(q.get("hour") === "night");
 const from = q.get("at")?.split(",").map(Number);
-const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", now.part.you[3]), yaw: num("yaw", Math.PI), back: CAM.back as number, speed: 0, ring: false, away: false };
+const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
 const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 const keys = new Set<string>();
 const round = { side: 0 };
@@ -116,8 +116,8 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
-  if (!q.has("yaw")) me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
-  const y = groundAt(me.x);
+  if (!q.has("yaw")) me.yaw = yawAt(me.yaw, me.x, me.z, me.heading, went > 0.5, dt);
+  const y = groundAt(me.x, me.z);
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
   const wants = backFor(me.x, y, me.z, me.yaw, all);

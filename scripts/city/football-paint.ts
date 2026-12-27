@@ -2,12 +2,12 @@
 import { Atlas, type UV } from "./corner-kit";
 import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
-import { CARS_AT, FIELD_ST, LOT_AT, RING } from "./football-map";
+import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
-export const FIELD_AREA: Area = { x0: -92, z0: -232, w: 236, d: 268 };
+export const FIELD_AREA: Area = { x0: -92, z0: -266, w: 372, d: 302 };
 const [ROAD, WALK, PAINT] = ["#fff", "#a8a8a8", "#545454"];
 
 /** The ground: second sheet as on Coral Street (white road, two thirds pavement, one third smooth paint). */
@@ -26,7 +26,7 @@ export function fieldGround(): Atlas {
     area(A.x0, A.z0, A.x0 + A.w, A.z0 + A.d, "#6a665f", ROAD);
     // The road: warm grey, patched, a broken line down the middle.
     area(-FIELD_ST.road, A.z0, FIELD_ST.road, A.z0 + A.d, "#5b5a5e", ROAD);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 34; i++) {
       const [x, z, w, d] = [-11 + rnd() * 20, A.z0 + rnd() * A.d, 2 + rnd() * 5, 2 + rnd() * 9];
       c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
       c.fillRect(x, z, w, d);
@@ -80,6 +80,27 @@ export function fieldGround(): Atlas {
     big("NIGHT", (F.x0 + F.x1) / 2, F.z0 + 10, 15, "#f1ead9");
     big("CLASS", (F.x0 + F.x1) / 2, F.z1 - 10, 15, "#1f2740");
     for (const [i, z] of [F.z0 + 40, F.z0 + 60, F.z0 + 80, F.z0 + 100].entries()) for (const x of [F.x0 + 14, F.x1 - 14]) big(["10", "20", "20", "10"][i]!, x, z, 9, "#f1ead9", x > 80 ? -Math.PI / 2 : Math.PI / 2);
+    // Ramp Street, from the corner to the sea: its road, the pavements, the numbers one runs down past, and an arrow.
+    {
+      const [r0, r1] = RAMP.road, [w0, w1] = RAMP.walk, x1 = RAMP.x1;
+      area(-12, w0, x1, w1, "#b9b1a2", WALK);
+      area(-12, r0, x1, r1, "#5b5a5e", ROAD);
+      area(-12, r1, 12, w1, "#5b5a5e", ROAD);
+      for (let i = 0; i < 16; i++) {
+        c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
+        c.fillRect(20 + rnd() * 230, r0 + rnd() * 22, 3 + rnd() * 9, 2 + rnd() * 5);
+      }
+      for (let x = 34; x < x1 - 10; x += 14) area(x, -236.3, x + 6, -235.7, "#d9d3c2", PAINT);
+      for (const z of [r0 + 0.4, r1 - 0.7]) area(24, z, x1, z + 0.3, "#8f8a80", ROAD);
+      for (const [k, x] of [84, 132, 180, 228].entries()) {
+        area(x - 9, r0, x - 8.3, r1, "rgba(239,232,214,0.85)", PAINT);
+        big(["10", "20", "30", "40"][k]!, x, -236, 11, "rgba(239,232,214,0.85)", Math.PI / 2);
+      }
+      // The crossing at the corner: a hash of planks across Field Street.
+      for (let x = -10.4; x < 11; x += 3) area(x, w1 - 0.6, x + 1.5, w1 - 6, "#e4dccb", PAINT);
+      // Past the rail: sand.
+      area(x1, A.z0, A.x0 + A.w, w1 + 60, "#e2cfa2", WALK);
+    }
     // The ring before the gate.
     c.strokeStyle = "#f0b84a";
     g.strokeStyle = PAINT;
@@ -113,6 +134,8 @@ export interface FieldLooks {
   tarp: UV;
   score: UV;
   banner: UV;
+  roof: UV;
+  sand: UV;
 }
 /** The signs of this part, on their own sheet. */
 export function fieldSigns(a: Atlas): FieldLooks {
@@ -263,6 +286,29 @@ export function fieldSigns(a: Atlas): FieldLooks {
         text(g, s, x, 172, SIGN(100), "#fff");
       }
       text(c, "FOOTBALL", w / 2, 70, SIGN(52), SAND);
+    }),
+    // Over the garage's way up, and the board at the rail: places one can't go into yet.
+    roof: a.slot(640, 150, (c, g, w, h) => {
+      plate(c, w, h, "#27324f", SUN);
+      text(c, "THE ROOF", w * 0.4, h * 0.7, SIGN(98), CREAM);
+      c.strokeStyle = SUN;
+      c.lineWidth = 13;
+      c.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const k = i / 40, an = k * 11 - 1.4;
+        c.lineTo(w * 0.84 + Math.cos(an) * (46 - k * 14), h * 0.76 - k * h * 0.5 + Math.sin(an) * 11);
+      }
+      c.stroke();
+      shine(g, w, h, 0.12);
+      text(g, "THE ROOF", w * 0.4, h * 0.7, SIGN(98), "#fff");
+    }),
+    sand: a.slot(420, 170, (c, _g, w, h) => {
+      c.fillStyle = "#c9a06a";
+      c.fillRect(0, 0, w, h);
+      for (let i = 1; i < 4; i++) ((c.fillStyle = "rgba(70,44,20,0.28)"), c.fillRect(0, (i * h) / 4, w, 3));
+      text(c, "THE SAND", w / 2, h * 0.52, HAND(76), "#27324f");
+      text(c, "SHOES OFF. BALL UP.", w / 2, h * 0.84, TEXT(34), "#27324f");
+      worn(c, w, h, 21, 0.8);
     }),
     banner: a.slot(120, 300, (c, _g, w, h) => {
       c.fillStyle = TEAL;
