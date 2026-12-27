@@ -524,6 +524,9 @@ const murmur = (T: number, people: number): Maker =>
 /** The ball's last stretch, in seconds: how long it is heard, and when in it to jump (`LEAP.jump.peak` before it is in his hands). */
 export const RUSH = { len: 0.5, top: 0.24 } as const;
 
+/** How long the people rise with a ball in the air, at the most (seconds). */
+export const RISE = 2.2;
+
 /** Everything the two games can sound like. How many different takes there are of each: `TAKES`. */
 export const MAKERS = {
   // ── basketball ──
@@ -609,6 +612,78 @@ export const MAKERS = {
   }),
   /** Somebody by the fence. */
   shout: whole(1.4, (o, r) => shout(o, r, 0.01, Math.floor(r() * 4), 1)),
+  /** He has lost: it goes out of them all, and that is all there is to say. */
+  fenceAww: crowd({
+    T: 1.35,
+    people: 6,
+    over: 0.22,
+    hold: [0.6, 1.05],
+    line: [225, 195, 118],
+    mouth: [
+      ["ah", "oh"],
+      ["oh", "oo"],
+    ],
+  }),
+  /** One more basket and it is over: they lean on the fence, and it gets low and tight among them. */
+  gamePoint: whole(1.5, (o, r) => {
+    for (const t of [0.01, near(r, 0.2, 0.2)]) onFence(o, r, t, between(r, 0.35, 0.55));
+    for (let i = 0; i < 6; i++) {
+      const up = between(r, 0.85, 1.25);
+      voice(
+        o,
+        r,
+        0.1 + r() * 0.3,
+        between(r, 0.8, 1.05),
+        [135 * up, 165 * up, 225 * up],
+        "oo",
+        "oh",
+        between(r, 0.4, 0.8),
+      );
+    }
+  }),
+  /** The gate in the chain link: somebody pushes it open, and it falls to behind him. */
+  gate: whole(1.1, (o, r) => {
+    links(o, r, 0.002, 0.3, 26, 1.4, 0.34);
+    // (A dry hinge, short.)
+    for (let i = 0, t = 0.05; i < 7; i++, t += near(r, 0.021, 0.2))
+      ring(o, t, near(r, 720 + i * 24, 0.02), 0.03, 0.1, 0.002);
+    const shut = near(r, 0.62, 0.08);
+    for (const [f, gone, a] of [
+      [212, 0.12, 0.5],
+      [468, 0.2, 0.5],
+      [1140, 0.16, 0.34],
+      [1905, 0.1, 0.2],
+    ] as const)
+      ring(o, shut, near(r, f, 0.03), gone, a, 0.001);
+    links(o, r, shut, 0.28, 30, 1.4, 0.4);
+  }),
+  /**
+   * The ball is on its way to him, and the few at the fence see it coming: one after another they start, higher and higher, and then all of them
+   * hold their breath at once. What follows has the silence to itself. `RISE` seconds long, and its end is what counts: a short ball gets only that.
+   */
+  fenceRise: function* (r) {
+    const o = len(RISE);
+    for (let i = 0; i < 20; i++) {
+      const u = Math.pow(i / 19, 0.62);
+      const up = r() < 0.35 ? between(r, 1.45, 1.75) : between(r, 0.85, 1.2);
+      const f = (150 + 130 * u) * up;
+      voice(
+        o,
+        r,
+        u * (RISE - 0.42),
+        between(r, 0.6, 1),
+        [f, f * 1.14, f * 1.26],
+        r() < 0.5 ? "oo" : "oh",
+        "oh",
+        (0.25 + 0.75 * u) * between(r, 0.5, 1),
+      );
+      yield;
+    }
+    const N = Math.round(0.07 * RATE);
+    for (let i = 0; i < o.length; i++)
+      o[i]! *= Math.pow((i + 1) / o.length, 0.9) * Math.min(1, (o.length - i) / N);
+    return o;
+  },
   /** One hand on it. */
   fenceHand: whole(0.4, (o, r) => onFence(o, r, 0.001, 1)),
   /** They have hold of it and shake it. */
@@ -1253,6 +1328,10 @@ export const TAKES: Record<SoundId, number> = {
   jam: 3,
   shout: 6,
   fenceHand: 3,
+  fenceAww: 3,
+  gamePoint: 3,
+  gate: 3,
+  fenceRise: 4,
   fenceHands: 3,
   wild: 3,
   pickedOff: 3,
