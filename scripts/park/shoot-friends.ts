@@ -246,6 +246,41 @@ async function matesRoom() {
   await shot("mates-8-alone-to-the-end");
   console.log("alone, the end:", await js("JSON.stringify(M1.view())"));
 }
+/**
+ * Basketball's ONE ON ONE at the Cage against a friend (?cage1=1): the room, a whole game to 7 with both phones pressing the
+ * big button, the card on both, Play again.
+ */
+async function cageOne() {
+  if (!(await intoRoom("cage1=1&men=1&auto=1"))) return;
+  await shot(`cage1-${MS}-1-room`);
+  await both("room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  const ON = "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('You won') && !says(k).includes('You lost'))";
+  const END = "[0,1].every((k) => says(k).includes('You won') || says(k).includes('You lost'))";
+  if (!(await until("the game on both", ON, 40))) return void (await shot(`cage1-${MS}-no-game`));
+  const t0 = Date.now();
+  await until("the court on both", "[0,1].every((k) => !says(k).includes('Loading'))", 60);
+  await Bun.sleep(4000);
+  await shot(`cage1-${MS}-2-game`);
+  await both("game");
+  if (!(await until("the card on both", END, 150))) return void (await shot(`cage1-${MS}-no-end`), await both("no end"));
+  await Bun.sleep(800);
+  await shot(`cage1-${MS}-3-card`);
+  console.log(`to the end in ${Math.round((Date.now() - t0) / 1000)} s`);
+  await both("card");
+  console.log("both, Done:", await js("[0,1].map((k) => tap(k, 'Done'))"));
+  await Bun.sleep(1500);
+  await shot(`cage1-${MS}-3b-room-card`);
+  await both("room card");
+  console.log("friend, Play again:", await js("tap(1, 'Play again')"));
+  await Bun.sleep(1200);
+  console.log("maker, Play again:", await js("tap(0, 'Play again')"));
+  if (!(await until("the second game on both", ON, 30))) return void (await shot(`cage1-${MS}-no-second`));
+  await Bun.sleep(3000);
+  await shot(`cage1-${MS}-4-second-game`);
+}
 async function oneTwo() {
   await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&one=1&auto=1&ms=${MS}&lost=${LOST}${VERSUS ? `&back=${VERSUS}` : ""}` });
@@ -907,6 +942,7 @@ else if (WHICH === "footback")
 else if (WHICH === "one") await oneTwo();
 else if (WHICH === "two") await twoMates();
 else if (WHICH === "mates") await matesRoom();
+else if (WHICH === "cage1") await cageOne();
 else if (WHICH === "nocard") await noCard();
 else if (WHICH === "way") await wayIn();
 else if (WHICH === "hop") await hop();
