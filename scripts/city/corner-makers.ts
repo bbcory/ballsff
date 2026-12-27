@@ -8,6 +8,7 @@ import { Band, ring, rush, slap, voice } from "./corner-bits";
 export type Making = Generator<void, Float32Array, void>;
 const between = (r: Rand, a: number, b: number) => a + (b - a) * r();
 const blank = (s: number, rate = RATE) => new Float32Array(Math.round(s * rate));
+const near = (r: Rand, v: number, by: number) => v * (1 + (r() * 2 - 1) * by);
 /** Samples between two breaths. */
 const BREATH = 4096;
 
@@ -149,6 +150,72 @@ export function* cricket(r: Rand): Making {
       for (let i = 0; i < N; i++) o[n0 + i]! += Math.sin((2 * Math.PI * f * i) / RATE) * Math.sin((Math.PI * i) / N) * (0.6 + 0.2 * p) * Math.min(1, (k + 1) / 3);
     }
   yield;
+  return o;
+}
+
+// ── the small life of the street: each heard only when the picture shows it (corner-sound.ts `life`) ──
+/** A dog, not a big one: two barks, now and then three. */
+export function* dog(r: Rand): Making {
+  const barks = r() < 0.3 ? 3 : 2, own = between(r, 0.85, 1.2), o = blank(1.4);
+  for (let k = 0, at = 0.01; k < barks; k++, at += between(r, 0.22, 0.34)) {
+    voice(o, r, at, between(r, 0.1, 0.14), [360 * own, 520 * own, 300 * own], "oh", "ah", 1 - k * 0.15);
+    slap(o, r, at, 14, 1400 * own, 0.3);
+  }
+  yield;
+  return o;
+}
+/** Chalk on the pavement: a few short dry strokes. */
+export function* chalk(r: Rand): Making {
+  const o = blank(2);
+  for (let k = 0, at = 0.01, n = 3 + Math.floor(r() * 4); k < n && at < 1.7; k++) {
+    const T = between(r, 0.07, 0.2);
+    rush(o, r, at, T, between(r, 3000, 4200), between(r, 2400, 3600), 2.5, between(r, 0.25, 0.5), 0.2, 1.2);
+    at += T + between(r, 0.05, 0.22);
+  }
+  yield;
+  return o;
+}
+/** Steam let off from a grate: it starts at once and dies away. */
+export function* steam(r: Rand): Making {
+  const o = blank(2.6);
+  rush(o, r, 0.01, between(r, 1.8, 2.5), 3800, 2100, 0.6, 0.5, 0.06, 1.5);
+  yield;
+  rush(o, r, 0.02, 1.2, 900, 600, 0.7, 0.14, 0.1, 2);
+  return o;
+}
+/** A hand truck over the slabs: its wheels knock at every gap, and what is on it rattles. */
+export function* truck(r: Rand): Making {
+  const o = blank(2.4), every = between(r, 0.34, 0.42);
+  for (let at = 0.05; at < 2.1; at += every * between(r, 0.92, 1.08)) {
+    yield;
+    for (const d of [0, 0.07]) {
+      ring(o, at + d, between(r, 170, 210), 0.05, 0.5, 0.002);
+      slap(o, r, at + d, 9, between(r, 900, 1400), 0.35);
+    }
+    for (let i = 0; i < 3; i++) slap(o, r, at + 0.02 + r() * 0.12, 3, between(r, 2200, 4000), 0.1, 1.5);
+  }
+  for (let i = 0; i < 2400; i++) o[o.length - 1 - i]! *= i / 2400;
+  return o;
+}
+/** A full box set down. */
+export function* box(r: Rand): Making {
+  const o = blank(0.5);
+  for (const [f, gone, a] of [[118, 0.09, 0.5], [204, 0.08, 0.8], [330, 0.05, 0.4]] as const) ring(o, 0.004, near(r, f, 0.08), gone, a, 0.004, 0.1);
+  rush(o, r, 0.002, 0.09, 1300, 600, 0.6, 0.35, 0.08, 2.5);
+  yield;
+  return o;
+}
+/** Somebody on a street guitar: a few notes of nothing anybody knows, plucked, from a five-note scale. */
+export function* busker(r: Rand): Making {
+  const scale = [220, 261.6, 293.7, 329.6, 392, 440, 523.3], o = blank(4.6);
+  let i = 1 + Math.floor(r() * 3);
+  for (let at = 0.02; at < 3.6; at += [0.28, 0.28, 0.56][Math.floor(r() * 3)]!) {
+    yield;
+    i = Math.max(0, Math.min(scale.length - 1, i + [-2, -1, 1, 2][Math.floor(r() * 4)]!));
+    const f = scale[i]!;
+    for (const [k, g, gone] of [[1, 0.6, 0.9], [2, 0.3, 0.6], [3, 0.14, 0.35], [4, 0.06, 0.2]] as const) ring(o, at, f * k, gone, g * 0.5, 0.003);
+    slap(o, r, at, 4, 2600, 0.07);
+  }
   return o;
 }
 
