@@ -26,7 +26,8 @@ const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
-const night = q.get("hour") === "night";
+/** (In one town it is the hour of Coral Street, which is there first.) */
+let night = town.on && town.night !== undefined ? town.night : q.get("hour") === "night";
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
 const stats: Record<string, unknown> = {};
@@ -262,12 +263,47 @@ if (town.on) {
     (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([part, Math.round(performance.now() - t), Math.round(worst)]);
   };
 }
+if (town.on)
+  town.turned = async () => {
+    while (building) await new Promise((ok) => setTimeout(ok, 30));
+    if (night === town.night || town.at !== "coral") return;
+    night = !!town.night;
+    // (What stands there is of the old hour: gone, and the same part again. Nobody can cross over meanwhile.)
+    const part = beside;
+    if (part === "hoops") {
+      building = "street";
+      const old = now;
+      let since = performance.now();
+      const s = await stand("street", async () => {
+        if (performance.now() - since < 5) return;
+        await new Promise((ok) => requestAnimationFrame(ok));
+        since = performance.now();
+      });
+      await r.compileAsync(s.scene, cam);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      s.place.tick(num("t", 40));
+      seen(s);
+      now = s;
+      old.gone();
+      if (town.at === "coral") town.draw?.();
+      building = null;
+    } else {
+      // (The football side: let go here, built again when he walks toward it.)
+      building = "street";
+      town.field?.gone();
+      await town.field?.build(async () => void (await new Promise((ok) => requestAnimationFrame(ok))));
+      if (town.at === "coral") town.draw?.();
+      building = null;
+    }
+  };
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
   now.place.tick(num("t", 40));
   seen(now);
   town.draw?.();
+  // (Turned while this was still coming.)
+  void town.turned?.();
 }
 for (let i = 0; i < (town.on ? 0 : 12); i++) {
   now.place.tick(num("t", 40) + i / 30);
@@ -385,6 +421,13 @@ if (LIVE) {
       }, 150);
     };
     let here: (typeof now.street.doors)[number] | null = null;
+    /** The Cage's game files, asked for as he comes near (hoops-warm.ts). */
+    let asked = false;
+    const warm = (far: number) => {
+      if (far >= 45 || asked || inside) return;
+      asked = true;
+      void import("./hoops-warm").then((m) => m.fetchCage());
+    };
     // Coral Street, past the top of this one: out there, and in again from there.
     let way = "";
     const leave = () => {
@@ -442,7 +485,7 @@ if (LIVE) {
       keys.clear();
       show(false);
       enter.style.display = sign.style.display = "none";
-      openGame(at.id, night, async () => {
+      openGame(at.id, night, r.domElement.toDataURL("image/jpeg", 0.72), async () => {
         // (Another team's night now: the wall, the board, their shirts and their lane. The street is built anew in the dark, without loading anything.)
         if (at.id === "cage" && tonight()) {
           blink.style.transition = "none";
@@ -510,6 +553,8 @@ if (LIVE) {
       const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
       if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
       else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
+      const cage = now.street.doors.find((d) => d.id === "cage");
+      if (cage) warm(Math.hypot(me.x - cage.x, me.z - cage.z));
       for (const { door, gold } of now.rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
       const at = map.door(me.x, me.z);
       if (at !== here) {
