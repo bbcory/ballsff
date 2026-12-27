@@ -469,9 +469,8 @@ function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: T
  * trading in November). `closesAt` is the moment it shuts, for the countdown and reminders.
  */
 export async function tradeWindow(leagueId: string) {
-  const settings = await getLeagueSettings(leagueId);
+  const [settings, sport] = await Promise.all([getLeagueSettings(leagueId), leagueSport(leagueId)]);
   const deadline = Math.floor(settings.trades.deadline_week ?? 0);
-  const sport = await leagueSport(leagueId);
   let week: number;
   let closesAt: string | null = null;
   if (isDailySport(sport)) {
