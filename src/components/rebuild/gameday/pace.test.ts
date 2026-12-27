@@ -38,8 +38,12 @@ describe("the picture levels", () => {
   });
   it("Low Power Mode (30 a second whatever is drawn) doesn't cost it the picture", () => {
     const r = run(() => 33.3, 60);
-    expect(r.level).toBe(0);
-    expect(r.seen).toEqual([1, 0]);
+    expect(r.seen).toEqual([]);
+  });
+  it("just as even, but fast while nothing was drawn: that one is slow, and gets the lighter picture that helps", () => {
+    const p = new Pace();
+    for (let i = 0; i < 60; i++) p.skip(i * 16.7);
+    expect(run((l) => (l < 2 ? 33.3 : 16.7), 60, p).level).toBeGreaterThan(0);
   });
   it("one hitch, or a phone call, changes nothing", () => {
     let k = 0;

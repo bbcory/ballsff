@@ -3,6 +3,7 @@
  * football's menu does it for the Lot (warm.ts lotAhead). Building those paints is the long wait under "Loading the court…"
  * (seconds on the phone's graphics chip); built once here, in a picture nobody sees, the phone has them when the game asks
  * again. The court made here is thrown away: the game makes its own. A tap that comes before it is through loses nothing.
+ * Once a visit of the app: coming back to the menu builds nothing again.
  * Returns what stops it: call it at his tap, and when the menu goes. Never on a phone that has asked to save data.
  */
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -25,10 +26,13 @@ export function holdAhead(): () => void {
   return () => void (done || ((done = true), busy--));
 }
 
+/** Built once a visit of the app: the phone keeps what it has made, and each court thrown away would still be counted against it. */
+let built = false;
+
 export function courtAhead(o: CourtAhead): () => void {
   let over = false;
   let stop = () => void (over = true);
-  if (typeof window === "undefined" || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return stop;
+  if (built || typeof window === "undefined" || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return stop;
   void (async () => {
     // (Only once the phone has nothing else to do: somebody passing through the page pays nothing for it.)
     await new Promise<void>((ok) => ("requestIdleCallback" in window ? void requestIdleCallback(() => ok(), { timeout: 2000 }) : void setTimeout(ok, 600)));
@@ -43,22 +47,25 @@ export function courtAhead(o: CourtAhead): () => void {
     ]);
     const made = await o.game();
     // (A court somewhere is named already: not this one's business.)
-    if (over || busy || !made || places.parkCourt() || !courts.canCourt()) return;
+    if (over || busy || built || !made || places.parkCourt() || !courts.canCourt()) return;
     o.place();
     const worn = wear.dressGame(made.outfits, wardrobes.roundUp);
     worn.on();
     let court: InstanceType<typeof courts.Court3D> | null = null;
+    let canvas: HTMLCanvasElement | null = null;
     stop = () => {
       if (over) return;
       over = true;
       court?.dispose();
+      if (canvas) canvas.width = canvas.height = 1;
       worn.off();
       o.off();
     };
     // (The men, their clothes and the court's own code come down side by side, as the game waits for them.)
     await Promise.all([athlete.loadAthletes("nba"), hero.loadHero(2), wear.loadStreet(1), wear.loadStreet(2), courts.arcadeReady(false)]);
     if (over) return;
-    const canvas = document.createElement("canvas");
+    built = true;
+    canvas = document.createElement("canvas");
     court = new courts.Court3D(canvas, made.kits[0], made.kits[1], () => "standard", false);
     court.resize(Math.max(320, window.innerWidth), Math.max(240, window.innerHeight));
     // (The paints are built off the frame: `built` says when. Then a few pictures, for what is only made as it is first drawn. Never longer than half a minute.)
