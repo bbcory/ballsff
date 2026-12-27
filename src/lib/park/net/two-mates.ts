@@ -62,6 +62,10 @@ const driveOf = (s: MateSpec): Drive => ({ down: s.down, toGo: s.toGo, over: nul
  * snapped anything yet, the men stand at the line. `second`: this phone's person is the second receiver (the engine's "mate").
  */
 export class MateDown extends TwoOnTwo {
+  /** Two phones: no beat after a play (air-practice.ts). */
+  protected override get shows() {
+    return false;
+  }
   /** Host: every step it played. Copy: the steps it has been told, from the first. */
   rows: Row[] = [];
   /** Copy: how many of them it has played. */

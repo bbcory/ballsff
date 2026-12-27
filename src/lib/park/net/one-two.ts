@@ -89,6 +89,10 @@ const NO_END: AirEnd = { kind: "missed", bobbled: false, timed: null, perfect: f
  * back (its person is the corner). `idle`: nobody has snapped anything yet, the men stand at the line.
  */
 export class TwoBall extends AirPractice {
+  /** Two phones: no beat after a play (air-practice.ts). */
+  protected override get shows() {
+    return false;
+  }
   /** Host: every step it played. Copy: the steps it has been told, from the first. */
   rows: Row[] = [];
   /** Copy: how many of them it has played. */
