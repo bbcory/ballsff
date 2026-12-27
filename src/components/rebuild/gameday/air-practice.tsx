@@ -403,7 +403,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (sim.current?.press(kind)) haptic("medium");
   };
   return (
-    <GameScreen sides={!!one || !!flow} className="flex select-none flex-col bg-background" style={one || flow ? EDGES : undefined}>
+    <GameScreen sides={!!one || !!flow} className="flex select-none flex-col bg-background" style={one || flow ? EDGES : {}}>
       <div
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
