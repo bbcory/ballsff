@@ -25,7 +25,7 @@ const TRIED = 1300;
 export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
-  const [drive, setDrive] = useState<Drive>(() => newDrive());
+  const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
   /** The drive is over, and he stands again: his row before it and after it. */
   const [closed, setClosed] = useState<{ row: number; was: number; best: number } | null>(null);
   /** A ball is in the air: nothing at the top, that is where it is seen. */

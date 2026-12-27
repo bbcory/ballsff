@@ -4,6 +4,7 @@ import { L, play } from "../../../../../scripts/air/feel";
 import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
 import { TWO } from "@/lib/rebuild/play/two-on-two";
+import { TOUGHER } from "./tougher";
 import { DRIVE, driveAfter, levelOf, newDrive, twoOnTwo, type DownSeen } from "./drive";
 
 const seen = (o: Partial<DownSeen>): DownSeen => ({ end: { kind: "caught" }, carry: null, wr: { y: 0 }, ready: true, ...o }), ran = (y: number, yards: number, over: string | null) => ({ x: 20, y, yards, over });
@@ -20,6 +21,31 @@ describe("TWO ON TWO, the drive", () => {
     expect(t).toMatchObject({ over: "touchdown", tds: 1 });
     expect(newDrive(t)).toMatchObject({ down: 1, toGo: DRIVE.toGo, tds: 1, n: 1 });
     expect(levelOf(newDrive(t))).toBeGreaterThan(levelOf(d));
+  });
+});
+describe("TWO ON TWO, the corners after touchdowns in a row", () => {
+  it("counts them from drive to drive, and from the row he came with; stopped, it begins again", () => {
+    const d = newDrive(null, 3);
+    expect(d.row).toBe(3);
+    const t = driveAfter(d, seen({ carry: ran(8, 27, "touchdown") }))!;
+    expect(newDrive(t).row).toBe(4);
+    expect(newDrive(driveAfter({ ...d, down: 4 }, seen({ end: { kind: "missed" } }))).row).toBe(0);
+  });
+  it("is off as it ships: nobody stands anywhere else. On: closer with each one, the first drive as it always was", () => {
+    expect(TOUGHER.on).toBe(false);
+    setParkField("lot");
+    const off = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row), "B").cb1.y, plain = off(0);
+    try {
+      expect(off(6)).toBe(plain);
+      TOUGHER.on = true;
+      expect(off(0)).toBe(plain);
+      expect(off(1)).toBeLessThan(plain);
+      expect(off(4)).toBeLessThan(off(1));
+      expect(off(9)).toBe(off(4));
+    } finally {
+      TOUGHER.on = false;
+      setParkField(null);
+    }
   });
 });
 describe("TWO ON TWO, the quarterback", () => {
