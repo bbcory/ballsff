@@ -7,7 +7,7 @@
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
 import { Repeat, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { footballOutfits, lotOutfits, PASSER_OUTFITS } from "@/components/park/clothes/football-outfits";
 import { useDressed } from "@/components/park/clothes/in-game";
@@ -162,11 +162,11 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   }, []);
   // Until the field is there the screen says so (it was plain black), and offers the way back when it takes too long.
   const [field, setField] = useState<"wait" | "late" | "there">("wait");
+  // (There once it is drawn, not once its files are: the paints of a first visit take seconds more, and he snapped the ball and was sacked in the dark.)
+  const shown = useCallback(() => void window.setTimeout(() => setField("there"), 80), []);
   useEffect(() => {
     if (!dressed) return;
     let on = true;
-    const there = () => window.setTimeout(() => on && setField("there"), 500);
-    void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()).then(there, there);
     const late = window.setTimeout(() => on && setField((f) => (f === "wait" ? "late" : f)), 12_000);
     return () => (window.clearTimeout(late), void (on = false));
   }, [dressed]);
@@ -174,7 +174,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   if (practice) return dressed ? <Practice two={two} passer={passer} seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
+      {dressed && <Game key={`${at.team}:${at.n}`} onShown={shown} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
           <p className="animate-pulse font-display text-3xl">Loading the field…</p>
@@ -293,7 +293,7 @@ function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onAlone }
   );
 }
 
-function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
+function Game({ team, seed, me, rules, drive, onShown, onLeave, onAgain, onNext }: { /** The field and everybody on it are drawn. */ onShown: () => void; team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   // The whole game is behind its front door (lib/park/football/lot/door.ts): this screen shows it, steps it and hands it his choices.
   const own = useMemo(() => (drive ? null : new LotDoor(team, seed, me, 0, rules, undefined, true)), [team, seed, me, rules, !drive]);
   const [, tick] = useState(0);
@@ -311,10 +311,10 @@ function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team
   }, [drive]);
   const door = drive ? drive.door : own;
   if (!door) return <p className="absolute inset-0 z-40 flex items-center justify-center bg-background font-display text-3xl" role="status">Joining the game…</p>;
-  return <Play door={door} team={team} seed={seed} me={me} drive={drive} onLeave={onLeave} onAgain={onAgain} onNext={onNext} />;
+  return <Play door={door} team={team} seed={seed} me={me} drive={drive} onShown={onShown} onLeave={onLeave} onAgain={onAgain} onNext={onNext} />;
 }
 
-function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door: LotDoor; team: string; seed: number; me?: LotYou | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
+function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }: { door: LotDoor; onShown: () => void; team: string; seed: number; me?: LotYou | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   const game = door.game;
   /** Whose phone: everything below is his side of it. */
   const k = drive?.seat ?? 0;
@@ -576,6 +576,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
         side={theirs ? "d" : "o"}
         locked={stage !== "play"}
         ready={go && !drive}
+        onShown={onShown}
         toGo={stage === "play" ? game.need : 0}
         onResult={sync}
         bug={bug}
