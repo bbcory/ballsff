@@ -2692,14 +2692,17 @@ export class Stage {
   /** Shadows the way this level wants them. */
   private shade() {
     const [t, s] = [this.tier, this.sun.shadow];
-    this.sun.castShadow = t.shadow > 0;
+    // (Once the paints are built the light goes on casting, only nothing can be seen of it: without it every paint on the field would have to be built
+    // again, and the picture stood still for seconds on just the phone that was too slow already.)
+    this.sun.castShadow = t.shadow > 0 || (this.ready && this.sun.castShadow);
+    s.intensity = t.shadow > 0 ? 1 : 0;
     s.radius = t.soft;
     if (s.mapSize.x !== t.shadow && t.shadow) {
       s.mapSize.set(t.shadow, t.shadow);
       s.map?.dispose();
       s.map = null;
     }
-    this.renderer.shadowMap.needsUpdate = true;
+    if (t.shadow) this.renderer.shadowMap.needsUpdate = true;
   }
 
   private lastKit: Kit | null = null;
@@ -5291,10 +5294,13 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
-    if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
+    // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
+    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || this.toMake.length)) this.pace.skip();
+    else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
       this.shade();
-      for (const m of this.turfs) this.blades(m);
+      // (The same for the grass: a stage whose paints are built keeps it until next time.)
+      if (!this.ready) for (const m of this.turfs) this.blades(m);
       this.resize(this.w, this.h, this.dpr);
     }
 
