@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BODY, BOUNDS, BOXES, CAM, POSTS, STICK, camAt, camTurn, camWants, doorAt, free, goes, groundY, paceOf, push, walk } from "./walk-map";
+import { BODY, BOUNDS, BOXES, CAM, POSTS, STICK, camAt, camBack, camTurn, camWants, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
 
 /** Walks one way for so many seconds at a jog, a sixtieth at a time. */
 const go = (x: number, z: number, heading: number, secs: number, who: Parameters<typeof walk>[4] = []): [number, number] => {
@@ -121,5 +121,47 @@ describe("the camera behind him", () => {
     expect(far.from[0]).toBeGreaterThanOrEqual(CAM.hold.x0);
     expect(camAt(-23, 0.5, -40, Math.PI).from[0]).toBe(CAM.hold.x0);
     expect(far.from[2]).toBeLessThanOrEqual(CAM.hold.z1);
+  });
+  it("comes closer when a palm or somebody stands between it and him", () => {
+    // Open road: all the way back.
+    expect(camBack(0, 0, -10, Math.PI)).toBe(CAM.back);
+    // Somebody right behind him on the camera's line: nearer than them.
+    const c = camAt(0, 0, -10, Math.PI);
+    const who = [{ name: "somebody", x: (c.from[0] + 0) / 2, z: (c.from[2] - 10) / 2, r: 0.9 }];
+    const back = camBack(0, 0, -10, Math.PI, who);
+    expect(back).toBeLessThan(CAM.back);
+    // Whoever stands beside him is not in the way.
+    expect(camBack(0, 0, -10, Math.PI, [{ name: "somebody", x: 1.9, z: -10, r: 0.9 }])).toBe(CAM.back);
+    // By the paper stand's palm on the right pavement.
+    expect(camBack(24.6, 0.5, -71.4, Math.PI)).toBeLessThanOrEqual(CAM.back);
+  });
+  it("does not look through Lou's stand", () => {
+    // He stands beyond the stand, the camera turned: all the way back it would look through it.
+    const back = camBack(24.6, 0.5, -6.15, 2.52);
+    expect(back).toBeLessThan(CAM.back);
+    // (And it does not stand inside it.)
+    const [cx, , cz] = camAt(24.6, 0.5, -6.15, 2.52, back).from;
+    const lou = BOXES[0]!;
+    expect(cx > lou.x0 && cx < lou.x1 && cz > lou.z0 && cz < lou.z1).toBe(false);
+  });
+  it("is lower the closer it stands", () => {
+    expect(camAt(0, 0, -10, Math.PI, 8).from[1]).toBeLessThan(camAt(0, 0, -10, Math.PI).from[1]);
+    expect(camAt(0, 0, -10, Math.PI, 8).from[1]).toBeGreaterThan(4.5);
+  });
+});
+
+describe("somebody who walks", () => {
+  const dad = [{ name: "Dad", x: 0, z: 0, r: 1.1 }];
+  it("holds him like anybody", () => expect(free(0.5, 0.5, dad)).toBe(false));
+  it("moves him out of the way when they come into him", () => {
+    const [x, z] = shove(0.6, 0.2, dad);
+    expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(1.1 + BODY);
+    expect(free(x, z, dad)).toBe(true);
+  });
+  it("leaves him where he is when he is clear, or when the street has no room", () => {
+    expect(shove(5, 5, dad)).toEqual([5, 5]);
+    // Against the shop fronts, the walker on the street side: nowhere to go but the wall.
+    const by = [{ name: "Dad", x: -22.4, z: -30, r: 1.1 }];
+    expect(shove(-23.05, -30, by)).toEqual([-23.05, -30]);
   });
 });

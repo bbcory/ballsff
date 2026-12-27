@@ -35,6 +35,8 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
   /** Where the street's plain people stand still (x, z): walking, one goes round them. */
   stood: [number, number][];
+  /** Where those who walk are at a moment (x, z). */
+  walkers(t: number): [number, number][];
 }
 
 export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean; far?: FarLook }): Corner {
@@ -1100,6 +1102,12 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   return {
     group,
     lights: [key, fill, back],
+    walkers: (t) =>
+      goers.map((w): [number, number] => {
+        const m = (w.off + w.pace * t) % (2 * w.far);
+        const along = m < w.far ? m : 2 * w.far - m;
+        return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
+      }),
     tick(t) {
       u.t.value = t;
       for (const w of goers) {
@@ -1158,7 +1166,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood: [...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 

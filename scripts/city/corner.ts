@@ -20,7 +20,7 @@ import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { alive, loadFull, person, walker } from "./full";
-import { camAt, camTurn, doorAt, goes, groundY, paceOf, push, turnTo, walk, type Post } from "./walk-map";
+import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
@@ -38,8 +38,8 @@ const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: str
 const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
 /** walk=1: the trial of walking (walk-map.ts). A thumb on the left of the screen, or the arrow keys, walks the player down the street; the camera follows behind. */
-const WALK = q.get("walk") === "1";
-const LIVE = q.get("live") === "1" || WALK;
+let walking = q.get("walk") === "1";
+const LIVE = q.get("live") === "1" || walking;
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !LIVE;
 try {
   localStorage.setItem("bb-arcade", "1");
@@ -67,7 +67,9 @@ interface Stand {
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
   you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void };
   view(from: [number, number, number], to: [number, number, number]): void;
+  /** Who stands about, and who walks, at a moment. */
   others: Post[];
+  walkers(t: number): Post[];
   gone(): void;
 }
 
@@ -80,6 +82,8 @@ async function stand(night: boolean): Promise<Stand> {
   const places: ((upright: boolean) => void)[] = [];
   const scene = new THREE.Scene();
   let you: Stand["you"];
+  /** Dad and Mrs. Pell, who walk their round. */
+  const rovers: THREE.Object3D[] = [];
   const t0 = performance.now();
   const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
@@ -111,7 +115,7 @@ async function stand(night: boolean): Promise<Stand> {
       const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
       keep(man);
       // (Walking, nothing is held: his own legs take him.)
-      if (!WALK) ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+      if (!walking) ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
       const d = new Drive();
       for (let i = 0; i < 90; i++) {
         ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
@@ -123,7 +127,7 @@ async function stand(night: boolean): Promise<Stand> {
       ath.root.updateMatrixWorld(true);
       const dark = shadowOf(x, z, night, keep);
       scene.add(ath.root, dark);
-      if (WALK) {
+      if (walking) {
         let [clock, pace, first] = [0, 0, true];
         you = {
           at: [x, y, z, turn],
@@ -177,6 +181,7 @@ async function stand(night: boolean): Promise<Stand> {
         if (dark) scene.add(dark);
         both(p.id, one.ath.root, dark);
         if (goes) {
+          rovers.push(one.ath.root);
           // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street.)
           const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, 20, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
           const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
@@ -244,13 +249,13 @@ async function stand(night: boolean): Promise<Stand> {
       cam.position.set(...from);
       cam.lookAt(...to);
     },
-    // (Those who stand: Dad and Mrs. Pell walk their own way and are stepped round by eye.)
     others: [
       ...Object.entries(place.spots)
         .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
         .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 })),
       ...place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })),
     ],
+    walkers: (t) => [...rovers.map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
       for (const o of trash) o.dispose();
     },
@@ -321,18 +326,18 @@ if (LIVE) {
     const dt = Math.min(0.1, Math.max(0, t - was));
     now.move(t, dt);
     was = t;
-    if (WALK) stride(dt);
+    if (walking) stride(dt, t);
   };
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks; the thumb, from where it came down; the keys held. */
-  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, set: false, speed: 0, door: "" as string | null };
+  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, door: "" as string | null };
   const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   const keys = new Set<string>();
   const round = { side: 0 };
   const ring = document.createElement("div");
   const knob = document.createElement("div");
   const sign = document.createElement("div");
-  const stride = (dt: number) => {
+  const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
     if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
@@ -340,10 +345,14 @@ if (LIVE) {
     const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: keys.has("Shift") ? 1 : 0.6 } : { x: 0, y: 0, much: 0 };
     const want = paceOf(p.much);
     let went = 0;
+    // Those who walk hold him like anybody; if one walks into him he is moved out of their way.
+    const walkers = now.walkers(t);
+    const all = [...now.others, ...walkers];
+    [me.x, me.z] = shove(me.x, me.z, walkers, now.others);
     if (want > 0 && dt > 0) {
       const way = goes(p, me.yaw);
       me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-      const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, now.others, round);
+      const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round);
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
@@ -353,7 +362,12 @@ if (LIVE) {
     const y = groundY(me.x);
     u.put(me.x, y, me.z, me.heading);
     u.step(dt, went);
-    const c = camAt(me.x, y, me.z, me.yaw);
+    // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
+    const wants = camBack(me.x, y, me.z, me.yaw, all);
+    me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
+    const c = camAt(me.x, y, me.z, me.yaw, me.back);
+    // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
+    if (Ht > W) c.to[1] = -3;
     now.view(c.from, c.to);
     const door = doorAt(me.x, me.z);
     if (door !== me.door) {
@@ -362,10 +376,10 @@ if (LIVE) {
       sign.style.opacity = door ? "1" : "0";
     }
   };
-  if (WALK) {
+  if (walking || PAGE) {
     ring.style.cssText = "position:fixed;z-index:8;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none";
     knob.style.cssText = "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none";
-    sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
+    sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
     document.body.append(ring, knob, sign);
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
@@ -377,7 +391,7 @@ if (LIVE) {
     };
     // The thumb comes down anywhere on the left of the screen: the stick is there.
     cv.addEventListener("pointerdown", (e) => {
-      if (thumb.id >= 0 || e.clientX > window.innerWidth * 0.6) return;
+      if (!walking || thumb.id >= 0 || e.clientX > window.innerWidth * 0.6) return;
       Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
       cv.setPointerCapture(e.pointerId);
       ring.style.left = `${e.clientX}px`;
@@ -447,6 +461,37 @@ if (LIVE) {
       label();
     };
     document.body.append(badge, other);
+    // Walk: the same street with the player walking, built behind the last picture like the other hour; the same button brings the picture back.
+    if (PAGE) {
+      const go = document.createElement("button");
+      go.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));padding:8px 14px";
+      const name = () => (go.textContent = walking ? "Back" : "Walk");
+      name();
+      go.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        go.textContent = "…";
+        await new Promise((ok) => setTimeout(ok, 30));
+        walking = !walking;
+        try {
+          const next = await stand(now.night);
+          Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null });
+          [thumb.id, sign.style.opacity, ring.style.display, knob.style.display] = [-1, "0", "none", "none"];
+          next.move(hour(), 0);
+          const old = now;
+          now = next;
+          old.gone();
+          if (walking) stride(0, hour());
+          now.draw();
+        } catch (e) {
+          walking = !walking;
+          tell("walking: " + String((e as Error)?.stack ?? e).slice(0, 400));
+        }
+        busy = false;
+        name();
+      };
+      document.body.append(go);
+    }
     // The corner's sound (Game sounds: made in the browser, nothing loaded), behind a speaker button, off at first. The button says what a tap does.
     if (PAGE) {
       const speaker = document.createElement("button");
