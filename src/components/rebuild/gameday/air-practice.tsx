@@ -134,8 +134,11 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
   c.stroke();
 }
 
-/** What the receiver's cameras go by. (TWO ON TWO: only a ball that is for him; and with one for his mate the picture is behind that one.) */
-const sees = (s: AirPractice) => (s instanceof YouCover ? { ...seesOf(s), covers: true } : s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
+/**
+ * What the receiver's cameras go by. He covers, or throws himself: always the game's own shot, up the field, before the throw and after it (Cory, Dec 27: "when it got thrown it
+ * would change the angle entirely making it impossible to see anything"). TWO ON TWO, a ball for his mate: the picture goes over to that one and stays turned as it was.
+ */
+const sees = (s: AirPractice) => (s instanceof YouCover || s instanceof YouThrow ? { ...seesOf(s), covers: true } : s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), me: s.forWhom, ball: null, has: false } : seesOf(s));
 
 /** A throw button held longer than this throws high (milliseconds). */
 const HELD = 220;

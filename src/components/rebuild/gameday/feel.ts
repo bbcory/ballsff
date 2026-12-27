@@ -14,7 +14,8 @@ export interface Look {
 }
 export const LOOKS: Readonly<Record<Feel, Look | null>> = {
   A: null,
-  B: { follow: 34, swing: 0.5, eager: 40, turn: 18 },
+  // (No swing round him as he goes for it: from the throw to the catch the picture keeps its direction. Cory, Dec 27.)
+  B: { follow: 34, swing: 0, eager: 40, turn: 18 },
   C: { follow: 60, swing: 0, eager: 60, turn: 30 },
 };
 const isFeel = (x: unknown): x is Feel => x === "A" || x === "B" || x === "C";

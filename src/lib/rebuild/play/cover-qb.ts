@@ -35,12 +35,12 @@ export class CoverQb extends CoverOne {
   held = 0;
   /** It went out of the field: nobody to throw to. */
   thrownAway = false;
-  private readonly due: number;
+  private readonly moment: number;
   private film: number[] = [];
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, breaks: Break, side: -1 | 1, level: number, room: { left: number; right: number; far: number }) {
     super(o, breaks, side, level, room);
-    this.due = this.throwT;
+    this.moment = this.throwT;
     this.throwT = Infinity;
   }
   /** How open his man is, as it will be in a moment: yards from the corner; less if that one is where he is running to. (two-on-two.ts measures its receivers the same way.) */
@@ -53,7 +53,7 @@ export class CoverQb extends CoverOne {
     super.others(dt);
     if (this.gone >= 0 || this.end) return;
     this.film.push(this.openBy);
-    const due = this.due + (this.feel === "C" ? COVERS.instant.throws : 0);
+    const due = this.moment + (this.feel === "C" ? COVERS.instant.throws : 0);
     if (this.t < due) return;
     const till = Math.max(1, this.film.length - Math.round(READS.sees * 60)), saw = Math.min(...this.film.slice(Math.max(0, till - Math.round(READS.holds * 60)), till));
     this.held = this.t - due;
