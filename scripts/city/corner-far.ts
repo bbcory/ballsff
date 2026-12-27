@@ -28,6 +28,20 @@ const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Where the lighthouse's lamp is (the scene turns its beam). */
 export const LIGHTHOUSE: V3 = [14, 0, -1000];
 
+/** The ferry: where it crosses (z), from which shore to which (x), and how long one crossing takes (seconds). */
+export const FERRY = { z: -1150, x0: -260, x1: 960, secs: 90 };
+/** Where the ferry is at a moment, and which way it is going (1 to the right). It waits four seconds at each shore. */
+export function ferryAt(t: number): { x: number; way: 1 | -1 } {
+  const m = ((t % (2 * FERRY.secs)) + 2 * FERRY.secs) % (2 * FERRY.secs);
+  const [u, way] = m < FERRY.secs ? [m / FERRY.secs, 1 as const] : [2 - m / FERRY.secs, -1 as const];
+  const hold = 4 / FERRY.secs;
+  const k = Math.min(1, Math.max(0, (u - hold) / (1 - 2 * hold)));
+  return { x: FERRY.x0 + (FERRY.x1 - FERRY.x0) * k * k * (3 - 2 * k), way };
+}
+/** The buoy in the fairway: its lamp blinks red, one second in three. */
+export const BUOY: V3 = [-46, 0, -470];
+export const buoyOn = (t: number): boolean => ((t % 3) + 3) % 3 < 1;
+
 export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
   const { T, F, night, halos, rnd } = k;
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) => T.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
@@ -149,6 +163,43 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
         } else box(x + w * 0.2, x + w * 0.6, y + h, y + h + 12, z - w * 0.5, z - w * 0.2, col("#8a9096"));
       }
   }
+
+  // ── the small harbour, left of the lighthouse: a quay, three cranes, sheds; one fishing boat out with a white lamp; the buoy ──
+  {
+    const [hz, hy] = [-1190, seaY(-1190)];
+    box(-190, -20, hy + 2, hy + 12, hz - 30, hz + 6, col("#8a8378"));
+    for (const [x, w, c] of [[-180, 46, "#a5533c"], [-128, 34, "#f3e6cc"], [-88, 52, "#1f8f95"]] as const) {
+      box(x, x + w, hy + 12, hy + 34, hz - 28, hz - 8, col(c));
+      box(x - 2, x + w + 2, hy + 34, hy + 38, hz - 30, hz - 6, col("#4a4f58"));
+    }
+    [-150, -104, -52].forEach((cx, i) => {
+      const [yel, y1] = [col(["#f0b84a", "#e8735a", "#f0b84a"][i]!), hy + 118 + i * 9];
+      for (const dx of [-7, 7]) k.bar([cx + dx, hy + 12, hz], [cx + dx * 0.4, y1, hz], 2.2, yel);
+      k.bar([cx - 7, hy + 60, hz], [cx + 7, hy + 60, hz], 1.6, yel);
+      // (The jib leans out over the water; a cab under its foot, the hook on its line.)
+      const tip: V3 = [cx + (i === 1 ? -64 : 58), y1 + 26, hz + 4];
+      k.bar([cx, y1, hz], tip, 2.0, yel);
+      k.bar([cx, y1, hz], [cx - (tip[0] - cx) * 0.3, y1 - 8, hz], 2.6, col("#4a4f58"));
+      box(cx - 6, cx + 6, y1 - 10, y1, hz - 5, hz + 5, col("#f3e6cc"), { glow: c3(2.2, 1.8, 1.1) });
+      k.bar(tip, [tip[0], y1 - 30, tip[2]], 0.5, col("#23302f"));
+      if (night) halos.push({ at: [tip[0], tip[1] + 3, tip[2] + 2], size: 12, kind: 2, c: c3(1.0, 0.14, 0.1) }, { at: [cx, hy + 22, hz + 8], size: 12, kind: 2, c: c3(1.0, 0.78, 0.45) });
+    });
+    // The fishing boat, out between the shore and the lighthouse.
+    const [bx, bz] = [118, -640];
+    const by = seaY(bz);
+    box(bx - 13, bx + 13, by - 1, by + 5, bz - 4, bz + 4, col("#27324f"));
+    box(bx - 3, bx + 6, by + 5, by + 11, bz - 3, bz + 3, col("#f3e6cc"));
+    k.bar([bx - 6, by + 5, bz], [bx - 6, by + 21, bz], 0.35, col("#8a8378"));
+    T.add(new THREE.IcosahedronGeometry(0.9, 1), col("#ffffff"), at(bx - 6, by + 21.5, bz), { glow: c3(9, 9, 8) });
+    if (night) halos.push({ at: [bx - 6, by + 21.5, bz + 1], size: 9, kind: 2, c: c3(0.9, 0.92, 1.0) });
+    // The buoy's body (its lamp is the scene's: it blinks).
+    const [ux, , uz] = BUOY;
+    tube(ux, uz, seaY(uz) - 1, seaY(uz) + 4, 2.4, 1.2, col("#c8423a"), {}, 8);
+    tube(ux, uz, seaY(uz) + 4, seaY(uz) + 8, 0.5, 0.5, col("#f3e6cc"), {}, 6);
+  }
+  // (Game night: the arena's light lies on the water toward us, weaker the nearer it comes.)
+  if (night && (look === "a" || look === "ab"))
+    for (let i = 0; i < 6; i++) halos.push({ at: [215 - i * 6, seaY(-1300 + i * 95) + 3, -1300 + i * 95], size: 150 - i * 18, kind: 0, c: c3(0.1 - i * 0.012, 0.095 - i * 0.012, 0.085 - i * 0.011) });
 
   // ── clouds: a few big soft ones low over the bay ─────────────────────────
   const sky: [number, number, number, number][] = [[-2600, 760, 2300, 0.9], [-300, 1150, 2900, 1], [1900, 640, 2000, 0.8], [3600, 980, 2600, 0.9], [900, 1650, 3400, 0.7], [-4200, 1300, 3000, 0.8]];
