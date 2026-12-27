@@ -18,6 +18,7 @@ import {
   type Flyer,
   type Hit,
   type Mover,
+  type Passing,
   type RunMove,
 } from "./foot";
 import { HoopEar } from "./hoops";
@@ -83,6 +84,11 @@ const FOOT: readonly SoundId[] = [
   "hands",
   "tap",
   "kick",
+  "hike",
+  "throwHard",
+  "throwSoft",
+  "toss",
+  "breath",
 ];
 const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
 const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
@@ -354,6 +360,8 @@ export class FootHearing extends Hearing<FootEar> {
       /** The run after a catch: what he does (the rules' `move`), and how high a man's hips are in the picture, in his own heights (null: it doesn't say). */
       move?: RunMove | null | undefined;
       hips?: ((id: string) => number | null) | undefined;
+      /** TWO ON TWO's quarterback. */
+      two?: Passing | null | undefined;
       paused: boolean;
     },
   ) {
@@ -368,6 +376,7 @@ export class FootHearing extends Hearing<FootEar> {
     const man = (id: string) => w.men.find((m) => m.id === id);
     const m = man(me);
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
+    if (!o.paused) this.ear.quarterback(o.two ?? null, w);
     for (const e of words) this.ear.air(e, man, w.ball, w.t);
     if (o.paused) this.ear.held();
     else {

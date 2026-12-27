@@ -96,6 +96,10 @@ const FAMILY: Record<SoundId, Family> = {
   fenceHands: "fence",
   pickedOff: "steal",
   gold: "shot",
+  hike: "small",
+  throwHard: "hands",
+  throwSoft: "hands",
+  toss: "hands",
   shiver: "small",
   contest: "shot",
   out: "out",
@@ -365,6 +369,11 @@ export class Ear {
   /** What was let through this very moment, by so much louder or softer. */
   protected by(id: SoundId, k: number) {
     for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.vol *= k;
+  }
+
+  /** What was let through this very moment, so much higher or lower. */
+  protected pitch(id: SoundId, k: number) {
+    for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.rate *= k;
   }
 
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
