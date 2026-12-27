@@ -247,7 +247,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     collegeCast(w);
     facts.push({ k: "stage", v: "college", t: `Freshman at ${school(ab).name}` });
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
-    notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody promised you a spot here. Win one.`);
+    notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody is holding a spot for you here. Win one.`);
     player.age = p.age + 1;
     player.points = (player.points ?? 0) + OFFSEASON_POINTS;
     player.wear = Math.max(0, p.wear - 20);

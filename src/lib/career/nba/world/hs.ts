@@ -151,7 +151,9 @@ const SAY = { start: "promised you a starting spot", minutes: "promised you minu
 export function offerLine(w: HoopsWorld, o: Offer): string {
   const role = { start: "You'd start", rotation: "You'd be in the rotation", earn: "You'd have to win minutes" }[o.role];
   const c = coachAt(w.seed, o.s, w.season + 1);
-  return `${role}. ${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  // (A coach who promised him minutes or a start: "You'd have to win minutes" beside it would say the opposite.)
+  const lead = o.role === "earn" && (o.say === "minutes" || o.say === "start") ? "" : `${role}. `;
+  return `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
 }
 
 /**

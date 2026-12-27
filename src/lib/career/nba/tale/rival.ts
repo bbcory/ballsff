@@ -67,7 +67,7 @@ const sorry: Moment = {
   if: all(calm(4), mark("piled-on"), (n) => since(n) > 1 || week(n) >= 7),
   lines: [
     act((n) => `Somebody has sent you a photo from inside the ${hisCollege(n)} gym. A corkboard, by the ice machine. A bus schedule, a lost key, and a piece of the Ledger.`),
-    act("The headline on it is \"'EASIER'\". The paper has gone yellow. Somebody has moved it from his old gym to this one.", mark("said-easier")),
+    act("The headline on it is one word, in quotes: EASIER. The paper has gone yellow. Somebody has moved it from his old gym to this one.", mark("said-easier")),
     act("It is his worst line of that season, the way you posted it, printed out. The paper has gone soft at the corners. Somebody has carried it from his old gym to this one.", mark("posted-his-line")),
     tays("ok so he KEPT it"),
   ],

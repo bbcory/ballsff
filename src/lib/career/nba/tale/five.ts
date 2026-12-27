@@ -201,7 +201,7 @@ const chair: Moment = {
     ], [near(2), coach(-1), note("showed-up"), quiet(false)]),
     pick("text", "Text him: \"get right.\"", [act("Under your message: Delivered.")], [note("texted")], silent),
     pick("text-him", "Text him: \"get right.\"", [bell("k")], [near(1), note("texted")], talking),
-    pick("easier", "Tell Pruitt: \"Guess Friday got easier.\"", [act("Tomorrow's page: \"'EASIER'\"."), tays("that one wasn't you")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
+    pick("easier", "Tell Pruitt: \"Guess Friday got easier.\"", [act("Tomorrow's page is one word, in quotes: EASIER."), tays("that one wasn't you")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
   ],
 };
 const goesQuiet: TaleLine = act((n) => `The paper, by Pruitt: "ONE GOOD NIGHT? THE NEW KID GOES QUIET". Under it, your line from game three: ${pts(n, 3)} points.`);
@@ -236,7 +236,7 @@ const friday: Moment = {
   if: inWeek(4),
   lines: [
     ...first("head",
-      act((n) => `"'EASIER'? ${BB(n)}'S GYM HAS HEARD."`, mark("said-easier")),
+      act((n) => `"EASIER? ${BB(n)}'S GYM HAS HEARD."`, mark("said-easier")),
       act((n) => `"${BB(n)}'S GYM HAS SEEN IT."`, mark("posted-his-line")),
       act((n) => `The date, circled in red. Under it: "${said(n)}"`, mark("promised")),
       act((n) => `"${BB(n)}: 'I'M PLAYING.'"`, not(yours)),
@@ -340,7 +340,7 @@ const two: Moment = {
     say(DAD, "Good half.", all(clean, wonIt(5))), say(LOU, "On the house.", all(clean, wonIt(5))), say(DAD, "It's never been on the house.", all(clean, wonIt(5))), say(LOU, "First time for everything.", all(clean, wonIt(5))),
     say(DAD, "You hungry?", all(clean, lost(5))), say(LOU, "Extra onion. For the loss.", all(clean, lost(5))),
     say(DAD, "I read the paper at lunch.", mark("piled-on")), say(LOU, "I read it too.", mark("piled-on")),
-    act("Lou hands over the first one. Lou holds yours a second longer than necessary, and then hands it over too.", mark("piled-on")),
+    act("Lou hands over the first plate. Lou holds yours a second longer than necessary, and then hands it over too.", mark("piled-on")),
     say(DAD, "Get in the truck.", mark("piled-on")),
   ],
 };
