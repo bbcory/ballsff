@@ -10,7 +10,7 @@ import { feelOf, LOOKS } from "./feel";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
-const FAR = { most: 13, over: 6, rise: 1.6, up: 0.12, look: 5.5 };
+const FAR = { most: 45, over: 6, extra: 4, rise: 1.6, up: 0.12, look: 5.5, side: 0.45, wide: 0.45, wmost: 9, glide: 45 };
 /**
  * The same, calmer (off; for whoever gets dizzy from it): he is farther away all the time he runs, so that nothing rushes back as the ball is thrown, and the camera
  * takes its time. The ball is seen as long.
@@ -67,13 +67,14 @@ export function airShot(s: AirPractice): CamWant {
   // It comes from behind him: the camera drops back as it leaves the hand, until it has the ball in front of it too, and rides in with it. He runs in the lower
   // half of the picture, small and then bigger, and it comes down through the upper one.
   const [bx, by] = [up.x - m.x, up.y - m.y], behind = Math.max(0, -(bx * dx + by * dy)), aside = bx * dy - by * dx;
-  const more = Math.max(0, Math.min(FAR.most, behind + FAR.over + Math.max(0, up.z - 4) * FAR.rise - 9)), high = Math.max(0, up.z - 3);
+  const more = Math.max(0, Math.min(FAR.most, behind + FAR.over + Math.min(FAR.extra, Math.max(0, behind - 10)) + Math.max(0, up.z - 4) * FAR.rise - 9)), high = Math.max(0, up.z - 3);
   const at = (side: number, back: number) => ({ fx: m.x + dy * aside * side - dx * back, fy: m.y - dx * aside * side - dy * back });
   if (calm) {
     const far = Math.max(0, Math.min(CALM.most, behind + CALM.over + Math.max(0, up.z - 4) * FAR.rise - CALM.back));
     return { ...at(0.25, far), back: CALM.back, height: CALM.height + far * 0.08, ahead: 6 + far, speed: CALM.speed, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
   }
-  return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
+  const wide = Math.min(FAR.wmost, Math.max(0, Math.abs(aside) - 3) * FAR.wide);
+  return { ...at(FAR.side, more), back: 9 + wide, height: 5 + wide * 0.35 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
 }
 
 /** Mossed: so long after the touch the camera stays with both (seconds), this share of the way to the one who lost it, so much farther off, and only while he is this near (yards). */
@@ -126,7 +127,9 @@ export class AirCam {
       // (Then it goes over from where it is, it doesn't jump.)
       if (this.from?.s === s && this.from.id !== m.id) this.aside = [this.aside[0] + this.from.x - m.x, this.aside[1] + this.from.y - m.y];
       this.from = { s, id: m.id, x: m.x, y: m.y };
-      this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];
+      // (It glides: never faster than this over the grass, or the throw reads as another shot.)
+      const gx = (to[0] - this.aside[0]) * k, gy = (to[1] - this.aside[1]) * k, step = Math.hypot(gx, gy), slow = cut || step <= FAR.glide * dt ? 1 : (FAR.glide * dt) / step;
+      this.aside = [this.aside[0] + gx * slow, this.aside[1] + gy * slow];
       want = { ...want, fx: m.x + this.aside[0], fy: m.y + this.aside[1], speed: look.follow, orbit: want.orbit === undefined ? undefined : (base.orbit ?? 0) + (want.orbit - (base.orbit ?? 0)) * look.swing } as CamWant;
     }
     if (base.round === undefined) return want;
