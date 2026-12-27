@@ -27,12 +27,13 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
   const [mate, setMate] = useState<MateId | null>(null);
   const [seed, setSeed] = useState(newSeed);
   const mates = useMemo(() => matesOf(me), [me]);
-  const number = kept.row + 1;
+  /** Which two he plays: the row's next as a game begins, and the same until the next game begins (the row moves when this one ends). */
+  const [number, setNumber] = useState(() => kept.row + 1);
   const them = useMemo(() => pairOfTwo(number), [number]);
   useEffect(() => {
-    setParkCourt("cage", false, { name: them.team.name, ab: them.team.ab, c: them.team.c, c2: them.team.c2 }, kept.row);
+    setParkCourt("cage", false, { name: them.team.name, ab: them.team.ab, c: them.team.c, c2: them.team.c2 }, number - 1);
     return () => setParkCourt(null);
-  }, [them, kept.row]);
+  }, [them, number]);
   const hold = useRef(false);
   const [asking, setAsking] = useState(false);
   const ask = useCallback((v: boolean) => {
@@ -111,6 +112,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
     const next = { ...keptPairs(), mate: m };
     keepPairs(next);
     setKept(next);
+    setNumber(next.row + 1);
     setSeed(newSeed());
     setEnded(null);
     setMate(m);
@@ -160,10 +162,14 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
                     <button type="button" onClick={onDone} className="min-h-12 rounded-2xl border border-border bg-surface px-4 font-bold">
                       Leave
                     </button>
-                    <button type="button" onClick={() => (ask(false), setEnded(null), setSeed(newSeed()))} className="min-h-12 rounded-2xl bg-primary px-4 font-bold text-primary-foreground">
+                    <button type="button" onClick={() => (ask(false), setEnded(null), setNumber(keptPairs().row + 1), setSeed(newSeed()))} className="min-h-12 rounded-2xl bg-primary px-4 font-bold text-primary-foreground">
                       {ended.won ? "Next two" : "Again"}
                     </button>
                   </div>
+                  {/* (His mate, and the way to another: as TWO ON TWO at the Lot has it for the quarterback.) */}
+                  <button type="button" onClick={() => (ask(false), setNumber(keptPairs().row + 1), setMate(null))} className="mt-3 min-h-11 px-3 text-sm font-bold text-muted-foreground underline underline-offset-4">
+                    {mates[mate ?? 0].n}. Change
+                  </button>
                 </div>
               </div>
             )}
