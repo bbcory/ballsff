@@ -40,7 +40,7 @@ describe("how he plays", () => {
     const kit = kits.nfl.engine, p = man(0), k = Object.keys(p.now).find((x) => p.ceil[x]! - p.now[x]! > 12)!;
     const lazy = openTo(p, kit), good = openTo({ ...p, form: 1 }, kit);
     expect(good[k]).toBe(p.ceil[k]);
-    expect(lazy[k]).toBe(p.ceil[k]! - kit.growth.hand!.shut);
+    expect(lazy[k]).toBe(p.ceil[k]! - (kit.growth.hand!.shutAt?.[p.pos] ?? kit.growth.hand!.shut));
     for (const a of Object.keys(p.now)) expect(lazy[a]!).toBeGreaterThanOrEqual(p.now[a]!);
     // A rating already past what is open stays where it is.
     const high = { ...p, now: { ...p.now, [k]: p.ceil[k]! - 1 } };

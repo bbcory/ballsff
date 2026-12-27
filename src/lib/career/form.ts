@@ -37,7 +37,7 @@ export function formAfter(p: Pick<CareerPlayer, "pos" | "form">, r: Pick<GameRes
 export function openTo(p: CareerPlayer, kit: Pick<EngineKit, "growth">): Ratings {
   const rule = kit.growth.hand;
   if (!rule) return p.ceil;
-  const shut = Math.round(rule.shut * (1 - clamp01(formOf(p))));
+  const shut = Math.round((rule.shutAt?.[p.pos] ?? rule.shut) * (1 - clamp01(formOf(p))));
   // (Once the body goes, what a year took can be trained back as ever: that has its own, smaller, limit.)
   const old = kit.growth.age(p.pos, p.age).fade > 0;
   return Object.fromEntries(Object.entries(p.ceil).map(([k, c]) => [k, old && kit.growth.physical.includes(k) ? c : Math.max(Math.min(p.now[k] ?? 0, c), c - shut)]));

@@ -56,6 +56,8 @@ export const growth: GrowthTable = {
     of: { QB: [0.7, 0.91], RB: [0.23, 0.56], WR: [0.33, 0.6], TE: [0.32, 0.58], EDGE: [0.5, 0.84], LB: [0.48, 0.82], CB: [0.52, 0.87], S: [0.45, 0.81] },
     pace: [0.6, 1.3],
     shut: 9,
+    // (A quarterback's awards raise his ceilings much further than anyone's, whatever his thumb did.)
+    shutAt: { QB: 14 },
     weigh: { hs: 0.25, college: 0.12, pro: 0.07 },
     full: 25,
   },

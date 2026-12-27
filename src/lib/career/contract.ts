@@ -361,9 +361,9 @@ export interface GrowthTable {
   /**
    * How he plays decides how fast he grows and how far (arcade: career/form.ts). `of`: what a lazy and a good thumb's games are worth at each position
    * (`GameResult.hand`). `pace`: what a lazy and a good game teach, against an ordinary one. `shut`: so many points before every ceiling stay shut to a
-   * man in no form. `weigh`: how much one game moves his form, by stage. `full`: this many plays are a whole game's say. Left out: it doesn't.
+   * man in no form (`shutAt`: another number at a position). `weigh`: how much one game moves his form, by stage. `full`: this many plays are a whole game's say. Left out: it doesn't.
    */
-  hand?: { of: Partial<Record<CareerPos, readonly [lazy: number, good: number]>>; pace: readonly [number, number]; shut: number; weigh: Partial<Record<Stage, number>>; full: number };
+  hand?: { of: Partial<Record<CareerPos, readonly [lazy: number, good: number]>>; pace: readonly [number, number]; shut: number; shutAt?: Partial<Record<CareerPos, number>>; weigh: Partial<Record<Stage, number>>; full: number };
 }
 
 export interface EngineKit {
