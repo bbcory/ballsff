@@ -102,7 +102,7 @@ export const KINDS: readonly Kind[] = [
     things: [
       { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }] },
       { what: "Colors that go together", tab: "Sets", row: 3, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
-      { what: "Pattern", tab: "Pattern", row: 7, cloth: "shoe", part: "feet", when: (o) => (o.shoes ?? "plain") !== "plain", items: every("shoeX", [...SHOE_LOOKS, ...TILES]) },
+      { what: "Pattern", tab: "Pattern", row: 7, cloth: "shoe", part: "feet", when: (o) => (o.shoes ?? "plain") !== "plain", items: every("shoeX", [...SHOE_LOOKS, ...TILES.filter((x) => x.v !== "checks")]) },
       { what: "Socks", tab: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }] },
     ],
     colors: [{ label: "Main", of: "shoe" }, { label: "Trim", of: "shoeB" }, { label: "Third", of: "shoeC2", when: (o) => has(o.shoeX) && (o.shoes ?? "plain") !== "plain" }],

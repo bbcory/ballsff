@@ -619,14 +619,16 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     c1 = c3 = soleC; c2 = soleC; rib2 = 0.0;
     if ( kind == ${KINDS.boots} ) {
       if ( z < 0.092 && y < 0.10 ) { c0 = col * 0.70; d0 = abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013; } c1 = c2 = accentC; d1 = min( 0.1530 - y, y > 0.045 ? z + 0.040 : 9.0 );
+      if ( side ) { c4 = col * 0.45; d4 = min( length( vec2( z - 0.008, max( 0.0, abs( y - 0.072 ) - 0.012 ) ) ), length( vec2( z - 0.030, max( 0.0, abs( y - 0.072 ) - 0.012 ) ) ) ) - 0.0042; }
       laced = abs( x ) < 0.0170 && y > 0.072 && y < 0.152 && z > 0.014; at = y - 0.6 * z; per = 62.0; gap1 = 0.24; d3 = y - 0.0385 - 0.008 * turnUp; if ( y > 0.160 ) d5 = hole; rough = 0.62;
     } else if ( kind == ${KINDS.court} ) {
-      c0 = accentC; d0 = min( y > 0.04 ? z + 0.030 : 9.0, side && z < 0.062 ? abs( y - 0.050 - 0.34 * ( z + 0.030 ) ) - 0.0072 : 9.0 ); c1 = mix( shoeC, soleC, 0.5 ); d1 = 0.100 - z;
+      c0 = accentC; d0 = min( y > 0.04 ? z + 0.030 : 9.0, side ? min( min( length( vec2( z + 0.004, y - 0.058 ) ), length( vec2( z - 0.020, y - 0.070 ) ) ), length( vec2( z - 0.044, y - 0.058 ) ) ) - 0.0078 : 9.0 ); c1 = mix( shoeC, soleC, 0.5 ); d1 = 0.100 - z;
       laced = laced && y > 0.062 && z < 0.094; at = z; per = 76.0; d3 = y - 0.0350 - 0.010 * turnUp; d4 = min( y - 0.0105, abs( y - 0.0265 ) - 0.0022 ); if ( y > 0.098 ) d5 = hole + 0.0005; rough = y < 0.034 ? 0.55 : 0.36;
     } else {
       bool high = kind == ${KINDS.hightop}; float badge = length( vec2( z + 0.002, y - 0.112 ) ); c0 = accentC;
-      if ( high ) { d0 = min( side ? badge - 0.0175 : 9.0, y > 0.04 ? z + 0.036 : 9.0 ); d1 = min( side ? badge - 0.0085 : 9.0, 0.108 - z - 0.2 * ( y - 0.04 ) ); }
-      else d0 = min( side ? abs( y - 0.060 - 0.010 * sin( z * 46.0 + 1.0 ) ) - 0.0085 : 9.0, y > 0.05 ? z + 0.034 : 9.0 );
+      // Ours: a small sun on a high one (a dot and six round it), a drop on a runner.
+      if ( high ) { float a = mod( atan( y - 0.112, z + 0.002 ), 1.0472 ) - 0.5236, sun = min( badge - 0.0072, length( badge * vec2( cos( a ), sin( a ) ) - vec2( 0.0165, 0.0 ) ) - 0.0042 ); d0 = min( side ? sun : 9.0, y > 0.04 ? z + 0.036 : 9.0 ); d1 = 9.0; }
+      else { vec2 q = vec2( z - 0.012, y - 0.060 ); float drop = q.y < 0.0 ? length( q ) - 0.0150 : max( abs( q.x ) * 0.87 + q.y * 0.50 - 0.0130, q.y - 0.030 ); d0 = min( side ? drop : 9.0, y > 0.05 ? z + 0.034 : 9.0 ); }
       at = high ? y - 0.6 * z : z; d3 = y - ( high ? 0.0325 : 0.0425 ) - 0.010 * turnUp; d4 = y - ( high ? 0.0085 : 0.0135 ); if ( y > ( high ? 0.158 : 0.084 ) ) d5 = hole; rough = y < 0.036 ? 0.55 : 0.38;
     }
     // (Between two laces it is the shoe, darker.)
@@ -637,7 +639,7 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     k = abs( q1 - vec3( 0.0, 0.050, 0.005 ) ) - vec3( 0.011, 0.001, 0.034 ); foot = min( foot, length( max( k, 0.0 ) ) - 0.022 ); foot = min( foot, length( q1 - vec3( -0.002, clamp( r.y, 0.060, 0.128 ), -0.009 ) ) - 0.0325 ) - 0.0035;
     k = abs( q1 - vec3( 0.0, 0.017, 0.040 ) ) - vec3( 0.032, 0.002, 0.093 ); float sole = min( length( max( k, 0.0 ) ) + min( max( k.x, max( k.y, k.z ) ), 0.0 ) - 0.015, ( length( ( q1 - vec3( 0.0, 0.030, 0.118 ) ) / vec3( 0.044, 0.019, 0.027 ) ) - 1.0 ) * 0.022 );
     float band = max( ( length( ( q1 - vec3( 0.0, 0.044, 0.066 ) ) / vec3( 0.049, 0.040, 0.042 ) ) - 1.0 ) * 0.042, abs( r.z - 0.062 ) - 0.031 ) - 0.0016;
-    c0 = accentC; d0 = abs( abs( r.z - 0.0620 ) - 0.0105 ) - 0.0052; c1 = soleC; d1 = r.y - 0.0310; c3 = longA; if ( r.y > 0.030 ) d3 = foot - min( sole, band ); rough = d3 < 0.0 ? 0.85 : 0.5;
+    vec2 q = vec2( ax - 0.113, r.z - 0.058 ); c0 = accentC; d0 = q.y < 0.0 ? length( q ) - 0.0135 : max( abs( q.x ) * 0.87 + q.y * 0.50 - 0.0117, q.y - 0.027 ); c1 = soleC; d1 = r.y - 0.0310; c3 = longA; if ( r.y > 0.030 ) d3 = foot - min( sole, band ); rough = d3 < 0.0 ? 0.85 : 0.5;
   } else if ( kind == ${KINDS.bag} ) {
     float b = smoothstep( 0.4, 0.6, vK.y ); col = bagC * mix( 0.72, 1.0, b ); c1 = mix( col, bagC * 0.5 + 0.22, b ); d1 = abs( r.y - 0.664 ) - 0.0018; rough = 0.7;
   } else if ( kind == ${KINDS.sock} ) { col = longA; c1 = longB; d1 = abs( abs( r.y - vK.y * 0.3 + 0.030 ) - 0.0085 ) - 0.0048; rough = 0.85; }
@@ -724,7 +726,7 @@ function printed(gear: GearPick) {
   const [x, xc] = all(gear["clTopX"], a, b, 0.7, [0.60, 0.17]);
   const [l, lc] = all(gear["clLowX"], color(gear["clLowA"], "#23262e"), color(gear["clLowB"], "#e8e4da"), gear["clLowX"] === "blaze" ? HEM[low] ?? 0.4 : 0.4, low === "shorts" ? [0.34, 0.16] : [0.16, 0.34]);
   const [h, hc] = all(gear["clHatX"], color(gear["clHatA"], "#2b2f38"), color(gear["clHatB"], "#e8e4da"), 1, [0.97, 0.06], 0.42);
-  const [s, sc] = all(gear["clShoeX"], color(gear["shoeC"], "#f4f4f2"), color(gear["trimC"], "#1d4ed8"), 0.06, [0.03, 0.08], 0.5, color(gear["clShoeC2"], "#e8702a"));
+  const [s, sc] = all(gear["clShoeX"] === "checks" ? "dots" : gear["clShoeX"], color(gear["shoeC"], "#f4f4f2"), color(gear["trimC"], "#1d4ed8"), 0.06, [0.03, 0.08], 0.5, color(gear["clShoeC2"], "#e8702a"));
   const at = (id: string | undefined, wide: number, y: number) => (id ? new THREE.Vector4(cellOf(id), wide, 0, y) : OFF());
   const [f, k] = [at(gear["clFront"], 0.2, 0.728), gear["clTop"] === "hoodie" || gear["clTop"] === "zipped" ? at(gear["clBack"], 0.2, 0.662) : at(gear["clBack"], 0.23, 0.715)];
   // (On a cap worn backwards it is over his neck, where the brim isn't: no room there. Then it stands on the other side.)
