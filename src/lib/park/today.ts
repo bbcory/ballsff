@@ -8,7 +8,7 @@ import { MOST } from "./football/one/go";
 import { FOOTBALL_TEAMS, type FootballMan, type FootballTeam } from "./football/teams";
 
 export const TODAY: { on: boolean; readonly zone: string; readonly share: number; readonly goes: number; readonly known: number; readonly fresh: readonly number[] } = {
-  on: false,
+  on: true,
   zone: "America/New_York",
   /** How many of his goes should beat the number. */
   share: 1 / 4,
