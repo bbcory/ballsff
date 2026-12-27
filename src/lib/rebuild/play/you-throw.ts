@@ -6,7 +6,7 @@
  *  AS THE BALL LEAVES HIS HAND the person is the man it goes to: that one runs under it by himself until the thumb is let go and pushed again; JUMP, the catch and the run after it are his.
  *  OVER THE LINE with the ball he can't throw any more: he runs with it himself.
  */
-import { legs, PULL, setFeel, type Man } from "./air";
+import { ballIn, LEAP, leap, legs, PULL, setFeel, type Man } from "./air";
 import { faces, manOf, TALL, toward } from "./air-practice";
 import { FIELD_W, type Play } from "./design";
 import type { Feel } from "./feel";
@@ -21,8 +21,12 @@ export const YOURS = {
   high: { pace: 20, more: 0.5, air: [0.95, 2] },
   /** On the run his throw is so many times as far off at full speed; hit as he throws, so many times. */
   running: 2.2, hit: 4,
+  /** A corner who saw it coming: so late he goes, so much the better claim to it, and so much farther from the top of his jump he still beats a man who is at his. */
+  /** Until so long after the snap the corners sit on the quick ball: whoever isn't gold then is jumped (seconds). */
+  quick: 1.5,
+  jumps: { react: 0.02, fights: 0.4, edge: 0.06, /** And comes so many times as fast. */ burst: 1.2, /** He steps before the man, so far toward the passer (yards), and is there for a flat one; and for a high one so much sooner (seconds). */ before: 0.8, sooner: 0.05, /** He holds his man up on the way to a high one while he is this near (yards), until so long before it comes. */ beside: 2.2, lets: 0.3, /** So many times as far his hands get to it: else throwing at once, or holding the button every time, always won. */ reach: { flat: 2, high: 4.5 } },
   /** So long after it has left his hand the picture stays with him (seconds). */
-  sees2: 0.18, /** And if he was hit as he threw: he goes down so long after it, and it stays longer. */ falls: 0.1, seesHit: 0.4,
+  sees2: 0.18, /** Gold so short a time ago is still gold (seconds). */ just: 0.4, /** And if he was hit as he threw: he goes down so long after it, and it stays longer. */ falls: 0.1, seesHit: 0.4,
   /** The mate's corner sees his way as soon as the other one does. */
   sees: 0.9,
   /** The rusher: where he waits, after how long he comes, how fast (a share of his own full speed), how late he sees where he goes. */
@@ -32,7 +36,30 @@ export const YOURS = {
   dives: { from: 3.2, tells: [0.34, 0.28, 0.24], sinks: 0.35, lasts: 0.4, times: 1.45, has: 1, lost: 0.75 },
 } as const;
 
+/**
+ * How hard they make it: kind until his first touchdown (0), then a step for every touchdown in a row; stopped once, it is the first step again. What beats him is always something he
+ * did, and it is to be seen before it happens: he stood there while the rusher came, or he threw to a man who wasn't gold.
+ *  `count`, `runs`, `tells`: when the rusher comes, how fast, and how long he sinks before he throws himself at him (times YOURS.dives.tells).
+ *  `starts`, `over`, `late`: the corners (two-on-two.ts `Corners`): how near they line up and stay, how late they see a cut. `good`: how good they are at all (0 to 1).
+ *  `reads`: thrown to somebody less open than this (yards) who wasn't gold just before: his corner was off with the wind-up. `takes`: less open than this, and he holds on to it.
+ */
+export interface Hard { count: number; runs: number; tells: number; starts: number; over: number; late: number; good: number; reads: number; takes: number }
+export const HARD: readonly Hard[] = [
+  { count: 1, runs: 0.92, tells: 1, starts: 3.6, over: 1.3, late: 1, good: 0.5, reads: -9, takes: -9 },
+  { count: 0.9, runs: 0.96, tells: 1, starts: 3, over: 1.15, late: 0.8, good: 0.8, reads: 1.4, takes: 0.1 },
+  { count: 0.74, runs: 0.98, tells: 0.97, starts: 2.8, over: 1.08, late: 0.72, good: 0.87, reads: 1.4, takes: 0.1 },
+  { count: 0.58, runs: 1.01, tells: 0.93, starts: 2.6, over: 1.02, late: 0.63, good: 0.93, reads: 1.4, takes: 0.1 },
+  { count: 0.42, runs: 1.03, tells: 0.9, starts: 2.4, over: 0.95, late: 0.55, good: 1, reads: 1.4, takes: 0.1 },
+];
+
 export class YouThrow extends TwoOnTwo {
+  private hard: Hard = HARD[0]!;
+  /** Before the snap: how hard (0 is kind). */
+  harder(step: number) {
+    this.hard = HARD[Math.max(0, Math.min(HARD.length - 1, step))]!;
+    const { starts, over, late } = this.hard;
+    this.against({ ...this.how, starts, over, late }, false);
+  }
   /** Himself, as long as he has it; the man who rushes; and the receiver the base calls the person's. */
   readonly you: Man;
   readonly rushMan: Man;
@@ -48,6 +75,10 @@ export class YouThrow extends TwoOnTwo {
   private hurried = false;
   /** He ran with it, or was brought down with it: nobody has caught anything. */
   kept = false;
+  /** When each of his two was gold last; and whether this ball was thrown to one who wasn't. */
+  private readonly goldAt: Record<string, number> = {};
+  private blind = false;
+  private tight = false;
   /** The man whose button is held. */
   holds: string | null = null;
 
@@ -87,7 +118,7 @@ export class YouThrow extends TwoOnTwo {
   }
   /** (Each time a little shorter.) */
   private get sinksFor() {
-    return YOURS.dives.tells[Math.min(this.dives, YOURS.dives.tells.length) - 1] ?? YOURS.dives.tells[0];
+    return (YOURS.dives.tells[Math.min(this.dives, YOURS.dives.tells.length) - 1] ?? YOURS.dives.tells[0]) * this.hard.tells;
   }
   /** He winds up: since when, for the ring at his feet. */
   get rushTells(): { t: number; tells: number } | null {
@@ -103,6 +134,8 @@ export class YouThrow extends TwoOnTwo {
     const m = this.man(side);
     p.throws = { at: this.t + YOURS.winds, to: m.id, high };
     this.chose = { to: m.id, you: this.freeBy(this.one), mate: this.freeBy(this.mate) };
+    this.blind = this.t - (this.goldAt[m.id] ?? -9) > YOURS.just && this.freeBy(m) < (this.hard.reads > 0 && this.t < YOURS.quick ? TWO.open : this.hard.reads);
+    this.tight = this.freeBy(m) < this.hard.takes;
     return true;
   }
   protected override get slower() {
@@ -133,7 +166,10 @@ export class YouThrow extends TwoOnTwo {
     const other = this.passer.throws!.to === this.one.id ? this.mate : this.one, m = other === this.one ? this.mate : this.one, [a, b] = m === this.one ? [this.cb1, this.cb2] : [this.cb2, this.cb1];
     (this as unknown as { me: Man }).me = m;
     if (m === this.mate) [this.mate, this.cb1, this.cb2] = [other, a, b];
-    return super.toss();
+    const high = this.passer.throws!.high, out = super.toss();
+    // (Into cover, and he was not gold just before either: his corner was off with the wind-up.)
+    if (this.blind) (this.react = YOURS.jumps.react), Object.assign(this.cb!, { reads: this.tight, ...(this.cb!.grabs ? { grabs: { ...this.cb!.grabs, snap: this.cb!.grabs.snap * YOURS.jumps.reach[high ? "high" : "flat"] } } : {}), fights: (this.cb!.fights ?? 0) + YOURS.jumps.fights, edge: (this.cb!.edge ?? -0.02) + YOURS.jumps.edge });
+    return out;
   }
   protected override quarterback(dt: number) {
     const p = this.passer, t = this.t, y = this.you, e = this.qb, does = (d: typeof p.does) => p.does !== d && ((p.does = d), (p.since = t));
@@ -142,6 +178,7 @@ export class YouThrow extends TwoOnTwo {
     this.film.push({ you: this.freeBy(this.one), mate: this.freeBy(this.mate) });
     const f = this.film[Math.max(0, this.film.length - 6)]!;
     p.open = [...(f.you > TWO.open ? [this.one.id] : []), ...(f.mate > TWO.open ? [this.mate.id] : [])];
+    for (const id of p.open) this.goldAt[id] = t;
     if (t < TWO.snap) return void does("snap");
     // His eyes: on whom he is about to throw to, else on the better of the two.
     const better = p.throws?.to ?? this.holds ?? (f.you >= f.mate ? this.one.id : this.mate.id);
@@ -170,12 +207,30 @@ export class YouThrow extends TwoOnTwo {
     p.hit = { at: this.t, by: this.rushMan.id };
     w.events.push(`tackle:${m.id}:${this.rushMan.id}`, `ran:${m.id}:tackled`);
   }
+  /** He saw it coming: he steps before his man, into the way of the ball. */
+  protected override covers(m: Man) {
+    const b = this.free.ball;
+    if (!this.blind || m !== this.cb || this.gone0 || this.end || !b || b.loose || m.leap || m.down > 0) return super.covers(m);
+    if (b.aim.z > m.tall * 0.86) {
+      // (A high one: he is under it a moment before the man is, and up for it.)
+      const J = YOURS.jumps, left = b.aim.t - this.free.t - J.sooner, p = ballIn(b, Math.max(0, left));
+      m.stick = toward(m, p.x, p.y);
+      // (Shoulder to shoulder on the way there: the man gets to it late.)
+      const o = this.wr;
+      if (left > J.lets && Math.hypot(o.x - m.x, o.y - m.y) < J.beside) o.slow = Math.max(o.slow, 0.12);
+      if (left < LEAP.jump.peak + 0.01 && Math.hypot(p.x - m.x, p.y - m.y) < 3) leap(this.free, m, "jump");
+      return;
+    }
+    const n = Math.hypot(b.aim.x - this.you.x, b.aim.y - this.you.y) || 1, d = YOURS.jumps.before;
+    m.rush = YOURS.jumps.burst;
+    m.stick = toward(m, b.aim.x - ((b.aim.x - this.you.x) / n) * d, b.aim.y - ((b.aim.y - this.you.y) / n) * d);
+  }
   /** The one who rushes. */
   private comes() {
     const r = this.rushMan, y = this.you, R = YOURS.rush, D = YOURS.dives, p = this.passer, far = Math.hypot(y.x - r.x, y.y - r.y);
     this.trail.push({ t: this.t, x: y.x, y: y.y, vx: y.vx, vy: y.vy });
     if (!this.gone0 || this.kept) return void (this.wr === y && !this.carry?.over && this.cb !== r ? (r.stick = toward(r, y.x + y.vx * 0.3, y.y + y.vy * 0.3, 0.9)) : (r.stick = [0, 0]), delete r.rush);
-    if (this.t < R.count) return void (r.stick = [0, 0]);
+    if (this.t < this.hard.count) return void (r.stick = [0, 0]);
     if (this.dive) {
       const since = this.t - this.dive.at;
       if (since < this.sinksFor) delete r.rush;
@@ -200,7 +255,7 @@ export class YouThrow extends TwoOnTwo {
     }
     if (this.t < this.lostTill) return void (r.stick = [r.stick[0] * 0.9, r.stick[1] * 0.9]);
     const o = this.trail.find((q) => q.t >= this.t - R.late) ?? this.trail[0]!;
-    r.stick = toward(r, o.x + o.vx * R.late, o.y + o.vy * R.late, R.runs);
+    r.stick = toward(r, o.x + o.vx * R.late, o.y + o.vy * R.late, this.hard.runs);
     if (far < D.from) {
       const n = Math.hypot(y.x - r.x, y.y - r.y) || 1;
       this.dives++;

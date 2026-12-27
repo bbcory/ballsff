@@ -8,7 +8,7 @@ import type { Feel } from "@/lib/rebuild/play/feel";
 import type { PlayOptions } from "@/lib/rebuild/play/sim";
 import { TwoOnTwo, WAYS } from "@/lib/rebuild/play/two-on-two";
 import { YouCover } from "@/lib/rebuild/play/you-cover";
-import { YouThrow } from "@/lib/rebuild/play/you-throw";
+import { HARD, YouThrow } from "@/lib/rebuild/play/you-throw";
 import { pairOf } from "./pairs";
 import { tougherOn } from "./tougher";
 
@@ -39,6 +39,8 @@ export interface Drive {
   row?: number | undefined;
 }
 export const newDrive = (was?: Drive | null, /** The row he has from before (kept.ts). */ row = 0): Drive => ({ down: 1, toGo: DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: !was ? row : was.over === "touchdown" ? (was.row ?? 0) + 1 : 0 });
+/** He throws: how hard they make it (you-throw.ts HARD). */
+export const hardOf = (d: Drive) => (!d.tds && !d.row ? 0 : 1 + (d.row ?? 0));
 export const levelOf = (d: Drive) => Math.min(DRIVE.level.most, DRIVE.level.first + d.tds * DRIVE.level.more);
 export interface DownSeen {
   end: { kind: string } | null;
@@ -58,11 +60,13 @@ export function driveAfter(d: Drive, s: DownSeen): Drive | null {
 /** One down of it, lined up. The only place that makes one. (The Lot's field has to be on: `setParkField("lot")`.) */
 export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; play: Play; rng: Rng }, d: Drive, feel: Feel, /** Who he is: a receiver, the quarterback (rebuild/play/you-throw.ts), or one of the two who cover (you-cover.ts). */ you: "catch" | "throw" | "cover" = "catch"): TwoOnTwo {
   const los = DRIVE.goal - d.toGo, k = d.n * 4 + d.down - 1;
-  const s = new { catch: TwoOnTwo, throw: YouThrow, cover: YouCover }[you]({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los);
+  const s = new { catch: TwoOnTwo, throw: YouThrow, cover: YouCover }[you]({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, /* (He throws: only the row makes them better, nothing that stays.) */ you === "throw" ? HARD[Math.min(HARD.length - 1, hardOf(d))]!.good : levelOf(d), DRIVE.goal + DRIVE.deep - los);
   s.feel = feel;
   s.breath = d.n || d.down > 1 ? DRIVE.breath : DRIVE.first;
+  // (He throws: his first drive is kind, then one step harder for every touchdown in a row.)
+  if (s instanceof YouThrow) s.harder(hardOf(d));
   // (Who covers is himself: nobody walks in.)
-  if (tougherOn() && you !== "cover") {
+  if (tougherOn() && you === "catch") {
     s.against(pairOf(d.row ?? 0).how, d.down === 1);
     // (Until they stand there.)
     if (d.down === 1) s.breath = Math.max(s.breath, DRIVE.walk);

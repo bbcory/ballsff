@@ -140,7 +140,7 @@ export class TwoOnTwo extends AirPractice {
   cb2: Man;
   readonly passer: Passer;
   /** What these two do. */
-  private how: Corners = PLAIN;
+  protected how: Corners = PLAIN;
   private walks = false;
   /** Who throws. (May be said until the ball is gone.) */
   arm: Arm = "calm";
