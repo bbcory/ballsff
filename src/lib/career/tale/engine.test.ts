@@ -83,6 +83,17 @@ describe("the new story's engine", () => {
     expect(ids(s)).toEqual(["all.ray.stare", "all.gus.door"]);
     expect(taleBefore(PACKS, K, s, "g1")).toBe(s);
   });
+  it("what comes of a step is headed with the week it was done in, not the week after", () => {
+    const now = fakeWorld.now(make().world, make().player).when;
+    const told = taleStep(PACKS, K, make(), { games: 1, last: game, when: "Rivalry night" }).save.story.queue[0]!;
+    expect(told.when).toBe("Rivalry night");
+    expect(step(make()).story.queue[0]!.when).toBe(now);
+  });
+  it("an answer that takes him somewhere else says so to the screen", () => {
+    const away: TalePack = { ...PACK, moments: [{ ...base, id: "all.gus.gym", thread: "all.gus", kind: "talk", lines: [{ who: "gus", t: "He's hurt. Are you going over there?" }], choices: [{ id: "go", t: "Go", away: true, lines: [{ who: "ray", t: "It's the left one." }] }, { id: "stay", t: "Stay", lines: [{ who: "gus", t: "Good." }] }] }] };
+    const q = taleStep([away], { world: fakeWorld, tale: [away] }, startTale([away], { ...fakeCareer(3), storyMode: "full" }), { games: 1, last: game }).save.story.queue[0]!;
+    expect(isTale(q) && q.choices!.map((c) => c.away)).toEqual([true, undefined]);
+  });
   it("a career made before it has none of it", () => {
     const old = fakeCareer(3);
     expect(taleBefore(PACKS, K, old, "g1")).toBe(old);

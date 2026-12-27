@@ -137,13 +137,14 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         id: "visit",
         kind: "choice",
         title: left === 3 ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
-        note: "See a campus, meet the coach, hear where you'd stand.",
+        note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
+        ...(left > 1 ? { many: { n: left, go: "Go and see them", also: "done" } } : {}),
         options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
       },
     ];
   }
   if (hs.step === "signed") return [{ id: "campus", kind: "advance", title: `Leave for ${SCHOOLS[hs.going!]!.name}`, note: "One summer, two bags, and a room you share with somebody you haven't met." }];
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
   return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
