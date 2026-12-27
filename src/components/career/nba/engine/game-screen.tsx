@@ -25,6 +25,7 @@ import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/pref
 import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
+import { LOOK, looked, runOn } from "./last-look";
 import { small } from "@/components/rebuild/gameday/small";
 import { readFor, saidTwice, standing } from "@/components/rebuild/gameday/read-time";
 
@@ -175,16 +176,17 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       frame(dt, there) {
         if (there) setFloor(true);
         if (goNow.current && there && !isPaused() && (told.current || (read.current -= Math.min(dt, 0.1)) <= 0)) return goNow.current();
-        if (stage !== "play" || isPaused() || game.hoop !== sim) return;
+        if (stage !== "play" || isPaused()) return;
         if (after >= 0) {
-          // The stretch is over: let the last play breathe, then hand the game back to the engine.
+          // The stretch is over and in the books: let the last play breathe, then hand the game back to the engine.
           after += dt;
-          if (after < 1.3) return;
+          for (acc = Math.min(acc + dt, 6 * STEP); acc >= STEP; acc -= STEP) runOn(sim);
+          if (!looked(sim, after)) return;
           after = -99;
-          game.settle();
           move(game.carry());
           return;
         }
+        if (game.hoop !== sim) return;
         if (after < -1) return;
         if (hold > 0) {
           setWord((was) => (was?.n === game.word?.n ? was : game.word));
@@ -200,7 +202,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           if (over) {
             // The end of a quarter is seen too, unless it is the end of the night.
             if (game.coach && sim.phase === "final" && !(sim.q >= 4 && sim.score[0] !== sim.score[1])) return show({ k: "break", q: sim.q });
-            after = game.coach && !sim.me() ? 1.3 : 0;
+            after = game.coach && !sim.me() ? LOOK : 0;
+            game.settle();
             break;
           }
         }
