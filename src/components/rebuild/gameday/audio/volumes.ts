@@ -26,5 +26,7 @@ export function setSlider(w: Which, v: number) {
     // (Private browsing: it holds until the app is closed.)
   }
 }
+/** Where a finger `x` along a slider `width` wide puts it, in steps of five. (The knob's own half is left at each end.) */
+export const sliderAt = (x: number, width: number) => Math.round(Math.min(1, Math.max(0, (x - 8) / Math.max(1, width - 16))) * 20) * 5;
 /** What the mix is multiplied by. */
 export const volumeOf = (w: Which) => slider(w) / 50;
