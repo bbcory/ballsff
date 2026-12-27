@@ -32,6 +32,7 @@ import { bumpOf, landOf, type Side } from "./bumps";
 import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -3412,7 +3413,7 @@ export class Stage {
         }
         this.lay.set(e.id, now);
       } else this.lay.delete(e.id);
-      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
+      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: this.twos.length && this.twoWith(e.id) ? this.twoWith(e.id) : r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
     }
     // (Whoever is about to bring him down is let near.)
     const he = has && sim.phase !== "done" ? men.find((m) => m.id === has) : undefined, foes = he ? men.filter((m) => !m.still && !m.lies && !m.holds && sim.byId.get(m.id)?.side !== sim.byId.get(he.id)?.side) : [];
@@ -4105,7 +4106,7 @@ export class Stage {
         return;
       }
       // (Arcade: the big men let go of each other: a last shove, a step or two apart and out of the way of the ball, and they look round.)
-      if (arcadeFootball() && !r.back && !r.mood && !sim.result?.td && /^(OL|DL)/.test(e.role) && e.pose !== "down" && this.over > 0.12 + (m.seed % 13) / 30) {
+      if (arcadeFootball() && !this.ended && !r.back && !r.mood && !sim.result?.td && /^(OL|DL)/.test(e.role) && e.pose !== "down" && this.over > 0.12 + (m.seed % 13) / 30) {
         const foe = r.locked ? sim.byId.get(r.locked) : undefined;
         const [dx, dy] = foe ? [e.x - foe.x, e.y - foe.y] : [0, 0];
         const d = Math.hypot(dx, dy) || 1;
@@ -4235,6 +4236,7 @@ export class Stage {
     }
     const { plan, n } = this.ways!;
     if (e.pose === "down" && !r.risen) return;
+    if (this.twos.some((p) => p.a === e.id || p.b === e.id)) return;
     // (Two who are going to do one together have somewhere to be.)
     if (this.pair && (this.pair.a === e.id || this.pair.b === e.id)) return;
     // Something of his own coming: he pulls up for it.
@@ -4269,7 +4271,7 @@ export class Stage {
       leg = legs[r.lap];
     }
     // Home, and nobody has called anything yet: he shifts about, never far.
-    if (!leg && !r.doing && this.over - r.lapAt > 1.1 + 2.2 * roll(m.seed, n + r.lap)) {
+    if (!leg && !this.ended && !r.doing && this.over - r.lapAt > 1.1 + 2.2 * roll(m.seed, n + r.lap)) {
       const h = this.home(sim, e);
       const [a, d] = [roll(m.seed, n + r.lap * 3) * Math.PI * 2, 0.5 + 0.6 * roll(m.seed, n + r.lap * 5)];
       legs.push({ ...h, x: h.x + Math.sin(a) * d, y: h.y + Math.cos(a) * d, pace: 1 });
@@ -4327,7 +4329,7 @@ export class Stage {
       if (!r?.real) return [];
       const down = (e.pose === "down" && !r.risen) || r.lying;
       const [vx, vy] = r.drift;
-      return [{ id: e.id, x: r.spot[0], y: r.spot[1], vx, vy, down, fixed: down || (!!r.doing && !r.amble), with: this.pair ? (this.pair.a === e.id ? this.pair.b : this.pair.b === e.id ? this.pair.a : undefined) : undefined }];
+      return [{ id: e.id, x: r.spot[0], y: r.spot[1], vx, vy, down, fixed: down || (!!r.doing && !r.amble), touch: !!this.ended, with: this.ended ? this.twoWith(e.id) : this.pair ? (this.pair.a === e.id ? this.pair.b : this.pair.b === e.id ? this.pair.a : undefined) : undefined }];
     });
     const give = giveWay(men);
     for (const r of this.rigs.values()) r.give = [0, 0];
@@ -4645,7 +4647,54 @@ export class Stage {
    *  there as men walk anywhere after the whistle, and start when both are standing where they belong. */
   private pair: { a: string; b: string; id: string } | null = null;
   private paired = false;
+  /** Career: the last whistle is being seen (last-whistle.ts), and who does something together in it. */
+  private ended: LastWhistle | null = null;
+  private twos: Two[] = [];
+  private endedAt = 0;
+  private twoWith(id: string): string | undefined {
+    const t = this.twos.find((p) => p.a === id || p.b === id);
+    return t && (t.a === id ? t.b : t.a);
+  }
+  /** From here on everybody goes where the end of the game takes him. */
+  private lastWhistle(sim: PlaySim, end: LastWhistle, /** Another field than the picture before: nobody is drawn on it yet. */ cut: boolean) {
+    [this.ended, this.endedAt] = [end, this.over];
+    const men = sim.ents.flatMap((x) => { const o = this.rigs.get(x.id); return o ? [{ id: x.id, side: x.side, role: x.role, seed: o.about(x).seed, x: cut ? x.x : o.spot[0], y: cut ? x.y : o.spot[1], down: (x.pose === "down" && !o.risen) || (!cut && o.lying) }] : []; });
+    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1);
+    this.ways = { of: sim.result!, plan: ways, made: null, n: Math.round(sim.o.los * 7) };
+    this.twos = twos;
+    [this.pair, this.paired] = [null, true];
+    for (const r of this.rigs.values()) {
+      [r.mood, r.moment, r.wild, r.apart, r.halt, r.back] = [null, null, null, false, false, null];
+      [r.lap, r.lapAt, r.said] = [0, this.over, false];
+      // (What he was saying with his arms on his way back is over.)
+      if (r.amble) r.quit();
+    }
+    for (const t of twos) {
+      const [a, b] = [this.rigs.get(t.a)!, this.rigs.get(t.b)!], [near, side] = DUO[t.id]!, T = (a.tall + b.tall) / 2;
+      const wide = (id: string, r: Rig) => clamp((r.about(sim.byId.get(id)!).wt - 240) / 90, 0, 1) * 0.07;
+      const g = ((near + 0.04 + wide(t.a, a) + wide(t.b, b)) * T) / 2, l = side * T;
+      a.back = { x: t.x - g, y: t.y + l, lx: t.x + 9, ly: t.y + l, pace: 5.5 };
+      b.back = { x: t.x + g, y: t.y - l, lx: t.x - 9, ly: t.y - l, pace: 5.5 };
+    }
+  }
+  /** The last whistle's camera: in on the man it is about, from where it is. Null: as the down has it. */
+  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
+    const won = sim.byId.get(end.me)?.side === end.won, e = sim.byId.get(won ? end.hero : end.me);
+    if (!e) return null;
+    const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
+    // (Closer and closer, and slower and slower.)
+    const k = this.ended === end ? Math.exp(-(this.over - this.endedAt) * 1.6) : 1;
+    return { fx: x, fy: y, back: (won ? 8.6 : 7.8) + 4.5 * k, height: (won ? 3.2 : 2.8) + 1.2 * k, ahead: 0, pan: 1, lift: 0, speed: 3, lookUp: 1 };
+  }
   private together(sim: PlaySim, e: Ent, r: Rig): boolean {
+    if (this.ended) {
+      const t = this.twos.find((p) => p.a === e.id || p.b === e.id);
+      if (!t) return false;
+      const both = [this.rigs.get(t.a)!, this.rigs.get(t.b)!];
+      if (!both.every((k) => !k.going && !k.doing && !!k.back && Math.hypot(k.spot[0] - k.back.x, k.spot[1] - k.back.y) < 0.6 && Math.abs(turn(k.heading, Math.atan2(k.back.lx - k.back.x, k.back.ly - k.back.y))) < 0.35)) return false;
+      for (const k of both) k.show(t.id, { in: 0.2, out: 0.35, ground: { x: k.back!.x, y: k.back!.y, face: Math.atan2(k.back!.lx - k.back!.x, k.back!.ly - k.back!.y) } });
+      return true;
+    }
     if (!this.paired && this.over > 2.2 && this.over < 6 && (sim.result?.td || r.last["cheer"]) && r.last[sim.result?.td ? "td" : "cheer"] && (e.pose !== "down" || r.risen)) {
       const id = duo2(r.about(e), this.when(sim, r), r.last["duo"]);
       let near = 6;
@@ -5423,8 +5472,9 @@ export class Stage {
     this.toGo = o.toGo;
     if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
     this.now = o.clock;
+    const cut = sim !== this.sim;
     this.over = sim.result ? this.over + dt : 0;
-    if (!sim.result) [this.pair, this.paired, this.ways] = [null, false, null];
+    if (!sim.result) [this.pair, this.paired, this.ways, this.ended, this.twos] = [null, false, null, null, []];
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
     if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size + this.toMake.length !== sim.ents.length) {
@@ -5442,6 +5492,7 @@ export class Stage {
       if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id) && this.wore.get(e.id) === wearing(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
+    if (o.last && this.ended !== o.last && this.real && sim.result) this.lastWhistle(sim, o.last, cut);
     // (Not with a kicker out there, nor while a man walks off between plays: career.)
     this.waiting = arcadeFootball() && this.real && !!o.plain && sim.phase === "pre" && !sim.result && !sim.byId.has("K") && !sim.ents.some((e) => e.pose === "run") ? { up: this.cameUp && !o.star, but: o.star ? o.me : undefined } : null;
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)

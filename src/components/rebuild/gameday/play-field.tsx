@@ -300,7 +300,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
+  career?: { me: string; /** The game is over: how they take it, and nothing is pressed any more (last-whistle.ts). */ last?: import("./last-whistle").LastWhistle | null | undefined; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -910,6 +910,7 @@ export function PlayField({
         under: cb.current.career?.under,
         comes: cb.current.career?.comes,
         star: cb.current.career?.star,
+        last: cb.current.career?.last,
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
@@ -964,6 +965,7 @@ export function PlayField({
         // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
         else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
         Object.assign(want, cb.current.career?.cam?.(s, want));
+        if (cb.current.career?.last) Object.assign(want, o3.lastShot(s, cb.current.career.last));
         // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
         if (cb.current.career && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
         if (cb.current.career && inHole(s)) Object.assign(want, holeShot(s, v.w > v.h));

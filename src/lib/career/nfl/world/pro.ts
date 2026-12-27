@@ -188,7 +188,7 @@ export function proAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMod
     role: { starter, share },
     trust: clamp(me.tr ?? 60, 0, 100),
     chem: 60,
-    ...((g?.po ?? 0) > 0 ? { stakes: playoffName(save.week) } : {}),
+    ...((g?.po ?? 0) > 0 ? { stakes: playoffName(save.week), big: true } : {}),
   };
 }
 
