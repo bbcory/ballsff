@@ -17,7 +17,8 @@ export const LOOKS: Record<"beat" | "fast" | "middle" | "small" | "spin" | "hurd
   fast: [{ id: "juke1", secs: 0.5 }, { id: "juke13", secs: 0.62 }, { id: "juke2", secs: 0.58 }],
   middle: [{ id: "juke3", secs: 0.55 }, { id: "juke13", secs: 0.62 }, { id: "juke1", secs: 0.55 }],
   // Nobody there: a hard step and on, or every correction of a thumb would be a circus.
-  small: [{ id: "juke7", secs: 0.55 }, { id: "juke11", secs: 0.6 }, { id: "juke4", secs: 0.52 }],
+  // (Not juke7: for a moment the ball is seen beside his helmet.)
+  small: [{ id: "juke11", secs: 0.6 }, { id: "juke4", secs: 0.52 }],
   spin: [{ id: "spin2", secs: 0.68 }, { id: "spin5", secs: 0.78 }],
   // (He is off the ground at once: his jump has begun as the rules say so.)
   hurdle: [{ id: "hurdle4", secs: 0.68, from: 0.17 }, { id: "hurdle", secs: 0.66, from: 0.15 }, { id: "hurdle2", secs: 0.66, from: 0.17 }],
