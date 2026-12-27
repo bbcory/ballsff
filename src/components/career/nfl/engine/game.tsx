@@ -34,6 +34,7 @@ import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
 import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { small } from "@/components/rebuild/gameday/small";
+import { readFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
@@ -220,11 +221,15 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
   const career = useMemo(() => (down ? { me: sess.me.id, under, comes, star: stage === "takeover", job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes, stage]);
+  // (A line he has been told twice today isn't told again: the banner says what happened.)
+  const said = useRef(new Map<string, number>());
+  const newLine = useMemo(() => !!rep && saidTwice(said.current, rep.line), [rep]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
-    const t = setTimeout(() => (sess.done(rep), toNext()), sess.arcade ? (big ? 2800 : 1700) : big ? 5200 : 3400);
+    // (Arcade: never gone before the line and "Your grade up" can be read.)
+    const t = setTimeout(() => (sess.done(rep), toNext()), sess.arcade ? Math.max(big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep]);
@@ -400,7 +405,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           stage === "sideline" || stage === "takeover" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={r} def={onD} />
-              <span className="jp-chip">{rep.line}</span>
+              {newLine && <span className="jp-chip">{rep.line}</span>}
               {rep.score !== 0 && (
                 <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
                   Your grade {rep.score > 0 ? "up" : "down"}

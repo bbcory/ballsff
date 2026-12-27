@@ -26,6 +26,7 @@ import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
 import { small } from "@/components/rebuild/gameday/small";
+import { readFor, saidTwice, standing } from "@/components/rebuild/gameday/read-time";
 
 const STEP = 1 / 60;
 const Q = ["first", "second", "third", "fourth"];
@@ -116,6 +117,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 
   /** The opening tip (arcade): its words are read while the floor stands ready, then the night begins by itself. */
   const goNow = useRef<(() => void) | null>(null);
+  const said = useRef(new Map<string, number>());
   const read = useRef(0);
   /** What there is to say before the tip, and whether the scene before it has said it already: then the game goes straight on, without a card. */
   const tipWords = useRef("");
@@ -222,7 +224,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
-          setNote(notes[notes.length - 1]!);
+          // (The same small word twice a game at most: the grade counts it either way.)
+          const last = notes[notes.length - 1]!;
+          if (saidTwice(said.current, last.t)) setNote(last);
         }
       },
     };
@@ -255,7 +259,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
   const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
   tipWords.current = tip ? tipText : "";
-  if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
+  if (tip && !goNow.current) read.current = Math.min(12, readFor(tipText)) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
   goNow.current = tip ? go : null;
   const checkIn = () => {
     go();
@@ -314,7 +318,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     <>
       {note && (
         <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
-          <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
+          <span style={standing(note.t)} className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
         </div>
@@ -326,7 +330,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       )}
       {word && game.leaving === null && (
         <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
-          <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
+          <span style={standing(word.text)} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
       {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
@@ -337,7 +341,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       )}
       {badge && !(badge.sig && own) && (
         <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          <span className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
+          <span style={standing(badge.name)} className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (

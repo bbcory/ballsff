@@ -38,6 +38,7 @@ import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
+import { readFor } from "@/components/rebuild/gameday/read-time";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -390,7 +391,8 @@ export function PlayField({
   const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
   useEffect(() => {
     if (!ko) return;
-    const t = setTimeout(() => setKo(null), 850);
+    // ("HE FLATTENED YOU" needs longer than one word does.)
+    const t = setTimeout(() => setKo(null), arcadeOn() ? Math.max(850, readFor(ko.text) * 1000) : 850);
     return () => clearTimeout(t);
   }, [ko]);
   useEffect(() => {

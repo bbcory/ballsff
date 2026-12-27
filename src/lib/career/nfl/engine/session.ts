@@ -333,8 +333,8 @@ export class CareerSession {
   private moment(q: Question): boolean {
     if (this.left > 0) {
       this.left--;
-      // (A line about the down was about the first snap: it read "Third and 10" over a 2nd and 2.)
-      if (/^(Third and|New set)/.test(this.why)) this.why = "";
+      // (The line was about the first snap: it read "Third and 10" over a 2nd and 2, "Red zone" from midfield.)
+      this.why = "";
       return true;
     }
     if (this.used >= this.budget) return false;
@@ -347,8 +347,8 @@ export class CareerSession {
     const offWord = this.job !== "def";
     let why = "";
     if (!this.opened) why = offWord ? "Opening drive. Set the tone." : "First series. Set the tone.";
-    else if (q.q >= 4 && Math.abs(margin) <= 8 && q.clock <= 300) why = margin * mine >= 0 ? (offWord ? "Late and close. Put it away." : "Late and close. Get a stop.") : offWord ? "Late and behind. You need points." : "Late. Get the ball back.";
-    else if ((q.q === 2 || q.q >= 4) && q.clock <= 120) why = offWord ? "Two-minute drill." : "Two minutes left. Hold them.";
+    else if (q.q >= 4 && Math.abs(margin) <= 8 && q.clock <= 300) why = margin === 0 && offWord ? "Tied late. Go and win it." : margin * mine >= 0 ? (offWord ? "Late and close. Put it away." : "Late and close. Get a stop.") : offWord ? "Late and behind. You need points." : "Late. Get the ball back.";
+    else if ((q.q === 2 || q.q >= 4) && q.clock <= 120) why = q.q >= 4 && margin > 8 ? (offWord ? "Run the clock out." : "Two minutes. Keep them off the board.") : offWord ? "Two-minute drill." : "Two minutes left. Hold them.";
     else if (q.down === 3 && q.togo >= 2 && q.togo <= 10) why = offWord ? `Third and ${q.togo}. Move the chains.` : `Third and ${q.togo}. Get off the field.`;
     else if (q.yl >= 80 && q.down <= 2) why = offWord ? "Red zone. Finish the drive." : "Backed up in the red zone. Hold them to three.";
     else if (owed && q.down === 1) why = offWord ? "New set of downs." : "They have it. Make a play.";
@@ -619,7 +619,7 @@ export class CareerSession {
     const out: string[] = [];
     let run: { o: 0 | 1; n: number; y: number } | null = null;
     const flush = (end: string) => {
-      if (run && run.n > 0) out.push(`${run.o === this.side ? this.ask.us.ab : this.ask.them.ab}: ${run.n} ${run.n === 1 ? "play" : "plays"}, ${run.y} yards. ${end}`);
+      if (run && run.n > 0) out.push(`${run.o === this.side ? this.ask.us.ab : this.ask.them.ab}: ${run.n} ${run.n === 1 ? "play" : "plays"}, ${run.y} ${Math.abs(run.y) === 1 ? "yard" : "yards"}. ${end}`);
       run = null;
     };
     for (const p of plays) {
