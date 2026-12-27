@@ -8,6 +8,7 @@
  * board (1), people (3), light in the air (2), the sky (1), the train (1), each hoop (4).
  */
 import * as THREE from "three";
+import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines } from "./ground";
 import { Hoops } from "./hoop";
@@ -1330,7 +1331,7 @@ class Cage extends Spot {
     const m1 = solid(hard, this.keep);
     const m2 = solid(lamp, this.keep);
     this.glowing(m2.material as THREE.MeshBasicMaterial, 1.9);
-    const t = this.keep(new THREE.CanvasTexture(paintSheet(ctx, cn)));
+    const t = this.keep(glassOnly(new THREE.CanvasTexture(paintSheet(ctx, cn))));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = Math.min(4, ctx.aniso);
     const pm = this.keep(
@@ -1380,7 +1381,7 @@ class Cage extends Spot {
       c.lineTo(d, e);
     }
     c.stroke();
-    const t = this.keep(new THREE.CanvasTexture(cv));
+    const t = this.keep(glassOnly(new THREE.CanvasTexture(cv)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = Math.min(4, this.ctx.aniso);

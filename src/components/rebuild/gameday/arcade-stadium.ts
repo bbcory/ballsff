@@ -9,6 +9,7 @@
  * Nearly everything that stands still is one mesh with its light baked into its colors, so the whole place is about twenty draws.
  */
 import * as THREE from "three";
+import { glassOnly } from "../glass";
 import { SeeMen } from "./see-men";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -919,7 +920,7 @@ export class Arena {
       uniforms: {
         ...this.shared,
         uMap: { value: null },
-        uWords: { value: picture(keep("words", "", paintWords), { sharp: 2 }) },
+        uWords: { value: glassOnly(picture(paintWords(), { sharp: 2 })) },
         uWord: { value: 0 },
       },
     });
@@ -1221,10 +1222,7 @@ export class Arena {
     if (marks !== this.marked) {
       this.marked = marks;
       (u["uMarks"]!.value as THREE.Texture | null)?.dispose();
-      u["uMarks"]!.value = picture(
-        keep("marks", marks, () => paintMarks(t, place.crest)),
-        { sharp: 8 },
-      );
+      u["uMarks"]!.value = glassOnly(picture(paintMarks(t, place.crest), { sharp: 8 }));
     }
     const house = `${h}${h2}${a}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
     if (house !== this.built || !same) {
@@ -1232,10 +1230,7 @@ export class Arena {
       this.crowd!.dress(t);
       const map = this.leds.uniforms["uMap"]!;
       (map.value as THREE.Texture | null)?.dispose();
-      map.value = picture(
-        keep("screens", house, () => paintScreens(t)),
-        { color: true, sharp: 4 },
-      );
+      map.value = glassOnly(picture(paintScreens(t), { color: true, sharp: 4 }));
       const paint = new THREE.ShaderMaterial({
         vertexShader: PAINT_VERT,
         fragmentShader: PAINT_FRAG,

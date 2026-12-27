@@ -9,6 +9,7 @@
  * lines z = 0 and z = -len·3, end lines 30 feet past each. Scenery only: it is told what happened and reads nothing.
  */
 import * as THREE from "three";
+import { glassOnly, repainted } from "@/components/rebuild/glass";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { Board } from "../courts/board";
 import { Sheet } from "../courts/kit";
@@ -435,7 +436,7 @@ export function make(
     uTd: { value: 0 },
     uT: t,
   };
-  const tex = keep(new THREE.CanvasTexture(paint(size, null, lite)));
+  const tex = keep(glassOnly(new THREE.CanvasTexture(paint(size, null, lite))));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = lite ? 2 : 8;
   const gm = keep(new THREE.MeshLambertMaterial({ map: tex, fog: false }));
@@ -757,7 +758,7 @@ export function make(
   const leave = { value: new THREE.Vector4(-1e9, 1e9, 1e9, 1e9) };
   const hardMesh = solid(hard, keep);
   g.add(hardMesh);
-  const sheet = keep(new THREE.CanvasTexture(paintFronts(lite)));
+  const sheet = keep(glassOnly(new THREE.CanvasTexture(paintFronts(lite))));
   sheet.colorSpace = THREE.SRGBColorSpace;
   sheet.anisotropy = lite ? 2 : 4;
   const picM = keep(
@@ -1033,9 +1034,7 @@ export function make(
       const key = `${kit.ez}|${kit.ezName}|${kit.own?.c}|${kit.own?.name}|${kit.oc}`;
       if (key === kitKey) return;
       kitKey = key;
-      const cv = paint(size, kit, lite);
-      tex.image = cv;
-      tex.needsUpdate = true;
+      repainted(tex, paint(size, kit, lite));
     },
     celebrate(text, color) {
       // (The game's own red is for what went against the offense.)
