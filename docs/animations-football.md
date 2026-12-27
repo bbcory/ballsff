@@ -283,3 +283,6 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - `scripts/athlete/football/tackles.html?arcade=1&feel=B&ids=side:lyBig,cut:lsRoll` films any of them out of a real run from the game's camera.
 
 - In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
+- **The low lunge** (`air:lunge:<id>:low`, two-on-two.ts and ONE ON ONE from batch 11): `lnLow`, down at once. If the rules lay him down after it (nobody there, or hurdled) it is `ovSlide`, up again `UP_FROM` seconds
+  before he may run. Out of it he tackles by the feet or legs (`LOW`). **Stiff arm** (`sim.move`, won, foe): `lnShed`. **Jumped into a standing man** (hurdle, not won, then `tackle:`): `tkFlipOver`.
+  `lnLow` and `lnShed` are written in `pk_lay.py` but not built or looked at yet (December 27, 2026: the PC had to stay quiet); until they are in the pack the game shows what it did before (`has`).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, MORE, SHORT } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, LOW, LUNGES, MORE, SHORT } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -28,6 +28,16 @@ describe("after the catch", () => {
       expect(id).not.toBe(last);
       last = id;
     }
+  });
+  it("the low lunge takes him by the feet or the legs", () => {
+    let last: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      const from = i % 2 ? Math.PI : 1.3, id = bringDown(from, last, i, false, "low").id;
+      expect((i % 2 ? LOW.behind : LOW.side).map((x) => x.id as string)).toContain(id);
+      expect(id).not.toBe(last);
+      last = id;
+    }
+    expect(["ovLunge", "ovGrab", "lnLow", "ovSlide", ""].map((x) => LUNGES.test(x))).toEqual([true, true, true, false, false]);
   });
   it("a dive that got nothing ends in another way each time", () => {
     let last: string | undefined;
