@@ -21,6 +21,7 @@ import { corner, shadowOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
+import { cityYou } from "./city-you";
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
@@ -122,12 +123,15 @@ async function stand(night: boolean): Promise<Stand> {
       });
   };
 
-  // The player in front: a plain arcade man in street clothes, standing as he stands in the closet.
+  // The player in front: the one the player made, in their Park clothes (city-you.ts), standing as in the closet. Nobody made: a plain arcade man.
   if (q.get("man") !== "0")
     try {
+      const own = await cityYou();
+      // (The closet's clothes: what they wear in Park.)
+      wear = own.wear;
       await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
-      const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+      const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
       const d = new Drive();
       /** Him, in what he has on now. */
       const dressed = () => {
