@@ -161,3 +161,22 @@ describe("games with friends", () => {
     expect(g.sim.events.every((e) => e.k !== "release" || e.con === undefined)).toBe(true);
   });
 });
+
+describe("nobody is put out by somebody else", () => {
+  it("pushed at the line he stops there; only his own thumb takes him over it", () => {
+    const g = new ParkGame(three(6, { first: 0 }));
+    for (let k = 0; k < 900 && (g.checking || !g.has(0)); k++) g.step();
+    const me = g.manOf(0)!;
+    const d = g.sim.ents[me.man]!;
+    Object.assign(me, { x: 48.6, y: 20, vx: 0, vy: 0 });
+    for (let k = 0; k < 90; k++) {
+      // (A body right against him, running at the line.)
+      Object.assign(d, { x: me.x - 1, y: 20, vx: 18, vy: 0, stun: 0, cd: 99 });
+      Object.assign(me, { vx: 9 });
+      g.stick(0, 0, 0);
+      g.step();
+    }
+    expect(g.sim.events.some((e) => e.k === "line")).toBe(false);
+    expect(me.x).toBeLessThanOrEqual(CT.w - 1);
+  });
+});
