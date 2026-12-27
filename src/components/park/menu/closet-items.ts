@@ -74,7 +74,7 @@ const TOP_PATTERNS: Item[] = [
   ...[...SHADES, ...TILES].map((x) => ({ label: x.label, put: { topP: "plain" as const, topX: x.v }, art: x.v })),
 ];
 /** On his chest or his back there is a drawing or his number. */
-const drawings = (k: "front" | "back"): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...PRINTS.map((x) => ({ label: x.label, put: { [k]: x.v, number: false }, art: x.v }))];
+const drawings = (k: "front" | "back"): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...PRINTS.filter((x) => x.v !== "drip").map((x) => ({ label: x.label, put: { [k]: x.v, number: false }, art: x.v }))];
 const numbered = (o: Outfit) => o.top !== "hoodie" && o.top !== "zipped";
 const hatted = (o: Outfit) => o.hat !== "none";
 /** Has cloth to print on. */
@@ -117,7 +117,7 @@ export const KINDS: readonly Kind[] = [
         { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
       ],
     },
-      { what: "On the front of it", tab: "Drawing", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS) },
+      { what: "On the front of it", tab: "Drawing", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS.filter((x) => x.v !== "drip")) },
       { what: "Pattern", tab: "Pattern", row: 7, cloth: "hat", part: "head", when: covers, items: every("hatX", TILES) },
     ],
     colors: [{ label: "Main", of: "hatA", when: hatted }, { label: "Trim", of: "hatB", when: hatted }, { label: "Print", of: "printC", when: (o) => covers(o) && (has(o.hatF) || has(o.hatX)) }, { label: "Band", of: "bandC", when: banded }],
