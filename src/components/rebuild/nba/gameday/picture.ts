@@ -24,6 +24,8 @@ export class Picture {
   /** 0–1: how loud it is, and a kick on a dunk. Both lift the glow. */
   loud = 0;
   kick = 0;
+  /** false: the small passes are left out and nothing glows (the City on a slow phone). */
+  glow = true;
 
   /** Whether this phone can draw into a buffer that holds bright light. */
   static can(r: THREE.WebGLRenderer): boolean {
@@ -110,6 +112,7 @@ export class Picture {
     r.shadowMap.needsUpdate = false;
     let from = this.full.texture;
     this.small.forEach(([a, b], i) => {
+      if (!this.glow) return;
       if (i === 0) {
         this.pick.uniforms["t"]!.value = from;
         (this.pick.uniforms["px"]!.value as THREE.Vector2).set(1 / this.size.x, 1 / this.size.y);
@@ -130,7 +133,7 @@ export class Picture {
     u["a"]!.value = this.small[0]![0].texture;
     u["b"]!.value = this.small[1]![0].texture;
     u["c"]!.value = this.small[2]![0].texture;
-    u["k"]!.value = 0.62 + this.loud * 0.25 + this.kick * 0.45;
+    u["k"]!.value = this.glow ? 0.62 + this.loud * 0.25 + this.kick * 0.45 : 0;
     u["e"]!.value = r.toneMappingExposure;
     u["n"]!.value = (u["n"]!.value as number) >= 60 ? 0 : (u["n"]!.value as number) + 1;
     this.pass(r, this.last, null);

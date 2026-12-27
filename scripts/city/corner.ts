@@ -23,6 +23,7 @@ import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
 import { nightAt } from "./hour";
+import { startRatio } from "./pace";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
@@ -63,7 +64,9 @@ try {
 
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
-r.setPixelRatio(num("pr", FIT ? Math.min(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1));
+/** A phone: less sharp to start with, and a smaller buffer (pace.ts). */
+const PHONE = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+r.setPixelRatio(num("pr", FIT ? startRatio(PHONE, window.devicePixelRatio) : window.devicePixelRatio || 1));
 r.setSize(W, Ht);
 r.info.autoReset = false;
 town.mark("the code is here");
@@ -262,6 +265,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const eight = async (rest?: () => Promise<void>) => {
     if (town.on) wardrobe.who = [...FULL, ...NEAR].map((p) => (night ? p.night : p.day));
     try {
+      await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
       await loadFull([1, 2], [...new Set([...FULL, ...NEAR].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
       const where = place.spots;
@@ -367,7 +371,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
   const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-  const picture = town.picture ?? (Picture.can(r) ? (town.on ? new Picture(4, finish(grade)) : keep(new Picture(4, finish(grade)))) : null);
+  const picture = town.picture ?? (Picture.can(r) ? (town.on ? new Picture(PHONE ? 2 : 4, finish(grade)) : keep(new Picture(4, finish(grade)))) : null);
   stats["glow"] = !!picture;
   Object.assign(town, { picture, scene });
   const frame = () => {
@@ -535,11 +539,16 @@ if (LIVE) {
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
     // (The street's small stories say themselves what of them is heard. Not after the page has slept.)
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
-    const dt = Math.min(0.1, Math.max(0, t - was));
+    const gone = Math.max(0, t - was), dt = Math.min(0.1, gone);
     now.move(t, dt);
     was = t;
     if (walking) {
-      stride(dt, t);
+      // (He goes by the clock however far apart the pictures come, in steps no wall can be walked through. Not after the page has slept.)
+      let left = Math.min(0.5, gone);
+      do {
+        stride(Math.min(0.1, left), t);
+        left -= 0.1;
+      } while (left > 0.001);
       talk(t);
     }
   };
@@ -595,6 +604,8 @@ if (LIVE) {
     const door = doorAt(me.x, me.z);
     const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
+    // (The other streets are only fetched and built for somebody who walks up toward them.)
+    if (to) town.fetch?.(to);
     if (to && went > 0.5) void town.beside?.(to);
     if (town.on && leaves("coral", me.z)) town.cross(wayTo("coral", me.x), me.x, pushed);
     if (door !== me.door || on !== me.way) {
@@ -796,15 +807,8 @@ if (LIVE) {
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
     Object.assign(town, {
-      later: () => {
-        let since = performance.now();
-        const first = now;
-        return first.later(async () => {
-          if (performance.now() - since < 5) return;
-          await new Promise((ok) => requestAnimationFrame(ok));
-          since = performance.now();
-        });
-      },
+      // (Each of them waits for a picture to spare: town-page.ts says when. Till then they stay as they are.)
+      later: () => now.later(async () => void (await town.calm?.())),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.coral = {
@@ -918,7 +922,7 @@ if (LIVE) {
         now = next;
         old.gone();
         // (He outlives his street: into the new one with him. And the hour is the whole town's.)
-        if (town.on) now.you?.into(now.scene), (town.night = now.night), void Promise.resolve(town.later?.()).then(() => town.turned?.());
+        if (town.on) now.you?.into(now.scene), (town.night = now.night), void town.later?.(), void town.turned?.();
         now.draw();
         if (sound.playing) sound.night(now.night);
         count();
