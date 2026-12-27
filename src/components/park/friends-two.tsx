@@ -48,9 +48,18 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
     const seen = () => void (game.away = document.visibilityState === "hidden");
     document.addEventListener("visibilitychange", seen);
     return () => {
+      // (Leaving the game, by Done or any other way out of this screen: the friend is told, and plays on with the computer.)
+      game.bye();
       clearInterval(t);
       document.removeEventListener("visibilitychange", seen);
-      wire.leave(channel);
+      // (The line is left a moment later: the goodbye has to get out first.)
+      setTimeout(() => {
+        try {
+          wire.leave(channel);
+        } catch {
+          /* the room, and its line, may be gone already */
+        }
+      }, 800);
     };
   }, [game, wire, channel, onGame]);
   // (Both phones line up the game's own men and play, whatever the screen hands over: they have to be the same on both.)
@@ -85,6 +94,13 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
           <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
             Done
           </button>
+          {view.alone && !d.over && !flying && (
+            <div className="absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] flex justify-center">
+              <span role="status" className="rounded-full bg-background/75 px-3 py-1 text-[12px] font-bold text-foreground/80">
+                Your friend left. The computer plays their receiver.
+              </span>
+            </div>
+          )}
           {view.waiting && !d.over && (
             <div className="absolute inset-x-0 top-1/3 flex justify-center">
               <span role="status" className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">

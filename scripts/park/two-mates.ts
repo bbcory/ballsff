@@ -18,6 +18,7 @@ interface Phone {
   of: MateDown | null;
   leg: number;
   up: boolean;
+  gone?: boolean;
 }
 export interface MatesRun {
   /** A drive came to its end on both phones, and they say the same of it. */
@@ -44,7 +45,7 @@ export interface MatesRun {
   steered: number;
   his: number;
 }
-export function playMates(o: { seed: number; ms: number; lost: number; most?: number; how?: "good" | "still" | "slow"; /** From this frame to that the friend's phone is put away. */ away?: [number, number]; each?: (phones: Phone[], now: number) => void }): MatesRun {
+export function playMates(o: { seed: number; ms: number; lost: number; most?: number; how?: "good" | "still" | "slow"; /** From this frame to that the friend's phone is put away. */ away?: [number, number]; /** At this frame that seat's person leaves for good. */ bye?: [number, 0 | 1]; each?: (phones: Phone[], now: number) => void }): MatesRun {
   setParkField("lot");
   const line = new PretendLine(makeRng(o.seed * 131 + 7), { ms: o.ms, lost: o.lost, joinMs: 0 });
   let now = 0, n = o.seed * 1000;
@@ -66,8 +67,10 @@ export function playMates(o: { seed: number; ms: number; lost: number; most?: nu
   for (let f = 0; f < (o.most ?? 60 * 180); f++) {
     now += 1000 / 60;
     line.advance(now);
+    if (o.bye && f === o.bye[0]) phones[o.bye[1]]!.game.bye(), (phones[o.bye[1]]!.gone = true);
     if (o.away) phones[1]!.game.away = f >= o.away[0] && f < o.away[1];
     for (const p of phones) {
+      if (p.gone) continue;
       p.sim ??= p.game.makes();
       const s = p.sim!;
       if (s.phase === "pre" && ++p.wait > 15) s.snap();
@@ -87,7 +90,7 @@ export function playMates(o: { seed: number; ms: number; lost: number; most?: nu
     }
     o.each?.(phones, now);
     out.frames = f + 1;
-    if (phones.every((p) => p.game.drive.over) && ++after > 240) break;
+    if (phones.every((p) => p.gone || p.game.drive.over) && ++after > 240) break;
   }
   for (const p of phones) if (p.sim) tally(p.sim);
   setParkField(null);
