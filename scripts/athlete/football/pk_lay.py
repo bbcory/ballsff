@@ -175,3 +175,20 @@ def lnShed():
                vel=(0.0, 0.0), plan=[], every=9, tight=1.3,
                feet=[("p", LEG([(0, 0.10, 0.32, -0.68), (6, 0.06, 0.12, -0.24), (11, -0.02, ANK, -0.02), (17, 0.08, 0.12, 0.10), (n - 1, 0.08, 0.14, 0.08)], 1), pit, 0, ALL(n)),
                      ("n", LEG([(0, 0.10, 0.34, -0.60), (6, 0.26, ANK, -0.06), (12, 0.28, ANK, -0.10), (17, 0.14, 0.12, -0.14), (n - 1, 0.08, 0.11, -0.10)], -1), pit, 0, ALL(n))]).out()
+
+
+# ── nobody there, and the run is over ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+@one("miss1", "The lunge that got nothing, the other way: slides out on his chest, looks after the man, and slaps the grass with his open hand, twice", ground=True)
+def ovPound():
+    # (Begins as ovSlide does: ovLunge laid out in the air. Chest down, so in FRONT of his chest is the grass: a hand that goes up goes behind it.)
+    from amoves import where
+    n = 40
+    low = dict(p=(0.13, 0.055, -0.60, 1.45, 0.1), n=(0.13, 0.055, -0.60, 1.45, 0.1))
+    grab = dict(lf=(-0.10, 0.9, 0.4), rf=(-0.10, 0.9, 0.4), lp=(0, -0.4, 0.9), rp=(0, -0.4, 0.9), le=(0.8, -0.2, -0.3), re=(0.8, -0.2, -0.3))
+    up = dict(r=(0.34, 0.92, -0.10), rf=(0.1, 0.9, -0.3), b=(-0.22, 0, 0.06), eye=(0, 0.7, 4))
+    hit = dict(r=(0.30, 0.95, 0.12), rf=(0, 0.95, 0.2), b=(-0.10, 0, 0.0))
+    return where(act(n, [(0, dict(grab, e="io", h=(0, 0.42, 0.06), t=(0.92, 0, 0), b=(0.06, 0, 0), l=(0.24, 0.92, 0.22), r=(0.23, 0.93, 0.22), p=(0.10, 0.22, -0.38, 1.0, 0.1), n=(0.10, 0.20, -0.32, 1.0, 0.1), eye=(0, 0.6, 3))),
+                         (7, dict(low, e="io", h=(0, 0.17, 0), t=(1.46, 0, 0), b=(-0.10, 0, 0), l=(0.21, 1.06, 0.12), r=(0.19, 1.08, 0.12), p=(0.13, 0.22, -0.48, 1.3, 0.1), n=(0.13, 0.24, -0.46, 1.3, 0.1))),
+                         (13, dict(low, e="io", h=(0, 0.14, 0), t=(1.48, 0, 0), b=(-0.18, 0, 0), l=(0.28, 0.90, 0.12), eye=(0, 0.7, 4))), (19, dict(up, e="io")), (23, dict(hit, e="inn")), (28, dict(up, e="io")), (32, dict(hit, e="inn")),
+                         (n - 1, dict(low, e="io", h=(0, 0.125, 0), t=(1.50, 0, 0), b=(0, 0, 0), eye=(0, 0.1, 2)))],
+                     vel=([(0, 2.1), (6, 1.9), (12, 0.8), (18, 0.0), (n - 1, 0.0)], 0.0), tight=1.15))

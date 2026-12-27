@@ -27,7 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, LUNGES, OUT_OF_THE_AIR, SLIDES, UP_FROM } from "./run-after";
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, LUNGES, MISSED, OUT_OF_THE_AIR, SLIDES, UP_FROM } from "./run-after";
 import { RunOne } from "./run-one";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
@@ -3074,6 +3074,7 @@ export class Stage {
   private fellAt = -9;
   private tackles = 0;
   private beaten = 0;
+  private slides = 0;
   /** The stiff arm that has been seen already. */
   private heldOff: MoveSeen | null = null;
   /** The corner a cut has just lost, on which side the runner was, and when. */
@@ -3116,8 +3117,12 @@ export class Stage {
       if (mv && mv !== this.heldOff && mv.kind === "stiff" && mv.won && mv.foe === e.id) (this.heldOff = mv), has("lnShed", "nfl") && r.show("lnShed", { flip: mv.way < 0, in: 0.07, out: 0.18, speed: 1.3 });
       if (this.slider?.who === e.id && this.slider.at === 0) {
         if (!LUNGES.test(r.doing) || r.through > 0.55) this.slider = null;
-        else if (r.through > 0.22) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
-      } else if (r.doing === "ovSlide" && (m && m.down > 0 ? m.down < UP_FROM : w.t - (this.slider?.at ?? 0) > SLIDES)) r.getsUp(true, e, 1.5, undefined, false, true);
+        else if (r.through > 0.22) {
+          const miss = MISSED[has("ovPound", "nfl") ? this.slides++ % MISSED.length : 0]!;
+          this.slider.at = w.t;
+          r.show(miss.id, { hold: true, in: 0.06, speed: miss.speed, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
+        }
+      } else if (/^ov(Slide|Pound)$/.test(r.doing) && (m && m.down > 0 ? m.down < UP_FROM : w.t - (this.slider?.at ?? 0) > SLIDES)) r.getsUp(true, e, 1.5, undefined, false, true);
     }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     // (What comes after a catch, the dances and the tackles, only once those are here: side by side they would hold up the first catch.)

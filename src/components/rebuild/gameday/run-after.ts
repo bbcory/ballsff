@@ -22,6 +22,8 @@ export const LOW = { behind: [{ id: "lyAnkle", speed: 1.1 }, { id: "lyDrag", spe
 export const OUT_OF_THE_AIR = { id: "tkFlipOver", speed: 1.15 } as const;
 /** What a corner looks like while he lunges: any of these is answered by a cut, a tackle or the grass. */
 export const LUNGES = /^(ov(Lunge|Grab)|lnLow)$/;
+/** The lunge that got nothing, and the run is over: one after the other. */
+export const MISSED = [{ id: "ovSlide", speed: 1 }, { id: "ovPound", speed: 1.3 }] as const;
 /** On the grass after a lunge he begins to get up with so much of `down` left (seconds). */
 export const UP_FROM = 0.42;
 /** The dive that a cut has answered: what becomes of him, each in its turn. As long as the rules have him off his balance (RUNS.cut.beats), and a little. */
