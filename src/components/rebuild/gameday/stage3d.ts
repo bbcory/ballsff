@@ -925,6 +925,8 @@ export class Rig {
     const h = at(BI.head), a = at(BI.footp), b = at(BI.footn);
     return { x1: h.x, y1: h.y, x2: (a.x + b.x) / 2, y2: (a.y + b.y) / 2 };
   }
+  /** How far beside his place he would be drawn with no tackle to step round. */
+  beside: [number, number] = [0, 0];
   /** Drawn so far beside his place (yards). */
   get drawnOff(): [number, number] {
     return [this.nx, this.ny];
@@ -3364,8 +3366,11 @@ export class Stage {
       const d = /^(ly|tk|ls|ko|sack|up|clFlat)/.test(r.doing) ? r.lie() : null;
       if (d) lying.push(d);
       else {
-        const x = e.x + r.owes[0], y = e.y + r.owes[1], [ox, oy] = r.drawnOff;
-        up.push({ id: e.id, x, y, was: { x: x + ox, y: y + oy }, first: this.fell.includes(e.id) || e.id === by9 || e.id === sim.ball.held ? 0 : 1 });
+        // (Where his hips are drawn, not where the rules have him: blocks and leans put the two a yard apart.)
+        const h = r.hipsAt();
+        if (!h) continue;
+        const [ox, oy] = r.drawnOff, x = h.x - ox + r.beside[0], y = h.y - oy + r.beside[1];
+        up.push({ id: e.id, x, y, was: { x: h.x, y: h.y }, first: this.fell.includes(e.id) || e.id === by9 || e.id === sim.ball.held ? 0 : 1 });
       }
     }
     up.sort((a, b) => a.first - b.first);
@@ -5599,6 +5604,7 @@ export class Stage {
         else if (this.clears) ox = rig.off;
       } else if (e === sim.qb) this.clears = 0;
       const far9 = apart9?.get(e.id);
+      rig.beside = [ox, oy];
       if (far9) (ox += far9[0]), (oy += far9[1]);
       // (A new down: everybody is where it starts, nothing left over from the last one.)
       rig.nudge(ox, oy, this.apartOf === sim || !arcadeFootball() ? dt : 1);
