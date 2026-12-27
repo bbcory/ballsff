@@ -289,9 +289,10 @@ export class AirPractice extends PlaySim {
   /** The beat after a play (arcade): the ball was knocked away, picked off, or taken greatly, and everybody stands again: so long for them to show it, and a press ends it. */
   private settled = -1;
   private skipped = false;
-  private get shows() {
+  /** (Never where somebody runs with it: after a catch his thumb is his at once. With two phones never: a tap on one would set the two apart.) */
+  protected get shows() {
     const e = this.end;
-    return this.feel !== "A" && !!e && this.carry?.over !== "touchdown" && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
+    return this.feel !== "A" && !!e && !this.carry && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
   }
   /** It is on now. */
   get beating() {
