@@ -196,8 +196,8 @@ export class CatchCam {
     this.last = a;
     // (Going for a ball, the picture round and standing: he steers by what he sees much sooner. See TURN.open.)
     const q0 = this.meant, open = !!q0 && !this.has && !q0.ahead && now === this.goal && Math.cos(now - q0.turned) < 0;
-    if (!q0 || Math.abs(wrap(a - q0.thumb)) > (open ? TURN.open : TURN.change)) this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now };
-    const q = this.meant, k = q.ahead ? 1 : Math.cos(now - q.turned);
+    const q = !q0 || Math.abs(wrap(a - q0.thumb)) > (open ? TURN.open : TURN.change) ? (this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now }) : q0;
+    const k = q.ahead ? 1 : Math.cos(now - q.turned);
     // (The picture it was meant in, or the thumb where it was put down: the thumb itself, to the last digit.)
     if (k === 1 || a === q.thumb) return Math.cos(q.turned) < 0 ? [-right, -up] : [right, up];
     const b = q.thumb - q.turned + wrap(a - q.thumb) * k;
