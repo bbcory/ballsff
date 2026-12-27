@@ -304,7 +304,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <button type="button" onClick={() => (haptic("light"), setReading(true))} className="cr-ping">
                 <Face name={scene.kind === "feed" ? "?" : scene.name || "?"} size={38} />
                 <span className="min-w-0 flex-1">
-                  <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : scene.from === "hsCoach" || scene.from === "coach" ? `Coach ${scene.name}` : scene.name}</b>
+                  <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : (scene.from === "hsCoach" || scene.from === "coach") && !scene.name.startsWith("Coach ") ? `Coach ${scene.name}` : scene.name}</b>
                   <span>{isTale(scene) && scene.tale.brief && scene.choices ? "Still waiting for your answer" : scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
                 </span>
                 {waiting.length > 1 && <i>{waiting.length}</i>}

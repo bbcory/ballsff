@@ -97,12 +97,20 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
           {skip}
         </header>
         <div className="cr-thread">
-          {lines.slice(0, shown).map((l, i) => (
-            <div key={i} className="cr-msg" data-me={l.who === "me" ? "1" : undefined} data-new={i === shown - 1 ? "1" : undefined}>
-              {scene.kind === "group" && l.who !== "me" && lines[i - 1]?.name !== l.name && <small>{l.name}</small>}
-              <p>{l.t}</p>
-            </div>
-          ))}
+          {lines.slice(0, shown).map((l, i) =>
+            // (What happens is not something somebody texted him: it stands by itself in the middle.)
+            l.who === "narrator" ? (
+              <p key={i} className="cr-msg-note">
+                {l.t}
+              </p>
+            ) : (
+              <div key={i} className="cr-msg" data-me={l.who === "me" ? "1" : undefined} data-new={i === shown - 1 ? "1" : undefined}>
+                {/* (A name over it when it isn't from whose thread this is.) */}
+                {l.who !== "me" && (scene.kind === "group" ? lines[i - 1]?.name !== l.name : !!l.name && l.name !== scene.name && lines[i - 1]?.name !== l.name) && <small>{l.name}</small>}
+                <p>{l.t}</p>
+              </div>
+            ),
+          )}
           {!all && lines[shown]?.who !== "me" && (
             <div className="cr-msg cr-typing" aria-label="Typing">
               <p>
