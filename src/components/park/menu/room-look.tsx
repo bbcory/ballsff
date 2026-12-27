@@ -19,6 +19,8 @@ export interface RoomSeatView {
   you: boolean;
   host: boolean;
   ready: boolean;
+  /** His phone has said nothing for a little while; his place is kept. */
+  away?: boolean | undefined;
   outfit?: string;
   /** His own career player, once his phone has said who that is. Without one the stand-in of this spot stands there. */
   man?: Pick<PPlayer, "j" | "ht" | "wt" | "look"> | undefined;
@@ -81,7 +83,7 @@ export function standing(seats: readonly RoomSeatView[], side: 0 | 1 = 0): Stage
   });
 }
 /** What stands under a man: his name, and one word about him. (An empty place reads "Computer, for now".) */
-export const wordFor = (s: RoomSeatView): string => (s.kind === "computer" ? "for now" : s.host ? "Host" : s.ready ? "Ready" : "Getting ready");
+export const wordFor = (s: RoomSeatView): string => (s.kind === "computer" ? "for now" : s.away ? "Away" : s.host ? "Host" : s.ready ? "Ready" : "Getting ready");
 
 const WHY: Record<string, string> = {
   none: "No game with that code. Check the letters and try again.",

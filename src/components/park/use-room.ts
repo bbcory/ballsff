@@ -39,6 +39,8 @@ export interface RoomSeat {
   /** He made the game: he picks the team and starts it. */
   host: boolean;
   ready: boolean;
+  /** His phone has said nothing for a little while; his place is kept (lib/park/net/room.ts). */
+  away?: boolean;
   /** What he wears, as park/clothes/wear.ts wrote it. */
   outfit?: string;
   /**
@@ -292,7 +294,7 @@ export function useParkRoom({
   };
   // The maker asked for the next game: it starts the moment everybody who is still there has said he is in.
   const others = (st?.members ?? []).filter((m) => m.id !== me.id);
-  const allIn = others.every((m) => m.ready === true);
+  const allIn = others.every((m) => m.ready === true && !m.away);
   const leader = st?.leader === true;
   const idle = st?.at === "in" && !st.go;
   useEffect(() => {
@@ -355,6 +357,7 @@ export function useParkRoom({
             you: x.m.id === me.id,
             host: x.k === 0,
             ready: x.m.ready === true,
+            ...(x.m.away ? { away: true } : {}),
             ...(x.m.outfit ? { outfit: x.m.outfit } : {}),
             ...(men.get(x.m.id) ? { man: men.get(x.m.id)! } : {}),
             ...(spots[x.k] ? { spot: spots[x.k]! } : {}),
