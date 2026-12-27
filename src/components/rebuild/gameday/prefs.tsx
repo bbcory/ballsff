@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { small } from "@/components/rebuild/gameday/small";
 
@@ -229,6 +230,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
       <div className="mt-1">
         <SidesPicker value={prefs.sides} onChange={(v) => update({ sides: v })} />
       </div>
+      {arcade && prefs.sound && <VolumeSliders />}
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {toggle("Sound", prefs.sound, (v) => update({ sound: v }))}
         {toggle("Vibration", prefs.buzz, (v) => update({ buzz: v }))}

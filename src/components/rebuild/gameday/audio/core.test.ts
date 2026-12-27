@@ -25,6 +25,10 @@ const ON = [
 beforeEach(() => everySound(false));
 
 describe("what ships: the few sounds everybody knows", () => {
+  // (Football's catch, tackles and steps are off since Dec 27 (volumes.test.ts). Their rules are still held to here, for the day better
+  // recordings bring them back.)
+  const OFF = ["catchTwo", "pads", "padsHard", "cleat"] as const;
+  beforeEach(() => OFF.forEach((id) => (SWITCHES[id] = true)));
   it("thirteen are on, everything else off", () =>
     expect(
       Object.keys(SWITCHES)

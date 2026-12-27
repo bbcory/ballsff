@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { newPicture, setNewPicture } from "./look";
 import { startOver } from "./teach";
@@ -123,6 +124,7 @@ export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs;
       />
       <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
+      {arcade && prefs.sound && <VolumeSliders />}
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
       {arcade && <Pick title="Right thumb" value={prefs.moves} options={[{ v: "swipe", label: "Swipes" }, { v: "buttons", label: "Buttons" }]} onPick={(moves) => update({ moves })} />}
       <div className={`mt-3 ${small("text-[11px]")} font-semibold text-muted-foreground`}>{arcade ? "How to play" : "Dribble moves"}</div>
