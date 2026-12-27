@@ -9,6 +9,7 @@
  */
 import { inviteText } from "@/lib/park/net/invite";
 import { TWO_ROOM } from "@/lib/park/net/two-on";
+import { CAGE_TWO } from "@/lib/park/net/cage-two";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { gymAfter } from "@/lib/park/game/squad";
@@ -463,7 +464,7 @@ export function useParkRoom({
       if (!code) return "no";
       // The link first (one tap for whoever gets it), the bare code after it.
       const foe = st?.foe ?? "";
-      const text = inviteText(code, foe === `${FOOT_ROOM}-${TWO_ROOM}` ? "two" : foe.startsWith(`${FOOT_ROOM}-`) ? "foot" : "hoops");
+      const text = inviteText(code, foe === `${FOOT_ROOM}-${CAGE_TWO}` ? "one" : foe === `${FOOT_ROOM}-${TWO_ROOM}` ? "two" : foe.startsWith(`${FOOT_ROOM}-`) ? "foot" : "hoops");
       try {
         if (typeof navigator.share === "function") {
           await navigator.share({ text });
