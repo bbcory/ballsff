@@ -75,6 +75,16 @@ describe("the crowd round the ball", () => {
     }
     expect([n * G > 0.35, n * G < 0.85]).toEqual([true, true]);
   });
+  it("nobody stands between the two and the camera: each goes out to his own side", () => {
+    const men = [man("r", 21, 30, { still: true, lies: lying }), man("a", 20.7, 27), man("b", 21.6, 26.5), man("c", 21, 34)], gate = { at: { x: 21.2, y: 30 }, to: { x: 21.2, y: 20 } };
+    for (let n = 0; n < 60; n++) {
+      const by = keepApart(men, G, undefined, gate);
+      for (const m of men) [m.sx, m.sy] = by.get(m.id)!;
+    }
+    expect(at(men[1]!).x).toBeLessThan(21.2 - CROWD.gate + 0.15);
+    expect(at(men[2]!).x).toBeGreaterThan(21.2 + CROWD.gate - 0.15);
+    expect([men[3]!.sx, men[3]!.sy]).toEqual([0, 0]);
+  });
   it("knows who lies between two places", () => {
     expect([between(lying[0]!, { x: 21, y: 33 }, { x: 21, y: 27 }), between(lying[0]!, { x: 30, y: 33 }, { x: 30, y: 27 }), between(lying[0]!, { x: 21, y: 33 }, { x: 22, y: 31 })]).toEqual([true, false, false]);
   });
