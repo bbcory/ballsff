@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
+import { countWeek, weekWord } from "@/lib/park/football/two/week";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
@@ -96,7 +97,8 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
         if (a.told === s && a.drive.over && s.ready && !closing.current && pickOver(p, t)) {
           setAsks(false);
           closing.current = true;
-          const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
+          const was = keptTwo(), now = countTwo(a.drive.over === "touchdown"), wk = countWeek(a.drive.over === "touchdown");
+          setWeek(wk ? weekWord(wk) : null);
           first.on = false;
           words.current?.frame(null, project0);
           setClosed({ row: now.row, was: was.row, best: was.best });
@@ -106,6 +108,8 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
     [first],
   );
   const closing = useRef(false);
+  /** This week's team, where it is switched on: what the drive did to them, for the end's word. Null: nothing of it. */
+  const [week, setWeek] = useState<string | null>(null);
   /** A touchdown: the five celebrations stand there, and the drive's end waits for his pick (lib/park/football/two/dances.ts). */
   const picking = useRef<Picking>(noPick());
   const [asks, setAsks] = useState(false);
@@ -181,7 +185,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
               ))}
             </div>
           )}
-          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
             <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
               <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />
