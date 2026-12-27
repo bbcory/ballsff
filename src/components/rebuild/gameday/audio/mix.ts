@@ -7,6 +7,7 @@
  * Sounds are made a few thousandths of a second at a time after a game is up (bodies.ts), never in the way of a frame, and
  * kept for as long as the app is open. A recording, once there is one, takes a made sound's place (clips.ts).
  */
+import { SWITCHES } from "./switches";
 import { making, RATE, TAKES, type SoundId } from "./bodies";
 import { clip } from "./clips";
 import type { Cue, Venue } from "./ear";
@@ -28,7 +29,7 @@ let pumping = false;
 /** Puts the sounds a sport needs in the line to be made, the ones heard first at the front. */
 export function prepare(ids: readonly SoundId[]) {
   if (typeof window === "undefined") return;
-  for (const id of ids)
+  for (const id of ids.filter((i) => SWITCHES[i]))
     for (let t = 0; t < TAKES[id]; t++)
       if (
         !made.has(key(id, t)) &&
@@ -162,6 +163,8 @@ export class Mix {
     // (scripts/sound/live.ts writes down what is heard; in the app nobody has put this there.)
     (globalThis as { __heard?: Cue[] }).__heard?.push(...cues);
     for (const c of cues) {
+      // (Also what doesn't come through an ear: ONE ON ONE's end.)
+      if (!SWITCHES[c.id]) continue;
       const b = this.buffer(c.id, c.take);
       if (!b) continue;
       if (this.live.length >= MOST) {
@@ -224,7 +227,7 @@ export class Mix {
    * How stirred they are, 0 to 1, or −1 for nobody (a pause, the end).
    */
   murmur(stir: number) {
-    const v = this.venue ? ROOM[this.venue].murmur : 0;
+    const v = this.venue && SWITCHES.murmur ? ROOM[this.venue].murmur : 0;
     const to = stir < 0 ? 0 : v * (0.55 + 1.45 * stir);
     if (!this.bed) {
       const b = to > 0 ? clip("murmur", 0) : null;

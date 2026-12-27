@@ -113,8 +113,11 @@ function soon(play: () => void | (() => void), seconds: number): () => void {
   return () => (clearTimeout(timer), stop?.());
 }
 
+const SCENES_ON = false;
 /** A story scene opens: the phone for what comes by phone, two knocks at home or in an office, a gym's hum round one that happens in a gym. Returns what stops it. */
 export function sceneSound(kind: string, place?: string): () => void {
+  // (Off with the other made sounds, Dec 27: a made phone, knock and hum are none of the things everybody knows.)
+  if (!SCENES_ON) return () => undefined;
   if (kind === "text" || kind === "group" || kind === "call")
     return soon(() => roomSound("buzz"), 1.2);
   if (kind !== "scene") return () => undefined;

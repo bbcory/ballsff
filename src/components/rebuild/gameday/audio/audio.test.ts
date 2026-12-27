@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { LEAP } from "@/lib/rebuild/play/air";
@@ -7,7 +7,10 @@ import { Ear, type Cue } from "./ear";
 import { FootEar } from "./foot";
 import { HoopEar } from "./hoops";
 import { echo } from "./room";
+import { everySound } from "./switches";
 
+// (The rules of every sound are still looked at, on or off. What ships is looked at in core.test.ts.)
+beforeEach(() => everySound(true));
 const ids = (c: Cue[]) => c.map((x) => x.id);
 /** Runs time on and asks an ear for everything it let through. */
 const from = (ear: Ear, say: (t: number) => void, T: number, step = 1 / 60) => {
@@ -734,9 +737,9 @@ describe("football", () => {
     ear.event(e, s, onD, "rb");
     return ear.take();
   };
-  it("an incompletion is a ball on the grass and nothing else", () => {
-    expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["ballTurf"]);
-    expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["ballTurf"]);
+  it("an incompletion is a ball on the grass and the whistle", () => {
+    expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
+    expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
   });
   it("a tackle in the open: the hit, then the ground, then the whistle, one after the other", () => {
     const c = hear("run", down({}));
@@ -745,11 +748,11 @@ describe("football", () => {
     expect(at("turf")).toBeGreaterThan(at("pads") + 0.2);
     expect(at("whistle")).toBeGreaterThan(at("turf") + 0.12);
   });
-  it("no whistle in a pile, for a short gain, out of bounds or a touchdown", () => {
+  it("every down that ends is blown dead: in a pile, for a short gain, out of bounds, a touchdown", () => {
     const pile = [{ id: "dl", x: 26.5, y: 5, vx: 0, vy: 0 }];
     for (const s of [down({}, pile), down({ yards: 2 }), down({ note: "Out of bounds" })])
-      expect(ids(hear("run", s))).not.toContain("whistle");
-    expect(ids(hear("td", down({ td: true, yards: 30 })))).toEqual(["roar"]);
+      expect(ids(hear("run", s))).toContain("whistle");
+    expect(ids(hear("td", down({ td: true, yards: 30 })))).toContain("whistle");
   });
   it("a perfect press, a switch and a missed one are not beeps", () => {
     for (const e of [
