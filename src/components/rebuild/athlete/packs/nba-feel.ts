@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "adca7437",
-  bytes: 22697,
+  file: "a1add453",
+  bytes: 26006,
   like: {
     m_fcross: "m_cross",
     m_fpound: "m_inout",
@@ -18,5 +18,7 @@ export default {
     t_bpass: "m_hesi",
     t_bside: "m_hesi",
     t_bback: "m_hesi",
+    x_lost: "x_back",
+    x_wrong: "x_back",
   },
 };

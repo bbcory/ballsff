@@ -61,6 +61,8 @@ export const POOLS = {
   boardRun: ["r_fly", "r_one", "r_fly", "r_tip"],
   reach: ["s_poke", "s_rip", "s_lunge", "s_rip"],
   swat: ["s_swipe", "s_two"],
+  // (The park: no crouch in it, for that is what guarding looks like on a phone.)
+  lost: ["x_lost", "x_wrong"],
   beaten: ["x_back", "x_grab", "x_skate", "x_whip", "x_heel"],
   fallen: ["x_slip", "x_plant", "x_slip"],
   // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.

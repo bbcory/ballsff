@@ -23,7 +23,7 @@ import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, parkWord } from "./duel-hud";
+import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, overMe, parkWord } from "./duel-hud";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
@@ -761,7 +761,7 @@ export function PlayField({
           const word = arcadeWord(e);
           if (word) {
             bits.current.tags = bits.current.tags.filter((t) => t.id !== word.id);
-            bits.current.tags.push({ id: word.id, text: word.text, life: 1.1, plain: !word.big });
+            bits.current.tags.push({ id: word.id, text: cb.current.park ? overMe(e, word.text, cb.current.career?.me) : word.text, life: 1.1, plain: !word.big });
           }
           // A clean one stops the world for a blink, the way a big hit does.
           if ((e.startsWith("beat:") && e.endsWith(":2")) || e.startsWith("bighit:")) {
@@ -777,8 +777,9 @@ export function PlayField({
             // One big word, in place of the small ones over the two men.
             const [, , by, on] = e.split(":");
             bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
-            const says = koSays(e);
-            if (says) setKo({ text: says, of: s });
+            // (Park: only what he did or what was done to him, and which of the two it was.)
+            const me = cb.current.career?.me, says = koSays(e);
+            if (says) (!cb.current.park || by === me ? setKo({ text: says, of: s }) : on === me && setKo({ text: "HE FLATTENED YOU", of: s }));
             // (Not the tackler a runner flattened: that play goes on without him.)
             if (!e.startsWith("ko:koTruck")) koOn.current = { of: s, on: on ?? "" };
           }

@@ -5,15 +5,16 @@ import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { KINDS, traysOf } from "@/components/park/menu/closet-items";
 import { endWord } from "@/components/park/menu/one-end";
 import { MOST } from "./football/one/go";
-import { GOLD, goldMine, goldNow, goldPrize } from "./gold-gloves";
+import { GOLD, goldMine, goldNow, goldOn, goldPrize } from "./gold-gloves";
 
 const gold: Outfit = { ...SQUAD_NOW["you"]!, gloves: "gold" };
 const shelf = () => traysOf(KINDS.find((k) => k.id === "arms")!, gold).find((t) => t.tab === "Gloves")!;
 afterEach(() => void (GOLD.on = false));
 
 describe("gold gloves", () => {
-  it("are switched off as they ship, and then nowhere", () => {
-    expect(GOLD.on).toBe(false);
+  it("are switched on as they ship; switched off they are nowhere", () => {
+    expect(GOLD.on).toBe(true);
+    GOLD.on = false;
     expect([goldMine(40), goldNow(40, 0), goldPrize()]).toEqual([false, false, undefined]);
     expect(shelf().thing!.items.map((i) => i.label)).toEqual(["No gloves", "Gloves"]);
     expect(readOutfit(outfitText(gold))!.gloves).toBe("both");
@@ -24,7 +25,9 @@ describe("gold gloves", () => {
     expect(GOLD.at).toBeLessThanOrEqual(MOST.go);
     expect([goldMine(GOLD.at - 1), goldMine(GOLD.at)]).toEqual([false, true]);
     const at = GOLD.at;
-    expect([endWord(at - 1, 2), endWord(at + 1, 2), endWord(at + 2, at + 1), endWord(at, at + 1)]).toEqual(["New best", GOLD.name, "New best", "1 short of your best"]);
+    expect([endWord(at - 1, 2), endWord(at + 1, 2), endWord(at + 2, at + 1), endWord(at, at + 1)]).toEqual(["New best", "Gold gloves. You're wearing them.", "New best", "1 short of your best"]);
+    // (Put on by that go, over whatever he had on his hands; nothing else of his is touched.)
+    expect([goldOn({ ...gold, gloves: "none" as const }).gloves, goldOn({ ...gold, gloves: "both" as const }).topA]).toEqual(["gold", gold.topA]);
     // (The number stands in one place: the card and the closet say that one.)
     expect(goldPrize()).toEqual({ name: GOLD.name, at });
     expect(shelf().thing!.items.at(-1)!.deed!.says).toBe(`${at} at One on one`);

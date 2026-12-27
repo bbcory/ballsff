@@ -13,5 +13,7 @@
  "ef_slamhand": [],
  "t_bpass": [],
  "t_bside": [],
- "t_bback": []
+ "t_bback": [],
+ "x_lost": [],
+ "x_wrong": []
 }

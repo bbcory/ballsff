@@ -28,6 +28,8 @@ describe("ONE ON ONE's end", () => {
     const best = oneEndCues("best", 1, 101);
     expect(best.map((c) => c.id)).toEqual(["oneBest", "fenceRoar"]);
     expect(best[0]!.vol).toBeGreaterThan(0.56);
+    // (They went up for the last ball a moment ago: not again.)
+    expect(oneEndCues("best", 1, 102, 2).map((c) => c.id)).toEqual(["oneBest"]);
   });
   it("does nothing where there is no sound", () =>
     expect(() => (oneEndSound("best"), oneEndQuiet())).not.toThrow());

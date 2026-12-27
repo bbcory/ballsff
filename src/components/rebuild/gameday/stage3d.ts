@@ -63,6 +63,8 @@ let arcade: typeof import("./arcade-stadium") | null = null;
 /** A Park field in the stadium's place (lib/park/field.ts): only loaded for a game that is played on one. */
 let parkFields: typeof import("@/components/park/fields/own-arena") | null = null;
 /** Seconds from a corner's hands leaving to their landing (receiver against corner). */
+/** His street clothes as one text, to tell whether he has changed. */
+const wearing = (id: string): string => JSON.stringify(street.of?.(id) ?? 0);
 const LAND = GUARD.contact;
 /** The frame a corner's shoulder is in the man (cbPop, cbPopOff). */
 const POP = 4;
@@ -2658,6 +2660,8 @@ export class Stage {
    *  change of possession, kick and pick stood the game still for a third of a second. */
   private closet = new Map<string, Rig>();
   private keys = new Map<string, string>();
+  /** What each man on the stage had on from the street when his body was made. */
+  private wore = new Map<string, string>();
   /** Men still to be made, a few a picture. */
   /**
    * A screen with a loop of its own (borrowStage sets it): hold the first picture until the players' paints are built off
@@ -2678,8 +2682,9 @@ export class Stage {
   private readonly late: THREE.Object3D[] = [];
   private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
+  // (His street clothes too: a figure kept from the go before is not him any more once he has put something else on.)
   private keyOf(e: Ent, m: TeamMats): string {
-    return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0)].join("|");
+    return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0), JSON.stringify(street.of?.(e.id) ?? 0)].join("|");
   }
   private matsFor(e: Ent, kit: Kit): TeamMats {
     return (kit.swap ? e.side === "d" : e.side === "o") ? this.mats!.a : this.mats!.b;
@@ -2692,6 +2697,7 @@ export class Stage {
     const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
+    this.wore.set(e.id, wearing(e.id));
     this.rigGroup.add(rig.root);
     this.rigGroup.add(rig.shadow);
   }
@@ -2706,6 +2712,7 @@ export class Stage {
       else r.dispose();
     }
     this.keys.clear();
+    this.wore.clear();
     this.rigs.clear();
     this.toMake = [];
     this.real = real;
@@ -4938,9 +4945,10 @@ export class Stage {
       this.fum = this.meet = null;
       this.freed = this.traded = this.userSwat = false;
       this.away = this.punt = -1;
+      // (Not one who has put on something else since: his body is made in what he wears now.)
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
-      if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
+      if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id) && this.wore.get(e.id) === wearing(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
     // (Not with a kicker out there, nor while a man walks off between plays: career.)

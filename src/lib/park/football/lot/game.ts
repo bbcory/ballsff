@@ -345,10 +345,10 @@ function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 
   const yd = (n: number) => `${Math.abs(Math.round(n))} ${Math.abs(Math.round(n)) === 1 ? "yard" : "yards"}`;
   if (was.tryFor) return us || them ? { text: `Good. ${us || them} more.`, good: us > 0 } : { text: "No good.", good: theirs };
   if (us >= 6) return { text: theirs ? "Run all the way back. Touchdown." : "Touchdown.", good: true };
-  if (them >= 6) return { text: theirs ? "Touchdown for them." : "Picked off and run back.", good: false };
-  if (us === 2 || them === 2) return { text: "Tackled behind the goal line. Two points.", good: us > 0 };
-  if (r.kind === "int") return { text: theirs ? "Picked off. Your ball." : "Picked off.", good: theirs };
-  if (r.kind === "fum") return { text: theirs ? "They dropped it. Your ball." : "Fumbled away.", good: theirs };
+  if (them >= 6) return { text: theirs ? "Touchdown for them." : "Picked off and run back. Touchdown for them.", good: false };
+  if (us === 2 || them === 2) return { text: us > 0 ? "Tackled behind their goal line. Two points for you." : "Tackled behind your goal line. Two points for them.", good: us > 0 };
+  if (r.kind === "int") return { text: theirs ? "Picked off. Your ball." : "Picked off. Their ball.", good: theirs };
+  if (r.kind === "fum") return { text: theirs ? "They dropped it. Your ball." : "You dropped it. Their ball.", good: theirs };
   const turned = g.poss !== was.poss;
   const first = !turned && !was.over && g.over;
   const what = r.kind === "sack" ? `Sacked, ${yd(r.yards)} back` : r.kind === "inc" || r.kind === "away" ? "Incomplete" : r.yards >= 0 ? `${yd(r.yards)}` : `${yd(r.yards)} back`;

@@ -609,7 +609,7 @@ function Hud({
   return (
     <>
     {guard}
-    <div className={`pointer-events-none absolute left-3 z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
+    <div className={`pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
       {/* (His own is said at the arc: practice.tsx.) */}
       {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
@@ -633,7 +633,7 @@ function GuardButton({ game }: { game: ParkGame }) {
         keepGuard(phone(), on ? "A" : "B");
         setOn(!on);
       }}
-      className="absolute left-3 top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
+      className="absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
     >
       <span>
         <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
@@ -697,7 +697,7 @@ function End({
     <div
       role="dialog"
       aria-label={won ? "You won" : "You lost"}
-      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pt-[58px]"
+      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pb-[max(0.75rem,calc(var(--safe-bottom,0px)+0.25rem))] pt-[58px]"
       style={{ touchAction: "none" }}
     >
       <div className="rounded-2xl border border-border bg-background/85 px-6 py-3 text-center">

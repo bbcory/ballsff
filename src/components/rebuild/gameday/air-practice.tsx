@@ -2,7 +2,7 @@
  * One ball after another (free football, slice A; rules in lib/rebuild/play/air.ts). Left thumb runs him anywhere, right thumb: JUMP, and DIVE. The ball has a tail and
  * one ring where it is meant to be met. Nothing else is on the field.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { Repeat } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
@@ -145,6 +145,8 @@ export interface OneHooks {
   /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
   sees?(s: AirPractice, at: (x: number, y: number, z: number) => readonly [number, number, number, boolean]): void;
 }
+/** His thumbs and what stands at the top keep clear of the notch and of the home bar's end. (Without a notch 1.5 and 0.75 rem, as it was.) */
+const EDGES = { "--al": "max(1.5rem, calc(var(--side-l, 0px) + 0.5rem))", "--ar": "max(1.5rem, calc(var(--side-r, 0px) + 0.5rem))", "--at": "max(0.75rem, var(--side-l, 0px))", "--au": "max(0.75rem, var(--side-r, 0px))" } as CSSProperties;
 export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top }: { one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
@@ -154,6 +156,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [tally, setTally] = useState({ good: 0, all: 0 });
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
+  const jumpAt = useRef<HTMLButtonElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
   // (ONE ON ONE has a run after the catch, and that is only in B and C: there he never plays in A, and the button goes between those two.)
   const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one && chose === "A" ? "B" : chose;
@@ -344,7 +347,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
         }
         if (now2 instanceof CoverOne && !now2.end && now2.phase !== "pre") closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), now2.close);
-        if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
+        if (tight) hits.draw(c, w, h, stage.ballAt(), [jumpAt.current ? jumpAt.current.offsetLeft + 58 : w - 82, h - 158]);
       }
     };
     raf = requestAnimationFrame(loop);
@@ -400,7 +403,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (sim.current?.press(kind)) haptic("medium");
   };
   return (
-    <GameScreen className="flex select-none flex-col bg-background">
+    <GameScreen className="flex select-none flex-col bg-background" style={EDGES}>
       <div
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
@@ -434,7 +437,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           )}
         </div>
         )}
-        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (
           <>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
@@ -474,13 +477,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         </div>
         {!done && (
         <>
-        <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
+        <div className="pointer-events-none absolute bottom-6 left-[var(--al,1.5rem)] h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
-        <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
+        <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[calc(var(--ar,1.5rem)+126px)] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
           DIVE
         </button>
-        <button type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
+        <button type="button" aria-label="Jump" ref={jumpAt} onPointerDown={go("jump")} className="absolute bottom-6 right-[var(--ar,1.5rem)] h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
         </>

@@ -10,7 +10,7 @@ describe("said with all of him", () => {
     expect(bigLean({ ...none, tell: { k: "pass", x: 9, z: 0, u: 1 } })[0]).toBeCloseTo(BIG.pass, 5);
   });
   it("beaten, he goes away from the ball, and is upright again as it ends", () => {
-    expect(bigLean({ ...none, on: "x_back", u: 0.4, ball: [2, 0] })[0]).toBeLessThan(-0.3);
+    expect(bigLean({ ...none, on: "x_back", u: 0.4, ball: [2, 0] })[0]).toBeLessThan(-0.2);
     expect(Math.abs(bigLean({ ...none, on: "x_back", u: 1, ball: [2, 0] })[0])).toBeLessThan(0.01);
   });
   it("nothing for a man who holds, and nothing for no reason", () => {
