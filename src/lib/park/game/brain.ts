@@ -290,6 +290,8 @@ function release(sim: HoopSim, h: Ent, br: Brain) {
 
 const coverOf = (br: Brain): Cover => (br.scheme === "press" ? "press" : br.scheme === "switch" ? "switch" : br.scheme === "double" ? "double" : "man");
 
+/** A teammate who has won the ball back gives it to a person: how free he has to be, and how likely it may be picked off. */
+const GIVE = { open: -0.15, risk: 0.12 } as const;
 /** Out past the arc with it: to a man who is already out there, or on the dribble. */
 function takeBack(sim: HoopSim, h: Ent) {
   const a = sim.arc!;
@@ -309,6 +311,10 @@ function takeBack(sim: HoopSim, h: Ent) {
   h.tx = clamp(h.x + (ux / l) * 9, 2, CT.w - 2);
   h.ty = clamp(h.y + (uy / l) * 9, 2, PARK.deep);
   if (sim.n % 6 !== 0 || h.caught < 12) return;
+  // He has just won it back, and a person on his team is free: it is his at once, wherever he stands, and he brings it out himself. (He used to
+  // bring it out for him: that was one more wait after their whole trip.) Covered, or with somebody in the lane, he doesn't force it.
+  const me = sim.side(0).filter((m) => m !== h && own(sim, m)).sort((x, y) => sim.openness(y) - sim.openness(x))[0];
+  if (me && sim.openness(me) > GIVE.open && sim.passRisk(h, me).p < GIVE.risk) return sim.throwBall(h, me.i);
   // Somebody out there already, with nothing between: it is quicker thrown. (A person on the team gets it first.)
   let to: Ent | null = null;
   let top = 0.25;

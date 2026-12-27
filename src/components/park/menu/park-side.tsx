@@ -62,8 +62,11 @@ function Eight({ teams, record, now }: { teams: readonly SideTeam[]; record: Sid
   const beaten = (t: SideTeam) => (record[t.id]?.[0] ?? 0) > 0, n = teams.filter(beaten).length;
   return (
     <span role="img" aria-label={`${n} of ${teams.length} beaten`} className="flex gap-1.5 pr-0.5">
+      {/* (The list's own green check for a beaten one: filled dots in the teams' colors were read as a schedule.) */}
       {teams.map((t) => (
-        <i key={t.id} className={`h-3 w-3 rounded-full ${beaten(t) ? "border border-foreground/50" : "border-2 border-foreground/35"} ${t.name === now ? "outline outline-2 outline-offset-2 outline-foreground" : ""}`} style={beaten(t) ? { background: t.c } : undefined} />
+        <i key={t.id} className={`grid h-3.5 w-3.5 place-items-center rounded-full ${beaten(t) ? "text-success" : "border-2 border-foreground/35"} ${t.name === now ? "outline outline-2 outline-offset-1 outline-foreground" : ""}`}>
+          {beaten(t) && <Check className="h-3.5 w-3.5" strokeWidth={4} />}
+        </i>
       ))}
     </span>
   );
@@ -135,7 +138,7 @@ export function ParkSide({ next, who, court, cut, feature, doors, teams, record,
   return (
     <>
       {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
-      <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
+      <div className={`pk-page grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>

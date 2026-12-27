@@ -38,7 +38,7 @@ import {
   type GymRun,
 } from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
-import {
+import { firstBasket, firstDone,
   beaten,
   beatenTeams,
   countGame,
@@ -253,7 +253,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           c: first === GYM ? undefined : parkTeam(first).c,
           line: first === GYM ? GYM_LINE : parkTeam(first).weakness,
           bill: billOf(lastScore(phone(), "hoops", first)),
-          button: next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again",
+          button: next || !last ? "Play" : "Play again",
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
@@ -339,7 +339,8 @@ function Game({
   // (It is the other team's court: the place wears their name and colors.)
   const [{ seed, start, gym }, setRun] = useState(() => {
     theirCourt(foe, court);
-    const seed = from?.seed ?? newSeed();
+    // (An even seed gives him the ball first, game.ts: for the first game he ever plays here, to try walking and shooting before anybody comes at him.)
+    const some = newSeed(), seed = from?.seed ?? (Object.keys(recordOf(phone())).length ? some : some - (some % 2));
     return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
   });
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
@@ -377,12 +378,15 @@ function Game({
       ...(!five && keptGuard(phone()) === "B" ? { ahead: true } : {}),
       // (His five's run so far, for the drawing only: no rule reads it.)
       ...(five ? { wins: gym.wins } : {}),
+      // (His very first game: a wide gold on the bar until his first basket.)
+      ...(!five && firstBasket(phone(), "three", !start && !Object.keys(recordOf(phone())).length) ? { wide: true } : {}),
       ...(start
         ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
     let score = game.sim.score[0] + game.sim.score[1];
+    let wide = game.wide;
     const sim = game.sim;
     const them: CourtKit = five
       ? GYM_KIT
@@ -440,6 +444,7 @@ function Game({
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
           game.step();
+          if (wide && (game.over || !game.wide)) (wide = false), firstDone(phone(), "three");
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;
@@ -604,7 +609,7 @@ function Hud({
   return (
     <>
     {guard}
-    <div className={`pointer-events-none absolute left-3 z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
+    <div className={`pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
       {/* (His own is said at the arc: practice.tsx.) */}
       {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
@@ -628,7 +633,7 @@ function GuardButton({ game }: { game: ParkGame }) {
         keepGuard(phone(), on ? "A" : "B");
         setOn(!on);
       }}
-      className="absolute left-3 top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
+      className="absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
     >
       <span>
         <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
@@ -691,13 +696,13 @@ function End({
   return (
     <div
       role="dialog"
-      aria-label={won ? "You win" : "You lost"}
-      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pt-[58px]"
+      aria-label={won ? "You won" : "You lost"}
+      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pb-[max(0.75rem,calc(var(--safe-bottom,0px)+0.25rem))] pt-[58px]"
       style={{ touchAction: "none" }}
     >
       <div className="rounded-2xl border border-border bg-background/85 px-6 py-3 text-center">
         <p className="flex items-baseline justify-center gap-5 font-display text-5xl leading-none">
-          <span className={won ? "text-success" : ""}>{won ? "You win" : "You lost"}</span>
+          <span className={won ? "text-success" : ""}>{won ? "You won" : "You lost"}</span>
           <span className="tabular-nums">
             {us} - {them}
           </span>
@@ -731,7 +736,7 @@ function End({
           onClick={onAgain}
           className={`min-h-12 rounded-2xl font-bold ${next ? "border border-border bg-background/85 px-6" : "bg-primary px-7 text-primary-foreground"}`}
         >
-          {foe !== GYM ? "Run it back" : won ? "Next five" : "Get back in"}
+          {foe === GYM && won ? "Next five" : "Play again"}
         </button>
         {next && (
           <button

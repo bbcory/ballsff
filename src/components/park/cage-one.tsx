@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDressed } from "@/components/park/clothes/in-game";
-import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { oneOutfits } from "@/components/park/clothes/one-outfits";
 import { RowEnd } from "@/components/park/menu/row-end";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
@@ -14,7 +15,7 @@ import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba
 import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
-import { phone } from "@/lib/park/kept";
+import { firstBasket, firstDone, phone } from "@/lib/park/kept";
 import { backOne, beginOne, endOne, keepOne, keptOne, type OneGame } from "@/lib/park/one-kept";
 import { habitLine, knownMen, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -40,7 +41,8 @@ const hisBall = (seed: number) => seed - (seed % 2);
 /** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
   const m = oneMan(number), t = m.team;
-  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 });
+  // (The place notices how far his row has come: courts/cage.ts. The man's number is one more than the wins before him.)
+  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 }, number - 1);
 }
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
@@ -51,6 +53,8 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
    */
   const comes = useRef<OneGame | null>(null);
   const came = useRef(1);
+  /** Nobody had played here on this phone when this opened. */
+  const firstHere = useRef(false);
   useEffect(() => {
     const off = () => void (came.current = 1);
     window.addEventListener("pointerdown", off, true);
@@ -60,6 +64,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
     // (Opened from the card where a rematch waits: that one.)
+    firstHere.current = neverHere();
     const kept = keptOne(phone()).game, back = backOne(phone(), newSeed(), you);
     const g = (back ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
     // (A new man comes in. One he was already playing, or plays again, is standing there.)
@@ -68,7 +73,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     return g;
   });
   const man = useMemo(() => oneMan(run.number), [run.number]);
-  useDressed(() => gameOutfits(man.team.id, myOutfit(), me.id), run.seed);
+  useDressed(() => oneOutfits(man, myOutfit(), me.id), run.seed);
   useEffect(() => {
     hisCourt(run.number);
     return () => setParkCourt(null);
@@ -83,11 +88,13 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   /** How it ended, from the moment it is won or lost. */
   const [ended, setEnded] = useState<Ended | null>(null);
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
-    const setup = oneSetup(me, run.number, run.seed);
+    // (His very first game here: a wide gold on the bar until his first basket.)
+    const setup = { ...oneSetup(me, run.number, run.seed), ...(firstBasket(phone(), "one", firstHere.current) ? { wide: true } : {}) };
     const game = run.save ? ParkGame.load(setup, run.save) : new ParkGame(setup);
     came.current = comes.current === run && !run.save ? 0 : 1;
     const sim = game.sim;
     let score = sim.score[0] + sim.score[1];
+    let wide = game.wide;
     const has = () => game.has(0);
     const pad: Pad = {
       stick: (dx, dy) => game.stick(0, dx, dy),
@@ -135,6 +142,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
           game.step();
+          if (wide && (game.over || !game.wide)) (wide = false), firstDone(phone(), "one");
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away, or give it back.
           acc = 0;
@@ -271,7 +279,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
       >
         <div className="w-[min(420px,92%)] rounded-2xl border border-border bg-background p-5 text-center">
           <p className="font-display text-4xl leading-none">Leave?</p>
-          <p className="mt-2 text-[15px] leading-snug">Walking out is a loss. Your row ends here.</p>
+          <p className="mt-2 text-[15px] leading-snug">Walking out is a loss. Your streak ends here.</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button type="button" onClick={onWalk} className="min-h-12 rounded-2xl border border-border bg-surface px-4 font-bold">
               Leave
@@ -296,7 +304,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         </div>
       )}
       {his && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 flex flex-col items-start gap-1.5">
           <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
             HE HAS TO TAKE IT BACK
           </span>

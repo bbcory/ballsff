@@ -42,6 +42,8 @@ export interface ParkRules {
   habit?: Habit;
   /** After this many steps of play the next basket wins, whoever makes it. */
   last?: number;
+  /** The first game somebody ever plays here: the gold on his shot bar is wide until he has made a basket (`WIDE`). The door says so, nobody else. */
+  wide?: boolean;
   /** A game carried on: how many steps had been played before (the game underneath counts from 0 again). */
   ago?: number;
   /** Who has it first: 0 home, 1 away. */
@@ -62,6 +64,8 @@ export const PARK = {
   by: 2,
   /** Seconds to shoot once it is cleared (the arcade game's own), and steps nobody can strip the man taking it out after a basket. */
   shot: 12,
+  /** A team of the computer's alone, against people: every second of its trip is somebody's wait. */
+  theirs: 9,
   grace: 75,
   /** The check: where the ball starts, and the two wings. */
   top: [25, 30.4] as readonly [number, number],
@@ -151,6 +155,8 @@ export class Park {
   stops = 0;
   /** The next basket wins (`ParkRules.last`): from the step it began. The event `sudden` says so once. */
   sudden = false;
+  /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
+  wide = 0;
   waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
@@ -188,10 +194,11 @@ export function parkWinner(score: readonly [number, number], rules: ParkRules): 
   return score[0] > score[1] ? 0 : 1;
 }
 
-/** The middle of the scoreboard: what it is played to, or "POINT" when the next basket can win it for somebody. */
+/** The middle of the scoreboard: what it is played to, "POINT" when the next basket can win it for somebody, "WINS" (under NEXT) once the next basket wins it for anybody. */
 export function parkBoard(sim: HoopSim): string {
   const r = sim.park!.rules;
   const [to, by] = [r.to ?? PARK.to, r.by ?? PARK.by];
+  if (sim.park!.sudden && sim.phase !== "final") return "WINS";
   const most = r.ones ? 2 : 3;
   const [a, b] = sim.score;
   const can = (x: number, y: number) => x + most >= to && x + most - y >= by;
@@ -203,6 +210,8 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
   if (r.k !== "make" && r.k !== "ft") return false;
+  // (His first basket: from here on the bar is everybody's.)
+  if (p.wide && r.k === "make" && p.people.has(r.e)) p.wide = 0;
   let w = parkWinner(sim.score, p.rules);
   // (Long enough: this basket wins it, however the score stood. It takes him to what the game is played to, so whoever has won is always the one
   // with more, on the board, in the row and in what is kept.)
@@ -309,6 +318,13 @@ function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, n
   return { top, spots };
 }
 
+/** Seconds to shoot for the team that has it. */
+export const shotOf = (sim: HoopSim): number => {
+  const p = sim.park!;
+  if (p.rules.run || !p.people.size) return PARK.shot;
+  for (const i of p.people) if (sim.ents[i]!.team === sim.offTeam) return PARK.shot;
+  return PARK.theirs;
+};
 /** One on one: how long a basket has to itself, the longest until somebody has it, and how near he has to be (steps, feet); `start`: the ball up top at the start and after a whistle. */
 export const RUN = { start: 40, net: 16, most: 54, near: 3.4 } as const;
 function startRun(sim: HoopSim, keeps: boolean) {
@@ -322,6 +338,24 @@ function startRun(sim: HoopSim, keeps: boolean) {
   p.clear = false;
   p.held = p.since = p.still = 0;
   sim.arc!.tell = null;
+}
+/**
+ * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
+ * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
+ */
+export const CHASE = { near: 11, low: 7 } as const;
+export function parkChase(sim: HoopSim) {
+  const b = sim.ball;
+  if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
+  // (Three on three: only if nobody is anywhere near it.)
+  if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
+  for (const s of [0, 1] as const) {
+    const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
+    if (!free.length) continue;
+    const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
+    [e.tx, e.ty] = [b.x, b.y];
+  }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
 export function parkRun(sim: HoopSim) {
@@ -342,8 +376,8 @@ export function parkRun(sim: HoopSim) {
   e.stun = 0;
   Object.assign(b, { state: "held", holder: e.i, fl: null });
   e.caught = 0;
-  sim.clock = PARK.shot * 60;
-  sim.arc!.pace = PARK.shot * 60;
+  sim.clock = shotOf(sim) * 60;
+  sim.arc!.pace = shotOf(sim) * 60;
   sim.events.push({ k: "catch", n: sim.n, e: e.i });
   p.run = null;
   p.free = true;
@@ -383,8 +417,8 @@ export function parkCheck(sim: HoopSim) {
     p.check = null;
     p.clear = true;
     p.held = p.since = p.still = 0;
-    sim.clock = PARK.shot * 60;
-    sim.arc!.pace = PARK.shot * 60;
+    sim.clock = shotOf(sim) * 60;
+    sim.arc!.pace = shotOf(sim) * 60;
     sim.ctrl[0] = top.i;
     if (sim.human[1]) sim.ctrl[1] = top.man;
     for (const e of sim.ents) e.late = 0;
@@ -493,6 +527,8 @@ export function personOf(sim: HoopSim, side: 0 | 1): Ent | null {
   return null;
 }
 
+/** Half of the wide gold, in steps of a sixtieth: a release a sixth of a second off is still in it. (About two and a half times a good shooter's.) */
+export const WIDE = 10;
 /** A check at the top: the game's start, and after every whistle. Three spots, a man on each, the ball up top. */
 export function parkIn(sim: HoopSim) {
   const p = sim.park!;
@@ -501,6 +537,7 @@ export function parkIn(sim: HoopSim) {
     return;
   }
   if (sim.n === 0) {
+    if (p.rules.wide) p.wide = WIDE;
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     for (const e of sim.ents) if (e.team === 1 && p.rules.persons1?.includes(e.pl.id)) p.people.add(e.i);
@@ -576,8 +613,8 @@ export function parkSteer(sim: HoopSim) {
       p.free = false;
       p.since = 0;
       // The clock to shoot starts now.
-      sim.clock = Math.max(sim.clock, PARK.shot * 60);
-      sim.arc!.pace = Math.max(sim.arc!.pace, PARK.shot * 60);
+      sim.clock = Math.max(sim.clock, shotOf(sim) * 60);
+      sim.arc!.pace = Math.max(sim.arc!.pace, shotOf(sim) * 60);
     }
   }
   if (p.out >= 0 && b.state !== "pass") p.out = -1;

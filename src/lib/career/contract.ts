@@ -351,6 +351,11 @@ export interface GrowthTable {
   age(pos: CareerPos, age: number): { gain: number; fade: number };
   /** Which attributes are "the body" and fade first. */
   physical: string[];
+  /**
+   * One lesson a game (arcade): all a game teaches goes to one rating he used, this much of it, and not a little to twenty. (Less than all of
+   * it: a rating he uses lifts his overall more than the twenty small bits did.) Left out: this sport grows as it always has.
+   */
+  lesson?: number;
 }
 
 export interface EngineKit {

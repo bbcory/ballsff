@@ -21,6 +21,7 @@ import { mixSeed } from "@/lib/games/rng";
 import { usualPro, type Usual } from "@/lib/rebuild/nba/play/keyed";
 import { NGameSim, type SideInput } from "@/lib/rebuild/nba/engine";
 import { autoPlan, buildSide, type RotationPlan } from "@/lib/rebuild/nba/rotation";
+import { ballAfter, endOf, feedBig, isPost, setTrip, tooLate, tripOver, tripsFor, tripState, tripWords, type Trip, type TripKind, type TripState } from "./trips";
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
 import { clamp } from "@/lib/rebuild/nba/play/court";
 import { STRETCH_CLOCK } from "@/lib/rebuild/nba/play/arcade";
@@ -43,6 +44,9 @@ export interface Stretch {
   to: number;
   /** "run" (the end of one of his runs), or a moment's key. */
   k: string;
+  /** One trip, and whether it follows straight on the one before (trips.ts). */
+  trip?: TripKind;
+  on?: boolean;
   title: string;
   note: string;
 }
@@ -65,6 +69,8 @@ export interface GameTune {
   stunts?: boolean;
   /** With it: "knowing what is coming" (arcade.ts `read`). */
   read?: boolean;
+  /** Just the moments is played a trip at a time (trips.ts). */
+  trips?: boolean;
 }
 
 const ADD: [number, keyof PStat][] = [
@@ -138,6 +144,10 @@ export class CareerGame {
   private readonly players = new Map<string, PPlayer>();
   readonly grader = new Grader();
   readonly stretches: Stretch[];
+  /** One trip at a time (trips.ts): tonight's, which is next, and how the one being played goes. */
+  private readonly trips: Trip[] | null = null;
+  private trip: TripState | null = null;
+  private tripAt = 0;
   /** The stretch being played, or null while the engine has the game. */
   hoop: HoopSim | null = null;
   now: Stretch | null = null;
@@ -243,7 +253,8 @@ export class CareerGame {
       this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
       for (const s of this.eng.sides) s.to = TIMEOUTS[ask.level];
     }
-    this.stretches = shifts ? [] : ask.mode === "moments" ? momentsFor(usSide.grid, this.idx, closes || ask.trust >= 55, this.plen) : runsFor(usSide.grid, this.idx, this.plen);
+    if (tune.trips && tune.arcade && ask.mode === "moments") this.trips = tripsFor(usSide.grid, this.idx, this.plen);
+    this.stretches = shifts || this.trips ? [] : ask.mode === "moments" ? momentsFor(usSide.grid, this.idx, closes || ask.trust >= 55, this.plen) : runsFor(usSide.grid, this.idx, this.plen);
   }
 
   get over(): boolean {
@@ -477,6 +488,7 @@ export class CareerGame {
   /** The next stretch, if the clock has reached it. Stretches the game has already gone past are dropped. */
   private due(): Stretch | null {
     const e = this.eng;
+    if (this.trips) return this.dueTrip(this.trips);
     while (this.next < this.stretches.length) {
       const w = this.stretches[this.next]!;
       // Overtime stretches are added when overtime happens.
@@ -499,6 +511,32 @@ export class CareerGame {
     }
     return null;
   }
+
+  /** The next trip: at its time, once the side it is about has the ball. */
+  private dueTrip(trips: Trip[]): Stretch | null {
+    const e = this.eng;
+    // (Overtime: a stop and a shot of his own.)
+    if (e.per >= 4 && !this.skip && !trips.some((t) => t.per === e.per)) trips.push({ per: e.per, from: 75, k: "def", first: true }, { per: e.per, from: 40, k: "off", first: false });
+    while (this.tripAt < trips.length) {
+      const t = trips[this.tripAt]!;
+      if (e.per > t.per || (e.per === t.per && tooLate(e.left))) {
+        this.tripAt++;
+        continue;
+      }
+      if (e.per < t.per || e.left > t.from + 0.01) return null;
+      const lead = this.score[0] - this.score[1];
+      if (t.first) endOf(trips, this.tripAt, lead);
+      if ((t.k === "def") === (e.ball === this.side)) return null;
+      // (The first of a pair the clock ran past: the other one opens it.)
+      const on = !t.first && trips[this.tripAt - 1]?.per === t.per && this.opened === this.tripAt - 1;
+      this.tripAt++;
+      const big = this.ask.player.pos === "C" || this.ask.player.pos === "PF";
+      return { per: e.per, from: e.left, to: 0, k: t.k, trip: t.k, ...(on ? { on: true } : {}), ...tripWords({ per: e.per, from: e.left, k: t.k }, lead, big, isPost(this.tripAt - 1)) };
+    }
+    return null;
+  }
+  /** Which of tonight's trips was the last to be played. */
+  private opened = -1;
 
   private open(w: Stretch): boolean {
     const e = this.eng;
@@ -559,6 +597,12 @@ export class CareerGame {
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
+    if (w.trip) {
+      this.opened = this.tripAt - 1;
+      setTrip(this.hoop, w.trip, isPost(this.tripAt - 1));
+      this.trip = tripState(this.hoop, w.trip);
+      if (w.on) this.word = { n: -this.tripAt, text: w.note };
+    }
     return true;
   }
 
@@ -579,6 +623,7 @@ export class CareerGame {
         if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= this.ball.anyway * 100) h.asked.ball = -999;
       }
     } else if (this.warm !== null) [h.cred, this.warm] = [this.warm, null];
+    if (this.trip) feedBig(h, this.trip);
     h.step();
     this.grader.step();
     if (h.events.length > this.seenEv) {
@@ -587,6 +632,7 @@ export class CareerGame {
     }
     if (h.phase === "final") return true;
     if (!h.me()) return true;
+    if (this.trip) return tripOver(h, this.side, this.trip);
     if (this.coach) return false;
     // (`flow`: nothing stops after a basket, so it is over as the ball goes through.)
     return h.gclock <= w.to * HZ && ((h.phase === "dead" && !h.lining) || (!!h.arc?.out && !h.arc.out.taken));
@@ -687,7 +733,8 @@ export class CareerGame {
     }
     e.n += h.trips;
     e.left = Math.max(0, h.gclock / HZ);
-    e.ball = (1 - h.offTeam) as 0 | 1;
+    e.ball = this.trip ? ballAfter(h) : ((1 - h.offTeam) as 0 | 1);
+    this.trip = null;
     const benched = !h.me();
     const shift = this.shiftGrade();
     this.hoop = null;
@@ -716,6 +763,7 @@ export class CareerGame {
   simRest() {
     this.settle();
     this.next = 999;
+    this.tripAt = 999;
     this.skip = true;
     let guard = 0;
     while (!this.eng.done && guard++ < 4000) this.eng.step();

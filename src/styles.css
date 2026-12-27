@@ -3477,6 +3477,10 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .nbp-meter[data-grade="early"], .nbp-meter[data-grade="late"], .nbp-meter[data-grade="bad"] { border-color: var(--destructive); }
 /* (No button now: he has to take it back first.) */
 .nbp-shoot[data-off] { opacity: .35; border-style: dashed; filter: grayscale(1); }
+/* (Park: it is coming. A gray ring round the button fills; full, and still not gold, is a fake.) */
+.nbp-shoot[data-in="soon"] { border-color: transparent; }
+.nbp-shoot[data-in="soon"]:not(.absolute) { position: relative; }
+.nbp-shoot[data-in="soon"]::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: conic-gradient(color-mix(in oklab, var(--foreground) 80%, transparent) calc(var(--soon, 0) * 360deg), color-mix(in oklab, var(--foreground) 22%, transparent) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 .nbp-shoot[data-in="good"] { background: var(--success); border-color: var(--success); color: var(--background); }
 .nbp-shoot[data-in="best"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); transform: scale(1.1); box-shadow: 0 0 26px var(--primary); }
 .nbp-shoot[data-in="late"] { background: var(--destructive); border-color: var(--destructive); color: var(--background); }
@@ -3965,6 +3969,10 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-sheet:not(:has(> .rx-sheet-top))::before, .rx-sheet-top::before { content: ""; display: block; width: 2.4rem; height: .3rem; margin: 0 auto .7rem; border-radius: 9px; background: color-mix(in oklab, var(--foreground) 26%, transparent); }
 .rx-sheet-top { position: sticky; z-index: 2; top: -.55rem; display: grid; grid-template-columns: 1fr auto; align-items: center; margin: -.55rem -1rem .3rem; padding: .55rem 1rem .6rem; background: inherit; background: color-mix(in oklab, var(--foreground) 6%, var(--background)); border-radius: 2rem 2rem 0 0; touch-action: none; }
 .rx-sheet-top::before { grid-column: 1 / -1; }
+/* Park's page: the X is 42 px as everywhere, a finger has 48; and held sideways on a very low phone it may be taller, or Play is cut off under a long advice. */
+.rx-sheet:has(.pk-page) .rx-sheet-top .rx-round, .rx-page:has(.pk-room) .rx-page-head .rx-round { position: relative; }
+.rx-sheet:has(.pk-page) .rx-sheet-top .rx-round::after, .rx-page:has(.pk-room) .rx-page-head .rx-round::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+@media (orientation: landscape) and (max-height: 360px) { .rx-sheet:has(.pk-page) { max-height: 97dvh; } }
 .rx-sheet-top h2 { font-size: 1.1875rem; font-weight: 700; line-height: 1.2; }
 .rx-sheet-back[data-out] { opacity: 0; transition: opacity .19s; }
 .rx-sheet-back[data-out] .rx-sheet { transform: translateY(100%) !important; transition: transform .19s ease-in !important; }

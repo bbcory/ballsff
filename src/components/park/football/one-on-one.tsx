@@ -13,7 +13,7 @@ import { type CoverSeen, coverUndone, coverWord } from "@/lib/park/football/one/
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { OneEnd } from "@/components/park/menu/one-end";
-import { FirstWords, standAt, type Word } from "./first-words";
+import { FirstWords, pushTo, standAt, type Word } from "./first-words";
 
 /** What the practice's screen is handed: which ball comes (null: wait, the go is over), and each ball's end. */
 export interface OneHooks {
@@ -49,7 +49,7 @@ export function useOne(/** He covers. */ cover = false) {
   /** The word that is due, only in the first go he ever plays; and what he has done of it. */
   const [word, setWord] = useState<Word | null>(null);
   const [quiet, setQuiet] = useState(false);
-  const spot = useRef<HTMLDivElement | null>(null);
+  const spot = useRef<HTMLDivElement | null>(null), push = useRef<HTMLDivElement | null>(null);
   const [learns] = useState(() => ({ on: isFirst(bestOne(undefined, cover), undefined, cover), done: nothingDone(), covers: coverUndone() }));
   const hooks = useMemo<OneHooks>(
     () => ({
@@ -75,6 +75,7 @@ export function useOne(/** He covers. */ cover = false) {
         if (due === "run" && aim) {
           const [x, y, , seen] = seenAt(aim.x, aim.y, 0.03);
           if (seen) standAt(spot.current, x, y);
+          pushTo(push.current, aim.x - s.me.x, aim.y - s.me.y);
         }
         // (The run after the fourth ball is still part of it.)
         if (goOver(at.current.go) && s.carry?.over !== null) (learns.on = false), setWord(null);
@@ -89,11 +90,11 @@ export function useOne(/** He covers. */ cover = false) {
     setClosed(false);
     setGo(at.current.go);
   }, [cover]);
-  return { go, best, was, got, closed, word, spot, quiet, hooks, again };
+  return { go, best, was, got, closed, word, spot, push, quiet, hooks, again };
 }
 
 /** Over the picture: lights and score at the top; the end of a go in the middle. Only the buttons take a touch. */
-export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, onLeave, onAlone, board, word = null, spot, quiet = false }: { cover?: boolean; /** To the other side of the ball. */ onSide?: () => void; /** A ball is being played, from the snap until it is over: nothing here to tap or to read. */ quiet?: boolean; spot?: RefObject<HTMLDivElement | null>; /** First go ever: what to do now. */ word?: Word | null; /** The go is over and he stands: the end is shown (useOne). Not given: as soon as the fourth ball is counted. */ closed?: boolean; /** The place's own board shows the score (the Lot's): only the four lights here. */ board?: boolean; go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
+export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, onLeave, onAlone, board, word = null, spot, push, quiet = false }: { push?: RefObject<HTMLDivElement | null>; cover?: boolean; /** To the other side of the ball. */ onSide?: () => void; /** A ball is being played, from the snap until it is over: nothing here to tap or to read. */ quiet?: boolean; spot?: RefObject<HTMLDivElement | null>; /** First go ever: what to do now. */ word?: Word | null; /** The go is over and he stands: the end is shown (useOne). Not given: as soon as the fourth ball is counted. */ closed?: boolean; /** The place's own board shows the score (the Lot's): only the four lights here. */ board?: boolean; go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
   const score = goScore(go), over = closed ?? goOver(go);
   const ten = got?.points === MOST.ball, tenAt = got?.n;
   const [big, setBig] = useState(false);
@@ -108,7 +109,7 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
       {/* (A 10, the most a ball can be: the lights and the score big for half a second.) */}
       {!over && (
         <>
-      <div className={`absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex origin-top -translate-x-1/2 items-center gap-3 rounded-full bg-background/70 px-4 py-2 transition-transform duration-150 ${big ? "scale-[1.8]" : ""}`}>
+      <div className={`absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex origin-top -translate-x-1/2 items-center gap-3 rounded-full bg-background/70 px-4 py-2 transition-transform duration-150 ${big ? "scale-[1.8]" : ""}`}>
         <div className="flex items-center gap-2" aria-label={`Ball ${Math.min(go.balls.length + 1, 4)} of 4`}>
           {lights(go).map((l, i) => (
             <span key={i} className={`block h-3.5 w-3.5 rounded-full ${LIGHT[l]}`} />
@@ -116,17 +117,17 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
         </div>
         {!board && <span key={got?.n ?? 0} className={`min-w-[2ch] text-center font-display text-2xl leading-none text-foreground ${got?.points ? "animate-in zoom-in-150 duration-200" : ""}`}>{score}</span>}
       </div>
-      <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+      <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
         Done
       </button>
         </>
       )}
       {onAlone && !over && (
-        <button type="button" onClick={onAlone} className={`pointer-events-auto absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground transition-opacity duration-150 ${quiet ? "!pointer-events-none opacity-0" : ""}`} aria-hidden={quiet}>
+        <button type="button" onClick={onAlone} className={`pointer-events-auto absolute left-[max(0.75rem,var(--side-l,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground transition-opacity duration-150 ${quiet ? "!pointer-events-none opacity-0" : ""}`} aria-hidden={quiet}>
           Warm up alone
         </button>
       )}
-      {!over && spot && <FirstWords word={word} spot={spot} />}
+      {!over && spot && <FirstWords word={word} spot={spot} push={push} />}
       {/* (Made anew for each go: it counts up once when it appears.) */}
       {over && <OneEnd balls={goPoints(go)} kinds={go.balls.map((b) => b.kind)} score={score} was={was} cover={cover} onAgain={onAgain} onLeave={onLeave} />}
       {/* (Between two balls and at the end of a go; the other side begins a go of its own. Third row: "You run" has the second, air-practice.tsx.) */}
@@ -135,7 +136,7 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
           type="button"
           onClick={onSide}
           aria-hidden={quiet && !over}
-          className={`pointer-events-auto absolute z-10 left-[max(0.75rem,env(safe-area-inset-left))] ${over ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+6.5rem)]"} flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground transition-opacity duration-150 active:scale-95 ${quiet && !over ? "!pointer-events-none opacity-0" : ""}`}
+          className={`pointer-events-auto absolute z-10 left-[max(0.75rem,var(--side-l,0px))] ${over ? "top-[max(0.75rem,var(--safe-top,0px))]" : "top-[calc(max(0.75rem,var(--safe-top,0px))+6.5rem)]"} flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground transition-opacity duration-150 active:scale-95 ${quiet && !over ? "!pointer-events-none opacity-0" : ""}`}
         >
           <Repeat className="h-4 w-4 text-primary" aria-hidden />
           {cover ? "Play receiver" : "Play corner"}

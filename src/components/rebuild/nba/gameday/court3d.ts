@@ -454,6 +454,8 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** ...and how long it stays on his own dunk first: until he is on his feet. */
+const SLAM_SEEN = 0.5;
 /** One on one: the longest it takes after a basket until somebody has the ball (`RUN.most` in lib/park/game/rules.ts). */
 const GIVEN = RUN.most;
 /** How hard the picture may set off when it slides over to have you in it (feet a second, a second). */
@@ -526,6 +528,8 @@ export class Court3D {
   /** Non-stop: seconds the camera stays where it was before it goes round (after a charge, so that the hit is seen). */
   private stay = 0;
   private hitAt = -9;
+  /** The last dunk: whose, and when it went in. */
+  private slam = { e: -1, at: -9 };
   private turnAt: { from: THREE.Vector3; look: THREE.Vector3; way: number } | null = null;
   private readonly looked = new THREE.Vector3(0, 4.5, 10);
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
@@ -1910,9 +1914,10 @@ export class Court3D {
       if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
-      if (ck.k === "check" && this.park(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+      if (ck.k === "check" && this.park(sim) && !sim.park?.rules.run && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
         this.checked = checkOf(ck.n, this.checked);
         // (The clock ran out: the game puts the two up top there and then, as in a cut. The ball goes with them, it doesn't race after them across the court.)
         const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
@@ -2049,7 +2054,7 @@ export class Court3D {
     }
     // (The phone looks over the shoulder of the man up top. So the two of them stand across it, half side on: they step into it as they get
     // there and out of it as it goes live, and the ball is seen going between them.)
-    const spots = stopped?.spots;
+    const spots = sim.park?.rules.run ? undefined : stopped?.spots;
     if (stopped && spots && !this.across && spots[stopped.top] && spots[stopped.by]) {
       const [p, q] = [spots[stopped.top]!, spots[stopped.by]!].map(([x, y]) => [this.wx(x), this.wz(y)] as const) as [readonly [number, number], readonly [number, number]];
       const gap = (CHECK_GAP * (sim.ents[stopped.top]!.pl.ht + sim.ents[stopped.by]!.pl.ht)) / 24;
@@ -2527,7 +2532,10 @@ export class Court3D {
     const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
-      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
+      // (His own dunk he sees to the floor: the others have the whole length to come yet. Not a teammate's, he may be on his way back and out of the picture;
+      //  and dunked on, the ball is his team's at once.)
+      const own = this.slam.e === focus && this.clock - this.slam.at < 0.7;
+      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : own ? SLAM_SEEN : 0;
       // Same picture as a moment ago, then swing round to the other basket.
       this.yaw += flip ? -Math.PI : Math.PI;
       this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone().sub(this.slidBy), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
@@ -2596,8 +2604,11 @@ export class Court3D {
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.habit = this.park(sim) ? habitBody(sim, own) : null;
       // (Before the first ball, coming in or already there, he stands the way he always does and not as if it were over.)
+      // (And so before every ball after it: there is no handing over here, they are at it from the moment he has it.)
       if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
-      cx.stop = sim.phase === "live" ? sim.n : cx.stop;
+      if (sim.park?.rules.run && sim.park.check && sim.phase === "live") cx.dead = false;
+      // (The last step of PLAY. A check counts as live to the game, and he would be dealt another way of walking back with every picture of it.)
+      cx.stop = sim.phase === "live" && !this.park(sim)?.check ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));

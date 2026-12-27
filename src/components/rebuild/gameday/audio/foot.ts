@@ -1,7 +1,7 @@
 /** Football: which moments of a down are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
-import { RUSH, type Rand } from "./bodies";
+import { RISE, RUSH, type Rand } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The share of his own top speed that counts as flat out: only then are his steps heard. */
@@ -45,6 +45,8 @@ export interface Coming {
 }
 /** From the touch to the word TOUCHDOWN, when it comes right after (catch-hits.ts `HIT.word`), in seconds. */
 const AFTER = 0.5;
+/** So long before the ball is there nobody makes a sound (seconds): only the ball itself. */
+const BREATH = 0.42;
 /** How a catch feels (BB Players/FEEL.md). A: quiet and dry. B and C: it hits. */
 export type Feel = "A" | "B" | "C";
 /** What the picture calls this catch, when it knows better than the words do. */
@@ -188,6 +190,11 @@ export class FootEar extends Ear {
    * and no bodies but in the air. Null: a game.
    */
   practice: string | null = null;
+  /** There is somebody to beat, so somebody watches. */
+  watched = false;
+  /** The ball they are rising for; and when he last cut a man off his feet. */
+  private rose: object | null = null;
+  private cutAt = -9;
   feel: Feel = "A";
   /** Set for the frame of the touch. */
   called: Hit | null = null;
@@ -207,6 +214,8 @@ export class FootEar extends Ear {
       this.say("bodies", 0.55, at, 0.045);
       this.crowd("moss", 1.25, 0.16);
     } else if (best) this.crowd("cheer", 0.7, 0.2);
+    // (It breaks the silence: then one of them has to say something.)
+    else if (this.watched) this.oneOf(0.36, 0.2);
   }
   /** Not his. Once a ball. */
   private misses() {
@@ -232,6 +241,20 @@ export class FootEar extends Ear {
    */
   coming(w: Coming, m: Mover | undefined, down: number) {
     const b = w.ball;
+    // They see it coming, all together and louder, and hold their breath just before it is there.
+    if (
+      b &&
+      this.hits &&
+      this.watched &&
+      !w.held &&
+      !w.dead &&
+      !b.loose &&
+      this.rose !== b &&
+      b.aim.t - w.t <= RISE + BREATH + 0.05
+    ) {
+      this.rose = b;
+      this.until("fenceRise", 0.24, RISE, b.aim.t - w.t - BREATH);
+    }
     if (b && !w.held && !w.dead && !b.loose && this.rushed !== b) {
       const left = b.aim.t - w.t - RUSH.len;
       // (Asked for a moment ahead, so that it starts on time and not on the next picture.)
@@ -281,6 +304,9 @@ export class FootEar extends Ear {
     if (!on || off < 0.2) this.turning = false;
     else if (!this.turning && off > HARD && v > m.top * 0.5) {
       this.turning = true;
+      // (Back straight after a cut that has just been heard is the same cut.)
+      if (this.now - this.cutAt < 0.8 && this.now - this.lunged > 0.5)
+        return void (this.feetWas = down < 0 ? this.feetWas : down);
       this.say(
         this.stone ? "plantStone" : "plantGrass",
         this.now - this.lunged < 0.5
@@ -295,7 +321,7 @@ export class FootEar extends Ear {
   }
   /** The game stands still: what is on its way stops with it. */
   held() {
-    this.stop("ballIn");
+    (this.stop("ballIn"), this.stop("fenceRise"));
   }
 
   /** Everybody has his feet on the ground: the next ball. */
@@ -336,10 +362,11 @@ export class FootEar extends Ear {
         const o = man(how);
         const at = o ? this.see(o.x, o.y) : w;
         this.turning = true;
+        this.cutAt = this.now;
         this.say(this.stone ? "plantStone" : "plantGrass", 0.28, w);
         this.say(
           this.stone ? "slipStone" : "slipGrass",
-          0.3,
+          0.22,
           at && { pan: at.pan, near: Math.max(0.8, at.near) },
           0.05,
         );
@@ -370,7 +397,7 @@ export class FootEar extends Ear {
       );
     else if (word === "hands") {
       // (Whoever has a hand on it: it isn't coming any more.)
-      if (how !== "nothing") this.stop("ballIn");
+      if (how !== "nothing") (this.stop("ballIn"), this.stop("fenceRise"));
       if (how === "snap" || how === "pick") {
         this.snapped = this.now;
         this.unsay("leather");
@@ -447,7 +474,7 @@ export class FootEar extends Ear {
         if (how === "stumble") this.say("scuff", 0.2, w, 0.13);
       }
     } else if (word === "ball" && who === "ground") {
-      this.stop("ballIn");
+      (this.stop("ballIn"), this.stop("fenceRise"));
       if (this.hits) this.misses();
       this.say(
         this.stone ? "stoneSoft" : "ballTurf",

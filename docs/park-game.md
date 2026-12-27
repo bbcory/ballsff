@@ -52,6 +52,13 @@ both teams: the man on the ball goes where you are going and holds his ground by
 were doing (no dice); a man who is beaten gives way, he is no wall; a dunk needs an open lane, else it is a lay-up; BEAT HIM is said
 when you are past him.
 
+### The very first basket
+
+In the first game somebody ever plays on this phone, once in three on three and once at the Cage, the gold on the shot bar is wide (`WIDE`, a sixth of a
+second either way) until he has made a basket. What is let go in it goes in; outside it a shot is what it always is. Then never again. The doors ask
+`firstBasket` (kept.ts) and pass `wide`; games with others never do. Let go an eighth of a second late, give or take, the first shot goes in 78 of 100
+times in place of 27 to 34 (`scripts/gameday/first-shot.ts`).
+
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.
@@ -69,6 +76,22 @@ you. They
 - throw it to you when you call for it and are open, and give it back sooner than force a shot of their own;
 - take the open shot when you find them;
 - guard their own men, and never reach or jump for you. If you get beaten, that basket usually counts.
+
+### His part in a game
+
+`scripts/gameday/part.ts`, 300 games each against all eight teams, in A and in B. A teammate who has just won the ball back gives it to the person at
+once if he is free, wherever he stands, and the person brings it out himself. Before that the teammate brought it out for him.
+
+| | average, A | average, B | good, A | good, B |
+|---|---|---|---|---|
+| Longest wait in a game, s | 17.0, now 15.6 | 18.1, now 16.3 | 17.2, now 15.9 | 17.9, now 16.2 |
+| One game in ten has one over, s | 24, now 21 | 25, now 21 | 23, now 20 | 25, now 20 |
+| He has the ball in all, s | 26, now 32 | 29, now 36 | 28, now 34 | 32, now 38 |
+| His share of his team's points | 79, now 78% | 77, now 75% | 79, now 75% | 78, now 75% |
+| Wins in 100 | 63, now 63 | 64, now 62 | 81, now 80 | 84, now 82 |
+
+More than half of the longest wait is the other team's own trip (9 s of 16). Nobody lost a game he had no part in: the average and the good thumb never
+had it five times or less, and never scored two points or fewer in a loss.
 
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
@@ -173,6 +196,11 @@ worked out here; nothing is saved yet.
   - shades one side: go the other way and he is on the wrong foot.
   - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first, whatever he does then: stay down.
 - With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
+
+**The first eight are known by one thing each** (`one-looks.ts` hair, beard and build; `clothes/one-outfits.ts` clothes), seen from the game's camera:
+Pops gray curls and beard, Deacon bald with a black beard and cream sleeves, Big Earl a belly and a bucket hat, Jet a white visor and tied-up dreads, Hammer a blond
+mohawk and bare arms, Owl lime headphones and glasses, Beacon a big afro on the tallest man, Net dreads in a coral band. Only in one on one; looks only. Nothing on
+them is ever the player's color. They keep their team's color on top unless it is his. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
 
 Counted with the scripted good thumb and the test squad's first man, 150 games a man, give or take 8 (`scripts/gameday/row.ts`):
 

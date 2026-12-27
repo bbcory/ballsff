@@ -41,7 +41,8 @@ const LOOK = { skin: "#8d5a3c", head: "a", face: {}, hair: { style: "short", col
 // (&dressed=1, football: things nobody can miss, to see that his gear is there.)
 const DRESSED: Record<string, string> = sport === "nfl" && new URLSearchParams(location.search).has("dressed") ? { helmetFinish: "chrome", visor: "gold", mask: "robot", gloves: "qb", towel: "front", towelColor: "#ff2d9b" } : {};
 function make(kit: Kit): CareerSave {
-  const pos = sport === "nba" ? "SG" : "WR";
+  // (&pos=C: another position than the usual guard, to see a big man's night.)
+  const pos = q.get("pos") ?? (sport === "nba" ? "SG" : "WR");
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
@@ -97,7 +98,8 @@ const drillOf = () => loadDrillScreen(sport);
 const gameOf = () => loadGameScreen(sport);
 
 const kit = (await loadKit(sport))!;
-const save = make(kit);
+// (&old=file.json beside this page: a career saved by an older version, opened as it is.)
+const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
 else await writeCareer(save, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });

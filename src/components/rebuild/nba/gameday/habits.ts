@@ -45,8 +45,8 @@ const WITH: Partial<Record<Habit, Body>> = {
   rim: { handle: "o_ankle" },
   waits: { handle: "o_yawn" },
   // (His weight and the ball are there before he goes.)
-  left: { hand: 1, side: 0.25 },
-  right: { hand: -1, side: -0.25 },
+  left: { hand: 1, side: 0.36 },
+  right: { hand: -1, side: -0.36 },
 };
 
 /** From here on it is room he gives (feet): the rules' two are 2.7 and 7. */

@@ -23,7 +23,7 @@ import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole } from "./duel-hud";
+import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, overMe, parkWord } from "./duel-hud";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
@@ -281,7 +281,10 @@ export function PlayField({
   onReplay,
   career,
   opening,
+  park = false,
 }: {
+  /** Park's Lot: its own words for early and late (duel-hud.ts). */
+  park?: boolean;
   /** A game about to start (its own key): the short scene before the first snap may play (pregame/opening.tsx). Never given online or in practice. */
   opening?: string | undefined;
   /**
@@ -416,8 +419,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -752,13 +755,13 @@ export function PlayField({
         if (e.startsWith("snag:")) {
           // Say how the tap went, over the man it was thrown to.
           const who = s.ball.held ?? s.result?.target ?? "";
-          bits.current.tags.push({ id: who, text: e === "snag:perfect" ? "PERFECT TIMING" : e === "snag:good" ? "GOOD TIMING" : "TOO EARLY", life: 1.3, plain: true });
+          bits.current.tags.push({ id: who, text: e === "snag:perfect" ? "PERFECT TIMING" : e === "snag:good" ? "GOOD TIMING" : cb.current.park ? parkWord("TOO EARLY") : "TOO EARLY", life: 1.3, plain: true });
         }
         if (s.arc) {
           const word = arcadeWord(e);
           if (word) {
             bits.current.tags = bits.current.tags.filter((t) => t.id !== word.id);
-            bits.current.tags.push({ id: word.id, text: word.text, life: 1.1, plain: !word.big });
+            bits.current.tags.push({ id: word.id, text: cb.current.park ? overMe(e, word.text, cb.current.career?.me) : word.text, life: 1.1, plain: !word.big });
           }
           // A clean one stops the world for a blink, the way a big hit does.
           if ((e.startsWith("beat:") && e.endsWith(":2")) || e.startsWith("bighit:")) {
@@ -774,8 +777,9 @@ export function PlayField({
             // One big word, in place of the small ones over the two men.
             const [, , by, on] = e.split(":");
             bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
-            const says = koSays(e);
-            if (says) setKo({ text: says, of: s });
+            // (Park: only what he did or what was done to him, and which of the two it was.)
+            const me = cb.current.career?.me, says = koSays(e);
+            if (says) (!cb.current.park || by === me ? setKo({ text: says, of: s }) : on === me && setKo({ text: "HE FLATTENED YOU", of: s }));
             // (Not the tackler a runner flattened: that play goes on without him.)
             if (!e.startsWith("ko:koTruck")) koOn.current = { of: s, on: on ?? "" };
           }
@@ -959,7 +963,7 @@ export function PlayField({
         o3.stepPast = s.free ? acc : 0;
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
-        if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h);
+        if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h, cb.current.park);
         if (s.gap && !cb.current.calling) drawHole(c, o3, s, v.w, v.h);
         if (s.arc && !cb.current.calling && !inDuel(s)) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {

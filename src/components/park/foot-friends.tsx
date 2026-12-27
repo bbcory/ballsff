@@ -130,13 +130,13 @@ const Page = ({
   onBack: () => void;
   children: React.ReactNode;
 }) => (
-  <div className="fixed inset-0 z-[60] flex flex-col bg-background text-foreground">
+  <div className="fixed inset-0 z-[60] flex flex-col bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-foreground">
     <div className="flex items-center gap-3 px-4 pb-2 pt-[calc(var(--safe-top,0px)+12px)]">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="grid h-10 w-10 place-items-center rounded-full border border-border"
+        className="grid h-11 w-11 place-items-center rounded-full border border-border"
       >
         ←
       </button>
@@ -204,7 +204,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
         </p>
         {room.at !== "looking" && (
           <button type="button" className={plain} onClick={room.leave}>
-            Go back
+            Back
           </button>
         )}
       </Page>
@@ -214,7 +214,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
     return (
       <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
         <p className={`text-4xl font-black ${after.won ? "text-primary" : ""}`}>
-          {after.won ? "You win" : "You lost"} {after.score[0]} - {after.score[1]}
+          {after.won ? "You won" : "You lost"} {after.score[0]} - {after.score[1]}
         </p>
         <p className="text-sm text-muted-foreground">Against {friend?.name ?? "your friend"}</p>
         {after.mine === "in" && (
@@ -233,7 +233,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
           onClick={room.again}
         >
           {after.mine !== "in"
-            ? "Again"
+            ? "Play again"
             : room.host && after.waitingFor.length
               ? "Start anyway"
               : "You're in"}

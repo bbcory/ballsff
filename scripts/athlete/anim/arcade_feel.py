@@ -78,10 +78,60 @@ def slams():
     return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
 
 
+def passes():
+    """The park's wind-ups for a pass, to be read on a phone: his free arm straight out at the man who gets it, the ball cocked high behind him in the other hand. On him
+    by frame 8, like every wind-up (hoops2/reads.py), and only deeper after that. Drawn to his left with the ball in his right."""
+    K = kit()
+    P, N, FL, SIDE2 = K.Pack("nba-feel"), 24, K.FL, (-0.9, -0.4, -0.2)
+    COCK = ((0.05, -0.62, -0.78), (0.10, 0.62, -0.78))  # (his palm under it and behind it, fingers back over the top)
+
+    def far(id_, like, title, turn, ball, point, eye, right, left):
+        """turn: how far his hips, back and chest are round to it; point: his other hand, as if it were the right one (x out is minus)."""
+        body = lambda k, h: dict(B=(h, -0.05, 0.02, turn[0] * k, 0.05, -0.04), s=(-0.06, turn[1] * k, 0.06), c=(-0.05, turn[2] * k, 0.04), e=eye)
+
+        def do():
+            def balls(m):
+                m.ball = K.curve([(0, (-0.10, 0.60, 0.22)), (4, (-0.24, 0.80, 0.14)), (8, ball), (N - 1, (ball[0] - 0.01, ball[1] + 0.02, ball[2] - 0.05))], N)
+                K.held(m, "n", [(0, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2), (7, COCK, (-0.85, -0.2, -0.3)), (N - 1, COCK, (-0.85, -0.2, -0.3))], 99, [(0, *K.READY[:3])], 4)
+                K.held(m, "p", [(0, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2), (2, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2)], 2, [(6, *point), (21, *point)], 4)
+
+            return K.draw(N, [(0, dict(B=(0.44, -0.05, 0.26), s=(0.12, 0, 0), e=(0, 1.05, 5))), (8, body(0.92, 0.47)), (N - 1, body(1.0, 0.465))], balls=balls, marks=[0, 8, 12, 16, N - 1], start=None, end=None, live=0.5, right=right, left=left)
+
+        P(id_, like, title, tags=["tell"])(do)
+
+    foot = lambda x, z, t=0.0: [(0, 0.17, FL, 0.0, 0), (4, (0.17 + x) / 2, 0.09, z / 2, t / 2), (8, x, FL, z, t), (N - 1, x, FL, z, t)]
+    still = lambda t: [(0, 0.17, FL, -0.04, 0), (8, 0.18, FL, -0.05, t), (N - 1, 0.18, FL, -0.05, t)]
+    far("t_bpass", "m_hesi", "Winds up big: a pass straight ahead", (-0.25, -0.30, -0.20), (-0.27, 1.03, -0.10), ((-0.10, 0.86, 0.47), (0.0, 0.05, 1.0), (0.2, -0.95, 0.1)), (0, 1.05, 6), still(-0.3), foot(0.15, 0.18))
+    far("t_bside", "m_hesi", "Winds up big: a pass to his left", (0.25, 0.30, 0.20), (-0.26, 1.05, 0.06), ((-0.49, 0.86, 0.12), (-1.0, 0.05, 0.2), (0.0, -0.95, 0.2)), (5, 1.0, 1.6), still(0.2), foot(0.31, 0.05, 0.3))
+    far("t_bback", "m_hesi", "Winds up big: a pass behind him, to his left", (0.85, 0.50, 0.38), (-0.10, 1.05, 0.22), ((-0.40, 0.86, -0.30), (-0.8, 0.05, -0.6), (0.0, -0.95, 0.0)), (4, 1.05, -3), still(0.6), foot(0.22, 0.02, 0.5))
+    return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
+
+
+def lost():
+    """The park: he has lost him, to be read on a phone. No crouch in it: that is what guarding looks like. The ball has gone by on his left."""
+    K = kit()
+    P, FL, arm = K.Pack("nba-feel"), K.FL, K.arm
+    LOW = dict(B=(0.38, -0.05, 0.34), s=(0.10, 0, 0), c=(0.02, 0, 0), A=arm(-0.42, 0.62, 0.22, (-0.6, -0.1, 0.8), (0.3, -0.6, 0.7), (-0.6, -0.6, -0.4)), e=(0, 1.0, 4))
+    RUN = dict(B=(0.45, 0.0, 0.22, 0.25), s=(0.10, 0.15, 0), c=(0.02, 0.10, 0), A=K.READY, e=(3, 1.1, 2))
+    # all his weight on the wrong foot, the other one in the air, a hand grabbing at where he was
+    GRAB = arm(-0.50, 0.98, -0.22, (-0.85, 0.35, -0.4), (0.1, -0.6, 0.8), (-0.2, -0.95, 0.1))
+    UP = arm(-0.47, 1.10, 0.04, (-0.6, 0.8, 0.1), (0.3, 0.2, 0.9), (-0.5, -0.8, -0.2))
+    P("x_lost", "x_back", "Beaten: on the wrong foot, grabs at air")(lambda: K.draw(19, [(5, dict(B=(0.485, -0.08, -0.16, -0.25, -0.30, -0.14), s=(-0.14, -0.35, -0.12), c=(-0.08, -0.25, -0.06), L=GRAB, R=UP, e=(4, 1.1, -1.5))), (10, dict(B=(0.48, -0.09, -0.18, -0.20, -0.34, -0.15), s=(-0.14, -0.30, -0.12), c=(-0.06, -0.20, -0.05), L=K.at(GRAB, 0.02, -0.05, -0.05), R=K.at(UP, -0.01, 0.02, 0.0), e=(4, 1.1, -2)))],
+        start=LOW, end=RUN, marks=[0, 5, 8, 12, 18], wide=0.24, knees=0.5, live=0.4, right=[(0, 0.24, FL, -0.04, 0), (3, 0.30, 0.05, -0.06, 0.2), (5, 0.31, FL, -0.07, 0.2), (13, 0.31, FL, -0.07, 0.2), (16, 0.24, 0.07, -0.02, 0), (18, 0.2, FL, -0.04, 0)],
+        left=[(0, 0.24, FL, 0.04, 0), (5, 0.36, 0.26, 0.10, 0.4), (10, 0.37, 0.28, 0.08, 0.4), (15, 0.24, FL, 0.10, 0.3), (18, 0.2, FL, 0.04, 0.2)]))
+    # gone the other way altogether, and only his head has seen it
+    BACK = arm(-0.36, 0.90, -0.40, (-0.5, 0.15, -0.85), (0.0, -0.8, 0.3), (-0.5, -0.8, 0.2))
+    FLY = arm(-0.46, 0.92, 0.26, (-0.7, 0.4, 0.6), (0.2, -0.5, 0.85), (-0.4, -0.9, -0.1))
+    P("x_wrong", "x_back", "Beaten: turned the wrong way, looks back at him")(lambda: K.draw(19, [(5, dict(B=(0.47, 0.0, 0.05, -0.95, -0.18, -0.10), s=(-0.02, -0.30, -0.06), c=(-0.04, -0.20, -0.04), L=BACK, R=FLY, e=(5, 1.15, 0.5))), (10, dict(B=(0.475, 0.0, 0.0, -0.85, -0.22, -0.12), s=(-0.06, -0.20, -0.08), c=(-0.05, -0.10, -0.04), L=K.at(BACK, 0, 0.05, -0.03), R=FLY, e=(5, 1.15, -1)))],
+        start=LOW, end=RUN, marks=[0, 5, 8, 12, 18], wide=0.24, knees=0.5, live=0.4, turn=0.7, right=[(0, 0.24, FL, -0.04, 0), (3, 0.28, 0.08, -0.10, 0.6), (5.5, 0.30, FL, -0.13, 0.9), (12, 0.30, FL, -0.13, 0.9), (15, 0.24, 0.08, -0.04, 0.2), (18, 0.2, FL, -0.04, 0)],
+        left=[(0, 0.24, FL, 0.04, 0), (5, 0.22, 0.05, 0.12, -0.4), (10, 0.22, 0.05, 0.12, -0.3), (14, 0.26, 0.10, 0.06, 0.2), (17, 0.2, FL, 0.04, 0.2), (18, 0.2, FL, 0.04, 0.2)]))
+    return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
+
+
 NAMES = dict(m_fcross=("m_cross", "Feel: snatched across as he turns"), m_fpound=("m_inout", "Feel: one hard pound as he turns"), m_fgo=("m_hesi", "Feel: shoved ahead, gone"), m_fstop=("m_hesi", "Feel: stopped dead"))
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import pack
 
     o = feel()
-    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams()})
+    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams(), **passes(), **lost()})
