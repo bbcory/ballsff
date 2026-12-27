@@ -76,7 +76,8 @@ function highSchool(pos: FootballPos, seed: number, out: Shown[], base = make(po
   }
   for (let i = 0; i < 9 && !W(s).hs!.signed; i++) {
     const t = FW.now(W(s), s.player).todos[0]!;
-    s = step({ ...s, world: FW.act(W(s), s.player, t.id, { option: t.options![0]!.id }).world });
+    // (The ones he went to see stand first: by no means everybody signs with one of those.)
+    s = step({ ...s, world: FW.act(W(s), s.player, t.id, { option: t.options![(seed + i) % t.options!.length]!.id }).world });
   }
   return play(PACK, s, "event", answer, out);
 }
