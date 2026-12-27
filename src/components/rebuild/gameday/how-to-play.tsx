@@ -100,6 +100,20 @@ const ARCADE: Record<string, string[]> = {
   "Defense: make the play": ["In coverage the gold line is where the quarterback is looking. JUMP breaks on that route. Guess wrong and you've left somebody open.", "Blocked: read how he's set, then swipe on the right half. Back on his heels: up, straight through him. Too wide: toward the ball, inside him. Leaning in: away from it, around him.", "Ball in the air: your man goes to it. Tap SWAT or PICK as the ring closes. SWITCH glows when a teammate is closer.", "The runner shows what he's about to do. CUT: WRAP him up. POWER: HIT him.", "Big plays fill your meter. When FIRE lights up, tap it: your side is on fire for one down."],
 };
 
+/** Arcade: a picture that says it otherwise. A down opens on four suggested plays. */
+const ARCADE_ART: Record<string, ReactNode> = {
+  "Calling plays": (
+    <svg viewBox="0 0 200 110" className="h-full w-full">
+      {[9, 57, 105, 153].map((x, i) => (
+        <g key={x}>
+          <rect x={x} y="26" width="38" height="60" rx="8" className={i === 1 ? "fill-primary/25 stroke-primary" : "fill-none stroke-foreground/40"} strokeWidth="2" />
+          <path d={i === 0 ? `M${x + 19} 74 L${x + 19} 44` : i === 1 ? `M${x + 11} 74 L${x + 11} 52 L${x + 28} 44` : i === 2 ? `M${x + 28} 74 L${x + 28} 36` : `M${x + 10} 74 L${x + 10} 56 L${x + 28} 56`} className="fill-none stroke-foreground" strokeWidth="2" />
+        </g>
+      ))}
+    </svg>
+  ),
+};
+
 export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPractice?: (() => void) | undefined }) {
   const [i, setI] = useState(0);
   const [arcade] = useState(arcadeOn);
@@ -108,7 +122,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
   const last = i === CARDS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>
-      <div className="w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border" onClick={(e) => e.stopPropagation()}>
+      <div className={`w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border${arcade ? " max-h-[100dvh] overflow-y-auto" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             How to play · {i + 1} of {CARDS.length}
@@ -117,7 +131,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
             Skip
           </button>
         </div>
-        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{ART[i]}</div>
+        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{(arcade && card && ARCADE_ART[card.title]) || ART[i]}</div>
         <div className="mt-3 font-display text-2xl">{card?.title}</div>
         <div className="mt-1 min-h-[7.5rem] space-y-1.5">
           {card?.lines.map((l) => (
@@ -126,7 +140,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
             </p>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className={arcade ? "sticky -bottom-4 -mb-4 mt-1 flex items-center gap-2 bg-background pb-4 pt-2" : "mt-3 flex items-center gap-2"}>
           <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="h-12 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-30">
             Back
           </button>
