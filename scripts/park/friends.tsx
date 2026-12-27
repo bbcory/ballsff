@@ -22,6 +22,10 @@ import { TwoOne } from "@/components/park/friends-one";
 import { TwoMates } from "@/components/park/friends-two";
 import type { MateDrive } from "@/lib/park/net/two-mates";
 import { hand } from "./two-mates-thumbs";
+import { makeRng } from "@/lib/games/rng";
+import type { ParkSetup } from "@/lib/park/game/game";
+import type { ParkPhone } from "@/lib/park/net/phone";
+import { parkBench } from "@/lib/park/net/table";
 import { useEffect } from "react";
 import { newThumb, thumbs } from "./one-two-thumbs";
 
@@ -74,7 +78,7 @@ function testCard(name: string): unknown {
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("one") ? "&one=1" : ""}${q.get("two") ? "&two=1" : ""}${q.get("mates") ? "&mates=1" : ""}${q.get("auto") ? `&auto=${q.get("auto")}` : ""}${q.get("back") ? `&back=${q.get("back")}` : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("one") ? "&one=1" : ""}${q.get("two") ? "&two=1" : ""}${q.get("mates") ? "&mates=1" : ""}${q.get("cage1") ? "&cage1=1" : ""}${q.get("auto") ? `&auto=${q.get("auto")}` : ""}${q.get("back") ? `&back=${q.get("back")}` : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -135,6 +139,20 @@ if (q.get("auto") && (q.get("two") === "1" || q.get("mates") === "1")) {
   }, 16);
 }
 
+// (cage1=1&auto=1: the table's good thumb on both phones, each looking only at what its own phone draws.)
+if (q.get("auto") && q.get("cage1") === "1") {
+  const bench = parkBench({} as ParkSetup), rng = makeRng(q.get("name") === "Sam" ? 77 : 55);
+  let of: unknown = null, press: (() => void) | null = null;
+  setInterval(() => {
+    const held = (window as unknown as { __parkPhone?: [ParkPhone, number] }).__parkPhone;
+    if (!held) return;
+    const [p, seat] = held, view = p.role === "host" ? p.game : p.copy;
+    if (!view || p.state().over) return;
+    if (view !== of) (of = view), (press = bench.thumb(seat, p, view, rng, () => undefined));
+    press?.();
+  }, 16);
+}
+
 function Page() {
   if (q.get("one") === "1") return <One />;
   if (q.get("two") === "1") return <Mates />;
@@ -170,6 +188,7 @@ function Page() {
       makeWire={() => localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })}
       name={q.get("name") ?? "Player"}
       versus={q.get("versus") === "1"}
+      one={q.get("cage1") === "1"}
       {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
       testCard={testCard(q.get("name") ?? "")}
       testGym={q.get("gym") === "1"}

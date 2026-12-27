@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, gangDown, keepIn, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, SHORT_OF, shortOf } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, gangDown, goesOn, keepIn, onHisWay, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, SHORT_OF, shortOf } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -68,16 +68,24 @@ describe("after the catch", () => {
     expect([gangDown(2.8, undefined)?.id, gangDown(-1.2, undefined)?.id, gangDown(0.2, undefined)?.id]).toEqual(["tkGang3", "tkGang1", "tkGang1"]);
     expect(gangDown(1, "tkGang1")).toBeNull();
   });
-  it("at the Lot goes on only where there is room, and only at full speed", () => {
-    const h = { from: 2.6, runner: 7, tackler: 7, lines: [-3, 30], left: 25, right: 25, aside: 0, said: "tkBack1" };
-    expect(lotDown(h, undefined, 0)?.id).toMatch(/^ly/);
-    for (const no of [{ lines: [2, 30] }, { lines: [-3, 4] }, { runner: 2 }, { from: 0.1 }, { said: "tkGang1" }, { said: "koFlat" }, { left: 3, aside: -0.9 }, { right: 0.8 }]) expect(lotDown({ ...h, ...no }, undefined, 0), JSON.stringify(no)).toBeNull();
+  it("at the Lot: two men together, never the same twice, as far as he was fast, and never past a line he didn't reach", () => {
+    const h = { from: 2.6, runner: 9, tall: 2.8, lines: [-3, 30], help: false, hard: false, said: "tkBack1" };
+    expect(lotDown({ ...h, help: true }, undefined, 0)?.id).toBe("lyTwo");
+    expect(lotDown({ ...h, help: true }, "lyTwo", 0)?.id).not.toBe("lyTwo");
+    expect(lotDown({ ...h, hard: true }, undefined, 0)).toBeNull();
+    expect(lotDown({ ...h, said: "sack1" }, undefined, 0)).toBeNull();
+    expect([lotDown(h, undefined, 0)!.share, lotDown({ ...h, runner: 1 }, undefined, 0)!.share]).toEqual([1, 0.3]);
+    for (const left of [0.5, 1.5, 2.5, 4, 6]) for (const from of [2.6, -1.3]) for (let n = 0; n < 4; n++) {
+      const t = lotDown({ ...h, from, lines: [left, 30] }, undefined, n)!;
+      if (/^ly/.test(t.id)) expect(t.share * goesOn(t.id) * 2.8 + 0.5 * 2.8, `${t.id} ${left}`).toBeLessThan(left);
+    }
     let last: string | undefined;
-    for (let i = 0; i < 12; i++) {
-      const id = lotDown({ ...h, from: i % 2 ? 1.4 : -2.8 }, last, i)!.id;
+    for (let i = 0; i < 24; i++) {
+      const id = lotDown({ ...h, from: i % 2 ? 1.4 : -2.8, help: i % 3 === 0 }, last, i)!.id;
       expect(id).not.toBe(last);
       last = id;
     }
+    expect([onHisWay(0), onHisWay(40)]).toEqual([0, 1]);
     expect([lotBeaten("juke3L", 6, 0, undefined), lotBeaten("juke3L", 1, 0, undefined), lotBeaten("truck2", 6, 0, undefined)]).toEqual(["lsFace", null, null]);
   });
   it("near the goal line without a touchdown he is stopped where he was caught", () => {

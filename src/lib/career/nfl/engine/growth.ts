@@ -53,7 +53,7 @@ export const growth: GrowthTable = {
   lesson: 0.8,
   // How he plays (career/form.ts). `of`: what a lazy and a good scripted thumb answer of what is asked of them (scripts/gameday/career-marks.ts).
   hand: {
-    of: { QB: [0.7, 0.91], RB: [0.23, 0.56], WR: [0.33, 0.6], TE: [0.32, 0.58], EDGE: [0.5, 0.84], LB: [0.48, 0.82], CB: [0.52, 0.87], S: [0.45, 0.81] },
+    of: { QB: [0.7, 0.89], RB: [0.23, 0.53], WR: [0.33, 0.57], TE: [0.32, 0.555], EDGE: [0.5, 0.815], LB: [0.48, 0.795], CB: [0.52, 0.845], S: [0.45, 0.785] },
     pace: [0.6, 1.3],
     shut: 9,
     // (A quarterback's awards raise his ceilings much further than anyone's, whatever his thumb did.)

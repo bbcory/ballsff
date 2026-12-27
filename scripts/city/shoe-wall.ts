@@ -11,23 +11,21 @@ export interface Pair {
   coins: number;
   set: Pick<Outfit, "shoes" | "shoe" | "shoeB" | "sole"> & Partial<Pick<Outfit, "shoeX" | "shoeC2">>;
 }
-/** `shoeB` draws the marks the shapes have on their sides (a wave, a slant, a round patch, bars). Real shoes are known by such marks, so here
- *  it is always the shoe's own color and none is seen: a pair is told by its shape, its colors, its pattern and its sole. */
-const pair = (name: string, coins: number, shoes: NonNullable<Outfit["shoes"]>, shoe: string, sole: string, shoeX = "none", shoeC2 = sole): Pair => ({ name, coins, set: { shoes, shoe, shoeB: shoe, sole, shoeX, shoeC2 } });
+const pair = (name: string, coins: number, shoes: NonNullable<Outfit["shoes"]>, shoe: string, shoeB: string, sole: string, shoeX = "none", shoeC2 = shoeB): Pair => ({ name, coins, set: { shoes, shoe, shoeB, sole, shoeX, shoeC2 } });
 /** Row by row from the top, left to right. No two alike: another shape or other colors, told apart at the size of a box on a phone. */
 export const PAIRS: readonly Pair[] = [
-  pair("Coral high tops", 300, "hightop", "#e8735a", "#27324f"),
-  pair("Midnight high tops", 300, "hightop", "#1b1e26", "#6d4bb8"),
-  pair("Leopard high tops", 420, "hightop", "#d9a55c", "#3a2416", "leopard", "#3a2416"),
-  pair("Sky high", 340, "hightop", "#7fc4e8", "#1f2a5c", "starry", "#f4f4f2"),
-  pair("Sun runners", 220, "runner", "#f0b84a", "#e8735a"),
-  pair("Lime runners", 260, "runner", "#b6e63c", "#1b1e26", "splatter", "#1b1e26"),
-  pair("Pink runners", 240, "runner", "#e06a9c", "#7fc4e8"),
-  pair("Tie-dye lows", 280, "court", "#6d4bb8", "#f0b84a", "dye", "#e06a9c"),
-  pair("Cloud lows", 200, "court", "#f4f4f2", "#9be0c1"),
-  pair("Forest lows", 230, "court", "#2f8f5b", "#f0b429"),
-  pair("Berry boots", 320, "boots", "#7a1c2b", "#e0d3b8"),
-  pair("Teal slides", 90, "slides", "#1f8f95", "#e8735a"),
+  pair("Coral high tops", 300, "hightop", "#e8735a", "#f4f4f0", "#f4f4f0"),
+  pair("Black and white", 300, "hightop", "#1b1e26", "#f4f4f2", "#f4f4f2", "toe", "#f4f4f2"),
+  pair("Leopard high tops", 420, "hightop", "#d9a55c", "#3a2416", "#f4f4f0", "leopard", "#3a2416"),
+  pair("Sky high", 340, "hightop", "#7fc4e8", "#1f2a5c", "#f4f4f0", "heel", "#1f2a5c"),
+  pair("Sun runners", 220, "runner", "#f0b84a", "#27324f", "#f4f4f0"),
+  pair("Lime runners", 260, "runner", "#b6e63c", "#1b1e26", "#1b1e26"),
+  pair("Pink runners", 240, "runner", "#e06a9c", "#f4f4f2", "#7fc4e8"),
+  pair("Checks", 280, "court", "#f4f4f2", "#1b1e26", "#f4f4f2", "checks", "#1b1e26"),
+  pair("All white", 200, "court", "#f4f4f2", "#e0d3b8", "#f4f4f2"),
+  pair("Green lows", 230, "court", "#2f8f5b", "#f0b429", "#f4f4f2", "half", "#f0b429"),
+  pair("Wheat boots", 320, "boots", "#b9813f", "#6b4630", "#2a2018"),
+  pair("Teal slides", 90, "slides", "#1f8f95", "#f3e6cc", "#f3e6cc"),
 ];
 export const COLS = 4;
 export const ROWS = PAIRS.length / COLS;

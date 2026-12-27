@@ -25,6 +25,8 @@ describe("trade deadline clock", () => {
     expect(deadlineClock(w, t - 30 * H).state).toBe("day");
     expect(deadlineClock(w, t - 2 * H)).toMatchObject({ state: "hours", left: "2h 0m", line: "Trades close Tue, Dec 8 at 12:00 AM ET." });
     expect(deadlineClock({ ...w, open: false }, t + H)).toMatchObject({ state: "closed", left: "Closed" });
+    expect(deadlineClock({ ...w, open: false }, t + H).line).toContain("No new trades this season.");
+    expect(deadlineClock({ ...w, open: false, eliminatedOpen: true }, t + H).line).toContain("Teams that are out can still trade with each other.");
   });
   it("shows nothing with no deadline, or when trading reopened after it", () => {
     expect(deadlineClock(null, t).state).toBe("none");

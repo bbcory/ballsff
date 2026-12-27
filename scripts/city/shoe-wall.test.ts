@@ -18,12 +18,6 @@ describe("THE SHOE WALL", () => {
     expect(new Set(PAIRS.map((p) => JSON.stringify(p.set))).size).toBe(12);
     for (const p of PAIRS) expect(SHOES).toContain(p.set.shoes);
   });
-  it("shows no mark on the side of any pair, and no white toe on a high top: those are other people's", () => {
-    for (const p of PAIRS) expect(p.set.shoeB).toBe(p.set.shoe);
-    for (const p of PAIRS.filter((x) => x.set.shoes === "hightop")) expect(p.set.sole).not.toMatch(/^#f/);
-    // (Two halves in two colors leave the slant of a low shoe standing on one of them.)
-    for (const x of ["checks", "half", "dip"]) expect(PAIRS.map((p) => p.set.shoeX)).not.toContain(x);
-  });
   it("is kept with his outfit like any other shoes", () => {
     PAIRS.forEach((p, i) => expect(readOutfit(outfitText(feet(own, i)))).toMatchObject({ shoes: p.set.shoes, shoe: p.set.shoe, sole: p.set.sole }));
   });

@@ -31,6 +31,14 @@ describe("the invitation", () => {
     expect(readInvite("?park=javascript:1")).toBeNull();
     expect(readInvite("?at=gameday")).toBeNull();
   });
+  it("ONE ON ONE at the Cage against a friend has a link of its own: it opens basketball, and says it is that game", () => {
+    const code = newCode(), link = inviteLink(code, "one");
+    expect(link).toContain("sport=nba&pg=one");
+    expect(readInvite(new URL(link).search)).toEqual({ code, game: "hoops", one: true });
+    expect(readInvite(new URL(inviteLink(code, "hoops")).search)).toEqual({ code, game: "hoops" });
+    expect(inviteText(code, "one")).toContain(link);
+    expect(inviteText(code, "one").endsWith(code)).toBe(true);
+  });
   it("TWO ON TWO together has a link of its own: it opens football, and says which of its two games", () => {
     const code = newCode(), link = inviteLink(code, "two");
     expect(link).toContain("sport=nfl&pg=two");

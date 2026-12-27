@@ -1,5 +1,5 @@
-// THE SHOE WALL from the inside: tap a pair and it is on his feet; tap it again and he has his own back. Behind its door on Coral Street (corner.ts),
-// and to try by itself: /shoe.html (shoe-page.ts; night: ?hour=night). Nothing sold. Fits the window, upright or sideways, and turns with the phone.
+// THE SHOE WALL from the inside, to try: /shoe.html (night: ?hour=night). Tap a pair and it is on his feet; tap it again and he has his own back.
+// A trial for the city; nothing in the app, nothing sold. Fits the window, upright or sideways, and turns with the phone.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
@@ -16,21 +16,21 @@ import { FULL } from "./people";
 import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 
-export const OWN: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 /**
- * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts), in a sealed box so its looks touch nothing
- * outside. `own`: what he has on, at `night` or not. `out(wear)`: he tapped Street, with what is on him now. The answer closes the room again.
+ * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
+ * `out(wear)`: he tapped "‹ Street", with what he has on now. The answer closes the room again.
  */
-export async function shoeStore(host: HTMLElement, out: (wear: Outfit) => void, own: Outfit = OWN, night = new URLSearchParams(location.search).get("hour") === "night"): Promise<() => void> {
-const q = new URLSearchParams(location.search);
-const started = performance.now(), stats: Record<string, number | string> = {};
+export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => void, has: { night?: boolean; own?: Partial<Outfit> } = {}): Promise<() => void> {
 const shell = document.createElement("div");
-shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;touch-action:manipulation";
-const sh = shell.attachShadow({ mode: "open" });
-sh.innerHTML = "<style>canvas{display:block}</style>";
-const canvas = sh.appendChild(document.createElement("canvas"));
-const stillWas = (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL;
-const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
+shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
+host.append(shell);
+const off = new AbortController();
+
+const q = new URLSearchParams(location.search), night = has.night ?? q.get("hour") === "night";
+const own: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low", ...has.own };
+const started = performance.now(), stats: Record<string, number | string> = {};
+if (!(window as { STATS?: unknown }).STATS) Object.assign(window, { STATS: stats });
+const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
 r.toneMapping = THREE.ACESFilmicToneMapping;
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints)]);
@@ -239,11 +239,10 @@ function putOn(next: number | null) {
 word.style.cssText = "position:fixed;z-index:3;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif;line-height:1.3;pointer-events:none";
 leave.style.cssText = "position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif";
 leave.textContent = "‹ Street";
-leave.onclick = () => out(on === null ? own : feet(own, on));
-sh.append(word, leave);
-host.append(shell);
+leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(feet(own, on)));
+shell.append(word, leave);
 build();
-addEventListener("resize", build);
+addEventListener("resize", build, { signal: off.signal });
 function label() {
   word.replaceChildren();
   const small = (t: string, c: string) => { const e = document.createElement("div"); e.textContent = t; e.style.cssText = `font-weight:600;font-size:12px;color:${c}`; return e; };
@@ -276,14 +275,12 @@ if (!q.has("keep")) r.setAnimationLoop(() => {
   draw();
 });
 else draw();
+
 return () => {
+  off.abort();
   r.setAnimationLoop(null);
-  removeEventListener("resize", build);
-  for (const t of things) t.dispose();
-  man.dispose();
   r.dispose();
   r.forceContextLoss();
-  (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = stillWas;
   shell.remove();
 };
 }

@@ -1,0 +1,64 @@
+import { afterEach, expect, it } from "vitest";
+import { L, play } from "../../../../../scripts/air/feel";
+import { pairLine } from "../../../../../scripts/air/two";
+import { qbDown, qbDrives } from "../../../../../scripts/air/two-qb";
+import { makeRng } from "@/lib/games/rng";
+import { setParkField } from "@/lib/park/field";
+import { TWO } from "@/lib/rebuild/play/two-on-two";
+import { YOURS, YouThrow } from "@/lib/rebuild/play/you-throw";
+import { driveAfter, newDrive, twoOnTwo } from "./drive";
+import { YOU_THROW } from "./you-throw";
+
+afterEach(() => setParkField(null));
+const one = (n = 1) => (setParkField("lot"), twoOnTwo({ off: L[0]!, def: pairLine(0), play, rng: makeRng(n) }, newDrive(), "B", "throw") as YouThrow), steps = (s: YouThrow, secs: number) => { for (let i = 0; i < secs * 60; i++) s.step(); };
+it("is off as it ships", () => expect(YOU_THROW.on).toBe(false));
+it("he is the quarterback until the ball is gone, then the man it goes to; the thumb he still holds doesn't take that one along", () => {
+  for (const side of ["left", "right"] as const) {
+    const s = one();
+    s.snap();
+    expect(s.me).toBe(s.you);
+    expect(s.throwTo2(side, true)).toBe(false);
+    steps(s, 0.6);
+    const m = s.man(side), other = s.man(side === "left" ? "right" : "left");
+    s.run(1, 0);
+    expect(s.press("jump")).toBe(false);
+    expect(s.throwTo2(side, true)).toBe(true);
+    expect(s.passer.throws!.at - s.t).toBeCloseTo(YOURS.winds, 2);
+    steps(s, YOURS.winds + 0.05);
+    expect(s.me).toBe(m);
+    expect(s.wr).toBe(m);
+    expect(s.mate).toBe(other);
+    const to = s.free.ball!.aim, far = () => Math.hypot(to.x - m.x, to.y - m.y), was = far();
+    s.run(1, 0);
+    steps(s, 0.4);
+    expect(far()).toBeLessThan(was);
+    // (Let go and pushed again: now it is his.)
+    s.run(0, 0), s.run(0, -1);
+    steps(s, 0.3);
+    expect(m.vy).toBeLessThan(0);
+  }
+});
+it("the one who rushes is one of theirs, waits for the count, and brings him down where he stands; with the ball over the line he runs himself", () => {
+  const s = one();
+  expect(s.rushMan.id).toMatch(/^night/);
+  s.snap();
+  steps(s, YOURS.rush.count - 0.1);
+  expect(Math.hypot(s.rushMan.vx, s.rushMan.vy)).toBeLessThan(0.1);
+  steps(s, 5);
+  expect(s.kept).toBe(true);
+  expect(s.passer).toMatchObject({ does: "down", hit: { by: s.rushMan.id } });
+  expect(driveAfter(newDrive(), s)!.toGo).toBeGreaterThan(newDrive().toGo);
+  const r = one(2);
+  r.snap();
+  steps(r, TWO.snap + 0.05);
+  for (let i = 0; i < 90 && !r.kept; i++) r.run(-0.6, 1), r.step();
+  expect(r.passer.does).toBe("runs");
+  expect(r.throwTo2("left", false)).toBe(false);
+  expect(r.me).toBe(r.you);
+});
+it("skill decides", () => {
+  const td = (w: "good" | "average" | "random") => ((e) => e.filter((d) => d.over === "touchdown").length / e.length)(qbDrives(w, 40).ends), [g, a, r] = [td("good"), td("average"), td("random")];
+  expect(g).toBeGreaterThan(a + 0.08);
+  expect(a).toBeGreaterThan(r + 0.3);
+  void qbDown;
+}, 60000);

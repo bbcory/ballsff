@@ -3,10 +3,12 @@
  * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
  * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
+import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
+import { countWeek, weekWord } from "@/lib/park/football/two/week";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
@@ -22,7 +24,7 @@ type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
-export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
   const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
@@ -51,8 +53,8 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
       next: () => null,
       makes: (o, feel) => {
         const d = at.current.drive;
-        if (d.over) return null;
-        const s = twoOnTwo(o, d, feel);
+        if (d.over || stands.current !== wanted.current) return null;
+        const s = twoOnTwo(o, d, feel, youThrow ? "throw" : "catch");
         s.arm = throwsNow.current;
         // (Before the very first snap there is a sentence to read.)
         if (first.on && d.n === 0 && d.down === 1) s.breath = TWO_SAYS.breath;
@@ -79,6 +81,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
         const busy = s.flying || !!s.carry || !!s.end || over;
         words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
       },
+      dances: () => pickNow(picking.current),
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
         if (a.told !== s) {
@@ -88,23 +91,48 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
             (a.told = s), (a.drive = d), setDrive(d);
           }
         }
-        if (a.told === s && a.drive.over && s.ready && !closing.current) {
+        // (A touchdown: he is asked how he celebrates, once, before the end is shown.)
+        const p = picking.current, t = performance.now() / 1000;
+        if (a.told === s && a.drive.over === "touchdown" && p.since === null && !closing.current && twoDancesOn()) (p.since = t), setAsks(true);
+        if (a.told === s && a.drive.over && s.ready && !closing.current && pickOver(p, t)) {
+          setAsks(false);
           closing.current = true;
-          const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
+          const was = keptTwo(), now = countTwo(a.drive.over === "touchdown"), wk = countWeek(a.drive.over === "touchdown");
+          setWeek(wk ? weekWord(wk) : null);
           first.on = false;
           words.current?.frame(null, project0);
+          rows.current?.((wanted.current = now.row), false);
           setClosed({ row: now.row, was: was.row, best: was.best });
         }
       },
     }),
-    [first],
+    [first, youThrow],
   );
   const closing = useRef(false);
+  /** This week's team, where it is switched on: what the drive did to them, for the end's word. Null: nothing of it. */
+  const [week, setWeek] = useState<string | null>(null);
+  /** A touchdown: the five celebrations stand there, and the drive's end waits for his pick (lib/park/football/two/dances.ts). */
+  const picking = useRef<Picking>(noPick());
+  const [asks, setAsks] = useState(false);
+  const dance = (move: string) => {
+    const p = picking.current;
+    if (p.since === null || p.move) return;
+    [p.move, p.at] = [move, performance.now() / 1000];
+    setAsks(false);
+  };
+  const rows = useRef(onRow);
+  rows.current = onRow;
+  /** The next down waits until those are there who belong to it. */
+  const stands = useRef(row), wanted = useRef(row);
+  stands.current = row;
   const again = useCallback(() => {
+    rows.current?.(wanted.current, true);
     at.current.drive = newDrive(at.current.drive);
     setDrive(at.current.drive);
     setTried(null);
     closing.current = false;
+    picking.current = noPick();
+    setAsks(false);
     setClosed(null);
   }, []);
   const left = DRIVE.downs - drive.down + 1;
@@ -155,7 +183,16 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
               Done
             </button>
           )}
-          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
+          {asks && !closed && (
+            <div role="group" aria-label="Celebrate" className="pointer-events-auto absolute bottom-[max(1rem,var(--safe-bottom,0px))] left-1/2 flex -translate-x-1/2 gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              {TWO_DANCES.map(([word, move]) => (
+                <button key={move} type="button" onClick={() => dance(move)} className="h-12 whitespace-nowrap rounded-xl bg-background/85 px-4 font-display text-lg leading-none text-foreground active:scale-95">
+                  {word}
+                </button>
+              ))}
+            </div>
+          )}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
             <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
               <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />
