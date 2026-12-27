@@ -611,7 +611,8 @@ export function PlayField({
     return () => w.close();
   }, []);
   useEffect(() => {
-    const t = setTimeout(() => ((upSaid.current = true), setFieldUp(true)), 60_000);
+    // (Said to whoever waits for it as well: what is there now is all there will be.)
+    const t = setTimeout(() => !upSaid.current && ((upSaid.current = true), setFieldUp(true), cb.current.onShown?.()), 60_000);
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
