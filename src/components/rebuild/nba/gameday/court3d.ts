@@ -3328,13 +3328,17 @@ export class Court3D {
   }
 }
 
+// (A yes is remembered: every ask makes a drawing surface, and a phone counts it long after it is given back.)
+let can = false;
 export function canCourt(): boolean {
+  if (can) return true;
   try {
     const cv = document.createElement("canvas");
     const gl = cv.getContext("webgl2") || cv.getContext("webgl");
     // Only asking: give it straight back, phones allow just a few.
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return !!gl;
+    cv.width = cv.height = 1;
+    return (can = !!gl);
   } catch {
     return false;
   }
