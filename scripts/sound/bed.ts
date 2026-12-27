@@ -11,6 +11,13 @@ export function bedOf(o: Float32Array, from = 0): Float32Array {
   ];
   const a = Math.round(from * R);
   if (o.length - a < n + cross) throw new Error(`a bed needs ${BED_LONG + 3} s from there on`);
+  // (What no phone speaker plays and only rumbles is taken off.)
+  o = o.slice();
+  for (let pass = 0; pass < 2; pass++) {
+    const k = Math.exp((-2 * Math.PI * 120) / R);
+    let [x1, y] = [0, 0];
+    for (let i = 0; i < o.length; i++) ((y = k * (y + o[i]! - x1)), (x1 = o[i]!), (o[i] = y));
+  }
   const loop = o.slice(a, a + n);
   for (let i = 0; i < cross; i++) {
     const k = i / cross;
