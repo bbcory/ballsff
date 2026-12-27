@@ -107,7 +107,7 @@ const PARENT: Moment[] = [
     kind: "talk", when: "between", stage: ["pro"], place: "home", end: "the list", if: all(age(28), after("all.parent.one-night", 25), mark("parent.stayed")),
     lines: [
       l("narrator", "There's a list on the fridge. Gate, gutters, the good lamp. It's in two kinds of handwriting now, and one of them's yours."),
-      l("parent", "I did all this so I wouldn't have to sit still and think about you getting hurt. Did you know that?"),
+      l("parent", "I did all this so I wouldn't have to sit still at your games. Did you know that?"),
       l("you", "Everybody knew that."),
       l("parent", "Well, nobody told me.", { mood: "easy" }),
       ...one("remember",
@@ -180,7 +180,7 @@ const PROMISE: Moment[] = [
         ["promiser", "You waited. I paid. We don't have to be friends about it.", mark("promise.waited")],
         ["promiser", "I called your house again this morning. That one was easier.", mark("promise.said")],
         ["promiser", "You can throw out that piece of cardboard now.", mark("promise.box")],
-        ["promiser", "I said this year. I'm a lot of things, but I can count."]),
+        ["promiser", "I said this year. I didn't say which week."]),
       l("narrator", "The man who used to have the spot reads the board too. He's a senior. He reads it for a while."),
     ],
     choices: [
@@ -196,7 +196,7 @@ const PROMISE: Moment[] = [
       ...one("before",
         ["promiser", "I found your half of that box in the hallway trash. I'm not mad. It was a good box.", mark("promise.box")],
         ["promiser", "I read the first story and I read this one. This one was shorter.", mark("promise.told")],
-        ["promiser", "I'd told you two weeks. I counted them after you left. It was three.", mark("promise.waited")],
+        ["promiser", "I'd told you two weeks. It was three. I know that now.", mark("promise.waited")],
         ["promiser", "I'd have liked to talk first. I know why we didn't."]),
       l("promiser", "I had your name on the board for the next one. It was already up there."),
     ],
@@ -213,7 +213,7 @@ const PROMISE: Moment[] = [
       ...one("answer",
         ["promiser", "I said you left, and that in your shoes I'd have left sooner.", mark("promise.left")],
         ["promiser", "I told them about the senior. That you went to him before you came to me.", mark("promise.senior")],
-        ["promiser", "I said you made me call your house and be a man about it. He laughed, and then I heard him writing.", mark("promise.said")],
+        ["promiser", "I said you made me call your house and say it myself. He laughed, and then I heard him writing.", mark("promise.said")],
         ["promiser", "I said you gave me two weeks and never once looked at me like I'd stolen something.", mark("promise.waited")],
         ["promiser", "I said I've never had to look for you. Every morning, there you were.", mark("promise.shook")],
         ["promiser", "I said you'd ask them about next year before they'd finished this one.", mark("promise.due")],
@@ -335,7 +335,7 @@ const PRESS: Moment[] = [
     ],
     choices: [
       c("fair", "\"No. That's fair\"", [l("writer", "That's the first one I believed right away.")], close("writer", 14), respect("writer", 8)),
-      c("should", "\"What should I have told you?\"", [l("writer", "What happened. That's all I ever wanted from anybody. Just what happened.")], respect("writer", 10)),
+      c("should", "\"What should I have told you?\"", [l("writer", "What happened. That's all. Just what happened.")], respect("writer", 10)),
       c("print", "\"Print what you like\"", [l("writer", "I always did."), l("narrator", "It's a good piece. You read it standing up.")], close("writer", -12), { followers: -5 }),
     ],
   }),
@@ -439,7 +439,7 @@ const KID: Moment[] = [
     ],
     choices: [
       { ...c("text", "Answer the text", [l("narrator", "Fifty's enough, you write. Do them slow. Across the room he looks at his phone for a long time."), l("kid", "ok")], close("kid", 30)), if: mark("kid.no-answer") },
-      c("sorry", "\"I should've said more than hello\"", [l("kid", "You didn't say hello."), l("narrator", "He isn't being mean. He's just always been good at counting.")], close("kid", 14)),
+      c("sorry", "\"I should've said more than hello\"", [l("kid", "You didn't say hello."), l("narrator", "He isn't being mean. He just remembers.")], close("kid", 14)),
       c("nod", "Nod back", [l("narrator", "It's a good nod. You've both been working on it.")], close("kid", -5)),
     ],
   }),
