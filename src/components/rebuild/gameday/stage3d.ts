@@ -2756,6 +2756,11 @@ export class Stage {
   /** A build is going on; and the first one is through (no picture is drawn before that). */
   private painting = false;
   private ready = false;
+  /** Seconds of paint built off the frame so far (the phone report, lib/rebuild/phone-report.ts). */
+  private paintSecs = 0;
+  facts() {
+    return { level: this.pace.level, sharp: this.renderer.getPixelRatio(), paint: this.paintSecs };
+  }
   /** One whole picture has been drawn and is through the graphics chip, on the glass (chip-done.ts); and one is on its way there. */
   private seen = false;
   private settling = false;
@@ -5246,10 +5251,12 @@ export class Stage {
     // (The first one waits until every man is made, so that it is one build and not three.)
     if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
       this.painting = true;
+      const began = performance.now();
       const these = fresh.slice();
       const done = () => {
         for (const [x, key] of these) this.painted.set(x, key);
         this.painting = false;
+        this.paintSecs += (performance.now() - began) / 1000;
         this.ready = true;
       };
       // (For the picture it is drawn into first: built for the screen it would be built again. Never for ever.)

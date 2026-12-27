@@ -25,6 +25,7 @@ import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gamed
 import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { parkBoard } from "@/lib/park/game/rules";
 import { mateCall, parkCall } from "./park-calls";
 import { afterShot, FoeBar, type FoeBarHandle, lay, lookOf } from "./shot-bar";
@@ -365,6 +366,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
   const [lost, setLost] = useState(0);
   const [up, setUp] = useState(false);
+  const report = useRef<Watched | null>(null);
   /** The court that has been shown (a new one, after the phone took the old one's graphics away, is built again first). */
   const shownCourt = useRef<object | null>(null);
 
@@ -896,6 +898,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
   }, [buzz]);
 
+  useEffect(() => {
+    const w = (report.current = watchScreen(() => ((s) => `Basketball, ${s?.park ? (s.park.rules.run ? "one on one" : "Park") : mode === "shoot" ? "shootaround" : onlineRef.current ? "game" : "practice"}`)(sim.current), () => court.current?.facts() ?? {}));
+    return () => w.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The loop: fixed game steps, one drawn frame.
   useEffect(() => {
     if (!kits) return;
@@ -927,7 +934,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);
+        report.current?.up();
       }
+      if (c) report.current?.frame(now);
       // Before the tip: the scene is drawn instead of the game, which hasn't taken a step yet.
       if (c) {
         const was = introRef.current.showing();

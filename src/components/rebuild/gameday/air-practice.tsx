@@ -13,6 +13,7 @@ import { coverQb } from "@/lib/rebuild/play/cover-qb";
 import { realQbOn } from "@/lib/park/football/one/real-qb";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { YouCover } from "@/lib/rebuild/play/you-cover";
+import { watchScreen } from "@/lib/rebuild/phone-report";
 import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
@@ -346,6 +347,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => {
     let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, beatOf: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
     let shown = "", lit = "";
+    const report = watchScreen(() => ((s) => `Football, ${s instanceof YouCover ? "you cover" : s instanceof YouThrow ? "you throw" : s instanceof TwoOnTwo ? "two on two" : props.current.one ? "one on one" : "warm-up"}`)(sim.current), () => stage?.facts() ?? {});
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     let told2: { of: AirPractice | null; n: number } = { of: null, n: 0 };
@@ -373,6 +375,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
+      report.frame(now);
       const held = isPaused(), tight = s.feel !== "A";
       let hit: Hit | null = null;
       if (ears) ears.feel = s.feel;
@@ -480,7 +483,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (dance) stage.cue(now2.me.id, dance, { flip: false, top: false, in: 0.12 });
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" || now2 instanceof YouCover ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
-      if (drawn < 9 && !stage.blank && (drawn > 0 || (stage.up && stage.headOf(now2.me.id))) && ++drawn === 3) (open.current = true), setReady(true);
+      if (drawn < 9 && !stage.blank && (drawn > 0 || (stage.up && stage.headOf(now2.me.id))) && ++drawn === 3) report.up(), (open.current = true), setReady(true);
       // (ONE ON ONE: from the snap until the ball is over, the run after the catch too.)
       const y = now2 instanceof YouThrow && now2.gone0 && !props.current.done ? now2 : null, no = (m: { id: string }) => String(now2.byId.get(m.id)?.p.j ?? "");
       const row = y ? { left: no(y.man("left")), right: no(y.man("right")), openL: y.isOpen(y.man("left")), openR: y.isOpen(y.man("right")) } : null, key = row ? Object.values(row).join() : "";
@@ -542,6 +545,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       ro.disconnect();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", upKey);
+      report.close();
       back?.();
     };
   }, [next, ears, eye, hits, turn]);

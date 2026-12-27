@@ -1,4 +1,5 @@
 /** What draws the squad (squad-stage.tsx). Loaded only when a squad is shown. Colors here are light and paint, not app theme. */
+import { watchScreen } from "@/lib/rebuild/phone-report";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { letGo } from "@/components/rebuild/gameday/let-go";
@@ -26,6 +27,9 @@ interface Up {
 }
 /** `level`: how finely he is made (0 for one man close up). */
 export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
+  // (Not the one that is built ahead in a picture nobody sees: warm.ts.)
+  let paint = 0;
+  const report = canvas.isConnected ? watchScreen(LEVEL ? "Park menu" : "Closet", () => ({ level: LEVEL, sharp: r.getPixelRatio(), paint })) : null;
   await Promise.all([loadAthletes("nba"), loadHero(LEVEL)]);
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -94,7 +98,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   /** Builds somebody's paint off the frame. A card that let go of the picture never says it is done, so that is watched for: it was 45 seconds of nothing, for every tap. */
   const built = (o: THREE.Object3D): Promise<void> =>
     new Promise((ok) => {
-      const end = () => (clearInterval(id), clearTimeout(late), ok());
+      const began = performance.now(), end = () => ((paint += (performance.now() - began) / 1000), clearInterval(id), clearTimeout(late), ok());
       const id = setInterval(() => (dead || lost()) && end(), 250);
       const late = setTimeout(end, 45000);
       // (It throws at once on a picture that is lost already.)
@@ -193,6 +197,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     if (building || lost()) return;
     r.render(scene, cam);
     there ||= up.some(Boolean);
+    if (there) report?.up(), report?.frame(t);
   };
   raf = requestAnimationFrame(frame);
   return {
@@ -260,6 +265,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       return out.toDataURL("image/webp", 0.85);
     },
     stop() {
+      report?.close();
       dead = true;
       cancelAnimationFrame(raf);
       watch.disconnect();
