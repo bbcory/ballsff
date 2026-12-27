@@ -15,9 +15,9 @@ function play(g: ParkGame, max = 60 * 60 * 40) {
 }
 
 describe("TWO ON TWO at the Cage", () => {
-  it("is switched off", () => {
-    expect(PAIRS.on).toBe(false);
-    expect(pairsOn()).toBe(false);
+  it("is switched on, by its one line", () => {
+    expect(PAIRS.on).toBe(true);
+    expect(pairsOn()).toBe(true);
   });
   it("his mate is one of the squad's own two, and each of the eight teams sends its guard and one other of its own men, unchanged", () => {
     const [, a, b] = parkSquad(null);

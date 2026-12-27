@@ -12,8 +12,8 @@ import type { ParkSetup } from "./game";
 import { parkSquad } from "./squad";
 import { PARK_TEAMS, type ParkTeam } from "./teams";
 
-/** The one switch. Off: there is no door to it anywhere, for anybody. The lead turns it on. */
-export const PAIRS = { on: false };
+/** The one switch. Off: there is no door to it anywhere, for anybody. On since batch 23 (the lead, Dec 27, 2026). Turning it off is this one line. */
+export const PAIRS = { on: true };
 /** (Picture pages on this PC can look at it early with ?pairs=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("pairs=1");
 export const pairsOn = (): boolean => PAIRS.on || early();
