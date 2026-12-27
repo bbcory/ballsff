@@ -22,9 +22,11 @@ import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
+import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
+import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
@@ -98,6 +100,7 @@ interface Stand {
   screen(x: number, y: number, z: number): [number, number] | null;
   /** Where the street's people who speak have their heads just now. */
   voices(): { id: string; x: number; y: number; z: number }[];
+  home(): FromHome | null;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   inside(on: boolean): void;
   /** The parts of `move`, for measuring them one by one (`live.parts`). */
@@ -259,10 +262,13 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
 
   town.mark("he himself");
+  // Dad (or Mom) on the way home says what really happened last in the career on this phone (city-home.ts). No career: as before.
+  let home: FromHome | null = null;
   // The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
   // (In one town, as the page opens: he can walk first, and they come one after the other. `later`.)
   const eight = async (rest?: () => Promise<void>) => {
+    home = await cityHome();
     if (town.on) wardrobe.who = [...FULL, ...NEAR].map((p) => (night ? p.night : p.day));
     try {
       await rest?.();
@@ -273,7 +279,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
       const LOOK = place.looks;
       const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
-      for (const p of [...FULL, ...NEAR]) {
+      for (const q2 of [...FULL, ...NEAR]) {
+        const p = asParent(q2, home);
         const spot = where[p.id];
         if (!spot) continue;
         await rest?.();
@@ -421,6 +428,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const v = new THREE.Vector3(x, y, z).project(cam);
       return v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 ? null : [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * Ht];
     },
+    home: () => home,
     voices: () => [
       ...Object.entries(place.spots)
         .filter(([id]) => id !== "you")
@@ -708,8 +716,11 @@ if (LIVE) {
       const key = h.show + h.turn;
       if (b.dataset["show"] !== key) {
         b.dataset["show"] = key;
-        const line = h.show === "chip" ? "" : saysNext(v.id, { night: now.night }, h.show === "tap" ? "tap" : "pass", Math.max(0, h.turn));
-        b.innerHTML = h.show === "chip" ? "…" : `<span style="display:block;font-size:10px;font-weight:700;color:#e8735a;letter-spacing:.04em">${nameOf[v.id]!.toUpperCase()}</span>${line}`;
+        const how = h.show === "tap" ? "tap" : "pass", turn = Math.max(0, h.turn);
+        const own = v.id === "city-dad" ? now.home() : null;
+        // (What happened, and the next time by something for the hour, so it isn't said twice running.)
+        const line = h.show === "chip" ? "" : own && turn % 2 === 0 ? own[how] : saysNext(v.id, { night: now.night }, how, turn);
+        b.innerHTML = h.show === "chip" ? "…" : `<span style="display:block;font-size:10px;font-weight:700;color:#e8735a;letter-spacing:.04em">${((v.id === "city-dad" && now.home()?.name) || nameOf[v.id]!).toUpperCase()}</span>${line}`;
         b.style.padding = h.show === "chip" ? "1px 9px 5px" : "6px 10px";
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
       }
