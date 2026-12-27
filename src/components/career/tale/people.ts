@@ -10,6 +10,7 @@ import { myOutfit } from "@/components/park/clothes/mine";
 import { READY_FITS } from "@/components/park/clothes/ready-fits";
 import { gearOfOutfit, loadPrints, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import { figurePlayer } from "@/lib/career/tale/faces";
+import { keeper, lender } from "./stills";
 import { type Person, whoIs } from "@/lib/career/tale/who";
 import type { CareerLook, CareerPlayer, CareerSave } from "@/lib/career/contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -57,7 +58,7 @@ export function lookFor(w: Someone, age: number): CareerLook {
   return { skin: w.skin, head: pick(heads.length ? heads : HEADS).v, face: {}, hair: { style: pick(cuts.length ? cuts : HAIRS).v, color }, beard: { style: age < 20 || r.next() < 0.4 ? "none" : pick(BEARDS.slice(1)).v, color }, shape: {}, tattoos: {}, brow: { style: 11 }, marks: {} };
 }
 
-const drawn = new Map<string, string>();
+const drawn = keeper(12);
 /** One picture after another: two models built at once is a stutter on a phone. */
 let line: Promise<unknown> = Promise.resolve();
 type Model = Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">;
@@ -72,25 +73,21 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
   // (One painter for everybody, kept while there is somebody to paint: a new drawing surface for every person, scene after scene, is what a
   // phone runs out of.)
-  clearTimeout(idle);
-  const view = (painter ??= new PlayerView(document.createElement("canvas"), 560));
-  try {
-    // (A child is framed as a grown man would be, and so stands small in his picture.)
-    view.stageHt = p.body.ht < 62 ? 74 : 0;
-    const gear = p.gear["home"] ?? {};
-    const pic = await view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
-    if (pic) drawn.set(key, pic);
-    return pic;
-  } catch (e) {
-    view.dispose();
-    painter = null;
-    throw e;
-  } finally {
-    idle = setTimeout(() => (painter?.dispose(), (painter = null)), 30_000);
-  }
+  const pic = await painter.use(
+    () => new PlayerView(document.createElement("canvas"), 560),
+    (view) => {
+      // (A child is framed as a grown man would be, and so stands small in his picture.)
+      view.stageHt = p.body.ht < 62 ? 74 : 0;
+      const gear = p.gear["home"] ?? {};
+      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
+    },
+  );
+  if (pic) drawn.set(key, pic);
+  return pic;
 }
-let painter: import("../player3d-view").PlayerView | null = null;
-let idle: ReturnType<typeof setTimeout> | undefined;
+const painter = lender<import("../player3d-view").PlayerView>(5000);
+/** A game or the closet is opening: the painter gives the phone its graphics back now, not in a moment. */
+export const freePainter = () => painter.free();
 /** The pictures of these players, all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
 export function useStills(list: { id: string; model: Model; colors: Colors }[]): Record<string, string | null> {
   const [pics, setPics] = useState<Record<string, string | null>>(() => {
@@ -100,6 +97,8 @@ export function useStills(list: { id: string; model: Model; colors: Colors }[]):
   const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors)}`).join("|");
   useEffect(() => {
     let gone = false;
+    // (On the screen from here on: none of these is thrown out to make room.)
+    const leave = drawn.hold(list.map((x) => keyOf(x.model, x.colors)));
     const jobs = list.map((x) => {
       const job = line.then(() => (gone ? null : still(x.model, x.colors).catch(() => null)));
       line = job;
@@ -110,7 +109,10 @@ export function useStills(list: { id: string; model: Model; colors: Colors }[]):
       });
     });
     void Promise.all(jobs).then((all) => !gone && setPics(Object.fromEntries(all)));
-    return () => void (gone = true);
+    return () => {
+      gone = true;
+      leave();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return pics;
