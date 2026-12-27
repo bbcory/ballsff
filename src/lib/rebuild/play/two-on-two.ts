@@ -164,7 +164,7 @@ export class TwoOnTwo extends AirPractice {
   private mateTo = 1;
   /** Until when the last man stands there, beaten by a cut; and the move it was. */
   protected stands = -9;
-  private sawMove: unknown = null;
+  protected sawMove: unknown = null;
   private mateLeaps = Infinity;
   private readonly held2: Record<string, number> = {};
   private answered = 0;

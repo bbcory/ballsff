@@ -8,7 +8,7 @@ import { newDrive, twoOnTwo } from "./drive";
 import { countStop, keptStops, YOU_COVER } from "./you-cover";
 
 afterEach(() => setParkField(null));
-it("is off as it ships", () => expect(YOU_COVER.on).toBe(false));
+it("is on, beside catching and throwing", () => expect(YOU_COVER.on).toBe(true));
 it("he is one of the two who cover, nobody else steers him, and what is up in the picture is toward the passer", () => {
   setParkField("lot");
   const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(3) }, newDrive(), "B", "cover") as YouCover;
@@ -49,6 +49,26 @@ it("as the ball gets there he stands in the middle of the picture, and the camer
   }
   expect(seen).toBeGreaterThan(5);
 });
+it("the man with the ball jukes him, to the side he goes to; and the chase and the tackle are in the picture, clear of its edges", async () => {
+  const { AirCam } = await import("@/components/rebuild/gameday/air-shot"), { coverDown } = await import("../../../../../scripts/air/two-cover");
+  setParkField("lot");
+  let jukes = 0, tackles = 0, seen = 0, out = 0;
+  for (let n = 0; n < 60; n++) {
+    const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(n * 13 + 5) }, newDrive(), "B", "cover") as YouCover, cam = new AirCam();
+    let first = true, at = -1, x = 0, vx = 0;
+    coverDown(s, "average", n, (q) => {
+      const c = cam.shot(q, 1 / 60, first, true), m = q.move;
+      first = false;
+      if (m && m.at !== at) (at = m.at), (x = q.wr.x), (vx = q.wr.vx), jukes++, expect(m.kind).toBe("juke");
+      if (m && q.t - m.at > 0.25 && q.t - m.at < 0.27 && q.carry && !q.carry.over) expect((q.wr.x - x - vx * (q.t - m.at)) * m.way).toBeGreaterThan(-0.05), expect(q.free.events.some((e) => e.startsWith("cut:"))).toBe(false);
+      // (Once it has got there: how far off its middle he is, and never behind the camera, which stands `back` yards up the field of what it looks at.)
+      if (q.carry && !q.carry.over && q.t - q.carry.at > 0.6 && q.wr !== q.me) for (const w of [q.wr, q.me]) seen++, (Math.abs(w.x - c.fx) > 9 || w.y - c.fy > c.back - 5) && out++;
+    });
+    if (s.carry?.over === "tackled") tackles++, expect(s.fell).not.toBeNull();
+  }
+  expect([jukes > 8, tackles > 4]).toEqual([true, true]);
+  expect(out / seen).toBeLessThan(0.05);
+}, 60000);
 it("the man with the ball dodges with a juke that is told, to the side he goes", () => {
   const { downs } = coverDrives("good", 40), jukes = downs.filter((s) => s.move?.kind === "juke");
   expect(jukes.length).toBeGreaterThan(5);

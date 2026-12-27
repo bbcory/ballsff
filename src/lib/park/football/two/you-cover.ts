@@ -1,5 +1,5 @@
-/** TWO ON TWO, he covers: stops in a row, kept on this phone. And the one switch: off, there is no door to it; turning it on is this one line, once Cory is to play it. */
-export const YOU_COVER = { on: false };
+/** TWO ON TWO, he covers: stops in a row, kept on this phone. And the one switch: turning it off is this one line, then there is no door to it. */
+export const YOU_COVER = { on: true };
 /** (Pages on this PC can look at it early with ?cover=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env?.DEV === true && typeof window !== "undefined" && window.location.search.includes("cover=1");
 export const youCoverOn = (): boolean => YOU_COVER.on || early();

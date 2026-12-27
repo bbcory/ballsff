@@ -33,8 +33,10 @@ export class YouCover extends TwoOnTwo {
   private hisLeg = 0;
   /** As it was thrown: was he right on the man it is for. Null: not thrown yet. */
   onHim: boolean | null = null;
+  /** Where the man with the ball was brought down (for the picture: the two roll on a little). */
+  fell: { x: number; y: number } | null = null;
   private dodged = -9;
-  private dodgeTo: -1 | 1 = 1;
+  private dodgeTo: -1 | 0 | 1 = 0;
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
     super(o, way, side, level, far);
@@ -101,9 +103,9 @@ export class YouCover extends TwoOnTwo {
     const D = KEEPS.dodge, c = [this.cb1, this.cb2].filter((x) => x.down <= 0 && x.y > m.y - 0.8).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
     if (c && Math.hypot(c.x - m.x, c.y - m.y) < D.near && this.t - this.dodged > D.rests) {
       this.dodged = this.t;
-      this.dodgeTo = m.x < 6 ? 1 : m.x > FIELD_W - 6 ? -1 : c.x > m.x ? -1 : 1;
-      // (To be seen as the juke it is. Who it is against is not beaten by it: he only has to turn.)
-      this.move = { kind: "juke", at: this.t, way: this.dodgeTo, turn: 1.1, speed: Math.hypot(m.vx, m.vy), foe: c.id, won: null };
+      const way = (this.dodgeTo = m.x < 6 ? 1 : m.x > FIELD_W - 6 ? -1 : c.x > m.x ? -1 : 1);
+      // (For the pictures only: a juke, as everybody else's, already seen by the rules, or it would put the other corner on the ground. He goes up the field, so his right is +x.)
+      this.sawMove = this.move = { kind: "juke", at: this.t, way, turn: Math.PI / 2, speed: Math.hypot(m.vx, m.vy), foe: c.id, won: null };
     }
     if (this.t - this.dodged < D.lasts) return [this.dodgeTo, 0.35];
     return [m.x < 3 ? 0.4 : m.x > FIELD_W - 3 ? -0.4 : 0, 1];
@@ -120,7 +122,7 @@ export class YouCover extends TwoOnTwo {
     if (m.leap || this.t - c.at < KEEPS.after) return;
     for (const d of [this.me, this.me === this.cb1 ? this.cb2 : this.cb1]) {
       const far = Math.hypot(d.x - m.x, d.y - m.y), his = d === this.me;
-      if (his ? (!d.leap && d.down <= 0 && far < KEEPS.near) || (d.leap?.kind === "dive" && far < KEEPS.dive) : !d.leap && d.down <= 0 && this.t - c.at > 0.6 && this.t >= this.stands && far < KEEPS.near) return w.events.push(`tackle:${m.id}:${d.id}`), ends("tackled");
+      if (his ? (!d.leap && d.down <= 0 && far < KEEPS.near) || (d.leap?.kind === "dive" && far < KEEPS.dive) : !d.leap && d.down <= 0 && this.t - c.at > 0.6 && this.t >= this.stands && far < KEEPS.near) return (this.fell = { x: m.x, y: m.y }), w.events.push(`tackle:${m.id}:${d.id}`), ends("tackled");
     }
   }
   /** His press, by the ball: a hand on it counts, that is what he is there for. */
