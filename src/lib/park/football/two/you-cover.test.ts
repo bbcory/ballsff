@@ -49,3 +49,8 @@ it("as the ball gets there he stands in the middle of the picture, and the camer
   }
   expect(seen).toBeGreaterThan(5);
 });
+it("the man with the ball dodges with a juke that is told, to the side he goes", () => {
+  const { downs } = coverDrives("good", 40), jukes = downs.filter((s) => s.move?.kind === "juke");
+  expect(jukes.length).toBeGreaterThan(5);
+  for (const s of jukes) expect([Math.abs(s.move!.way), s.move!.won, [s.cb1.id, s.cb2.id].includes(s.move!.foe!)]).toEqual([1, null, true]);
+}, 60000);
