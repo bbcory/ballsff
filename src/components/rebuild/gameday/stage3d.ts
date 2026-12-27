@@ -28,6 +28,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
+import { standApart } from "./stand-apart";
 import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
@@ -3332,6 +3333,23 @@ export class Stage {
   /** The two of that tackle: who had the ball, who has him. */
   private fell: [string, string] = ["", ""];
   private tackles = 0;
+  /** The down the last picture was of (standing apart after a tackle must not be carried into the next one). */
+  private apartOf: PlaySim | null = null;
+  /** Free football, he has been brought down (arcade): where each upright man is drawn beside his place, so that none of them stands in another (stand-apart.ts). */
+  private apart(sim: PlaySim): Map<string, [number, number]> | null {
+    if (!arcadeFootball() || !sim.free || (sim as { carry?: { over?: unknown } | null }).carry?.over !== "tackled") return null;
+    const lying: { x: number; y: number }[] = [], up: { id: string; x: number; y: number; first: number }[] = [];
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (!r) continue;
+      // (Still in the fall or on the grass: there he stays, and the others keep off it.)
+      if (/^(ly|tk|ls|ko)/.test(r.doing)) lying.push(r.onGrass() ?? { x: e.x, y: e.y });
+      else up.push({ id: e.id, x: e.x + r.owes[0], y: e.y + r.owes[1], first: this.fell.includes(e.id) ? 0 : 1 });
+    }
+    up.sort((a, b) => a.first - b.first);
+    const by = standApart(lying, up);
+    return new Map(up.map((u, i) => [u.id, by[i]!]));
+  }
   private lastSide: string | undefined;
   /** How far his ring is from where the rules have him just now, and whose it is. */
   private ringBy: [number, number] = [0, 0];
@@ -5447,6 +5465,7 @@ export class Stage {
     const party = !!sim.result?.td;
     const partySide = sim.result?.defTd ? "d" : "o";
     const star = coming && coming.left <= CATCH_LEAD ? coming.to : sim.ents.find((e) => sim.ball.held === e.id && this.rigs.get(e.id)?.grab && e.pose === "catch");
+    const apart9 = this.apart(sim);
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
@@ -5550,7 +5569,10 @@ export class Stage {
         if (at) ox = outOfTheWay(e.x - at.x, e.y - at.y, (this.clears ||= e.x >= at.x ? 1 : -1));
         else if (this.clears) ox = rig.off;
       } else if (e === sim.qb) this.clears = 0;
-      rig.nudge(ox, oy, dt);
+      const far9 = apart9?.get(e.id);
+      if (far9) (ox += far9[0]), (oy += far9[1]);
+      // (A new down: everybody is where it starts, nothing left over from the last one.)
+      rig.nudge(ox, oy, this.apartOf === sim || !sim.free || !arcadeFootball() ? dt : 1);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
@@ -5568,6 +5590,7 @@ export class Stage {
       }
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
+    this.apartOf = sim;
 
     // Ball.
     const b = sim.ball;
