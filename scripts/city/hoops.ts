@@ -49,23 +49,59 @@ await Promise.all([faces(), letters()]);
 const keep = <T extends { dispose(): void }>(o: T): T => o;
 const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 type Id = keyof typeof PLACES;
-/** A street standing: what is drawn, who moves in it, what holds one there. Walking, both are built before the first picture, so going round the corner loads nothing. */
-function stand(id: Id) {
+/** A street standing: what is drawn, who moves in it, what holds one there, and how it goes away again. */
+async function stand(id: Id, rest?: () => Promise<void>) {
+  const trash: { dispose(): void }[] = [];
+  const own = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
   const scene = new THREE.Scene();
-  const place = PLACES[id]({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE });
+  const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
   scene.environment = env;
   scene.environmentIntensity = night ? 0.12 : 0.3;
-  return { id, scene, place, movers: [] as ((dt: number) => void)[], street: id === "gym" ? GYM_ST : HOOPS_ST };
+  const street = id === "gym" ? GYM_ST : HOOPS_ST;
+  // A ring on the ground at every door: gold, breathing, brighter as he comes near.
+  const rings = (WALK ? street.doors : []).map((door) => {
+    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false })));
+    gold.position.set(door.x, street.y(door.x, door.z) + 0.12, door.z);
+    scene.add(gold);
+    return { door, gold };
+  });
+  const movers: ((dt: number) => void)[] = [];
+  // Whoever of the town's named people is here.
+  if (q.get("four") !== "0")
+    try {
+      const here = [...FULL, ...NEAR].filter((p) => place.spots[p.id]);
+      await loadFull([1], [...new Set(here.flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
+      for (const p of here) {
+        await rest?.();
+        const [x, y, z, turn] = place.spots[p.id]!;
+        const one = LIVE ? alive(p, night, 1, place.looks[p.id] ?? 0) : person(p, night, false, 1, place.looks[p.id] ?? 0);
+        own({ dispose: one.gone });
+        one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
+        one.ath.root.rotation.y = turn;
+        one.ath.root.updateMatrixWorld(true);
+        scene.add(one.ath.root, shadowOf(x, z, night, own, y));
+        if (LIVE) movers.push((dt) => one.step(dt, 0));
+      }
+    } catch (e) {
+      tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
+  return { id, scene, place, movers, street, rings, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
 }
+type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
-const first: Id = q.get("place") === "gym" ? "gym" : "street";
-let now = stand(first);
-/** (With Coral Street walked in front of it, its pictures come in between.) */
-const breath = () => (town.on ? new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))) : null);
-await breath();
-const stands = WALK ? [now, stand(first === "gym" ? "street" : "gym")] : [now];
-stats["builtMs"] = Math.round(performance.now() - t0);
+/** (With Coral Street walked in front of it: a few milliseconds of it between the pictures.) */
+const breath = () => {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < 5) return;
+    await new Promise((ok) => requestAnimationFrame(ok));
+    since = performance.now();
+  };
+};
+let now = await stand(q.get("place") === "gym" ? "gym" : "street", town.on ? breath() : undefined);
+stats["firstMs"] = Math.round(performance.now() - t0);
 Object.assign(stats, now.place.counts);
 
 const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
@@ -119,24 +155,6 @@ else if (q.get("man") !== "0")
     tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
   }
 
-/** Whoever of the town's named people is here. */
-if (q.get("four") !== "0")
-  try {
-    const here = stands.flatMap((s) => [...FULL, ...NEAR].filter((p) => s.place.spots[p.id]).map((p) => ({ p, s })));
-    await loadFull([1], [...new Set(here.flatMap(({ p }) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
-    for (const { p, s } of here) {
-      const [x, y, z, turn] = s.place.spots[p.id]!;
-      const one = LIVE ? alive(p, night, 1, s.place.looks[p.id] ?? 0) : person(p, night, false, 1, s.place.looks[p.id] ?? 0);
-      one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
-      one.ath.root.rotation.y = turn;
-      one.ath.root.updateMatrixWorld(true);
-      s.scene.add(one.ath.root, shadowOf(x, z, night, keep, y));
-      if (LIVE) s.movers.push((dt) => one.step(dt, 0));
-    }
-  } catch (e) {
-    tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
-  }
-
 const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000);
 cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
@@ -149,24 +167,72 @@ const draw = () => {
   if (picture) picture.render(r, now.scene, cam);
   else r.render(now.scene, cam);
 };
-// (Each street drawn before anybody sees it: what a first picture costs is paid here, not at the corner.)
-for (const s of [...stands].reverse()) {
-  now = s;
-  s.place.tick(num("t", 40));
-  you?.into(s.scene);
-  // (All of it, also what stands behind the camera now.)
-  const culled: THREE.Object3D[] = [];
+/** A street drawn once, out of sight, before anybody goes there: what a first picture costs is paid here and not at the corner. */
+const seen = (s: Stand) => {
+  const [was, culled] = [now, [] as THREE.Object3D[]];
+  // (All of it, also what would be behind the camera.)
   s.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
-  for (let i = 0; i < 3; i++) draw();
-  // (And waited for: the graphics chip has really done it.)
-  r.getContext().finish();
+  now = s;
+  draw();
+  now = was;
   for (const o of culled) o.frustumCulled = true;
-  // (Before the screen shows any of it he is back in Coral Street, and that is the picture again.)
-  if (town.on && town.at === "coral") {
-    if (town.scene) his?.into(town.scene);
-    town.draw?.();
-    await breath();
-  }
+};
+/**
+ * At most two streets stand (the lead's rule for the town): the one he is in, and the one whose way in is nearest to him. When that changes the old
+ * one is let go and the new one is built piece by piece between the pictures, a few milliseconds at a time.
+ */
+let next: Stand | null = null;
+/** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
+let nextId: Id | "coral" | null = town.on ? "coral" : null;
+let building: Id | "coral" | null = null;
+/** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
+const NEAR_BY = num("near", 1e9);
+async function ready(id: Id | "coral" | null) {
+  if (building || nextId === id) return;
+  if (nextId === "coral") town.coral?.gone();
+  next?.gone();
+  next = nextId = null;
+  if (!id) return;
+  building = id;
+  let since = performance.now();
+  const t = since;
+  /** The longest pieces of it (ms), for STATS. */
+  const pieces: [string, number][] = [];
+  const rest = async () => {
+    if (performance.now() - since < 5) return;
+    pieces.push([new Error().stack?.split("\n")[2]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(performance.now() - since)]);
+    await new Promise((ok) => requestAnimationFrame(ok));
+    since = performance.now();
+  };
+  if (id === "coral") {
+    await town.coral?.build(rest);
+    draw();
+  } else await other(id, rest, pieces);
+  nextId = id;
+  building = null;
+  (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([id, Math.round(performance.now() - t), pieces.sort((a, b) => b[1] - a[1]).slice(0, 8)]);
+}
+async function other(id: Id, rest: () => Promise<void>, pieces: [string, number][]) {
+  const s = await stand(id, document.title === "done" ? rest : undefined);
+  await rest();
+  const c0 = performance.now();
+  await r.compileAsync(s.scene, cam);
+  pieces.push(["shaders, not in the way", Math.round(performance.now() - c0)]);
+  await new Promise((ok) => requestAnimationFrame(ok));
+  s.place.tick(num("t", 40));
+  const d0 = performance.now();
+  seen(s);
+  // (The screen never shows it: this is what stands on it again.)
+  if (!town.on || town.at === "hoops") draw();
+  pieces.push(["first picture", Math.round(performance.now() - d0)]);
+  next = s;
+}
+/** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
+if (town.on) {
+  await r.compileAsync(now.scene, cam);
+  now.place.tick(num("t", 40));
+  seen(now);
+  town.draw?.();
 }
 for (let i = 0; i < (town.on ? 0 : 12); i++) {
   now.place.tick(num("t", 40) + i / 30);
@@ -192,10 +258,10 @@ const count = () => {
   });
   Object.assign(stats, { hour: night ? "night" : "day", draws: r.info.render.calls, triangles: r.info.render.triangles, pictures: seen.size, MB: +([...seen.values()].reduce((a, b) => a + b, 0) / 1048576).toFixed(1), programs: r.info.programs?.length ?? 0, said });
 };
-if (!town.on) {
-  count();
-  document.title = "done";
-}
+if (!town.on) count();
+/** What the graphics chip holds right now. */
+(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [now.id, nextId] : [now.id], building });
+if (!town.on) document.title = "done";
 if (LIVE) {
   let last = performance.now();
   /** The real game is on: the street stands still and costs nothing. */
@@ -260,26 +326,19 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => keys.add(e.key));
     window.addEventListener("keyup", (e) => keys.delete(e.key));
     window.addEventListener("blur", () => keys.clear());
-    // A ring on the ground at every door: gold, breathing, brighter as he comes near.
-    const rings = stands.flatMap((s) =>
-      s.street.doors.map((door) => {
-        const gold = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false }));
-        gold.position.set(door.x, s.street.y(door.x, door.z) + 0.12, door.z);
-        s.scene.add(gold);
-        return { door, gold };
-      }),
-    );
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
     let [bend, turning, pushed, pushing] = [0, false, 0, false];
     const corner = (to: (typeof now.street.exits)[number]) => {
-      const other = stands.find((s) => s.id === to.to);
-      if (turning || !other) return;
+      if (turning) return;
       turning = true;
       blink.style.opacity = "1";
-      setTimeout(() => {
-        now = other;
+      setTimeout(async () => {
+        // (Not standing yet, for somebody who ran: it stays dark until it does.)
+        while (next?.id !== to.to || building) (void ready(to.to), await new Promise((ok) => setTimeout(ok, 30)));
+        [now, next] = [next, now];
+        nextId = next.id;
         map = walksOn(now.street);
         u.into(now.scene);
         [here, bend] = [null, turnTo(pushed, Math.atan2(to.on[1], to.on[0]))];
@@ -297,6 +356,7 @@ if (LIVE) {
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
+    town.there.coral = () => nextId === "coral" && !building;
     if (town.on)
       town.come.hoops = (x, push2) => {
         const size = r.getSize(new THREE.Vector2());
@@ -304,7 +364,7 @@ if (LIVE) {
         (window as unknown as { WALK: unknown }).WALK = me;
         // (Not from there: out of a door, or put here.)
         if (Number.isFinite(x)) {
-          now = stands.find((s) => s.id === "street")!;
+          // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
           Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
@@ -369,9 +429,14 @@ if (LIVE) {
       if (Ht > W) c.to[1] = -3;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
-      for (const { door, gold } of rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
       const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.z, me.heading, true) : "";
       if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
+      // (Which street is the nearest from here.)
+      const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));
+      const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
+      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
+      else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
+      for (const { door, gold } of now.rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
       const at = map.door(me.x, me.z);
       if (at !== here) {
         here = at;

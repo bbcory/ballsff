@@ -27,12 +27,16 @@ export interface Town {
   /** One picture of it, and its new size. */
   draw?: () => void;
   size?: (w: number, h: number) => void;
+  /** Coral Street as one of at most two streets that stand: built again piece by piece, `rest` between them, and let go. (hoops.ts says when.) */
+  coral?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
+  /** Whether a part stands just now. (Not asked for: it does.) */
+  there: Partial<Record<Part, () => boolean>>;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
   come: Partial<Record<Part, (x: number, push: number | null) => void>>;
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }
-export const town: Town = { on: false, at: "coral", come: {}, cross: () => undefined };
+export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined };
 
 /** Both streets end at their top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
 export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 } } as const;

@@ -15,7 +15,9 @@ town.cross = (to: Part, x, push) => {
   if (crossing || !come) return;
   crossing = true;
   dark.style.opacity = "1";
-  setTimeout(() => {
+  setTimeout(async () => {
+    // (Not standing yet, for somebody who ran: it stays dark until it does.)
+    while (town.there[to]?.() === false) await new Promise((ok) => setTimeout(ok, 30));
     town.at = to;
     come(x, push);
     dark.style.opacity = "0";
