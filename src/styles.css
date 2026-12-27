@@ -3442,6 +3442,9 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes nbp-away { 0%, 82% { opacity: 0; } 100% { opacity: 1; } }
 .nbp-away { animation: nbp-away 1.5s linear both; }
 @media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }
+/* (Arcade: without the movement they still go when their time is up, or they would stand over the next play.) */
+@keyframes nbp-still { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-arcade-text] .nbp-pop { animation: nbp-still 1.5s linear both; } }
 .nbp-who { width: 50px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--foreground) 70%, transparent); transition: opacity .1s; }
 .nbp-who[data-in="1"] { background: color-mix(in oklab, var(--foreground) 45%, transparent); }
 /* (Right by the thumb it is about: over SHOOT, beside STEAL, under SCREEN.) */
