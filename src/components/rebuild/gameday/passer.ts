@@ -86,7 +86,7 @@ export class PasserShow {
       r.toBall = see && !q.throws ? { at: [...see], k: [0, 0], palm: 0, trunk: [0, Math.max(-RIGHT, Math.min(LEFT, -to * TWIST))], look: [...see], eyes: 1 } : null;
     } else [this.way, r.toBall] = [null, null];
     // (Gone sooner than anybody could tell: at least his arm comes through.)
-    if (q.throws && q.throws !== this.of && q.does === "threw") {
+    if (q.throws && q.throws !== this.of && q.does === "threw" && t - q.since < 0.05 && !r.doing.startsWith("th")) {
       this.of = q.throws;
       this.late = true;
       this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
