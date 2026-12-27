@@ -23,11 +23,11 @@ createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"
 const card = () => [...document.querySelectorAll("button")].find((b) => /^Two on two/i.test(b.getAttribute("aria-label") ?? "")); for (let i = 0; !card() && i < 400; i++) await wait(50); await wait(1500);
 await snap("the page"); if (q.has("page")) { document.title = "done"; await wait(1e6); } card()!.click();
 const read = () => [...document.querySelectorAll<HTMLElement>("[role=status], .one-word, [data-way]")].filter((e) => { const c = getComputedStyle(e); return c.visibility !== "hidden" && e.getBoundingClientRect().width > 2; }).map((e) => (e.textContent ?? "").trim().replace(/\s+/g, " ")).filter(Boolean);
-const seen = new Set<string>(), t0 = performance.now(); let opened = false, later = 0;
+const seen = new Set<string>(), t0 = performance.now(); let stood = false, gold = false, opened = false, later = 0;
 while (performance.now() - t0 < upTo * 1000) {
   const now = read().filter((w) => !seen.has(w) && !/Loading|Getting/.test(w)); now.forEach((w) => seen.add(w));
   if (now.length) { await wait(140); await snap(now.join(" | ")); }
-  const s = sim as TwoOnTwo | null; if (s && !opened && s.phase !== "pre" && s.gone0 && s.t > 1.1 && !s.seesMe) (opened = true), await snap("he isn't open");
+  const s = sim as TwoOnTwo | null; if (s && !stood && s.phase === "pre" && !/Loading the field/.test(document.body.innerText)) (stood = true), await wait(250), await snap("they stand there"); if (s && !gold && s.seesMe) (gold = true), await snap("GOLD"); if (s && !opened && s.phase !== "pre" && s.gone0 && s.t > 1.1 && !s.seesMe) (opened = true), await snap("he isn't open");
   const next = [...document.querySelectorAll("button")].find((b) => /^(Next one|Again)/.test(b.getAttribute("aria-label") ?? "")); if (next) { if (++later > 60) { await snap("the end"); break; } }
   await wait(16);
 }

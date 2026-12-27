@@ -102,7 +102,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           name: "Two on two",
           line: TWO_IS,
           short: TWO_IS,
-          tap: two.row ? "Keep it going" : "Beat it",
+          tap: two.row ? "Keep going" : "Beat it",
           ...(two.row ? { best: two.row, under: "In a row" } : { best: two.best, under: "Best in a row" }),
           unit: (two.row || two.best) === 1 ? "touchdown" : "touchdowns",
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })),
