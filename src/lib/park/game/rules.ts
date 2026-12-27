@@ -291,7 +291,7 @@ export const CHECK = {
   pace: [12, 24],
 } as const;
 /** The same with the court rules: about a second and a quarter where nobody has far to go. */
-const QUICK = { moment: 24, dunk: 48, give: 48, tap: 10 } as const;
+export const QUICK = { moment: 24, dunk: 48, give: 48, tap: 10 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
   t: number;

@@ -4,7 +4,7 @@ import { CT, isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, CHECK, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { AIR, CHECK, PARK, QUICK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
 import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
@@ -120,7 +120,7 @@ describe("three on three at one basket", () => {
     expect(makes).toBeGreaterThan(8);
     // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
     expect(checks).toBeGreaterThanOrEqual(makes + 1);
-    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
+    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul" || e.k === "line").length);
     // Never longer than three seconds (a third more after a dunk), and nobody jumps across the floor during the walk.
     expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment);
     expect(moved).toBeLessThan(1);
@@ -142,10 +142,10 @@ describe("three on three at one basket", () => {
       g.pass(0);
       g.step();
     }
-    // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
+    // Nothing he pressed did anything, and it was live a sixth of a second later.
     expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
-    expect(len).toBeGreaterThanOrEqual(CHECK.give);
-    expect(len).toBeLessThan(80);
+    expect(len).toBeGreaterThanOrEqual(QUICK.tap);
+    expect(len).toBeLessThan(20);
     expect(g.cleared).toBe(true);
   });
 
@@ -448,7 +448,7 @@ describe("only on fire", () => {
   it("sends a man who is broken down sliding, for a second and a half at the most", () => {
     let slides = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const g = new ParkGame(setup(seed, "rattlers", [0]));
+      const g = new ParkGame({ ...setup(seed, "rattlers", [0]), old: true });
       const t = new ParkThumb(g, makeRng(seed), "good");
       // (On fire all game, so that there is something to see in six games.)
       let seen = 0;
@@ -615,7 +615,7 @@ describe("his legs in the park", () => {
 });
 
 describe("after a dunk", () => {
-  it("it is live again no sooner than 1.1 s and the exchange later, he stays where he came down till then, and a tap skips it", () => {
+  it("the exchange begins no sooner than 0.8 s after it, he stays where he came down till then, and a tap skips it", () => {
     let seen = 0;
     for (let seed = 1; seed < 12 && seen < 4; seed++) {
       const g = live(new ParkGame(setup(seed, "deep", [0], { first: 0 })));
@@ -627,7 +627,7 @@ describe("after a dunk", () => {
           const ev = g.sim.events[at]!;
           if (ev.k === "make") dunk = ev.kind === "dunk" ? ev.n : -1;
           if (ev.k === "check" && dunk >= 0) {
-            expect(ev.n - dunk).toBeGreaterThanOrEqual(CHECK.dunk - 1);
+            expect(ev.n - dunk).toBeGreaterThanOrEqual(QUICK.dunk - 1);
             expect(ev.n - dunk).toBeLessThanOrEqual(CHECK.walk + CHECK.dunk - CHECK.moment + CHECK.more + 2);
             seen++;
             dunk = -1;

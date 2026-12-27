@@ -1716,9 +1716,10 @@ export class HoopSim {
     const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
     const wide = this.wideGold(e, s);
     // Park: GOLD IS IN. The computer's men let go by a hand of their own, against the same gold.
-    const g = s.gold && !wide ? s.gold : null;
+    // (The wide gold of a very first game is the wide gold; outside it he has missed, as anybody has.)
+    const g = s.gold ?? null;
     if (g && s.auto) tm.err = Math.round(g.mid + this.rng.normal() * handOf(this, e));
-    const where = g ? lands(g, tm.err) : "";
+    const where = !g ? "" : wide ? (Math.abs(tm.err) <= s.pw ? "gold" : "") : lands(g, tm.err);
     if (g) tm.grade = where === "gold" ? "perfect" : where === "edge" ? "good" : tm.err < g.mid ? "early" : "late";
     const gold = wide ? Math.abs(tm.err) <= s.pw : where === "gold";
     if (gold) tm.grade = "perfect";
