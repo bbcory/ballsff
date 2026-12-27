@@ -198,28 +198,29 @@ describe("the thumb under a picture that turns", () => {
       }
     }
   });
-  it("comes back before the catch, so that it is behind him as he gets it; and stays there when the ball was not caught", () => {
+  it("comes back at the catch; told to, before it, and then stays behind him when the ball was not caught", () => {
     const fly = (left: number) => sees({ ball: { ...BALL, left } });
-    for (const view of ["ball", "qb"] as const) {
-      const early = view === "ball" ? END.early : END.qbEarly, cam = new CatchCam(view);
-      cam.shot(sees(), behind(sees()), 1 / 60, true);
-      run(cam, fly(1), 1);
-      expect(cam.round).toBe(1);
-      run(cam, fly(early), early);
-      expect(cam.round).toBeLessThan(0.2);
-      run(cam, sees({ over: true }), 0.5);
-      expect(cam.round).toBe(0);
-      // The next ball is in the air: round to the front again.
-      run(cam, fly(1), 0.5);
-      expect(cam.round).toBe(1);
-    }
-    // (Told not to: at the catch, as it was.)
+    // (As it is used: the ball is seen coming from the front to the last.)
+    expect(END).toEqual({ early: 0, qbEarly: 0 });
+    const last = thrown();
+    run(last, fly(0.05), 1);
+    expect(last.round).toBe(1);
     const was = { ...END };
     try {
-      Object.assign(END, { early: 0 });
-      const cam = thrown();
-      run(cam, fly(0.05), 1);
-      expect(cam.round).toBe(1);
+      Object.assign(END, { early: 0.3, qbEarly: 0.3 });
+      for (const view of ["ball", "qb"] as const) {
+        const cam = new CatchCam(view);
+        cam.shot(sees(), behind(sees()), 1 / 60, true);
+        run(cam, fly(1), 1);
+        expect(cam.round).toBe(1);
+        run(cam, fly(0.3), 0.3);
+        expect(cam.round).toBeLessThan(0.2);
+        run(cam, sees({ over: true }), 0.5);
+        expect(cam.round).toBe(0);
+        // The next ball is in the air: round to the front again.
+        run(cam, fly(1), 0.5);
+        expect(cam.round).toBe(1);
+      }
     } finally {
       Object.assign(END, was);
     }

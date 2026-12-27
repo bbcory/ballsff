@@ -27,8 +27,9 @@ export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.in
  * thumb at all. `open`: the same while he is going for a ball in a picture that has come round under his thumb and stands. There the thumb that
  * meant "ahead" points at the top of the picture and he runs toward its bottom, and a ball that comes short is behind him, at the top: with a quarter
  * turn no thumb could send him back for it (found by Checking, Dec 26, 2026). With the ball in his hands nobody wants back, and a quarter turn it stays.
+ * (Not `const`: a count can set `open` to a quarter turn, which is the rule without it.)
  */
-export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 } as const;
+export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 };
 /**
  * The view from in front of him (the corner's view, air-shot.ts COVER, a little nearer). `back`, `height`, `ahead`: how far off, how high, how far past him
  * it looks, toward the passer. The spot where the ball is to be met lies between him and the camera, so the camera stays at least `past` yards beyond it
@@ -39,13 +40,13 @@ export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180
  */
 export const FRONT = { back: 11, height: 6.2, ahead: 7, past: 10, most: 16, rise: 0.12, toSpot: 0.5, down: 0.26, low: 0.78, high: 0.82, half: (21.5 * Math.PI) / 180, pace: 7 } as const;
 /**
- * How the view from the front ends, so that he can run and dodge after the catch: "ball" (`early`) and "QB" (`qbEarly`) begin to come back this long
- * before the ball is due (seconds; 0 = at the catch), so the picture is behind him a tenth of a second after he has it, and he steers the run as he
- * always does. Counted with scripts/air/cam-run.ts, feel B, points after the catch against "behind": at the catch with a swing of 0.5 s, "QB" 10% and
- * "ball" 31% fewer; so, "QB" the same and "ball" 17% fewer (those are catches the swing at the throw costs, not the run). Staying in front of him
- * while a man was within 3 yards gained nothing. (Not `const`: the count tries others.)
+ * When the view from the front comes back: "ball" (`early`) and "QB" (`qbEarly`) can begin this long before the ball is due (seconds). 0, at the
+ * catch, is what is used: begun 0.3 s before it, the picture was in the fastest part of its swing just as he timed his jump, and field, fence and
+ * crowd rushed past in the one moment this view is for (Checking's film, Dec 26, 2026). My count (scripts/air/cam-run.ts, feel B, points after the
+ * catch against "behind") liked the early turn: at the catch "QB" about 10% and "ball" about 30% fewer, 0.3 s early "QB" the same and "ball" 17%
+ * fewer; Checking's count saw no difference. (Not `const`: the count tries others.)
  */
-export const END = { early: 0.3, qbEarly: 0.3 };
+export const END = { early: 0, qbEarly: 0 };
 
 /** What a game shows the camera. Field yards; `heading`: which way the picture looks from behind him (radians, 0 = up the field). */
 export interface CatchSees {

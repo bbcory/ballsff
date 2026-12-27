@@ -52,8 +52,8 @@ if (import.meta.main) {
   const N = Number(process.argv[2]) || 120;
   const arg = (n: number, or: number) => (process.argv[n] === undefined ? or : Number(process.argv[n]));
   Object.assign(END, { early: arg(3, END.early), qbEarly: arg(4, END.qbEarly) });
-  (TURN as { secs: number }).secs = arg(5, TURN.secs);
-  (TURN as { open: number }).open = (arg(6, (TURN.open * 180) / Math.PI) * Math.PI) / 180;
+  TURN.secs = arg(5, TURN.secs);
+  TURN.open = (arg(6, (TURN.open * 180) / Math.PI) * Math.PI) / 180;
   console.log(`feel B, ${N} balls a level (0.2, 0.5, 0.9) and way of cutting (one cut in time; at once, then one in time; every one in time) | end of the swing: ball ${END.early} s early, QB ${END.qbEarly} s early, the swing takes ${TURN.secs} s, going for a ball the thumb means the picture from ${Math.round((TURN.open * 180) / Math.PI)} degrees`);
   for (const finger of ["knows", "follows", "at once"] as const) {
     let base = { all: 0, after: 0 };
