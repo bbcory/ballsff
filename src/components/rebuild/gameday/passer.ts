@@ -133,7 +133,11 @@ export class OnePasser {
     const has = s.gone < 0 && !s.held && (!s.ball || s.flicked) && !back;
     const does = s.gone >= 0 ? (s.t - s.gone < AFTER ? "threw" : null) : (has || back) && s.t >= s.throwAt0 - WINDS ? "winds" : has ? "stands" : null;
     if (!does || (does === "threw" && !this.throws)) return (this.throws = null);
-    if (does !== this.did) [this.did, this.since] = [does, s.t];
+    if (does !== this.did) {
+      // (Straight from one throw into the next: that is another one, with a wind-up of its own.)
+      if (does === "winds") this.throws = null;
+      [this.did, this.since] = [does, s.t];
+    }
     if (does === "winds") this.throws ??= { at: Math.max(s.throwAt0, s.t + 0.12), to: s.wr.id, high: s.high };
     else if (does === "stands") this.throws = null;
     return { has, passer: { who: s.qb.id, does, since: this.since, looks: s.wr.id, looksSince: 0, throws: this.throws, fakes: null, begs: false, open: [] } };

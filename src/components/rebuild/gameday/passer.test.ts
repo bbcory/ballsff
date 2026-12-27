@@ -25,6 +25,14 @@ describe("the one who throws in ONE ON ONE", () => {
     expect(did).toEqual(["stands", "winds", "threw", "nobody"]);
     expect(new Set(at)).toEqual(new Set([1]));
   });
+  it("winds up anew when one throw follows right on the other", () => {
+    const p = new OnePasser(), all = new Set<object>();
+    for (let i = 0; i < 90; i++) {
+      const t = i / 60, first = t < 0.9, r = p.says(first ? one({ t, throwAt0: 0.5, gone: t >= 0.5 ? 0.5 : -1, ball: t >= 0.5 }) : one({ t, throwAt0: 1.2, ball: true, flicked: true }), !first && t < 1.15);
+      if (r?.passer.throws) all.add(r.passer.throws);
+    }
+    expect(all.size).toBe(2);
+  });
   it("has nothing while the last one is with somebody else or on its way back, and is as good as ready for it then", () => {
     const p = new OnePasser();
     expect(p.says(one({ t: 0.2, ball: true, held: "a" }), false)).toBeNull();
