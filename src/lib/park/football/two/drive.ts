@@ -7,6 +7,7 @@ import type { Play } from "@/lib/rebuild/play/design";
 import type { Feel } from "@/lib/rebuild/play/feel";
 import type { PlayOptions } from "@/lib/rebuild/play/sim";
 import { TwoOnTwo, WAYS } from "@/lib/rebuild/play/two-on-two";
+import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { pairOf } from "./pairs";
 import { tougherOn } from "./tougher";
@@ -55,12 +56,13 @@ export function driveAfter(d: Drive, s: DownSeen): Drive | null {
   return d.down >= DRIVE.downs ? { ...d, toGo, over: "stopped" } : { ...d, toGo, down: d.down + 1 };
 }
 /** One down of it, lined up. The only place that makes one. (The Lot's field has to be on: `setParkField("lot")`.) */
-export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; play: Play; rng: Rng }, d: Drive, feel: Feel, /** He is the quarterback himself (rebuild/play/you-throw.ts). */ youThrow = false): TwoOnTwo {
+export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; play: Play; rng: Rng }, d: Drive, feel: Feel, /** Who he is: a receiver, the quarterback (rebuild/play/you-throw.ts), or one of the two who cover (you-cover.ts). */ you: "catch" | "throw" | "cover" = "catch"): TwoOnTwo {
   const los = DRIVE.goal - d.toGo, k = d.n * 4 + d.down - 1;
-  const s = new (youThrow ? YouThrow : TwoOnTwo)({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los);
+  const s = new { catch: TwoOnTwo, throw: YouThrow, cover: YouCover }[you]({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los);
   s.feel = feel;
   s.breath = d.n || d.down > 1 ? DRIVE.breath : DRIVE.first;
-  if (tougherOn()) {
+  // (Who covers is himself: nobody walks in.)
+  if (tougherOn() && you !== "cover") {
     s.against(pairOf(d.row ?? 0).how, d.down === 1);
     // (Until they stand there.)
     if (d.down === 1) s.breath = Math.max(s.breath, DRIVE.walk);

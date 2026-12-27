@@ -37,7 +37,7 @@ export function qbDrives(who: Who, n: number, row = 0) {
   for (let k = 0; k < n; k++) {
     let d: Drive = { ...newDrive(null, row), n: k };
     for (let i = 0; !d.over && i < 6; i++) {
-      const s = qbDown(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, "B", true) as YouThrow, who, k * 7 + d.down);
+      const s = qbDown(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, "B", "throw") as YouThrow, who, k * 7 + d.down);
       downs.push(s);
       const a = driveAfter(d, s);
       if (!a) { console.log("NOT OVER", k, d.down, s.t.toFixed(1), s.end, s.carry); break; }

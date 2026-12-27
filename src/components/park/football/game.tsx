@@ -27,11 +27,13 @@ import { footballCrew } from "@/lib/park/football/brain/men";
 import { keptTwo } from "@/lib/park/football/two/kept";
 import { pairOf } from "@/lib/park/football/two/pairs";
 import { tougherOn } from "@/lib/park/football/two/tougher";
+import { youCoverOn } from "@/lib/park/football/two/you-cover";
 import { youThrowOn } from "@/lib/park/football/two/you-throw";
 import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
 import { keepPasser, keptPasser } from "@/lib/park/football/two/passer";
 import { lineupOf } from "@/lib/park/football/down";
+import { TwoCover } from "./two-cover";
 import { TwoOnTwo } from "./two-on-two";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
@@ -249,6 +251,8 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
     const [a, b, c, d] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
+  // (He covers, against the same quarterback: behind its own switch, off. Its door is Park menu's.)
+  if (two && youCoverOn()) return <TwoCover off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
   // (He throws himself: behind its own switch, off. Park menu's choice of who throws gets a fifth face for it.)
   if (two) return <TwoOnTwo youThrow={youThrowOn()} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepPasser(id), setWho(id))} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;

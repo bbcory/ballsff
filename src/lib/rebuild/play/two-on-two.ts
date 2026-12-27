@@ -163,7 +163,7 @@ export class TwoOnTwo extends AirPractice {
   private mateCuts = -9;
   private mateTo = 1;
   /** Until when the last man stands there, beaten by a cut; and the move it was. */
-  private stands = -9;
+  protected stands = -9;
   private sawMove: unknown = null;
   private mateLeaps = Infinity;
   private readonly held2: Record<string, number> = {};
@@ -206,7 +206,7 @@ export class TwoOnTwo extends AirPractice {
     return this.free.feel ?? "A";
   }
   override set feel(f: Feel) {
-    setFeel(this.free, [this.me, this.mate, ...this.corners], f);
+    setFeel(this.free, [this.me, this.first1, this.mate, ...this.corners], f);
   }
   /** Before the snap: against these. `walk`: they come in, the men before them have gone. */
   against(how: Corners, walk: boolean) {
@@ -230,7 +230,7 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Whom the ball is for, from his wind-up on. */
   get forWhom(): Man {
-    return this.gone < 0 ? (this.passer.throws?.to === this.mate.id ? this.mate : this.me) : this.wr;
+    return this.gone < 0 ? (this.passer.throws?.to === this.mate.id ? this.mate : this.first1) : this.wr;
   }
   /** The passer would throw to him now: as HE sees it, so that what is shown of it never lies. */
   get seesMe() {
@@ -242,6 +242,10 @@ export class TwoOnTwo extends AirPractice {
     if (by !== this.wr) this.takes2(by);
     return true;
   }
+  /** The receiver on the first side: the person, unless he is somebody else (you-cover.ts). */
+  protected get first1(): Man {
+    return this.me;
+  }
   /** Whose ball it is from now on: he, and the corner nearest to him. */
   protected takes2(m: Man) {
     const was = this.past, c = m === this.mate ? this.cb2 : this.cb1;
@@ -251,7 +255,7 @@ export class TwoOnTwo extends AirPractice {
     this.wr = m;
     this.cb = c;
     this.free.men = [m, c];
-    [this.legsOf[0], this.legsOf[1]] = m === this.mate ? [this.me, this.cb1] : [this.mate, this.cb2];
+    [this.legsOf[0], this.legsOf[1]] = m === this.mate ? [this.first1, this.cb1] : [this.mate, this.cb2];
   }
   /** How open a man is, as it will be in a moment: yards from his corner; less if that one is between him and the passer, or where he is going. */
   freeBy(m: Man): number {
@@ -262,15 +266,15 @@ export class TwoOnTwo extends AirPractice {
   }
   protected quarterback(dt: number) {
     const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
-    this.film.push({ you: this.freeBy(this.me), mate: this.freeBy(this.mate) });
+    this.film.push({ you: this.freeBy(this.first1), mate: this.freeBy(this.mate) });
     const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
     const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], need = A.open - Math.max(0, t - 2.4) * TWO.settles;
-    p.open = [...(saw.you > ARMS[this.arm].open ? [this.me.id] : []), ...(saw.mate > ARMS[this.arm].open ? [this.mate.id] : [])];
+    p.open = [...(saw.you > ARMS[this.arm].open ? [this.first1.id] : []), ...(saw.mate > ARMS[this.arm].open ? [this.mate.id] : [])];
     // His feet: three steps back, then he stands and shuffles.
     const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
     if (this.gone < 0) {
       [e.vx, e.vy, e.y] = [0, vy, back];
-      const at = p.looks === this.mate.id ? this.mate : this.me;
+      const at = p.looks === this.mate.id ? this.mate : this.first1;
       if (p.looks) e.dir = faces(e.dir, Math.atan2(at.x - e.x, at.y - e.y), dt * 0.6);
       e.pose = u > 0 && u < 1 ? "run" : "set";
     } else {
@@ -280,14 +284,14 @@ export class TwoOnTwo extends AirPractice {
     }
     if (t < TWO.snap) return void does("snap");
     if (!p.throws) does(u < 1 ? "drop" : "stands");
-    if (t > TWO.snap + 0.2) look(p.looks ?? (this.first === "you" ? this.me.id : this.mate.id));
+    if (t > TWO.snap + 0.2) look(p.looks ?? (this.first === "you" ? this.first1.id : this.mate.id));
     if (p.throws) {
       does("winds");
       if (t >= p.throws.at - 1e-6) this.toss();
       return;
     }
     if (!p.looks) return;
-    const you = p.looks === this.me.id, his = you ? saw.you : saw.mate, other = you ? saw.mate : saw.you, since = t - p.looksSince;
+    const you = p.looks === this.first1.id, his = you ? saw.you : saw.mate, other = you ? saw.mate : saw.you, since = t - p.looksSince;
     p.begs = t > A.late - 0.6 && Math.max(his, other) < need;
     const goes = (to: Man) => {
       p.throws = { at: t + TWO.winds, to: to.id, high: this.highFor(to) };
@@ -297,17 +301,17 @@ export class TwoOnTwo extends AirPractice {
     };
     if (since >= TWO.turns && t + TWO.winds >= A.first && u >= A.back) {
       // (Both open: whoever is more so, if that is clear; he has the other one in the corner of his eye.)
-      if (his > need && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.me : this.mate);
+      if (his > need && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.first1 : this.mate);
       if (t > A.late) {
         // Nobody: to the one who has at least a chance, or away with it.
-        const best = saw.you >= saw.mate ? this.me : this.mate, g = Math.max(saw.you, saw.mate);
+        const best = saw.you >= saw.mate ? this.first1 : this.mate, g = Math.max(saw.you, saw.mate);
         if (g > A.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
         // (To the side he is looking at.)
         this.thrownAway = true;
-        return goes(you ? this.me : this.mate);
+        return goes(you ? this.first1 : this.mate);
       }
     }
-    if (since > this.lookFor) look(you ? this.mate.id : this.me.id);
+    if (since > this.lookFor) look(you ? this.mate.id : this.first1.id);
   }
   /** Over his corner, so that he has to go up for it? */
   protected highFor(m: Man) {
@@ -322,7 +326,7 @@ export class TwoOnTwo extends AirPractice {
     return ARMS[this.arm];
   }
   protected override toss() {
-    const p = this.passer, w = this.free, m = p.throws!.to === this.mate.id ? this.mate : this.me, e = this.qb, rng = this.o.rng!, from = { x: e.x + 0.3, y: e.y + 0.2, z: TALL * 0.95 };
+    const p = this.passer, w = this.free, m = p.throws!.to === this.mate.id ? this.mate : this.first1, e = this.qb, rng = this.o.rng!, from = { x: e.x + 0.3, y: e.y + 0.2, z: TALL * 0.95 };
     this.takes2(m);
     this.gone = this.t;
     e.pose = "throw";
@@ -375,7 +379,7 @@ export class TwoOnTwo extends AirPractice {
       const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
       const q = this.move;
       if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && this.beats(q, c1);
-      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + this.how.deep), 0.95) : [0, 0]) : [0, 0];
+      if (c1 !== this.me) c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + this.how.deep), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {
       // (A press that came a moment too early is kept, as for the others.)
@@ -400,7 +404,7 @@ export class TwoOnTwo extends AirPractice {
   }
   /** The other pair's corner. */
   private pair(r: Man, c: Man) {
-    c.stick = this.shadows(r, c, this.paste);
+    if (c !== this.me) c.stick = this.shadows(r, c, this.paste);
   }
   protected override covers(m: Man) {
     if (this.end || this.gone >= 0) return super.covers(m);
@@ -426,7 +430,7 @@ export class TwoOnTwo extends AirPractice {
       m.stick = [((to[0] - m.x) / (d || 1)) * k, ((to[1] - m.y) / (d || 1)) * k];
       return d < 0.9 ? leg + 1 : leg;
     }
-    const away = m.x < 5 ? 1 : m.x > FIELD_W - 5 ? -1 : c.x > m.x ? -1 : 1, o = m === this.mate ? this.me : this.mate;
+    const away = m.x < 5 ? 1 : m.x > FIELD_W - 5 ? -1 : c.x > m.x ? -1 : 1, o = m === this.mate ? this.first1 : this.mate;
     // (Never over to the other one's side.)
     const over = (m.x - FIELD_W / 2) * (o.x - FIELD_W / 2) > 0 && Math.abs(m.x - o.x) < 9;
     m.stick = [(over ? Math.sign(m.x - o.x) || 1 : away) * 0.75 * k, m.y > 9 ? -0.45 * k : 0.1];
@@ -447,7 +451,7 @@ export class TwoOnTwo extends AirPractice {
     m.stick = cuts ? [this.mateTo, 0.2] : [edge, 1];
   }
   /** Gets between the man with the ball and whoever is nearest to him. (The person does that himself.) */
-  private helps(m: Man) {
+  protected helps(m: Man) {
     if (m === this.me) return;
     // (While it is in the air he keeps away from where it comes down, up the field of it.)
     const b = this.free.ball;
@@ -461,7 +465,7 @@ export class TwoOnTwo extends AirPractice {
   /** Whoever is after the man with the ball and has the other receiver in his way doesn't get past him at full speed. */
   private inTheWay() {
     if (!this.carry || this.carry.over) return;
-    const h = this.wr, o = h === this.me ? this.mate : this.me;
+    const h = this.wr, o = h === this.first1 ? this.mate : this.first1;
     if (o.down > 0 || o.leap) return;
     for (const c of this.corners) {
       const d = Math.hypot(c.x - o.x, c.y - o.y), to = Math.hypot(h.x - c.x, h.y - c.y) || 1, front = ((o.x - c.x) * (h.x - c.x) + (o.y - c.y) * (h.y - c.y)) / to;
@@ -475,7 +479,7 @@ export class TwoOnTwo extends AirPractice {
   override step(dt = 1 / 60) {
     if (this.walks && this.phase === "pre") for (const c of this.corners) c.y - WALKS.pace * dt > this.how.starts ? this.puts(c, c.y - WALKS.pace * dt, -WALKS.pace) : this.puts(c, this.how.starts);
     super.step(dt);
-    for (const m of [this.me, this.mate, ...this.corners]) {
+    for (const m of new Set([this.me, this.first1, this.mate, ...this.corners])) {
       const e = this.byId.get(m.id)!;
       Object.assign(e, { x: m.x, y: m.y, vx: m.vx, vy: m.vy, dir: m.dir, pose: m.down > 0 ? "down" : Math.hypot(m.vx, m.vy) > 0.8 ? "run" : "set" });
     }

@@ -10,6 +10,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
+import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
@@ -131,7 +132,7 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
 }
 
 /** What the receiver's cameras go by. (TWO ON TWO: only a ball that is for him; and with one for his mate the picture is behind that one.) */
-const sees = (s: AirPractice) => (s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
+const sees = (s: AirPractice) => (s instanceof YouCover ? { ...seesOf(s), covers: true } : s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
 
 /** A throw button held longer than this throws high (milliseconds). */
 const HELD = 220;
@@ -173,6 +174,8 @@ export interface OneHooks {
   /** The ball that comes next; null: none yet, the go is over. It is asked again in every picture until there is one. */
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** He covers: which way his man breaks. */ breaks?: Break | undefined } | null;
   /** It makes its downs itself (TWO ON TWO: lib/park/football/two/drive.ts); null: not yet. In place of `next`. */
+  /** He covers in it: the receiver's cameras aren't his. */
+  covers?: boolean;
   makes?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number]; rng: ReturnType<typeof makeRng> }, feel: Feel): AirPractice | null;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; mode?: string; ran?: { td?: boolean; yards?: number } | null | undefined; ready?: boolean | undefined }): void;
@@ -361,14 +364,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && told !== s.end) {
           told = s.end;
           // (He covers: a hand on it is what he is there for, and has a word of its own.)
-          const covers = s instanceof CoverOne;
+          const covers = s instanceof CoverOne || s instanceof YouCover;
           // (The quarterback has kept it himself: nobody has caught anything.)
-          if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
+          if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(covers ? "corner" : s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
           if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
           setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
-          const good = runGood(s.mode, s.end.kind);
+          const good = runGood(covers ? "corner" : s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
           const r = run.current;
           const beaten = r.best;
@@ -379,7 +382,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
           // (He covers: his end zone is the other one, and a touchdown of the receiver's is nothing to cheer.)
-          const his = s.mode !== "corner" || s.free.held === s.me.id;
+          const his = !(s instanceof YouCover) && (s.mode !== "corner" || s.free.held === s.me.id);
           if (s.carry.over === "touchdown" && his) hits.touchdown(), ears?.touchdown(), stage.cheer(s, true, s.mode === "corner" ? -s.way : s.way);
           setSays(ran(s.carry));
           haptic(s.carry.over === "touchdown" && his ? "success" : s.carry.over === "tackled" ? "medium" : "light");
@@ -402,7 +405,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       told2.n = now2.events.length;
       const field = stage;
       if (!held) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
-      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
+      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" || now2 instanceof YouCover ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
       // (ONE ON ONE: from the snap until the ball is over, the run after the catch too.)
@@ -422,7 +425,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (o && c) {
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
-        if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
+        if (now2 instanceof TwoOnTwo && !(now2 instanceof YouCover) && now2.gone0) suggested(c, stage, now2);
+        // (He covers one of the two: gold while he is right on him.)
+        if (now2 instanceof YouCover && now2.phase !== "pre" && !now2.end) closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), now2.onHim ?? now2.close);
         // (He throws: both his men's ways, gold under whoever is open, and the ring of the one who throws himself at him.)
         if (now2 instanceof YouThrow && now2.gone0) {
           suggested(c, stage, now2, now2.ways.mate);
@@ -562,7 +567,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
               </button>
             )}
             {/* (Beside "You run", never on another button. Only where he is the receiver.) */}
-            {arcadeOn() && mode !== "corner" && (
+            {arcadeOn() && mode !== "corner" && !one?.covers && (
               <button type="button" aria-label={`Camera: ${VIEW_NAME[view]}. Tap for the next one`} onClick={nextCam} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
                 <span>
                   <span className="text-foreground/70">Camera:</span> {VIEW_NAME[view]}

@@ -52,7 +52,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
       makes: (o, feel) => {
         const d = at.current.drive;
         if (d.over || stands.current !== wanted.current) return null;
-        const s = twoOnTwo(o, d, feel, youThrow);
+        const s = twoOnTwo(o, d, feel, youThrow ? "throw" : "catch");
         s.arm = throwsNow.current;
         // (Before the very first snap there is a sentence to read.)
         if (first.on && d.n === 0 && d.down === 1) s.breath = TWO_SAYS.breath;
