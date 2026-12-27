@@ -29,10 +29,19 @@ export interface Look {
 }
 /** The middle of the gold stands always at the same height: the thumb learns one spot. */
 const MID = 0.76;
-/** Shown from one step on: that is 0.02 of the bar, and of a small gold it is half. */
+/**
+ * The bar is not a clock: the way up to `KNEE` of it is the beginning of the jump, and from there on every step of the game is `STEP` of it. Drawn evenly a step was 2.6 px, and a man
+ * right on the shooter and one twelve feet away left the same thin line (seen Dec 26); so the gold's size could not be read, and that is what the whole rule is about.
+ */
+const KNEE = 0.16, STEP = 0.036;
+export function barAt(ideal: number, t: number): number {
+  const knee = ideal - (MID - KNEE) / STEP, y = knee < 4 ? (t / ideal) * MID : t < knee ? (t / knee) * KNEE : MID + (t - ideal) * STEP;
+  return Math.min(1, Math.max(0, y));
+}
+/** Shown from one step on: that is 0.036 of the bar, and of a small gold it is half. */
 const SEEN = 0.012;
 export function lookOf(s: ShotSeen): Look {
-  const span = s.ideal / MID, at = (v: number) => Math.min(1, Math.max(0, v / span));
+  const at = (v: number) => barAt(s.ideal, v);
   const piece = (half: number): Piece => {
     const mid = s.ideal + (s.gold?.mid ?? 0), low = at(mid - half);
     return { at: low, high: at(mid + half) - low };
@@ -67,7 +76,7 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
       if (!l) return void (now - last.current > STAYS && (b.style.opacity = "0"));
       last.current = now;
       b.style.opacity = "1";
-      b.style.transform = `translate(${(x + (left ? -58 : 34)).toFixed(0)}px, ${(y - 66).toFixed(0)}px)`;
+      b.style.transform = `translate(${(x + (left ? -58 : 34)).toFixed(0)}px, ${(y - 75).toFixed(0)}px)`;
       lay(edge.current, l.edge);
       lay(was.current, l.was);
       lay(gold.current, l.gold);
@@ -75,10 +84,10 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
     },
   }));
   return (
-    <div ref={box} data-foe-bar="" className="pointer-events-none absolute left-0 top-0 h-[132px] w-6" style={{ opacity: 0, transition: "opacity .12s" }} aria-hidden>
+    <div ref={box} data-foe-bar="" className="pointer-events-none absolute left-0 top-0 h-[150px] w-6" style={{ opacity: 0, transition: "opacity .12s" }} aria-hidden>
       {/* (Two of two people new to it weren't sure whose bar that was: it looks like his own. As YOU stands over him, HIM stands over this.) */}
       <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-background/90 px-1.5 py-1 text-[12px] font-extrabold leading-none text-foreground">HIM</span>
-      <div className="nbp-meter !left-0 !top-0">
+      <div className="nbp-meter !left-0 !top-0 !h-[150px]">
         <div ref={edge} className="nbp-meter-good" />
         <div ref={was} className="nbp-meter-was" />
         <div ref={gold} className="nbp-meter-best" />
