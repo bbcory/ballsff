@@ -14,6 +14,8 @@ export interface BallSeen {
   mode?: string | undefined;
   /** The next ball may come (the practice's `ready`). A catch with no run after it (feel A) is over by this. */
   ready?: boolean | undefined;
+  /** He covers: the passer threw it out of the field (cover-qb.ts). */
+  thrownAway?: boolean | undefined;
 }
 /** Null while the ball isn't over: also while he runs with it after a catch, since the run decides the touchdown. The screen may ask in every picture. */
 export function factsOf(s: BallSeen): BallFacts | null {
@@ -21,6 +23,6 @@ export function factsOf(s: BallSeen): BallFacts | null {
   if (!e) return null;
   const cover = s.mode === "corner", had = e.kind === "caught" || e.kind === "saved";
   if ((had || (cover && e.kind === "picked")) && !s.ran && s.ready === false) return null;
-  if (cover) return { kind: e.kind, cover, perfect: e.perfect === true, td: e.kind === "picked" && s.ran?.td === true, stopped: had && !!s.ran && !s.ran.td && (s.ran.yards ?? 99) <= COVER.yards };
+  if (cover) return { kind: e.kind, cover, ...(s.thrownAway && !had && e.kind !== "picked" ? { away: true } : {}), perfect: e.perfect === true, td: e.kind === "picked" && s.ran?.td === true, stopped: had && !!s.ran && !s.ran.td && (s.ran.yards ?? 99) <= COVER.yards };
   return { kind: e.kind, over: e.over === true, perfect: e.perfect === true, td: s.ran?.td === true };
 }
