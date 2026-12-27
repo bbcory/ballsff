@@ -10,6 +10,7 @@ import { gearForGame, loadPrints, loadStreet, piecesOf, withPaint } from "@/comp
 import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import type { StageMan } from "./squad-stage";
+import { stageGuard } from "./stage-guard";
 
 export type Stage = Awaited<ReturnType<typeof openStage>>;
 
@@ -171,9 +172,14 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   };
   let raf = 0;
   let last = 0;
+  /** Drawing them threw: said once, and no more frames (the screen stands without them). */
+  const guard = stageGuard(() => cancelAnimationFrame(raf));
   const frame = (t: number) => {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    guard.run(() => draw(t));
+  };
+  const draw = (t: number) => {
     if (document.hidden || t - last < 15) return;
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
@@ -203,7 +209,10 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   raf = requestAnimationFrame(frame);
   return {
     canvas,
-    show: (m: readonly StageMan[]) => void show(m),
+    // (With somebody already standing there, one who can't be made leaves the picture as it is.)
+    show: (m: readonly StageMan[]) => void show(m).catch((e: unknown) => (there ? console.error("squad stage", e) : guard.fail(e))),
+    /** Called once if they can't be drawn, at once if that has happened already. */
+    broke: guard.broke,
     /** Whether somebody has been drawn yet (the first picture of a man is the long one: the screen says so meanwhile). */
     there: () => there,
     lost,
