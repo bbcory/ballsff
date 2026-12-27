@@ -269,6 +269,7 @@ export function PlayField({
   buzz = true,
   autoSwitch = false,
   human = false,
+  pair = false,
   onFrame,
   locked = false,
   bug,
@@ -323,6 +324,8 @@ export function PlayField({
   onShown?: (() => void) | undefined;
   /** The other side is a person on another phone: no computer offense, no auto-snap. */
   human?: boolean | undefined;
+  /** Another person's game on a second phone, shown here (the Lot with a friend): only the picture asks. */
+  pair?: boolean | undefined;
   /** Called every frame after the down has been stepped (online: the host sends the field from here). */
   onFrame?: ((sim: PlaySim, events: string[]) => void) | undefined;
   /** Look, don't touch: the field is a picture (online, while both players are still choosing). */
@@ -426,8 +429,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -916,6 +919,8 @@ export function PlayField({
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
         o3.looks = cb.current.career?.looks ?? NO_LOOKS;
         o3.career = !!cb.current.career;
+        // (Two phones: each man is drawn exactly where the other phone has him.)
+        o3.twoPhones = cb.current.human || cb.current.pair;
       }
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.

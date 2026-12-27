@@ -576,6 +576,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
     <>
       <PlayField
         park
+        pair={!!drive}
         throws={buttons && passer}
         sim={sim}
         kit={kit}

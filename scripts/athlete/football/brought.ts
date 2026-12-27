@@ -2,6 +2,7 @@
 // man as he was SEEN (the move, never what was asked for), how often the same came twice running, who went farther in one picture than he ran, and who lay off the field or past a line he didn't reach.
 // &only=tkFront1,tkHit &every=0.2: only these, so often. &sheet=8: the first so many tackles as rows of pictures from the game's camera, shots/tk/<save>.png
 import * as THREE from "three";
+import { BI } from "@/components/rebuild/athlete/athlete";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { type PackId, want } from "@/components/rebuild/athlete/packs";
@@ -22,13 +23,42 @@ if (!school) setParkField("lot");
 const { Stage, stageReady } = await import("@/components/rebuild/gameday/stage3d"), { L, play } = await import("../../air/feel"), { down } = await import("../../air/two"), { coverDown } = await import("../../air/two-cover");
 // (All the moves at once: the games are played without a pause, nothing could come meanwhile.)
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...Object.keys(PACKS).filter((p) => p.startsWith("nfl-") && !/-(pregame|duel)$/.test(p)).map((p) => want(p as PackId))]); await stageReady();
-const sheet = N("sheet", 0), [W, H] = sheet ? [844, 390] : [422, 195], st = new Stage(document.getElementById("c") as HTMLCanvasElement) as Any; st.resize(W, H, 1); st.career = school;
+const sheet = N("sheet", 0), [W, H] = sheet ? [844, 390] : [422, 195], st = new Stage(document.getElementById("c") as HTMLCanvasElement) as Any; st.resize(W, H, 1); st.career = school; /* (&off=1: without the step aside in the crowd, as it was.) */ st.twoPhones = !!q.get("off");
 const eye = st.look ?? st.composer, draw = eye.render.bind(eye); if (!q.get("draw")) eye.render = () => undefined;
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "LOT" } as Any, v = new THREE.Vector3();
 const said: Record<string, number> = {}, seen: Record<string, number> = {}, beaten: Record<string, number> = {}, order: string[] = [], leaps: string[] = [], off: string[] = [], why: Record<string, number> = {}; let twice = 0, clock = 0, downs = 0, pictures = 0;
 const add = (o: Record<string, number>, k: string) => void (o[k] = (o[k] ?? 0) + 1), hips = new Map<string, THREE.Vector3>(), was = new Map<string, string>();
 const TACKLE = /^(ly|tk(?!Wh|Ready|Low|Square)|sack|ko(?!U|Flex|Stare|Truck)|rbDrag)/, BEATEN = /^(ls|adStumble|tkWh|miss|lnShed|dbLost|pkUnder|koTruck)/;
 const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; const runs: Record<string, number> = {}; let had: { he: string; by: string; name: string; near: number } | null = null; const rooms: Record<string, number[]> = {}; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let toGo = 10, row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
+// (&apart=1: after a tackle, does anybody else stand or walk in somebody? From the drawn poses, Football catch animations' measure (zz-film.ts): a third man's foot nearer than 0.35 yards, or his
+// hips nearer than 0.45, to the line from head to feet of a man who is down; or two who stand with their hips nearer than 0.6. One picture of it is enough for a tackle to count.)
+const LYING = /^(ly|tk(?!Wh|Ready|Low|Square)|ls|ko(?!Flex|Stare)|sack|up|clFlat)/, crowd = { tackles: 0, bad: 0, frames: 0, badFrames: 0, held: 0, /** Tackles with more than a tenth of a second of it. */ seen: 0, first: [] as number[], kinds: {} as Record<string, number>, at: {} as Record<string, number>, who: {} as Record<string, number>, off: {} as Record<string, number>, say: [] as string[] };
+// (&crowd={"lying":1.3}: other widths and speeds, to try.)
+if (q.get("crowd")) Object.assign((await import("@/components/rebuild/gameday/crowd")).CROWD, JSON.parse(q.get("crowd")!));
+let pile: { two: Set<string>; at: number; bad: boolean; of: Any; n: number } | null = null;
+function apart(s: Any) {
+  if (!pile || pile.of !== s) return;
+  const t = clock - pile.at, men: Any[] = [];
+  for (const e of s.ents) { const r = st.rigs.get(e.id); if (!r?.ath) continue; const at = (i: number) => (r.ath.bones[i].getWorldPosition(v), { x: v.x, y: -v.z }), f1 = at(BI.footp), f2 = at(BI.footn); men.push({ e, r, down: LYING.test(r.doing), hips: at(0), head: at(BI.head), feet: [f1, f2], mid: { x: (f1.x + f2.x) / 2, y: (f1.y + f2.y) / 2 } }); }
+  const seg = (p: Any, a: Any, b: Any) => { const vx = b.x - a.x, vy = b.y - a.y, q1 = vx * vx + vy * vy || 1, k = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / q1)); return Math.hypot(p.x - a.x - vx * k, p.y - a.y - vy * k); };
+  let bad = false;
+  for (const u of men) {
+    if (pile.two.has(u.e.id)) continue;
+    for (const d of men) {
+      if (d === u) continue;
+      const is = d.down ? u.feet.some((f: Any) => seg(f, d.head, d.mid) < 0.35) || seg(u.hips, d.head, d.mid) < 0.45 : !u.down && Math.hypot(d.hips.x - u.hips.x, d.hips.y - u.hips.y) < 0.6;
+      if (!is) continue;
+      // (Two who have hold of each other are meant to touch: a block, a pancake, hands on a man at the line. Counted by itself.)
+      const n9 = [u.r.doing, d.r.doing].sort((a: string, b: string) => a.length - b.length), held = u.e.blk === d.e.id || d.e.blk === u.e.id || u.r.lock?.foe === d.e.id || d.r.lock?.foe === u.e.id || (!!n9[0] && n9[1] === `${n9[0]}b`) || (/^(bx|rx)/.test(u.r.doing) && /^(bx|rx)/.test(d.r.doing));
+      if (held) { crowd.held++; continue; }
+      bad = true;
+      const mate = u.e.side === d.e.side ? "own" : "other", lock = u.e.blk === d.e.id || d.e.blk === u.e.id || u.r.lock?.foe === d.e.id || d.r.lock?.foe === u.e.id ? " locked" : "";
+      add(crowd.kinds, `${u.down ? "down" : "up"} on ${pile.two.has(d.e.id) ? "pile" : d.down ? "down" : "up"} ${mate}${lock}`), add(crowd.at, `${Math.floor(t / 0.2) / 5}`);
+      if (q.get("who") && t < N("until", 9) && t >= N("since", 0)) { const n1 = (m: Any) => (m.r.lock ? `[${m.r.lock.id}]` : "") + (m.r.doing || "-").replace(/\d+[LR]?$/, "") + (m.r.rooted ? "*" : "") + (Math.hypot(...(m.r.step1 as [number, number])) > 0.1 ? "~" : ""); const st1 = u.r.step1 as [number, number], sp = [u.hips.x + FIELD_W / 2, u.hips.y], dd = seg(u.hips, d.head, d.mid); add(crowd.who, `${n1(u)} on ${n1(d)}`); if (!crowd.say.some((x) => x.startsWith(`${crowd.tackles} `))) crowd.say.push(`${crowd.tackles} t${t.toFixed(2)} ${n1(u)} on ${n1(d)}: hips ${dd.toFixed(2)} step ${Math.hypot(...st1).toFixed(1)} v ${Math.hypot(u.e.vx, u.e.vy).toFixed(1)} ${u.e.role}/${d.e.role} rule ${Math.hypot(sp[0]! - u.e.x, sp[1]! - u.e.y).toFixed(1)}${u.r.rooted ? "" : ` ${st1.map((x) => x.toFixed(1))}`}`); const far = Math.round(Math.hypot(u.r.spot[0] - (u.hips.x + FIELD_W / 2), u.r.spot[1] - u.hips.y) * 4) / 4; add(crowd.off, `${far}`); }
+    }
+  }
+  crowd.frames++; if (bad && ++pile.n === 6) crowd.seen++; if (bad) { crowd.badFrames++; if (!pile.bad) (pile.bad = true), crowd.bad++, crowd.first.push(+t.toFixed(2)); }
+}
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
   // (&qb=1: the quarterback instead, from the snap on.)
@@ -38,6 +68,13 @@ function look(s: Any, ev: string[]) {
   const f = s.byId.get(s.ball.held) ?? s.qb; st.aim({ fx: f.x, fy: f.y + 3, back: 11, height: 5, ahead: 2, flip: false, lift: 0, speed: 99, orbit: 0, lookUp: 1.4 }, g, clock === 0);
   const take = shot && clock - shot.at >= shot.n * N("every", 0.14); if (take) eye.render = draw;
   st.frame(s, kit, { clock: (clock += g), shake: 0, toGo: two ? 0 : school ? toGo : 75 - s.o.los > 0 ? 75 - s.o.los : 0, side: "o", me: s.me?.id ?? s.qb.id, plain: true }, g); pictures++;
+  if (q.get("apart")) {
+    if (pile?.of !== s && s.result && !s.result.td && /^(run|pass|sack)$/.test(s.result.kind)) {
+      const he = [...st.rigs].find(([id, r]: Any) => TACKLE.test(r.doing) && !/[bcd]$/.test(r.doing) && s.byId.get(id)?.side === (s.result.defTd ? "d" : "o")) as Any;
+      if (he) { const name = he[1].doing; pile = { two: new Set([he[0], ...[...st.rigs].filter(([, r]: Any) => new RegExp(`^${name}[bcd]$`).test(r.doing)).map(([id]: Any) => id)]), at: clock, bad: false, of: s, n: 0 }; crowd.tackles++; }
+    }
+    apart(s);
+  }
   if (take && shot) {
     const r = st.rigs.get(shot.id); r.ath.bones[0].getWorldPosition(v); st.camera.updateMatrixWorld(); v.project(st.camera); const cx = ((v.x + 1) / 2) * W, cy = ((1 - v.y) / 2) * H;
     x2.drawImage(st.renderer.domElement, Math.max(0, Math.min(W - CW, cx - CW / 2)), Math.max(0, Math.min(H - CH, cy - CH / 2)), CW, CH, shot.n * CW, row * CH, CW, CH); x2.fillStyle = "#fff"; x2.font = "12px sans-serif"; x2.fillText(`${shot.name} ${(clock - shot.at).toFixed(2)}`, shot.n * CW + 4, row * CH + 13);
@@ -95,7 +132,7 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
   for (let d = g5.next(); d && n < N("downs", 60); d = g5.next(), n++) {
     const D = d.down, sim = D.sim; toGo = d.q.togo;
     for (let i = 0; i < 60 * 40 && !sim.result; i++) { autoStep(D, 0.6, thumb); D.step(); look(sim, sim.events.splice(0)); }
-    for (let i = 0; i < 75; i++) { if (i === 66) lies(sim); D.step(); look(sim, sim.events.splice(0)); }
+    for (let i = 0; i < (q.get("apart") ? 156 : 75); i++) { if (i === 66) lies(sim); D.step(); look(sim, sim.events.splice(0)); }
     downs++; g5.done(D.report());
   }
 } else for (let k = N("from", 0); k < N("from", 0) + N("n", 4); k++) {
@@ -104,10 +141,10 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
     if (game.choosing) game.tryFor(1);
     const d = game.start(game.ours ? { play: (["cross", "deep", "flood", "pitch"] as const)[calls.int(4)]!, mine: n % 2 === 0 } : undefined), sim = d.down.sim; person.newDown(); sim.snap();
     for (let i = 0; i < 60 * 20 && !sim.result; i++) { lotThumb(game, person, rng); game.step(); look(sim, sim.events.splice(0)); }
-    for (let i = 0; i < 75; i++) { if (i === 66) lies(sim); game.step(); look(sim, sim.events.splice(0)); }
+    for (let i = 0; i < (q.get("apart") ? 102 : 75); i++) { if (i === 66) lies(sim); game.step(); look(sim, sim.events.splice(0)); }
     downs++; if (!sim.result) break; game.finish();
   }
 }
 if (sheet) await fetch(`/shot?name=tk/${q.get("save") ?? "brought"}`, { method: "POST", body: await new Promise<Blob>((ok) => pic.toBlob((b) => ok(b!), "image/png")) });
 const top = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]));
-(window as Any).lot = { game: school ? "career" : two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), runs: top(runs), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
+(window as Any).lot = q.get("who") === "say" ? { tackles: crowd.tackles, bad: crowd.bad, seen: crowd.seen, frames: crowd.badFrames, say: crowd.say } : q.get("apart") ? { ...crowd, first: crowd.first.sort((a, b) => a - b).filter((_, i, a) => i % Math.ceil(a.length / 12) === 0), kinds: top(crowd.kinds), who: Object.fromEntries(Object.entries(top(crowd.who)).slice(0, 28)) } : { game: school ? "career" : two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), runs: top(runs), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";

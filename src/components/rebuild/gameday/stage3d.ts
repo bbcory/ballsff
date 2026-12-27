@@ -28,6 +28,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
+import { type Body, CROWD, keepApart, type Line2 } from "./crowd";
 import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
@@ -87,6 +88,8 @@ export const stageReady = async (): Promise<void> => {
 void stageReady();
 
 const HALF = FIELD_W / 2;
+/** Falling, on the grass or getting up from it, by the move he is in; and so far ahead of a fall the others make room (seconds). */
+const LYING = /^(ly|tk(?!Wh|Ready|Low|Square)|ls|ko(?!Flex|Stare)|sack|up(?!s)|clFlat|rbDrag)/, FALLS_ON = 0.22;
 /** A defender with the ball in his hands took it away from somebody. */
 const pickOf = (look: string, left: number, m: Man, n: number, last: string | undefined, from: number, sure: boolean) => {
   // (His already, or known to be: play/ahead.ts.)
@@ -603,14 +606,17 @@ export class Rig {
   get off(): number {
     return this.nx;
   }
-  nudge(x: number, y: number, dt: number) {
-    const [wx, wy] = [this.nx, this.ny];
+  /** His step aside in the crowd (crowd.ts), on top of that: it comes ready to be drawn. */
+  step1: [number, number] = [0, 0];
+  nudge(x: number, y: number, dt: number, step: [number, number] = [0, 0]) {
+    const [w0, w1] = [this.nx, this.ny], [wx, wy] = [w0 - this.step1[0], w1 - this.step1[1]];
+    this.step1 = step;
     // (Near enough is near enough: nobody shuffles about for an inch.)
     if (arcadeFootball() && Math.hypot(x - wx, y - wy) < 0.22) [x, y] = [wx, wy];
     // (Arcade: he steps aside, he doesn't glide: slower, and his legs are told.)
-    this.nx = ease(this.nx, x, dt * (arcadeFootball() ? 5 : 10));
-    this.ny = ease(this.ny, y, dt * (arcadeFootball() ? 5 : 10));
-    if (arcadeFootball() && dt > 0) this.aside = [(this.nx - wx) / dt, (this.ny - wy) / dt];
+    this.nx = ease(wx, x, dt * (arcadeFootball() ? 5 : 10)) + step[0];
+    this.ny = ease(wy, y, dt * (arcadeFootball() ? 5 : 10)) + step[1];
+    if (arcadeFootball() && dt > 0) this.aside = [(this.nx - w0) / dt, (this.ny - w1) / dt];
   }
 
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
@@ -728,6 +734,23 @@ export class Rig {
     return !!this.own?.ground;
   }
   /** Where he is drawn (sim yards). */
+  /** His move has a place on the grass of its own: nothing beside it moves him. */
+  get rooted(): boolean {
+    return !!this.own?.ground;
+  }
+  /** Moved a little on the grass, in a move that has its own place there. */
+  slip(dx: number, dy: number) {
+    const g = this.own?.ground;
+    if (!g) return;
+    (g.x += dx), (g.z -= dy);
+    if (this.stays) this.stays = { x: this.stays.x + dx, y: this.stays.y + dy };
+  }
+  /** From his head to between his feet, as he is drawn (the game's yards). */
+  length(): Line2 | null {
+    if (!this.ath) return null;
+    const at = (i: number) => (this.ath!.bones[i]!.getWorldPosition(_b1), { x: _b1.x + HALF, y: -_b1.z }), h = at(BI.head), a = at(BI.footp), b = at(BI.footn);
+    return { a: h, b: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  }
   get spot(): [number, number] {
     return [this.px + this.nx, this.py + this.ny];
   }
@@ -3333,6 +3356,49 @@ export class Stage {
   private fell: [string, string] = ["", ""];
   private tackles = 0;
   private lastSide: string | undefined;
+  /** Two phones, a ranked match: nobody is drawn beside his place in the crowd (play-field.tsx says so). */
+  twoPhones = false;
+  private crowdOf: PlaySim | null = null;
+  private lay = new Map<string, Line2>();
+  /** Who is in the tackle: from its first picture until each is on his feet again. */
+  private inPile = new Set<string>();
+  /** Everybody's step aside in the crowd round the ball (crowd.ts), from the hand-off or the catch until the next line-up. Not in free football, which has a way of its own. */
+  private crowd(sim: PlaySim, dt: number, me: string | undefined): Map<string, [number, number]> | null {
+    if (!arcadeFootball() || this.twoPhones || sim.free || !(sim.phase === "run" || sim.phase === "done" || sim.phase === "live") || (sim.result?.td && this.over > 0.6)) return (this.crowdOf = null);
+    if (this.crowdOf !== sim) (this.crowdOf = sim), this.lay.clear(), this.inPile.clear();
+    const has = sim.ball.held, men: Body[] = [], doing = new Map<string, string>();
+    for (const [id, r] of this.rigs) if (r.doing) doing.set(r.doing, id);
+    // (The two or three of the tackle: he who has the ball or had it, and whoever has him.)
+    const fall = this.rigs.get(sim.result?.target && sim.result.kind === "pass" ? sim.result.target : (has ?? ""))?.doing ?? "", pile = LYING.test(fall) && !fall.startsWith("up") ? fall.replace(/[bcd]$/, "") : null;
+    if (pile) for (const [id, r] of this.rigs) if (r.doing.startsWith(pile) && r.doing.length <= pile.length + 1) this.inPile.add(id);
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (!r) continue;
+      // (Where his hips are drawn: in many a move that is not where he stands by the rules.)
+      const hips = r.hipsAt(), x = hips?.x ?? r.spot[0], y = hips?.y ?? r.spot[1], [sx, sy] = r.rooted ? [0, 0] : r.step1;
+      // (He still has it to throw: only those who come at him, everybody else is where he runs.)
+      if (sim.phase === "live" && !sx && !sy && Math.hypot(x - (sim.qb.x), y - sim.qb.y) > CROWD.pocket) continue;
+      const down = LYING.test(r.doing), now = down ? r.length() : null, was = this.lay.get(e.id);
+      let lies: Line2[] | undefined;
+      if (now) {
+        lies = [now];
+        // (Falling: where head and feet will be in a moment is his as well.)
+        if (was && dt > 0) {
+          const k = FALLS_ON / dt, on = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: p.x + (p.x - q.x) * k, y: p.y + (p.y - q.y) * k }), next = { a: on(now.a, was.a), b: on(now.b, was.b) };
+          if (Math.hypot(next.a.x - now.a.x, next.a.y - now.a.y) + Math.hypot(next.b.x - now.b.x, next.b.y - now.b.y) < 5) lies.push(next);
+        }
+        this.lay.set(e.id, now);
+      } else this.lay.delete(e.id);
+      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
+    }
+    const by = keepApart(men, dt);
+    // (In a move with a place of its own the place moves.)
+    for (const m of men) {
+      const r = this.rigs.get(m.id)!;
+      if (r.rooted) r.slip(...by.get(m.id)!), by.set(m.id, r.step1);
+    }
+    return by;
+  }
   /** How far his ring is from where the rules have him just now, and whose it is. */
   private ringBy: [number, number] = [0, 0];
   private ringOf = "";
@@ -5446,6 +5512,7 @@ export class Stage {
     // Players.
     const party = !!sim.result?.td;
     const partySide = sim.result?.defTd ? "d" : "o";
+    const steps = this.crowd(sim, dt, o.me);
     const star = coming && coming.left <= CATCH_LEAD ? coming.to : sim.ents.find((e) => sim.ball.held === e.id && this.rigs.get(e.id)?.grab && e.pose === "catch");
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
@@ -5550,7 +5617,7 @@ export class Stage {
         if (at) ox = outOfTheWay(e.x - at.x, e.y - at.y, (this.clears ||= e.x >= at.x ? 1 : -1));
         else if (this.clears) ox = rig.off;
       } else if (e === sim.qb) this.clears = 0;
-      rig.nudge(ox, oy, dt);
+      rig.nudge(ox, oy, dt, steps?.get(e.id));
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
