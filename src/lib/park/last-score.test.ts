@@ -1,7 +1,7 @@
 import { keepLast, lastTeam } from "./kept";
 import { describe, expect, it } from "vitest";
 import type { Store } from "./kept";
-import { keepLastScore, lastScore } from "./last-score";
+import { dunkedOn, keepDunkedOn, keepLastScore, lastScore, metLast } from "./last-score";
 
 function store(): Store & { raw: Map<string, string> } {
   const raw = new Map<string, string>();
@@ -56,6 +56,22 @@ describe("the last score against each team", () => {
     expect(lastScore(s, "hoops", "t1")).toBeNull();
     expect(lastScore(s, "hoops", "t2")).toEqual([21, 2]);
     expect(lastScore(s, "hoops", "new")).toEqual([21, 0]);
+  });
+  it("he dunked on one of them: until the next finished game with them, and beside the score for remembers.ts", () => {
+    const s = store();
+    expect(metLast(s, "sunday")).toBeUndefined();
+    keepLastScore(s, "hoops", "sunday", [21, 18]);
+    keepDunkedOn(s, "sunday", true);
+    keepLastScore(s, "hoops", "deep", [12, 21]);
+    keepDunkedOn(s, "deep", false);
+    expect(metLast(s, "sunday")).toEqual({ won: true, margin: 3, poster: true });
+    expect(metLast(s, "deep")).toEqual({ won: false, margin: -9, poster: false });
+    keepDunkedOn(s, "sunday", false);
+    expect(dunkedOn(s, "sunday")).toBe(false);
+    s.setItem("bb-park-dunked", "{rubbish");
+    expect(dunkedOn(s, "sunday")).toBe(false);
+    const full: Store = { getItem: () => null, setItem: () => { throw new Error("full"); }, removeItem: () => {} };
+    expect(() => keepDunkedOn(full, "sunday", true)).not.toThrow();
   });
   it("and the team he played last don't get in each other's way", () => {
     const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };

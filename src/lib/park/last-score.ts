@@ -53,3 +53,31 @@ export function keepLastScore(store: Store | null, sport: ParkSport, team: strin
     // A full phone: the card says what it said before.
   }
 }
+
+// (Beside the scores, not in them: an older version reads a score as two numbers and nothing else.)
+const DUNKED = "bb-park-dunked";
+const dunked = (store: Store | null): string[] => {
+  try {
+    const v: unknown = JSON.parse(store?.getItem(DUNKED) ?? "null");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+/** Did he dunk on one of them in the last finished game against this team? */
+export const dunkedOn = (store: Store | null, team: string): boolean => dunked(store).includes(team);
+/** Kept with the score, at the end of a finished game. */
+export function keepDunkedOn(store: Store | null, team: string, did: boolean): void {
+  const was = dunked(store);
+  if (!store || !team || was.includes(team) === did) return;
+  try {
+    store.setItem(DUNKED, JSON.stringify(did ? [...was, team].slice(-MOST) : was.filter((x) => x !== team)));
+  } catch {
+    // (A full phone: they talk about the score.)
+  }
+}
+/** The last game with them, as remembers.ts wants it; undefined = never met. */
+export function metLast(store: Store | null, team: string): { won: boolean; margin: number; poster: boolean } | undefined {
+  const l = lastScore(store, "hoops", team);
+  return l && l[0] !== l[1] ? { won: l[0] > l[1], margin: l[0] - l[1], poster: dunkedOn(store, team) } : undefined;
+}
