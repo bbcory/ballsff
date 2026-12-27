@@ -10,7 +10,7 @@
  * Nothing in it knows what the thumb does: he reads where the two men are, and nothing else. The receiver, the ball and the run after it are cover-one.ts's, unchanged.
  */
 import type { Rng } from "@/lib/games/rng";
-import { throwBall } from "./air";
+import { type Man, throwBall } from "./air";
 import { ONE, TALL, YOU } from "./air-practice";
 import { type Break, CoverOne, COVERS } from "./cover-one";
 import { FIELD_W, type Play } from "./design";
@@ -64,8 +64,11 @@ export class CoverQb extends CoverOne {
     this.away();
   }
   /** Held, he runs on as he broke; but not into the passer, and not out of the field. */
-  protected override runs(m: Parameters<CoverOne["runs"]>[0]) {
+  protected override runs(m: Man) {
     super.runs(m);
+    return void this.worksBack(m);
+  }
+  private worksBack(m: Man) {
     if (this.gone >= 0 || this.end || this.reads !== "holds") return;
     const [sx, sy] = m.stick, k = Math.hypot(sx, sy), W = this.way, e = this.qb;
     const wall = sx < 0 ? m.x - this.room.left : this.room.right - m.x, back = this.breaks === "back" && Math.hypot(m.x - e.x, m.y - e.y) < READS.turns + 2;
