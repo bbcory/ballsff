@@ -488,17 +488,18 @@ function startCheck(sim: HoopSim, turn = true, dead = false) {
   // The other team's ball. (Only the roles change; the ball is still in the net.)
   if (turn) sim.turnRound();
   const { top, spots } = checkSpots(sim, true);
-  // Whoever of them is nearest takes it out of the net.
-  const cost = (e: Ent) => rimDist(e.x, e.y) + (e.down ? 40 : 0) + e.stun * 0.1 + (e.act !== "idle" ? 6 : 0);
-  const gets = sim.side(0).reduce((x, y) => (cost(y) < cost(x) ? y : x));
   // (The last basket on the list is the one that has just gone in.)
-  let slam = -1;
+  let [slam, under] = [-1, -1];
   for (let k = sim.events.length - 1; !dead && k >= 0 && k > sim.events.length - 12; k--) {
     const ev = sim.events[k]!;
     if (ev.k !== "make") continue;
     if (ev.kind === "dunk") slam = ev.e;
+    if (ev.call === "over" && p.rules.court) under = ev.under ?? -1;
     break;
   }
+  // Whoever of them is nearest takes it out of the net. (Not the one who has just been dunked on, if there is another: he is on the floor, in the picture.)
+  const cost = (e: Ent) => rimDist(e.x, e.y) + (e.down || e.i === under ? 40 : 0) + e.stun * 0.1 + (e.act !== "idle" ? 6 : 0);
+  const gets = sim.side(0).reduce((x, y) => (cost(y) < cost(x) ? y : x));
   p.check = { t: 0, given: -1, top: top.i, by: top.man, gets: gets.i, give: p.rules.court ? QUICK.give : CHECK.give, skip: false, spots, ...(dead ? { dead } : {}), ...(slam >= 0 ? { slam } : {}) };
   p.clear = false;
   sim.arc!.tell = null;
