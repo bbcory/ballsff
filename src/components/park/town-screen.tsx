@@ -8,6 +8,8 @@ import { TOWN_FRAME, TOWN_KEY, TOWN_PAGE } from "@/lib/park/town";
 /** What the town's page reads from this window while the town is open. */
 interface Told {
   code: string;
+  /** (Only held: the page calls it from its own copy. Without a use here the built app throws it away, and the town cannot start.) */
+  start: () => Promise<unknown>;
   failed(why: string): void;
 }
 
@@ -20,7 +22,7 @@ export function TownScreen({ onBack }: { onBack: () => void }) {
     void import("@/components/park/town/code").then(
       (m) => {
         if (gone) return;
-        const t: Told = { code: m.where, failed: () => !gone && setTold(false) };
+        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false) };
         hold[TOWN_KEY] = t;
         setTold(t);
       },

@@ -3,16 +3,15 @@ import { describe, expect, it } from "vitest";
 import { TOWN, TOWN_FRAME, TOWN_KEY, TOWN_PAGE, ownCode, townOn } from "./town";
 
 describe("the town as a screen of the game", () => {
-  it("is off, and has no door without the arcade look", () => {
-    expect(TOWN.on).toBe(false);
-    expect(townOn(true)).toBe(false);
+  it("has its door only with the arcade look, and only with its own switch on", () => {
+    expect(TOWN.on).toBe(true);
+    expect(townOn(true)).toBe(true);
     expect(townOn(false)).toBe(false);
-    TOWN.on = true;
+    TOWN.on = false;
     try {
-      expect(townOn(true)).toBe(true);
-      expect(townOn(false)).toBe(false);
+      expect(townOn(true)).toBe(false);
     } finally {
-      TOWN.on = false;
+      TOWN.on = true;
     }
   });
   it("runs only the app's own code", () => {

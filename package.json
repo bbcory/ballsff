@@ -1,7 +1,7 @@
 {
   "name": "tanstack_start_ts",
   "private": true,
-  "sideEffects": false,
+  "sideEffects": ["./scripts/city/*.ts", "./scripts/city/*.tsx"],
   "type": "module",
   "scripts": {
     "dev": "vite dev",

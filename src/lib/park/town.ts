@@ -8,7 +8,7 @@
  * - it can be opened again and again, each time from nothing.
  */
 
-/** The one switch. Off: there is no door to it anywhere, for anybody. Turning it on is this one line. */
+/** The one switch. On since Dec 27, 2026: the door shows with the arcade look, which only the site admin has. Off: no door anywhere. This one line. */
 export const TOWN = { on: true };
 /** (Picture pages on this PC can look at it early with ?town=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("town=1");
