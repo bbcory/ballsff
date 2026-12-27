@@ -78,6 +78,10 @@ export class SeatScene {
     r.shadowMap.type = THREE.PCFShadowMap;
   }
   /** Everything he needs, and the scene. Fails quietly on a phone that can't have it: then the game opens as it did. */
+  /** Brings what a seat is made of down ahead of time, while he still picks how to play: the first one of the day would else come too late for its game. */
+  static async warm(nfl: boolean): Promise<void> {
+    await Promise.all([loadAthletes("nba"), loadHero(0, nfl), want("nba-talk"), loadStreet(0, piecesOf({ top: "polo", low: "track", shoes: "court" } as Outfit)), nfl ? import("./nfl/world/arcade-gear") : null]);
+  }
   static async make(canvas: HTMLCanvasElement, ask: GameAsk, late: () => boolean = () => false): Promise<SeatScene | null> {
     const nfl = ask.sport === "nfl";
     const polo: Outfit = { top: "polo", topA: ask.us.c, topB: ask.us.c2, topP: "plain", low: "track", lowA: "#2b2f38", lowB: "#8b919c", hat: "none", hatA: "#2b2f38", hatB: "#f4f4f0", shoes: "court", shoe: "#f4f4f0", shoeB: "#8b919c", sole: "#f4f4f0" } as Outfit;

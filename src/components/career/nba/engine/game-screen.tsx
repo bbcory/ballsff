@@ -4,6 +4,7 @@
  * buttons belonging to his one player, and the finished game is handed back as a GameResult.
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
+import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
 import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/game";
@@ -29,7 +30,6 @@ const STEP = 1 / 60;
 const Q = ["first", "second", "third", "fourth"];
 const qName = (per: number) => (per >= 4 ? (per > 4 ? `overtime ${per - 3}` : "overtime") : `the ${Q[per]}`);
 const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
-const letter = (g: number) => (g >= 93 ? "A+" : g >= 86 ? "A" : g >= 80 ? "A-" : g >= 75 ? "B+" : g >= 69 ? "B" : g >= 64 ? "B-" : g >= 59 ? "C+" : g >= 53 ? "C" : g >= 47 ? "C-" : g >= 38 ? "D" : "F");
 
 /** "bench" = he is sitting and the game goes by; "ready" = he is about to play. */
 /** "cut" = the ball is dead and there is something to see. */

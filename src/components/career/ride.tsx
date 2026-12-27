@@ -77,7 +77,7 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
           {!said && (
             <div className="flex w-full flex-col gap-2 landscape:flex-row">
               {message.answers.map((a) => (
-                <button key={a.id} type="button" onClick={() => (setSaid(a), onAnswer?.(a))} className="min-h-12 w-full rounded-2xl border-2 border-border bg-surface px-4 text-[15px] font-bold active:scale-[0.98]">
+                <button key={a.id} type="button" onClick={() => (setSaid(a), onAnswer?.(a))} className="!mt-0 min-h-12 w-full !max-w-none rounded-2xl border-2 border-border bg-surface px-4 text-[15px] font-bold active:scale-[0.98]">
                   {a.t}
                 </button>
               ))}
@@ -86,7 +86,7 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
           {/* (Sideways there is no room for the seats: the line says where he sits.) */}
           <span className="flex w-full landscape:hidden">{seats}</span>
           <span className={`text-center text-[15px] font-semibold ${said ? "landscape:hidden" : ""}`}>{spot}</span>
-          <button type="button" onClick={go} className={`min-h-12 shrink-0 rounded-2xl px-6 text-[16px] font-bold ${said ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+          <button type="button" onClick={go} className={`!mt-0 min-h-12 !max-w-none shrink-0 rounded-2xl px-6 text-[16px] font-bold ${said ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
             {said ? "Go in" : "Put the phone away"}
           </button>
         </div>
