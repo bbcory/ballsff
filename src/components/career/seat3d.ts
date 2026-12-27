@@ -426,6 +426,8 @@ export class SeatScene {
     this.r.dispose();
     // (Handed back now: an iPhone runs out after a few, and the game that opens needs one.)
     this.r.forceContextLoss();
+    this.r.domElement.width = this.r.domElement.height = 1;
+    this.r.domElement.remove();
   }
 }
 const _v = new THREE.Vector3();

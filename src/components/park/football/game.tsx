@@ -87,6 +87,8 @@ export interface LotDrive {
    * stage, in the field's frame: so it turns with the field whichever way the phone is held. Empty or left out: nothing is drawn.
    */
   note?: string | undefined;
+  /** Told once this phone's field is there to be seen. */
+  shown?: (() => void) | undefined;
 }
 /**
  * The camera of free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and
@@ -163,7 +165,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   // Until the field is there the screen says so (it was plain black), and offers the way back when it takes too long.
   const [field, setField] = useState<"wait" | "late" | "there">("wait");
   // (There once it is drawn, not once its files are: the paints of a first visit take seconds more, and he snapped the ball and was sacked in the dark.)
-  const shown = useCallback(() => void window.setTimeout(() => setField("there"), 80), []);
+  const shown = useCallback(() => void window.setTimeout(() => (setField("there"), drive?.shown?.()), 80), [drive]);
   useEffect(() => {
     if (!dressed) return;
     let on = true;
@@ -444,7 +446,10 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   const peek = useMemo(() => (calling && k === 0 ? game.peek(mine && !door.pair) : null), [calling, game, mine, g.snaps, g.yl, k, door.pair]);
   const real = calling && peek ? peek.sim : (now?.down.sim ?? null);
   // Somebody else's game: the field reads the sim and presses the link (never the peek, which is this screen's own).
-  const sim = real && drive && real !== peek?.sim ? front(real, drive) : real;
+  // (Two phones, before the very first down: the one who doesn't choose has nobody lined up yet, and without that his field was never drawn. Only to be looked at.)
+  const nobody = !!drive && !real;
+  const before = useMemo(() => (nobody ? game.peek(false).sim : null), [nobody, game]);
+  const sim = (real && drive && real !== peek?.sim ? front(real, drive) : real) ?? before;
   const next = g.won === 0 && !drive ? nextLotTeam(team) : undefined;
   const bug = (
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">

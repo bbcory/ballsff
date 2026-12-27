@@ -7,8 +7,7 @@
 export const SHORT = {
   behind: [{ id: "tkTrip", speed: 1.3 }, { id: "tkBack1", speed: 1.35 }],
   // (Two in three tackles of ONE ON ONE come from the side, none from in front.)
-  // (Every other one is one of the three that look like nothing else: thrown round on to his back, over the top of the man, carried and put down.)
-  side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkToss", speed: 1.2 }, { id: "tkSwing", speed: 1.15 }, { id: "tkSide2", speed: 1.3 }, { id: "tkTrip", speed: 1.3 }, { id: "tkHitSide", speed: 1.25 }, { id: "tkSide1", speed: 1.35 }],
+  side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkSwing", speed: 1.15 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide1", speed: 1.35 }],
   // (In TWO ON TWO: the second corner is the last man and meets him. Stopped there, or run over backwards.)
   front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkHit", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }, { id: "tkDrive", speed: 1.35 }],
 } as const;
@@ -23,7 +22,7 @@ export const LAID = {
 /** On his feet, both at full speed (pack nfl-lay): nearly every second tackle. The two older ones of each side that still fit stay in between. */
 export const RUN_DOWN = {
   behind: [{ id: "lyRide", speed: 1.1 }, { id: "tkBack1", speed: 1.35 }, { id: "lyWrap", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }],
-  side: [{ id: "lyWrap", speed: 1.1 }, { id: "tkToss", speed: 1.2 }, { id: "lyWheel", speed: 1.1 }, { id: "tkSide2", speed: 1.3 }, { id: "tkTrip", speed: 1.3 }, { id: "tkHitSide", speed: 1.25 }, { id: "tkSide3", speed: 1.15 }],
+  side: [{ id: "lyWrap", speed: 1.1 }, { id: "lyWheel", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide3", speed: 1.15 }],
   front: FRONT,
 } as const;
 /** Out of the LOW lunge, at his ankles. */

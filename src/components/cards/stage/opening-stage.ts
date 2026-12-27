@@ -353,6 +353,7 @@ export class OpeningStage {
     this.composer.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
+    this.renderer.domElement.width = this.renderer.domElement.height = 1;
     this.renderer.domElement.remove();
   }
 }

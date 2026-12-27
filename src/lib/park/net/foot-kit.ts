@@ -156,11 +156,12 @@ export const footTry = (n: 1 | 2): Press => [FOOT.tryFor, n, 0];
 
 /** The link's seat as the door's: one person a side. */
 const doorSeat = (seat: number) => (seat === 0 ? 0 : seat === 3 ? 1 : -1);
-/** One call on the door, as it travels: [serial, step, kind, seat, a, b, c]. Kinds: 0 a press, 1 the stick, 2 the seat. */
+/** One call on the door, as it travels: [serial, step, kind, seat, a, b, c]. Kinds: 0 a press, 1 the stick, 2 the seat,
+ * 3 the game stands still (a: 1) or goes on (0); its seat is 9, so that a phone from before that kind lets it pass. */
 export type FootIn = [
   i: number,
   n: number,
-  kind: 0 | 1 | 2,
+  kind: 0 | 1 | 2 | 3,
   seat: number,
   a: number,
   b: number,
@@ -206,6 +207,8 @@ class FootCore<D extends FootDoor> {
     [0, 0],
     [0, 0],
   ];
+  /** The steps go on (the link counts by them), the game doesn't: somebody's field is still loading. */
+  still = false;
   private ahead: ([number, number, number, number] | null)[] = [null, null];
   constructor(
     readonly door: D,
@@ -222,6 +225,7 @@ class FootCore<D extends FootDoor> {
   }
   /** One call, exactly as it was written down. */
   take([, , kind, k, a, b, c]: FootIn) {
+    if (kind === 3) return void (this.still = a === 1);
     if (k !== 0 && k !== 1) return;
     if (kind === 2) this.door.seat(k, a === 1);
     else if (kind === 1) this.sticks[k] = [a / FOOT.stick, b / FOOT.stick];
@@ -247,6 +251,7 @@ class FootCore<D extends FootDoor> {
     }
   }
   step() {
+    if (this.still) return void this.n++;
     for (const k of [0, 1]) this.door.stick(k, this.sticks[k]![0], this.sticks[k]![1]);
     this.door.step();
     this.n++;
@@ -300,7 +305,7 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
     return (this.pic ??= this.core.door.picture());
   }
   /** Write a call down, make it, and send it on. */
-  private call(kind: 0 | 1 | 2, k: number, a: number, b: number, c: number) {
+  private call(kind: 0 | 1 | 2 | 3, k: number, a: number, b: number, c: number) {
     const call: FootIn = [this.i++, this.core.n, kind, k, a, b, c];
     this.since.push(call);
     this.events.push(call);
@@ -349,6 +354,10 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
     this.on[k] = person;
     if (person) this.menFor = FOOT.men;
     this.call(2, k, person ? 1 : 0, 0, 0);
+  }
+  /** The game stands still, on both phones from the same step on, or goes on. */
+  stands(still: boolean) {
+    if (still !== this.core.still) this.call(3, 9, still ? 1 : 0, 0, 0);
   }
   picture(): FootSent {
     const p = this.now();

@@ -88,6 +88,21 @@ const wander = (p: ParkPhone, salt: number) => (now: number) => {
 };
 
 describe("football Park through the link", () => {
+  it("a field is still loading: the game stands still on both phones from the same step on, no clock runs, and it goes on as one game", () => {
+    const { phones, run } = field([0, 3], 90, 0.05), [a, b] = [phones.get(0)!, phones.get(3)!];
+    const host = () => a.game as FootGame<LotDoor> | null;
+    run(12, () => host()?.stands(true));
+    // (Longer than the ten seconds after which a play is chosen for him.)
+    expect([doorOf(a)!.picture().stage, doorOf(b)!.picture().stage, a.role, b.role]).toEqual(["call", "call", "host", "guest"]);
+    expect(copyOf(b).behind).toBeLessThan(40);
+    host()!.stands(false);
+    const one = chooser(a), two = chooser(b, 1);
+    run(40, (now) => (one.tick(now), two.tick(now)));
+    expect(one.made.call + two.made.call).toBeGreaterThan(0);
+    expect(copyOf(b).mended).toBe(0);
+    run(3);
+    expect(doorOf(b)!.picture().score).toEqual(doorOf(a)!.picture().score);
+  }, 60_000);
   it("a throw's five things cross as numbers and come out as they went in", () => {
     const door = new LotDoor("night", 5);
     const got: unknown[][] = [];

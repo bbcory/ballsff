@@ -28,9 +28,13 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(old).toBe(0);
   }, 120_000);
   it("a drive that is stopped and one that is picked off end the same on both phones, with every down in between", () => {
-    const stopped = playMates({ seed: 4, ms: 100, lost: 0.03, how: "slow" }), picked = playMates({ seed: 4, ms: 100, lost: 0.03, how: "still" });
-    expect([stopped.drive[0].over, stopped.same, stopped.downs, stopped.wrong]).toEqual(["stopped", true, 4, 0]);
-    expect([picked.drive[0].over, picked.same, picked.wrong]).toEqual(["picked", true, 0]);
+    // (Whichever of these drives end so: that hangs on how the passer and the corners play.)
+    const all = ([1, 2, 3, 4, 5, 6] as const).flatMap((seed) => (["slow", "still"] as const).map((how) => playMates({ seed, ms: 100, lost: 0.03, how })));
+    for (const r of all) expect([r.same, r.wrong]).toEqual([true, 0]);
+    const stopped = all.filter((r) => r.drive[0].over === "stopped");
+    expect(stopped.length).toBeGreaterThan(0);
+    for (const r of stopped) expect(r.downs).toBe(4);
+    expect(all.some((r) => r.drive[0].over === "picked")).toBe(true);
   }, 120_000);
   it("the friend's phone is put away for five seconds: the game stands, and goes on to the same end when it is back", () => {
     const frames: number[] = [];
@@ -41,6 +45,17 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(frames[499]).toBe(frames[340]);
     // (Then it goes on: this down's steps, or already the next one's, which count from the start.)
     expect(new Set(frames.slice(505, 561)).size).toBeGreaterThan(20);
+  }, 60_000);
+  it("the friend's field is still loading for four seconds: nothing is snapped until he can see it, and he is not taken to be gone", () => {
+    let early = 0, waited = false;
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, each: (phones, now) => {
+      phones[1]!.game.dark = now < 240;
+      if (now >= 240) return;
+      const s = phones[0]!.sim;
+      if (s?.part === "host") early = Math.max(early, s.rows.length);
+      if (now > 60) waited ||= phones[0]!.game.view().waiting;
+    } });
+    expect([early <= 20, waited, r.over, r.same, r.wrong]).toEqual([true, true, true, true, 0]);
   }, 60_000);
   it("one leaves for good in the middle of a down: the other plays the drive to its end with the computer as the second receiver", () => {
     for (const who of [0, 1] as const) {
