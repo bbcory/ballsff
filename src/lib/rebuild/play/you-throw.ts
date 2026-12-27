@@ -1,0 +1,232 @@
+/**
+ * TWO ON TWO, the person is the quarterback (Cory, Dec 26: "the person can be the receiver, and in a second step the quarterback"). Everything else is TWO ON TWO's (two-on-two.ts).
+ *
+ *  UNTIL THE BALL IS GONE the thumb moves him, and two buttons throw: to the man on the left, to the man on the right; a tap is hard and flat, held it goes up high.
+ *  A RUSHER comes after a count. He throws himself at him once he is near: stepped aside in that moment, he goes past. Caught, the try is over where he stands.
+ *  AS THE BALL LEAVES HIS HAND the person is the man it goes to: that one runs under it by himself until the thumb is let go and pushed again; JUMP, the catch and the run after it are his.
+ *  OVER THE LINE with the ball he can't throw any more: he runs with it himself.
+ */
+import { legs, PULL, setFeel, type Man } from "./air";
+import { faces, manOf, TALL, toward } from "./air-practice";
+import { FIELD_W, type Play } from "./design";
+import type { Feel } from "./feel";
+import type { Ent, PlayOptions } from "./sim";
+import { TWO, type Throws, TwoOnTwo } from "./two-on-two";
+
+export const YOURS = {
+  /** From the button to the ball leaving his hand (seconds). */
+  winds: 0.28,
+  /** A tap and a held one: yards a second, seconds more, at least and at most in the air. */
+  hard: { pace: 27, more: 0.06, air: [0.5, 1.3] },
+  high: { pace: 20, more: 0.5, air: [0.95, 2] },
+  /** On the run his throw is so many times as far off at full speed; hit as he throws, so many times. */
+  running: 2.2, hit: 4,
+  /** The mate's corner sees his way as soon as the other one does. */
+  sees: 0.9,
+  /** The rusher: where he waits, after how long he comes, how fast (a share of his own full speed), how late he sees where he goes. */
+  rush: { at: 2.4, count: 1, runs: 0.92, late: 0.24 },
+  /** From this near he winds up: so long he sinks, at this share of his speed, and where he goes is settled as he begins. Then he throws himself there, for so long, so many times as
+   *  fast, and has him this near. A step aside in time and he goes past; then he needs so long to come again. */
+  dives: { from: 3.2, tells: [0.34, 0.28, 0.24], sinks: 0.35, lasts: 0.4, times: 1.45, has: 1, lost: 0.75 },
+} as const;
+
+export class YouThrow extends TwoOnTwo {
+  /** Himself, as long as he has it; the man who rushes; and the receiver the base calls the person's. */
+  readonly you: Man;
+  readonly rushMan: Man;
+  private readonly one: Man;
+  private leg = 0;
+  /** The thumb since the throw: let go, and pushed again. */
+  private free1 = false;
+  private taken = false;
+  private trail: { t: number; x: number; y: number; vx: number; vy: number }[] = [];
+  private dives = 0;
+  private dive: { at: number; way: [number, number] } | null = null;
+  private lostTill = 0;
+  private hurried = false;
+  /** He ran with it, or was brought down with it: nobody has caught anything. */
+  kept = false;
+  /** The man whose button is held. */
+  holds: string | null = null;
+
+  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
+    super(o, way, side, level, far);
+    const rushE = this.everybody.find((e) => e.side === "d" && !this.byId.has(e.id) && /^(DL|DT|DE|LB)/.test(e.role)) ?? this.everybody.find((e) => e.side === "d" && !this.byId.has(e.id))!;
+    this.one = this.me;
+    this.you = manOf(this.qb);
+    this.rushMan = manOf(rushE);
+    const put = (e: Ent, m: Man, x: number, y: number, dir: number) => (Object.assign(e, { x, y, sx: x, sy: y, dir, vx: 0, vy: 0, pose: "set" }), Object.assign(m, { x, y, dir, vx: 0, vy: 0 }));
+    put(this.qb, this.you, this.qb.x, this.qb.y, 0);
+    put(rushE, this.rushMan, this.qb.x + side * 1.2, YOURS.rush.at, Math.PI);
+    const self = this as unknown as { ents: Ent[]; me: Man };
+    self.ents = [...this.ents, rushE];
+    this.byId.set(rushE.id, rushE);
+    self.me = this.you;
+    this.passer.slips = this.passer.hit = null;
+  }
+  override get feel(): Feel {
+    return this.free.feel ?? "A";
+  }
+  override set feel(f: Feel) {
+    setFeel(this.free, [this.one, this.mate, ...this.corners, this.you, this.rushMan], f);
+  }
+  /** Which of his two men stands on that side now (as the buttons lie). */
+  man(side: "left" | "right"): Man {
+    const [a, b] = this.one.x <= this.mate.x ? [this.one, this.mate] : [this.mate, this.one];
+    return side === "left" ? a : b;
+  }
+  isOpen(m: Man) {
+    return this.passer.open.includes(m.id);
+  }
+  /** (Each time a little shorter.) */
+  private get sinksFor() {
+    return YOURS.dives.tells[Math.min(this.dives, YOURS.dives.tells.length) - 1] ?? YOURS.dives.tells[0];
+  }
+  /** He winds up: since when, for the ring at his feet. */
+  get rushTells(): { t: number; tells: number } | null {
+    return this.dive && this.t - this.dive.at < this.sinksFor + 0.1 ? { t: this.t - this.dive.at, tells: this.sinksFor } : null;
+  }
+  /** He still can throw. */
+  get canThrow() {
+    return this.phase === "live" && this.gone0 && !this.kept && this.t >= TWO.snap;
+  }
+  throwTo2(side: "left" | "right", high: boolean): boolean {
+    const p = this.passer;
+    if (!this.canThrow || p.throws) return false;
+    const m = this.man(side);
+    p.throws = { at: this.t + YOURS.winds, to: m.id, high };
+    this.chose = { to: m.id, you: this.freeBy(this.one), mate: this.freeBy(this.mate) };
+    return true;
+  }
+  protected override get slower() {
+    return YOURS.sees;
+  }
+  override press(kind: "jump" | "dive", ago = 0) {
+    return this.gone0 ? false : super.press(kind, ago);
+  }
+  override thumb(right: number, up: number) {
+    super.thumb(right, up);
+    this.feels(Math.hypot(right, up));
+  }
+  override run(dx: number, dy: number) {
+    super.run(dx, dy);
+    this.feels(Math.hypot(dx, dy));
+  }
+  private feels(len: number) {
+    if (this.gone0) return;
+    if (len < 0.1) this.free1 = true;
+    else if (this.free1) this.taken = true;
+  }
+  protected override throwsLike(): Throws {
+    const p = this.passer, k = p.throws!.high ? YOURS.high : YOURS.hard, v = Math.hypot(this.you.vx, this.you.vy) / this.you.top;
+    return { open: TWO.open, last: 0, late: 9, first: 0, back: 0, pace: k.pace, flat: k.more, high: k.more, air: k.air, lobs: 0, wild: (1 + (YOURS.running - 1) * Math.min(1, v)) * (this.hurried ? YOURS.hit : 1) };
+  }
+  protected override toss() {
+    // From here on the person is the man it goes to.
+    const other = this.passer.throws!.to === this.one.id ? this.mate : this.one, m = other === this.one ? this.mate : this.one, [a, b] = m === this.one ? [this.cb1, this.cb2] : [this.cb2, this.cb1];
+    (this as unknown as { me: Man }).me = m;
+    if (m === this.mate) [this.mate, this.cb1, this.cb2] = [other, a, b];
+    super.toss();
+  }
+  protected override quarterback(dt: number) {
+    const p = this.passer, t = this.t, y = this.you, e = this.qb, does = (d: typeof p.does) => p.does !== d && ((p.does = d), (p.since = t));
+    if (this.kept) return;
+    if (!this.gone0) return void (p.does !== "down" && does("threw"));
+    this.film.push({ you: this.freeBy(this.one), mate: this.freeBy(this.mate) });
+    const f = this.film[Math.max(0, this.film.length - 6)]!;
+    p.open = [...(f.you > TWO.open ? [this.one.id] : []), ...(f.mate > TWO.open ? [this.mate.id] : [])];
+    if (t < TWO.snap) return void does("snap");
+    // His eyes: on whom he is about to throw to, else on the better of the two.
+    const better = p.throws?.to ?? this.holds ?? (f.you >= f.mate ? this.one.id : this.mate.id);
+    if (p.looks !== better && (p.throws || this.holds || t - p.looksSince > TWO.looks[0])) [p.looks, p.looksSince] = [better, t];
+    const at = p.looks === this.mate.id ? this.mate : this.one;
+    e.dir = y.dir = faces(e.dir, Math.atan2(at.x - y.x, at.y - y.y), dt * 0.9);
+    does(p.throws ? "winds" : "stands");
+    if (p.throws && t >= p.throws.at - 1e-6) return void this.toss();
+    if (!p.throws && y.y > 0.2) this.keeps(this.cb1, false);
+  }
+  /** He has it himself: over the line, or brought down with it. */
+  private keeps(foe: Man, down: boolean) {
+    const w = this.free, m = this.you, p = this.passer, id = down ? this.rushMan : foe;
+    this.kept = true;
+    this.gone = this.t;
+    w.ball = { x: m.x, y: m.y, z: TALL * 0.6, vx: 0, vy: 0, vz: 0, aim: { x: m.x, y: m.y, z: TALL * 0.6, t: w.t }, pull: PULL, loose: false };
+    [w.held, w.dead] = [m.id, false];
+    [this.wr, this.cb, w.men, this.past] = [m, id, [m, id], []];
+    [this.legsOf[0], this.legsOf[1]] = [this.mate, this.cb2];
+    this.end = { kind: "caught", bobbled: false, timed: null, perfect: false, off: 0, over: false };
+    this.endAt = this.t;
+    this.carry = { x: m.x, y: m.y, at: this.t, yards: 0, over: null, overAt: 0 };
+    [p.does, p.since, p.throws] = [down ? "down" : "runs", this.t, null];
+    if (!down) return;
+    [this.carry.over, this.carry.overAt] = ["tackled", this.t];
+    p.hit = { at: this.t, by: this.rushMan.id };
+    w.events.push(`tackle:${m.id}:${this.rushMan.id}`, `ran:${m.id}:tackled`);
+  }
+  /** The one who rushes. */
+  private comes() {
+    const r = this.rushMan, y = this.you, R = YOURS.rush, D = YOURS.dives, p = this.passer, far = Math.hypot(y.x - r.x, y.y - r.y);
+    this.trail.push({ t: this.t, x: y.x, y: y.y, vx: y.vx, vy: y.vy });
+    if (!this.gone0 || this.kept) return void (this.wr === y && !this.carry?.over && this.cb !== r ? (r.stick = toward(r, y.x + y.vx * 0.3, y.y + y.vy * 0.3, 0.9)) : (r.stick = [0, 0]), delete r.rush);
+    if (this.t < R.count) return void (r.stick = [0, 0]);
+    if (this.dive) {
+      const since = this.t - this.dive.at;
+      r.rush = since < this.sinksFor ? undefined : D.times;
+      if (r.rush === undefined) delete r.rush;
+      r.stick = since < this.sinksFor ? [this.dive.way[0] * D.sinks, this.dive.way[1] * D.sinks] : this.dive.way;
+      if (far < D.has) {
+        // As he throws: it goes, wild. Else it is over here.
+        if (p.throws && p.throws.at - this.t < 0.15) {
+          this.hurried = true;
+          p.throws = { ...p.throws, at: this.t };
+          p.hit = { at: this.t, by: r.id };
+          this.dive = null;
+          return this.toss();
+        }
+        return this.keeps(r, true);
+      }
+      if (since < this.sinksFor + D.lasts) return;
+      p.slips = { at: this.t, by: r.id, way: y.x > r.x ? 1 : -1, clean: far > 1.6 };
+      this.dive = null;
+      this.lostTill = this.t + D.lost;
+      delete r.rush;
+    }
+    if (this.t < this.lostTill) return void (r.stick = [r.stick[0] * 0.9, r.stick[1] * 0.9]);
+    const o = this.trail.find((q) => q.t >= this.t - R.late) ?? this.trail[0]!;
+    r.stick = toward(r, o.x + o.vx * R.late, o.y + o.vy * R.late, R.runs);
+    if (far < D.from) {
+      const n = Math.hypot(y.x - r.x, y.y - r.y) || 1;
+      this.dives++;
+      this.dive = { at: this.t, way: [(y.x + y.vx * 0.12 - r.x) / n, (y.y + y.vy * 0.12 - r.y) / n] };
+      this.free.events.push(`lunge:${r.id}`);
+    }
+  }
+  protected override others(dt: number) {
+    const w = this.free, y = this.you;
+    super.others(dt);
+    this.comes();
+    if (this.gone0) this.leg = this.goesWay(this.one, this.ways.you, this.leg, this.cb1);
+    else if (this.kept) {
+      // He runs himself: the first of his two holds up the man on him, as the other one does.
+      const c = this.cb1;
+      this.one.stick = this.carry?.over ? [0, 0] : toward(this.one, c.x + (y.x - c.x) * 0.3, c.y + (y.y - c.y) * 0.3 + 0.6);
+    } else {
+      // The ball is his: he runs under it by himself until the thumb says otherwise.
+      if (!this.end && !this.taken && w.ball && !this.me.leap && !this.thrownAway) {
+        const b = w.ball, m = this.me, left = Math.max(0.08, b.aim.t - w.t), dx = b.aim.x - m.x, dy = b.aim.y - 0.3 - m.y, d = Math.hypot(dx, dy), k = Math.min(1, d / left / m.top + 0.03);
+        m.stick = d < 0.12 ? [0, 0] : [(dx / d) * k, (dy / d) * k];
+      }
+      y.stick = [0, 0];
+    }
+    for (const m of [y, this.rushMan, ...(this.kept ? [this.one] : [])]) if (!w.men.includes(m)) legs(w, m, dt);
+    if (this.gone0) y.x = Math.max(1, Math.min(FIELD_W - 1, y.x));
+  }
+  override step(dt = 1 / 60) {
+    super.step(dt);
+    for (const m of [this.you, this.rushMan, this.one, this.mate]) {
+      const e = this.byId.get(m.id)!, threw = m === this.you && this.gone >= 0 && !this.kept && this.t - this.gone < 0.55;
+      Object.assign(e, { x: m.x, y: m.y, vx: m.vx, vy: m.vy, dir: m === this.you && this.gone0 ? e.dir : m.dir, pose: threw ? "throw" : m.down > 0 ? "down" : Math.hypot(m.vx, m.vy) > 0.8 ? "run" : "set" });
+    }
+    if (this.gone0 && this.phase !== "pre" && this.t >= TWO.snap) Object.assign(this.ball, { x: this.you.x + 0.2, y: this.you.y + 0.3 });
+  }
+}

@@ -27,6 +27,7 @@ import { footballCrew } from "@/lib/park/football/brain/men";
 import { keptTwo } from "@/lib/park/football/two/kept";
 import { pairOf } from "@/lib/park/football/two/pairs";
 import { tougherOn } from "@/lib/park/football/two/tougher";
+import { youThrowOn } from "@/lib/park/football/two/you-throw";
 import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
 import { keepPasser, keptPasser } from "@/lib/park/football/two/passer";
@@ -248,7 +249,8 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
     const [a, b, c, d] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
-  if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepPasser(id), setWho(id))} onLeave={onLeave} />;
+  // (He throws himself: behind its own switch, off. Park menu's choice of who throws gets a fifth face for it.)
+  if (two) return <TwoOnTwo youThrow={youThrowOn()} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepPasser(id), setWho(id))} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };

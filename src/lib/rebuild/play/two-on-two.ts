@@ -27,6 +27,9 @@ export interface Passer {
   /** Set 0.45 s before the ball leaves his hand (`at`). Then it happens. */
   throws: { at: number; to: string; high: boolean } | null;
   fakes: { at: number; to: string } | null;
+  /** The person throws (you-throw.ts): he slips a rusher, to which side of the field; he is hit, as he throws or with the ball. */
+  slips?: { at: number; by: string; way: -1 | 1; clean: boolean } | null;
+  hit?: { at: number; by: string } | null;
   /** Nobody is open: his arms out. */
   begs: boolean;
   /** The receivers who are open just now. */
@@ -132,9 +135,9 @@ export const WAYS: readonly { you: Way; mate: Way }[] = [
 interface Seen { t: number; x: number; y: number; vx: number; vy: number }
 
 export class TwoOnTwo extends AirPractice {
-  readonly mate: Man;
-  readonly cb1: Man;
-  readonly cb2: Man;
+  mate: Man;
+  cb1: Man;
+  cb2: Man;
   readonly passer: Passer;
   /** What these two do. */
   private how: Corners = PLAIN;
@@ -151,9 +154,9 @@ export class TwoOnTwo extends AirPractice {
   thrownAway = false;
   /** As he made up his mind: how far each man was from his corner (yards, as he saw it). For the counting. */
   chose: { to: string; you: number; mate: number } | null = null;
-  private readonly legsOf: [Man, Man];
+  protected readonly legsOf: [Man, Man];
   private mateLeg = 0;
-  private film: { you: number; mate: number }[] = [];
+  protected film: { you: number; mate: number }[] = [];
   private paste: Seen[] = [];
   private readonly first: "you" | "mate";
   private lookFor = 0;
@@ -240,24 +243,24 @@ export class TwoOnTwo extends AirPractice {
     return true;
   }
   /** Whose ball it is from now on: he, and the corner nearest to him. */
-  private takes2(m: Man) {
-    const was = this.past, c = m === this.me ? this.cb1 : this.cb2;
+  protected takes2(m: Man) {
+    const was = this.past, c = m === this.mate ? this.cb2 : this.cb1;
     if (m === this.wr) return;
     this.past = this.paste;
     this.paste = was;
     this.wr = m;
     this.cb = c;
     this.free.men = [m, c];
-    [this.legsOf[0], this.legsOf[1]] = m === this.me ? [this.mate, this.cb2] : [this.me, this.cb1];
+    [this.legsOf[0], this.legsOf[1]] = m === this.mate ? [this.me, this.cb1] : [this.mate, this.cb2];
   }
   /** How open a man is, as it will be in a moment: yards from his corner; less if that one is between him and the passer, or where he is going. */
   freeBy(m: Man): number {
-    const c = m === this.me ? this.cb1 : this.cb2, s = 0.35, dx = c.x + c.vx * s - m.x - m.vx * s, dy = c.y + c.vy * s - m.y - m.vy * s, now = Math.hypot(c.x - m.x, c.y - m.y), v = Math.hypot(m.vx, m.vy);
+    const c = m === this.mate ? this.cb2 : this.cb1, s = 0.35, dx = c.x + c.vx * s - m.x - m.vx * s, dy = c.y + c.vy * s - m.y - m.vy * s, now = Math.hypot(c.x - m.x, c.y - m.y), v = Math.hypot(m.vx, m.vy);
     const ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : c.y - m.y < 0 ? 0.6 : 0;
     const low = (m.y < TWO.short.y ? TWO.short.less : 0) + (v < TWO.idle.under * m.top ? TWO.idle.less : 0) + Math.max(0, m.y - this.qb.y - TWO.far.from) * TWO.far.less;
     return -low + Math.min(now + 0.6, now * 0.4 + Math.hypot(dx, dy) * 0.6) - Math.max(0, Math.min(1.2, ahead * 0.5));
   }
-  private quarterback(dt: number) {
+  protected quarterback(dt: number) {
     const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
     this.film.push({ you: this.freeBy(this.me), mate: this.freeBy(this.mate) });
     const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
@@ -307,12 +310,16 @@ export class TwoOnTwo extends AirPractice {
     if (since > this.lookFor) look(you ? this.mate.id : this.me.id);
   }
   /** Over his corner, so that he has to go up for it? */
-  private highFor(m: Man) {
+  protected highFor(m: Man) {
     const lobs = ARMS[this.arm].lobs;
     if (lobs > 0) return true;
     if (this.freeBy(m) < TWO.open) return true;
-    const c = m === this.me ? this.cb1 : this.cb2, v = Math.hypot(m.vx, m.vy), ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
+    const c = m === this.mate ? this.cb2 : this.cb1, v = Math.hypot(m.vx, m.vy), ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
     return this.freeBy(m) < TWO.open + 0.9 || ahead > 0.5 || m.y - this.qb.y > 26;
+  }
+  /** How this ball is thrown. (The person's own: you-throw.ts.) */
+  protected throwsLike(): Throws {
+    return ARMS[this.arm];
   }
   protected override toss() {
     const p = this.passer, w = this.free, m = p.throws!.to === this.mate.id ? this.mate : this.me, e = this.qb, rng = this.o.rng!, from = { x: e.x + 0.3, y: e.y + 0.2, z: TALL * 0.95 };
@@ -324,7 +331,7 @@ export class TwoOnTwo extends AirPractice {
       const out = m.x > FIELD_W / 2 ? FIELD_W + 4 : -4;
       return void throwBall(w, from, { x: out, y: m.y + 4, z: 0.2 }, 1.5);
     }
-    const A = ARMS[this.arm], c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
+    const A = this.throwsLike(), c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
     // Where he will be if he runs on as he does now; a man who stands or comes back gets it where he is.
     let air = 1, x = m.x, y = m.y;
     for (let i = 0; i < 4; i++) {
@@ -387,6 +394,10 @@ export class TwoOnTwo extends AirPractice {
     // (The step hands it on to `events`, with "air:" before it.)
     this.free.events.push(`cut:${this.wr.id}:${c.id}`);
   }
+  /** How much later the mate's corner sees it. (Both alike when the person throws: you-throw.ts.) */
+  protected get slower(): number {
+    return TWO.mates;
+  }
   /** The other pair's corner. */
   private pair(r: Man, c: Man) {
     c.stick = this.shadows(r, c, this.paste);
@@ -397,7 +408,7 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Where his man is, as he saw it a moment ago and reads it on; a little up the field of him and inside. A hard cut gets away from him, running on doesn't. */
   private shadows(r: Man, c: Man, past: readonly Seen[]): [number, number] {
-    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? TWO.mates : 1) * this.how.late, was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
+    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? this.slower : 1) * this.how.late, was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
     const x = was.x + was.vx * on + (r.x < FIELD_W / 2 ? 1 : -1) * K.inside, y = was.y + was.vy * on + this.how.over, k = mix(K.runs);
     const dx = x + was.vx * 0.12 - c.x, dy = y + was.vy * 0.12 - c.y, d = Math.hypot(dx, dy);
     // (Never up to a man who hasn't started.)
@@ -406,16 +417,20 @@ export class TwoOnTwo extends AirPractice {
   }
   /** The mate on his way; at its end he works away from his man and back toward the passer. */
   private mateWay() {
-    const m = this.mate, way = this.ways.mate, to = way[Math.min(this.mateLeg + 1, way.length - 1)]!, d = Math.hypot(to[0] - m.x, to[1] - m.y), k = 0.88 + 0.12 * this.level;
-    if (this.mateLeg < way.length - 1) {
-      if (d < 0.9) this.mateLeg++;
+    this.mateLeg = this.goesWay(this.mate, this.ways.mate, this.mateLeg, this.cb2);
+  }
+  /** One of them on his way: gives back which leg of it he is on. */
+  protected goesWay(m: Man, way: readonly (readonly [number, number])[], leg: number, c: Man): number {
+    const to = way[Math.min(leg + 1, way.length - 1)]!, d = Math.hypot(to[0] - m.x, to[1] - m.y), k = 0.88 + 0.12 * this.level;
+    if (leg < way.length - 1) {
       m.stick = [((to[0] - m.x) / (d || 1)) * k, ((to[1] - m.y) / (d || 1)) * k];
-      return;
+      return d < 0.9 ? leg + 1 : leg;
     }
-    const c = this.cb2, away = m.x < 5 ? 1 : m.x > FIELD_W - 5 ? -1 : c.x > m.x ? -1 : 1;
-    // (Never over to the person's side.)
-    const over = (m.x - FIELD_W / 2) * (this.me.x - FIELD_W / 2) > 0 && Math.abs(m.x - this.me.x) < 9;
-    m.stick = [(over ? Math.sign(m.x - this.me.x) || 1 : away) * 0.75 * k, m.y > 9 ? -0.45 * k : 0.1];
+    const away = m.x < 5 ? 1 : m.x > FIELD_W - 5 ? -1 : c.x > m.x ? -1 : 1, o = m === this.mate ? this.me : this.mate;
+    // (Never over to the other one's side.)
+    const over = (m.x - FIELD_W / 2) * (o.x - FIELD_W / 2) > 0 && Math.abs(m.x - o.x) < 9;
+    m.stick = [(over ? Math.sign(m.x - o.x) || 1 : away) * 0.75 * k, m.y > 9 ? -0.45 * k : 0.1];
+    return leg;
   }
   private mateGets() {
     const m = this.mate;
