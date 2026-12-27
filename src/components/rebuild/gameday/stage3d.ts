@@ -112,7 +112,7 @@ const HELD = 0.62;
 /** The same as it comes into his hands. */
 const INHAND = 0.92;
 /** The last bit of a ball's way into his hands takes this long (seconds; tight feels). */
-const HOMES = 0.075;
+const HOMES = { goes: 16, while: 1.4 } as const;
 /** Free football: out of the thrower's hand on to its flight (seconds). */
 const LEAVES = 0.2;
 /** ONE ON ONE: so much later than meant he throws at the latest (air-practice.ts). */
@@ -2084,6 +2084,14 @@ export class Rig {
     const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (0.7 * R), 0, 1);
     return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
+  /** His hips as they are seen (scene). */
+  middle(out: THREE.Vector3) {
+    return this.ath ? this.ath.bones[BI.hips]!.getWorldPosition(out) : out.copy(this.root.position);
+  }
+  /** Where the ball is that he has: in his hands, or on its way to his arm. */
+  ballAt(): [number, number, number] {
+    return this.inward(new THREE.Vector3()).toArray();
+  }
   private arms = [new Arm(), new Arm()] as const;
   private faced = 0;
   /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
@@ -3127,24 +3135,23 @@ export class Stage {
   private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
-  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How fast it flew last (yards a second, the rules' own). */ flew: number } | null = null;
-  private homes(held: string | null, wall: number, man: { vx: number; vy: number } | undefined, dt: number, flies: number) {
-    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone(), flew: 0 });
-    h.has = held && h.held === held ? h.has + wall : 0;
-    // (Also from the one hand into the other, as both close on it: no quicker than hands go.)
-    if (held && h.held === held && h.has < 0.6 && man) h.was.add(_b1.set(man.vx * dt, 0, -man.vy * dt)), h.raw.add(_b1);
-    const over = held && h.held === held && h.has < 0.6 && h.raw.distanceTo(p) > 0.3;
-    h.raw.copy(p);
-    // (In this picture it goes towards his hands as far as it flies in one, no farther: caught clean it is in them at the touch, and only one that is late goes on from there.)
-    if (held && !h.held) h.was.add(_b1.copy(p).sub(h.was).clampLength(0, h.flew * dt + 0.1));
-    if ((held && !h.held) || over) {
-      h.by.copy(h.was).sub(p);
-      // (Farther than any hand could be off: the picture was cut, that is no flight.)
-      h.t = h.by.length() > 4.5 ? 9 : 0;
-    } else h.t += wall;
+  private homing: { was: THREE.Vector3; held: string | null; has: number; /** How fast it flew last (yards a second, the rules' own). */ flew: number; /** Where the man was who has it. */ body: THREE.Vector3 } | null = null;
+  private homes(held: string | null, wall: number, dt: number, flies: number) {
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, has: 9, flew: 0, body: new THREE.Vector3() }), same = !!held && h.held === held, him = held ? this.rigs.get(held) : undefined;
+    // (His hips as they are seen: getting up, what he is hung on is somewhere else at once.)
+    const body = him?.middle(_b4);
+    // (A new hand on it; from one man to another by a cut of the picture, that is nobody's way: at once.)
+    h.has = same ? h.has + wall : held && !h.held ? 0 : 9;
+    if (held && h.has < HOMES.while) {
+      // (He takes it along: his run, his jump.)
+      if (same && body) h.was.add(_b1.copy(body).sub(h.body));
+      // In the picture of the touch it goes towards his hands as far as it flies in one; from then on it goes after them as fast as a hand goes, also from the one into the other. It is always on
+      // its way to them: begun anew each time his hands moved, it hung in the air beside them.
+      const to = _b1.copy(p).sub(h.was), far = to.length(), most = same ? HOMES.goes * wall * (1 + (h.has / 0.7) ** 2) : h.flew * dt + 0.1;
+      if (far > most && far < 4.5) p.copy(h.was).addScaledVector(to, most / far);
+    }
     h.held = held;
-    const u = h.t / HOMES;
-    if (held && u < 1) p.addScaledVector(h.by, 1 - u * u * (3 - 2 * u));
+    if (body) h.body.copy(body);
     if (!held) h.flew = flies;
     h.was.copy(p);
   }
@@ -3546,29 +3553,30 @@ export class Stage {
     return [(gx / far) * all - l[0], (gy / far) * all - l[1]];
   }
   /** This throw, drawn: where and when it left his hand, and where it is going to end. */
-  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean; /** The end it was going to before it was known better, against the one it has now: how that goes away. */ said: THREE.Vector3; was: THREE.Vector3; t: number; over: number } | null = null;
+  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean; /** How long its way is in all, where it was seen last, and how far it moved in that picture. */ all: number; seen: THREE.Vector3; by: THREE.Vector3; /** What it was off as its end was known better, and how that goes away. */ was: THREE.Vector3 } | null = null;
   /** One flight from the hand it leaves to where it really ends: in his hands, on the hand that knocks it down, or clear of everybody. */
   private fly(sim: PlaySim, f: Fate, mitts: Rig | undefined, dt: number) {
     const air = sim.ball.air!;
     const w = this.flight!;
     const to = this.ends(sim, f, mitts, _b2);
     // (It may be known better, or another way, as it comes: the end moves over, it doesn't jump.)
-    // (Spread over most of the way it has left, slowly at first: in a picture or two it was a bend in the middle of the throw.)
-    if (!w.sure) w.said.copy(to);
-    w.t += dt;
-    if (w.said.distanceTo(to) > 0.05) {
-      w.was.multiplyScalar(1 - smooth(w.t / w.over)).add(w.said).sub(to);
-      [w.t, w.over] = [0, clamp(f.left * 0.8, 0.05, 0.5)];
-    }
-    w.said.copy(to);
-    w.to.copy(to).addScaledVector(w.was, 1 - smooth(Math.min(1, w.t / w.over)));
-    w.sure = true;
-    const all = air.t + f.left - w.at;
+    // (Where it ends and when: both can be known better at once.)
+    const all = air.t + f.left - w.at, anew = w.sure && (w.to.distanceTo(to) > 0.3 || Math.abs(all - w.all) > 0.03);
+    w.to.copy(to);
+    w.all = all;
     const k = all > 0.01 ? clamp((air.t - w.at) / all, 0, 1) : 1;
     const share = clamp((air.t + f.left) / air.dur, 0, 1);
     const p = this.ball.position.lerpVectors(w.from, w.to, k);
     // (As a thrown ball falls: a parabola. A wave of the same height came down too late and then too steeply.)
     p.y += 4 * k * (1 - k) * air.peak * 1.15 * share * share;
+    // (Then it goes on from where it is, and over to its new way on most of what it has left: in a picture or two it was a bend in the middle of the throw.)
+    // (By how long it still has: whatever is known anew on the way, none of it is left as it is there.)
+    if (anew) w.was.copy(w.seen).add(w.by).sub(p);
+    else w.was.multiplyScalar((Math.max(0, f.left) / (Math.max(0, f.left) + dt)) ** 1.6);
+    p.add(w.was);
+    if (w.sure) w.by.copy(p).sub(w.seen);
+    w.seen.copy(p);
+    w.sure = true;
     // And on to his very hands: by then they are where they were going to be, or an inch or two off.
     // (Only by what the guess was off, and not pulled to them: that had it speed up as it came, and brake.)
     // (Never out of the passer's own hand.)
@@ -5440,7 +5448,7 @@ export class Stage {
       // (Until it leaves his hand it is in it; from there on it is one flight.)
       const thrower = this.rigs.get(sim.qb.id);
       const free = !fate || !thrower || !(thrower.act?.kind === "throw" || thrower.doing.startsWith("th")) || a.t > letGo(a.dur);
-      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false, said: new THREE.Vector3(), was: new THREE.Vector3(), t: 1, over: 1 };
+      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false, all: 0, seen: new THREE.Vector3(), by: new THREE.Vector3(), was: new THREE.Vector3() };
       if (fate) this.fly(sim, fate, mitts, dt);
       else if (mitts && mitts.hands.distanceTo(this.ball.position) < 5) this.ball.position.lerp(mitts.hands, smooth(1 - coming!.left / 0.2));
       const k = clamp(a.t / a.dur, 0, 1);
@@ -5499,7 +5507,7 @@ export class Stage {
       }
     }
 
-    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
+    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
     else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
     // (Pressed together in his hands for a moment as he takes it: free football.)
