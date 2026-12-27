@@ -62,6 +62,7 @@ function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
     const c = cv.getContext("2d", { willReadFrequently: true })!;
     c.drawImage(im, 0, 0);
     const px = c.getImageData(0, 0, w, im.height).data;
+    cv.width = cv.height = 1;
     const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
     const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
     const from = which ? (NEW_AT / FLASH_COLS) * cell * w : 0;
