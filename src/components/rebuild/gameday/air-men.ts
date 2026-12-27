@@ -49,6 +49,8 @@ const scene = (x: number, y: number, z: number): V3 => [x - HALF, z, -y];
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** All jumps are drawn on one clock: this many seconds from the press to their end. */
 const DRAWN = 35 / 30, DOWN = 0.75;
+/** Out of its way a ball goes no quicker than this (yards a second), and to a hand that only knocks it away no farther than this (yards). */
+const ASIDE_AT = 13, KNOCKED = 0.5;
 /** Back to his place (yards a second). */
 const HOME = 4;
 /** What his arm is short of a ball he is drawn nearer to it: so fast (yards a second), and no farther from his place than this (yards). */
@@ -232,7 +234,9 @@ export class AirMan {
     if (!h || !r.inPalms || !(this.pull || this.shown)) return;
     const c = r.inPalms(h.one, h.to);
     if (this.pull) this.pull.by = [c[0] - h.to[0], c[1] - h.to[1], c[2] - h.to[2]];
-    if (this.shown && h.rest) this.shown = c.map((x, i) => x * h.e + h.rest![i]! * (1 - h.e)) as unknown as V3;
+    // (Where his arm has it as he is drawn now: where it was a picture ago is half a foot behind him at a run.)
+    const rest: V3 | null = h.rest && (this.world?.feel ?? "A") !== "A" ? [r.hand.x, r.hand.y, r.hand.z] : h.rest;
+    if (this.shown && rest) this.shown = c.map((x, i) => x * h.e + rest[i]! * (1 - h.e)) as unknown as V3;
   }
 
   /** The dive he is in, from the press until he runs. */
@@ -470,7 +474,11 @@ export class AirMan {
         const tight = (w.feel ?? "A") !== "A", ball9 = c0?.n ?? -1;
         if (!this.late || this.late.n !== ball9) this.late = { n: ball9, left: Math.max(0.05, Math.min(BENDS, t + dt)) };
         const v = tight ? Math.max(0, Math.min(1, 1 - t / this.late.left)) : u;
-        if (u > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: v * v * (3 - 2 * v) };
+        if ((tight ? v : u) > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: v * v * (3 - 2 * v) };
+        if (tight && this.pull && c0 && c0.ends !== "caught") {
+          const off9 = Math.hypot(...this.pull.by), k9 = off9 > KNOCKED ? KNOCKED / off9 : 1;
+          this.pull = { by: [this.pull.by[0] * k9, this.pull.by[1] * k9, this.pull.by[2] * k9], k: this.pull.k };
+        }
         // (What his arm is short of it he goes himself.)
         if (tight && c0 && !this.dive && !this.pair.on && !this.plan?.c) this.gap = { by: [p[0] - at[0], at[2] - p[2]], left: t };
         if (this.pull) this.holds = { one, to: p, e: 1, rest: null };
@@ -547,7 +555,9 @@ export class AirBall {
     this.k = best?.k ?? Math.max(0, this.k - dt * 5);
     // On its way in as far as he says; what is left of it afterwards is gone in a moment.
     const f = Math.exp(-dt * 14);
-    for (const i of [0, 1, 2] as const) this.off[i] = best ? best.by[i] * best.k : this.off[i] * f;
+    const to = this.off.map((x, i) => (best ? best.by[i]! * best.k : x * f)), by = to.map((x, i) => x - this.off[i]!), far = Math.hypot(...by), most = (w.feel ?? "A") === "A" ? Infinity : ASIDE_AT * dt;
+    // (Never quicker than a hand would take it there, whatever has been settled anew: what is left of it goes as he has it.)
+    for (const i of [0, 1, 2] as const) this.off[i] += by[i]! * (far > most ? most / far : 1);
     // (Not once it lies dead, and less and less as it comes into his hands: there it is where his hands are.)
     const a = w.dead ? 0 : ahead * (1 - (best?.k ?? 0));
     return [b.x + b.vx * a - HALF + this.off[0], Math.max(0.12, b.z + b.vz * a - (b.pull * a * a) / 2 + this.off[1]), -(b.y + b.vy * a) + this.off[2]];
