@@ -8,6 +8,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { ChevronRight } from "lucide-react";
 import { clean } from "./bits";
 import { BoxPage, StatTables } from "./box-score";
+import "@/components/rebuild/gameday/small";
 
 export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined; onGuy?: GuyAct | undefined }) {
   const p = save.player;
@@ -40,7 +41,7 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
             const row = (
               <>
                 <span className="w-16 shrink-0 text-[13px] text-muted-foreground">{g.when}</span>
-                <span className={`min-w-0 flex-1 truncate ${g.next ? "font-bold" : ""}`}>
+                <span className={`min-w-0 flex-1 py-1 leading-tight ${g.next ? "font-bold" : ""}`}>
                   {g.home ? "" : "at "}
                   {g.vs}
                 </span>

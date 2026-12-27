@@ -14,6 +14,7 @@ const ON = [
   "glass",
   "horn",
   "pads",
+  "padsHard",
   "rim",
   "squeak",
   "stoneHard",
@@ -24,13 +25,13 @@ const ON = [
 beforeEach(() => everySound(false));
 
 describe("what ships: the few sounds everybody knows", () => {
-  it("twelve are on, everything else off", () =>
+  it("thirteen are on, everything else off", () =>
     expect(
       Object.keys(SWITCHES)
         .filter((id) => SWITCHES[id as SoundId])
         .sort(),
     ).toEqual(ON));
-  it("whatever is asked for, only one of the twelve comes out, always at the same height and loudness", () => {
+  it("whatever is asked for, only one of the thirteen comes out, always at the same height and loudness", () => {
     const ear = new Ear("cage", dice(3));
     const heard = new Map<string, number>();
     let t = 0;
@@ -107,6 +108,63 @@ describe("what ships: the few sounds everybody knows", () => {
       { k: "down", how: "ankles", T: 60, dx: 0, dy: 1 },
     ])
       expect(hear(ev), ev.k).toEqual([]);
+  });
+  it("one touch of the ball and one hit make one sound, and a hand on it is heard at once", () => {
+    const ear = new FootEar("lot", dice(3));
+    const said = (now: number, id: SoundId) => (
+      (ear.now = now),
+      ear.say(id, 0.5),
+      ear.take().map((c) => c.id)
+    );
+    expect(said(1, "bobble")).toEqual([]);
+    expect(said(1, "catchTwo")).toEqual(["catchTwo"]);
+    expect(said(1.3, "snapIn")).toEqual([]);
+    expect(said(2, "thump")).toEqual(["catchTwo"]);
+    expect(said(5, "padsSoft")).toEqual(["pads"]);
+    expect(said(5.6, "padsHard")).toEqual([]);
+    expect(said(9, "padsHard")).toEqual(["padsHard"]);
+    expect(said(9.5, "pads")).toEqual([]);
+    expect(said(7, "pads")).toEqual(["pads"]);
+    const man = () => ({ x: 20, y: 20, side: "o" as const });
+    ear.now = 20;
+    ear.air("hands:wr:bobble", man, { x: 20, y: 20 });
+    expect(ear.take().map((c) => c.id)).toEqual(["catchTwo"]);
+  });
+  it("the dribble of his own man is heard at every touch, after a steal too, and a loose ball as it comes down", () => {
+    const man = (i: number) => ({
+      i,
+      team: i,
+      side: i,
+      x: 25,
+      y: 20,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      mv: 0,
+      mk: 0,
+    });
+    const s = {
+      n: 100,
+      q: 1,
+      game: true,
+      mode: "half",
+      park: {},
+      score: [0, 0],
+      ball: { state: "held", holder: 0, x: 25, y: 20 },
+      ents: [man(0), man(1)],
+    } as unknown as HoopSim;
+    const ear = new HoopEar("cage", dice(2));
+    const at = (now: number) => (
+      (ear.now = now),
+      ear.bounce(s, 0, 20),
+      ear.take().map((c) => c.id)
+    );
+    for (let k = 0; k < 12; k++) expect(at(1 + k * 0.5)).toEqual(["stoneHard"]);
+    ear.events(s, [{ n: 100, k: "steal", e: 1, by: 0, how: "strip" } as unknown as Ev]);
+    ear.take();
+    expect(at(8)).toEqual(["stoneHard"]);
+    (s.ball as unknown as { state: string }).state = "loose";
+    expect(at(9)).toEqual(["stoneHard"]);
   });
   it("football: the snap and the catch are the ball in hands, a tackle is pads, and the referee ends every down", () => {
     const at = (word: string, kind: string, venue: "stadium" | "lot") => {

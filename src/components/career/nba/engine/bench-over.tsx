@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import type { Bench, BenchLine } from "@/lib/career/nba/engine/shifts";
 import { usePause, isPaused } from "@/components/rebuild/gameday/sideways";
+import { small } from "@/components/rebuild/gameday/small";
 
 const Q = ["1st", "2nd", "3rd", "4th"];
 export const qShort = (per: number) => (per >= 4 ? "OT" : Q[per]!);
@@ -101,7 +102,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
         <div className="flex items-stretch overflow-hidden rounded-lg border border-border bg-background/90">
           <Team ab={us} v={now.score[0]} lead={lead >= 0} />
           <div className="flex w-[92px] flex-col items-center justify-center border-x border-border px-2">
-            <span className="text-[11px] font-bold leading-none text-muted-foreground">{done && !bench.to ? "Final" : qShort(now.per)}</span>
+            <span className={`${small("text-[11px]")} font-bold leading-none text-muted-foreground`}>{done && !bench.to ? "Final" : qShort(now.per)}</span>
             {!(done && !bench.to) && <span className="font-display text-[1.7rem] leading-none tabular-nums">{clock(Math.max(0, now.left))}</span>}
           </div>
           <Team ab={them} v={now.score[1]} lead={lead <= 0} />
@@ -115,7 +116,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
         <ul className="grid gap-1" aria-live="off">
           {shown.map((l, k) => (
             <li key={first + k} className={`flex items-baseline gap-2 rounded-md bg-background/85 px-2.5 py-1 text-[13px] leading-snug ${k === shown.length - 1 ? "font-bold" : "text-foreground/75"}`}>
-              <span className="w-8 shrink-0 text-[11px] font-semibold tabular-nums text-muted-foreground">{clock(l.left)}</span>
+              <span className={`w-8 shrink-0 ${small("text-[11px]")} font-semibold tabular-nums text-muted-foreground`}>{clock(l.left)}</span>
               <span className={`min-w-0 flex-1 ${l.good > 0 ? "text-success" : l.good < 0 ? "text-destructive" : ""}`}>{l.text}</span>
               <span className="shrink-0 text-[12px] font-semibold tabular-nums">
                 {l.us}–{l.them}
@@ -169,7 +170,7 @@ const countPts = (lines: BenchLine[], n: number) => {
 function Team({ ab, v, lead }: { ab: string; v: number; lead: boolean }) {
   return (
     <div className="flex w-[104px] flex-col items-center px-2 py-1.5">
-      <span className="max-w-full truncate text-[11px] font-bold leading-none text-muted-foreground">{ab}</span>
+      <span className={`max-w-full truncate ${small("text-[11px]")} font-bold leading-none text-muted-foreground`}>{ab}</span>
       <span className={`font-display text-[2.6rem] leading-none tabular-nums ${lead ? "" : "text-foreground/60"}`}>{v}</span>
     </div>
   );

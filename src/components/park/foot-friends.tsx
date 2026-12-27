@@ -14,6 +14,7 @@ import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
 import { Page, plain, TwoRoom, type RoomSays } from "@/components/park/two-room";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
+import { LeftGame, useKeptGame } from "@/components/park/kept-game";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
 import { FOOT_RULES, type FootRules } from "@/lib/park/football/rules";
@@ -33,6 +34,7 @@ import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
+import { BothFields } from "@/lib/park/net/dark";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
 import { TWO_ROOM } from "@/lib/park/net/two-on";
@@ -124,7 +126,8 @@ export function FootFriends({
     const t = window.setTimeout(() => setWrong(true), 2500);
     return () => window.clearTimeout(t);
   }, [other]);
-  const g = room.game;
+  const kept = useKeptGame(room);
+  const g = kept.game;
   // TWO ON TWO together stays on this phone's screen until this phone's own person leaves it: the friend leaving (which ends
   // the room's game) must not take it away, he plays on with the computer (friends-two.tsx).
   const [mates, setMates] = useState<NonNullable<typeof g> | null>(null);
@@ -145,13 +148,14 @@ export function FootFriends({
           onLeave={() => {
             leftMates.current = mates.go.seed;
             setMates(null);
-            room.done();
+            kept.done();
           }}
         />
       </Suspense>
     );
   // (One frame before the effect above has it.)
   if (seed && seed !== leftMates.current) return null;
+  if (kept.left && foot && !together && !two && !cage) return <LeftGame {...kept.left} />;
   if (g && foot && !together && !two && !cage)
     return (
       <FootGameOn
@@ -166,7 +170,8 @@ export function FootFriends({
         rejoin={false}
         wire={g.wire}
         {...(to ? { to } : {})}
-        onDone={room.done}
+        onDone={kept.done}
+        onScore={kept.tally}
       />
     );
   if (wrong)
@@ -203,6 +208,7 @@ function FootGameOn({
   wire,
   to,
   onDone,
+  onScore,
 }: {
   code: string;
   seed: number;
@@ -217,6 +223,8 @@ function FootGameOn({
   wire: Wire;
   to?: number;
   onDone: ParkRoomView["done"];
+  /** The score and whether it is over, as they change (kept-game.tsx). */
+  onScore?: (score: readonly number[], over: boolean) => void;
 }) {
   const phone = useMemo(() => {
     const rules: FootRules = { ...FOOT_RULES, ...(to ? { to } : {}) };
@@ -273,9 +281,8 @@ function FootGameOn({
     phone.role === "host" && phone.game
       ? (phone.game as FootGame<LotDoor>).door
       : (phone.copy as FootCopy<LotDoor>).door;
-  /** This phone's field is there; when the other one last said that its isn't; and a snap that waits for it. */
-  const lit = useRef({ here: false, far: -1e9, held: false, since: performance.now() });
-  const farDark = () => performance.now() - lit.current.far < 1200;
+  /** Whose field is there, and a snap that waits for the other one's: a minute at the most (dark.ts). */
+  const [lit] = useState(() => new BothFields(performance.now()));
   // What the field is handed: always this one object; only its door changes (football/game.tsx, LotDrive).
   const drive = useMemo<LotDrive>(
     () => ({
@@ -285,8 +292,8 @@ function FootGameOn({
       them: names[1 - k]!,
       step: false,
       call: (play, mine) => phone.press(footCall(play, mine)),
-      snap: () => (farDark() ? void (lit.current.held = true) : phone.press(footSnap())),
-      shown: () => void (lit.current.here = true),
+      snap: () => void (lit.snap(performance.now()) && phone.press(footSnap())),
+      shown: () => void (lit.here = true),
       tryFor: (n) => phone.press(footTry(n)),
       press: (what, ...args) => {
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
@@ -302,7 +309,7 @@ function FootGameOn({
     let raf = 0;
     const loop = () => {
       if (!on) return;
-      if (phone.role === "host" && phone.game) (phone.game as FootGame<LotDoor>).stands((!lit.current.here || farDark()) && performance.now() - lit.current.since < 60_000);
+      if (phone.role === "host" && phone.game) (phone.game as FootGame<LotDoor>).stands(lit.stands(performance.now()));
       phone.tick(performance.now());
       drive.door = door();
       raf = requestAnimationFrame(loop);
@@ -317,7 +324,8 @@ function FootGameOn({
       const s = phone.state();
       // The one line about the other phone: the field draws it in its own frame (football/game.tsx, drive.note).
       // (Kept here too only so that this screen is drawn again when the words change.)
-      const say = s.over ? "" : words.say(s, performance.now()) || (farDark() && lit.current.here ? `The field is still loading for ${names[1 - k]!.trim().slice(0, 14) || "your friend"}.` : "");
+      onScore?.(s.score, s.over);
+      const say = s.over ? "" : words.say(s, performance.now()) || (lit.here && lit.far.waits(performance.now()) ? `The field is still loading for ${names[1 - k]!.trim().slice(0, 14) || "your friend"}.` : "");
       drive.note = say;
       setLine(say);
     }, 150);
@@ -337,11 +345,11 @@ function FootGameOn({
   // Each phone says it while its own field is still loading; the one that runs the game lets it stand still until both are there, and a snap waits: nobody plays in the
   // dark. (An older phone never says it. And a minute at the most: then there is something else wrong.)
   useEffect(() => {
-    const line = `park-foot-dark-${code}-${seed}`, l = lit.current;
-    wire.join(line, (m) => (m as { seat?: unknown } | null)?.seat === 1 - k && (l.far = performance.now()));
+    const line = `park-foot-dark-${code}-${seed}`;
+    wire.join(line, (m) => (m as { seat?: unknown } | null)?.seat === 1 - k && lit.far.heard(performance.now()));
     const t = window.setInterval(() => {
-      if (!l.here) wire.send(line, { seat: k });
-      if (l.held && !farDark()) (l.held = false), phone.press(footSnap());
+      if (!lit.here) wire.send(line, { seat: k });
+      if (lit.due(performance.now())) phone.press(footSnap());
     }, 300);
     return () => {
       window.clearInterval(t);

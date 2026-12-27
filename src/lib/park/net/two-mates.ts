@@ -18,6 +18,7 @@ import type { Feel } from "@/lib/rebuild/play/feel";
 import { TwoOnTwo, WAYS } from "@/lib/rebuild/play/two-on-two";
 import { DRIVE, driveAfter, levelOf, newDrive, type DownSeen, type Drive } from "@/lib/park/football/two/drive";
 import { TWO as NET, type Jump, type Row } from "./one-two";
+import { DarkWait } from "./dark";
 import type { Wire } from "./types";
 
 /** One down: its number in the game (-1: the line-up they wait in), where the drive stands as it is snapped, and the number its luck is drawn from. */
@@ -54,7 +55,7 @@ export interface MateWord {
   dk?: true;
 }
 /** How long the other phone is not heard before it is taken to be gone for good (ms), and how often a goodbye is said. */
-export const MATES = { gone: 20_000, byes: 3 };
+export const MATES = { gone: 20_000, byes: 3, never: 60_000 };
 const q = (v: number) => Math.round(v * 100) / 100;
 const NO_END: AirEnd = { kind: "missed", bobbled: false, timed: null, perfect: false, off: 0, over: false };
 const driveOf = (s: MateSpec): Drive => ({ down: s.down, toGo: s.toGo, over: null, tds: s.tds, n: s.n });
@@ -302,6 +303,8 @@ export interface MatesView {
   runs: boolean;
   /** The friend has left for good: this phone plays on with the computer as the second receiver. */
   alone: boolean;
+  /** Not one word from the friend's phone for a long while: this person may go on without them. */
+  never: boolean;
 }
 
 /** The whole game on one phone: the drive, who runs which down, what is said to the other phone and what is made of its words. */
@@ -329,6 +332,12 @@ export class MateDrive {
   /** The friend has left for good (he said so, or was not heard for MATES.gone): this phone runs every down itself from here on. */
   alone = false;
   private since: number | null = null;
+  /** Since when this phone has been waiting for a first word. */
+  private asking: number | null = null;
+  /** This phone's person stops waiting for a friend who never came: the computer is the second receiver. */
+  carryOn() {
+    this.left();
+  }
   /** This phone's person leaves the game: said a few times, the line may lose one. After it this phone says nothing more. */
   bye() {
     if (this.alone) return;
@@ -345,9 +354,9 @@ export class MateDrive {
   }
   /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
   away = false;
-  /** This phone's field is still loading (the screen says so); and the other one's is, by its last word. */
+  /** This phone's field is still loading (the screen says so); and the other one's, a minute in all at the most (dark.ts). */
   dark = false;
-  private farDark = false;
+  private readonly far = new DarkWait(NET.quiet);
 
   constructor(readonly seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
 
@@ -357,10 +366,10 @@ export class MateDrive {
   }
   /** And he can see the field: the game stands until then. */
   get there() {
-    return this.met && !this.farDark;
+    return this.met && !this.far.waits(this.now());
   }
   view(): MatesView {
-    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone };
+    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone, never: !this.alone && this.heard < 0 && this.asking !== null && this.now() - this.asking >= MATES.never };
   }
   private build(spec: MateSpec, o: { off: Lineup; def: Lineup; play: Play }): MateDown {
     const role = spec.k < 0 ? "idle" : this.alone || this.seat === 0 ? "host" : "copy", inb = this.inbox;
@@ -441,8 +450,10 @@ export class MateDrive {
   }
   /** Call it often (the screen does): a message every TWO.every. */
   tick() {
-    // (Heard once and then not for a long while: he is gone. Nobody is waited for who never came.)
+    // (Heard once and then not for a long while: they are gone. Who never came is waited for until this person says.)
     const t = this.now();
+    if (this.away || this.heard >= 0) this.asking = null;
+    else this.asking ??= t;
     if (this.met || this.heard < 0 || this.away) this.since = null;
     else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) this.left();
     if (t - this.last >= NET.every) this.send();
@@ -468,7 +479,7 @@ export class MateDrive {
     if (this.away || this.alone || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
     if (w.bye === true) return void this.left();
     this.heard = this.now();
-    this.farDark = w.dk === true;
+    this.far.heard(this.now(), w.dk === true);
     if (this.seat === 1) {
       // The drive is the other phone's to count: only ever a newer one.
       if (w.dv > this.farDv && w.d && typeof w.d === "object") (this.farDv = w.dv), (this.drive = w.d);
