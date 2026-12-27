@@ -1,5 +1,3 @@
-import { makeRng } from "@/lib/games/rng";
-import { ParkThumb } from "./thumbs";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { CT } from "@/lib/rebuild/nba/play/court";
