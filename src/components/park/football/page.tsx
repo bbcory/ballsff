@@ -31,7 +31,7 @@ const ONE_IS = `Catch four throws over one defender. Up to ${MOST.ball} points e
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
-  const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean } | null>(null);
+  const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean; two?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
   const [friend, setFriend] = useState<LotYou | null>(null);
   const { picks, you, choose, sure } = useYou("nfl");
@@ -67,7 +67,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   if (on)
     return (
       <Suspense fallback={null}>
-        <LotFootball team={on.team} seed={on.seed} me={on.me} practice={on.practice} onLeave={done} />
+        <LotFootball team={on.team} seed={on.seed} me={on.me} practice={on.practice} two={on.two} onLeave={done} />
       </Suspense>
     );
   if (friend)
@@ -106,6 +106,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[
+          { name: "Two on two", line: "Get open and your quarterback finds you", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })) },
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}

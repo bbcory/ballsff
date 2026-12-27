@@ -9,6 +9,7 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
+import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -124,6 +125,28 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   c.stroke();
 }
 
+/** TWO ON TWO: the way that was drawn for him, faint, until the ball is thrown. He needn't take it. */
+function suggested(c: CanvasRenderingContext2D, st: Stage, s: TwoOnTwo) {
+  const way = s.ways.you;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.globalAlpha = s.phase === "pre" ? 0.6 : 0.32;
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = 4;
+  c.setLineDash([3, 11]);
+  c.beginPath();
+  let open = false;
+  for (let i = 1; i < way.length; i++) for (let k = 0; k <= 8; k++) {
+    const [a, b] = [way[i - 1]!, way[i]!], p = st.project(a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8, 0.03);
+    if (!p[3]) continue;
+    open ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
+    open = true;
+  }
+  c.stroke();
+  c.setLineDash([]);
+  c.globalAlpha = 1;
+}
+
 /**
  * `flow` (Park's catch practice): one run of balls instead of three modes. He keeps his place on the field from ball to ball and his feet
  * are his own between them; after `alone` balls the corner is there by himself; the count is catches in a row and his best.
@@ -140,6 +163,8 @@ export interface AirFlow {
 export interface OneHooks {
   /** The ball that comes next; null: none yet, the go is over. It is asked again in every picture until there is one. */
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** He covers: which way his man breaks. */ breaks?: Break | undefined } | null;
+  /** It makes its downs itself (TWO ON TWO: lib/park/football/two/drive.ts); null: not yet. In place of `next`. */
+  makes?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number]; rng: ReturnType<typeof makeRng> }, feel: Feel): AirPractice | null;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; mode?: string; ran?: { td?: boolean; yards?: number } | null | undefined; ready?: boolean | undefined }): void;
   /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
@@ -198,7 +223,18 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current, asked = one ? one.next() : null;
+    const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current;
+    if (one?.makes) {
+      const s = one.makes({ off, def, play: ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, rng: makeRng(freshSeed()) }, props.current.feel);
+      if (!s) return;
+      n.current++;
+      setSays(null);
+      sim.current = s;
+      if (was) s.takes(was);
+      cut.current = true;
+      return;
+    }
+    const asked = one ? one.next() : null;
     // (The go is over: the next touchdown is the first again.)
     if (one && !asked && was) return void (goEnds.current = true);
     const k = n.current++;
@@ -265,7 +301,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         acc += go;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
-        if (s.phase === "pre" && ((wait += dt) > 0.25 || (props.current.flow && n.current > 1))) s.snap();
+        if (s.phase === "pre" && ((wait += dt) > (s instanceof TwoOnTwo ? s.breath : 0.25) || (props.current.flow && n.current > 1))) s.snap();
         for (; acc >= 1 / 60; acc -= 1 / 60) {
           const k = keys.current, x = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0), y = (k.has("w") ? 1 : 0) - (k.has("s") ? 1 : 0);
           if (k.size) turned(s, x / (Math.hypot(x, y) || 1), -y / (Math.hypot(x, y) || 1));
@@ -336,6 +372,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (o && c) {
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
+        if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
         // (Over the JUMP button: 24 from the edges, 116 across.)
         const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
         if (!lunger) lunge = null;

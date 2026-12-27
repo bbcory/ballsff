@@ -116,7 +116,7 @@ export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
 const A = (e: Ent, k: string, d = 70) => (e.p.a as Partial<Record<string, number>>)[k] ?? d;
 /** How tall a man is as he is drawn (stage3d.ts), in yards. */
 export const TALL = 3;
-const manOf = (e: Ent): Man =>
+export const manOf = (e: Ent): Man =>
   newMan({
     id: e.id, side: e.side, tall: TALL * Math.max(0.94, Math.min(1.07, (e.p.ht || 73) / 73)), x: e.x, y: e.y, dir: e.side === "o" ? 0 : Math.PI,
     spd: A(e, "spd", 85), acc: A(e, "acc", 85), agi: A(e, "agi", 80),
@@ -131,7 +131,7 @@ export class AirPractice extends PlaySim {
   kind: Throw;
   /** The person's man, and the other one. */
   readonly me: Man;
-  readonly wr: Man;
+  wr: Man;
   cb: Man | null;
   end: AirEnd | null = null;
   readonly room: Room;
@@ -145,10 +145,12 @@ export class AirPractice extends PlaySim {
   private thumbs: [number, number] | null = null;
   protected readonly throwers: Ent[] = [];
   protected readonly corners: Man[] = [];
+  /** All ten of the two teams, before this one took the few it needs. */
+  protected readonly everybody: readonly Ent[];
   protected n0 = 0;
   /** When it ended. */
   endAt = -1;
-  private bobbled = false;
+  protected bobbled = false;
   /** What becomes of him after a catch (B and C). */
   carry: AirRun | null = null;
   /** The corner after a cut: until when he is lost, how often in this run, and whether the man was turning a step ago. */
@@ -176,6 +178,7 @@ export class AirPractice extends PlaySim {
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ public level = 0.5, room?: Room | undefined, both = false) {
     super({ ...o, look: "man", arcade: { o: 0, d: 0 } });
     const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[]; };
+    this.everybody = [...this.ents];
     const wr = this.ents.find((e) => e.role === "WR1")!, cb = this.ents.find((e) => e.role === "CB1")!, qb = this.qb;
     // (To the back of the end zone, unless he has been given less.)
     this.room = room ?? { left: 0, right: FIELD_W, far: 110 - o.los };
@@ -651,7 +654,7 @@ export class AirPractice extends PlaySim {
     const x = dx / far + (out ? -inside * 0.8 : inside * 0.5), y = (dy / far) - W * 0.7, n = Math.hypot(x, y) || 1;
     return [(x / n) * 0.75, (y / n) * 0.75];
   }
-  private covers(m: Man) {
+  protected covers(m: Man) {
     const w = this.free, r = this.wr;
     if (this.end) {
       const c = w.men.find((x) => x.id === w.held);
@@ -691,14 +694,14 @@ export class AirPractice extends PlaySim {
   }
 }
 /** Turns to look that way, as fast as a man turns. */
-const faces = (dir: number, to: number, dt: number) => {
+export const faces = (dir: number, to: number, dt: number) => {
   const a = Math.atan2(Math.sin(to - dir), Math.cos(to - dir)), most = 11 * dt;
   return dir + Math.max(-most, Math.min(most, a));
 };
 /** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
 export const COVER = { /** How much worse his jump may be timed than the man's (seconds). */ edge: [-0.02, 0] as [number, number], /** How good he is when both have a hand at it. */ fights: [-0.3, 0.3] as [number, number], /** How far past his fingertips he still gets at it (0 to 1, as everybody's hands). */ hands: [0.35, 2.2] as [number, number], /** `jump`: thrown so that it passes this far above the feet of the man it is for as he is at his top, falling: his full reach. */ reach: 1.13, /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [0, 0.15] as [number, number], most: 1.72, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
-const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
+export const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];
 };
