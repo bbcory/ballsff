@@ -568,7 +568,7 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
         vec3 smear = l1 * l1 * 0.9 + l2 * l2 * 0.7 + l3 * l3 * 0.5;
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
         float graze = pow(1.0 - V.y, 3.0);
-        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.4) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.22 + 1.5 * graze);
+        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
