@@ -57,7 +57,7 @@ it("the one who rushes is one of theirs, waits for the count, and brings him dow
   expect(r.me).toBe(r.you);
 });
 it("skill decides", () => {
-  const td = (w: "good" | "average" | "random") => ((e) => e.filter((d) => d.over === "touchdown").length / e.length)(qbDrives(w, 40).ends), [g, a, r] = [td("good"), td("average"), td("random")];
+  const td = (w: "good" | "average" | "random") => ((e) => e.filter((d) => d.over === "touchdown").length / e.length)(qbDrives(w, 40, 2).ends), [g, a, r] = [td("good"), td("average"), td("random")];
   expect(g).toBeGreaterThan(a + 0.08);
   expect(a).toBeGreaterThan(r + 0.3);
   void qbDown;

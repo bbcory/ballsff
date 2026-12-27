@@ -108,3 +108,31 @@ describe("the Cage notices a row", () => {
     setParkCourt(null);
   });
 });
+
+describe("the Shore after dark", () => {
+  it("is asked for by whoever comes in at night, only for the Shore, and forgotten again", async () => {
+    const { parkCourt, setParkCourt, setParkNight } = await import("@/lib/park/court");
+    setParkNight(true);
+    setParkCourt("shore");
+    expect(parkCourt()).toEqual({ id: "shore", lite: false, night: true });
+    for (const id of ["cage", "gym"] as const) {
+      setParkCourt(id);
+      expect(parkCourt()).toEqual({ id, lite: false });
+    }
+    setParkNight(false);
+    setParkCourt("shore");
+    expect(parkCourt()).toEqual({ id: "shore", lite: false });
+    setParkCourt(null);
+  });
+  it("has its own light, water and haze on the ground (each piece of the day's found and changed)", async () => {
+    const { GROUND_BODY, NIGHT_BODY } = await import("./shore");
+    for (const [day, night] of [["vec3 lit = vec3(1.06", "float pool"], ["vec3(0.02, 0.36, 0.66)", "vec3(0.01, 0.045, 0.12)"], ["float leaf", "float walk"], ["fr * 0.5;", "fr * 0.22;"]] as const) {
+      expect(GROUND_BODY).toContain(day);
+      expect(NIGHT_BODY).not.toContain(day);
+      expect(NIGHT_BODY).toContain(night);
+    }
+    const haze = (s: string) => /mix\(outgoingLight, (vec3\([^)]*\)), \(1\.0 - exp\(-out2/.exec(s)?.[1];
+    expect(haze(NIGHT_BODY)).toBeTruthy();
+    expect(haze(NIGHT_BODY)).not.toBe(haze(GROUND_BODY));
+  });
+});

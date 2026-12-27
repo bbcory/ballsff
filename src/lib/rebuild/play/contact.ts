@@ -20,8 +20,8 @@
  * both men of a pair. The picture takes the move that fits that place (`spot` says which kind in a jump), and arms and trunk do what is left.
  */
 
-import { GRABS } from "./feel";
-import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
+import { GRABS, TIMED } from "./feel";
+import { BODY, LEAP, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
 import { canOver, type Spot, SPOTS, together, wanted } from "./brought";
 
 /** Seconds before the ball is at a man on his feet when it is settled; and how far he is brought at most, yards. */
@@ -74,6 +74,8 @@ export interface Contact {
   /** In a jump of his own: over his head, a little behind it, or in front of his forehead. The rules say which, he is brought there. */
   readonly spot: Spot;
   readonly ends: Ends;
+  /** B and C, `short` only: his jump came too early or too late, or he never got there. Null: not said. */
+  readonly why?: "early" | "late" | "far" | null;
   /** Yards his hands are short of it (0 when they are on it). */
   readonly gap: number;
   /** He met it at the very top of his jump, or at the best moment: a clean, sure one. */
@@ -229,7 +231,11 @@ export function settle(w: Air, given?: Plan | null) {
     // (His part in it is over, but he is still up there from it: he keeps it to his landing, or the picture would forget in mid-air that he was robbed.)
     // (And whoever has just had his hand on it: what becomes of the ball next is another matter, unless he gets it after all.)
     const past = !!old && old.t <= w.t + 0.02 && (m.leap ? old.press === m.leap.at : old.press === null && w.t - old.t < 0.3);
-    if (past && (!p || (old.ends !== "short" && (p.ends === "short" || p.ends === "robbed")))) return void (m.steer = null);
+    if (past && (!p || (old.ends !== "short" && (p.ends === "short" || p.ends === "robbed")))) {
+      // (But if he is taken over after all, he goes down by it.)
+      if (m.leap && m.mossed === m.leap.at && old.after !== "down") m.contact = { ...old, after: "down" };
+      return void (m.steer = null);
+    }
     if (!p) return void (m.contact = m.steer = null);
     const { x, ends, gap, mine, taker } = p, o = w.men.filter((q) => q.side !== m.side).map((q) => ({ q, b: at(told, q.id, x.t) })).filter((q) => q.b).sort((q, r) => Math.hypot(q.b!.body.x - x.body.x, q.b!.body.y - x.body.y) - Math.hypot(r.b!.body.x - x.body.x, r.b!.body.y - x.body.y))[0];
     let foe: Contact["foe"] = null;
@@ -349,6 +355,13 @@ export function bring(w: Air, m: Man, dx: number, dy: number): [number, number] 
 }
 
 let count = 0;
+/** He missed it: his jump was too early, too late, or he never got to where it came down. */
+function whyShort(m: Man, x: Trace): NonNullable<Contact["why"]> {
+  const l = m.leap, flat = Math.hypot(x.ball.x - x.body.x, x.ball.y - x.body.y);
+  if (l?.kind !== "jump") return !l && flat < 1.2 && x.ball.z > BODY.chest.hi * m.tall ? "late" : "far";
+  const off = x.t - l.at - LEAP.jump.peak;
+  return Math.abs(off) <= TIMED.good ? "far" : off > 0 ? "early" : "late";
+}
 function describe(w: Air, m: Man, x: Trace, ends: Ends, gap: number, clean: boolean, foe: Contact["foe"], by: string | null, after: Contact["after"]): Contact {
   const { ball: b, body } = x, T = m.tall, dx = b.x - body.x, dy = b.y - body.y, [fx, fy] = [Math.sin(body.dir), Math.cos(body.dir)];
   const ahead = (dx * fx + dy * fy) / T, right = (dx * fy - dy * fx) / T, high = (b.z - body.up) / T, l = m.leap;
@@ -364,7 +377,7 @@ function describe(w: Air, m: Man, x: Trace, ends: Ends, gap: number, clean: bool
     at3: { ahead, right, high },
     hands: reachy > 0.33 && Math.abs(lean) > 0.15 ? (lean < 0 ? "left" : "right") : "both",
     spot: null,
-    ends, gap: ends === "short" ? gap : 0, clean, foe, by, after,
+    ends, why: w.feel && w.feel !== "A" && ends === "short" ? whyShort(m, x) : null, gap: ends === "short" ? gap : 0, clean, foe, by, after,
     room: { yards: Math.max(0, edge[0]), side: word(...seen(m, x, edge[1], edge[2])) },
     lands: l ? l.at + l.len : null,
   };

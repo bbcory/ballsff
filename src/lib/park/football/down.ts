@@ -76,7 +76,7 @@ export class ParkDown {
   constructor(readonly o: ParkDownOptions) {
     const M = MEN[o.men];
     const none = Object.fromEntries([...Object.values(o.off).flat(), ...Object.values(o.def).flat()].filter((p): p is Player => !!p && typeof p === "object" && "id" in p).map((p) => [p.id, null]));
-    const sim = (this.sim = new PlaySim({ off: o.off, def: o.def, play: o.play.play, look: o.look === "zone" ? "zone" : "man", los: o.los, rng: o.rng, arcade: o.heat, abilities: none, ease: o.ease ?? LEAN, perks: Object.fromEntries(Object.keys(none).map((id) => [id, { tackle: o.grip ?? GRIP, juke: o.moves ?? MOVES, spin: o.moves ?? MOVES, truck: o.moves ?? MOVES }])) }));
+    const sim = (this.sim = new PlaySim({ off: o.off, def: o.def, play: o.play.play, look: o.look === "zone" ? "zone" : "man", los: o.los, rng: o.rng, arcade: o.heat, cleanHands: true, abilities: none, ease: o.ease ?? LEAN, perks: Object.fromEntries(Object.keys(none).map((id) => [id, { tackle: o.grip ?? GRIP, juke: o.moves ?? MOVES, spin: o.moves ?? MOVES, truck: o.moves ?? MOVES }])) }));
     // Everybody the Lot has no room for goes home.
     const stays = (e: Ent) => (e.side === "o" ? (M.o as string[]).includes(e.role) || M.line.includes(e.role) : M.d.includes(e.role));
     sim.ents = sim.ents.filter(stays);

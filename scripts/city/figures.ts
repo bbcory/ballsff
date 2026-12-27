@@ -3,8 +3,9 @@
  * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
  */
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { POSES, shape } from "virtual:crowd";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+// (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
+import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import type { FigureLook, FigurePose } from "./people";
 
@@ -23,10 +24,13 @@ const STEPS: Record<string, (typeof POSES)[string]> = {
   walk: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.14, right: { elbow: [1.08, 3.72, 0.42], hand: [0.86, 3.2, 1.05], raise: 1 }, left: { elbow: [1.1, 3.72, -0.5], hand: [1.02, 2.86, -0.62], raise: 1 } },
   carry: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: -0.06, right: { elbow: [1.08, 3.66, 0.3], hand: [0.5, 3.42, 1.1], raise: 1 } },
 };
+// (Both hands on the bar of what he wheels along.)
+STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.12, right: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 }, left: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
   walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
   carry: STEPS["carry"]!,
+  push: STEPS["push"]!,
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
@@ -40,7 +44,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;
-  const g = shape(pose, known ? head : "short", true, bare || !!l.shorts);
+  const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
   const sh = 4.72 - pose.drop;
   const [hy, hz] = [sh + 1.02, pose.lean + 0.06];
@@ -234,18 +238,41 @@ export class CityFigures {
   readonly group = new THREE.Group();
   private at: THREE.Vector4[] = [];
   private body: THREE.Vector4[] = [];
-  constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live = false) {
+  constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live = false, made?: THREE.BufferGeometry) {
+    const moves = live && !!light;
+    for (const s of list) {
+      const [h, w] = [s.look.size, s.look.size * s.look.wide];
+      this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
+      this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
+    }
+    const g = keep(made ?? CityFigures.shape(list, night, moves));
+    const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    mesh.castShadow = mesh.receiveShadow = !moves;
+    // (They are wherever the numbers put them.)
+    mesh.frustumCulled = !moves;
+    this.group.add(mesh);
+  }
+  /** The same, made one figure at a time with a `rest` between: for a street that is built while another is walked in. */
+  static async of(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live: boolean, rest: () => Promise<void> | void) {
+    if (!live || !light || !list.length) return new CityFigures(list, light, keep, night, live);
+    const parts: THREE.BufferGeometry[] = [];
+    for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.shape([s], night, true, i)));
+    await rest();
+    const all = mergeGeometries(parts);
+    for (const g of parts) g.dispose();
+    await rest();
+    return new CityFigures(list, light, keep, night, live, all);
+  }
+  /** What they are made of, in one. `from`: the number of the first. */
+  private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
     const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[] };
     const who: number[] = [];
     const up = new THREE.Vector3(0, 1, 0);
-    const moves = live && !!light;
     list.forEach((s, i) => {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       const m = moves ? new THREE.Matrix4() : new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w));
       one(s.look, s.pose ?? s.look.pose, night, m, out, moves);
-      this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
-      this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
-      while (who.length < out.p.length / 3) who.push(i);
+      while (who.length < out.p.length / 3) who.push(from + i);
     });
     const loose = new THREE.BufferGeometry();
     let g = loose;
@@ -255,17 +282,17 @@ export class CityFigures {
     if (moves) g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
     if (moves) (g = mergeVertices(loose, 1e-3)), loose.dispose();
-    keep(g);
-    const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    mesh.castShadow = mesh.receiveShadow = !moves;
-    // (They are wherever the numbers put them.)
-    mesh.frustumCulled = !moves;
-    this.group.add(mesh);
+    return g;
   }
   walker(i: number, x: number, z: number, turn: number, phase: number, how = 1) {
     this.at[i]?.set(x, z, turn, Math.max(0, phase));
     const b = this.body[i];
     if (b) b.w = phase < 0 ? 0 : how;
+  }
+  /** How high he stands (feet): on a pavement or beside it. */
+  lift(i: number, y: number) {
+    const b = this.body[i];
+    if (b) b.z = y;
   }
   tick(_t: number, _loud: number, _hush: number) {}
 }

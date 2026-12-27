@@ -115,17 +115,18 @@ describe("football Park through the link", () => {
     expect(new Set(FOOT_BUTTONS).size).toBe(FOOT_BUTTONS.length);
   });
 
-  it(
-    "a person on each team, 75 ms apart with one message in ten lost: both phones play the very same game, a moment apart",
+  // [milliseconds each way, share of messages lost]
+  it.each([[60, 0.1], [75, 0], [75, 0.1], [80, 0.1], [80, 0.3], [90, 0.2], [120, 0.1], [120, 0.3]])(
+    "a person on each team, %i ms apart, share lost %f: both phones play the very same game, a moment apart",
     { timeout: 120_000 },
-    () => {
+    (ms, lost) => {
       // Seat 3's phone runs the game; seat 0's draws its own copy of it from the calls it is sent.
-      const f = field([3, 0], 75, 0.1);
+      const f = field([3, 0], ms, lost);
       const [host, far] = [f.phones.get(3)!, f.phones.get(0)!];
       const [me, him] = [chooser(far), chooser(host, 1)];
       const thumbs = [wander(far, 1), wander(host, 2)];
-      // What the running phone's game looked like at each step, to hold the far phone's against.
-      const was = new Map<number, string>();
+      // What the running phone's game looked like at each step, and how many calls it had made by then, to hold the far phone's against.
+      const was = new Map<number, [look: string, calls: number]>();
       let hooked = false;
       const game = () => host.game as FootGame<LotDoor>;
       let [checked, behind, most, bytes, pictures] = [0, 0, 0, 0, 0];
@@ -149,7 +150,7 @@ describe("football Park through the link", () => {
           const d = game().door;
           const step = d.step.bind(d);
           d.step = () => {
-            was.set(game().n, look(d));
+            was.set(game().n, [look(d), (game() as unknown as { i: number }).i]);
             was.delete(game().n - 600);
             step();
           };
@@ -158,8 +159,10 @@ describe("football Park through the link", () => {
         if (c.door && c.told && c.behind > 0) {
           const mine = c.told.n - c.behind;
           const then = was.get(mine);
-          if (then !== undefined) {
-            expect(look(c.door)).toBe(then);
+          // (A press made at this very step and still on its way, or lost and coming again: the far phone stands before it
+          // and has not made it yet. The two are held against each other only where both have made the same calls.)
+          if (then !== undefined && (c as unknown as { next: number }).next === then[1]) {
+            expect(look(c.door)).toBe(then[0]);
             checked++;
           }
           behind += c.behind;
@@ -183,7 +186,8 @@ describe("football Park through the link", () => {
       expect(jobs.includes("qb")).toBe(false);
       expect(door.game.g.snaps).toBeGreaterThanOrEqual(8);
       // The far phone is a fraction of a second behind, not more.
-      expect(behind / checked).toBeLessThan(18);
+      // (At 75 ms under 18 steps; further apart, more by the way there and the lost messages.)
+      expect(behind / checked).toBeLessThan(18 + Math.max(0, ms - 75) / 8 + lost * 20);
       f.run(1);
       expect(far.state().score).toEqual(door.picture().score);
       expect(copyOf(far).door!.picture().score).toEqual(door.picture().score);

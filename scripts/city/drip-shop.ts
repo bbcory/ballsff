@@ -4,6 +4,7 @@
  * back wall at z = -18, the walls at x = -11 and 11. The room is looked into from the door's side, like a doll's house.
  */
 import type { Outfit } from "@/components/park/clothes/wear";
+import { DRIP_ONE, dripOn, type DripPiece } from "@/components/park/clothes/drip-one";
 import type { Ground } from "./walk-map";
 
 export const ROOM = { wide: 22, deep: 18, tall: 16 };
@@ -37,6 +38,8 @@ export interface Piece {
   set: Partial<Outfit>;
   /** Its color on the rack. */
   shown: string;
+  /** One of the shop's own collection (clothes/drip-one.ts): it goes on as that says, taking off what was in its place. */
+  drip?: DripPiece;
 }
 export interface Rack {
   name: string;
@@ -45,24 +48,22 @@ export interface Rack {
   z: number;
   /** Standing anywhere in here is standing at it. */
   zone: { x0: number; x1: number; z0: number; z1: number };
-  pieces: [Piece, Piece, Piece];
+  pieces: readonly Piece[];
 }
+/** A piece of the shop's first collection, with its price. (The prices are this trial's: nothing is sold yet.) */
+const drip = (id: string, coins: number): Piece => {
+  const d = DRIP_ONE.find((p) => p.id === id);
+  if (!d) throw new Error("not in the collection: " + id);
+  return { name: d.name, coins, set: d.wear, shown: String(d.wear.topA ?? d.wear.lowA ?? d.wear.hatA), drip: d };
+};
 export const RACKS: readonly Rack[] = [
   {
     name: "Tops", x: -7.6, z: -7, zone: { x0: -11, x1: -6.4, z0: -11.8, z1: -2.2 },
-    pieces: [
-      { name: "Hoodie", coins: 180, shown: "#1f8f95", set: { top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", number: false } },
-      { name: "Jacket", coins: 260, shown: "#27324f", set: { top: "jacket", topA: "#27324f", topB: "#e8735a", number: true } },
-      { name: "Long tee", coins: 90, shown: "#e8735a", set: { top: "ltee", topA: "#e8735a", topB: "#f3e6cc", number: false } },
-    ],
+    pieces: [drip("drip1-first", 90), drip("drip1-night", 95), drip("drip1-pool", 180), drip("drip1-tide", 110), drip("drip1-splash", 80), drip("drip1-harbor", 260)],
   },
   {
     name: "Legs", x: 7.6, z: -7, zone: { x0: 6.4, x1: 11, z0: -11.8, z1: -2.2 },
-    pieces: [
-      { name: "Joggers", coins: 140, shown: "#4a4f58", set: { low: "joggers", lowA: "#4a4f58", lowB: "#f3e6cc" } },
-      { name: "Jeans", coins: 160, shown: "#3f6a9c", set: { low: "jeans", lowA: "#3f6a9c", lowB: "#f0b84a" } },
-      { name: "Cargo", coins: 170, shown: "#7d7a52", set: { low: "cargo", lowA: "#7d7a52", lowB: "#23302f" } },
-    ],
+    pieces: [drip("drip1-lane", 140), drip("drip1-dock", 170), drip("drip1-lap", 100)],
   },
   {
     name: "Shoes", x: 0, z: -5.2, zone: { x0: TABLE.x0 - 2.3, x1: TABLE.x1 + 2.3, z0: TABLE.z0 - 2.3, z1: TABLE.z1 + 2.3 },
@@ -78,7 +79,7 @@ export const rackAt = (x: number, z: number): Rack | null => RACKS.find((r) => x
 /** Is this piece what he has on? */
 export const wears = (o: Outfit, p: Piece): boolean => Object.entries(p.set).every(([k, v]) => (o as unknown as Record<string, unknown>)[k] === v);
 /** His clothes with a piece put on. (Socks show with shorts only; boots and joggers need none said.) */
-export const puton = (o: Outfit, p: Piece): Outfit => ({ ...o, ...p.set });
+export const puton = (o: Outfit, p: Piece): Outfit => (p.drip ? dripOn(o, p.drip) : { ...o, ...p.set });
 /** On the street, at DRIP SHOP's door and walking at it: in he goes. `way` is where he walks (0 looks toward +z, -PI/2 at the shop fronts). */
 export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < -21.6 && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.55;
 /** In the room, on the mat in the doorway and walking out of the picture: out he goes. */

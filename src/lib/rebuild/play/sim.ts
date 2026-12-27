@@ -258,6 +258,8 @@ export interface PlayOptions {
   /** The defense is at least this dug in, whatever is called (a two-point try: match.ts). */
   dug?: number | undefined;
   runThreat?: number | undefined;
+  /** Five on five: every ball is caught, mistimed, or won by the man on him; nobody just drops one. */
+  cleanHands?: boolean | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
   /** Everyone's speed and burst times this (online "turbo"). Both sides, so nothing about the matchups changes. */
@@ -4475,14 +4477,17 @@ export class PlaySim {
     const duel = oo ? theCatch(r.p, d ? dD : 9, Math.min(air.x1, FIELD_W - air.x1) < EDGE, this.grabKind, perfect ? 2 : grabbed ? 1 : this.grabAt === -1 && gap < 90 ? -1 : 0, rng.next()) : null;
     if (duel) this.say(`oo:catch:${duel.got ? 1 : 0}:${this.grabKind}:${perfect ? 2 : grabbed ? 1 : 0}`);
     // (A person's corner who didn't stop it: caught. Losing it was his, not the dice's.)
-    if (duel ? !duel.got : gd ? false : rng.next() >= clamp(p, 0.03, 0.995)) {
-      if (d && dD < 1.7) {
+    // (Five on five, and one man against one: a ball ends in one of three. The whole eleven's passing stays as it was. He mistimed it, the man on him won it, or he has it. With nobody on him and his hands there in time it is a catch, always. Cory, Dec 27.)
+    const three = this.arc && !!(this.o.cleanHands || this.field || this.oo), alone = three && !gd && !(d && odds.contested) && dR <= 1.9, early = three && gap < 90 && !grabbed;
+    if (duel ? !duel.got && !(alone && !early) : gd ? false : rng.next() >= clamp(p, 0.03, 0.995) && !alone) {
+      if (alone) return this.finish({ ...base, kind: "inc", note: "Too early" });
+      if (d && (three && odds.contested && !early ? true : dD < 1.7)) {
         this.fire(d, "breakup");
         return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
       }
       // (Arcade: a ball two yards from him that he only got a hand near was never his to drop.)
       if (this.arc && dR > 1.9) return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
-      return this.finish({ ...base, kind: "inc", note: "Dropped" });
+      return this.finish({ ...base, kind: "inc", note: three ? (early ? "Too early" : "Out of reach") : "Dropped" });
     }
     // Caught.
     r.x = r.x * 0.4 + air.x1 * 0.6;

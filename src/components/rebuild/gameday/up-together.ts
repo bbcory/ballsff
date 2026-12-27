@@ -21,16 +21,16 @@ export const strokeOf = (h: Struck): "spike" | "tip" | "slap" => {
   return up > 0.35 ? "tip" : up < -0.35 ? "spike" : "slap";
 };
 /** The whole of it, seconds. */
-export const STROKE = 0.32;
+export const STROKE = 0.46;
 /** Where that hand is `t` seconds after it met the ball, and how much of the arm it still has: through the ball the way it went, then down and the drawing's again. */
 export function follow(m: Man3, h: Struck, t: number): { at: V3; k: number; palm: number } | null {
   if (t < 0 || t >= STROKE) return null;
-  const n = len(h.v) || 1, tip = strokeOf(h) === "tip", go = (tip ? 0.12 : 0.36) * m.H * out(t / 0.13), drop = 0.3 * m.H * smooth((t - (tip ? 0.14 : 0.09)) / 0.2);
+  const n = len(h.v) || 1, tip = strokeOf(h) === "tip", go = (tip ? 0.12 : 0.55) * m.H * out(t / 0.15), drop = 0.42 * m.H * smooth((t - (tip ? 0.14 : 0.09)) / 0.2);
   const sh = m.shoulders[h.s];
   const p = [0, 1, 2].map((i) => h.met[i]! + (h.v[i]! / n) * go - (i === 1 ? drop : 0) - sh[i]!) as unknown as V3;
   // (Round his shoulder: an arm gets no longer for it.)
   const d = len(p), most = REACH * m.H, f = d > most ? most / d : 1;
-  return { at: [sh[0] + p[0] * f, sh[1] + p[1] * f, sh[2] + p[2] * f], k: 1 - smooth((t - 0.16) / (STROKE - 0.16)), palm: 1 - smooth(t / 0.15) };
+  return { at: [sh[0] + p[0] * f, sh[1] + p[1] * f, sh[2] + p[2] * f], k: 1 - smooth((t - 0.28) / (STROKE - 0.28)), palm: 1 - smooth(t / 0.15) };
 }
 
 /** The other man up there with him. */
