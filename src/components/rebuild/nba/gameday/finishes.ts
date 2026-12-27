@@ -50,6 +50,8 @@ export interface Scene {
   foot?: Foot | undefined;
   /** A man is under the rim in his way, taller than him or close enough to reach. */
   under?: boolean;
+  /** One phone decides (not online): the steps have two ways of ending then. */
+  alone?: boolean;
 }
 export interface Finish {
   id: Move;
@@ -206,6 +208,8 @@ export const STEPS: Row[] = [
 const STEPPED = new Map((["l_euro", "l_hop", "l_spin"] as Move[]).map((id) => [id, { id: `${id}2` as Move, w: () => 1 } as Row]));
 /** The same steps, and then in under the arm of a man a good deal taller. (After a crossover or a burst it was one drawing every single time.) */
 const UNDER = new Map([["l_euro", "l_hide2"], ["l_hop", "l_hide3"]].map(([id, to]) => [id as Move, { id: to as Move, w: () => 1 } as Row]));
+/** (The spin's is the first drawing of it, from before the one it has now.) */
+const STEP2 = new Map([["euro", "l_euro3"], ["hop", "l_hop3"], ["spin", "l_spin"]].map(([f, id]) => [`l_${f}`, { id: id as Move, w: () => 1 } as Row]));
 /** Career: the set he picked is his signature (see `signs`). A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -384,7 +388,13 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   const his = CHOSEN[st];
   const rest = arcade && !!p.cx && !s.foot && !!his && !s.oop && !signs(p, s, his.map((m) => STEPPED.get(m)?.id ?? m), not[0] ?? "");
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : rest ? undefined : his;
-  const rows = rest && s.kind === "dunk" ? KINDRED(his!) : set ? set.flatMap((id) => [(arcade && STEPPED.get(id)) || ROW.get(id)!, ...(s.foot && s.tall && !p.cx && UNDER.has(id) ? [UNDER.get(id)!] : [])]) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  // (Two ways to finish each of the steps; `not` sees that neither comes twice running.)
+  const more = arcade && s.alone && s.foot ? STEP2.get(`l_${s.foot}`) : undefined;
+  // (Under a tall man they take turns with the one that goes in under his arm: that one, then one of the two, then that one again.)
+  const under = arcade && s.foot && s.tall && !p.cx ? UNDER.get(`l_${s.foot}` as Move) : undefined;
+  const theirs = [STEPPED.get(`l_${s.foot}` as Move)?.id, more?.id], was = under && not.find((x) => x === under.id || theirs.includes(x as Move));
+  const his2 = under && was !== under.id && (was || roll("arm", s.n, p.id) < 0.5) ? under : undefined;
+  const rows = his2 ? [his2] : more ? [STEPPED.get(`l_${s.foot}` as Move)!, more] : rest && s.kind === "dunk" ? KINDRED(his!) : set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
   const skill = arcade ? skillsOf(p) : undefined;
   const laid = arcade && !set && s.kind === "layup" && !s.oop;
@@ -471,6 +481,7 @@ export class Finishes {
       fire,
       glass: ago(this.glass) < 90,
       // (Online the two phones don't have everybody in exactly the same place, so neither asks.)
+      alone: !two,
       under: arcade && !two && ev.kind === "layup" && ents.some((o) => o.side !== e.side && o.stun <= 0 && Math.hypot(o.x - CT.rimX, o.y - CT.rimY) < 8 && (o.pl.ht > e.pl.ht || Math.hypot(o.x - e.x, o.y - e.y) < 5)),
       from: two ? 0 : (e.shot?.read.dist ?? 0),
       peak: arcade && !two && !!e.pl.cx && (tight || (ev.n - this.stop < 330 && ents.every((o) => o.side === e.side || Math.hypot(o.x - e.x, o.y - e.y) > 9))),

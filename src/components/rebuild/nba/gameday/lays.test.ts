@@ -39,13 +39,14 @@ describe("lay-ups by how good a finisher he is", () => {
     // (The ones with steps in them come by the steps: below.)
     for (const id of Object.keys(pack.like).filter((x) => !/[23]$/.test(x) && x !== "l_360")) expect(seen).toContain(id);
   });
-  it("under a tall man, a person's euro step and hop end two ways, turn about; with nobody tall there, as ever", () => {
-    for (const [foot, was, under] of [["euro", "l_euro2", "l_hide2"], ["hop", "l_hop2", "l_hide3"]] as const)
+  it("under a tall man the one in under his arm takes turns with the others; with nobody tall there it never comes", () => {
+    for (const [foot, theirs, under] of [["euro", ["l_euro2", "l_euro3"], "l_hide2"], ["hop", ["l_hop2", "l_hop3"], "l_hide3"]] as const)
       for (const tall of [true, false]) {
         const got: string[] = [];
-        for (let n = 0; n < 40; n++) got.unshift(pickFinish(man(75, 75, "me"), { kind: "layup", n: n * 97, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, tall } as never, true, "", got.slice(0, 4), true).id);
-        expect([...new Set(got)].sort()).toEqual(tall ? [was, under].sort() : [was]);
-        if (tall) expect(got.some((x, i) => x === got[i + 1])).toBe(false);
+        for (let n = 0; n < 60; n++) got.unshift(pickFinish(man(75, 75, "me"), { kind: "layup", n: n * 97, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, tall, alone: true } as never, true, "", got.slice(0, 4), true).id);
+        expect([...new Set(got)].sort()).toEqual([...theirs, ...(tall ? [under] : [])].sort());
+        expect(got.some((x, i) => x === got[i + 1])).toBe(false);
+        expect(got.filter((x) => x === under).length).toBe(tall ? 30 : 0);
       }
   });
 });
@@ -68,5 +69,28 @@ describe("the sidearm one, under a tall man", () => {
   it("is left as it was in an open lane, and with the arcade off", () => {
     expect(picks(false).share).toBeLessThan(0.1);
     expect(picks(true, false).share).toBe(0);
+  });
+});
+
+describe("the steps have two endings", () => {
+  const run = (foot: "euro" | "hop" | "spin", alone: boolean, arcade = true) => {
+    let last = "", twice = 0;
+    const seen = new Set<string>();
+    for (let k = 0; k < 200; k++) {
+      const f = pickFinish(man(70, 75, "a"), { kind: "layup", n: k * 37, wide: 30, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, alone }, true, "", [last], arcade);
+      if ((f.id as string) === last) twice++;
+      seen.add((last = f.id));
+    }
+    return { seen: [...seen].sort(), twice };
+  };
+  it("takes turns between the two, offline", () => {
+    for (const foot of ["euro", "hop", "spin"] as const) {
+      expect(run(foot, true).seen).toHaveLength(2);
+      expect(run(foot, true).twice).toBe(0);
+    }
+  });
+  it("is left with its one online, and as it was with the arcade off", () => {
+    expect(run("euro", false).seen).toEqual(["l_euro2"]);
+    expect(run("spin", true, false).seen).toEqual(["l_spin"]);
   });
 });
