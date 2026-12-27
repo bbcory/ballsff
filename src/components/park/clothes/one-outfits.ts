@@ -38,8 +38,17 @@ const HIS: Readonly<Record<string, Partial<Outfit> & { also: string; alsoB?: str
   watch1: { also: "#23252c", top: "vest", topP: "plain", hat: "none", wrist: "both", wristC: "#f4f4f2" },
 };
 /** Colors nobody minds, for whatever of his is too much like yours. */
-const PLAIN = ["#1b1e26", "#8b92a3", "#f4f4f2"] as const;
+export const PLAIN = ["#1b1e26", "#8b92a3", "#f4f4f2"] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/** He in `main`, and whatever else he has on that is like your color in his second one (or, where that can't be: one of `seconds`, a plain one). */
+export function leaveYours(o: Outfit, main: string, yours: string, seconds: readonly string[] = []): Outfit {
+  // (A number, stripes, the edge of a hat: they have to show on it.)
+  const second = [o.topB, ...seconds, ...PLAIN].find((c) => !alike(c, yours) && apart(c, main) > 105) ?? PLAIN[0];
+  const worn: Record<string, unknown> = { ...o };
+  for (const [k, v] of Object.entries(o)) if (typeof v === "string" && HEX.test(v) && alike(v, yours)) worn[k] = second;
+  return { ...(worn as unknown as Outfit), topA: main, topB: second };
+}
 
 /** Everybody in a game of one on one. Nothing a man has on is your color, and he stays as near to his team's as that lets him. */
 export function oneOutfits(man: Pick<OneMan, "team" | "player">, mine: Outfit, you: string): Record<string, Outfit | undefined> {
@@ -49,11 +58,6 @@ export function oneOutfits(man: Pick<OneMan, "team" | "player">, mine: Outfit, y
   const base = TEAM_OUTFITS[man.team.id]?.[place];
   if (!also || !base) return { [you]: mine, [man.player.id]: usual[man.player.id] };
   const o: Outfit = { ...base, ...own };
-  const yours = (c: string) => alike(c, mine.topA);
-  const main = [o.topA, also, usual[man.player.id]?.topA ?? also].find((c) => !yours(c)) ?? also;
-  // (A number, stripes, the edge of a hat: they have to show on it.)
-  const second = [o.topB, ...(alsoB ? [alsoB] : []), ...PLAIN].find((c) => !yours(c) && apart(c, main) > 105) ?? PLAIN[0];
-  const worn: Record<string, unknown> = { ...o };
-  for (const [k, v] of Object.entries(o)) if (typeof v === "string" && HEX.test(v) && yours(v)) worn[k] = second;
-  return { [you]: mine, [man.player.id]: { ...(worn as unknown as Outfit), topA: main, topB: second } };
+  const main = [o.topA, also, usual[man.player.id]?.topA ?? also].find((c) => !alike(c, mine.topA)) ?? also;
+  return { [you]: mine, [man.player.id]: leaveYours(o, main, mine.topA, alsoB ? [alsoB] : []) };
 }
