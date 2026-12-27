@@ -15,6 +15,7 @@ import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
+import { goldRules } from "./gold";
 import { PARK, worthOf } from "./rules";
 import { crowded, gapOf, GUARDS, guards, habitOf, mayShoot, plays, sideOf, stands } from "./stand";
 
@@ -281,6 +282,8 @@ function never(sim: HoopSim, h: Ent) {
 /** The shot is going up: how well he lets go of it, judged as a person's release is (shot.ts `judge`), from the same windows. */
 function release(sim: HoopSim, h: Ent, br: Brain) {
   const s = h.shot;
+  // (Gold is in: his hand is asked as he lets go, sim.ts.)
+  if (goldRules(sim)) return;
   if (br.touch === undefined || !s || s.kind === "dunk" || s.kind === "ft") return;
   const press = clamp(-s.open, 0, 1);
   const err = Math.round(sim.rng.normal() * br.touch);
@@ -354,7 +357,7 @@ function closing(sim: HoopSim, br: Brain, team: 0 | 1): boolean {
 /** What a shot by this man is worth to his team, with what its shooters get from letting go on time. */
 function value(sim: HoopSim, m: Ent, br: Brain): number {
   const w = worth(sim, m);
-  if (br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
+  if (goldRules(sim) || br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
   return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * worthOf(sim, isThree(m.x, m.y));
 }
 

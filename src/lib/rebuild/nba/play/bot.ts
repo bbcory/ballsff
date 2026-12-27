@@ -314,7 +314,7 @@ export class WholeThumb {
     if (me.shot && me.shot.rel < 0 && !me.shot.auto) {
       if (this.relAt < 0 && this.pump) this.relAt = 5;
       this.pump = false;
-      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round(this.rng.normal() * (s.arcade ? (o === "sharp" && !slow ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
+      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round((me.shot.gold?.mid ?? 0) + this.rng.normal() * (s.arcade ? (o === "sharp" && !slow ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
       if (me.shot.t >= this.relAt) {
         this.act.shootUp(t);
         this.relAt = -1;
