@@ -18,6 +18,7 @@ import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { twoOn } from "@/lib/park/football/two/on";
 import { billOf } from "@/components/park/menu/bill";
 import { lastScore } from "@/lib/park/last-score";
 import { today } from "@/lib/park/today";
@@ -106,7 +107,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[
-          { name: "Two on two", line: "Get open and your quarterback finds you", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })) },
+          // (TWO ON TWO: behind its own switch, off until the lead turns it: lib/park/football/two/on.ts.)
+          ...(twoOn() ? [{ name: "Two on two", line: "Get open and your quarterback finds you", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })) }] : []),
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
