@@ -33,14 +33,14 @@ for (const pos of process.argv[2]!.split(",")) {
   for (const [at, all] of Object.entries(asks).sort()) {
     const step = Math.max(1, Math.floor(all.length / G)), use = all.filter((_, i) => i % step === 0).slice(0, G);
     for (const th of [0.2, 0.55, 0.9]) {
-      const mark: number[] = [], n: number[] = [], grow: number[] = [];
+      const mark: number[] = [], n: number[] = [], grow: number[] = [], hand: number[] = [], asked: number[] = [];
       for (let i = 0; i < G; i++) {
         const ask = use[i % use.length]!, g = new CareerGame({ ...ask, seed: ask.seed + Math.floor(i / use.length) * 7919 }, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(i * 17 + 3);
         while (g.carry()) { const t2 = new Thumb(g.hoop as any, rng, th); for (let q = 0; q < 32400; q++) { t2.press(); if (g.tick()) break; } g.settle(); }
         const res = g.result();
-        mark.push(res.grade); n.push(res.plays); grow.push(res.growth.reduce((a, x) => a + x.amount, 0));
+        mark.push(res.grade); if (res.hand) (hand.push(res.hand.v), asked.push(res.hand.n)); n.push(res.plays); grow.push(res.growth.reduce((a, x) => a + x.amount, 0));
       }
-      console.log(`MARK ${pos.padEnd(3)} ${at.padEnd(12)} thumb ${th}: mark ${avg(mark).toFixed(1)} (${sd(mark).toFixed(1)}) over ${avg(n).toFixed(0)} plays, teaches ${avg(grow).toFixed(1)}`);
+      console.log(`MARK ${pos.padEnd(3)} ${at.padEnd(12)} thumb ${th}: mark ${avg(mark).toFixed(1)} (${sd(mark).toFixed(1)}) over ${avg(n).toFixed(0)} plays, teaches ${avg(grow).toFixed(1)}, HANDS ${avg(hand).toFixed(3)} (${sd(hand).toFixed(3)}) over ${avg(asked).toFixed(0)}`);
     }
   }
 }

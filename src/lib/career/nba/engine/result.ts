@@ -87,6 +87,7 @@ export function finish(game: CareerGame): GameResult {
     const inj = rollInjury(rng);
     out.injury = { what: inj.t, weeks: Math.min(40, Math.max(1, Math.round(inj.d / 7))) };
   }
+  if (g.hand.length) out.hand = { v: g.hand.reduce((n, x) => n + x, 0) / g.hand.length, n: g.hand.length };
   if (ask.goals) out.goals = ask.goals.map((x) => (stats[x.k as keyof SimLine] ?? 0) >= x.v);
   return out;
 }

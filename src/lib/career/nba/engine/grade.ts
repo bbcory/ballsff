@@ -76,6 +76,14 @@ export class Grader {
   /** Possessions he was on the floor for, with a person at the controls. */
   plays = 0;
   total = 0;
+  /**
+   * How he answered what was asked of him, 0…1 each (career/form.ts): his timing, the shot and the pass he picked, his man, the ball. Not what came of
+   * it: a good shot that rims out counts in full. The grade is not made of these.
+   */
+  readonly hand: number[] = [];
+  private did1(v: number) {
+    this.hand.push(Math.max(0, Math.min(1, v)));
+  }
   /** Counts for the badge progress and the moments list. */
   readonly did: Record<string, number> = {};
   private seen = 0;
@@ -130,6 +138,7 @@ export class Grader {
         if (hr < 9 && hr > 2.5 && toward > 5 && rimDist(me.x, me.y) > hr + 2.2 && me.stun <= 0) {
           this.beaten = true;
           this.add(WORTH.blownBy, sim.n);
+          this.did1(0);
           this.count("blownBy");
         }
       }
@@ -156,7 +165,14 @@ export class Grader {
         if (ev.e === i && ev.what === CALLS.pick) this.pickAt = n;
         break;
       case "pass":
-        if (ev.e === i) this.pass = { to: ev.to, n };
+        if (ev.e === i) {
+          this.pass = { to: ev.to, n };
+          const to = sim.ents[ev.to];
+          if (to) {
+            const free = sim.openness(to);
+            this.did1(free > 0.1 ? 1 : free > -0.15 ? 0.6 : 0.15);
+          }
+        }
         break;
       case "catch":
         if (ev.e === i && this.cut && me && rimDist(me.x, me.y) < 12) {
@@ -165,6 +181,7 @@ export class Grader {
         }
         break;
       case "move":
+        if (ev.e === i) this.did1(ev.timed && ev.beat >= 12 ? 1 : 0.35);
         if (ev.e === i && ev.timed && ev.beat >= 12) {
           this.add(WORTH.beatMan, n);
           this.count("beat");
@@ -173,6 +190,7 @@ export class Grader {
         break;
       case "release": {
         const sh = sim.ents[ev.e]!;
+        if (ev.e === i && !ev.auto) this.did1(ev.grade === "perfect" ? 1 : ev.grade === "good" ? 0.75 : 0.2);
         if (ev.kind === "ft") break;
         if (ev.e === i && me) {
           const post = ev.kind !== "dunk" && ev.dist < 13 && sim.openness(me) < -0.25 && Math.hypot(me.vx, me.vy) < 3.5;
@@ -195,6 +213,7 @@ export class Grader {
           this.mine = { three: ev.three, kind: ev.kind, post, chance: ev.chance, tags };
           const worth = ev.chance * (ev.three ? 3 : 2);
           if (!ev.auto) {
+            this.did1(worth >= 1.04 ? 1 : worth < 0.72 && sim.clock > 5 * HZ ? 0 : 0.6);
             if (worth >= 1.04) this.add(WORTH.goodShot, n);
             else if (worth < 0.72 && sim.clock > 5 * HZ) {
               this.add(WORTH.forced, n);
@@ -218,8 +237,14 @@ export class Grader {
         const far = Math.hypot(sh.x - me.x, sh.y - me.y);
         const up = me.jump > 0 || me.hands > 0;
         this.guardPost = ev.kind !== "dunk" && ev.dist < 13 && Math.hypot(sh.vx, sh.vy) < 3.5;
-        if (sh.man === me.i && sim.cover !== "zone") this.guard = { shooter: sh.i, kind: "man", contested: far < 5.2 && (up || far < 3.6) };
-        else if (far < 4.6 && up) this.guard = { shooter: sh.i, kind: "help", contested: true };
+        if (sh.man === me.i && sim.cover !== "zone") {
+          this.guard = { shooter: sh.i, kind: "man", contested: far < 5.2 && (up || far < 3.6) };
+          // (Up with it in time is his thumb's; only standing near it is half.)
+          this.did1(up && far < 5.2 ? 1 : far < 3.6 ? 0.45 : 0);
+        } else if (far < 4.6 && up) {
+          this.guard = { shooter: sh.i, kind: "help", contested: true };
+          this.did1(1);
+        }
         break;
       }
       case "make": {
@@ -271,6 +296,7 @@ export class Grader {
       case "block":
         if (ev.by === i) {
           this.add(WORTH.block, n);
+          this.did1(1);
           this.count("blk");
           if (me && rimDist(me.x, me.y) > 0 && Math.hypot(me.vx, me.vy) > 9) this.count("chase");
         }
@@ -279,22 +305,26 @@ export class Grader {
       case "steal":
         if (ev.by === i) {
           this.add(WORTH.steal, n);
+          this.did1(1);
           this.count("stl");
           if (ev.how === "pass") this.count("pick");
         } else if (ev.e === i) {
           this.add(WORTH.turnover, n);
+          this.did1(0);
           this.count("tov");
         }
         break;
       case "wall":
         if (ev.by === i) {
           this.add(WORTH.wall, n);
+          this.did1(1);
           this.count("wall");
         }
         break;
       case "tip":
         if (ev.by === i) {
           this.add(WORTH.tip, n);
+          this.did1(1);
           this.count("tip");
         }
         break;
@@ -302,6 +332,7 @@ export class Grader {
         const h = sim.handler();
         if (h && h.i === i) {
           this.add(WORTH.shotClock, n);
+          this.did1(0);
           this.count("tov");
         }
         break;
@@ -309,6 +340,7 @@ export class Grader {
       case "reb":
         if (ev.e === i) {
           this.add(ev.off ? WORTH.oReb : WORTH.dReb, n);
+          this.did1(1);
           this.count(ev.off ? "orb" : "drb");
           if (ev.off) this.orbAt = n;
         }
@@ -330,7 +362,7 @@ export class Grader {
         }
         break;
       case "reach":
-        if (ev.e === i && !ev.ok) this.add(WORTH.reach, n);
+        if (ev.e === i && !ev.ok) (this.add(WORTH.reach, n), this.did1(0));
         break;
       case "flip":
         if (ev.live) this.breakUntil = n + 300;
