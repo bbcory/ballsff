@@ -1,7 +1,7 @@
 /** Football: which moments of a down are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
-import { RISE, RUSH, type Rand } from "./bodies";
+import { RISE, RUSH, type Rand, type SoundId } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The share of his own top speed that counts as flat out: only then are his steps heard. */
