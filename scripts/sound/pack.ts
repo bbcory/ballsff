@@ -3,17 +3,17 @@
  *   bun scripts/sound/pack.ts find <file>                         where the single sounds in a long recording begin and end
  *   bun scripts/sound/pack.ts pack <plan.json> <recordings> [out] the tape, and what is on it into audio/tapes.ts
  * plan.json: { "sport": "hoops", "takes": [{ "id": "rim", "file": "244348.wav", "from": 1.2, "long": 0.5 }, …] }
- * or, ready made in scripts/sound/plan/: { "sport", "sounds": [{ "id", "takes": 7, "long": 0.22, "loud": 1, "source": "file", "after"?, "before"? }] }: the clearest
- * single sounds of the source are picked. A sound with no source is left out, and is silence in the game once the tape is there.
+ * or, ready made in scripts/sound/plan/: { "sport", "sounds": [{ "id", "takes": 7, "long": 0.22, "loud": 1, "source": "262508" or ["708564", "381410"], "hz"?, "after"?, "before"? }] }: the clearest
+ * single sounds of the sources are picked (the source: the file's number or name as it came down; `hz`: only those whose weight lies there). A sound with no source is left out, and is silence in the game once the tape is there.
  * `out` left out = public/sounds, and audio/tapes.ts is written. Given = a trial: nothing in the app is touched.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TAKES, type SoundId } from "../../src/components/rebuild/gameday/audio/bodies";
 import { TAPES, type Cut, type Sport } from "../../src/components/rebuild/gameday/audio/tapes";
-import { wav } from "./tape";
+import { fft, wav } from "./tape";
 
 const R = 44100;
 const MOST = 1.5 * 1024 * 1024;
@@ -53,28 +53,61 @@ export function find(o: Float32Array): [from: number, long: number, top: number]
 }
 
 type Take = { id: SoundId; file: string; from: number; long: number };
-interface Wanted { id: SoundId; takes: number; long: number; loud?: number; source?: string; after?: number; before?: number }
-/** The ready plan's takes: the loudest single sounds of each source that are a moment apart, in the order they come. */
-export function picked(sounds: readonly Wanted[], found: (file: string) => ReturnType<typeof find>): Take[] {
+export interface Wanted { id: SoundId; takes: number; long: number; loud?: number; source?: string | string[]; after?: number; before?: number; /** Only single sounds whose weight lies here (Hz). */ hz?: [number, number]; /** ...and that last at least so long (s). */ least?: number }
+/** Where a single sound's weight lies (Hz): a dribble low, a net high, a ring between. */
+export function weight(o: Float32Array, from: number, long: number): number {
+  const N = 4096, re = new Float64Array(N), im = new Float64Array(N), a = Math.round(from * R);
+  for (let i = 0; i < N && i < long * R; i++) re[i] = o[a + i] ?? 0;
+  fft(re, im);
+  let [sum, all] = [0, 0];
+  for (let k = 1; k < N / 2; k++) {
+    const m = Math.hypot(re[k]!, im[k]!);
+    sum += (m * k * R) / N;
+    all += m;
+  }
+  return all ? sum / all : 0;
+}
+/** A source named by its number or the start of its name, as the file came down. */
+export const named = (files: readonly string[], source: string) => files.find((f) => f === source) ?? files.filter((f) => f.startsWith(source)).sort()[0];
+/** The ready plan's takes: the loudest single sounds of the right kind in each source, in the order they come. A short file with one sound in it is taken whole. */
+export function picked(sounds: readonly Wanted[], files: readonly string[], heard: (file: string) => Float32Array): Take[] {
   return sounds.flatMap((w) => {
-    if (!w.source) return [];
-    const all = found(w.source).filter(([f]) => f >= (w.after ?? 0) && f <= (w.before ?? Infinity));
-    const best = [...all].sort((a, b) => b[2] - a[2]).slice(0, w.takes);
-    if (best.length < w.takes) console.log(`${w.id}: only ${best.length} of ${w.takes} single sounds in ${w.source}`);
-    return best.sort((a, b) => a[0] - b[0]).map(([from]) => ({ id: w.id, file: w.source!, from, long: w.long }));
+    const sources = [w.source ?? []].flat().filter(Boolean);
+    const all = sources.flatMap((source) => {
+      const file = named(files, source);
+      if (!file) return void console.log(`${w.id}: ${source} is not there`) ?? [];
+      const o = heard(file), found = find(o);
+      if (!found.length && o.length < R * 3) {
+        const top = o.reduce((a, v) => Math.max(a, Math.abs(v)), 0), start = Math.max(0, o.findIndex((v) => Math.abs(v) > top * 0.04));
+        return [{ file, from: start / R, long: o.length / R - start / R, top: 0 }];
+      }
+      return found
+        .filter(([f, l]) => f >= (w.after ?? 0) && f <= (w.before ?? Infinity) && l >= (w.least ?? 0))
+        .filter(([f, l]) => !w.hz || (weight(o, f, l) >= w.hz[0] && weight(o, f, l) <= w.hz[1]))
+        .map(([from, long, top]) => ({ file, from, long, top }));
+    });
+    const best = [...all].sort((a, b) => b.top - a.top).slice(0, w.takes);
+    if (sources.length && best.length < w.takes) console.log(`${w.id}: only ${best.length} of ${w.takes}`);
+    return best.sort((a, b) => a.file.localeCompare(b.file) || a.from - b.from).map((t) => {
+      console.log(`${w.id}: ${t.file} at ${t.from.toFixed(2)} s, weight ${Math.round(weight(heard(t.file), t.from, Math.min(t.long, w.long)))} Hz`);
+      return { id: w.id, file: t.file, from: t.from, long: w.long };
+    });
   });
 }
 
 if (import.meta.main) {
   const [how, a = "", from = "", out] = process.argv.slice(2);
-  if (how === "find") for (const [f, l, t] of find(read(a))) console.log(`from ${f.toFixed(3)}  long ${l.toFixed(3)}  top ${t} dB`);
+  if (how === "find") {
+    const o = read(a);
+    for (const [f, l, t] of find(o)) console.log(`from ${f.toFixed(3)}  long ${l.toFixed(3)}  top ${t} dB  weight ${Math.round(weight(o, f, l))} Hz`);
+  }
   else if (how === "pack") {
     const plan = JSON.parse(readFileSync(a, "utf8")) as { sport: Sport; takes?: Take[]; sounds?: Wanted[] };
     const kept = new Map<string, Float32Array>();
     const heard = (file: string) => kept.get(file) ?? (kept.set(file, read(join(from, file))), kept.get(file)!);
-    plan.takes ??= picked(plan.sounds ?? [], (file) => find(heard(file)));
+    plan.takes ??= picked(plan.sounds ?? [], readdirSync(from), heard);
     if (!plan.takes.length) throw new Error("no takes: put file names in the plan's 'source'");
-    const loud = Object.fromEntries((plan.sounds ?? []).filter((w) => w.source && (w.loud ?? 1) !== 1).map((w) => [w.id, w.loud!]));
+    const loud = Object.fromEntries((plan.sounds ?? []).filter((w) => (w.loud ?? 1) !== 1 && plan.takes!.some((t) => t.id === w.id)).map((w) => [w.id, w.loud!]));
     const parts: Float32Array[] = [];
     const cuts: Partial<Record<SoundId, Cut[]>> = {};
     let at = GAP;
@@ -88,6 +121,7 @@ if (import.meta.main) {
       const ease = Math.min(o.length >> 1, Math.round(R * 0.015));
       for (let i = 0; i < o.length; i++) o[i] = ((o[i]! * 0.8) / top) * Math.min(1, (o.length - i) / ease);
       (cuts[t.id] ??= []).push([+at.toFixed(3), +(o.length / R).toFixed(3)]);
+      console.log(`  on the tape at ${at.toFixed(1)} s: ${t.id}`);
       parts.push(o);
       at += o.length / R + GAP;
     }
@@ -96,6 +130,8 @@ if (import.meta.main) {
     plan.takes.forEach((t, i) => tape.set(parts[i]!, Math.round(cuts[t.id]![flat[t.id]!++]![0] * R)));
     const w = join(tmp, "tape.wav");
     writeFileSync(w, wav(tape, R));
+    // (LISTEN=<file.wav>: every take in order, to be heard by somebody who can.)
+    if (process.env["LISTEN"]) writeFileSync(process.env["LISTEN"], wav(tape, R));
     const m = join(tmp, "tape.m4a");
     convert(w, m);
     const bytes = readFileSync(m);
