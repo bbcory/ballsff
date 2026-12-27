@@ -3438,6 +3438,9 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 /* ---------------------------------------------------------------- Rebuild NBA · Gameday (playable basketball) */
 @keyframes nbp-pop { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 18% { transform: translateY(0) scale(1.12); opacity: 1; } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
 .nbp-pop { animation: nbp-pop 1.5s cubic-bezier(.2, .9, .2, 1) both; }
+/* (As long as the word stands, and back as it goes.) */
+@keyframes nbp-away { 0%, 82% { opacity: 0; } 100% { opacity: 1; } }
+.nbp-away { animation: nbp-away 1.5s linear both; }
 @media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }
 .nbp-who { width: 50px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--foreground) 70%, transparent); transition: opacity .1s; }
 .nbp-who[data-in="1"] { background: color-mix(in oklab, var(--foreground) 45%, transparent); }
