@@ -3,7 +3,6 @@
  * word can get lost; this decides nothing. He is looked at from 20 to 30 yards off on a phone: whole shapes, his shoulders turned to the man he looks at, a wind-up long enough to be read.
  */
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { type AnyMove, lengthOf } from "../athlete/athlete";
 import { RELEASE } from "../athlete/football-set";
 import { ready } from "../athlete/packs";
 import type { Man } from "./football-moves";
@@ -38,8 +37,8 @@ export interface PasserRig {
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null;
   show(id: string, o: { flip?: boolean; in?: number; out?: number; speed?: number; hold?: boolean; top?: boolean; from?: number }): boolean;
   quit(out?: number): void;
-  /** Where in a move he is (0 to 1). */
-  seek?(u: number): void;
+  /** The move he is in at this frame of it (thirty a second). */
+  frame?(f: number): boolean;
 }
 /** His arm is back this far while he waits with it (a frame of the drawing, just before it comes through). */
 const BACK = RELEASE - 0.7;
@@ -93,8 +92,8 @@ export class PasserShow {
       r.show(this.arm, { in: 0.05, top: moves, hold: true, out: 0.25 });
     }
     // (The ball goes later than was settled: he waits with his arm back, it never comes through empty.)
-    if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) (this.late = true), r.seek?.(BACK / 30 / lengthOf(this.arm as AnyMove));
-    else if (this.late && q.does === "threw" && r.doing === this.arm) r.seek?.(Math.min(1, (BACK / 30 + (t - q.since)) / lengthOf(this.arm as AnyMove)));
+    if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) (this.late = true), r.frame?.(BACK);
+    else if (this.late && q.does === "threw" && r.doing === this.arm) r.frame?.(BACK + (t - q.since) * 30);
     // The wind-up: slowed or hurried so that his arm comes through in the picture in which the ball goes.
     if (q.throws && q.throws !== this.of && q.does === "winds") {
       this.of = q.throws;
