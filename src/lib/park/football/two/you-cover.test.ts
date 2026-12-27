@@ -74,3 +74,18 @@ it("the man with the ball dodges with a juke that is told, to the side he goes",
   expect(jukes.length).toBeGreaterThan(5);
   for (const s of jukes) expect([Math.abs(s.move!.way), s.move!.won, [s.cb1.id, s.cb2.id].includes(s.move!.foe!)]).toEqual([1, null, true]);
 }, 60000);
+it("whoever is right across the field from the man with the ball still sees himself; and his mate with the ball is in the middle", async () => {
+  const { airShot } = await import("@/components/rebuild/gameday/air-shot");
+  setParkField("lot");
+  const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(3) }, newDrive(), "B", "cover") as YouCover;
+  Object.assign(s, { carry: { at: 0, y: 0, yards: 0, over: null }, wr: s.mate });
+  [s.me.x, s.me.y, s.mate.x, s.mate.y] = [8, 12, 44, 14];
+  const c = airShot(s);
+  expect(Math.abs(c.fx - s.me.x)).toBeLessThanOrEqual(12);
+  expect(c.back).toBeGreaterThan(22);
+  const t = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(3) }, newDrive(), "B");
+  Object.assign(t, { gone: 1, carry: { at: 0, y: 0, yards: 0, over: null }, wr: t.mate });
+  [t.me.x, t.me.y, t.mate.x, t.mate.y] = [8, 12, 44, 14];
+  expect(t.forWhom).toBe(t.mate);
+  expect(Math.abs(airShot(t).fx - t.mate.x)).toBeLessThanOrEqual(2.5);
+});
