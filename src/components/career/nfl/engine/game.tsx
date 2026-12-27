@@ -199,6 +199,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return w.catch(() => null);
   });
   useEffect(() => () => void world.then((off) => off?.()), [world]);
+  // (While he reads the card before kick-off: the field's own code and the men come down, about 2.6 MB the first time, so "Taking the field…" doesn't wait for them.)
+  useEffect(() => {
+    void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()).catch(() => undefined);
+    void import("@/components/rebuild/gameday/overlay3d").catch(() => undefined);
+  }, []);
   const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
