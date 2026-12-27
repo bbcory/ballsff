@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, LOW, LUNGES, MORE, SHORT } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -28,6 +28,17 @@ describe("after the catch", () => {
       expect(id).not.toBe(last);
       last = id;
     }
+  });
+  it("on his feet he has three new ways and never the same twice running", () => {
+    let last: string | undefined;
+    const seen = new Set<string>();
+    for (let i = 0; i < 24; i++) {
+      const from = i % 3 ? Math.PI : -1.3, id = bringDown(from, last, i, false, "stands").id;
+      expect((i % 3 ? RUN_DOWN.behind : RUN_DOWN.side).map((x) => x.id as string)).toContain(id);
+      expect(id).not.toBe(last);
+      seen.add((last = id));
+    }
+    for (const id of ["lyWrap", "lyRide", "lyWheel"]) expect(seen).toContain(id);
   });
   it("the low lunge takes him by the feet or the legs", () => {
     let last: string | undefined;

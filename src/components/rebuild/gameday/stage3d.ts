@@ -2971,7 +2971,7 @@ export class Stage {
   private broughtDown(runner: string, tackler: string, now: number, over = false, air = false): boolean {
     const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
     if (!him || !foe) return false;
-    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing)), t = air ? { ...OUT_OF_THE_AIR, flip: false } : bringDown(from, him.last["down"], this.tackles++, over, laid);
+    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing) || (has("lyWrap", "nfl") && "stands")), t = air ? { ...OUT_OF_THE_AIR, flip: false } : bringDown(from, him.last["down"], this.tackles++, over, laid);
     him.last["down"] = foe.last["tackle"] = t.id;
     this.fellAt = now;
     const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
@@ -3003,9 +3003,11 @@ export class Stage {
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
       if (!him || !foe) return false;
-      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
-      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
-      return true;
+      // (By the move the rules say it was, and to that side; the runner begins it in this very picture.)
+      const mv = moveOf(sim), won = mv?.won && mv.foe === b ? mv : null, flip = won ? won.way > 0 : turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0;
+      // (In the air already: he comes down on nothing, each time another way.)
+      if (LUNGES.test(foe.doing) && foe.through > 0.12 && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"], won?.kind)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
+      return foe.show("adStumble", { flip, in: 0.07, out: 0.22 });
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (LUNGES.test(this.rigs.get(x.id)?.doing ?? "")) this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
@@ -3130,19 +3132,6 @@ export class Stage {
   private slides = 0;
   /** The stiff arm that has been seen already. */
   private heldOff: MoveSeen | null = null;
-  /** The corner a cut has just lost, on which side the runner was, and when. */
-  private losing: { who: string; to: number; at: number } | null = null;
-  private loses(r: Rig, now: number) {
-    const l = this.losing!, w = this.runs?.won, won = w && w.at >= l.at && w.at <= now ? w : null;
-    // (He made none of his moves of it: the corner is beaten all the same, two pictures later.)
-    if (!won && now >= l.at && now - l.at < 0.04) return;
-    this.losing = null;
-    if (now < l.at || now - l.at > 0.3) return;
-    const flip = won ? won.side > 0 : l.to > 0;
-    // (In the air already: he comes down on nothing, each time another way.)
-    if (LUNGES.test(r.doing) && r.through > 0.12 && has("lsFace", "nfl")) r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], won?.id)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
-    else r.show("adStumble", { flip, in: 0.07, out: 0.22 });
-  }
   /** The corner whose lunge got nothing as the run ended, and since when he slides (0: he is still in the air). */
   private slider: { who: string; at: number } | null = null;
   private airBall = new AirBall();
@@ -3157,7 +3146,7 @@ export class Stage {
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
       else if (m && /^(tk|ly)/.test(r.doing) && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
-        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle))$/.test(r.doing);
+        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle|Ride))$/.test(r.doing);
         r.getsUp(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
       }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
@@ -3212,7 +3201,6 @@ export class Stage {
     // (Over a man he is in his hurdle from the ground to the ground: not the jump for a ball.)
     if (with_ && m.leap && move?.kind === "hurdle" && r.doing.startsWith("hurdle")) return;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
-    if (this.losing?.who === e.id) this.loses(r, w.t);
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;

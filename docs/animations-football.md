@@ -276,6 +276,7 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 
 - `lyBig` (side): off both feet, carried two yards. `lySide` (side): arms round his thighs, over together. `lyDrag` (behind): he drags the man three steps and falls with the ball out in front.
   `lyAnkle` (behind and side): a hand on his foot, two long stumbling steps, down full length. Drawn from the runner's left; the stage turns them over.
+- On his feet (`RUN_DOWN`, 24 of 52 tackles in the count of December 27, 2026): `lyWrap` (side, round his waist), `lyRide` (behind, up on his back), `lyWheel` (side, the two wheel round each other), two older ones in between.
 - They go on the way he ran, so his ring and the pictures of `tackles.ts` follow his hips (`Rig.hipsAt`), not the spot of the rules.
 - A cut that answers the lunge (`air:cut`): `lsFace` (chest, slide, springs up), `lsRound` (swings right round, a hand to the grass), `lsRoll` (over his shoulder), each in its turn (`beatenBy`). They end where he runs again,
   as long as `RUNS.cut.beats` has him. On his feet it stays `adStumble`.
@@ -285,4 +286,4 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
 - **The low lunge** (`air:lunge:<id>:low`, two-on-two.ts and ONE ON ONE from batch 11): `lnLow`, down at once. If the rules lay him down after it (nobody there, or hurdled) it is `ovSlide`, up again `UP_FROM` seconds
   before he may run. Out of it he tackles by the feet or legs (`LOW`). **Stiff arm** (`sim.move`, won, foe): `lnShed`. **Jumped into a standing man** (hurdle, not won, then `tackle:`): `tkFlipOver`.
-  **A plain miss** as the run ends: `ovSlide` and `ovPound` (slaps the grass) one after the other. `lnLow`, `lnShed` and `ovPound` are written in `pk_lay.py` but not built or looked at yet (December 27, 2026: the PC had to stay quiet); until they are in the pack the game shows what it did before (`has`).
+  **A plain miss** as the run ends: `ovSlide` and `ovPound` (slaps the grass) one after the other. All of them are in the pack (13 moves); without it the game shows what it did before (`has`).
