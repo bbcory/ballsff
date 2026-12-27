@@ -54,14 +54,14 @@ export class RunOne {
   private seen: number | null = null;
   private shown: { at: number; way: -1 | 1 } | null = null;
   last: string | undefined;
-  /** The move that has just lost him his man: which one, to which side of the way he was going (-1 his left, 1 his right), and when. For the man who misses. */
+  /** The move that has just lost him his man: which one, to which side of the way he was going (-1 his left, 1 his right), and when it was seen that he had (the clock of whoever asks). For the man who misses. */
   won: { id: string; side: -1 | 1; at: number } | null = null;
-  /** Every picture. What to begin now, or null. */
-  step(m: RunMove | null, near: number): (Required<Move> & { kind: RunMove["kind"] }) | null {
+  /** Every picture. What to begin now, or null. `now`: the clock `won.at` is told by; the rules' `at` runs on one of its own. */
+  step(m: RunMove | null, near: number, now = 0): (Required<Move> & { kind: RunMove["kind"] }) | null {
     if (!m) return (this.seen = this.shown = this.won = null);
     // (The same one, decided meanwhile: it goes on as it is.)
     if (m.at === this.seen) {
-      if (m.won && this.last && this.shown?.at === m.at && !this.won) this.won = { id: this.last, side: m.way, at: m.at };
+      if (m.won && this.last && this.shown?.at === m.at && !this.won) this.won = { id: this.last, side: m.way, at: now };
       return null;
     }
     this.seen = m.at;
@@ -72,7 +72,7 @@ export class RunOne {
     this.n++;
     this.last = look.id;
     this.shown = { at: m.at, way: m.way };
-    this.won = m.won ? { id: look.id, side: m.way, at: m.at } : null;
+    this.won = m.won ? { id: look.id, side: m.way, at: now } : null;
     return { ...look, kind: m.kind };
   }
 }

@@ -60,12 +60,18 @@ export class HoopEar extends Ear {
     const T = ev.T ?? 84;
     // (One on one nobody hands it over: the two of them are up there, and it goes.)
     if (ev.by < 0 || s.park?.rules?.run) return;
-    this.checked = checkOf(ev.n, this.checked);
+    // (The same one the picture shows: court3d.ts asks with the same things.)
+    const has = s.ents[ev.e]?.team, guards = s.ents[ev.by]?.team;
+    const leads = has === undefined || guards === undefined || (s.score?.[guards] ?? 0) > (s.score?.[has] ?? 0);
+    this.checked = checkOf(ev.n, this.checked, ev.T, leads);
     if (T < TAPPED) return;
     const c = CHECKS[this.checked]!;
-    const at = (f: number, id: SoundId, vol: number, e: number) =>
+    const at = (f: number, id: SoundId, vol: number, e: number): void => {
       this.due.push({ n: ev.n + (f / CHECK_LONG) * T, id, vol, e });
+    };
     const floor = (a: number, b: number) => a + (b - a) * 0.55;
+    // (The nod: it never leaves his hands, the other one only puts a hand on it. Live is said as it is live.)
+    if (c.give >= CHECK_LONG) return at(CHECK_LONG / 2, "hands", 0.12, ev.by);
     if (c.how === "bounce") {
       at(floor(c.give, c.got), "stoneSoft", 0.2, ev.e);
       at(floor(c.back, c.has), "stoneHard", 0.26, ev.e);
