@@ -83,7 +83,7 @@ export class Again {
   }
   /** Low, from the side there is more field on, and coming round a little as it goes. */
   shot(): CamWant {
-    const m = this.twin.wr, side = m.x > FIELD_W / 2 ? -1 : 1, up = Math.max(0, (m as { z?: number }).z ?? 0);
-    return { fx: m.x, fy: m.y, back: 7.4, height: 2.1, ahead: 0, lookUp: 1.5 + up * 0.5, speed: 7, orbit: side * (1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
+    const m = this.twin.wr, side = m.x > FIELD_W / 2 ? -1 : 1;
+    return { fx: m.x, fy: m.y, back: 8.9, height: 2.2, ahead: 0, lookUp: 2, speed: 7, orbit: side * (1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
   }
 }
