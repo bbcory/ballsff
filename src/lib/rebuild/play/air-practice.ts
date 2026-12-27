@@ -663,7 +663,7 @@ export class AirPractice extends PlaySim {
     const room = inside > 0 ? r.x - this.room.left : this.room.right - r.x, out = dx * inside < -1 && room > 4;
     if (out && far > 5 && dy * W > -far * 0.8) return [0, 0];
     const x = dx / far + (out ? -inside * 0.8 : inside * 0.5), y = (dy / far) - W * 0.7, n = Math.hypot(x, y) || 1;
-    return [(x / n) * 0.75, (y / n) * 0.75];
+    return [(x / n) * 0.9, (y / n) * 0.9];
   }
   private covers(m: Man) {
     const w = this.free, r = this.wr;

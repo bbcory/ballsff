@@ -147,13 +147,14 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
           const a = last.get(m) ?? [];
           if (m.leap || !s.carry || s.carry.over) a.length = 0;
           else a.push(Math.hypot(...m.stick));
-          if (a.length > 3) a.shift();
+          if (a.length > 4) a.shift();
           last.set(m, a);
-          const [p, q, r] = a;
-          if (r !== undefined && (q! - p!) * (r - q!) < 0 && Math.min(Math.abs(q! - p!), Math.abs(r - q!)) > 0.2) jerks++;
+          // (Up, down and up again: once is a man who turns.)
+          const d = a.slice(1).map((v, i) => v - a[i]!);
+          if (d.length === 3 && d[0]! * d[1]! < 0 && d[1]! * d[2]! < 0 && Math.min(...d.map(Math.abs)) > 0.1) jerks++;
         }
       });
-      expect(jerks, f).toBeLessThanOrEqual(2);
+      expect(jerks, f).toBe(0);
     }
   });
 });
