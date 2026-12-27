@@ -41,7 +41,12 @@ export function lineups(side: Side, me: Player): { inn: Lineup; out: Lineup } {
   const at = Math.min(rank, n - 1);
   const inn = lineupFrom({ ...depth, [pos]: [...order.slice(0, at), me.id, ...order.slice(at)] }, roster);
   const out = lineupFrom({ ...depth, [pos]: order }, roster.filter((p) => p.id !== me.id));
-  return { inn, out };
+  // (A team short of men fills the hole with the best it has left, and that can be him: a receiver was taken as the second back, was missing
+  // at his own spot, and his game stopped on its first play. He stays where he plays; the hole is filled without him, as when he sits.)
+  const at0 = (l: Lineup) => [(l as unknown as Record<string, Player | Player[]>)[pos] ?? []].flat();
+  if (at0(inn).slice(0, n).some((p) => p.id === me.id)) return { inn, out };
+  const men = at0(out), mine = [...men.slice(0, at), me, ...men.slice(at)].slice(0, Math.max(1, men.length));
+  return { inn: { ...out, [pos]: pos === "QB" ? me : mine, rating: new Map(out.rating).set(me.id, me.ovr) }, out };
 }
 
 export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster as Player[]), side.roster as Player[]);
