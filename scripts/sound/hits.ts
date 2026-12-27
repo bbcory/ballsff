@@ -153,17 +153,15 @@ const hoops = tape("hoops", [
   [["posterRoar"], roar],
 ]);
 /** Against the others: how high each comes out (scripts/sound/hits.ts). */
+// (The hits start where the stand-ins were and are turned down in level.ts; the landing softer than the contact; the whistle as it was.)
 const LOUD = {
-  catchTwo: 0.71,
-  pads: 0.87,
-  padsHard: 0.8,
-  downGrass: 0.55,
-  downStone: 0.55,
-  posterRoar: 0.45,
-  whistle: 4.6,
+  downGrass: 0.7,
+  downStone: 0.7,
+  posterRoar: 0.35,
+  whistle: 0.6,
 };
 const next = {
-  hoops: { ...hoops, loud: { ...TAPES.hoops!.loud, posterRoar: 0.45 } },
+  hoops: { ...hoops, loud: { ...TAPES.hoops!.loud, posterRoar: 0.35 } },
   foot: { ...foot, loud: LOUD },
 };
 const s = readFileSync(F, "utf8");

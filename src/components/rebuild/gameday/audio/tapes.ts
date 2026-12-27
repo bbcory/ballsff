@@ -62,7 +62,7 @@ export const TAPES: Partial<Record<Sport, Tape>> = {
       squeak: 0.5,
       whistle: 0.6,
       horn: 0.8,
-      posterRoar: 0.45,
+      posterRoar: 0.35,
     },
   },
   foot: {
@@ -100,13 +100,10 @@ export const TAPES: Partial<Record<Sport, Tape>> = {
       whistle: [[7.14, 0.506]],
     },
     loud: {
-      catchTwo: 0.71,
-      pads: 0.87,
-      padsHard: 0.8,
-      downGrass: 0.55,
-      downStone: 0.55,
-      posterRoar: 0.45,
-      whistle: 4.6,
+      downGrass: 0.7,
+      downStone: 0.7,
+      posterRoar: 0.35,
+      whistle: 0.6,
     },
   },
 };
