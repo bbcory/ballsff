@@ -27,7 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, gangDown, GOT_HIM, HELPS, keepIn, LAST, LIES, lotBeaten, lotDown, LUNGES, MISSED, OUT_OF_THE_AIR, SLIDES, UP_FROM } from "./run-after";
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, gangDown, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, OUT_OF_THE_AIR, SLIDES, UP_FROM } from "./run-after";
 import { RunOne, STRUT, struts } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -3013,6 +3013,8 @@ export class Stage {
       const mv = moveOf(sim), won = mv?.won && mv.foe === b ? mv : null, flip = won ? won.way > 0 : turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0;
       // (In the air already: he comes down on nothing, each time another way.)
       if (LUNGES.test(foe.doing) && foe.through > 0.12 && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"], won?.kind)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
+      // (TWO ON TWO, the last man, who comes from in front without a lunge: this near he has thrown himself at him all the same.)
+      if (!foe.doing && !men.some((x) => x.id === b) && Math.hypot(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1]) < DIVES && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"], won?.kind)), { flip, in: 0.16, out: 0.2, speed: 1.25 });
       return foe.show("adStumble", { flip, in: 0.07, out: 0.22 });
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (LUNGES.test(this.rigs.get(x.id)?.doing ?? "")) this.slider = { who: x.id, at: 0 };
@@ -3140,8 +3142,6 @@ export class Stage {
   private slides = 0;
   /** The stiff arm that has been seen already. */
   private heldOff: RunMove | null = null;
-  /** The cut that has left the last man standing, seen already. */
-  private passed: RunMove | null = null;
   /** The corner whose lunge got nothing as the run ended, and since when he slides (0: he is still in the air). */
   private slider: { who: string; at: number } | null = null;
   private airBall = new AirBall();
@@ -3167,16 +3167,6 @@ export class Stage {
       // (Stiff-armed: pushed off to the side, on his feet.)
       const mv = moveOf(sim);
       if (mv && mv !== this.heldOff && mv.kind === "stiff" && mv.won && mv.foe === e.id) (this.heldOff = mv), has("lnShed", "nfl") && r.show("lnShed", { flip: mv.way < 0, in: 0.07, out: 0.18, speed: 1.3 });
-      // (TWO ON TWO: the last man, whom no word names. A hard cut as he comes near leaves him standing (TWO.last2): near enough he has thrown himself at him, else his feet cross.)
-      if (!m && e.side === "d" && mv && mv !== this.passed && (mv.kind === "juke" || mv.kind === "spin") && mv.foe !== e.id && mv.speed > 5 && sim.t - mv.at < 0.1) {
-        const h = w.men.find((x) => x.id === w.held), d = h ? Math.hypot(h.x - e.x, h.y - e.y) : 99;
-        if (h && d < LAST.near && !r.doing) {
-          this.passed = mv;
-          const flip = turn(r.heading, Math.atan2(h.x - e.x, h.y - e.y)) > 0;
-          if (d < LAST.dives && has("lsFace", "nfl")) r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], mv.kind)), { flip, in: 0.16, out: 0.2, speed: 1.25 });
-          else r.show("adStumble", { flip, in: 0.09, out: 0.22 });
-        }
-      }
       if (this.slider?.who === e.id && this.slider.at === 0) {
         if (!LUNGES.test(r.doing) || r.through > 0.55) this.slider = null;
         else if (r.through > 0.22) {
