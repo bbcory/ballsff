@@ -188,6 +188,14 @@ export const SHADOWED = {
   /** Past that it is men again: his corner sees the throw sooner and stays nearer (shares of the time and of the trail), and a second man is there (session.ts `doubled`). */
   tight: (p: Player) => Math.min(0.7, Math.max(0, known2(p) - 1) * 0.28),
 };
+/**
+ * A receiver better than this many overall: the best there is ends near the best season anybody ever had, not past it. (Cory, Dec 27, 2026: "real records".)
+ * From nothing at `from` to all of it at 97: tackles on him after a catch are surer (`after`). And there is an end to how much of the ball he gets by asking
+ * for it: so many times his share, from `least` to `top`, by how many of his cuts are on time (session.ts `most`; `fade` more at `from`, so no point he spends costs him). `dry`: none of the team's last so many throws came to him,
+ * and he is looked for first (session.ts `forgotten`), so it is spread over the game.
+ */
+export const STAR = { from: 88, after: 0.6, most: 1.8, cuts: 0.55, thumb: 4, least: 1.2, top: 2.1, fade: 0.3, dry: 4 };
+export const star = (p: Player) => (p.p === "WR" ? Math.max(0, Math.min(1, (p.ovr - STAR.from) / (97 - STAR.from))) : 0);
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.045);
 /** `flat`: how often a man he gets to in time goes on his back there and then. */

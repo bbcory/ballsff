@@ -16,7 +16,7 @@ import { SHAPE, type Move } from "../../src/lib/rebuild/play/arcade";
 import { cpuCarry } from "../../src/lib/rebuild/play/sim";
 import { SKILL as SLICES } from "../../src/lib/career/nfl/engine/slices";
 import { KEEN } from "../../src/lib/career/nfl/engine/keen";
-import { RATED } from "../../src/lib/rebuild/play/rated";
+import { RATED, STAR } from "../../src/lib/rebuild/play/rated";
 import { newSave, rosterOf } from "../../src/lib/rebuild/season";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "RB", games = "12", only = ""] = process.argv.slice(2);
@@ -26,6 +26,9 @@ const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save, x) });
 
 RATED.add(pos);
+// TRY={"per":2} : other numbers for how much they mind him (keen.ts), to find the right ones.
+if (process.env["BEST"]) Object.assign(STAR, JSON.parse(process.env["BEST"]));
+if (process.env["TRY"]) Object.assign(KEEN[pos as "RB"]!, JSON.parse(process.env["TRY"]));
 /** The average of the builds the position offers, at 26. */
 const usual: Ratings = Object.fromEntries(attrs.map((k) => [k, Math.round(t.starters.reduce((s, x) => s + (t.start(x.build, 26)[k] ?? 70), 0) / t.starters.length)]));
 /** With the ball: the move this rating is for. (Awareness: for somebody who makes the same move whatever comes.) */
@@ -116,6 +119,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
   if (hotSlice) { const s = g.sigs[0]; sigName = s?.name ?? "none"; g.sigs.splice(0, 9, ...(s && real ? [s] : lit && s ? [{ ...s, downs: 9999 }] : [])); }
   const f: Record<string, number> = {};
   let worth = 0;
+  const drives = new Map<number, number>();
   for (let b = g.next(), n = 0; b && n < 400; b = g.next(), n++) {
     if (real && b.ready && g.takeOver()) { b = g.beat; add(T, "takeovers a game", 1, 0); }
     if (real && b.hot) add(T, "plays with it on a game", 1, 0);
@@ -160,6 +164,9 @@ function game(r: Ratings, k: string, seed: number): Tally {
       if (rusher && s.phase === "live") { const m = d.me.mark ? s.byId.get(d.me.mark) : undefined; if (m && !d.me.free) bk = Math.max(bk, -0.6 - m.y); if (d.me.free && !loose) loose = s.t; }
     }
     const p = d.report(), x = p.result, me = d.me.id;
+    if (s.o.play.kind !== "run") drives.set(g.drive, (drives.get(g.drive) ?? 0) + (x.target === me && ["pass", "inc", "int"].includes(x.kind) ? 1 : 0));
+    if (s.o.play.kind === "pass" && d.job === "skill") add(T, "two men on him %", s.o.double ? 100 : 0);
+    if (x.kind === "pass" && x.target === me && x.yards >= 40) add(T, "catches of 40 a game", 1, 0);
     g.done(p);
     worth += p.score;
     if (d.job === "skill" && x.target === me && (x.kind === "run" || x.kind === "pass") && !x.td && x.by) { add(T, "tacklers beaten %", 100 * beat, beat + 1); add(T, "first man missed %", 100 * first); add(T, "men beaten after the first, a run", Math.max(0, beat - 1)); }
@@ -200,6 +207,9 @@ function game(r: Ratings, k: string, seed: number): Tally {
     if (pos === "RB" && x.kind === "run" && x.target === me) { add(T, "yards a run", x.yards); if (x.yards >= 20) add(T, "runs of 20 a game", 1, 0); T.set("best run", [Math.max(T.get("best run")?.[0] ?? 0, x.yards), 1]); add(T, "runs of 10 or more %", x.yards >= 10 ? 100 : 0); add(T, "runs for nothing %", x.yards <= 0 ? 100 : 0); }
     if (pos !== "QB" && x.kind === "fum") add(T, "fumbles a game", 1, 0);
   }
+  let [dry, most] = [0, 0];
+  for (const n of drives.values()) (dry = n ? 0 : dry + 1), (most = Math.max(most, dry));
+  add(T, "drives without a ball %", 100 * [...drives.values()].filter((n) => !n).length, drives.size); add(T, "two drives in a row without a ball, games %", most >= 2 ? 100 : 0); add(T, "three in a row, games %", most >= 3 ? 100 : 0);
   add(T, "right moves %", 100 * tried[0], tried[0] + tried[1]); [tried[0], tried[1]] = [0, 0];
   const r2 = g.result();
   for (const [q, v] of Object.entries(f)) if (q.includes(".")) add(T, `${q} a game`, v);
@@ -246,11 +256,13 @@ if (process.env["SEASON"]) {
   for (const o of process.env["SEASON"].split(",").map(Number)) for (const k of want.length ? want : [SLICES[pos as "RB"][0]!.k]) {
     const r = at(o), main = SLICES[pos as "RB"].find((x) => x.k === k)!.attrs[0]!;
     hotSlice = k;
-    for (const how of process.env["NEVER"] ? ["never"] : ["never", "real"]) {
+    for (const how of process.env["NEVER"] ? ["never"] : process.env["REAL"] ? ["real"] : ["never", "real"]) {
       real = how === "real";
       const l = Array.from({ length: G }, (_, i) => game(r, main, 1 + i));
+      if (process.env["FEATS"]) console.log(`FEATS thumb ${SKILL}: ` + [...new Set(l.flatMap((T) => [...T.keys()]))].filter((m) => /^(rec|cut|call)[.:].* a game$/.test(m)).sort().map((m) => `${m.replace(" a game", "")} ${(l.reduce((q, T) => q + (T.get(m)?.[0] ?? 0), 0) / G).toFixed(2)}`).join(", ") + ` | grade ${(l.reduce((q, T) => q + (T.get("his grade")?.[0] ?? 0), 0) / G).toFixed(1)}`);
       if (process.env["WHY"]) for (const m of [...new Set(l.flatMap((T) => [...T.keys()]))].filter((m) => m.startsWith("WHY")).sort()) { const [x, n] = l.reduce((q, T) => { const y = T.get(m) ?? [0, 0]; return [q[0] + y[0], q[1] + y[1]]; }, [0, 0]); console.log(`   ${m.slice(4)} ${(x / (n || G)).toFixed(1)}${n ? ` of ${n}` : ""}`); }
       const sum = (m: string) => l.reduce((x, T) => x + (T.get(m)?.[0] ?? 0), 0) / G;
+      if (pos === "WR" || pos === "TE") { const pc = (m: string) => (sum(m) * G / Math.max(1, l.reduce((x, T) => x + (T.get(m)?.[1] ?? 0), 0))).toFixed(0); console.log(`HIS ${pos} ${o} thumb ${SKILL} ${process.env["TRY"] ?? ""}${process.env["BEST"] ?? ""} ${how}: rec ${(17 * sum("rec a game")).toFixed(0)} yds ${(17 * sum("recyd a game")).toFixed(0)} td ${(17 * sum("rectd a game")).toFixed(0)} | after the catch ${pc("yards after the catch")}, caught ${pc("throws to him caught %")}%, of 40+ ${(17 * sum("catches of 40 a game")).toFixed(0)}, two on him ${pc("two men on him %")}% | drives without a ball ${pc("drives without a ball %")}%, games with two in a row ${pc("two drives in a row without a ball, games %")}%, three ${pc("three in a row, games %")}%`); }
       console.log(`${pos} ${t.overall(r)} ${sigName}, ${how === "real" ? "as it really is" : "never on"}: a season of 17 ${S17[pos]!.map((m) => `${m} ${(17 * sum(`${m} a game`)).toFixed(0)}`).join(", ")} ${pos === "RB" ? `, ${(sum("yards a run") / Math.max(1, l.reduce((x, T) => x + (T.get("yards a run")?.[1] ?? 0), 0) / G)).toFixed(1)} a run, a run of 20 or more every ${(1 / Math.max(0.01, sum("runs of 20 a game"))).toFixed(1)} games, best ${Math.max(...l.map((T) => T.get("best run")?.[0] ?? 0))}` : ""} | grade ${sum("his grade").toFixed(1)} | his plays ${sum("his plays a game").toFixed(0)} a game, with it on ${sum("plays with it on a game").toFixed(1)}, lit ${sum("takeovers a game").toFixed(1)} times`);
     }
   }
