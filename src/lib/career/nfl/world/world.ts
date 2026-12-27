@@ -7,7 +7,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
 import type { Pos } from "@/lib/rebuild/types";
 import { bookRows, footballStats } from "../../box";
-import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
+import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
@@ -17,13 +17,15 @@ import { FOOTBALL_GEAR } from "./gear";
 import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
-import { dropGuy, guysAfterDraft, guysAfterGame, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
+import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf } from "./run";
+import { beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
+import type { Names } from "../tale/names";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
 import { WORLD_VERSION, type ColState, type HsState, type NflWorld, type PreState, type ProState, type SchedGame } from "./state";
@@ -528,7 +530,7 @@ export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode
     const gap = clamp(6 + (hs.stars - 3) * 2.2, 3, 10);
     const usStr = Math.round(mine - gap + 2.6 + (hs.str - 52) * 0.35);
     const themStr = Math.round(mine - gap + 0.5 + (g.str - hs.str) * 0.45);
-    const us = makeRoster(w.seed, `hs:${hs.team.ab}`, usStr, "hs", w.start);
+    const us = seatHs(w, makeRoster(w.seed, `hs:${hs.team.ab}`, usStr, "hs", w.start), g.id);
     const them = makeRoster(w.seed, `hs:${g.vs.ab}:${g.id}`, themStr, "hs", w.start);
     return {
       sport: "nfl",
@@ -568,7 +570,7 @@ export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode
   const n = STARTERS_AT[p.pos] ?? 1;
   const place = placeOf(col, p);
   const us = col.roster.filter((x) => x.p !== p.pos || col.depth.indexOf(x.id) < 8);
-  const them = makeRoster(w.seed, `${g.vs.ab}:${col.run.year}`, g.str, "college", col.run.year);
+  const them = seatAcross(w, makeRoster(w.seed, `${g.vs.ab}:${col.run.year}`, g.str, "college", col.run.year), g.vs.ab);
   return {
     sport: "nfl",
     mode,
@@ -686,6 +688,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
     const g = hs.run.games.find((x) => x.id === todo && !x.res);
     if (g) {
       addGame(hs.run, g, r, true);
+      readGame(w, p.pos, g.id, r, true, g.vs.name, linkOf);
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
       hs.stars = starsAfter(hs.stars, r.grade);
@@ -705,6 +708,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
     }
   } else if (w.stage === "college" && w.col) {
     const backup = !isStarter(w.col, p);
+    readGame(w, p.pos, todo, r, !backup, w.col.run.games.find((x) => x.id === todo)?.vs.name ?? "", linkOf);
     collegePlayed(w, p, todo, r, facts, notes);
     if (w.col.phase === "season" || r.box) guysAfterGame(w, p, r.box, r.grade, notes);
     collegeCast(w);
@@ -725,12 +729,22 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       const place = proPlace(w.pro.league, p);
       return place > 0 && place <= ((STARTERS_PRO as Record<string, number>)[p.pos] ?? 1);
     })();
+    const league = w.pro.league, mine = leagueMe(league, p)?.t ?? -1;
+    const tonight = league.schedule.find((g) => g.hs == null && g.week === league.week && (g.h === mine || g.a === mine));
+    readGame(w, p.pos, todo, r, started, tonight ? (league.teams[tonight.h === mine ? tonight.a : tonight.h]?.n ?? "") : "", linkOf);
     proPlayed(w, p, r, facts, notes, started);
   }
   logForHof(w, facts);
   const b = breaksIn(facts);
   if (b) player.breaks = b;
   return step(w, facts, notes, player);
+}
+
+/** The new story begins (tale/): his friend is a certain man on this team from the first day. Does nothing after that, or past the first game. */
+export function beginTale(w0: NflWorld, p: CareerPlayer, names: Names): NflWorld {
+  const w = copy(w0), hs = w.hs;
+  if (hs && !hs.run.games.some((g) => g.res)) beginFriend(w, p.pos as FootballPos, names, makeRoster(w.seed, `hs:${hs.team.ab}`, 55, "hs", w.start), p.num);
+  return w;
 }
 
 /** A college-season mock: from the grade alone (the league doesn't exist yet), with a few picks of noise. */

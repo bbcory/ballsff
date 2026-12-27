@@ -26,6 +26,11 @@ export function toPlayer(c: CareerPlayer): Player {
 /** How many at his position are on the field in the game engine (it plays 11 personnel against nickel). */
 const ON_FIELD: Record<FootballPos, number> = { QB: 1, RB: 1, WR: 3, TE: 1, EDGE: 2, LB: 2, CB: 3, S: 2 };
 
+/** How many series a man on this roster gets before he sits (`series` on his roster entry; the new story's friend, one game): 0 = nobody. */
+export const seriesOf = (roster: Player[]): number => roster.reduce((n, x) => Math.max(n, (x as Player & { series?: number }).series ?? 0), 0);
+/** The same roster once those series are over. */
+export const satDown = (roster: Player[]): Player[] => roster.map((x) => ((x as Player & { series?: number }).series ? { ...x, ho: 1 as const } : x));
+
 /**
  * His team's lineup with him on the field (`inn`) and with him on the bench (`out`). On the field he takes the spot
  * his rating earns among the starters, or the last starting spot if it doesn't earn one: the coach put him in.
