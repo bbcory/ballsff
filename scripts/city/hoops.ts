@@ -19,11 +19,12 @@ import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { cageBoss, doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
+import { across, leaves, MEET, saysWay, town } from "./town";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const FIT = q.get("fit") === "1";
-const [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
+let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 const night = q.get("hour") === "night";
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
@@ -31,20 +32,22 @@ if (WALK) Object.assign(BOSS, cageBoss());
 const stats: Record<string, unknown> = {};
 const said: string[] = [];
 const tell = (w: string) => void said.push(w);
-(window as unknown as { STATS: unknown }).STATS = stats;
+(window as unknown as Record<string, unknown>)[town.on ? "STATS_HOOPS" : "STATS"] = stats;
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !LIVE;
 try {
   localStorage.setItem("bb-arcade", "1");
 } catch {
   /* a browser that keeps nothing */
 }
-const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: false, preserveDrawingBuffer: true });
-r.setPixelRatio(num("pr", Math.min(2, window.devicePixelRatio || 1)));
-r.setSize(W, Ht);
+const r = town.r ?? new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: false, preserveDrawingBuffer: true });
+if (!town.on) {
+  r.setPixelRatio(num("pr", Math.min(2, window.devicePixelRatio || 1)));
+  r.setSize(W, Ht);
+}
 r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
 const keep = <T extends { dispose(): void }>(o: T): T => o;
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 type Id = keyof typeof PLACES;
 /** A street standing: what is drawn, who moves in it, what holds one there. Walking, both are built before the first picture, so going round the corner loads nothing. */
 function stand(id: Id) {
@@ -58,6 +61,9 @@ function stand(id: Id) {
 const t0 = performance.now();
 const first: Id = q.get("place") === "gym" ? "gym" : "street";
 let now = stand(first);
+/** (With Coral Street walked in front of it, its pictures come in between.) */
+const breath = () => (town.on ? new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))) : null);
+await breath();
 const stands = WALK ? [now, stand(first === "gym" ? "street" : "gym")] : [now];
 stats["builtMs"] = Math.round(performance.now() - t0);
 Object.assign(stats, now.place.counts);
@@ -65,8 +71,10 @@ Object.assign(stats, now.place.counts);
 const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
 
 let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void } | null = null;
-// The player in front, as on the first corner.
-if (q.get("man") !== "0")
+// The player in front, as on the first corner. (In one town with it: the very same one, in what he has on.)
+const his = town.on ? town.you?.() : null;
+if (his) you = { at: [view.you[0], view.you[2], view.you[3]], into: (s) => town.you?.()?.into(s), put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
+else if (q.get("man") !== "0")
   try {
     const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
@@ -133,8 +141,8 @@ const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000)
 cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
 const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-const picture = Picture.can(r) ? new Picture(4, finish(grade)) : null;
-picture?.resize(r);
+const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? new Picture(4, finish(grade)) : null;
+if (!town.on) picture?.resize(r);
 const draw = () => {
   r.toneMappingExposure = night ? 1.12 : 1.0;
   r.info.reset();
@@ -153,8 +161,14 @@ for (const s of [...stands].reverse()) {
   // (And waited for: the graphics chip has really done it.)
   r.getContext().finish();
   for (const o of culled) o.frustumCulled = true;
+  // (Before the screen shows any of it he is back in Coral Street, and that is the picture again.)
+  if (town.on && town.at === "coral") {
+    if (town.scene) his?.into(town.scene);
+    town.draw?.();
+    await breath();
+  }
 }
-for (let i = 0; i < 12; i++) {
+for (let i = 0; i < (town.on ? 0 : 12); i++) {
   now.place.tick(num("t", 40) + i / 30);
   draw();
   if (i % 4 === 0) await new Promise((ok) => requestAnimationFrame(ok));
@@ -178,8 +192,10 @@ const count = () => {
   });
   Object.assign(stats, { hour: night ? "night" : "day", draws: r.info.render.calls, triangles: r.info.render.triangles, pictures: seen.size, MB: +([...seen.values()].reduce((a, b) => a + b, 0) / 1048576).toFixed(1), programs: r.info.programs?.length ?? 0, said });
 };
-count();
-document.title = "done";
+if (!town.on) {
+  count();
+  document.title = "done";
+}
 if (LIVE) {
   let last = performance.now();
   /** The real game is on: the street stands still and costs nothing. */
@@ -187,9 +203,10 @@ if (LIVE) {
   const step = WALK && you ? strolls(you) : null;
   const go = (at: number) => {
     requestAnimationFrame(go);
-    const dt = Math.min(0.1, (at - last) / 1000);
+    // (Never backwards: a picture's own time can be a little before the moment this was started.)
+    const dt = Math.min(0.1, Math.max(0, (at - last) / 1000));
     last = at;
-    if (inside) return;
+    if (inside || (town.on && town.at !== "hoops")) return;
     now.place.tick(num("t", 40) + at / 1000);
     for (const m of now.movers) m(dt);
     step?.(dt, at / 1000);
@@ -215,7 +232,7 @@ if (LIVE) {
     const enter = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)") as HTMLButtonElement;
     enter.textContent = "Go in";
     const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
-    const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
+    const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "hoops") ? "block" : "none");
     const cv = r.domElement;
     cv.style.touchAction = "none";
     const move = () => {
@@ -255,7 +272,7 @@ if (LIVE) {
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
-    let [bend, turning, pushed] = [0, false, 0];
+    let [bend, turning, pushed, pushing] = [0, false, 0, false];
     const corner = (to: (typeof now.street.exits)[number]) => {
       const other = stands.find((s) => s.id === to.to);
       if (turning || !other) return;
@@ -274,6 +291,28 @@ if (LIVE) {
       }, 150);
     };
     let here: (typeof now.street.doors)[number] | null = null;
+    // Coral Street, past the top of this one: out there, and in again from there.
+    let way = "";
+    const leave = () => {
+      [here, enter.style.display, sign.style.display] = [null, "none", "none"];
+      town.cross("coral", me.x, bend || pushing ? pushed : null);
+    };
+    if (town.on)
+      town.come.hoops = (x, push2) => {
+        const size = r.getSize(new THREE.Vector2());
+        if (size.x !== W || size.y !== Ht) ([W, Ht] = [size.x, size.y]), (cam.aspect = W / Ht), cam.updateProjectionMatrix();
+        (window as unknown as { WALK: unknown }).WALK = me;
+        // (Not from there: out of a door, or put here.)
+        if (Number.isFinite(x)) {
+          now = stands.find((s) => s.id === "street")!;
+          map = walksOn(now.street);
+          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
+          pushed = push2 ?? 0;
+        }
+        u.into(now.scene);
+        show(thumb.id >= 0);
+      };
     const goIn = () => {
       const at = here;
       if (inside || !at) return;
@@ -295,11 +334,12 @@ if (LIVE) {
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
     if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
-    (window as unknown as { WALK: unknown }).WALK = me;
+    if (!town.on) (window as unknown as { WALK: unknown }).WALK = me;
     return (dt: number, t: number) => {
       const held = (k: string) => (keys.has(k) ? 1 : 0);
       const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
       const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
+      pushing = p.much > 0;
       if (p.much <= 0) bend = 0;
       else if (!bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
@@ -318,6 +358,7 @@ if (LIVE) {
       }
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
+      if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
       me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
       const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
@@ -329,6 +370,8 @@ if (LIVE) {
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
       for (const { door, gold } of rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.z, me.heading, true) : "";
+      if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
       const at = map.door(me.x, me.z);
       if (at !== here) {
         here = at;

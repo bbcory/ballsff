@@ -28,6 +28,7 @@ import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shov
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
+import { across, leaves, MEET, saysWay, town } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -60,6 +61,7 @@ r.setSize(W, Ht);
 r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+Object.assign(town, { r, env });
 
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
@@ -74,7 +76,7 @@ interface Stand {
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
-  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void> };
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
   /** `near`: nothing nearer to the camera than this is drawn (feet). */
   view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
   /** Where a place in the world is on the screen (dots), or null when it is not in the picture. */
@@ -156,7 +158,9 @@ async function stand(night: boolean): Promise<Stand> {
       scene.add(ath.root, dark);
       if (walking) {
         let [clock, pace, first] = [0, 0, true];
+        let home = scene;
         you = {
+          into: (s) => void (home = s).add(ath.root, dark),
           at: [x, y, z, turn],
           put(px, py, pz, heading) {
             ath.root.position.set(px, py, pz);
@@ -179,9 +183,9 @@ async function stand(night: boolean): Promise<Stand> {
             a.root.position.copy(ath.root.position);
             a.root.rotation.y = ath.root.rotation.y;
             a.root.updateMatrixWorld(true);
-            scene.remove(ath.root);
+            home.remove(ath.root);
             man.dispose();
-            scene.add(a.root);
+            home.add(a.root);
             [ath, man, first] = [a, m, true];
           },
         };
@@ -287,6 +291,7 @@ async function stand(night: boolean): Promise<Stand> {
   const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
   const picture = Picture.can(r) ? keep(new Picture(4, finish(grade))) : null;
   stats["glow"] = !!picture;
+  Object.assign(town, { picture, scene });
   const frame = () => {
     const wide = W > Ht;
     r.setSize(W, Ht);
@@ -395,7 +400,7 @@ stats["lastPictureMs"] = +ms.toFixed(1);
 if (q.get("save")) {
   await fetch(`/shot?name=${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((b2) => ok(b2!))) }).catch(() => undefined);
 }
-document.title = "done";
+if (!town.on) document.title = "done";
 waiting?.remove();
 
 // ── moving, and measured ─────────────────────────────────────────────────
@@ -434,7 +439,7 @@ if (LIVE) {
   };
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks; the thumb, from where it came down; the keys held. */
-  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, door: "" as string | null, shop: false, rack: "", wait: false };
+  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false };
   const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   const keys = new Set<string>();
   const round = { side: 0 };
@@ -449,6 +454,10 @@ if (LIVE) {
     const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: keys.has("Shift") ? 1 : 0.6 } : { x: 0, y: 0, much: 0 };
     // (Through a door, the thumb counts again only once it has let go: else he walks on into the first thing inside.)
     if (me.wait && p.much === 0) me.wait = false;
+    // (Come round from the other part of town with the thumb held: it carries him straight on until it is lifted.)
+    const pushed = p.much > 0 ? Math.atan2(p.y, p.x) : null;
+    if (pushed === null) me.bend = 0;
+    else if (me.bend) [p.x, p.y] = [p.x * Math.cos(me.bend) - p.y * Math.sin(me.bend), p.x * Math.sin(me.bend) + p.y * Math.cos(me.bend)];
     const want = me.wait ? 0 : paceOf(p.much);
     if (me.shop) return within(u, p, want, dt);
     let went = 0;
@@ -478,10 +487,12 @@ if (LIVE) {
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
     now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
-    if (door !== me.door) {
-      me.door = door;
-      sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : "";
-      sign.style.opacity = door ? "1" : "0";
+    const on = town.on && !door ? saysWay("coral", me.z, me.heading, !!town.come.hoops) : "";
+    if (town.on && leaves("coral", me.z)) town.cross("hoops", me.x, pushed);
+    if (door !== me.door || on !== me.way) {
+      [me.door, me.way] = [door, on];
+      sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : on;
+      sign.style.opacity = door || on ? "1" : "0";
     }
     // At DRIP SHOP's door, walking at it: in.
     if (want > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
@@ -614,7 +625,15 @@ if (LIVE) {
     shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
     document.body.append(ring, knob, sign, dim, shelf);
     cv.style.touchAction = "none";
-    const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
+    const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
+    Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
+    town.come.coral = (x, pushed) => {
+      now.you?.into(now.scene);
+      Object.assign(me, { x: across(x), z: MEET.coral.into, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), back: CAM.back, way: "" });
+      (window as unknown as { WALK: unknown }).WALK = me;
+      show(thumb.id >= 0);
+      was = hour();
+    };
     const place2 = () => {
       const len = Math.hypot(thumb.dx, thumb.dy);
       const k = len > 56 ? 56 / len : 1;
@@ -651,6 +670,12 @@ if (LIVE) {
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
   const step = (at: number) => {
+    if (town.on && town.at !== "coral") {
+      // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
+      if (last) hush();
+      [last, was] = [0, hour()];
+      return void requestAnimationFrame(step);
+    }
     const a = performance.now();
     move(hour());
     now.draw();
