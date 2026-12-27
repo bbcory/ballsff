@@ -99,15 +99,25 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
           {view.alone && !d.over && !flying && (
             <div className="absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] flex justify-center">
               <span role="status" className="rounded-full bg-background/75 px-3 py-1 text-[12px] font-bold text-foreground/80">
-                Your friend left. The computer plays their receiver.
+                The computer plays your friend's receiver.
               </span>
             </div>
           )}
           {view.waiting && !d.over && (
-            <div className="absolute inset-x-0 top-1/3 flex justify-center">
+            <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-2">
               <span role="status" className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">
                 Waiting for your friend
               </span>
+              {view.never && (
+                <div className="pointer-events-auto flex w-full max-w-xs flex-col gap-2 px-4">
+                  <button type="button" onClick={() => game.carryOn()} className="min-h-12 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">
+                    Play with a computer teammate
+                  </button>
+                  <button type="button" onClick={onLeave} className="min-h-12 rounded-2xl border border-border bg-background/90 px-5 font-semibold text-foreground">
+                    Leave
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {d.over && (
