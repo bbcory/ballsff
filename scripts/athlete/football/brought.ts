@@ -28,7 +28,7 @@ const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezNam
 const said: Record<string, number> = {}, seen: Record<string, number> = {}, beaten: Record<string, number> = {}, order: string[] = [], leaps: string[] = [], off: string[] = [], why: Record<string, number> = {}; let twice = 0, clock = 0, downs = 0, pictures = 0;
 const add = (o: Record<string, number>, k: string) => void (o[k] = (o[k] ?? 0) + 1), hips = new Map<string, THREE.Vector3>(), was = new Map<string, string>();
 const TACKLE = /^(ly|tk(?!Wh|Ready|Low|Square)|sack|ko(?!U|Flex|Stare|Truck)|rbDrag)/, BEATEN = /^(ls|adStumble|tkWh|miss|lnShed|dbLost|pkUnder|koTruck)/;
-const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
+const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
   for (const e of ev) { const m = /^(air:(tackle|cut|lunge|td)|beat|broken|run$|pass$|sack|ko)/.exec(e); if (m) add(said, m[0] + (e.endsWith(":low") ? ":low" : "")); }
@@ -46,6 +46,9 @@ function look(s: Any, ev: string[]) {
   for (const e of s.ents) {
     const r = st.rigs.get(e.id); if (!r?.ath) continue;
     const p = r.ath.bones[0].getWorldPosition(new THREE.Vector3()), o = hips.get(e.id), d = o ? Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(e.vx, e.vy) * g : 0, had = was.get(e.id) ?? ""; hips.set(e.id, p); was.set(e.id, r.doing);
+    // (His head, and the quickest hand or foot, as a tackle begins and while it lasts: yards in one picture, his running taken off.)
+    { const hs = [4, 9, 15, 19, 23].map((b) => r.ath.bones[b].getWorldPosition(new THREE.Vector3())), w = parts.get(e.id), run = Math.hypot(e.vx, e.vy) * g; parts.set(e.id, hs);
+      if (w && s.t > 0.3 && /^(ly|tk|up)/.test(r.doing)) { const t1 = hs.map((h, k) => h.distanceTo(w[k]!) - run), o1 = (quick[r.doing] ??= [0, 0]); o1[0] = Math.max(o1[0]!, +t1[0]!.toFixed(2)); o1[1] = Math.max(o1[1]!, +Math.max(...t1.slice(1)).toFixed(2)); } }
     if (d > 0.45 && r.doing && s.t > 0.3) leaps.push(`${d.toFixed(2)} ${r.doing || "-"} <${had || "-"} ${r.through.toFixed(2)}`);
     if (r.doing === had || !r.doing) continue;
     if (BEATEN.test(r.doing)) add(beaten, r.doing);
@@ -83,4 +86,4 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
 }
 if (sheet) await fetch(`/shot?name=tk/${q.get("save") ?? "brought"}`, { method: "POST", body: await new Promise<Blob>((ok) => pic.toBlob((b) => ok(b!), "image/png")) });
 const top = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]));
-(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
+(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";

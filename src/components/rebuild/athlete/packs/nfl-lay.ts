@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "45e0bc9b",
-  bytes: 63743,
+  file: "181ac137",
+  bytes: 63229,
   like: {
     lySide: "tkSide1",
     lySideb: "tkSide1b",

@@ -88,7 +88,7 @@ export function lotDown(h: LotHit, last: string | undefined, n: number): { id: s
 export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : null);
 
 /** How far the runner goes in each before he lies (his own heights): away from the tackler, and on the way he ran. As drawn (pk_lay.py). */
-const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.23, 1.35], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86] };
+const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.26, 1.6], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86] };
 /** So far from the side line he has to lie (yards, his hips): at the Lot there is a fence. */
 const CLEAR = 1.1;
 /**

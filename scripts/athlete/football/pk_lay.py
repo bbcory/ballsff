@@ -128,11 +128,12 @@ def lyRide():
 @one("tkSwing", "Run down from the side: caught round the chest at full speed, the two of them wheel half round each other and land one behind the other", hit=True)
 def lyWheel():
     n = 38
+    # (He lets go of him half-way round: they end a body apart, or the man would get up in his arms.)
     a = swung(limbs(runner(n, [(0, 2.9), (5, 2.2), (n - 1, 1.8)]), "split", [(0, 0), (5, 0.2), (11, 0.5), (19, 0.2), (n - 1, 0.2)]), [(0, 0), (3, 0), (18, 1.7), (n - 1, 1.7)])
-    flung(a, 7, 19, 0.07, ((-0.45, 0, 0.89), 1.40), (-0.60, 1.95), snap=1.1)
-    b = comer(n, [(0, 3.0), (5, 2.3), (12, 1.6), (19, 0.6), (24, 0)], (0.30, -0.08), -0.16, [(0, 0.48), (8, 0.45), (19, 0.17)], [(0, 0.34), (8, 0.20), (19, -0.80)], turn=[(0, 0), (8, 0.6), (19, 1.4)], tip=[(0, 0), (8, 0), (19, 0.35)], shape="sit", at=(8, 17), up=0.04)
-    a, b = fight([a, b], [PIN(n, 19, 2), PIN(n, 17, 3)], [LAID, LAID], grips=[(1, "handp", 0, "chest", 0.14, 3, 13), (1, "handn", 0, "chest", 0.14, 3, 13)], size=[1, 1.2], ground_mu=0.42)
-    return [apart(a, 0.26, [(0, 0), (8, 0), (19, 1)]), reach(apart(b, 0.20, [(0, 0), (8, 0), (20, 1)]), [(0, 0), (1, 0), (6, 1), (24, 1), (31, 0)])]
+    flung(a, 7, 19, 0.07, ((-0.45, 0, 0.89), 1.40), (-0.70, 2.55), snap=1.1)
+    b = comer(n, [(0, 3.0), (5, 2.3), (11, 1.5), (15, 0.3), (18, 0)], (0.30, -0.08), -0.16, [(0, 0.48), (8, 0.45), (19, 0.17)], [(0, 0.34), (8, 0.20), (19, -0.80)], turn=[(0, 0), (8, 0.6), (19, 1.4)], tip=[(0, 0), (8, 0), (19, 0.35)], shape="sit", at=(8, 17), up=0.04)
+    a, b = fight([a, b], [PIN(n, 19, 2), PIN(n, 17, 3)], [LAID, LAID], grips=[(1, "handp", 0, "chest", 0.14, 3, 9), (1, "handn", 0, "chest", 0.14, 3, 9)], size=[1, 1.2], ground_mu=0.42)
+    return [apart(a, 0.26, [(0, 0), (8, 0), (19, 1)]), reach(apart(b, 0.20, [(0, 0), (8, 0), (20, 1)]), [(0, 0), (1, 0), (6, 1), (37, 1)])]
 
 
 # ── the lunge that a cut has answered: he comes out of it on his own, the way he was going, and is on his feet again as the rules let him run ────────────────
