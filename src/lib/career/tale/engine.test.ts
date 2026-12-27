@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { CareerSave } from "../contract";
 import { checkPack, fakeCareer, fakeWorld } from "./check";
-import { answerTale, isTale, startTale, taleBefore, taleStep, type TaleKit } from "./engine";
+import { answerTale, isTale, readsOn, startTale, taleBefore, taleStep, type TaleKit } from "./engine";
 import type { Moment, TalePack } from "./types";
 
 const ok = () => true;
@@ -93,6 +93,13 @@ describe("the new story's engine", () => {
     const away: TalePack = { ...PACK, moments: [{ ...base, id: "all.gus.gym", thread: "all.gus", kind: "talk", lines: [{ who: "gus", t: "He's hurt. Are you going over there?" }], choices: [{ id: "go", t: "Go", away: true, lines: [{ who: "ray", t: "It's the left one." }] }, { id: "stay", t: "Stay", lines: [{ who: "gus", t: "Good." }] }] }] };
     const q = taleStep([away], { world: fakeWorld, tale: [away] }, startTale([away], { ...fakeCareer(3), storyMode: "full" }), { games: 1, last: game }).save.story.queue[0]!;
     expect(isTale(q) && q.choices!.map((c) => c.away)).toEqual([true, undefined]);
+  });
+  it("an old scene that goes on from one of the new story's keeps its last line and its question, once he has been through that one", () => {
+    const old = { id: "all.hs.signing", kind: "scene" as const, from: "parent" as const, name: "Dad", at: 4, when: "Signing day", beats: [{ who: "narrator" as const, name: "", t: "A table." }, { who: "narrator" as const, name: "", t: "You write your name." }], choices: [{ id: "a", t: "Thanks" }] };
+    const s = make();
+    expect(readsOn(old, s)).toBe(old);
+    const been = readsOn(old, { tale: { ...s.tale!, seen: { "nfl.friend.the-table": { at: 3 } } } });
+    expect([been.beats.map((b) => b.t), been.choices]).toEqual([["You write your name."], old.choices]);
   });
   it("a career made before it has none of it", () => {
     const old = fakeCareer(3);

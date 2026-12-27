@@ -151,7 +151,9 @@ export function hsTodos(w: NflWorld): Todo[] {
     return out;
   }
   if (!hs.top3 || hs.top3.length < 3) {
-    const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab));
+    // (The ones he went to see come first: they are the ones he is most likely to name.)
+    const seen = (ab: string) => (hs.visits.includes(ab) ? 0 : 1);
+    const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab)).sort((a, b) => seen(a) - seen(b));
     if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
       const n = (hs.top3?.length ?? 0) + 1, more = Math.min(3, hs.offers.length) - (n - 1);
       return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? "Name your top three" : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];

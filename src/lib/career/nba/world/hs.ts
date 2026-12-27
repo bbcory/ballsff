@@ -144,7 +144,7 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     ];
   }
   if (hs.step === "signed") return [{ id: "campus", kind: "advance", title: `Leave for ${SCHOOLS[hs.going!]!.name}`, note: "One summer, two bags, and a room you share with somebody you haven't met." }];
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
   return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);

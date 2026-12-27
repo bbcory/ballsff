@@ -12,7 +12,7 @@ import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
-import { isTale } from "@/lib/career/tale/engine";
+import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { TabTour } from "@/components/rebuild/app/tour";
@@ -92,6 +92,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [notesWhen, setNotesWhen] = useState("");
   /** Notes that wait until the scene in front of them has been read ("You open the season behind ..." came over the signing table). */
   const [held, setHeld] = useState<{ notes: string[]; when: string } | null>(null);
+  /** What a pick's card would have said, as the first line of the talk that pick brought. */
+  const [lead, setLead] = useState<{ id: string; t: string } | null>(null);
   /** Picked so far on a page where several are picked at once. */
   const [several, setSeveral] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
@@ -157,10 +159,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   // (Off: what the new story still wants to ask waits until it is on again.)
   const known = save.storyMode === "off" ? save.story.queue.filter((q) => !isTale(q)) : save.story.queue;
+  /** The longest a card's words may be to open a talk as its first line. */
+  const LEAD_MAX = 230;
   /** Shown before and put off: it waits behind everything new. */
   const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
   const waiting = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
-  const scene = waiting[0];
+  const front = waiting[0] && readsOn(waiting[0], save);
+  const led = !!front && lead?.id === `${front.id}${front.at}`;
+  const scene = !front || !led ? front : isTale(front) ? { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t, id: "narrator" }, ...front.beats] } : { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t }, ...front.beats] };
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   const unread = waiting.some((q) => !putOff(q));
   useEffect(() => {
@@ -178,7 +184,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (ns.length === 1 && ns[0]!.length < 90) toast(ns[0]);
     else if (ns.length) (setNotes(ns), setNotesWhen(when));
   };
-  const settle = (out: Out) => {
+  /** `picked`: he chose something on a page (a school to visit, his top three). */
+  const settle = (out: Out, picked = false) => {
     set(out.save);
     setTodo(null);
     // His last team's colors: by now he has no team.
@@ -187,8 +194,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setSeveral([]);
     // A scene that must be read now comes first: what the step said waits behind it.
     const was = new Set(save.story.queue.map((q) => `${q.id}${q.at}`));
-    if (out.notes.length && out.save.storyMode !== "off" && out.save.story.queue.some((q) => !was.has(`${q.id}${q.at}`))) return setHeld({ notes: out.notes, when: now.when });
-    tellNotes(out.notes, now.when);
+    const fresh = out.save.storyMode === "off" ? undefined : out.save.story.queue.find((q) => !was.has(`${q.id}${q.at}`));
+    if (!fresh) return tellNotes(out.notes, now.when);
+    // Arcade, after a pick: the talk it brought opens at once, and what the card would have said is its first line (job 46).
+    if (arcade && picked) {
+      setReading(true);
+      const said = out.notes.filter((n) => !/^Visited /.test(n)).join(" ");
+      if (said.length <= LEAD_MAX && !(isTale(fresh) && fresh.tale.brief)) return setLead(said ? { id: `${fresh.id}${fresh.at}`, t: said } : null);
+    }
+    if (out.notes.length) setHeld({ notes: out.notes, when: now.when });
   };
   /** Several picked on one page: each is done as if picked alone, one after another, and what they said comes together. */
   const doSeveral = (t: Todo, ids: string[]) =>
@@ -202,7 +216,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         notes.push(...out.notes);
         facts.push(...out.facts);
       }
-      if (out) settle({ ...out, notes, facts });
+      if (out) settle({ ...out, notes, facts }, true);
     });
   /** Some steps play out a whole league's week or summer. The waiting sign gets on screen before the work starts; it only fades in if the work is slow. */
   const work = (f: () => void) => {
@@ -232,7 +246,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       setDid(out.practice ?? null);
     });
   };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade })));
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade }), !!input?.option && (t.kind === "choice" || t.kind === "decision")));
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
   const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option }, { show: !!arcade })));
   const start = (t: Todo) => {
@@ -295,7 +309,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     // Goes on to whoever is next, but never back to somebody he just put off.
     const waits = isTale(scene) && !!s.tale?.open.includes(scene.id);
     if (waits) setLater((was) => [...was, scene.id]);
-    if (!waiting.some((q) => q !== scene && !putOff(q))) setReading(false);
+    if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q))) setReading(false);
   };
   const night = draft ? kit.world.draftNight(save.world) : null;
 
