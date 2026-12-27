@@ -3624,12 +3624,15 @@ export class Rig {
   private holds: [string, string] = ["", ""];
   /** The last of each kind each man did: never twice running. By who he is, one for the whole court: he may come back on in another place. */
   did = new Map<string, string>();
+  /** What anybody on this court did last, by kind: two men don't do the same one after the other. Set by the court, never between two phones. */
+  heard: Map<string, string> | null = null;
   /** How good he is at everything (gameday/fit.ts). */
   private sk: Skills | undefined;
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
-    const m = oneOf(pool, id, n, this.did.get(id + kin), this.sk);
+    const m = oneOf(pool, id, n, this.did.get(id + kin), this.sk, this.heard?.get(kin));
     this.did.set(id + kin, m);
+    this.heard?.set(kin, m);
     return ready<Move>(m, "nba");
   }
   /** What he is running for, and for how long he has been. */
