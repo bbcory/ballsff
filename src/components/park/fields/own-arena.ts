@@ -268,6 +268,8 @@ export function ownArena(
 
     private tick(clock: number, hype: number) {
       const dt = Math.max(0, Math.min(0.1, clock - this.now));
+      // (The clock was put on, for a replay: no more paper comes down.)
+      if (clock - this.now > 5) this.rain = 0;
       this.now = clock;
       this.shared.uTime.value = clock;
       this.shared.uHype.value = hype;
