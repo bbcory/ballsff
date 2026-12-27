@@ -203,7 +203,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (arcade && picked) {
       setReading(true);
       const said = out.notes.filter((n) => !/^Visited /.test(n)).join(" ");
-      if (said.length <= LEAD_MAX && !(isTale(fresh) && fresh.tale.brief)) return setLead(said ? { id: `${fresh.id}${fresh.at}`, t: said } : null);
+      // (Only for a talk of the old kind, which is about the pick: a visit, the signing. The new story's moments have a place and people of their own, and a school's promise over the friend in his gym read as his.)
+      if (said.length <= LEAD_MAX && !isTale(fresh)) return setLead(said ? { id: `${fresh.id}${fresh.at}`, t: said } : null);
     }
     if (out.notes.length) setHeld({ notes: out.notes, when: now.when });
   };
@@ -466,7 +467,17 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
       {todo && ["choice", "decision"].includes(todo.kind) && (
-        <Page title={todo.title} onBack={() => setTodo(null)}>
+        <Page
+          title={todo.title}
+          onBack={() => setTodo(null)}
+          foot={
+            todo.many ? (
+              <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta disabled:opacity-50">
+                {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
+              </button>
+            ) : undefined
+          }
+        >
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
             {(todo.options ?? []).map((o) => (
@@ -493,11 +504,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             ))}
           </div>
-          {todo.many && (
-            <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta sticky bottom-3 mt-4 w-full disabled:opacity-50">
-              {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
-            </button>
-          )}
         </Page>
       )}
       {ride && <Ride ask={ride.ask} onDone={ride.open} />}
