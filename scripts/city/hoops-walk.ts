@@ -177,7 +177,7 @@ export const GYM_ST: StreetMap = {
   bounds: { x0: -24, x1: 28, z0: -147, z1: 34 },
   boxes: [
     { name: "the Old Gym's steps", x0: 19.8, x1: 28, z0: -54.8, z1: -33.2 },
-    { name: "the chalk board", x0: 21.4, x1: 25.6, z0: -30.5, z1: -29.8 },
+    { name: "the chalk board", x0: 22.4, x1: 26.6, z0: -21.6, z1: -18 },
     { name: "the rail", x0: -40, x1: -8, z0: -143.2, z1: -142.8 },
     { name: "the rail", x0: 8, x1: 40, z0: -143.2, z1: -142.8 },
     // (Past the houses the pavement goes on both ways, but there is nothing built to walk to.)

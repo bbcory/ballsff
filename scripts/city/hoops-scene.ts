@@ -380,8 +380,8 @@ export function gym(o: PlaceOptions): Place {
   F.wall([72, 0, g0], [28, 0, g0], 34, L.brickPlain, { cell: 8 });
   block({ x0: 26.4, x1: 80, y0: 0, y1: 35, z0: g0, z1: g1 });
   // What is by the door: the stool, the chalk board, bikes against the wall, a lamp over the arch.
-  tube(20.6, -31, 0.5, 2.9, 0.75, 0.6, wood);
-  G.wall([21.6, 0.9, -30.2], [25.4, 0.9, -30.2], 5, M.winner, { cell: 9 });
+  tube(25.4, -20.6, 0.5, 2.9, 0.75, 0.6, wood);
+  G.wall([22.6, 0.9, -18.4], [26.4, 0.9, -18.4], 5, M.winner, { cell: 9 });
   bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
   ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
   if (night) {
@@ -464,12 +464,11 @@ export function gym(o: PlaceOptions): Place {
 
   // ── who is about ──
   const folk: (Person & { play?: boolean })[] = [
-    who(20.6, 1.4, -31, -R + 0.4, "#f4f4f0", "#4a6f9e", 1, 1.0),
+    who(25.4, 1.4, -20.6, -R + 0.4, "#f4f4f0", "#4a6f9e", 1, 1.0),
     who(-25, 1, -52, -0.6, "#5d6a72", "#27324f", 0, 0.95),
     // Two on their way in, one coming out with a towel.
     who(18.8, 0.5, -59.4, -0.5, "#f08a2c", "#20242c", 0, 1.06),
     who(17.2, 0.5, -62.2, 0.7, "#f4f4f0", "#27324f", 0, 1.02),
-    who(22.6, 2, -39, -R + 0.5, "#b3261e", "#20242c", 0, 1.04),
     // The Shore: a game of six, and those along the rail.
     ...([[mx - 5, -188, 3.4, 0], [mx + 4, -186, 2.8, 1], [mx - 9, -180, 2.4, 1], [mx + 9, -178, 3.8, 0], [mx, -176, 3.1, 1], [mx + 1, -191, 0.2, 0]] as const).map(([x, z, turn, t], i) => who(x, 0.1, z, turn, t ? "#f4f4f0" : "#1f6fb5", t ? "#27324f" : "#20242c", 0, 1.04 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
     ...[-22, -17, -13, 10, 14.6, 19, 24, 29].map((x, i) => who(x, 0.5, -141.4, Math.PI + 0.12 * (i % 3) - 0.1, ["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#7a4a8a", "#f4f4f0", "#2e8b57", "#27324f"][i]!, i % 2 ? "#3a3a4a" : "#d8c39a", 0, 0.92 + (i % 3) * 0.05)),
@@ -497,6 +496,8 @@ export function gym(o: PlaceOptions): Place {
       ["big-man", 21, -58.6, -0.4, 0.5],
       ["skater", -6.4, -58, 0.3, 0, "walk"],
       ["shopkeeper", -20.6, -88, R, 0.5],
+      // Coming out, arms folded: he sat this one out.
+      ["painter", 23, -38.6, -R + 0.4, 2],
     ],
     folk,
     walks,
