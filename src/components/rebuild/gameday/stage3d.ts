@@ -2752,6 +2752,8 @@ export class Stage {
   /** One whole picture has been drawn and is through the graphics chip, on the glass (chip-done.ts); and one is on its way there. */
   private seen = false;
   private settling = false;
+  /** Which screen's first picture: one that was on its way for the screen before says nothing about this one. */
+  private screen = 0;
   /** His first picture is there to be seen, or nothing holds it back. A cover stays until then, and nothing starts before it. Online, a pick counts from here. */
   get up(): boolean {
     return !this.ahead || !arcadeFootball() || (this.ready && this.seen);
@@ -5933,7 +5935,8 @@ export class Stage {
     late.length = 0;
     if (this.ahead && !this.seen && arcadeFootball()) {
       this.settling = true;
-      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => ((this.settling = false), (this.seen = true)));
+      const mine = this.screen;
+      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true))));
     }
   }
 
@@ -6008,7 +6011,8 @@ export class Stage {
   /** The next screen is about to use it: nothing left over from the last one but the building, the men and the paint. */
   rest() {
     this.skew = this.now;
-    this.seen = false;
+    this.seen = this.settling = false;
+    this.screen++;
     this.sim = null;
     this.cam.set = false;
     this.loose = this.hop = this.show = this.fum = this.meet = null;
@@ -6050,7 +6054,8 @@ export class Stage {
 export interface Lent {
   stage: Stage;
   canvas: HTMLCanvasElement;
-  back: () => void;
+  /** `keep`: how long it waits for the next screen (milliseconds). */
+  back: (keep?: number) => void;
 }
 let parked: { stage: Stage; canvas: HTMLCanvasElement; gone: ReturnType<typeof setTimeout> } | null = null;
 const clearPark = () => {
@@ -6084,12 +6089,12 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
   return {
     stage,
     canvas,
-    back: () => {
+    back: (keep = 45_000) => {
       if (over) return;
       over = true;
       canvas.remove();
       clearPark();
-      parked = { stage, canvas, gone: setTimeout(clearPark, 45_000) };
+      parked = { stage, canvas, gone: setTimeout(clearPark, keep) };
     },
   };
 }
