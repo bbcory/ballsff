@@ -33,6 +33,8 @@ export interface Town {
   field?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
   /** Beside Coral Street stands Hoops Street or the football part: the one he walks toward (hoops.ts builds it, and lets the other go). */
   beside?: (part: Part) => Promise<void>;
+  /** Coral Street's eight people in full: after he can walk. */
+  later?: () => Promise<void>;
   /** Whether a part stands just now. (Not asked for: it does.) */
   there: Partial<Record<Part, () => boolean>>;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
@@ -41,10 +43,13 @@ export interface Town {
   aside?: () => void;
   /** Out of the room again: the other one is put back, out of sight, before anybody walks there. */
   back?: () => void;
+  /** When what was ready while it opened (ms since the page was asked for): window.TOWN.steps, town-speed.ts prints it. */
+  steps: [string, number][];
+  mark(what: string): void;
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }
-export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined };
+export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined, steps: [], mark: (what) => void (town.on && town.steps.push([what, Math.round(performance.now())])) };
 
 /** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
 export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 }, field: { out: 38, into: 30 } } as const;
@@ -72,3 +77,14 @@ export const saysWay = (part: Part, x: number, z: number, heading: number, there
 export const across = (x: number): number => Math.max(-11, Math.min(11, x));
 /** The same from one part into another: back on Coral Street he is on the side he came from, so that turning round leads back there. */
 export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.min(-3, across(x)) : Math.max(3, across(x)));
+
+/**
+ * The shaders of something, worked out ahead of its first picture and beside it. For the buffer it will be drawn into: asked for as if for the screen
+ * they are others, and all of them were worked out a second time in the first picture (court3d.ts `built` knows it from the game's courts).
+ */
+export async function shadersOf(r: THREE.WebGLRenderer, into: THREE.WebGLRenderTarget | null, what: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene): Promise<void> {
+  r.setRenderTarget(into);
+  const built = r.compileAsync(what, cam, scene);
+  r.setRenderTarget(null);
+  await built;
+}

@@ -45,7 +45,7 @@ export interface Corner {
 
 /** `shared`: the town's own pictures, painted once for all its streets (hoops-sheets.ts); without it the corner paints its own. `rest`: called between its pieces, for
  *  a street that is built while another is walked in. */
-export interface CornerOf { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean; far?: FarLook; rest?: () => Promise<void>; shared?: { sheet: Atlas; holes: Atlas; L: ReturnType<typeof walls>; K: ReturnType<typeof cuts>; tex: [THREE.Texture, THREE.Texture] } }
+export interface CornerOf { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean; far?: FarLook; rest?: () => Promise<void>; /** Takes what may be made after the street can be walked. */ later?: (job: (rest: () => Promise<void> | void) => Promise<void>) => void; shared?: { sheet: Atlas; holes: Atlas; L: ReturnType<typeof walls>; K: ReturnType<typeof cuts>; tex: [THREE.Texture, THREE.Texture] } }
 export async function corner(o: CornerOf): Promise<Corner> {
   const { night, keep } = o;
   const rest = o.rest ?? (() => undefined);
@@ -1015,6 +1015,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
   }
   /** Those who walk when the corner is live: out along the way they face and back, the step from how far they have come. */
   const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
+  const byLamp = new Map<number, Person[]>();
+  for (const p of cast) (byLamp.get(night ? p.lamp : 0) ?? byLamp.set(night ? p.lamp : 0, []).get(night ? p.lamp : 0)!).push(p);
+  let seed = 11;
+  const crowds: People[] = [];
+  let players: People | null = null;
+  // (`later`: they come once the street can be walked, a few at a time; their shadows and the dark under them are there from the start.)
+  const folk = async (rest: () => Promise<void> | void) => {
   for (const [i, list] of sets) {
     const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, rest);
     group.add(figs.group);
@@ -1028,21 +1036,18 @@ export async function corner(o: CornerOf): Promise<Corner> {
         goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
       });
   }
-  let under: THREE.BufferAttribute | null = null;
-  const crowds: People[] = [];
-  await rest();
-  // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
-  const byLamp = new Map<number, Person[]>();
-  for (const p of cast) (byLamp.get(night ? p.lamp : 0) ?? byLamp.set(night ? p.lamp : 0, []).get(night ? p.lamp : 0)!).push(p);
-  let seed = 11;
   for (const [i, list] of byLamp) {
     await rest();
     crowds.push(new People(list, lit(i), keep, seed++));
+    group.add(crowds.at(-1)!.group);
   }
   await rest();
-  const players = new People(game, lit(5), keep, 31, false, true);
-  for (const p of [...crowds, players]) group.add(p.group);
-
+  players = new People(game, lit(5), keep, 31, false, true);
+  group.add(players.group);
+  };
+  if (o.later) o.later(folk);
+  else await folk(rest);
+  let under: THREE.BufferAttribute | null = null;
   await rest();
   // A soft dark spot under everybody, so nobody floats (one draw for all of them).
   {
@@ -1269,7 +1274,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       life.tick(t);
       riders?.tick(t);
       for (const p of crowds) p.tick(t, 0.05, 0);
-      players.tick(t, 0.78, 0);
+      players?.tick(t, 0.78, 0);
     },
     spots: {
       // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)

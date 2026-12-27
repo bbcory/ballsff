@@ -3,7 +3,7 @@
  * then `const m = person(p, night)`, put `m.ath.root` where they belong and turn it. `m.seat`: how high they sit (feet), if they do. A player of the game is 6.5 high. For pictures.
  */
 import * as THREE from "three";
-import { gearOfOutfit, loadPrints, loadStreet, withPaint } from "@/components/park/clothes/wear";
+import { gearOfOutfit, loadPrints, loadStreet, type Outfit, withPaint } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -15,6 +15,8 @@ import type { FullPerson } from "./people";
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
 /** `levels` and `pieces`: only these builds and these clothes are asked for (a page that knows who stands in it and how far off: corner.ts); left out, everything. */
+/** What those who are made from now on wear between them: their paint then has only that in it, and is ready in a part of the time. null: everything there is. */
+export const wardrobe: { who: readonly (Outfit | undefined)[] | null } = { who: null };
 export const loadFull = (levels: readonly Level[] = [0, 1, 2], pieces?: readonly string[]): Promise<void> => Promise.all([loadAthletes("nba"), ...levels.flatMap((l) => [loadHero(l, !pieces), loadStreet(l, pieces)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
@@ -57,7 +59,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
-  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
+  const man = withPaint(wardrobe.who ?? "all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
     kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
     ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
   }));
