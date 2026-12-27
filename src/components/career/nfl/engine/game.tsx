@@ -121,6 +121,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [phase, setPhase] = useState<FieldPhase>("pre");
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
+  const [gone, setGone] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
   const [prefs, setPrefs] = useJumpPrefs();
@@ -369,10 +370,14 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const tools = sess.tools;
   const atLine = job === "qb" && stage === "play" && !sim.result && (sim.phase === "pre" || sim.phase === "motion");
   const redraw = () => bump((n) => n + 1);
+  // (Arcade: before the snap one box at a time, the takeover's meter small in a corner; in play only the first read, until the ball leaves.)
+  const arc = arcadeOn();
+  const corner = (meter: React.ReactNode) => (arc ? <div className="relative h-0 w-full"><div className="absolute right-2 top-0 origin-top-right scale-75">{meter}</div></div> : meter);
   return (
     <Screen team={us} leaveNote={leaveNote} extra={thumb} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
+        onFrame={arc ? (s) => setGone(s.phase === "air" || s.phase === "run" || s.phase === "ret" || s.phase === "done") : undefined}
         kit={kit}
         side={onD ? "d" : "o"}
         locked={stage === "huddle" || stage === "sideline" || stage === "takeover" || (stage === "after" && !sim.result)}
@@ -413,25 +418,47 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               )}
             </div>
           ) : stage === "huddle" ? (
-            <div className={`mt-2 flex flex-col gap-1 ${sim.oo ? "items-start pl-3" : "items-center"}`}>
-              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
-              {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
-              {beat.why && <span className="jp-first-down">{beat.why}</span>}
-              {beat.since.length > 0 && !beat.sat && (
+            (() => {
+              const meter = own && !beat.ready ? (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : null;
+              const called = !!own && beat.lit && starred.current !== sess.reports.length;
+              const since = beat.since.length > 0 && !beat.sat && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
                   {beat.since.map((l, i) => (
                     <div key={i}>{l}</div>
                   ))}
                 </div>
-              )}
-            </div>
+              );
+              const why = beat.why && <span className="jp-first-down">{beat.why}</span>;
+              const note = own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>;
+              const wrap = `mt-2 flex flex-col gap-1 ${sim.oo ? "items-start pl-3" : "items-center"}`;
+              if (!arc)
+                return (
+                  <div className={wrap}>
+                    {meter}
+                    {note}
+                    {why}
+                    {since}
+                  </div>
+                );
+              // (The last drive's line first, then the next.)
+              const turns: Turn[] = [];
+              if (since) turns.push({ words: beat.since.join(" "), box: since });
+              if (why) turns.push({ words: beat.why!, box: why });
+              if (note) turns.push({ words: own!.note!, box: note });
+              return (
+                <div className={wrap}>
+                  {!called && meter && corner(meter)}
+                  {called ? meter : <InTurn key={sess.reports.length} turns={turns} />}
+                </div>
+              );
+            })()
           ) : (sim?.oo || sim?.gap) && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
-              {!tray && <span className="jp-chip">{down.task}</span>}
-              {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
-              {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
+              {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
+              {!arc && atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
+              {own ? beat.hot && phase === "pre" && corner(<TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -511,4 +538,17 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         />}
     </Screen>
   );
+}
+
+type Turn = { words: string; box: React.ReactNode };
+/** One box after another, each for as long as it takes to read, then none. */
+function InTurn({ turns }: { turns: Turn[] }) {
+  const [n, setN] = useState(0);
+  const words = turns[n]?.words;
+  useEffect(() => {
+    if (words === undefined) return;
+    const t = setTimeout(() => setN((v) => v + 1), Math.max(1.8, readFor(words)) * 1000);
+    return () => clearTimeout(t);
+  }, [n, words]);
+  return <>{turns[n]?.box}</>;
 }
