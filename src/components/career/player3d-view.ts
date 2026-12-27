@@ -18,6 +18,7 @@ import { dress } from "./nba/world/gear3d";
 import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { heroLook } from "@/lib/career/hero-look";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
+import { Talker } from "@/components/rebuild/athlete/talk";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
@@ -230,6 +231,57 @@ export class PlayerView {
     this.sideA.color.set(v.colors.c).lerp(new THREE.Color("#ffffff"), 0.35);
     this.sideB.color.set(v.colors.c2).lerp(new THREE.Color("#ffffff"), 0.35);
   }
+  // ── a talk: several people kept, one of them live at a time (tale/live.ts) ──
+  /** Whoever was brought, by name, out of sight until it is his turn. */
+  private cast = new Map<string, { rig: Rig; ent: Ent; pads: PlayerView["pads"]; talker: Talker }>();
+  /** Who speaks now: he moves like somebody who talks and not like a man on a stand. */
+  private talker: Talker | null = null;
+  /** Makes somebody for later. False when it could not be done, or the scene is gone. */
+  async bring(who: string, v: ViewOf, seed: number): Promise<boolean> {
+    if (this.dead || this.cast.has(who)) return !this.dead;
+    // (Made as anybody here is, while whoever speaks waits a moment in his last picture.)
+    const [rig, ent, pads] = [this.rig, this.ent, this.pads];
+    [this.rig, this.ent, this.pads] = [null, null, null];
+    await this.show(v);
+    const made = this.rig as Rig | null;
+    if (made?.body && this.ent) {
+      const talker = new Talker(made.body, seed);
+      this.cast.set(who, { rig: made, ent: this.ent, pads: this.pads, talker });
+      made.root.visible = false;
+    }
+    if (this.dead) return false;
+    [this.rig, this.ent, this.pads] = [rig, ent, pads];
+    // (His paints are worked out on the side: with his first picture everything would wait for them.)
+    await this.r.compileAsync(this.scene, this.cam);
+    return !this.dead && this.cast.has(who);
+  }
+  /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
+  turnOf(who: string): Talker | null {
+    const c = this.cast.get(who);
+    if (!c || this.dead) return null;
+    for (const x of this.cast.values()) x.rig.root.visible = x === c;
+    [this.rig, this.ent, this.pads, this.talker] = [c.rig, c.ent, c.pads, c.talker];
+    this.look("body");
+    [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
+    this.draw(1 / 60);
+    return c.talker;
+  }
+  /** Draws from now on by itself; `each` is told how long it was since the picture before (ms). Again with nothing: it stops. */
+  run(each?: (ms: number) => void) {
+    cancelAnimationFrame(this.raf);
+    if (!each) return;
+    let was = 0;
+    const next = (t: number) => {
+      if (this.dead) return;
+      this.raf = requestAnimationFrame(next);
+      const ms = was ? t - was : 0;
+      was = t;
+      if (document.hidden || !this.rig) return;
+      this.draw(Math.min(0.05, ms / 1000));
+      if (ms) each(ms);
+    };
+    this.raf = requestAnimationFrame(next);
+  }
   /** The last man, kept one more frame so his paint isn't thrown away and mixed again. */
   private old: (() => void) | null = null;
   private retire() {
@@ -316,6 +368,7 @@ export class PlayerView {
     if (!this.rig || !ath) return;
     const t = this.clock;
     this.rig.root.rotation.y = this.turn;
+    if (this.talker) return this.talker.frame(dt);
     const d = this.pose;
     d.look = 0.55;
     d.head.setFromEuler(_eu.set(0.05 + Math.sin(t * 1.5) * 0.01, Math.sin(t * 0.37) * 0.12, 0));
@@ -393,6 +446,15 @@ export class PlayerView {
     this.dead = true;
     cancelAnimationFrame(this.raf);
     letGo(this.r, this.scene);
+    if (this.cast.size) [this.rig, this.pads, this.talker] = [null, null, null];
+    for (const c of this.cast.values()) {
+      c.talker.dispose();
+      c.pads?.undress?.();
+      for (const o of c.pads?.own ?? []) o.dispose();
+      c.rig.root.parent?.removeFromParent();
+      c.rig.dispose();
+    }
+    this.cast.clear();
     this.drop();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
