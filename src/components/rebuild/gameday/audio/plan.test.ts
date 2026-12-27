@@ -11,17 +11,20 @@ describe("the ready plans for the recordings", () => {
         sounds: { id: SoundId; takes: number; long: number; loud: number; goes?: boolean }[];
       },
   );
+  // (Off since Dec 27, their takes kept in the tape until better ones replace them.)
+  const RESTING = ["catchTwo", "pads", "padsHard", "cleat"];
   it("ask only for sounds that are on, never for one that is another's stand-in", () => {
     for (const p of plans)
       for (const w of p.sounds) {
-        expect(SWITCHES[w.id], `${p.sport} ${w.id}`).toBe(true);
+        expect(SWITCHES[w.id] || RESTING.includes(w.id), `${p.sport} ${w.id}`).toBe(true);
         expect(STAND_IN[w.id]).toBeUndefined();
       }
   });
-  it("the dribble has six to eight takes, everything else two to four", () => {
+  // (One, where the recordings hold only one of that thing.)
+  it("the dribble has six to eight takes, everything else one to four", () => {
     for (const p of plans)
       for (const w of p.sounds) {
-        const [from, to] = w.id === "woodHard" || w.id === "stoneHard" ? [6, 8] : [2, 4];
+        const [from, to] = w.id === "woodHard" || w.id === "stoneHard" ? [6, 8] : [1, 4];
         expect(w.takes >= from && w.takes <= to, `${p.sport} ${w.id}`).toBe(true);
       }
   });

@@ -51,6 +51,8 @@ export interface MateWord {
   ag?: number;
   /** From either: this phone's person has left the game for good. */
   bye?: true;
+  /** With `bye`: not gone home, only done waiting. That phone plays on with the computer. (An older one reads the goodbye.) */
+  on?: true;
   /** From either: this phone's field is still loading. Nothing is played that he can't see. (An older phone never says it.) */
   dk?: true;
 }
@@ -305,6 +307,8 @@ export interface MatesView {
   alone: boolean;
   /** Not one word from the friend's phone for a long while: this person may go on without them. */
   never: boolean;
+  /** The friend stopped waiting before this phone was heard, and plays on with the computer. */
+  passed: boolean;
 }
 
 /** The whole game on one phone: the drive, who runs which down, what is said to the other phone and what is made of its words. */
@@ -334,9 +338,20 @@ export class MateDrive {
   private since: number | null = null;
   /** Since when this phone has been waiting for a first word. */
   private asking: number | null = null;
+  /** This phone's person stopped waiting; and the other one's did. */
+  private carried = false;
+  private passed = false;
+  private toldAt = -1e9;
   /** This phone's person stops waiting for a friend who never came: the computer is the second receiver. */
   carryOn() {
+    if (this.alone) return;
+    this.carried = true;
+    this.tellOn();
     this.left();
+  }
+  private tellOn() {
+    this.toldAt = this.now();
+    for (let i = 0; i < MATES.byes; i++) this.wire.send(this.channel, { seat: this.seat, d: this.drive, dv: this.dv, bye: true, on: true } satisfies MateWord);
   }
   /** This phone's person leaves the game: said a few times, the line may lose one. After it this phone says nothing more. */
   bye() {
@@ -369,7 +384,7 @@ export class MateDrive {
     return this.met && !this.far.waits(this.now());
   }
   view(): MatesView {
-    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone, never: !this.alone && this.heard < 0 && this.asking !== null && this.now() - this.asking >= MATES.never };
+    return { drive: this.drive, waiting: !this.alone && (this.passed || !this.there), runs: this.alone || this.seat === 0, alone: this.alone, never: !this.alone && (this.passed || (this.heard < 0 && this.asking !== null && this.now() - this.asking >= MATES.never)), passed: !this.alone && this.passed };
   }
   private build(spec: MateSpec, o: { off: Lineup; def: Lineup; play: Play }): MateDown {
     const role = spec.k < 0 ? "idle" : this.alone || this.seat === 0 ? "host" : "copy", inb = this.inbox;
@@ -454,7 +469,7 @@ export class MateDrive {
     const t = this.now();
     if (this.away || this.heard >= 0) this.asking = null;
     else this.asking ??= t;
-    if (this.met || this.heard < 0 || this.away) this.since = null;
+    if (this.met || this.heard < 0 || this.away || this.passed) this.since = null;
     else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) this.left();
     if (t - this.last >= NET.every) this.send();
   }
@@ -476,8 +491,13 @@ export class MateDrive {
   }
   hear(m: unknown) {
     const w = m as MateWord, cur = this.ball, other = this.seat ? 0 : 1;
-    if (this.away || this.alone || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
-    if (w.bye === true) return void this.left();
+    if (this.away || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
+    if (this.alone) {
+      // Somebody who turns up after this phone stopped waiting is told at once.
+      if (this.carried && !w.bye && this.now() - this.toldAt >= 500) this.tellOn();
+      return;
+    }
+    if (w.bye === true) return void (w.on ? (this.passed = true) : this.left());
     this.heard = this.now();
     this.far.heard(this.now(), w.dk === true);
     if (this.seat === 1) {

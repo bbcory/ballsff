@@ -233,6 +233,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, stage, n, kits]);
 
+  // (Arcade: one box at a time, at the top beside the scoreboard, never across the floor. The newest has it.)
+  const [newest, setNewest] = useState<"note" | "word" | "badge">("word");
+  useEffect(() => void (note && setNewest("note")), [note?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (word && setNewest("word")), [word?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (badge && !badge.sig && setNewest("badge")), [badge?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!game || !stage) return <div className="fixed inset-0 z-50 bg-background" />;
   const [us, them] = game.score;
   const line = game.lineSoFar();
@@ -314,23 +320,27 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     ) : stage === "final" && result ? (
       <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(withWatched(ask, game.eng, result))} />
     ) : null;
+  const top = arcadeOn();
+  const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
+  const at = (was: string) => `pointer-events-none absolute inset-x-0 ${top ? "top-[10px] flex justify-center text-center [text-wrap:balance]" : was}`;
+  const fit = top ? { maxWidth: "min(240px, calc(100% - 500px))", lineHeight: 1.2 } : undefined;
   const hud = stage === "play" && shown && (
     <>
-      {note && (
-        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
-          <span style={standing(note.t)} className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
+      {note && free("note") && (
+        <div key={`note${note.n}`} className={at("top-[58px] text-center")}>
+          <span style={{ ...standing(note.t), ...fit }} className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
         </div>
       )}
-      {game.leaving && (
-        <div className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
-          <span className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
+      {game.leaving && free("word") && (
+        <div className={at("top-[58px] text-center")}>
+          <span style={fit} className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
         </div>
       )}
-      {word && game.leaving === null && (
-        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
-          <span style={standing(word.text)} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
+      {word && game.leaving === null && free("word") && (
+        <div key={`word${word.n}`} className={at("top-[118px] text-center")}>
+          <span style={{ ...standing(word.text), ...fit }} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
       {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
@@ -339,9 +349,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
         </div>
       )}
-      {badge && !(badge.sig && own) && (
-        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          <span style={standing(badge.name)} className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
+      {badge && !(badge.sig && own) && free("badge") && (
+        <div key={`badge${badge.n}`} className={at("top-[88px] flex justify-center")}>
+          <span style={{ ...standing(badge.name), ...fit }} className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
