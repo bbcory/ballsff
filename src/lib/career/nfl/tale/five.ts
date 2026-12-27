@@ -232,7 +232,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 9. The table
-    id: "nfl.friend.the-table", thread: "friend.five", must: true, kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
+    id: "nfl.friend.the-table", thread: "friend.five", must: true, lapses: ["say.own", "say.no", "say.claps"], kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
     if: all(signed, road("")),
     lines: [
       see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`),

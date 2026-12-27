@@ -93,6 +93,8 @@ export interface Moment {
   end?: string;
   /** What a stretch of the story ends on: it comes before anything else at its moment, also in a career that only stops for the big moments, and though its thread still waits for an answer. */
   must?: boolean;
+  /** Left unanswered and the stage it belongs to is over: the first of these answers it offers is taken, as if he had picked it. */
+  lapses?: string[];
 }
 /** What a part hands over. Paths: `src/lib/career/nba/tale/index.ts` and `src/lib/career/nfl/tale/index.ts` export `PACK`; `src/lib/career/tale/shared.ts` exports `SHARED`. */
 export interface TalePack {

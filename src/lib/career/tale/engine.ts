@@ -178,6 +178,13 @@ function count(k: TaleKit, s: CareerSave, o: TaleStep): CareerSave {
 export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: TaleStep = {}): { save: CareerSave; came: number } {
   let s = count(k, save, o);
   if (s.storyMode === "off") return { save: s, came: 0 };
+  // What waited for an answer and can't any longer answers itself, before anything that follows from it is picked.
+  const stage = k.world.now(s.world, s.player).stage;
+  for (const q of s.story.queue.filter(isTale)) {
+    const m = momentOf(packs, q.id);
+    const pick = m?.lapses && !m.stage.includes(stage) ? m.lapses.find((id) => q.choices?.some((c) => c.id === id)) : undefined;
+    if (pick) s = answerTale(packs, k, s, q.id, pick);
+  }
   const step = s.story.step + 1, light = s.storyMode === "light", ahead = (o.games ?? 0) > 1;
   const label = o.when ?? k.world.now(s.world, s.player).when;
   const when: When[] = o.games ? ["after-game", "event"] : ["event", "between"];

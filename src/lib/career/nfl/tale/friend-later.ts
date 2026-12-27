@@ -361,7 +361,8 @@ export const FRIEND_LATER: Moment[] = [
     if: any((n) => close(n) < 3, silent),
     lines: [
       { who: "you", t: "that was the last one" },
-      see("Under it, a little later: Read."),
+      // ("Under it, a little later: Read." is said once in a career: he may have had it on the first college game day.)
+      ...first("under", see("It says he has seen it.", { if: saw("nfl.friend.read") }), see("Under it, a little later: Read.")),
       see("A little after that, three dots. They go away. They come back. You put the phone face down and make coffee, and when you look again they've gone."),
       ...first("last",
         echo("friend.took-credit", see("You make everybody look good. You said that once, and somebody wrote it down.")),
