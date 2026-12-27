@@ -93,6 +93,20 @@ once if he is free, wherever he stands, and the person brings it out himself. Be
 More than half of the longest wait is the other team's own trip (9 s of 16). Nobody lost a game he had no part in: the average and the good thumb never
 had it five times or less, and never scored two points or fewer in a loss.
 
+### What reading them is worth
+
+`scripts/gameday/reads.ts`, 250 games each, the average thumb with the ball and five different thumbs without it (A / B):
+
+| On defense he | stops a game | a trip of theirs is worth | wins in 100 |
+|---|---|---|---|
+| stands in front, no buttons | 5.2 / 5.8 | 1.36 / 1.31 | 49 / 50 |
+| reads about half | 6.5 / 7.6 | 1.19 / 1.12 | 70 / 66 |
+| reads well (a quarter of a second, nine of ten) | 7.8 / 8.6 | 1.04 / 1.01 | 82 / 77 |
+| presses for everything | 4.1 / 4.9 | 1.48 / 1.40 | 36 / 41 |
+
+So reading is worth 2.6 to 2.8 stops a game, and mashing costs one. But it hardly ever ends in a steal of his own (0.4 a game): what he gets for being
+right is mostly a finger on the ball, about six times a game, and they keep it.
+
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
 
