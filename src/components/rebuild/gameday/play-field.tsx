@@ -602,6 +602,12 @@ export function PlayField({
   /** The arcade field is on its way down. */
   const coming = useRef(false);
   const upSaid = useRef(false);
+  /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
+  const [fieldUp, setFieldUp] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => ((upSaid.current = true), setFieldUp(true)), 60_000);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
@@ -684,7 +690,7 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
-      if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), cb.current.onShown?.());
+      if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), setFieldUp(true), cb.current.onShown?.());
       if (!s || !c) return;
       const v = view.current;
       fx.current.clock += dt;
@@ -694,12 +700,12 @@ export function PlayField({
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
       if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
-      const held = isPaused() && !cb.current.human;
+      const held = (isPaused() || !upSaid.current) && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
       const onD = cb.current.side === "d";
       if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
-        readyFor.current = cb.current.ready ? readyFor.current + dt : 0;
+        readyFor.current = cb.current.ready && upSaid.current ? readyFor.current + dt : 0;
         // The offense is the one who snaps it in a real game, so there's no wait: Ready means go.
         if (readyFor.current > 0.1) {
           s.snap();
@@ -918,7 +924,7 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
-      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
+      } else if (o3 && intro.frame(o3, isPaused() || !upSaid.current ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
         // Before the first snap: the scene's own men and camera, or the game's camera for its last shot. Nothing of the game on top.
         const game = camFor(s, onD, 0, v.h, v.w > v.h);
         if (!cam && cut) o3.aim({ ...game, back: game.back * 1.45, height: game.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
@@ -1331,6 +1337,12 @@ export function PlayField({
       {intro.layer}
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+      {/* (While he chooses a play it lies under the plays; else over everything.) */}
+      {!fieldUp && (
+        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex items-center justify-center bg-background`} onPointerDown={(e) => e.stopPropagation()}>
+          <p role="status" className="animate-pulse text-sm font-semibold text-muted-foreground">Loading the field…</p>
+        </div>
+      )}
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col" style={{ paddingLeft: "var(--side-l, 0px)", paddingRight: "var(--side-r, 0px)" }}>
         {bug}

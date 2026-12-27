@@ -53,6 +53,7 @@ import { lastOf } from "./calls";
 import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
+import { chipDone } from "./chip-done";
 import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
@@ -2748,9 +2749,12 @@ export class Stage {
   /** A build is going on; and the first one is through (no picture is drawn before that). */
   private painting = false;
   private ready = false;
-  /** His first picture is there, or nothing holds it back: the paints are built (or their 20 seconds are over). Online, a pick counts from here. */
+  /** One whole picture has been drawn and is through the graphics chip, on the glass (chip-done.ts); and one is on its way there. */
+  private seen = false;
+  private settling = false;
+  /** His first picture is there to be seen, or nothing holds it back. A cover stays until then, and nothing starts before it. Online, a pick counts from here. */
   get up(): boolean {
-    return !this.ahead || !arcadeFootball() || this.ready;
+    return !this.ahead || !arcadeFootball() || (this.ready && this.seen);
   }
   /** The last picture asked for was not drawn: its paint is still being built (see aheadOf). */
   blank = false;
@@ -5243,7 +5247,8 @@ export class Stage {
       this.renderer.setRenderTarget(this.look.first);
       const built = this.renderer.compileAsync(this.scene, this.camera);
       this.renderer.setRenderTarget(null);
-      void Promise.race([built, new Promise((ok) => setTimeout(ok, 20000))]).then(done, done);
+      // (A phone that can't say when a paint is built says at once that it is: that is what `seen` is for.)
+      void Promise.race([built, new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
     }
     if (!this.ready) return null;
     const running = sim.phase !== "pre" && sim.phase !== "motion" && !sim.result;
@@ -5295,7 +5300,7 @@ export class Stage {
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
     // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
-    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || this.toMake.length)) this.pace.skip();
+    if (this.ahead && arcadeFootball() && (this.painting || !this.up || this.blank || this.toMake.length)) this.pace.skip();
     else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
       this.shade();
@@ -5918,13 +5923,18 @@ export class Stage {
     // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
-    this.blank = !late;
-    if (!late) return;
+    // (Nothing more is asked of the chip while the first picture is on its way through it.)
+    this.blank = !late || this.settling;
+    if (!late || this.settling) return;
     for (const o of late) o.visible = false;
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.look.render(this.scene, this.camera, focus, 1.2, (this.arena?.glow ?? 1) * (0.6 + this.flash * 0.5 + this.hype * 0.15), o.clock);
     for (const o of late) o.visible = true;
     late.length = 0;
+    if (this.ahead && !this.seen && arcadeFootball()) {
+      this.settling = true;
+      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => ((this.settling = false), (this.seen = true)));
+    }
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
@@ -5998,6 +6008,7 @@ export class Stage {
   /** The next screen is about to use it: nothing left over from the last one but the building, the men and the paint. */
   rest() {
     this.skew = this.now;
+    this.seen = false;
     this.sim = null;
     this.cam.set = false;
     this.loose = this.hop = this.show = this.fum = this.meet = null;
