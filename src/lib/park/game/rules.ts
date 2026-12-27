@@ -158,6 +158,8 @@ export class Park {
   /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
   wide = 0;
   waited = false;
+  /** How long a miss has been rolling away from the rim (steps). */
+  away = 0;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -343,10 +345,25 @@ function startRun(sim: HoopSim, keeps: boolean) {
  * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
  * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
  */
-export const CHASE = { near: 11, low: 7 } as const;
+export const CHASE = {
+  near: 11,
+  low: 7,
+  /**
+   * One on one, a ball that has got away from the rim (so many feet) is nobody's by right: whoever is there first has it. The computer's man takes so
+   * long to see it (steps; a 90 at feel for the game a little less), and a person's man runs by himself only when his thumb hasn't by then.
+   */
+  from: 12,
+  sees: 38,
+  sleeps: 50,
+} as const;
+/** Is this a ball for whoever gets there first? */
+export const openBall = (sim: HoopSim) => !!sim.park?.rules.run && sim.reb && sim.ball.state === "loose" && rimDist(sim.ball.x, sim.ball.y) > CHASE.from;
 export function parkChase(sim: HoopSim) {
   const b = sim.ball;
   if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const p = sim.park!;
+  const open = openBall(sim);
+  p.away = open ? p.away + 1 : 0;
   const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
   // (Three on three: only if nobody is anywhere near it.)
   if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
@@ -354,7 +371,8 @@ export function parkChase(sim: HoopSim) {
     const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
     if (!free.length) continue;
     const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
-    [e.tx, e.ty] = [b.x, b.y];
+    if (open && p.away < (p.people.has(e.i) ? CHASE.sleeps : CHASE.sees - (e.pl.a.iq - 70) * 0.15)) [e.tx, e.ty] = [e.x, e.y];
+    else [e.tx, e.ty] = [b.x, b.y];
   }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */

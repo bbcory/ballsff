@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { openBall, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -2578,7 +2578,7 @@ export class HoopSim {
       }
     } else {
       const legs = (this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1) * (1 - tired(this, e) * FEEL.tired.speed);
-      const top0 = topOf(e.pl, has) * (has ? handles(this, e) * bursts(this, e) : 1) * legs * (e.side === 1 && this.mode === "half" ? (hurrying(this, e) ? 1 : mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (e.side === 0 && (this.breaking() || (flowing(this) && this.ball.y > CT.half)) ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * (e.lock && has ? 0.25 : 1);
+      const top0 = topOf(e.pl, has) * (has ? handles(this, e) * bursts(this, e) : 1) * legs * (e.side === 1 && this.mode === "half" ? (hurrying(this, e) || openBall(this) ? 1 : mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (e.side === 0 && (this.breaking() || (flowing(this) && this.ball.y > CT.half)) ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * (e.lock && has ? 0.25 : 1);
       const top = this.career ? top0 * (1 + (has ? this.sig(e.pl, "sig.downhill") * DOWNHILL_SPEED + (taking(this, e) === "fin" ? FULL.fin.speed : 0) : this.bx(e.pl, "sprinter")) + (e.side === 1 && this.handler()?.man === e.i ? this.bx(e.pl, "clamps") : 0) + (e.side === 1 && taking(this, e) === "def" ? FULL.def.speed : 0)) : top0;
       let thumb = false;
       let tx: number;
@@ -3156,6 +3156,8 @@ export class HoopSim {
       }
     }
     if (!ready) best = null;
+    // (One on one, a ball that has rolled away: whoever is nearest to it as the first hand gets there. No dice, and nobody's side counts.)
+    else if (openBall(this)) best = this.ents.filter((e) => e.stun <= 0 && e.act !== "shoot").reduce((x, y) => (Math.hypot(y.x - b.x, y.y - b.y) < Math.hypot(x.x - b.x, x.y - b.y) ? y : x));
     // Nobody got a hand on it: it goes to the defense.
     if (!best && b.dead > (flowing(this) ? 95 : 190)) best = this.side(1).reduce((a, c) => (Math.hypot(c.x - b.x, c.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? c : a));
     if (!best || goesOut(this, best)) return;
