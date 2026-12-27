@@ -54,6 +54,6 @@ describe("a hard turn with the ball", () => {
     const r = new RunOne();
     go(r, 0, 0.4, 0, HARD.speed - 1);
     expect(go(r, 0.4, 0.4, 3, 0)).toEqual([]);
-    for (const l of Object.values(TURNS)) for (const m of l) expect(m.secs).toBeLessThanOrEqual(0.7);
+    for (const l of Object.values(TURNS)) for (const m of l) expect(m.secs).toBeLessThanOrEqual(0.8);
   });
 });

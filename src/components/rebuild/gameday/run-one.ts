@@ -21,7 +21,7 @@ export const TURNS: Record<"beat" | "sharp" | "round" | "small", readonly Move[]
   beat: [{ id: "juke1", secs: 0.55 }, { id: "juke8", secs: 0.6 }, { id: "juke2", secs: 0.58 }],
   sharp: [{ id: "juke1", secs: 0.5 }, { id: "juke13", secs: 0.62 }, { id: "juke3", secs: 0.55 }],
   // Nearly back where he came from: he spins out of it.
-  round: [{ id: "spin2", secs: 0.55 }, { id: "spin5", secs: 0.7 }],
+  round: [{ id: "spin2", secs: 0.68 }, { id: "spin5", secs: 0.78 }],
   small: [{ id: "juke3", secs: 0.5 }, { id: "juke7", secs: 0.6 }],
 };
 export const HARD = {
