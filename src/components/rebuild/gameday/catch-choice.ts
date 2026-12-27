@@ -58,6 +58,12 @@ export function fits(c: Asked, far: number = BROUGHT): (Chosen & { score: number
   }
   return all.sort((a, b) => a.score - b.score || (a.id < b.id ? -1 : 1));
 }
+/** The one he makes in the tight feels: what is near his hands, or a step aside; and a ball both hands can have, with a man on him, rather a step aside with both than with one where he is. */
+export function tightCatch(c: Asked, last: readonly string[]): Chosen | null {
+  const one = chooseCatch(c, last);
+  if (!one) return chooseCatch(c, last, ASIDE);
+  return ONE.has(one.id) && c.hands === "both" && c.foe && c.foe.far < 1.4 ? (chooseCatch(c, last, ASIDE, true) ?? one) : one;
+}
 /** The one he is in already, for the same ball settled anew: he goes on with it if it can still be had. */
 export const goesOn = (c: Asked, was: Chosen | null): Chosen | null => {
   const one = was && fits(c, ASIDE).find((x) => x.id === was.id && x.flip === was.flip);
@@ -66,8 +72,8 @@ export const goesOn = (c: Asked, was: Chosen | null): Chosen | null => {
 /** As good as the best one, near enough that nobody could tell: among these they take turns. */
 const AS_GOOD = 0.13;
 /** The one he makes. `last` = his last few, newest first: never the same twice running if another will do, and rather one he hasn't shown for a while. */
-export function chooseCatch(c: Asked, last: readonly string[], far: number = BROUGHT): Chosen | null {
-  const all = fits(c, far), best = all[0];
+export function chooseCatch(c: Asked, last: readonly string[], far: number = BROUGHT, /** Only with both hands. */ both = false): Chosen | null {
+  const all = both ? fits(c, far).filter((x) => !ONE.has(x.id)) : fits(c, far), best = all[0];
   if (!best) return null;
   const good = all.filter((x) => x.score <= best.score + AS_GOOD), ago = (id: string) => (last.indexOf(id) < 0 ? last.length : last.indexOf(id));
   const fresh = good.length > 1 ? good.filter((x) => x.id !== last[0]) : good, of = fresh.length ? fresh : good;

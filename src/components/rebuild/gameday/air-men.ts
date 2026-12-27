@@ -8,7 +8,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { highFor, HighShow } from "./air-highs";
 import { DiveShow, diveFor, handsOf, stretches } from "./air-dives";
 import { PairMan } from "./air-pair";
-import { type Chosen, ASIDE, chooseCatch, goesOn } from "./catch-choice";
+import { type Chosen, chooseCatch, goesOn, tightCatch } from "./catch-choice";
 import { HIGHS } from "./highs";
 import { atHand, broughtIn, from, type Hands, helps, IN, IN_LOW, letGo, type Man3, shortOf, sideOf, SNAP, SOON, type ToBall, type V3 } from "./in-the-air";
 import { beside, follow, type Rival, type Struck } from "./up-together";
@@ -43,6 +43,8 @@ export interface Shown {
   joints(): { shoulders: [V3, V3]; chest: V3 };
   /** Where a ball is that he has in his hands (or in that one), as they are drawn now; `aim` = which of them is nearer to it counts when they are far apart. */
   inPalms?(one: 0 | 1 | null, aim: V3): V3;
+  /** Where the ball is in his hands or on its way from them to his arm. */
+  ballAt?(): V3;
 }
 const HALF = FIELD_W / 2;
 const scene = (x: number, y: number, z: number): V3 => [x - HALF, z, -y];
@@ -51,6 +53,8 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const DRAWN = 35 / 30, DOWN = 0.75;
 /** Out of its way a ball goes no quicker than this (yards a second), and to a hand that only knocks it away no farther than this (yards). */
 const ASIDE_AT = 13, KNOCKED = 0.5;
+/** So long after he has it his eyes are still on it (seconds). */
+const WATCHES = 0.5;
 /** Back to his place (yards a second). */
 const HOME = 4;
 /** What his arm is short of a ball he is drawn nearer to it: so fast (yards a second), and no farther from his place than this (yards). */
@@ -340,7 +344,7 @@ export class AirMan {
     if (c && (c.stance === "stand" || c.stance === "run") && this.plan?.n !== c.n) {
       // Settled anew: another ball for him, or the same one otherwise. (What he has begun he goes on with, if it is still that one.)
       const his = this.pair.alone, tight = (w.feel ?? "A") !== "A", on = tight && this.plan?.on ? this.plan.c : null;
-      const one = !his ? (c.ends === "short" ? null : (goesOn(c, on) ?? chooseCatch(c, this.last) ?? (tight ? chooseCatch(c, this.last, ASIDE) : null))) : his.id.startsWith("ct") ? his : null;
+      const one = !his ? (c.ends === "short" ? null : (goesOn(c, on) ?? (tight ? tightCatch(c, this.last) : chooseCatch(c, this.last)))) : his.id.startsWith("ct") ? his : null;
       this.plan = { n: c.n, c: one, on: !!r.taking && !!one && r.taking.id === one.id };
       if (one && bring) {
         const [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)], { ahead, right } = one.left;
@@ -523,8 +527,11 @@ export class AirMan {
       const p: V3 = [sh[0] - ahead[1] * out + ((to[0] - sh[0]) / d) * 0.2 * H * u, sh[1] - (0.3 - 0.2 * u) * H, sh[2] + ahead[0] * out + ((to[2] - sh[2]) / d) * 0.2 * H * u], a = t < 0.22 ? 1 : Math.max(0, 1 - (t - 0.22) / 0.1);
       r.toBall = { at: p, k: s ? [0, a] : [a, 0], palm: 0, into: 0.1, trunk: [0, 0], look: to, eyes: 0.5 * a };
     }
-    // He has it: one glance down into his hands.
-    if (!r.toBall && this.has > 0 && this.has < 0.5) {
+    // He has it: he watches it all the way in, whatever else his hands are doing, and then looks up.
+    if ((w.feel ?? "A") !== "A" && w.held === this.id && this.has > 0 && this.has < WATCHES) {
+      const h = on(r.ballAt?.() ?? [r.hand.x, r.hand.y, r.hand.z]), up = Math.min(1, (WATCHES - this.has) / 0.2);
+      r.toBall = r.toBall ? { ...r.toBall, look: h, eyes: Math.max(r.toBall.eyes, up) } : { at: h, k: [0, 0], palm: 1, trunk: [0, 0], look: h, eyes: up };
+    } else if (!r.toBall && this.has > 0 && this.has < 0.5) {
       const h: V3 = [r.hand.x, r.hand.y, r.hand.z];
       r.toBall = { at: h, k: [0, 0], palm: 1, trunk: [0, 0], look: h, eyes: 0.9 };
     }

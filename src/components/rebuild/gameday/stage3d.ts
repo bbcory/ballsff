@@ -112,7 +112,7 @@ const HELD = 0.62;
 /** The same as it comes into his hands. */
 const INHAND = 0.92;
 /** The last bit of a ball's way into his hands takes this long (seconds; tight feels). */
-const HOMES = { goes: 16, while: 0.7 } as const;
+const HOMES = { goes: 16, while: 1.4 } as const;
 /** Free football: out of the thrower's hand on to its flight (seconds). */
 const LEAVES = 0.2;
 /** ONE ON ONE: so much later than meant he throws at the latest (air-practice.ts). */
@@ -2053,6 +2053,10 @@ export class Rig {
     const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (0.7 * R), 0, 1);
     return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
+  /** Where the ball is that he has: in his hands, or on its way to his arm. */
+  ballAt(): [number, number, number] {
+    return this.inward(new THREE.Vector3()).toArray();
+  }
   private arms = [new Arm(), new Arm()] as const;
   private faced = 0;
   /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
@@ -3090,7 +3094,7 @@ export class Stage {
       if (same && body) h.was.add(_b1.copy(body).sub(h.body));
       // In the picture of the touch it goes towards his hands as far as it flies in one; from then on it goes after them as fast as a hand goes, also from the one into the other. It is always on
       // its way to them: begun anew each time his hands moved, it hung in the air beside them.
-      const to = _b1.copy(p).sub(h.was), far = to.length(), most = same ? HOMES.goes * wall : h.flew * dt + 0.1;
+      const to = _b1.copy(p).sub(h.was), far = to.length(), most = same ? HOMES.goes * wall * (1 + (h.has / 0.7) ** 2) : h.flew * dt + 0.1;
       if (far > most && far < 4.5) p.copy(h.was).addScaledVector(to, most / far);
     }
     h.held = held;
