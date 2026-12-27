@@ -19,6 +19,8 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
+import { dripRoom } from "./drip-room";
+import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { alive, loadFull, person, walker } from "./full";
 import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
@@ -55,6 +57,9 @@ r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 
+/** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
+let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
+
 /** The corner at one hour, standing: what draws it, what moves in it, how it is framed, and how it goes away again. */
 interface Stand {
   night: boolean;
@@ -65,8 +70,11 @@ interface Stand {
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
-  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void };
-  view(from: [number, number, number], to: [number, number, number]): void;
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void> };
+  /** `near`: nothing nearer to the camera than this is drawn (feet). */
+  view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
+  /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
+  inside(on: boolean): void;
   /** Who stands about, and who walks, at a moment. */
   others: Post[];
   walkers(t: number): Post[];
@@ -88,7 +96,10 @@ async function stand(night: boolean): Promise<Stand> {
   const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   Object.assign(stats, place.counts);
-  scene.add(place.group, ...place.lights);
+  /** Everything of the street: not drawn while he is in a shop. */
+  const street = new THREE.Group();
+  street.add(place.group);
+  scene.add(street, ...place.lights);
   scene.environment = env;
   scene.environmentIntensity = night ? 0.12 : 0.3;
   /** Somebody and the dark under them, at the place the view gives them. */
@@ -107,20 +118,24 @@ async function stand(night: boolean): Promise<Stand> {
   // The player in front: a plain arcade man in street clothes, standing as he stands in the closet.
   if (q.get("man") !== "0")
     try {
-      const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
       await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
       const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-      const ath = new Athlete(6.5, ap.build, "arcade", true);
       const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-      const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
-      keep(man);
-      // (Walking, nothing is held: his own legs take him.)
-      if (!walking) ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
       const d = new Drive();
-      for (let i = 0; i < 90; i++) {
-        ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-        ath.finish(d, 1 / 60, i === 0);
-      }
+      /** Him, in what he has on now. */
+      const dressed = () => {
+        const a = new Athlete(6.5, ap.build, "arcade", true);
+        const m = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+        // (Walking, nothing is held: his own legs take him.)
+        if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+        for (let i = 0; i < 90; i++) {
+          a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+          a.finish(d, 1 / 60, i === 0);
+        }
+        return [a, m] as const;
+      };
+      let [ath, man] = dressed();
+      keep({ dispose: () => man.dispose() });
       const [x, y, z, turn] = place.spots["you"]!;
       ath.root.position.set(x, y, z);
       ath.root.rotation.y = turn;
@@ -144,6 +159,18 @@ async function stand(night: boolean): Promise<Stand> {
             ath.finish(d, dt, first);
             first = false;
             ath.root.updateMatrixWorld(true);
+          },
+          // What he has on has changed: made again in it, where he stands.
+          async dress() {
+            await loadStreet(1, piecesOf(wear)).then(loadPrints);
+            const [a, m] = dressed();
+            a.root.position.copy(ath.root.position);
+            a.root.rotation.y = ath.root.rotation.y;
+            a.root.updateMatrixWorld(true);
+            scene.remove(ath.root);
+            man.dispose();
+            scene.add(a.root);
+            [ath, man, first] = [a, m, true];
           },
         };
       } else both("you", ath.root, dark);
@@ -176,9 +203,9 @@ async function stand(night: boolean): Promise<Stand> {
         one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
-        scene.add(one.ath.root);
+        street.add(one.ath.root);
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
-        if (dark) scene.add(dark);
+        if (dark) street.add(dark);
         both(p.id, one.ath.root, dark);
         if (goes) {
           rovers.push(one.ath.root);
@@ -211,6 +238,32 @@ async function stand(night: boolean): Promise<Stand> {
       tell("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
       stats["four"] = "failed";
     }
+
+  // DRIP SHOP's room, well off the street: drawn only while he is in it, the street only while he is not.
+  const room = walking ? dripRoom(night, keep) : null;
+  if (room) {
+    room.position.set(...ROOM_AT);
+    room.visible = false;
+    scene.add(room);
+    try {
+      // Somebody behind the counter: Mika, who knows what came in this week.
+      const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
+      const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
+      await loadStreet(1, piecesOf(fit)).then(loadPrints);
+      const { skirt: _s, earrings: _e, from: _f, ...rest } = like as typeof like & { skirt?: unknown; earrings?: unknown };
+      const mika = alive({ ...rest, id: "city-mika", name: "Mika", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
+      keep({ dispose: mika.gone });
+      mika.ath.root.position.set(6.3, 0, -16.7);
+      mika.ath.root.rotation.y = 0;
+      mika.ath.root.updateMatrixWorld(true);
+      room.add(mika.ath.root);
+      movers.push((_t, dt) => room.visible && mika.step(dt, 0));
+      stats["keeper"] = "there";
+    } catch (e) {
+      tell("the shop's keeper: " + String((e as Error)?.stack ?? e).slice(0, 400));
+      stats["keeper"] = "failed";
+    }
+  }
 
   // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
@@ -245,9 +298,22 @@ async function stand(night: boolean): Promise<Stand> {
       for (const m of movers) m(t, dt);
     },
     ...(you ? { you } : {}),
-    view(from, to) {
+    view(from, to, fov, near = 0.5) {
+      if ((fov && cam.fov !== fov) || cam.near !== near) {
+        cam.fov = fov ?? cam.fov;
+        cam.near = near;
+        cam.updateProjectionMatrix();
+      }
       cam.position.set(...from);
       cam.lookAt(...to);
+    },
+    inside(on) {
+      street.visible = !on;
+      if (room) room.visible = on;
+      if (!on) {
+        cam.near = 0.5;
+        frame();
+      }
     },
     others: [
       ...Object.entries(place.spots)
@@ -330,7 +396,7 @@ if (LIVE) {
   };
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks; the thumb, from where it came down; the keys held. */
-  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, door: "" as string | null };
+  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, door: "" as string | null, shop: false, rack: "", wait: false };
   const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   const keys = new Set<string>();
   const round = { side: 0 };
@@ -343,7 +409,10 @@ if (LIVE) {
     if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
     const key = { x: (keys.has("ArrowRight") || keys.has("d") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0), y: (keys.has("ArrowUp") || keys.has("w") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("s") ? 1 : 0) };
     const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: keys.has("Shift") ? 1 : 0.6 } : { x: 0, y: 0, much: 0 };
-    const want = paceOf(p.much);
+    // (Through a door, the thumb counts again only once it has let go: else he walks on into the first thing inside.)
+    if (me.wait && p.much === 0) me.wait = false;
+    const want = me.wait ? 0 : paceOf(p.much);
+    if (me.shop) return within(u, p, want, dt);
     let went = 0;
     // Those who walk hold him like anybody; if one walks into him he is moved out of their way.
     const walkers = now.walkers(t);
@@ -368,19 +437,93 @@ if (LIVE) {
     const c = camAt(me.x, y, me.z, me.yaw, me.back);
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] = -3;
-    now.view(c.from, c.to);
+    // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
+    now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
     if (door !== me.door) {
       me.door = door;
-      sign.textContent = door ? `${door} · opens soon` : "";
+      sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : "";
       sign.style.opacity = door ? "1" : "0";
     }
+    // At DRIP SHOP's door, walking at it: in.
+    if (want > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
+  };
+  /** Through DRIP SHOP's door, in or out: the picture goes dark for a moment, and he stands on the other side. */
+  const dim = document.createElement("div");
+  const through = (inn: boolean) => {
+    const [x, z, heading] = inn ? IN_AT : OUT_AT;
+    Object.assign(me, { shop: inn, x, z, heading, yaw: Math.PI, back: CAM.back, door: null, rack: "", wait: true });
+    now.inside(inn);
+    sign.style.opacity = "0";
+    shelf.style.display = "none";
+    dim.style.transition = "none";
+    dim.style.opacity = "1";
+    requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
+    if (!inn) stride(0, hour());
+  };
+  /** The three pieces of the rack he stands at: name, price, a tap puts it on. */
+  const shelf = document.createElement("div");
+  let dressing = false;
+  const cards = (rack: Rack | null) => {
+    shelf.replaceChildren();
+    shelf.style.display = rack ? "flex" : "none";
+    if (!rack) return;
+    for (const piece of rack.pieces) {
+      const b = document.createElement("button");
+      const on = wears(wear, piece);
+      b.style.cssText = `flex:1;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
+      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${piece.coins} BB Coins</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : "Tap to try on"}</span>`;
+      b.onclick = async () => {
+        if (dressing || !now.you) return;
+        dressing = true;
+        const was = wear;
+        wear = puton(wear, piece);
+        try {
+          await now.you.dress();
+        } catch (e) {
+          wear = was;
+          tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
+        }
+        dressing = false;
+        cards(rack);
+      };
+      shelf.append(b);
+    }
+    const note = document.createElement("div");
+    note.textContent = "Trying on is free. Nothing is sold yet.";
+    note.style.cssText = "flex-basis:100%;text-align:center;font:600 10px system-ui,sans-serif;color:#fff;opacity:.8;text-shadow:0 1px 2px #000";
+    shelf.append(note);
+  };
+  /** A step inside the room: its own walls, its own camera (fixed, from the door's side), the racks, and the way out. */
+  const within = (u: NonNullable<Stand["you"]>, p: { x: number; y: number; much: number }, want: number, dt: number) => {
+    let went = 0;
+    const way = goes(p, Math.PI);
+    if (want > 0 && dt > 0) {
+      me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
+      const pace = Math.min(want, 6.5);
+      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, SHOP);
+      went = Math.hypot(x - me.x, z - me.z) / dt;
+      [me.x, me.z] = [x, z];
+    }
+    me.speed = went;
+    u.put(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z, me.heading);
+    u.step(dt, went);
+    const c = roomCam(Ht > W);
+    now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
+    const rack = rackAt(me.x, me.z);
+    if ((rack?.name ?? "") !== me.rack) {
+      me.rack = rack?.name ?? "";
+      cards(rack);
+    }
+    if (want > 0 && goesOut(me.x, me.z, way, true)) through(false);
   };
   if (walking || PAGE) {
     ring.style.cssText = "position:fixed;z-index:8;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none";
     knob.style.cssText = "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none";
     sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
-    document.body.append(ring, knob, sign);
+    dim.style.cssText = "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none";
+    shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
+    document.body.append(ring, knob, sign, dim, shelf);
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
     const place2 = () => {
@@ -415,6 +558,8 @@ if (LIVE) {
     window.addEventListener("keyup", (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
     window.addEventListener("blur", () => keys.clear());
     (window as unknown as { WALK: unknown }).WALK = me;
+    // (How many draws the last picture took: asked for by the looks without a window.)
+    (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
   const step = (at: number) => {
     const a = performance.now();
@@ -447,6 +592,7 @@ if (LIVE) {
       await new Promise((ok) => setTimeout(ok, 30));
       try {
         const next = await stand(!now.night);
+        if (me.shop) next.inside(true);
         next.move(hour(), 0);
         const old = now;
         now = next;
@@ -475,7 +621,8 @@ if (LIVE) {
         walking = !walking;
         try {
           const next = await stand(now.night);
-          Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null });
+          Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null, shop: false, rack: "" });
+          shelf.style.display = "none";
           [thumb.id, sign.style.opacity, ring.style.display, knob.style.display] = [-1, "0", "none", "none"];
           next.move(hour(), 0);
           const old = now;
