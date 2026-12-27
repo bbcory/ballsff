@@ -4796,6 +4796,12 @@ export class Stage {
     return (id ? this.rigs.get(id)?.feet : undefined) ?? -1;
   }
 
+  /** How high a man's hips are in the picture, in his own heights; null = it doesn't say (for the sound: whether he is on the ground). */
+  hipsOf(id: string): number | null {
+    const r = this.rigs.get(id), up = r?.hipsAt()?.up;
+    return r && up !== undefined ? up / r.tall : null;
+  }
+
   /** World (yards, height) → screen pixels. The third number is pixels per yard at that spot; the fourth is false when it's behind the camera. */
   project(x: number, y: number, z = 0): [number, number, number, boolean] {
     const v = this.v.set(x - HALF, z, -y);

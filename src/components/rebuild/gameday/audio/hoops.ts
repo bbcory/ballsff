@@ -1,6 +1,7 @@
 /** Basketball: which moments of a game are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { MOVES, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
-import type { Rand } from "./bodies";
+import { CHECK_LONG, checkOf, CHECKS } from "@/components/rebuild/nba/gameday/street";
+import type { Rand, SoundId } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The moves that change hands low and quick. */
@@ -23,6 +24,10 @@ const OVER = 90;
 const EXACT = 0.5;
 /** Seconds between two people who can't help themselves, at the least. */
 const SHOUT = 12;
+/** How bothered a shot is (gold.ts, 0 to 1) that somebody really went up at: just standing there comes to 0.4. */
+const CONTESTED = 0.6;
+/** A check shorter than this (steps) was tapped away: nothing of the giving and taking is seen. */
+const TAPPED = 30;
 
 export class HoopEar extends Ear {
   /** Which of the two sides has been told that one more basket does it, and whether the gate has been heard. */
@@ -40,6 +45,73 @@ export class HoopEar extends Ear {
     const r = s.park?.rules;
     const v = s.score[t] + more;
     return !!r && v >= (r.to ?? 21) && v - s.score[1 - t]! >= (r.by ?? 2);
+  }
+  /**
+   * The check up top. What is heard of it is what the picture shows (street.ts): the ball down and up again between the two of them or into the
+   * other's hands, and at the end the smack of it in his own: now it is live. `due`: the steps of that still to come.
+   */
+  private due: { n: number; id: SoundId; vol: number; e: number }[] = [];
+  private checked = "";
+  private checking = false;
+  private smacked = false;
+  private check(s: HoopSim, ev: { n: number; e: number; by: number; T?: number }) {
+    this.due = [];
+    this.smacked = false;
+    const T = ev.T ?? 84;
+    // (One on one nobody hands it over: the two of them are up there, and it goes.)
+    if (ev.by < 0 || s.park?.rules?.run) return;
+    this.checked = checkOf(ev.n, this.checked);
+    if (T < TAPPED) return;
+    const c = CHECKS[this.checked]!;
+    const at = (f: number, id: SoundId, vol: number, e: number) =>
+      this.due.push({ n: ev.n + (f / CHECK_LONG) * T, id, vol, e });
+    const floor = (a: number, b: number) => a + (b - a) * 0.55;
+    if (c.how === "bounce") {
+      at(floor(c.give, c.got), "stoneSoft", 0.2, ev.e);
+      at(floor(c.back, c.has), "stoneHard", 0.26, ev.e);
+    } else at(c.got, "hands", 0.15, ev.by);
+    at(c.has, "live", 0.32, ev.e);
+  }
+  /** Once a drawn frame: what is due by now, and the moment it goes live. */
+  private checks(s: HoopSim) {
+    const on = !!s.park?.check;
+    if (!on && this.checking) {
+      this.due = [];
+      if (!this.smacked && s.phase === "live")
+        this.say("live", 0.32, this.at(s.ents[s.ball.holder]));
+    }
+    this.checking = on;
+    while (this.due[0] && s.n >= this.due[0].n) {
+      const d = this.due.shift()!;
+      if (d.id === "live") this.smacked = true;
+      this.say(
+        d.id === "stoneSoft" || d.id === "stoneHard"
+          ? this.bounceOf(d.id === "stoneHard" ? "Hard" : "Soft")
+          : d.id,
+        d.vol,
+        this.at(s.ents[d.e]),
+      );
+    }
+  }
+  /**
+   * As a shot leaves the hand (the park's gold). His own in the gold. Or one that was lost to a man on it, and only then: his own that would have been in
+   * the gold with nobody there, or the other one's that his own man went up at in time. (Told at every shot with a man near it, it was half of them all.)
+   */
+  private lets(s: HoopSim, ev: Extract<Ev, { k: "release" }>) {
+    const e = s.ents[ev.e];
+    if (ev.e === this.mine) {
+      if (ev.auto) return;
+      const g = e?.shot?.gold;
+      if (ev.gold) this.say("gold", 0.22);
+      else if (g && g.n < g.full && Math.abs(ev.err - (g.full % 2 ? 0 : 0.5)) < g.full / 2)
+        this.say("contest", 0.22, this.at(e));
+    } else if (
+      !ev.gold &&
+      (ev.con ?? 0) >= CONTESTED &&
+      e?.man === this.mine &&
+      (s.ents[this.mine]?.jump ?? 0) > 0
+    )
+      this.say("contest", 0.26, this.at(e));
   }
   /** The last ball each let go, and the last man each put on the floor. */
   private let = new Map<number, number>();
@@ -117,6 +189,8 @@ export class HoopEar extends Ear {
     this.mine = me;
     // (Just taken off somebody: that is what is heard, not the new man's first dribble on top of it.)
     if (this.now - this.took < 0.25) return;
+    // (The check has its own.)
+    if (this.due.length) return;
     // (Another man's only when it is at his own man's feet: the one he is guarding.)
     const m = s.ents[me];
     if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
@@ -130,7 +204,11 @@ export class HoopEar extends Ear {
   }
 
   events(s: HoopSim, evs: readonly Ev[], home = 0) {
-    for (const ev of evs) this.event(s, ev, home);
+    for (const ev of evs) {
+      this.event(s, ev, home);
+      // (Swatted as he let go: then that is what happened to it.)
+      if (ev.k === "release" && !evs.some((b) => b.k === "block" && b.e === ev.e)) this.lets(s, ev);
+    }
   }
   private event(s: HoopSim, ev: Ev, home: number) {
     // (At a street court everybody by the fence likes a good play, whoever makes it.)
@@ -202,6 +280,11 @@ export class HoopEar extends Ear {
         }
       } else if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
     } else if (ev.k === "release") this.let.set(ev.e, Math.abs(ev.err));
+    else if (ev.k === "line") {
+      // (Over the line: OUT on the screen, and one of them says it.)
+      if (this.stone) this.say("out", 0.3, undefined, 0.04);
+      else this.whistle(0.06);
+    } else if (ev.k === "check") this.check(s, ev);
     else if (ev.k === "down") {
       if (ev.how !== "stumble" && ev.how !== "spun") this.put.set(ev.by, ev.n);
       if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
@@ -250,6 +333,7 @@ export class HoopEar extends Ear {
     this.calm(dt);
     this.mine = me;
     if (dt <= 0) return;
+    this.checks(s);
     // One on one: the next man comes in by the gate. (Asked of the first picture: what the game says before that nobody passes on.)
     if (!this.came) {
       this.came = true;

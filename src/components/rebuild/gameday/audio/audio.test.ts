@@ -173,6 +173,100 @@ describe("basketball", () => {
       expect(hear(ev, sim({ park: {} }), "cage")).not.toContain("whistle");
     expect(hear({ k: "clock" }, sim({ park: {} }), "cage")).toEqual([]);
   });
+  describe("the park's court rules", () => {
+    const gold = (n: number, full: number) => ({ shot: { gold: { n, full, mid: 0, con: 0.7 } } });
+    const court = (
+      evs: object[],
+      o: { me?: object; foe?: object; venue?: "cage" | "arena" } = {},
+    ) => {
+      const s = sim({ park: { rules: {}, check: null }, phase: "live" });
+      Object.assign(s.ents[0]!, { man: 5 }, o.me);
+      Object.assign(s.ents[5]!, { man: 0 }, o.foe);
+      const ear = new HoopEar(o.venue ?? "cage", dice(2));
+      ear.frame(s, 0, -1, 1 / 60);
+      ear.take();
+      ear.events(
+        s,
+        evs.map((e) => ({ n: 100, ...e }) as Ev),
+      );
+      return ids(ear.take());
+    };
+    const shot = (o: object) => ({
+      k: "release",
+      e: 0,
+      err: 0,
+      auto: false,
+      con: 0,
+      gold: false,
+      ...o,
+    });
+    it("his own shot in the gold has a small sound of its own; nobody else's has, nor one swatted as he let go", () => {
+      expect(court([shot({ gold: true })])).toEqual(["gold"]);
+      expect(court([shot({ gold: true, auto: true })])).toEqual([]);
+      expect(court([shot({ gold: true, e: 5, auto: true })])).toEqual([]);
+      expect(court([shot({ gold: true }), { k: "block", e: 0, by: 5 }])).not.toContain("gold");
+      expect(court([shot({})])).toEqual([]);
+    });
+    it("a man on him is heard only when he cost him the gold", () => {
+      expect(court([shot({ err: 2, con: 0.7 })], { me: gold(1, 5) })).toEqual(["contest"]);
+      expect(court([shot({ err: 6, con: 0.7 })], { me: gold(1, 5) })).toEqual([]);
+      expect(court([shot({ err: 2 })], { me: gold(5, 5) })).toEqual([]);
+    });
+    it("his own hand in a man's face is heard when he went up in time, and not when he only stood there", () => {
+      const his = shot({ e: 5, con: 0.8, auto: true });
+      expect(court([his], { me: { jump: 14 } })).toEqual(["contest"]);
+      expect(court([his])).toEqual([]);
+      expect(court([{ ...his, con: 0.4 }], { me: { jump: 14 } })).toEqual([]);
+      expect(court([his], { me: { jump: 14 }, foe: { man: 3 } })).toEqual([]);
+    });
+    it("over the line somebody says out; where there is a referee he blows", () => {
+      expect(court([{ k: "line", e: 0, to: 1 }])).toEqual(["out"]);
+      expect(court([{ k: "line", e: 0, to: 1 }], { venue: "arena" })).toEqual(["whistle"]);
+    });
+    /** A whole check of `T` steps: what is heard, and how long after it began. */
+    const check = (T: number, n = 100, run = false, tap = T) => {
+      const s = sim({ n, park: { rules: run ? { run: "loser" } : {}, check: {} }, phase: "live" });
+      const ear = new HoopEar("cage", dice(2));
+      let k = 0;
+      ear.events(s, [{ k: "check", n, e: 0, by: 5, T } as Ev]);
+      return from(
+        ear,
+        () => {
+          s.n = n + k;
+          if (k++ >= tap) (s.park as { check: unknown }).check = null;
+          ear.frame(s, 0, -1, 1 / 60);
+        },
+        1.6,
+      ).filter((c) => c.id !== "gate");
+    };
+    it("the check is heard as it is seen: over and back, and the last thing is the ball smacked in his hands, once, just before it is live", () => {
+      const ways = new Set<string>();
+      for (let n = 100; n < 160; n++) {
+        const c = check(56, n);
+        ways.add(ids(c).join());
+        expect(ids(c).filter((x) => x === "live").length).toBe(1);
+        expect(c.at(-1)!.id).toBe("live");
+        expect(c.at(-1)!.at).toBeGreaterThan(0.65);
+        expect(c.at(-1)!.at).toBeLessThan(56 / 60);
+      }
+      expect(ways).toEqual(new Set(["hands,live", "stoneSoft,stoneHard,live"]));
+    });
+    it("tapped away, or one on one where nobody hands it over: only that it is live, the moment it is", () => {
+      expect(ids(check(10))).toEqual(["live"]);
+      const one = check(40, 100, true);
+      expect(ids(one)).toEqual(["live"]);
+      expect(one[0]!.at).toBeCloseTo(40 / 60, 1);
+      const cut = check(56, 100, false, 5);
+      expect(ids(cut)).toEqual(["live"]);
+      expect(cut[0]!.at).toBeLessThan(0.12);
+    });
+    it("the gold is quieter than the basket it makes, and gone at once", () => {
+      const o = make("gold");
+      const sum = (a: number, b: number) =>
+        o.slice(a * RATE, b * RATE).reduce((x, v) => x + v * v, 0);
+      expect(sum(0, 0.08)).toBeGreaterThan(sum(0.08, 0.2) * 50);
+    });
+  });
   it("the ball sounds like what it lands on and how hard; his own is louder than another's", () => {
     const one = (v: number, venue: "arena" | "cage", me: number, o = {}) => {
       const ear = new HoopEar(venue, () => 0.5);
@@ -978,6 +1072,78 @@ describe("football", () => {
                 expect(o.slice(0, 0.01 * RATE).some((v) => Math.abs(v) > 0.35)).toBe(true);
               }
           });
+        });
+        describe("the run after it, as it is seen", () => {
+          /** `falls`: from when on a man is on the ground in the picture. */
+          const run = (
+            es: [number, string][],
+            o: {
+              falls?: Record<string, number>;
+              move?: [number, string, boolean];
+              watched?: boolean;
+              foe?: number;
+            } = {},
+          ) => {
+            const ear = new FootEar("lot", dice(5));
+            [ear.practice, ear.feel, ear.watched, ear.now] = ["wr", "B", o.watched ?? true, -3];
+            const all: Record<string, object> = {
+              ...men,
+              wr: { ...men["wr"], vx: 0, vy: 9 },
+              cb: { ...men["cb"], vx: 0, vy: o.foe ?? 8 },
+            };
+            const man = (id: string) => all[id] as (typeof men)["wr"];
+            ear.air("hands:wr:snap:1", man, null);
+            ear.take();
+            const two = [
+              { id: "wr", x: 20, y: 20 },
+              { id: "cb", x: 20, y: 21 },
+            ];
+            return from(
+              ear,
+              (t) => {
+                for (const [at, e] of es) if (t >= at && t < at + 1 / 60) ear.air(e, man, null, t);
+                const m = o.move;
+                ear.after(
+                  m && t >= m[0] ? { kind: m[1], at: m[0], won: m[2] } : null,
+                  two,
+                  o.falls ? (id) => (t >= (o.falls![id] ?? 99) ? 0.1 : 0.5) : undefined,
+                );
+              },
+              3,
+            );
+          };
+          const down: [number, string][] = [
+            [1, "tackle:wr:cb"],
+            [1, "ran:wr:tackled"],
+          ];
+          it("a tackle: the hit, then the ground when he is on it in the picture, once for the two of them", () => {
+            const c = run(down, { falls: { wr: 1.5, cb: 1.45 } });
+            expect(ids(c)).toEqual(["pads", "downStone"]);
+            expect(c[1]!.at).toBeCloseTo(1.5, 1);
+            expect(ids(run(down))).toEqual(["pads"]);
+          });
+          it("head on it is harder; by the ankle there are no pads in it, and the other one lies there first", () => {
+            expect(ids(run(down, { foe: -5 }))).toEqual(["padsHard"]);
+            const low = run([[0.7, "lunge:cb:low"], ...down], { falls: { cb: 1.05, wr: 1.6 } });
+            expect(ids(low)).toEqual(["lungeStone", "padsSoft", "slideStone", "downStone"]);
+          });
+          it("left standing: they draw a breath, not at every one, and nobody does where nobody watches", () => {
+            const cut = (at: number): [number, string] => [at, "cut:wr:cb"];
+            expect(ids(run([cut(1)]))).toEqual(["plantStone", "slipStone", "breath"]);
+            expect(ids(run([cut(1), cut(2.2)])).filter((x) => x === "breath").length).toBe(1);
+            expect(ids(run([cut(1)], { watched: false }))).not.toContain("breath");
+          });
+          it("over a low one: a breath, and the other one on the ground; held off: a hand in his pads; a move that beat nobody: nothing", () => {
+            expect(ids(run([], { move: [1, "hurdle", true], falls: { cb: 1.1 } })).sort()).toEqual([
+              "breath",
+              "slideStone",
+            ]);
+            expect(ids(run([], { move: [1, "stiff", true] }))).toEqual(["stiff"]);
+            for (const k of ["juke", "spin", "hurdle", "stiff"])
+              expect(ids(run([], { move: [1, k, false] })), k).toEqual([]);
+          });
+          it("he himself on the ground without a tackle has a sound already (a dive), and gets no second one", () =>
+            expect(ids(run([], { falls: { wr: 1 } }))).toEqual([]));
         });
         it("tackled: one hit at the word, and no fall that nobody sees", () => {
           const c = play("B", [

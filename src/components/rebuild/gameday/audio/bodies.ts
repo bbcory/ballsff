@@ -610,6 +610,35 @@ export const MAKERS = {
     }
     for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i]! * 0.8);
   }),
+  // ── the court's own rules (the park) ──
+  /** Let go in the gold: the ball off his fingertips and one small clear wooden note, gone at once. Nothing of a net in it, that comes later. */
+  gold: whole(0.2, (o, r) => {
+    slap(o, r, 0.001, 5, near(r, 3000, 0.06), 0.45);
+    for (const [f, gone, a] of [
+      [587.3, 0.05, 0.3],
+      [1174.7, 0.1, 0.55],
+      [1760, 0.075, 0.34],
+      [2349.3, 0.04, 0.14],
+    ] as const)
+      ring(o, 0.001, near(r, f, 0.004), gone, a, 0.0012, 0.04);
+  }),
+  /** A hand in his face as he shoots: an arm through the air close by, dull, and no hit in it. */
+  contest: whole(0.24, (o, r) => {
+    rush(o, r, 0.002, near(r, 0.19, 0.12), 1250, 480, 0.8, 0.6, 0.3, 1.8);
+    rush(o, r, 0.03, near(r, 0.1, 0.15), 2300, 1300, 0.9, 0.16, 0.3, 2);
+  }),
+  /** One of them by the fence: "out!" */
+  out: whole(0.46, (o, r) => {
+    const own = near(r, 1, 0.12);
+    voice(o, r, 0.004, near(r, 0.3, 0.1), [290 * own, 345 * own, 235 * own], "ah", "oo", 1);
+    slap(o, r, 0.315, 9, near(r, 3900, 0.08), 0.1);
+  }),
+  /** The ball smacked with a flat hand, and held: here we go. */
+  live: whole(0.2, (o, r) => {
+    slap(o, r, 0.001, 11, near(r, 1550, 0.1), 0.95);
+    ring(o, 0.001, near(r, 405, 0.05), 0.05, 0.75, 0.001, 0.1);
+    ring(o, 0.001, near(r, 942, 0.025), 0.09, 0.4, 0.001);
+  }),
   /** Somebody by the fence. */
   shout: whole(1.4, (o, r) => shout(o, r, 0.01, Math.floor(r() * 4), 1)),
   /** He has lost: it goes out of them all, and that is all there is to say. */
@@ -973,6 +1002,39 @@ export const MAKERS = {
     blow(o, r, 0.001, 131, 0.18, 0.8);
     slap(o, r, 0.001, 14, 620, 0.4);
   }),
+  // ── the run after a catch ──
+  /** Held off: the heel of a hand into the front of his pads, and it stays there. */
+  stiff: whole(0.2, (o, r) => {
+    pads(o, r, 0.001, 0.3, 0.8);
+    slap(o, r, 0.001, 13, near(r, 1150, 0.1), 0.6);
+    ring(o, 0.001, near(r, 268, 0.06), 0.06, 0.5, 0.002, 0.1);
+  }),
+  /** Brought down, and the other one with him: the man, the one on top of him, and what is left of their run. */
+  downGrass: whole(0.62, (o, r) => {
+    body(o, r, 0.002);
+    const two = near(r, 0.085, 0.2);
+    body(o, r, two, 0.6);
+    pads(o, r, two, 0.3, 0.35);
+    grass(o, r, 0.02, near(r, 0.42, 0.15), 0.34);
+  }),
+  downStone: whole(0.56, (o, r) => {
+    body(o, r, 0.002);
+    pads(o, r, 0.004, 0.35, 0.4);
+    const two = near(r, 0.085, 0.2);
+    body(o, r, two, 0.6);
+    pads(o, r, two, 0.3, 0.3);
+    rush(o, r, 0.03, near(r, 0.32, 0.15), 2700, 1600, 0.7, 0.22, 0.1, 1.6);
+  }),
+  /** He left him standing, and they all draw a breath: in, not out, and nobody says anything. */
+  breath: whole(0.62, (o, r) => {
+    for (let i = 0; i < 7; i++) {
+      const own = between(r, 0.8, 1.3);
+      const [at, T] = [r() * 0.09, between(r, 0.3, 0.44)];
+      const amp = between(r, 0.3, 0.7);
+      rush(o, r, at, T, 620 * own, 1050 * own, 2.2, amp, 0.72, 1.6);
+      rush(o, r, at, T, 1700 * own, 2500 * own, 2.4, amp * 0.55, 0.78, 1.6);
+    }
+  }),
   /** A new best: it slams in, the chord the balls were climbing to stands, and two rings go out. */
   oneBest: whole(0.95, (o, r) => {
     thump(o, r, 131, 0.24, 1.9);
@@ -1280,6 +1342,14 @@ export type SoundId = keyof typeof MAKERS;
 /** Different takes of each. */
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
+  gold: 4,
+  contest: 4,
+  out: 3,
+  live: 4,
+  stiff: 3,
+  downGrass: 3,
+  downStone: 3,
+  breath: 3,
   oneBall: 3,
   oneGold: 3,
   oneNone: 3,

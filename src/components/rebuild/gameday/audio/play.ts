@@ -11,7 +11,15 @@ import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Cue, type Venue, type Where } from "./ear";
-import { FootEar, type Coming, type Feel, type Flyer, type Hit, type Mover } from "./foot";
+import {
+  FootEar,
+  type Coming,
+  type Feel,
+  type Flyer,
+  type Hit,
+  type Mover,
+  type RunMove,
+} from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -35,7 +43,16 @@ const HOOPS: readonly SoundId[] = [
   "whistle",
 ];
 /** The street court's people, each for himself. */
-const FENCE: readonly SoundId[] = ["shout", "wild", "fenceAww", "gamePoint"];
+const FENCE: readonly SoundId[] = [
+  "gold",
+  "contest",
+  "live",
+  "out",
+  "shout",
+  "wild",
+  "fenceAww",
+  "gamePoint",
+];
 const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = [
   "stoneHard",
@@ -69,7 +86,15 @@ const FOOT: readonly SoundId[] = [
 const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
 const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
 /** Only once a catch is to hit. */
-const HITS: readonly SoundId[] = ["thump", "thumpBest", "bodies", "miss"];
+const HITS: readonly SoundId[] = [
+  "thump",
+  "thumpBest",
+  "bodies",
+  "miss",
+  "padsHard",
+  "stiff",
+  "breath",
+];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -272,8 +297,8 @@ export class FootHearing extends Hearing<FootEar> {
         "shout",
         "fenceRise",
         ...(lot
-          ? (["plantStone", "strideStone", "lungeStone", "slipStone"] as const)
-          : (["plantGrass", "stride", "lungeGrass", "slipGrass"] as const)),
+          ? (["plantStone", "strideStone", "lungeStone", "slipStone", "downStone"] as const)
+          : (["plantGrass", "stride", "lungeGrass", "slipGrass", "downGrass"] as const)),
         this.ear.venue === "lot" ? "fenceRoar" : "roar",
       ]);
   }
@@ -316,6 +341,9 @@ export class FootHearing extends Hearing<FootEar> {
       feet?: number;
       /** On the frame of the touch: what the picture calls it (PERFECT, MOSSED). Left out, the words decide: `:2`, and a man right on him who went up too. */
       hit?: Hit | null | undefined;
+      /** The run after a catch: what he does (the rules' `move`), and how high a man's hips are in the picture, in his own heights (null: it doesn't say). */
+      move?: RunMove | null | undefined;
+      hips?: ((id: string) => number | null) | undefined;
       paused: boolean;
     },
   ) {
@@ -332,7 +360,10 @@ export class FootHearing extends Hearing<FootEar> {
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
     for (const e of words) this.ear.air(e, man, w.ball, w.t);
     if (o.paused) this.ear.held();
-    else this.ear.coming(w, m, o.feet ?? -1);
+    else {
+      this.ear.coming(w, m, o.feet ?? -1);
+      this.ear.after(o.move ?? null, w.men, o.hips);
+    }
     this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);
   }
