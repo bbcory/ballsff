@@ -8,6 +8,7 @@ import type { Part } from "./squad-stage-view";
 import { type Art, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILES } from "@/components/park/clothes/art";
 import { apart } from "@/components/park/clothes/mine";
 import { closed, type Outfit } from "@/components/park/clothes/wear";
+import { GOLD, goldMine } from "@/lib/park/gold-gloves";
 
 export interface Item {
   label: string;
@@ -16,6 +17,8 @@ export interface Item {
   /** Shown flat, as a little piece of the cloth: which drawing or pattern (print-tile.tsx). */
   art?: string;
   when?: (o: Outfit) => boolean;
+  /** Only by a deed: until it is his it is a dark shape with the deed under it. */
+  deed?: { says: string; have: () => boolean };
 }
 export type ColorField = "topA" | "topB" | "lowA" | "lowB" | "hatA" | "hatB" | "shoe" | "shoeB" | "sole" | "bandC" | "glassC" | "wristC" | "sleeveC" | "bagC" | "gloveC" | "printC" | "shoeC2";
 export interface Things {
@@ -71,7 +74,7 @@ const TOP_PATTERNS: Item[] = [
   ...[...SHADES, ...TILES].map((x) => ({ label: x.label, put: { topP: "plain" as const, topX: x.v }, art: x.v })),
 ];
 /** On his chest or his back there is a drawing or his number. */
-const drawings = (k: "front" | "back"): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...PRINTS.map((x) => ({ label: x.label, put: { [k]: x.v, number: false }, art: x.v }))];
+const drawings = (k: "front" | "back"): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...PRINTS.filter((x) => x.v !== "drip").map((x) => ({ label: x.label, put: { [k]: x.v, number: false }, art: x.v }))];
 const numbered = (o: Outfit) => o.top !== "hoodie" && o.top !== "zipped";
 const hatted = (o: Outfit) => o.hat !== "none";
 /** Has cloth to print on. */
@@ -114,7 +117,7 @@ export const KINDS: readonly Kind[] = [
         { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
       ],
     },
-      { what: "On the front of it", tab: "Drawing", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS) },
+      { what: "On the front of it", tab: "Drawing", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS.filter((x) => x.v !== "drip")) },
       { what: "Pattern", tab: "Pattern", row: 7, cloth: "hat", part: "head", when: covers, items: every("hatX", TILES) },
     ],
     colors: [{ label: "Main", of: "hatA", when: hatted }, { label: "Trim", of: "hatB", when: hatted }, { label: "Print", of: "printC", when: (o) => covers(o) && (has(o.hatF) || has(o.hatX)) }, { label: "Band", of: "bandC", when: banded }],
@@ -146,7 +149,7 @@ export const KINDS: readonly Kind[] = [
     things: [
       { what: "Arm sleeves", tab: "Sleeves", row: 4, part: "arms", when: arms, items: sides("sleeve"), color: { label: "Sleeve", of: "sleeveC", when: (o) => (o.sleeve ?? "none") !== "none" } },
       { what: "Wristbands", tab: "Bands", row: 4, part: "hands", when: arms, items: sides("wrist"), color: { label: "Band", of: "wristC", when: (o) => (o.wrist ?? "none") !== "none" } },
-      { what: "Gloves", tab: "Gloves", row: 4, part: "hands", items: [{ label: "No gloves", put: { gloves: "none" } }, { label: "Gloves", put: { gloves: "both" } }], color: { label: "Gloves", of: "gloveC", when: (o) => o.gloves === "both" } },
+      { what: "Gloves", tab: "Gloves", row: 4, part: "hands", items: [{ label: "No gloves", put: { gloves: "none" } }, { label: "Gloves", put: { gloves: "both" } }, { label: GOLD.name, put: { gloves: "gold" }, when: () => GOLD.on, deed: { says: `${GOLD.at} at One on one`, have: () => goldMine() } }], color: { label: "Gloves", of: "gloveC", when: (o) => o.gloves === "both" } },
     ],
     colors: [],
   },

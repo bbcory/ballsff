@@ -153,6 +153,165 @@ const until = async (what: string, expression: string, secs: number) => {
   return false;
 };
 
+/** Football's ONE ON ONE for two: two pretend phones with the computer's thumbs play the eight balls; pictures of a ball in the air, the swap, the second half and the end, and what each phone counted. */
+/** TWO ON TWO for two friends (?two=1), the computer's thumbs on both phones: one drive, photographed, and what both phones say of it. */
+async function twoMates() {
+  await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
+  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&two=1&auto=1&ms=${MS}&lost=${LOST}` });
+  await Bun.sleep(1500);
+  await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__mates;
+    window.seen = { again: 0, undone: 0, wrong: 0, downs: new Set(), cut: 0, his: 0, behind: 0 };
+    window.look = () => { const [a, b] = [T(0) && T(0).ball, T(1) && T(1).ball]; if (a && b && a.part === 'host' && b.part === 'copy' && a.key === b.key && !a.end) seen.behind = Math.max(seen.behind, a.rows.length - b.done);
+      for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.downs.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.downs.add(b); seen.again += b.part === 'host' ? b.replays : 0; seen.undone += b.part === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.unseen ? 1 : 0; seen.his += b.part === 'host' && b.wr === b.pal ? 1 : 0; } }
+      return JSON.stringify([0, 1].map((k) => T(k) ? { drive: T(k).drive, part: T(k).ball && T(k).ball.part, down: T(k).ball && T(k).ball.key, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done, me: T(k).ball && T(k).ball.me.id } : null)); };
+    true`);
+  if (!(await until("both phones on a down", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.part !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("two-never"));
+  const t0 = Date.now(), took = new Set<string>();
+  const once = async (name: string, when: string) => {
+    if (took.has(name) || !(await js(when))) return;
+    took.add(name);
+    await shot(name);
+    console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  };
+  for (let i = 0; i < 900 && !(await js("[0,1].every((k) => !!T(k).drive.over)")); i++) {
+    await js("look()");
+    await once("two-1-before-the-throw", "[0,1].every((k) => T(k).ball.phase === 'live' && T(k).ball.gone0 && T(k).ball.t > 1)");
+    await once("two-2-ball-in-the-air", "[0,1].every((k) => T(k).ball.flying)");
+    await once("two-3-after-the-catch", "[0,1].every((k) => T(k).ball.carry && !T(k).ball.carry.over)");
+    await once("two-4-second-down", "[0,1].every((k) => T(k).ball.key >= 2 && T(k).ball.phase === 'live' && T(k).ball.t > 1)");
+    await Bun.sleep(100);
+  }
+  await Bun.sleep(1500);
+  await shot("two-5-drive-over");
+  console.log(`over after ${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  console.log("counted:", await js("JSON.stringify({ playedAgain: seen.again, endsChanged: seen.undone, comparisonsOff: seen.wrong, neverSeenToTheEnd: seen.cut, downsSeen: seen.downs.size, toTheFriendsMan: seen.his, mostStepsBehind: seen.behind, same: JSON.stringify(T(0).drive) === JSON.stringify(T(1).drive) })"));
+}
+/**
+ * TWO ON TWO for two friends through its way in (?foot=1&mates=1: the room, a code, Play), the computer's thumbs on both phones:
+ * a drive that is stopped (second down on the way, the friend's phone put away for a while), Again, one that is picked off, Again,
+ * one that scores.
+ */
+async function matesRoom() {
+  if (!(await intoRoom("foot=1&mates=1&auto=slow"))) return;
+  await shot("mates-1-room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__mates; window.how = (h) => [0, 1].forEach((k) => (W(k).__how = h));
+    window.say = () => JSON.stringify([0, 1].map((k) => T(k) ? { drive: T(k).drive, waiting: T(k).view().waiting, part: T(k).ball && T(k).ball.part, down: T(k).ball && T(k).ball.key, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done, wrong: T(k).ball && T(k).ball.wrong } : null)); true`);
+  const LIVE = "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.part !== 'idle' && T(k).ball.phase === 'live')";
+  if (!(await until("both phones on a down", LIVE, 60))) return void (await shot("mates-never"));
+  const drive = async (name: string, each?: (i: number) => Promise<void>) => {
+    for (let i = 0; i < 600 && !(await js("[0,1].every((k) => !!T(k).drive.over)")); i++) await each?.(i), await Bun.sleep(100);
+    await Bun.sleep(1200);
+    await shot(name);
+    console.log(name, await js("say()"), "same:", await js("JSON.stringify(T(0).drive) === JSON.stringify(T(1).drive)"));
+  };
+  let second = false, put = 0;
+  await drive("mates-4-stopped", async (i) => {
+    if (!second && (await js("[0,1].every((k) => T(k).ball.key >= 2 && T(k).ball.phase === 'live' && T(k).ball.t > 1)"))) (second = true), await shot("mates-2-second-down"), console.log("second down", await js("say()"));
+    // The friend's phone is put away in the second down for three seconds: the first one's game stands and says it waits.
+    if (second && !put) (put = i), await js("T(1).away = true, true");
+    if (put && i === put + 25) {
+      const rows = await js("T(0).ball.rows.length");
+      await Bun.sleep(400);
+      await shot("mates-3-friend-away");
+      console.log("friend away:", await js("say()"), "the first phone stands:", (await js("T(0).ball.rows.length")) === rows);
+    }
+    if (put && i === put + 30) await js("T(1).away = false, true"), console.log("friend back");
+  });
+  // Again, from the friend's phone. Thumbs that never move: picked off.
+  await js("how('still')");
+  console.log("again (friend's phone):", await js("tap(1, 'Again')"));
+  if (!(await until("the second drive on both", `${LIVE} && [0,1].every((k) => T(k).drive.n === 1 && !T(k).drive.over)`, 30))) return void (await shot("mates-no-again"));
+  await drive("mates-5-picked");
+  // Again, from the first phone. Good thumbs: a touchdown.
+  await js("how('good')");
+  console.log("again (first phone):", await js("tap(0, 'Again')"));
+  if (!(await until("the third drive on both", `${LIVE} && [0,1].every((k) => T(k).drive.n === 2 && !T(k).drive.over)`, 30))) return void (await shot("mates-no-again-2"));
+  await drive("mates-6-touchdown");
+  // Again, and the one who made the game leaves for good in the middle of the first down: the friend plays on with the computer.
+  await js("how('slow')");
+  console.log("again (friend's phone):", await js("tap(1, 'Again')"));
+  if (!(await until("the fourth drive on both", `${LIVE} && [0,1].every((k) => T(k).drive.n === 3 && !T(k).drive.over)`, 30))) return void (await shot("mates-no-again-3"));
+  await Bun.sleep(1500);
+  await js("window.M1 = T(1), true");
+  console.log("done (first phone):", await js("tap(0, 'Done')"));
+  if (!(await until("the friend plays on alone", "M1.alone && M1.ball && M1.ball.part === 'host' && M1.ball.phase === 'live'", 15))) return void (await shot("mates-not-alone"));
+  await Bun.sleep(1500);
+  await shot("mates-7-friend-plays-on");
+  console.log("alone:", await js("JSON.stringify({ view: M1.view(), part: M1.ball.part, down: M1.ball.key, rows: M1.ball.rows.length })"));
+  for (let i = 0; i < 600 && !(await js("!!M1.drive.over")); i++) await Bun.sleep(100);
+  await Bun.sleep(1200);
+  await shot("mates-8-alone-to-the-end");
+  console.log("alone, the end:", await js("JSON.stringify(M1.view())"));
+}
+/**
+ * Basketball's ONE ON ONE at the Cage against a friend (?cage1=1): the room, a whole game to 7 with both phones pressing the
+ * big button, the card on both, Play again.
+ */
+async function cageOne() {
+  if (!(await intoRoom("cage1=1&men=1&auto=1"))) return;
+  await shot(`cage1-${MS}-1-room`);
+  await both("room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  const ON = "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('You won') && !says(k).includes('You lost'))";
+  const END = "[0,1].every((k) => says(k).includes('You won') || says(k).includes('You lost'))";
+  if (!(await until("the game on both", ON, 40))) return void (await shot(`cage1-${MS}-no-game`));
+  const t0 = Date.now();
+  await until("the court on both", "[0,1].every((k) => !says(k).includes('Loading'))", 60);
+  await Bun.sleep(4000);
+  await shot(`cage1-${MS}-2-game`);
+  await both("game");
+  if (!(await until("the card on both", END, 150))) return void (await shot(`cage1-${MS}-no-end`), await both("no end"));
+  await Bun.sleep(800);
+  await shot(`cage1-${MS}-3-card`);
+  console.log(`to the end in ${Math.round((Date.now() - t0) / 1000)} s`);
+  await both("card");
+  console.log("both, Done:", await js("[0,1].map((k) => tap(k, 'Done'))"));
+  await Bun.sleep(1500);
+  await shot(`cage1-${MS}-3b-room-card`);
+  await both("room card");
+  console.log("friend, Play again:", await js("tap(1, 'Play again')"));
+  await Bun.sleep(1200);
+  console.log("maker, Play again:", await js("tap(0, 'Play again')"));
+  if (!(await until("the second game on both", ON, 30))) return void (await shot(`cage1-${MS}-no-second`));
+  await Bun.sleep(3000);
+  await shot(`cage1-${MS}-4-second-game`);
+}
+async function oneTwo() {
+  await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
+  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&one=1&auto=1&ms=${MS}&lost=${LOST}${VERSUS ? `&back=${VERSUS}` : ""}` });
+  await Bun.sleep(1500);
+  await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__two; window.F = (k) => document.querySelectorAll('iframe')[k].contentDocument;
+    window.seen = { again: 0, undone: 0, wrong: 0, balls: new Set(), cut: 0 };
+    window.look = () => { for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.balls.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.balls.add(b); seen.again += b.part === 'host' ? b.replays : 0; seen.undone += b.part === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.unseen ? 1 : 0; } } return JSON.stringify([0, 1].map((k) => T(k) ? { ...T(k).view(), goes: undefined, role: T(k).ball && T(k).ball.part, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done } : null)); };
+    true`);
+  if (!(await until("both phones on a ball", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.part !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("one-never"));
+  const t0 = Date.now();
+  const took = new Set<string>();
+  const once = async (name: string, when: string) => {
+    if (took.has(name) || !(await js(when))) return;
+    took.add(name);
+    await shot(name);
+    console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  };
+  for (let i = 0; i < 1000 && !(await js("[0,1].every((k) => T(k).over)")); i++) {
+    await js("look()");
+    await once("one-1-ball-in-the-air", "[0,1].every((k) => T(k).ball.flying)");
+    await once("one-2-ball-over", "T(0).ball.part === 'host' && !!T(0).ball.end && !!T(1).ball.end");
+    await once("one-3-swap", "[0,1].every((k) => T(k).view().swap)");
+    await once("one-4-second-half-in-the-air", "T(1).ball.part === 'host' && [0,1].every((k) => T(k).ball.flying)");
+    await Bun.sleep(120);
+  }
+  await Bun.sleep(1500);
+  await shot("one-5-over");
+  console.log(`over after ${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  console.log("counted:", await js("JSON.stringify({ again: seen.again, endsChanged: seen.undone, comparisonsOff: seen.wrong, neverSeenToTheEnd: seen.cut, balls: seen.balls.size, scores: [0, 1].map((k) => T(k).view().score), goes: T(0).goes.map((g) => g.balls.map((b) => b.kind + (b.td ? '+td' : ''))), same: JSON.stringify(T(0).goes) === JSON.stringify(T(1).goes) })"));
+}
+
 /** Everybody as himself: two phones with players of their own, the room and the game; then what Sam's phone says, bent. */
 async function men(bent: string) {
   const tag = `men-${bent || "plain"}-`;
@@ -780,6 +939,10 @@ else if (WHICH === "footback")
     true,
     "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
   );
+else if (WHICH === "one") await oneTwo();
+else if (WHICH === "two") await twoMates();
+else if (WHICH === "mates") await matesRoom();
+else if (WHICH === "cage1") await cageOne();
 else if (WHICH === "nocard") await noCard();
 else if (WHICH === "way") await wayIn();
 else if (WHICH === "hop") await hop();

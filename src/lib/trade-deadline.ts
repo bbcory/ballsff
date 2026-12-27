@@ -13,6 +13,8 @@ export interface DeadlineWindow {
   open: boolean;
   /** The moment trading shuts (ISO), null with no deadline. */
   closesAt: string | null;
+  /** After the deadline, teams whose season is over may still trade with each other (dynasty setting). */
+  eliminatedOpen?: boolean;
 }
 
 export type DeadlineState = "none" | "open" | "week" | "day" | "hours" | "closed";
@@ -58,7 +60,7 @@ export function deadlineClock(w: DeadlineWindow | null | undefined, now: number)
   const at = Date.parse(w.closesAt);
   if (!Number.isFinite(at)) return none;
   const when = closesLabel(w.closesAt);
-  if (!w.open) return { state: "closed", msLeft: 0, left: "Closed", when, line: `The trade deadline passed ${when}. No new trades this season.` };
+  if (!w.open) return { state: "closed", msLeft: 0, left: "Closed", when, line: `The trade deadline passed ${when}. ${w.eliminatedOpen ? "Teams that are out can still trade with each other." : "No new trades this season."}` };
   const msLeft = at - now;
   // Open with the moment behind us: an offseason, or the week is being held for a late game.
   if (msLeft <= 0) return none;

@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "c1ea717a",
-  bytes: 49202,
+  file: "ae03ceb7",
+  bytes: 49208,
   like: {
     cueCut: "juke5L",
     cuePower: "truck2",

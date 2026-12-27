@@ -1,6 +1,9 @@
 /** Every pack of the catalogue, in the order they are fetched (docs/arcade-packs.md). The files beside this one are written by scripts/athlete/pack.py. */
 import nba_handle from "./nba-handle";
 import nba_dribble from "./nba-dribble";
+import nba_falls2 from "./nba-falls2";
+import nba_feel from "./nba-feel";
+import nba_guard from "./nba-guard";
 import nba_runs from "./nba-runs";
 import nba_jumpers from "./nba-jumpers";
 import nba_layups from "./nba-layups";
@@ -17,6 +20,7 @@ import nba_cheer from "./nba-cheer";
 import nba_pregame from "./nba-pregame";
 import nba_street from "./nba-street";
 import nba_again from "./nba-again";
+import nba_cutoff from "./nba-cutoff";
 import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
@@ -44,6 +48,9 @@ import nfl_wild from "./nfl-wild";
 import nfl_duel from "./nfl-duel";
 import nfl_air from "./nfl-air";
 import nfl_land from "./nfl-land";
+import nfl_moss from "./nfl-moss";
+import nfl_over from "./nfl-over";
+import nfl_lay from "./nfl-lay";
 import nfl_dive from "./nfl-dive";
 import nfl_cut from "./nfl-cut";
 import nfl_high from "./nfl-high";
@@ -56,6 +63,9 @@ export interface Pack {
 export const PACKS = {
   "nba-handle": nba_handle as Pack,
   "nba-dribble": nba_dribble as Pack,
+  "nba-falls2": nba_falls2 as Pack,
+  "nba-feel": nba_feel as Pack,
+  "nba-guard": nba_guard as Pack,
   "nba-runs": nba_runs as Pack,
   "nba-jumpers": nba_jumpers as Pack,
   "nba-layups": nba_layups as Pack,
@@ -72,6 +82,7 @@ export const PACKS = {
   "nba-pregame": nba_pregame as Pack,
   "nba-street": nba_street as Pack,
   "nba-again": nba_again as Pack,
+  "nba-cutoff": nba_cutoff as Pack,
   "nfl-stances": nfl_stances as Pack,
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
@@ -99,6 +110,9 @@ export const PACKS = {
   "nfl-duel": nfl_duel as Pack,
   "nfl-air": nfl_air as Pack,
   "nfl-land": nfl_land as Pack,
+  "nfl-moss": nfl_moss as Pack,
+  "nfl-over": nfl_over as Pack,
+  "nfl-lay": nfl_lay as Pack,
   "nfl-dive": nfl_dive as Pack,
   "nfl-cut": nfl_cut as Pack,
   "nfl-high": nfl_high as Pack,

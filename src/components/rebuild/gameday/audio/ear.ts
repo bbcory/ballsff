@@ -24,6 +24,8 @@ export interface Cue {
   rate: number;
   /** Seconds, on the ear's own clock. */
   at: number;
+  /** Not from its beginning, but from here on (seconds into it). */
+  from?: number;
 }
 /** Where the game is played: what is under them, how much it echoes, who is watching. */
 export type Venue = "arena" | "gym" | "empty" | "cage" | "shore" | "stadium" | "lot";
@@ -42,6 +44,7 @@ const GAP = {
   ball: 0.09,
   hands: 0.16,
   hoop: 0.07,
+  steal: 0.3,
   floor: 0.17,
   squeak: 8,
   hit: 0.13,
@@ -57,6 +60,14 @@ const GAP = {
   snap: 0.3,
   up: 0.12,
   bump: 0.3,
+  rush: 0.6,
+  rise: 0.4,
+  plant: 0.28,
+  lunge: 0.35,
+  slip: 0.35,
+  // (What a shot was worth as it left his hand: one word for it, never two.)
+  shot: 0.3,
+  out: 2,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -70,6 +81,34 @@ const FAMILY: Record<SoundId, Family> = {
   hands: "hands",
   leather: "hands",
   handclap: "hands",
+  taken: "steal",
+  netPerfect: "hoop",
+  chainPerfect: "hoop",
+  rolls: "hoop",
+  jam: "hoop",
+  shout: "crowd",
+  wild: "crowd",
+  fenceHand: "fence",
+  fenceAww: "crowd",
+  gamePoint: "crowd",
+  gate: "fence",
+  fenceRise: "crowd",
+  fenceHands: "fence",
+  pickedOff: "steal",
+  gold: "shot",
+  chest: "hit",
+  hike: "small",
+  throwHard: "hands",
+  throwSoft: "hands",
+  toss: "hands",
+  shiver: "small",
+  contest: "shot",
+  out: "out",
+  live: "hands",
+  stiff: "hit",
+  downGrass: "down",
+  downStone: "down",
+  breath: "crowd",
   swish: "hoop",
   rimNet: "hoop",
   rim: "hoop",
@@ -86,6 +125,31 @@ const FAMILY: Record<SoundId, Family> = {
   padsHard: "hit",
   line: "lines",
   snapIn: "snap",
+  oneBall: "small",
+  oneGold: "small",
+  oneNone: "small",
+  oneTotal: "hit",
+  oneBest: "snap",
+  plantGrass: "plant",
+  plantStone: "plant",
+  stride: "floor",
+  strideStone: "floor",
+  thump: "snap",
+  lungeGrass: "lunge",
+  lungeStone: "lunge",
+  slipGrass: "slip",
+  slipStone: "slip",
+  thumpBest: "snap",
+  bodies: "hit",
+  miss: "small",
+  fenceRoar: "crowd",
+  catchTwo: "snap",
+  catchOne: "snap",
+  ballIn: "rush",
+  landGrass: "floor",
+  landStone: "floor",
+  getUpGrass: "rise",
+  getUpStone: "rise",
   bobble: "hands",
   swatAway: "hands",
   upGrass: "up",
@@ -113,8 +177,16 @@ const FAMILY: Record<SoundId, Family> = {
 };
 export const familyOf = (id: SoundId) => FAMILY[id];
 /** The crowd's answers: which sound each is in a full building, in a small gym, and at a fence. */
-export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh" | "moss";
-const RANK: Record<Answer, number> = { clap: 0, ooh: 1, groan: 1, cheer: 2, roar: 3, moss: 3 };
+export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh" | "moss" | "up";
+const RANK: Record<Answer, number> = {
+  clap: 0,
+  ooh: 1,
+  groan: 1,
+  cheer: 2,
+  roar: 3,
+  moss: 3,
+  up: 4,
+};
 const HOLDS: Record<Answer, number> = {
   clap: 2.2,
   ooh: 1.8,
@@ -122,6 +194,7 @@ const HOLDS: Record<Answer, number> = {
   cheer: 2.4,
   roar: 4,
   moss: 3,
+  up: 4,
 };
 const LOUD: Record<Answer, number> = {
   clap: 0.15,
@@ -130,9 +203,18 @@ const LOUD: Record<Answer, number> = {
   cheer: 0.3,
   roar: 0.46,
   moss: 0.42,
+  up: 0.6,
 };
 const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = {
-  full: { clap: "cheer", cheer: "cheer", roar: "roar", groan: "groan", ooh: "ooh", moss: "ohh" },
+  full: {
+    clap: "cheer",
+    cheer: "cheer",
+    roar: "roar",
+    groan: "groan",
+    ooh: "ooh",
+    moss: "ohh",
+    up: "roar",
+  },
   small: {
     clap: null,
     cheer: "cheer",
@@ -140,6 +222,7 @@ const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = 
     groan: null,
     ooh: "fenceOoh",
     moss: "fenceOhh",
+    up: "fenceRoar",
   },
   few: {
     clap: null,
@@ -148,6 +231,7 @@ const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = 
     groan: null,
     ooh: "fenceOoh",
     moss: "fenceOhh",
+    up: "fenceRoar",
   },
 };
 
@@ -182,12 +266,14 @@ export class Ear {
     const v = vol * clamp(where.near, 0.3, 1.2);
     if (v < 0.012) return false;
     if (Math.abs(at - (this.last[f] ?? -99)) < GAP[f]) return false;
-    // (The ball snapping into his hands is what the press was for: nothing small beside it.)
+    // (The ball snapping into his hands is what the press was for: nothing small beside it. But a man who went up early is down a moment
+    // after it, and a landing nobody hears looks wrong.)
+    const beside = id === "landGrass" || id === "landStone" ? 0.08 : 0.16;
     if (
       f !== "crowd" &&
       f !== "snap" &&
       v < 0.26 &&
-      this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < 0.16)
+      this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < beside)
     )
       return false;
     // (A shoe says nothing beside anything else: it is the least of them all.)
@@ -213,7 +299,7 @@ export class Ear {
     let take = Math.floor(this.roll() * takes);
     if (takes > 1 && take === this.lastTake[id]) take = (take + 1) % takes;
     this.lastTake[id] = take;
-    const flat = id === "horn" || f === "crowd" ? 0.015 : 0.05;
+    const flat = id === "horn" || f === "crowd" || f === "rush" ? 0.015 : 0.05;
     this.out.push({
       id,
       take,
@@ -234,7 +320,7 @@ export class Ear {
 
   /** The people watching answer something. `k` = how much of it. */
   crowd(a: Answer, k = 1, late = 0.12) {
-    this.stir = Math.min(1, this.stir + [0.2, 0.3, 0.45, 0.8][RANK[a]]! * k);
+    this.stir = Math.min(1, this.stir + [0.2, 0.3, 0.45, 0.8, 1][RANK[a]]! * k);
     if (this.venue === "empty") return;
     const size = STREET[this.venue] ? "few" : this.venue === "gym" ? "small" : "full";
     const id = VOICE[size][a];
@@ -246,9 +332,66 @@ export class Ear {
     this.say(id, LOUD[a] * k * (size === "full" ? 1 : 0.7), HERE, late);
   }
 
+  /** The one thing nobody talks over, and that talks over everybody: they have lost their minds. */
+  protected goWild(late: number) {
+    this.stir = 1;
+    if (this.venue === "empty") return;
+    this.crowdTill = this.now + late + 3.4;
+    this.crowdRank = 9;
+    if (!STREET[this.venue])
+      return void this.say(this.venue === "gym" ? "cheer" : "roar", 0.62, HERE, late);
+    this.say("wild", 0.62, HERE, late);
+    // (Only the Cage has a fence with people's hands on it.)
+    if (this.venue === "cage") this.say("fenceHands", 0.4, HERE, late + 0.1);
+  }
+  /** Something that has to be over at a moment (`end` seconds from now) and is `long`: with less time than that only the last of it is heard. */
+  protected until(id: SoundId, vol: number, long: number, end: number) {
+    if (end <= 0.2 || !this.say(id, vol, HERE, Math.max(0, end - long))) return;
+    const c = this.out[this.out.length - 1]!;
+    c.rate = 1;
+    if (end < long) c.from = long - end;
+  }
+  /** One of them says something, if they aren't at it already. */
+  protected oneOf(vol: number, late: number) {
+    if (this.now + late < this.crowdTill) return;
+    this.crowdTill = this.now + late + 1.2;
+    this.crowdRank = 0;
+    this.say("shout", vol, HERE, late);
+  }
+
+  /** All of them, but softly: only while nobody is saying anything, and anything bigger talks over it. */
+  protected murmurs(id: SoundId, vol: number, late: number, long: number): boolean {
+    if (this.venue === "empty" || this.now + late < this.crowdTill) return false;
+    this.crowdTill = this.now + late + long;
+    this.crowdRank = -1;
+    return this.say(id, vol, HERE, late);
+  }
+
+  /** What was let through this very moment, by so much louder or softer. */
+  protected by(id: SoundId, k: number) {
+    for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.vol *= k;
+  }
+
+  /** What was let through this very moment, so much higher or lower. */
+  protected pitch(id: SoundId, k: number) {
+    for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.rate *= k;
+  }
+
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
   protected unsay(...ids: SoundId[]) {
     this.out = this.out.filter((c) => !(ids.includes(c.id) && Math.abs(c.at - this.now) < 0.02));
+  }
+
+  /** What is to stop now though it hasn't run out (mix.ts), since last asked. */
+  private ends: SoundId[] = [];
+  protected stop(id: SoundId) {
+    this.unsay(id);
+    this.ends.push(id);
+  }
+  stops(): SoundId[] {
+    const e = this.ends;
+    this.ends = [];
+    return e;
   }
 
   /** Time goes by for the crowd. */

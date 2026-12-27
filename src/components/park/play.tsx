@@ -2,7 +2,9 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
+import { cageTwoOn } from "@/lib/park/net/cage-two";
 import {
   lazy,
   Suspense,
@@ -15,10 +17,12 @@ import {
   type RefObject,
 } from "react";
 import { Sheet } from "@/components/gameday/parts";
+import { CageOne } from "@/components/park/cage-one";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { warmPark } from "@/components/park/warm";
+import { cageCard } from "@/components/park/menu/cage-card";
 import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -26,6 +30,7 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
+import { oneMan } from "@/lib/park/game/one";
 import {
   gymAfter,
   gymGame,
@@ -34,7 +39,7 @@ import {
   type GymRun,
 } from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
-import {
+import { firstBasket, firstDone,
   beaten,
   beatenTeams,
   countGame,
@@ -42,13 +47,19 @@ import {
   dropCutOff,
   GYM,
   keepCutOff,
+  keepGuard,
   keepLast,
+  keptGuard,
   lastTeam,
   phone,
   recordOf,
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
+import { billOf } from "@/components/park/menu/bill";
+import { keepLastScore, lastScore } from "@/lib/park/last-score";
+import { keptOne } from "@/lib/park/one-kept";
+import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 // With friends (up to three phones in one game). Loaded only when somebody asks for it.
@@ -59,10 +70,11 @@ const Friends = lazy(async () => {
     import("@/lib/auth"),
   ]);
   return {
-    default: function FriendsDoor({ onClose }: { onClose: () => void }) {
+    default: function FriendsDoor({ onClose, one }: { onClose: () => void; /** ONE ON ONE at the Cage against a friend (lib/park/net/cage-two.ts). */ one?: boolean }) {
       const { profile } = useAuth();
       return (
         <ParkFriends
+          one={one}
           onClose={onClose}
           makeWire={supabaseWire}
           name={profile?.display_name || profile?.username || "Player"}
@@ -107,7 +119,7 @@ const OVER =
   '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
 /** The rules of the court, at the end of the page. */
 const RULES =
-  "You and two teammates. First to 21, win by two. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
+  "You and two teammates. First to 21, win by two. Twelve seconds to shoot. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
 /** The same in a line, before his first game, and what the gym is. */
 const FIRST = "You and two teammates. First to 21, win by two.";
 const GYM_LINE = "Five on five, the whole floor. Win and your five stay on.";
@@ -142,9 +154,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  /** (With the friend: ONE ON ONE at the Cage against each other, and not Park with friends.) */
+  const [versusOne, setVersusOne] = useState(false);
   // (Park online's: opened from a friend's invitation, straight to that room.)
   useEffect(() => {
-    if (invited()?.game === "hoops") setFriends(true);
+    const i = invited();
+    if (i?.game === "hoops" && (!i.one || cageTwoOn())) (setVersusOne(!!i.one), setFriends(true));
   }, []);
   /** The man in the closet, while it is open. */
   const [closet, setCloset] = useState<Me | null>(null);
@@ -159,6 +174,26 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
   const done = useCallback(() => (setOn(null), setFoe("")), []);
+  /** ONE ON ONE at the Cage (cage-one.tsx): his player while it is open. */
+  const [one, setOne] = useState<{ me: PPlayer; you: number | null } | null>(null);
+  // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
+  const row = useMemo(() => (one ? null : keptOne(phone())), [one]);
+  // (A rematch he left waiting: the card is about the row it would save.)
+  const line1 = row && (row.offer ? { won: row.offer, best: row.row.best } : row.row);
+  const next1 = line1 && oneMan(line1.won.length + 1);
+  const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
+  const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  const openOne = () => {
+    if (opens.current) return;
+    opens.current = true;
+    const slot = row?.game ? row.game.you : you;
+    void parkSquadFor(slot)
+      .catch(() => parkSquadFor(null))
+      .then((squad) => {
+        opens.current = false;
+        setOne({ me: squad[0]!, you: slot });
+      });
+  };
   const enter = (id: string, slot: number | null, from: typeof on) => {
     if (opens.current) return;
     opens.current = true;
@@ -201,10 +236,11 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         onNext={play}
       />
     );
+  if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
   if (friends)
     return (
       <Suspense fallback={null}>
-        <Friends onClose={() => setFriends(false)} />
+        <Friends one={versusOne} onClose={() => (setFriends(false), setVersusOne(false))} />
       </Suspense>
     );
   if (closet)
@@ -221,12 +257,24 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           name: nameOf(first),
           c: first === GYM ? undefined : parkTeam(first).c,
           line: first === GYM ? GYM_LINE : parkTeam(first).weakness,
-          button: next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again",
+          bill: billOf(lastScore(phone(), "hoops", first)),
+          button: next || !last ? "Play" : "Play again",
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
+        feature={
+          row && line1 && next1
+            ? cageCard(line1, next1.player.n, openOne, {
+                cut: row.game && (row.game.save?.score ?? [0, 0]),
+                next: known.men.includes(next1.player.id) ? habitOfHis(next1.habit) : null,
+                back: !!row.offer,
+                ahead: beat && { name: beat.player.n, wins: beat.number - next1.number, habit: habitOfHis(beat.habit) },
+              })
+            : undefined
+        }
         who={
           <YouCard
+            slim={!!row}
             sport="nba"
             picks={picks}
             you={you}
@@ -251,6 +299,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
             onOpen: () => play(GYM),
           },
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
+          // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
+          ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}
         teams={PARK_TEAMS}
         record={record}
@@ -296,7 +346,8 @@ function Game({
   // (It is the other team's court: the place wears their name and colors.)
   const [{ seed, start, gym }, setRun] = useState(() => {
     theirCourt(foe, court);
-    const seed = from?.seed ?? newSeed();
+    // (An even seed gives him the ball first, game.ts: for the first game he ever plays here, to try walking and shooting before anybody comes at him.)
+    const some = newSeed(), seed = from?.seed ?? (Object.keys(recordOf(phone())).length ? some : some - (some % 2));
     return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
   });
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
@@ -330,14 +381,19 @@ function Game({
       // (A gym game still wants a team's id; it isn't used.)
       foe: five ? PARK_TEAMS[0]!.id : foe,
       ...(five ? { gym: { them: five.them } } : {}),
+      // (The button in the corner, as he left it. Not in the gym.)
+      ...(!five && keptGuard(phone()) === "B" ? { ahead: true } : {}),
       // (His five's run so far, for the drawing only: no rule reads it.)
       ...(five ? { wins: gym.wins } : {}),
+      // (His very first game: a wide gold on the bar until his first basket.)
+      ...(!five && firstBasket(phone(), "three", !start && !Object.keys(recordOf(phone())).length) ? { wide: true } : {}),
       ...(start
         ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
     let score = game.sim.score[0] + game.sim.score[1];
+    let wide = game.wide;
     const sim = game.sim;
     const them: CourtKit = five
       ? GYM_KIT
@@ -364,6 +420,7 @@ function Game({
       pad,
       // (The end is said here, after the last basket has been seen.)
       quiet: true,
+      alone: true,
       kits: [US, them],
       note: `${them.name} · first to ${sim.park!.rules.to ?? 21}`,
       final: () => sim.final(),
@@ -380,7 +437,8 @@ function Game({
         return has
           ? {
               big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK",
-              top: "PASS",
+              // (One on one there is nobody to pass to.)
+              top: sim.park!.rules.run ? "" : "PASS",
               low: "MOVE",
               cards: false,
             }
@@ -393,10 +451,13 @@ function Game({
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
           game.step();
+          if (wide && (game.over || !game.wide)) (wide = false), firstDone(phone(), "three");
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;
           countGame(phone(), foe, game.winner === 0);
+          // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
+          keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
           return;
         }
         const now = sim.score[0] + sim.score[1];
@@ -547,17 +608,45 @@ function Hud({
         </div>
       </Card>
     );
+  const guard = foe === GYM ? null : <GuardButton game={game} />;
   const back = !game.cleared && !game.checking && sim.phase === "live";
   const rules = sim.park!.rules;
   const two = winByTwo(sim.score, rules.to, rules.by);
-  if (!back && !two) return null;
+  if (!back && !two) return guard;
   return (
-    <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+    <>
+    {guard}
+    <div className={`pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
-      {back && (
-        <Note>{sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}</Note>
-      )}
+      {/* (His own is said at the arc: practice.tsx.) */}
+      {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
     </div>
+    </>
+  );
+}
+
+/** What the button calls the two. (It was a round "A": three of three people new to it had no idea what that is.) */
+const GUARDS = { A: "normal", B: "cuts you off" } as const;
+/** A or B, under the score (beside it the button lay over the backboard): how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
+function GuardButton({ game }: { game: ParkGame }) {
+  const [on, setOn] = useState(() => !!game.sim.arc?.rules.ahead);
+  return (
+    <button
+      type="button"
+      aria-label={`Defense: ${GUARDS[on ? "B" : "A"]}. Tap for: ${GUARDS[on ? "A" : "B"]}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => {
+        game.guard(!on);
+        keepGuard(phone(), on ? "A" : "B");
+        setOn(!on);
+      }}
+      className="absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
+    >
+      <span>
+        <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
+      </span>
+      <Repeat className="h-4 w-4 text-primary" aria-hidden />
+    </button>
   );
 }
 
@@ -614,13 +703,13 @@ function End({
   return (
     <div
       role="dialog"
-      aria-label={won ? "You win" : "You lost"}
-      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pt-[58px]"
+      aria-label={won ? "You won" : "You lost"}
+      className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pb-[max(0.75rem,calc(var(--safe-bottom,0px)+0.25rem))] pt-[58px]"
       style={{ touchAction: "none" }}
     >
       <div className="rounded-2xl border border-border bg-background/85 px-6 py-3 text-center">
         <p className="flex items-baseline justify-center gap-5 font-display text-5xl leading-none">
-          <span className={won ? "text-success" : ""}>{won ? "You win" : "You lost"}</span>
+          <span className={won ? "text-success" : ""}>{won ? "You won" : "You lost"}</span>
           <span className="tabular-nums">
             {us} - {them}
           </span>
@@ -654,7 +743,7 @@ function End({
           onClick={onAgain}
           className={`min-h-12 rounded-2xl font-bold ${next ? "border border-border bg-background/85 px-6" : "bg-primary px-7 text-primary-foreground"}`}
         >
-          {foe !== GYM ? "Run it back" : won ? "Next five" : "Get back in"}
+          {foe === GYM && won ? "Next five" : "Play again"}
         </button>
         {next && (
           <button

@@ -65,8 +65,8 @@ export function mixdown(cues: readonly Cue[], T: number, sound: (id: SoundId, ta
   for (const c of cues) {
     const s = get(c.id, c.take);
     const n0 = Math.round(c.at * RATE);
-    for (let i = 0; i * c.rate < s.length - 1 && n0 + i < dry.length; i++) {
-      const x = i * c.rate;
+    for (let i = 0; i * c.rate + (c.from ?? 0) * RATE < s.length - 1 && n0 + i < dry.length; i++) {
+      const x = i * c.rate + (c.from ?? 0) * RATE;
       const k = Math.floor(x);
       dry[n0 + i]! += (s[k]! + (s[k + 1]! - s[k]!) * (x - k)) * c.vol;
     }

@@ -6,6 +6,8 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { worthOf } from "@/lib/park/game/rules";
+import { headsOff } from "./ahead";
 import { arcTime } from "./arcade";
 import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
@@ -211,7 +213,7 @@ export function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
 /** What a shot by `e` standing still would be worth in points, if he had the ball. */
 export function worth(sim: HoopSim, e: Ent): number {
   const r = sim.readAt(e, Math.min(sim.openness(e), sim.openSoon(e) + 0.25), 0, 0);
-  return r.base * (r.three ? 3 : 2);
+  return r.base * worthOf(sim, r.three);
 }
 
 /** A computer ball handler: shoot a good look, find a better one, or go get one. */
@@ -278,7 +280,7 @@ export function cpuOffense(sim: HoopSim, side: 0 | 1) {
   const open = now.spot === 0 ? sim.openness(h) : Math.min(sim.openness(h), sim.openSoon(h) + 0.12);
   // A jumper is judged by how open he will be when it leaves his hand, not when he starts it.
   const read = now.spot === 0 ? now : sim.readAt(h, open, Math.hypot(h.vx, h.vy), 0);
-  const ev = read.base * (read.three ? 3 : 2);
+  const ev = read.base * worthOf(sim, read.three);
   // What the rest of the trip is worth if he keeps the ball moving: about a point early, less as the clock runs.
   // His share of the offense: a star takes looks a role player passes up, and the ball finds him.
   const use = (h.pl.td.us - 50) * 0.0045;
@@ -416,7 +418,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     if (m === h) {
       // On the ball: guard where he was a moment ago (quicker feet and better feel shorten the moment).
       const lag = clamp(9 - (d.pl.a.pdf - 70) * 0.16 - (d.pl.a.iq - 70) * 0.08, 3, 13);
-      const [px, py] = sim.was(lag) ?? [h.x, h.y];
+      const [px, py] = headsOff(sim, h, d, sim.was(lag) ?? [h.x, h.y]);
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).

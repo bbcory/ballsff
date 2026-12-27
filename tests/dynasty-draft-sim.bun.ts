@@ -35,7 +35,7 @@ vi.mock("../src/lib/notify.server", () => ({
   once: async (key: string) => { const s = ((globalThis as any).__once ??= new Set()); if (s.has(key)) return false; s.add(key); return true; },
   notify: async () => null,
 }));
-vi.mock("../src/lib/background.server", () => ({ runInBackground: () => false }));
+vi.mock("../src/lib/background.server", () => ({ runInBackground: () => false, runAfterReply: () => false }));
 vi.mock("../src/lib/lineup.server", () => ({
   currentWeek: async () => ({ season: 2026, week: 12 }),
   generateSchedule: async (id: string) => { (globalThis as any).__calls.push(["generateSchedule", id]); },

@@ -222,6 +222,8 @@ export const BROW_CUTS: Named[] = [{ v: "none", label: "No cut" }, { v: "one", l
 /** Short hair and afros are grown strand by strand in thin layers; locks, twists and braids are modelled. */
 export interface HairDef extends Named {
   group: "Short" | "Curls" | "Braids and locs" | "Long";
+  /** Offered in the arcade look only. New ones go at the end: the creator's picture sheets go by place in the list. */
+  more?: boolean;
   /** Longest strand, in heights (0.001 is about 2 mm). */
   len: number;
   /** Strand length on the sides against the top, when there is no fade. */
@@ -291,6 +293,11 @@ export const HAIRS: HairDef[] = [
   { v: "manbun", label: "Man bun", group: "Long", len: 0.0085, side: 0.8, many: 380, curl: 0, comb: 1, way: "back", low: true, fade: "none", locks: { n: 22, len: 0.05, r: 0.0042, go: "bun" } },
   { v: "bunfade", label: "Top knot", group: "Long", len: 0.0085, many: 380, curl: 0, comb: 1, way: "back", fade: "high", locks: { n: 18, len: 0.042, r: 0.0042, go: "bun" } },
   { v: "pony", label: "Ponytail", group: "Long", len: 0.003, side: 1, many: 520, curl: 0.1, low: true, fade: "none", card: "ponytail01" },
+  { v: "fauxhawk", label: "Faux hawk", group: "Short", more: true, len: 0.019, many: 400, curl: 0.15, comb: 0.3, way: "back", tuft: 0.9, strip: 0.022, fade: "mid" },
+  { v: "freeform", label: "Short thick locs", group: "Braids and locs", more: true, len: 0.006, many: 420, curl: 1, fade: "mid", locks: { n: 34, len: 0.03, r: 0.0072, go: "hang", twist: 0.5 } },
+  { v: "microbraids", label: "Small braids", group: "Braids and locs", more: true, len: 0.0045, side: 0.9, many: 520, curl: 0.6, fade: "none", locks: { n: 100, len: 0.095, r: 0.0022, go: "hang", twist: 2 } },
+  { v: "shortbraids", label: "Short braids", group: "Braids and locs", more: true, len: 0.005, many: 520, curl: 0.6, fade: "low", locks: { n: 46, len: 0.032, r: 0.0042, go: "hang", twist: 2 } },
+  { v: "locpony", label: "Dreads tied back", group: "Braids and locs", more: true, len: 0.006, side: 0.9, many: 420, curl: 1, fade: "none", locks: { n: 30, len: 0.11, r: 0.0046, go: "pony", twist: 0.5 } },
 ];
 export const hairDef = (v: string | undefined) => HAIRS.find((h) => h.v === v) ?? HAIRS.find((h) => h.v === "short")!;
 

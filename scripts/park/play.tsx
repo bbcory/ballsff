@@ -2,6 +2,7 @@
 // (src/components/park/play.tsx, the one page there is), never shipped.
 //   bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts   then   http://127.0.0.1:5292/play.html
 //   /play.html?gym=1    the Old Gym's five on five on the whole floor (watch=1: the computer plays your man too)
+//   /play.html?thumb=good   a scripted thumb plays your man in every game opened from the page (good, average, lazy)
 // For scripts: `__park` is the game being played, `__hoop` the HoopSim under it.
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -15,6 +16,8 @@ import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { gymSides, parkSquad } from "@/lib/park/game/squad";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
+import { ParkThumb, type Skill } from "@/lib/park/game/thumbs";
+import { makeRng } from "@/lib/games/rng";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
 
 // The arcade look, on this page always.
@@ -24,8 +27,15 @@ try {
   /* private mode */
 }
 const step0 = ParkGame.prototype.step;
+// (`?thumb=good|average|lazy`: the counts' own scripted thumb plays his man, so a game can be won or lost by play without a hand.)
+const skill = new URLSearchParams(location.search).get("thumb") as Skill | null;
+const thumbs = new WeakMap<ParkGame, ParkThumb>();
 ParkGame.prototype.step = function (this: ParkGame) {
   Object.assign(window, { __park: this, __hoop: this.sim });
+  if (skill) {
+    if (!thumbs.has(this)) thumbs.set(this, new ParkThumb(this, makeRng(this.setup.seed + 1), skill));
+    thumbs.get(this)!.press();
+  }
   step0.call(this);
 };
 

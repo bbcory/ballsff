@@ -67,7 +67,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
+    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
     ref.current = game;
     const on = game.carry();
     if (!on) setResult(game.result());
@@ -104,7 +104,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     if (!on) setResult(g.result());
     benchU.current = 0;
     setOnBench(null);
-    setStage(g.bench ? "bench" : on ? "ready" : "final");
+    // (The second trip of a pair follows straight on: no page between them.)
+    const goesOn = on && !!g.now?.on;
+    if (goesOn) (setNote(null), setBadge(null), setWord(g.word), stretchN.current++);
+    setStage(g.bench ? "bench" : goesOn ? "play" : on ? "ready" : "final");
     setN((v) => v + 1);
   }, []);
 
@@ -138,6 +141,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     };
     let acc = 0;
     let after = -1;
+    // (A trip that follows straight on: the men stand until the camera has come round to their basket.)
+    let hold = game.now?.on ? COMES_ROUND : 0;
     let seen = game.grader.notes.length;
     let seenEv = sim.events.length;
     const hasSig = !!ask.player.sig;
@@ -147,6 +152,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       pad,
       kits,
       quiet: true,
+      alone: true,
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
@@ -172,6 +178,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           return;
         }
         if (after < -1) return;
+        if (hold > 0) {
+          setWord((was) => (was?.n === game.word?.n ? was : game.word));
+          hold -= Math.min(dt, 0.1);
+          return;
+        }
         acc += dt;
         let k = 0;
         while (acc >= STEP && k++ < 6) {
@@ -360,6 +371,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 /** What the coach has in mind for the night, for the first card. */
 const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
+
+/** Seconds. */
+const COMES_ROUND = 1.1;
 
 function Card({ title, note, us, them, score, line, go, onGo, alt, onAlt, onLeave }: { title: string; note: string; us: string; them: string; score: [number, number]; line: string; go: string; onGo: () => void; alt: string; onAlt: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);

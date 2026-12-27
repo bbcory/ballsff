@@ -5,6 +5,8 @@ export interface ParkCourt {
   lite: boolean;
   /** Whose court it is (the boss team): the place wears their name and colors. Nobody = the home team's, as in the arena. */
   owner?: ParkOwner;
+  /** ONE ON ONE at the Cage: how many he has won in a row as this game opens. The place notices (courts/cage.ts); nothing else reads it. */
+  row?: number;
 }
 export interface ParkOwner {
   name: string;
@@ -14,5 +16,5 @@ export interface ParkOwner {
 }
 let on: ParkCourt | null = null;
 export const parkCourt = () => on;
-export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner) =>
-  void (on = id ? { id, lite, ...(owner ? { owner } : {}) } : null);
+export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner, row = 0) =>
+  void (on = id ? { id, lite, ...(owner ? { owner } : {}), ...(row > 0 ? { row } : {}) } : null);

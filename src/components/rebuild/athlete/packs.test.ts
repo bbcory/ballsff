@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ARCADE as FOOTBALL } from "./football-arcade-data";
 import { ARCADE as HOOPS } from "./arcade-moves-data";
 import { BONES } from "./athlete-data";
-import { has, likeOf, openMove, packClip, type PackId, readPack, ready } from "./packs";
+import { has, likeOf, ON_ASKING, openMove, packClip, type PackId, readPack, ready } from "./packs";
 import { PACKS } from "./packs/index";
 
 const DIR = "public/rebuild-data/athlete";
@@ -20,8 +20,13 @@ describe("the catalogue's packs", () => {
     expect(readdirSync(DIR).filter((f) => f.startsWith("pack-")).sort()).toEqual(want.sort());
     for (const p of names) if (PACKS[p].file) expect(readFileSync(`${DIR}/pack-${p}-${PACKS[p].file}.bin`).byteLength, p).toBe(PACKS[p].bytes);
   });
-  it("add no more than 1.5 MB to either sport", () => {
-    for (const s of ["nba", "nfl"]) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(1_500_000);
+  // (Football has 60 KB more: the tackles of ONE ON ONE, which no other game fetches.)
+  it("add no more than 1.5 MB to basketball, and 1.58 MB to football", () => {
+    for (const [s, most] of [["nba", 1_500_000], ["nfl", 1_580_000]] as const) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(most);
+  });
+  it("keep the tackles of ONE ON ONE away from every other game", () => {
+    expect(names.filter((p) => ON_ASKING.test(p))).toContain("nfl-lay");
+    expect(names.filter((p) => p.startsWith("nfl") && !ON_ASKING.test(p)).reduce((n, p) => n + PACKS[p].bytes, 0)).toBeLessThan(1_500_000);
   });
   it("name every move once, and each has a core move to stand in for it", () => {
     for (const s of ["nba", "nfl"]) {

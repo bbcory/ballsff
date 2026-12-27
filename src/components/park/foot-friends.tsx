@@ -9,9 +9,10 @@
  *
  * Each person plays as his own football player where his phone brought one that passes the check (net/foot-man.ts).
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
+import { Page, plain, TwoRoom, type RoomSays } from "@/components/park/two-room";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
@@ -34,10 +35,29 @@ import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
+import { TWO_ROOM } from "@/lib/park/net/two-on";
+import { CAGE_TWO } from "@/lib/park/net/cage-two";
 
 type ParkWire = Wire & { close(): void };
 /** What each person does, said once and plainly. */
 export const FOOT_WHO = "You catch, they cover. Then the other way round.";
+const TWO_WHO = "You're the two receivers. The quarterback throws to whoever gets open.";
+const SAYS_FOOT: RoomSays = {
+  title: "Football with a friend",
+  head: "Against each other at the Lot",
+  line: `Two phones, five a side, first to ${FOOT_RULES.to}. ${FOOT_WHO}`,
+  who: FOOT_WHO,
+  more: `Five a side, first to ${FOOT_RULES.to}. A teammate throws to you; the computer plays everybody else.`,
+};
+const SAYS_TWO: RoomSays = {
+  title: "Football with a friend",
+  head: "Two on two, same team",
+  line: `Two phones. ${TWO_WHO}`,
+  who: TWO_WHO,
+  more: "Four tries to get it all the way. The computer covers you both.",
+};
+/** TWO ON TWO with a friend: the same room, another game (friends-two.tsx). */
+const TwoMates = lazy(() => import("@/components/park/friends-two").then((m) => ({ default: m.TwoMates })));
 const LotFootball = lazy(() =>
   import("@/components/park/football/game").then((m) => ({ default: m.LotFootball })),
 );
@@ -48,7 +68,10 @@ export function FootFriends({
   me,
   onClose,
   to,
+  two,
 }: {
+  /** TWO ON TWO together (the two friends are the two receivers) and not five on five against each other. */
+  two?: boolean | undefined;
   /** His own football player (football/you.ts); left out, the stand-in. */
   me?: LotYou | undefined;
   makeWire: () => ParkWire;
@@ -72,7 +95,7 @@ export function FootFriends({
   const foot = team.startsWith(`${FOOT_ROOM}-`);
   useEffect(() => {
     if (!host || at !== "in") return;
-    if (!foot) pick(`${FOOT_ROOM}-${FOOTBALL_TEAMS[0]!.id}`);
+    if (!foot) pick(`${FOOT_ROOM}-${two ? TWO_ROOM : FOOTBALL_TEAMS[0]!.id}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, at, foot]);
   // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.
@@ -83,14 +106,45 @@ export function FootFriends({
   // A code typed here that belongs to a basketball room: say so. (A football room is basketball for a blink while
   // its maker's phone is still telling it what it is for, so this waits a moment.)
   const [wrong, setWrong] = useState(false);
-  const other = at === "in" && !host && !foot;
+  // (And a football room for the other football game: together, or against each other.)
+  const together = team === `${FOOT_ROOM}-${TWO_ROOM}`;
+  // (Or basketball's one on one against a friend, which has a room for two as well.)
+  const cage = team === `${FOOT_ROOM}-${CAGE_TWO}`;
+  const other = at === "in" && !host && (!foot || cage || together !== !!two);
   useEffect(() => {
     if (!other) return void setWrong(false);
     const t = window.setTimeout(() => setWrong(true), 2500);
     return () => window.clearTimeout(t);
   }, [other]);
   const g = room.game;
-  if (g && foot)
+  // TWO ON TWO together stays on this phone's screen until this phone's own person leaves it: the friend leaving (which ends
+  // the room's game) must not take it away, he plays on with the computer (friends-two.tsx).
+  const [mates, setMates] = useState<NonNullable<typeof g> | null>(null);
+  const leftMates = useRef(0);
+  const seed = g && foot && together && two ? g.go.seed : 0;
+  useEffect(() => {
+    if (seed && g && seed !== leftMates.current) setMates((was) => (was?.go.seed === seed ? was : g));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
+  if (mates && two)
+    return (
+      <Suspense fallback={null}>
+        <TwoMates
+          key={mates.go.seed}
+          seat={mates.seat >= 3 ? 1 : 0}
+          wire={mates.wire}
+          channel={`park-two-${mates.code}-${mates.go.seed}`}
+          onLeave={() => {
+            leftMates.current = mates.go.seed;
+            setMates(null);
+            room.done();
+          }}
+        />
+      </Suspense>
+    );
+  // (One frame before the effect above has it.)
+  if (seed && seed !== leftMates.current) return null;
+  if (g && foot && !together && !two && !cage)
     return (
       <FootGameOn
         key={g.go.seed}
@@ -111,199 +165,22 @@ export function FootFriends({
     return (
       <Page title="Football with a friend" onBack={room.leave}>
         <p className="max-w-xs text-base font-semibold">
-          That code is for a basketball game. Open basketball Park, With friends, and join there.
+          {cage
+            ? "That code is for one on one at the Cage. Open basketball Park, One on one with a friend, and join there."
+            : !foot
+            ? "That code is for a basketball game. Open basketball Park, With friends, and join there."
+            : together
+              ? "That code is for two on two together. Open football Park, With a friend under Two on two, and join there."
+              : "That code is for a game against each other. Open football Park, With a friend, and join there."}
         </p>
         <button type="button" className={plain} onClick={room.leave}>
           Back
         </button>
       </Page>
     );
-  return <FootRoom room={room} onClose={onClose} />;
+  return <TwoRoom room={room} onClose={onClose} say={two ? SAYS_TWO : SAYS_FOOT} />;
 }
 
-const Page = ({
-  title,
-  onBack,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  children: React.ReactNode;
-}) => (
-  <div className="fixed inset-0 z-[60] flex flex-col bg-background text-foreground">
-    <div className="flex items-center gap-3 px-4 pb-2 pt-[calc(var(--safe-top,0px)+12px)]">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back"
-        className="grid h-10 w-10 place-items-center rounded-full border border-border"
-      >
-        ←
-      </button>
-      <p className="text-base font-bold">{title}</p>
-    </div>
-    <div className="flex flex-1 flex-col items-center gap-4 overflow-y-auto px-5 pb-[calc(var(--safe-bottom,0px)+20px)] pt-3 text-center">
-      {children}
-    </div>
-  </div>
-);
-const big =
-  "min-h-14 w-full max-w-xs rounded-2xl bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-50";
-const plain =
-  "min-h-12 w-full max-w-xs rounded-2xl border border-border px-6 text-sm font-semibold";
-
-/** Before and after a game: the door, the code, the two people, the card. */
-function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }) {
-  const [joining, setJoining] = useState(false);
-  const [code, setCode] = useState("");
-  const me = room.seats[0];
-  const friend = room.others[0];
-  const both = friend?.kind === "person";
-  if (room.at === "door")
-    return joining ? (
-      <Page title="Join a friend" onBack={() => setJoining(false)}>
-        <label htmlFor="park-code" className="text-sm text-muted-foreground">
-          The five letters your friend sees
-        </label>
-        <input
-          id="park-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 5))}
-          autoCapitalize="characters"
-          autoComplete="off"
-          className="h-14 w-48 rounded-2xl border border-border bg-background text-center text-2xl font-bold tracking-[0.3em]"
-        />
-        <button
-          type="button"
-          className={big}
-          disabled={code.length < 5}
-          onClick={() => room.join(code)}
-        >
-          Join
-        </button>
-      </Page>
-    ) : (
-      <Page title="Football with a friend" onBack={onClose}>
-        <p className="text-xl font-bold">Against each other at the Lot</p>
-        <p className="max-w-xs text-sm text-muted-foreground">
-          Two phones, five a side, first to {FOOT_RULES.to}. {FOOT_WHO}
-        </p>
-        <button type="button" className={big} onClick={room.make}>
-          Make a game
-        </button>
-        <button type="button" className={plain} onClick={() => setJoining(true)}>
-          Join with a code
-        </button>
-      </Page>
-    );
-  if (room.at !== "in")
-    return (
-      <Page title="Football with a friend" onBack={room.leave}>
-        <p className="max-w-xs text-base font-semibold">
-          {WHY[room.at] ?? "Something went wrong. Try again."}
-        </p>
-        {room.at !== "looking" && (
-          <button type="button" className={plain} onClick={room.leave}>
-            Go back
-          </button>
-        )}
-      </Page>
-    );
-  const after = room.after;
-  if (after)
-    return (
-      <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
-        <p className={`text-4xl font-black ${after.won ? "text-primary" : ""}`}>
-          {after.won ? "You win" : "You lost"} {after.score[0]} - {after.score[1]}
-        </p>
-        <p className="text-sm text-muted-foreground">Against {friend?.name ?? "your friend"}</p>
-        {after.mine === "in" && (
-          <p className="text-sm font-semibold">
-            {after.waitingFor.length
-              ? `Waiting for ${after.waitingFor.join(" and ")}`
-              : room.host
-                ? "Starting…"
-                : `Waiting for ${room.by} to start`}
-          </p>
-        )}
-        <button
-          type="button"
-          className={big}
-          disabled={after.mine === "in" && !(room.host && after.waitingFor.length > 0)}
-          onClick={room.again}
-        >
-          {after.mine !== "in"
-            ? "Again"
-            : room.host && after.waitingFor.length
-              ? "Start anyway"
-              : "You're in"}
-        </button>
-        <button type="button" className={plain} onClick={room.leave}>
-          Leave
-        </button>
-      </Page>
-    );
-  return (
-    <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
-      <p className="text-sm text-muted-foreground">
-        {both ? "You're both here" : "Your friend joins with this code"}
-      </p>
-      <p aria-label={`Code ${room.code}`} className="text-5xl font-black tracking-[0.2em]">
-        {room.code}
-      </p>
-      {!both && (
-        <button type="button" className={plain} onClick={() => void room.share()}>
-          Send the code
-        </button>
-      )}
-      <div className="w-full max-w-xs overflow-hidden rounded-2xl border border-border text-left text-sm">
-        <Row
-          name={me?.you ? "You" : (me?.name ?? "You")}
-          note={me?.host ? "Made the game" : me?.ready ? "Ready" : "Getting ready"}
-        />
-        <Row
-          name={both ? friend.name : "Waiting for a friend"}
-          note={
-            !both ? "" : friend.host ? "Made the game" : friend.ready ? "Ready" : "Getting ready"
-          }
-        />
-      </div>
-      <p className="max-w-xs text-sm font-semibold">{FOOT_WHO}</p>
-      <p className="max-w-xs text-xs text-muted-foreground">
-        Five a side, first to {FOOT_RULES.to}. A teammate throws to you; the computer plays
-        everybody else.
-      </p>
-      {room.host ? (
-        <button type="button" className={big} disabled={!both} onClick={room.start}>
-          {both ? "Play" : "Waiting for a friend"}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={big}
-          aria-pressed={me?.ready === true}
-          onClick={() => room.ready(!me?.ready)}
-        >
-          {me?.ready ? `Waiting for ${room.by} to start` : "I'm ready"}
-        </button>
-      )}
-    </Page>
-  );
-}
-const Row = ({ name, note }: { name: string; note: string }) => (
-  <div className="flex items-center justify-between border-b border-border px-4 py-3 last:border-b-0">
-    <span className="font-bold">{name}</span>
-    <span className="text-muted-foreground">{note}</span>
-  </div>
-);
-const WHY: Record<string, string> = {
-  looking: "Looking for the game…",
-  none: "No game with that code.",
-  full: "That game already has two players.",
-  started: "That game has started. Ask your friend to make a new one.",
-  gone: "Your friend left, so this game is closed.",
-  offline: "Can't reach the game. Check your connection. Still trying…",
-};
 
 /** One game, through the link. */
 function FootGameOn({

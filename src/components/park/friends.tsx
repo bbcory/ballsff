@@ -16,6 +16,9 @@ import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
 import { phone as thisPhone, whoIsYou } from "@/lib/park/kept";
 import { manOut, ownMen } from "@/lib/park/net/man";
 import { squadKit, type SquadCopy } from "@/lib/park/net/park-kit";
+import { CAGE_TWO, cageTwoSetup } from "@/lib/park/net/cage-two";
+import { ONE } from "@/lib/park/game/one";
+import { Page, plain, TwoRoom, type RoomSays } from "@/components/park/two-room";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { FOOT_ROOM, type Go, type Member } from "@/lib/park/net/room";
 import { AWAY, type ParkSetup } from "@/lib/park/game/game";
@@ -55,6 +58,7 @@ export function ParkFriends({
   makeWire,
   name,
   versus = false,
+  one = false,
   to,
   testCard,
   testGym = false,
@@ -65,6 +69,8 @@ export function ParkFriends({
   name: string;
   /** Test pages only, until the room has the choice drawn: a game this phone makes has people on both teams. */
   versus?: boolean;
+  /** ONE ON ONE at the Cage against a friend: a room for two, one a side, to 7 (lib/park/net/cage-two.ts). */
+  one?: boolean | undefined;
   /** Test pages only: a short game, first to this many. */
   to?: number;
   /** Test pages only: this phone's own player, in place of the one picked on the Park page. */
@@ -90,6 +96,21 @@ export function ParkFriends({
   }, [testCard]);
   const room = useParkRoom({ makeWire, name, outfit: MINE(), card });
   const { host, at, setVersus, join } = room;
+  // ONE ON ONE against a friend: the maker's phone says what the room is for, and it then holds two, one a side.
+  const cage = room.team === `${FOOT_ROOM}-${CAGE_TWO}`;
+  useEffect(() => {
+    if (one && host && at === "in" && !cage) room.pick(`${FOOT_ROOM}-${CAGE_TWO}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [one, host, at, cage]);
+  // A code typed here that belongs to the other basketball game: say so. (A room for one on one is Park with friends for a
+  // blink while its maker's phone is still telling it what it is for, so this waits a moment.)
+  const [wrong, setWrong] = useState(false);
+  const other = at === "in" && !host && (one ? !cage : cage);
+  useEffect(() => {
+    if (!other) return void setWrong(false);
+    const t = window.setTimeout(() => setWrong(true), one ? 2500 : 0);
+    return () => window.clearTimeout(t);
+  }, [other, one]);
   // Opened from an invitation's link: the code is in the address, and he is in with that one tap.
   useEffect(() => {
     const code = takeInvite("hoops");
@@ -118,7 +139,7 @@ export function ParkFriends({
   if (g && out === g.go.seed)
     return (
       <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
-        <p className="text-xl font-bold">Your friends are still playing</p>
+        <p className="text-xl font-bold">{one ? "Your friend is still playing" : "Your friends are still playing"}</p>
         <p className="text-sm text-muted-foreground">The computer has your man.</p>
         <button
           type="button"
@@ -142,9 +163,10 @@ export function ParkFriends({
         </button>
       </div>
     );
-  if (g)
+  if (g && cage === one)
     return (
       <FriendsGame
+        one={one}
         key={`${g.go.seed}-${again}`}
         {...g}
         rejoin={again > 0}
@@ -155,7 +177,7 @@ export function ParkFriends({
       />
     );
   // A code typed here that belongs to a football room (two people at the Lot): that game has its own screen.
-  if (room.at === "in" && !host && room.team.startsWith(`${FOOT_ROOM}-`))
+  if (room.at === "in" && !host && !cage && room.team.startsWith(`${FOOT_ROOM}-`))
     return (
       <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
         <p className="max-w-xs text-base font-semibold">
@@ -170,8 +192,32 @@ export function ParkFriends({
         </button>
       </div>
     );
+  if (wrong)
+    return (
+      <Page title={one ? "One on one with a friend" : "With friends"} onBack={room.leave}>
+        <p className="max-w-xs text-base font-semibold">
+          {cage
+            ? "That code is for one on one at the Cage. Open Park, One on one with a friend, and join there."
+            : "That code is for a game with friends. Open Park, With friends, and join there."}
+        </p>
+        <button type="button" className={plain} onClick={room.leave}>
+          Back
+        </button>
+      </Page>
+    );
+  if (one) return <TwoRoom room={room} onClose={onClose} say={SAYS_ONE} />;
   return <RoomLook room={room} onClose={onClose} />;
 }
+
+/** A person's name on the scoreboard: a few capital letters. */
+const short = (name: string | undefined) => (name ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "HIM";
+const SAYS_ONE: RoomSays = {
+  title: "One on one with a friend",
+  head: "One on one at the Cage",
+  line: `Two phones, you against your friend. First to ${ONE.to}.`,
+  who: `First to ${ONE.to}, by ones and twos.`,
+  more: "Over the line is out. Check up top after every score; whoever was scored on gets the ball.",
+};
 
 /** What this person wears, as the room carries it: the same outfit as in his own games (clothes/mine.ts). */
 const MINE = (): string => outfitText(myOutfit());
@@ -208,9 +254,12 @@ function FriendsGame({
   rejoin,
   to,
   testEasy,
+  one,
   onLeave,
   onDone,
 }: {
+  /** ONE ON ONE at the Cage against a friend: the two of them, nobody else. */
+  one?: boolean | undefined;
   code: string;
   go: Go;
   me: Member;
@@ -253,7 +302,8 @@ function FriendsGame({
       gym: { them: g.gym!.them.map((p) => rated(p, 25)) },
     };
   });
-  const foe = parkTeam(go.foe);
+  // (One on one's room names no team: the Cage's own boards.)
+  const foe = parkTeam(one ? "sunday" : go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
   const named = (p: ReturnType<typeof testSquad>[number], k: number) =>
     names[k] && names[k] !== "Computer" ? { ...p, n: k === seat ? "You" : names[k]! } : p;
@@ -330,7 +380,9 @@ function FriendsGame({
     court();
     const seats = go.ids.map((_, k) => k);
     const theirs = (go.away ?? []).map((_, k) => k);
-    const setup: ParkSetup = gym
+    const setup: ParkSetup = one && away
+      ? cageTwoSetup(named(ownMen(testSquad(), cards)[0]!, 0), away[0]!, go.seed, to)
+      : gym
       ? {
           ...gym,
           // Everybody as himself here too: his own player in the place his phone has in the five.
@@ -363,6 +415,8 @@ function FriendsGame({
   }, [code, go.seed]);
   useEffect(() => {
     court();
+    // (Picture pages on this PC look at the game, and play it, through this.)
+    if (import.meta.env.DEV) (window as unknown as { __parkPhone?: [ParkPhone, number] }).__parkPhone = [phone, seat];
     // The app going to the background: say so at once, so the others don't wait for the silence.
     const seen = () => (document.visibilityState === "hidden" ? phone.away() : phone.back());
     const bye = () => phone.away();
@@ -417,12 +471,23 @@ function FriendsGame({
       sim,
       team: seat >= AWAY ? 1 : 0,
       pad,
-      kits: [
-        gym ? { ...US, name: "Your five" } : US,
-        gym ? GYM_KIT : { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name },
-      ],
-      note: `${gym ? GYM_KIT.name : foe.name} · first to ${sim.park?.rules.to ?? 21}`,
-      final: () => sim.final(),
+      kits: one
+        ? // One on one: the two people by name on the board, and "YOU" is this phone's own person on both phones.
+          [
+            { ...US, ab: seat === 0 ? "YOU" : short(names[0]), name: seat === 0 ? "You" : (names[0] ?? "Friend") },
+            { c: foe.c, c2: foe.c2, city: foe.name, ab: seat >= AWAY ? "YOU" : short(names[AWAY]), name: seat >= AWAY ? "You" : (names[AWAY] ?? "Friend") },
+          ]
+        : [
+            gym ? { ...US, name: "Your five" } : US,
+            gym ? GYM_KIT : { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name },
+          ],
+      note: one ? `One on one · first to ${sim.park?.rules.to ?? ONE.to}` : `${gym ? GYM_KIT.name : foe.name} · first to ${sim.park?.rules.to ?? 21}`,
+      final: () => {
+        const f = sim.final();
+        // (One on one: a copy keeps no box score, and every point of a side is its one man's.)
+        if (one) f.hl.forEach((l) => (l.pts = f.hs)), f.al.forEach((l) => (l.pts = f.as));
+        return f;
+      },
       career: () => {
         const { me: m, has } = mine();
         if (!m) return null;
@@ -440,7 +505,10 @@ function FriendsGame({
               low: "MOVE",
               cards: false,
             }
-          : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
+          : one
+            ? // (Nobody to screen for, call to or cut for: the ball is in the air or loose, and the big button jumps for it.)
+              { big: "JUMP", top: "", low: "", cards: false }
+            : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
       frame: () => phone.tick(performance.now()),
@@ -544,7 +612,7 @@ function FriendsHud({
         {say}
         <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-[80] flex flex-col items-center gap-2">
           <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-[15px] font-bold">
-            {s[mine]! > s[1 - mine]! ? "You won" : "They won"} {s[mine]}-{s[1 - mine]}
+            {s[mine]! > s[1 - mine]! ? "You won" : "You lost"} {s[mine]}-{s[1 - mine]}
           </span>
           <button
             type="button"
@@ -580,9 +648,10 @@ function FriendsHud({
           </span>
         </div>
       )}
-      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-          {sim.offTeam === mine ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
+      {/* (His own is said at the arc: practice.tsx.) */}
+      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && sim.offTeam !== mine && (
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+          THEY HAVE TO TAKE IT BACK
         </div>
       )}
     </>

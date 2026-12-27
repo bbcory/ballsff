@@ -2,6 +2,7 @@
  * What you wear in Park, and what everybody has on in a game with you. Your outfit is kept on this phone until closets are saved for real
  * (docs/park-data.md); whatever is in there comes back only through `readOutfit`.
  */
+import { alike, apart, CLOSE, spareFor } from "@/lib/park/colors";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
 import { SQUAD_NOW } from "./park-outfits";
 import { TEAM_OUTFITS } from "./team-outfits";
@@ -63,10 +64,7 @@ export const sameOutfit = (a: Outfit, b: Outfit): boolean => {
   return plain(a) === plain(b);
 };
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** How far apart two colors look, 0 to about 440. Under `CLOSE` you can't tell two men apart in a fast play. */
-export const apart = (a: string, b: string): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));
-export const CLOSE = 105;
+export { apart, CLOSE };
 /** Another color on top: a print in that very color would only be its outline. Then it takes the second one. */
 const inSight = (o: Outfit): Outfit => (o.printC && apart(o.printC, o.topA) < CLOSE ? { ...o, printC: o.topB } : o);
 
@@ -83,7 +81,7 @@ export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undef
   const lead = (s: typeof ours, other: string) => s.find((m) => m.outfit)?.outfit ?? { topA: other, topB: "#f8fafc" };
   const a = lead(ours, "#1d4ed8").topA;
   const b = lead(theirs, "#c22f2f");
-  const c = apart(b.topA, a) >= CLOSE ? b.topA : apart(b.topB, a) >= CLOSE ? b.topB : apart("#f4f4f2", a) >= CLOSE ? "#f4f4f2" : "#1b1e26";
+  const c = !alike(b.topA, a) ? b.topA : !alike(b.topB, a) ? b.topB : !alike("#f4f4f2", a) ? "#f4f4f2" : "#1b1e26";
   const wear = (s: typeof ours, main: string, other: string) =>
     s.map((m, i) => {
       const o = m.outfit ?? plain[i % 3]!;
@@ -109,21 +107,31 @@ export function gymOutfits(squad: readonly { id: string }[], them: readonly { id
 }
 
 /**
- * Everybody in a three on three. Your teammates wear your main color, so your side reads as one. When that is too near the other team's, they
- * turn their two colors round for this game, the way a team has a second jersey.
+ * Everybody in a three on three. Your teammates wear your main color, all over (a top in halves is as much its other color), so your side reads as one. The other team never comes in it: with a color of
+ * theirs too much like yours, anywhere on them, they are in another one for this game. (Turned round, blue and white against white and blue were
+ * two teams in blue and white: six people out of six couldn't say who was who.)
  */
 export function gameOutfits(foe: string, mine: Outfit, you = "you"): Record<string, Outfit | undefined> {
   const t = parkTeam(foe);
   const theirs = TEAM_OUTFITS[t.id];
-  const near = !!theirs && apart(theirs[0].topA, mine.topA) < CLOSE && apart(theirs[0].topB, mine.topA) > apart(theirs[0].topA, mine.topA);
+  const near = !!theirs && theirs.some((o) => alike(o.topA, mine.topA) || alike(o.topB, mine.topA));
+  const main = near ? (!alike(theirs[0].topA, mine.topA) && !alike(theirs[0].topA, mine.topB) ? theirs[0].topA : spareFor(mine.topA, mine.topB)) : "";
+  const plain = ["#1b1e26", "#f4f4f2", "#8b92a3"].filter((c) => !alike(c, mine.topA) && !alike(c, main || "#ff00ff"));
+  const second = near ? (plain.find((c) => !alike(c, mine.topB)) ?? plain[0]!) : "";
+  const change = (o: Outfit): Outfit => {
+    // (Whatever of theirs is like yours goes, down to the shoes; the rest of what they wear is still them.)
+    const out: Record<string, unknown> = { ...o, topA: main, topB: second };
+    for (const [k, v] of Object.entries(o)) if (k !== "topA" && k !== "topB" && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) && alike(v, mine.topA)) out[k] = /A$|C$/.test(k) ? main : second;
+    return inSight(out as unknown as Outfit);
+  };
   const mates = (["mate1", "mate2"] as const).map((id) => {
     const o = SQUAD_NOW[id]!;
     const topB = apart(o.topB, mine.topA) < CLOSE ? "#1b1e26" : o.topB;
-    return [id, inSight({ ...o, topA: mine.topA, topB, ...(o.hat === "none" ? {} : { hatB: mine.topA }) })] as const;
+    return [id, inSight({ ...o, topA: mine.topA, topB, topP: o.topP === "stripes" ? "stripes" : "plain", ...(o.hat === "none" ? {} : { hatB: mine.topA }) })] as const;
   });
   return {
     [you]: mine,
     ...Object.fromEntries(mates),
-    ...Object.fromEntries(t.players.map((p, i) => [p.id, theirs && (near ? inSight({ ...theirs[i]!, topA: theirs[i]!.topB, topB: theirs[i]!.topA }) : theirs[i])])),
+    ...Object.fromEntries(t.players.map((p, i) => [p.id, theirs && (near ? change(theirs[i]!) : theirs[i])])),
   };
 }

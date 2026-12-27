@@ -353,7 +353,12 @@ function TradeHqPage() {
         })}
       </nav>
 
-      {hubQuery.isLoading || !hub ? (
+      {!hub && hubQuery.isError ? (
+        <div className="panel px-4 py-8 text-center">
+          <p className="text-sm text-muted-foreground">The league didn't load. Check your connection.</p>
+          <button type="button" onClick={() => void hubQuery.refetch()} className="mt-3 h-10 rounded-full bg-primary px-5 text-xs font-bold uppercase text-primary-foreground">Try again</button>
+        </div>
+      ) : !hub ? (
         <LoadingLine className="panel px-4 py-10 text-center text-sm text-muted-foreground">Loading the league…</LoadingLine>
       ) : tab === "deals" ? (
         <OffersTab

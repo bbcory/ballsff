@@ -8,6 +8,8 @@
  *   room.game is set while a game is on: hand it to the game screen, and call room.done() when it is over.
  */
 import { inviteText } from "@/lib/park/net/invite";
+import { TWO_ROOM } from "@/lib/park/net/two-on";
+import { CAGE_TWO } from "@/lib/park/net/cage-two";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { gymAfter } from "@/lib/park/game/squad";
@@ -461,7 +463,8 @@ export function useParkRoom({
       const code = st?.code ?? "";
       if (!code) return "no";
       // The link first (one tap for whoever gets it), the bare code after it.
-      const text = inviteText(code, (st?.foe ?? "").startsWith(`${FOOT_ROOM}-`) ? "foot" : "hoops");
+      const foe = st?.foe ?? "";
+      const text = inviteText(code, foe === `${FOOT_ROOM}-${CAGE_TWO}` ? "one" : foe === `${FOOT_ROOM}-${TWO_ROOM}` ? "two" : foe.startsWith(`${FOOT_ROOM}-`) ? "foot" : "hoops");
       try {
         if (typeof navigator.share === "function") {
           await navigator.share({ text });

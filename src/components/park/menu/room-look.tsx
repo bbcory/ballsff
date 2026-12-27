@@ -7,7 +7,7 @@ import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { readOutfit } from "@/components/park/clothes/wear";
-import { Page } from "@/components/rebuild/app/frame";
+import { Page } from "./room-page";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { type AfterView, RoomEnd } from "./room-end";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -113,7 +113,7 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
         onBack={room.leave}
         foot={
           <button type="button" className="rx-alt" onClick={room.leave}>
-            Go back
+            Back
           </button>
         }
       >
@@ -161,7 +161,7 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
     );
   return (
     <Page
-      title="Play with friends"
+      title="With friends"
       onBack={onClose}
       fill
       foot={
@@ -246,7 +246,7 @@ function Waiting({ room }: { room: RoomView }) {
         )
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw+var(--ends,0px))/2+1.4rem))]">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
             <SquadStage men={standing(room.seats, room.side)} label="Your squad, waiting" />
@@ -304,8 +304,9 @@ function Waiting({ room }: { room: RoomView }) {
             </button>
           )}
           {open && (
-            <div className="text-center landscape:flex landscape:items-center landscape:justify-between landscape:gap-3">
-              <div className="min-w-0">
+            <div className="text-center landscape:flex landscape:items-center landscape:flex-wrap landscape:justify-center landscape:gap-x-3 landscape:gap-y-1.5">
+              {/* (On a small phone held sideways the two don't fit in one row: the button lay over the code. It goes under it there.) */}
+              <div>
                 <p className="text-[15px] text-muted-foreground">{room.host ? "Friends join with this code" : "You can still bring somebody"}</p>
                 <p className={`pl-[0.22em] font-display leading-none tracking-[0.22em] ${versus ? "text-5xl" : "text-7xl landscape:text-5xl"}`} aria-label={`Code ${room.code.split("").join(" ")}`}>
                   {room.code}

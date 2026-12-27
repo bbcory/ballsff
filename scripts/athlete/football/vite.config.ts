@@ -30,6 +30,6 @@ export default defineConfig({
   root: here("."),
   cacheDir: here(`../../../../source/football/vite-${port}`),
   publicDir: `${app}public`,
-  resolve: { alias: { "@": `${app}src` } },
+  resolve: { alias: { "@": `${app}src`, "node:fs": here("./fs-page.ts") } },
   server: { watch: { ignored: ["**/node_modules/**", "**/public/**", "**/source/**", "**/.git/**"] }, fs: { strict: false }, host: "127.0.0.1", port, strictPort: true },
 });
