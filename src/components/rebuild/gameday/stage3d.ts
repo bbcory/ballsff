@@ -29,7 +29,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { type Body, CROWD, keepApart, type Line2 } from "./crowd";
+import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
@@ -3371,7 +3371,23 @@ export class Stage {
   private inPile = new Set<string>();
   /** Everybody's step aside in the crowd round the ball (crowd.ts), from the hand-off or the catch until the next line-up. Not in free football, which has a way of its own. */
   private crowd(sim: PlaySim, dt: number, me: string | undefined): Map<string, [number, number]> | null {
-    if (!arcadeFootball() || this.twoPhones || sim.free || !(sim.phase === "run" || sim.phase === "done" || sim.phase === "live") || (sim.result?.td && this.over > 0.6)) return (this.crowdOf = null);
+    if (!arcadeFootball() || this.twoPhones || sim.free) return (this.crowdOf = null);
+    if (!(sim.phase === "run" || sim.phase === "ret" || sim.phase === "done" || sim.phase === "live") || (sim.result?.td && this.over > 0.6)) {
+      // (It is thrown, or he has scored: they walk back to their places.)
+      if (this.crowdOf !== sim) return null;
+      const back = new Map<string, [number, number]>();
+      this.inPile.clear();
+      for (const e of sim.ents) {
+        const r = this.rigs.get(e.id);
+        if (!r) continue;
+        const [sx, sy] = r.step1;
+        if (!sx && !sy) continue;
+        const to = goHome(r.step1, dt);
+        if (r.rooted) r.slip(...to);
+        back.set(e.id, to);
+      }
+      return back;
+    }
     if (this.crowdOf !== sim) (this.crowdOf = sim), this.lay.clear(), this.inPile.clear();
     const has = sim.ball.held, men: Body[] = [], doing = new Map<string, string>();
     for (const [id, r] of this.rigs) if (r.doing) doing.set(r.doing, id);
@@ -3398,7 +3414,11 @@ export class Stage {
       } else this.lay.delete(e.id);
       men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
     }
-    const by = keepApart(men, dt);
+    // (Whoever is about to bring him down is let near.)
+    const he = has && sim.phase !== "done" ? men.find((m) => m.id === has) : undefined, foes = he ? men.filter((m) => !m.still && !m.lies && !m.holds && sim.byId.get(m.id)?.side !== sim.byId.get(he.id)?.side) : [];
+    const gap = (m: Body) => Math.hypot(m.x + m.sx - he!.x - he!.sx, m.y + m.sy - he!.y - he!.sy);
+    if (foes.length) foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)).near = CROWD.chase;
+    const by = keepApart(men, dt, { x0: 0, x1: FIELD_W, y0: -sim.o.los - 10, y1: 110 - sim.o.los });
     // (Who stands at its edge looks at them.)
     const two = men.filter((m) => this.inPile.has(m.id) && m.lies);
     if (two.length) {

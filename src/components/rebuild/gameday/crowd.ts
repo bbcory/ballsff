@@ -26,12 +26,16 @@ export interface Body {
   lies?: readonly Line2[] | undefined;
   /** So far from him, if that is more than from another who lies: the two in the tackle have a ring round them. */
   room?: number | undefined;
+  /** He may come this near to the one with the ball: the one who is about to bring him down. */
+  near?: number | undefined;
   /** The man he is locked up with in a block. */
   holds?: string | undefined;
 }
 export const CROWD = {
   /** From the middle of a man who stands to the line of one who lies; to another who stands; to one who isn't moved. */
   lying: 1.7, standing: 0.95, runner: 1.5,
+  /** The nearest who is after the ball may come so near to him: held off at `runner` he would hang back, and then be on him in one picture as the tackle begins. */
+  chase: 1.05,
   /** His step grows and shrinks no faster than this (yards a second), and is never longer. */
   pace: 9, most: 5,
   /** Round the two of the tackle, as in free football (ring.ts): whoever is near steps out and looks at them. */
@@ -40,6 +44,10 @@ export const CROWD = {
   round: 4.5,
   /** With room again he is back at his place in about so long (seconds). */
   back: 0.7,
+  /** The crowd is over (the ball is in the air, a touchdown is being celebrated): everybody walks back to his place, most of it in so long (seconds), never faster than `pace`. */
+  home: 0.17,
+  /** He is drawn no nearer to a line than this, unless he stands there by the rules (yards). */
+  line: 0.4,
   /** While the quarterback still has it: who is nearer to him than this. */
   pocket: 5,
 } as const;
@@ -58,20 +66,42 @@ export function between(l: Line2, p: Spot2, q: Spot2): boolean {
   return side(p, q, { x: l.a.x - ux, y: l.a.y - uy }) * side(p, q, { x: l.b.x + ux, y: l.b.y + uy }) < 0;
 }
 
+/** The field: side lines and end lines. */
+export interface Lines {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** His step aside in the next picture once the crowd is over: smaller and smaller, never gone at once. */
+export function goHome([sx, sy]: readonly [number, number], dt: number): [number, number] {
+  const far = Math.hypot(sx, sy), left = Math.max(far * Math.exp(-dt / CROWD.home), far - CROWD.pace * dt);
+  return left < 0.01 ? [0, 0] : [(sx * left) / far, (sy * left) / far];
+}
+
 /** Everybody's step aside in the next picture. */
-export function keepApart(men: readonly Body[], dt: number): Map<string, [number, number]> {
+export function keepApart(men: readonly Body[], dt: number, field?: Lines): Map<string, [number, number]> {
   const at = men.map((m) => ({ x: m.x + m.sx, y: m.y + m.sy })), by = new Map(men.map((m, i) => [m.id, i])), fade = Math.exp(-dt / CROWD.back);
   const mate = men.map((m) => (m.holds === undefined ? -1 : (by.get(m.holds) ?? -1)));
   men.forEach((m, i) => !m.still && (at[i] = { x: m.x + m.sx * fade, y: m.y + m.sy * fade }));
   const shift = (i: number, dx: number, dy: number) => {
     for (const k of [i, mate[i]!]) if (k >= 0 && !men[k]!.still) (at[k]!.x += dx), (at[k]!.y += dy);
   };
+  // (Nobody is pushed over a line; who stands beyond it by the rules may stay there.)
+  const box = men.map((m) => field && { x0: Math.min(m.x, field.x0 + CROWD.line), x1: Math.max(m.x, field.x1 - CROWD.line), y0: Math.min(m.y, field.y0 + CROWD.line), y1: Math.max(m.y, field.y1 - CROWD.line) });
+  const inside = (i: number, p: Spot2): Spot2 => (box[i] ? { x: Math.max(box[i]!.x0, Math.min(box[i]!.x1, p.x)), y: Math.max(box[i]!.y0, Math.min(box[i]!.y1, p.y)) } : p);
   /** Out of `from`, so far; right on top of it each goes his own way, always the same one. */
   const out = (i: number, from: Spot2, want: number, share: number): void => {
     const dx = at[i]!.x - from.x, dy = at[i]!.y - from.y, d = Math.hypot(dx, dy);
     if (d >= want) return;
     const [ux, uy] = d > 0.04 ? [dx / d, dy / d] : [Math.cos(i * 2.4 + 0.5), Math.sin(i * 2.4 + 0.5)];
-    shift(i, ux * (want - d) * share, uy * (want - d) * share);
+    let to = { x: at[i]!.x + ux * (want - d) * share, y: at[i]!.y + uy * (want - d) * share };
+    const p = inside(i, to);
+    // (Against a line: along it instead, on the side of the other where he is already: behind him or in front, never through him.)
+    if (p.x !== to.x) to = inside(i, { x: p.x, y: from.y + (dy < 0 ? -1 : 1) * Math.max(Math.abs(dy), Math.abs(dy) + (Math.sqrt(Math.max(0, want * want - (p.x - from.x) ** 2)) - Math.abs(dy)) * share) });
+    else if (p.y !== to.y) to = inside(i, { y: p.y, x: from.x + (dx < 0 ? -1 : 1) * Math.max(Math.abs(dx), Math.abs(dx) + (Math.sqrt(Math.max(0, want * want - (p.y - from.y) ** 2)) - Math.abs(dx)) * share) });
+    shift(i, to.x - at[i]!.x, to.y - at[i]!.y);
   };
   // (His place is on the other side of somebody who lies: he walks round, never over. Before the pushes, which then keep him clear of the end he goes by.)
   men.forEach((m, i) => {
@@ -98,7 +128,7 @@ export function keepApart(men: readonly Body[], dt: number): Map<string, [number
           }
           out(i, from, o.room ?? CROWD.lying, 1);
         }
-        else if (o.still) out(i, at[k]!, CROWD.runner, 1);
+        else if (o.still) out(i, at[k]!, m.near ?? CROWD.runner, 1);
         else if (k > i) {
           const from = { ...at[k]! };
           out(k, at[i]!, CROWD.standing, 0.5);
@@ -110,11 +140,13 @@ export function keepApart(men: readonly Body[], dt: number): Map<string, [number
   return new Map(
     men.map((m, i): [string, [number, number]] => {
       if (m.still) return [m.id, [m.sx * fade, m.sy * fade]];
-      let [sx, sy] = [at[i]!.x - m.x, at[i]!.y - m.y];
+      const end = inside(i, at[i]!);
+      let [sx, sy] = [end.x - m.x, end.y - m.y];
       const far = Math.hypot(sx, sy);
       if (far > CROWD.most) [sx, sy] = [(sx / far) * CROWD.most, (sy / far) * CROWD.most];
       const step = Math.hypot(sx - m.sx, sy - m.sy), k = step > CROWD.pace * dt ? (CROWD.pace * dt) / step : 1;
-      return [m.id, [m.sx + (sx - m.sx) * k, m.sy + (sy - m.sy) * k]];
+      const last = inside(i, { x: m.x + m.sx + (sx - m.sx) * k, y: m.y + m.sy + (sy - m.sy) * k });
+      return [m.id, [last.x - m.x, last.y - m.y]];
     }),
   );
 }

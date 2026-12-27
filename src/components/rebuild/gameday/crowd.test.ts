@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { between, type Body, CROWD, keepApart, nearest } from "./crowd";
+import { between, type Body, CROWD, goHome, keepApart, nearest } from "./crowd";
 
 const G = 1 / 60;
 /** So many pictures of it; `walks` moves the men between them. */
@@ -50,6 +50,30 @@ describe("the crowd round the ball", () => {
     const [, a, b] = run([man("r", 21, 30, { still: true, lies: lying }), man("a", 21, 30.6, { holds: "b" }), man("b", 21, 31.1, { holds: "a" })], 60);
     expect(far(at(a!), at(b!))).toBeCloseTo(0.5, 2);
     expect(at(a!).y).toBeGreaterThan(31.4);
+  });
+  it("nobody is pushed over a line: beside a man at the side line he goes behind him or in front, and never through him", () => {
+    const field = { x0: 0, x1: 53.3, y0: -30, y1: 90 };
+    for (const y of [29.8, 30.2]) {
+      const men = [man("r", 1.2, 30, { still: true }), man("a", 0.6, y)];
+      for (let n = 0; n < 90; n++) {
+        const by = keepApart(men, G, field);
+        for (const m of men) [m.sx, m.sy] = by.get(m.id)!;
+        expect(at(men[1]!).x).toBeGreaterThanOrEqual(CROWD.line - 1e-9);
+        expect(Math.sign(at(men[1]!).y - 30)).toBe(Math.sign(y - 30));
+      }
+      expect(far(at(men[1]!), { x: 1.2, y: 30 })).toBeGreaterThan(CROWD.runner - 0.15);
+    }
+    // (Who stands out there by the rules stays there.)
+    expect(keepApart([man("a", -0.5, 10)], G, field).get("a")).toEqual([0, 0]);
+  });
+  it("the crowd is over: back to his place in about half a second, never at once", () => {
+    let s: [number, number] = [3, -1.5], n = 0;
+    for (; Math.hypot(...s) > 0.1; n++) {
+      const was = s;
+      s = goHome(s, G);
+      expect(Math.hypot(s[0] - was[0], s[1] - was[1])).toBeLessThanOrEqual(CROWD.pace * G + 1e-9);
+    }
+    expect([n * G > 0.35, n * G < 0.85]).toEqual([true, true]);
   });
   it("knows who lies between two places", () => {
     expect([between(lying[0]!, { x: 21, y: 33 }, { x: 21, y: 27 }), between(lying[0]!, { x: 30, y: 33 }, { x: 30, y: 27 }), between(lying[0]!, { x: 21, y: 33 }, { x: 22, y: 31 })]).toEqual([true, false, false]);

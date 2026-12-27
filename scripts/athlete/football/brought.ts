@@ -61,6 +61,28 @@ function apart(s: Any) {
   }
   crowd.frames++; if (bad && ++pile.n === 6) crowd.seen++; if (bad) { crowd.badFrames++; if (!pile.bad) (pile.bad = true), crowd.bad++, crowd.first.push(+t.toFixed(2)); }
 }
+// (&steps=1: how far does any man go in one picture, as he is drawn, beyond his running by the rules; and is anybody drawn over a line who isn't by the rules. Not in the first pictures of a down: there is a cut.)
+const jumps = { pictures: 0, over30: 0, over50: 0, plays: {} as Record<string, number>, most: 0, top: [] as { d: number; say: string }[], outMen: 0, outMost: 0, outSay: [] as string[], tackler: [] as number[] }, wasAt = new Map<string, { x: number; y: number }>(); const hits9 = { of: null as Any, way: new Map<string, number[]>(), now: new Map<string, number>(), gap: new Map<string, number>(), far: [] as number[] }; let stepOf: Any = null, stepN = 0, counted9: Any = null;
+function steps(s: Any) {
+  if (stepOf !== s) (stepOf = s), (stepN = 0), wasAt.clear(), hits9.now.clear(), hits9.gap.clear();
+  stepN++;
+  if (s.result && counted9 !== s) (counted9 = s), add(jumps.plays, s.result.td ? "touchdown" : s.result.kind);
+  const run = s.ball.held && hits9.of !== s ? st.rigs.get(s.ball.held)?.hipsAt?.() : null;
+  const front = 100 - s.o.los + 10, behind = -s.o.los - 10;
+  for (const e of s.ents) {
+    const r = st.rigs.get(e.id); if (!r?.ath) continue; r.ath.bones[0].getWorldPosition(v); const p = { x: v.x + FIELD_W / 2, y: -v.z }, o = wasAt.get(e.id); wasAt.set(e.id, p);
+    // (The one who brings him down: his way in each of the last pictures before and the first ones of it, all of it, and how far off he was when it began.)
+    if (o) { const h = hits9.way.get(e.id) ?? []; h.push(Math.hypot(p.x - o.x, p.y - o.y)); if (h.length > 14) h.shift(); hits9.way.set(e.id, h); }
+    if (stepN < 4) hits9.way.delete(e.id);
+    if (/^(ly|tk|sack|ko)/.test(r.doing || "") && /[bc]$/.test(r.doing) && !hits9.now.has(e.id) && stepN > 4) { hits9.now.set(e.id, 0); hits9.far.push(hits9.gap.get(e.id) ?? 0); }
+    else if (hits9.now.has(e.id) && hits9.now.get(e.id)! < 14) { const n = hits9.now.get(e.id)! + 1; hits9.now.set(e.id, n); if (n === 10) jumps.tackler.push(+Math.max(...hits9.way.get(e.id)!).toFixed(2)); }
+    if (run) hits9.gap.set(e.id, Math.hypot(p.x - run.x, p.y - run.y));
+    if (stepN < 4 || s.phase === "pre" || s.phase === "motion") continue;
+    if (o) { const d = Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(e.vx, e.vy) * g; jumps.pictures++; if (d > 0.3) jumps.over30++; if (d > 0.5) jumps.over50++; if (d > jumps.most) jumps.most = +d.toFixed(2);
+      if (d > 0.3) { jumps.top.push({ d, say: `${d.toFixed(2)} ${s.phase}${s.result?.td ? " td" : ""} ${e.role} ${was.get(e.id) || "-"} > ${r.doing || "-"} step ${Math.hypot(...(r.step1 as [number, number])).toFixed(1)}` }); jumps.top.sort((a, b) => b.d - a.d); jumps.top.length = Math.min(jumps.top.length, 14); } }
+    const out = Math.max(-p.x, p.x - FIELD_W, p.y - front, behind - p.y), rule = Math.max(-e.x, e.x - FIELD_W, e.y - front, behind - e.y); if (out > 0.1 && rule < 0 && !r.doing) { jumps.outMen++; if (out > jumps.outMost) jumps.outMost = +out.toFixed(2); if (jumps.outSay.length < 6 && jumps.outMen % 9 === 1) jumps.outSay.push(`${e.role} ${s.phase} out ${out.toFixed(1)} rule ${rule.toFixed(1)} step ${Math.hypot(...(r.step1 as [number, number])).toFixed(1)}`); }
+  }
+}
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
   // (&qb=1: the quarterback instead, from the snap on.)
@@ -70,6 +92,7 @@ function look(s: Any, ev: string[]) {
   const f = s.byId.get(s.ball.held) ?? s.qb; st.aim({ fx: f.x, fy: f.y + 3, back: 11, height: 5, ahead: 2, flip: false, lift: 0, speed: 99, orbit: 0, lookUp: 1.4 }, g, clock === 0);
   const take = shot && clock - shot.at >= shot.n * N("every", 0.14); if (take) eye.render = draw;
   st.frame(s, kit, { clock: (clock += g), shake: 0, toGo: two ? 0 : school ? toGo : 75 - s.o.los > 0 ? 75 - s.o.los : 0, side: "o", me: s.me?.id ?? s.qb.id, plain: true }, g); pictures++;
+  if (q.get("steps")) steps(s);
   if (q.get("apart")) {
     if (pile?.of !== s && s.result && !s.result.td && /^(run|pass|sack)$/.test(s.result.kind)) {
       const he = [...st.rigs].find(([id, r]: Any) => TACKLE.test(r.doing) && !/[bcd]$/.test(r.doing) && s.byId.get(id)?.side === (s.result.defTd ? "d" : "o")) as Any;
@@ -149,4 +172,4 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
 }
 if (sheet) await fetch(`/shot?name=tk/${q.get("save") ?? "brought"}`, { method: "POST", body: await new Promise<Blob>((ok) => pic.toBlob((b) => ok(b!), "image/png")) });
 const top = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]));
-(window as Any).lot = ["say", "ring"].includes(q.get("who") ?? "") ? { tackles: crowd.tackles, bad: crowd.bad, seen: crowd.seen, frames: crowd.badFrames, say: crowd.say, who: top(crowd.who) } : q.get("apart") ? { ...crowd, first: crowd.first.sort((a, b) => a - b).filter((_, i, a) => i % Math.ceil(a.length / 12) === 0), kinds: top(crowd.kinds), who: Object.fromEntries(Object.entries(top(crowd.who)).slice(0, 28)) } : { game: school ? "career" : two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), runs: top(runs), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
+(window as Any).lot = q.get("steps") ? { tk: { n: jumps.tackler.length, over30: jumps.tackler.filter((x) => x > 0.3).length, most: Math.max(0, ...jumps.tackler), mid: [...jumps.tackler].sort((a, b) => a - b)[jumps.tackler.length >> 1], gap: [0.5, 0.9].map((k) => +([...hits9.far].sort((a, b) => a - b)[Math.floor(hits9.far.length * k)] ?? 0).toFixed(2)) }, ...jumps, tackler: 0, top: jumps.top.map((x) => x.say) } : ["say", "ring"].includes(q.get("who") ?? "") ? { tackles: crowd.tackles, bad: crowd.bad, seen: crowd.seen, frames: crowd.badFrames, say: crowd.say, who: top(crowd.who) } : q.get("apart") ? { ...crowd, first: crowd.first.sort((a, b) => a - b).filter((_, i, a) => i % Math.ceil(a.length / 12) === 0), kinds: top(crowd.kinds), who: Object.fromEntries(Object.entries(top(crowd.who)).slice(0, 28)) } : { game: school ? "career" : two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), runs: top(runs), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
