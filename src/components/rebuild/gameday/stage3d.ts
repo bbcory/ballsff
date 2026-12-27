@@ -27,7 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, SLIDES } from "./run-after";
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, LUNGES, MISSED, OUT_OF_THE_AIR, SLIDES, UP_FROM } from "./run-after";
 import { RunOne, STRUT, struts } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -844,7 +844,7 @@ export class Rig {
   rest: { x: number; y: number; face: number; up: number } | null = null;
   /** He went down in this move and is still lying there. */
   get lying() {
-    return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide|lbPile)/.test(this.own.id) && this.ath!.holdsOn;
+    return !!this.own && /^(tk|ly|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide|lbPile)/.test(this.own.id) && this.ath!.holdsOn;
   }
   /** How he is lying: face down or not, where his hips are (sim yards), and which way he gets up. */
   lies() {
@@ -1768,7 +1768,7 @@ export class Rig {
     const own = this.own;
     const free = 1 - this.ballArm;
     // A move with the ball has it in the right arm; turned over, in the left. If that isn't the arm it's in, that arm holds on.
-    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|cue|dive|slide|tk|ko[A-Z]|sack|ct|rbTake|qb|th)/.test(own.id);
+    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|cue|dive|slide|tk|ly|ko[A-Z]|sack|ct|rbTake|qb|th)/.test(own.id);
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || !!own?.id.startsWith("qbPitch") || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
@@ -2293,7 +2293,16 @@ const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", 
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 6;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
-const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
+const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
+/** What the man with the ball does (the rules' own RunMove, play/air-practice.ts), if they say it. */
+interface MoveSeen {
+  kind: string;
+  at: number;
+  way: number;
+  foe: string | null;
+  won: boolean | null;
+}
+const moveOf = (sim: PlaySim) => (sim as { move?: MoveSeen | null }).move ?? null;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2950,16 +2959,16 @@ export class Stage {
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
   /** Free football, after the catch (run-after.ts): one corner has him, `air:tackle:<one>:<other>`; the runner is the one with the ball. Both on one spot of the grass from here on, as in every tackle. */
-  private broughtDown(runner: string, tackler: string, now: number, over = false): boolean {
+  private broughtDown(runner: string, tackler: string, now: number, over = false, air = false): boolean {
     const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
     if (!him || !foe) return false;
-    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), t = bringDown(from, him.last["down"], this.tackles++, over);
+    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing)), t = air ? { ...OUT_OF_THE_AIR, flip: false } : bringDown(from, him.last["down"], this.tackles++, over, laid);
     him.last["down"] = foe.last["tackle"] = t.id;
     this.fellAt = now;
     const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
     him.show(t.id, { ...o, in: 0.08 });
     // (The further off he is, the longer he takes into it: nobody is snapped there.)
-    return foe.show(`${t.id}b`, { ...o, in: clamp(0.08 + 0.1 * Math.abs(Math.hypot(foe.spot[0] - x, foe.spot[1] - y) - 1.3), over ? 0.2 : 0.12, 0.24), far: him.tall / foe.tall });
+    return foe.show(`${t.id}b`, { ...o, in: clamp(0.08 + 0.1 * Math.abs(Math.hypot(foe.spot[0] - x, foe.spot[1] - y) - 1.3), over || /^cv/.test(foe.doing) ? 0.2 : 0.12, 0.24), far: him.tall / foe.tall });
   }
   /** Free football: two men up for one ball touch, and what it does to each (bumps.ts). Also how he comes down after it. */
   private jostled(sim: PlaySim, ev: string): boolean {
@@ -2967,22 +2976,29 @@ export class Stage {
     if (!men) return false;
     if (ev.startsWith("air:tackle:")) {
       const [, , a = "", b = ""] = ev.split(":");
-      return b === sim.free!.held ? this.broughtDown(b, a, sim.free!.t) : this.broughtDown(a, b, sim.free!.t);
+      // (He jumped, and the man stood: taken out of the air.)
+      const mv = moveOf(sim), air = mv?.kind === "hurdle" && mv.won === false && sim.t - mv.at < 0.8 && has(OUT_OF_THE_AIR.id, "nfl");
+      return b === sim.free!.held ? this.broughtDown(b, a, sim.free!.t, false, air) : this.broughtDown(a, b, sim.free!.t, false, air);
     }
     // (He throws himself at him: that is what a cut answers, so it is to be seen: he sinks at once, is laid out a quarter of a second later and stays so until 0.5, over the moments he can grab from (RUNS.lunge.tells).)
     if (ev.startsWith("air:lunge:")) {
       const m = men.find((x) => x.id === ev.split(":")[2]), o = m && men.find((x) => x.side !== m.side), near = !!m && !!o && Math.hypot(o.x - m.x, o.y - m.y) < CLOSE_UP;
       // (With no room for a bound he goes into him with one step.)
       const r = m && this.rigs.get(m.id);
+      // (For his legs: down at once, so that a jump is what answers it.)
+      if (r && ev.endsWith(":low") && has("lnLow", "nfl")) return r.show("lnLow", { in: r.doing ? 0.09 : 0.05, out: 0.16, from: 0.03, speed: 0.95 });
       // (Out of a turn he comes into it a little slower.)
-      return !!r && r.show(near ? "ovGrab" : "ovLunge", { in: r.doing ? 0.11 : 0.07, out: 0.16, from: 0.03, speed: 0.95 });
+      return !!r && r.show(near ? "ovGrab" : "ovLunge", { in: /^ls/.test(r.doing) ? 0.18 : r.doing ? 0.11 : 0.07, out: 0.16, from: 0.03, speed: 0.95 });
     }
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
-      return !!him && !!foe && foe.show("adStumble", { flip: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0, in: 0.07, out: 0.22 });
+      if (!him || !foe) return false;
+      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
+      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
+      return true;
     }
-    if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (this.rigs.get(x.id)?.doing === "ovLunge" || this.rigs.get(x.id)?.doing === "ovGrab") this.slider = { who: x.id, at: 0 };
+    if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (LUNGES.test(this.rigs.get(x.id)?.doing ?? "")) this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
       if (this.tds !== null) this.tds++;
       const id = ev.split(":")[2] ?? "", m = men.find((x) => x.id === id), foe = m && men.find((x) => x.side !== m.side && x.down <= 0 && !x.leap && Math.hypot(x.x - m.x, x.y - m.y) < GOT_HIM);
@@ -3067,6 +3083,23 @@ export class Stage {
   /** When the last tackle was (the clock of free football). */
   private fellAt = -9;
   private tackles = 0;
+  private beaten = 0;
+  private slides = 0;
+  /** The stiff arm that has been seen already. */
+  private heldOff: MoveSeen | null = null;
+  /** The corner a cut has just lost, on which side the runner was, and when. */
+  private losing: { who: string; to: number; at: number } | null = null;
+  private loses(r: Rig, now: number) {
+    const l = this.losing!, w = this.runs?.won, won = w && w.at >= l.at && w.at <= now ? w : null;
+    // (He made none of his moves of it: the corner is beaten all the same, two pictures later.)
+    if (!won && now >= l.at && now - l.at < 0.04) return;
+    this.losing = null;
+    if (now < l.at || now - l.at > 0.3) return;
+    const flip = won ? won.side > 0 : l.to > 0;
+    // (In the air already: he comes down on nothing, each time another way.)
+    if (LUNGES.test(r.doing) && r.through > 0.12 && has("lsFace", "nfl")) r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], won?.id)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
+    else r.show("adStumble", { flip, in: 0.07, out: 0.22 });
+  }
   /** The corner whose lunge got nothing as the run ended, and since when he slides (0: he is still in the air). */
   private slider: { who: string; at: number } | null = null;
   private airBall = new AirBall();
@@ -3079,18 +3112,27 @@ export class Stage {
       if (/^up(Quick|Back)$/.test(r.doing) && (r.fades() || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
       if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.getsUp(true, e, 2.8);
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
-      else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
+      else if (m && /^(tk|ly)/.test(r.doing) && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
-        const belly = /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing);
+        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle))$/.test(r.doing);
         r.getsUp(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
       }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
-      else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.getsUp(false, e, 1.3);
+      else if (!m && /^(moss|tk|ly)/.test(r.doing) && r.through > 0.9) r.getsUp(false, e, 1.3);
       // (His lunge got nothing and nobody needs him any more: he comes down flat and slides, once he is laid out.)
+      // (The low one found nobody, or the runner went over him: the rules lay him down, on his chest and sliding.)
+      if (m && m.down > UP_FROM && r.doing === "lnLow") (this.slider = { who: e.id, at: w.t }), r.show("ovSlide", { hold: true, in: 0.08, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
+      // (Stiff-armed: pushed off to the side, on his feet.)
+      const mv = moveOf(sim);
+      if (mv && mv !== this.heldOff && mv.kind === "stiff" && mv.won && mv.foe === e.id) (this.heldOff = mv), has("lnShed", "nfl") && r.show("lnShed", { flip: mv.way < 0, in: 0.07, out: 0.18, speed: 1.3 });
       if (this.slider?.who === e.id && this.slider.at === 0) {
-        if (!/^ov(Lunge|Grab)$/.test(r.doing) || r.through > 0.55) this.slider = null;
-        else if (r.through > 0.22) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
-      } else if (r.doing === "ovSlide" && w.t - (this.slider?.at ?? 0) > SLIDES) r.getsUp(true, e, 1.5, undefined, false, true);
+        if (!LUNGES.test(r.doing) || r.through > 0.55) this.slider = null;
+        else if (r.through > 0.22) {
+          const miss = MISSED[has("ovPound", "nfl") ? this.slides++ % MISSED.length : 0]!;
+          this.slider.at = w.t;
+          r.show(miss.id, { hold: true, in: 0.06, speed: miss.speed, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
+        }
+      } else if (/^ov(Slide|Pound)$/.test(r.doing) && (m && m.down > 0 ? m.down < UP_FROM : w.t - (this.slider?.at ?? 0) > SLIDES)) r.getsUp(true, e, 1.5, undefined, false, true);
     }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     // (What comes after a catch, the dances and the tackles, only once those are here: side by side they would hold up the first catch.)
@@ -3123,6 +3165,7 @@ export class Stage {
     // (Over a man he is in his hurdle from the ground to the ground: not the jump for a ball.)
     if (with_ && m.leap && move?.kind === "hurdle" && r.doing.startsWith("hurdle")) return;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    if (this.losing?.who === e.id) this.loses(r, w.t);
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;
@@ -5412,8 +5455,10 @@ export class Stage {
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       const [mx, my] = this.rigs.get(mine.id)?.owes ?? NOTHING_OWED;
-      this.ring(mine.x + mx, mine.y + my, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
-      this.ring(mine.x + mx, mine.y + my, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
+      // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
+      const r = sim.free && /^(ly|tk|ov|mo|up)/.test(this.rigs.get(mine.id)?.doing ?? "") ? this.rigs.get(mine.id)!.hipsAt() : null, at = r ?? { x: mine.x + mx, y: mine.y + my };
+      this.ring(at.x, at.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
+      this.ring(at.x, at.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
     this.paintUnder(own, o.under, o.clock, dt);
     const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
