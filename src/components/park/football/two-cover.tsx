@@ -17,6 +17,9 @@ import type { TwoOnTwo as Down } from "@/lib/rebuild/play/two-on-two";
 
 type Screen = Parameters<typeof AirPracticeScreen>[0];
 
+/** How to play, in the gear's sheet (settings.tsx). */
+const COVER_HOW = ["Your left thumb runs you. Stay on your man and keep them out.", "Four tries, and they need to get it all the way."] as const;
+
 export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /** He can throw as well. */ canMe?: boolean; /** After a drive: he catches or throws instead. */ onWho: (id: PasserId | "me") => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; onLeave: () => void }) {
   const [drive, setDrive] = useState<Drive>(() => newDrive());
   const [closed, setClosed] = useState<{ row: number; best: number } | null>(null);
@@ -65,6 +68,7 @@ export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /**
       def={def}
       kit={kit}
       onClose={onLeave}
+      gear={{ solo: true, how: COVER_HOW }}
       start="covered"
       one={hooks}
       done={!!closed}

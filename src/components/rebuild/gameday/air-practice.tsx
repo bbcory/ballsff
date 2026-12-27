@@ -23,6 +23,7 @@ import { FootHearing } from "./audio/play";
 import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
+import { ParkSettings } from "@/components/park/football/settings";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { Again, AGAIN, againOn } from "./again";
 import { AirCam } from "./air-shot";
@@ -198,7 +199,7 @@ export interface OneHooks {
 }
 /** His thumbs and what stands at the top keep clear of the notch and of the home bar's end. (Without a notch 1.5 and 0.75 rem, as it was.) */
 const EDGES = { "--al": "max(1.5rem, calc(var(--side-l, 0px) + 0.5rem))", "--ar": "max(1.5rem, calc(var(--side-r, 0px) + 0.5rem))", "--at": "max(0.75rem, var(--side-l, 0px))", "--au": "max(0.75rem, var(--side-r, 0px))" } as CSSProperties;
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top }: { one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top, gear }: { /** Park: the gear at the top left (park/football/settings.tsx). */ gear?: { solo: boolean; how: readonly string[] } | undefined; one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -225,7 +226,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
-  const [{ sound }] = useJumpPrefs();
+  const [{ sound }, setJump] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
@@ -246,6 +247,11 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     turn.thumb(0, 0);
     sim.current?.thumb(0, 0);
   }, [done, turn]);
+  /** No down is being played: before the snap, or once it has ended. */
+  const between = useCallback(() => {
+    const s = sim.current as { phase?: string; end?: unknown } | null;
+    return !s || s.phase === "pre" || !!s.end;
+  }, []);
   const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true), goEnds = useRef(true);
@@ -611,6 +617,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           </button>
         )}
         {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
+        {gear && !done && !again && ready && (
+          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
+        )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (
           <>

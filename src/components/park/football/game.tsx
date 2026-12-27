@@ -15,7 +15,9 @@ import { myOutfit } from "@/components/park/clothes/mine";
 import { PlayPicker } from "@/components/park/menu/play-pic";
 import { loadStreet } from "@/components/park/clothes/wear";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
-import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
+import { GameScreen as Screen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { ParkSettings } from "./settings";
 import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
@@ -273,6 +275,12 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
   return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key="catch" off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
 }
+/** How to play, in the gear's sheet (settings.tsx). */
+const ONE_HOW = {
+  catches: ["Your left thumb runs you. Run under the ball and JUMP as it comes, then run it in.", "Four balls a go, one defender."],
+  covers: ["Your left thumb runs you. Stay with him and get to the ball first.", "Four balls a go."],
+} as const;
+const LOT_HOW = ["Five on five, and you play one man all game, offense and defense. First to 26.", LOT_SAYS.lights, LOT_SAYS.stick] as const;
 /** One side of ONE ON ONE. `def`: the defense for this ball of the go (today's man has the first and the last; a teammate of his the two between). */
 function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onAlone }: { onDress: () => void; cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
   const one = useOne(cover);
@@ -288,6 +296,7 @@ function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onAlone }
       onClose={onLeave}
       start={cover ? "corner" : "covered"}
       room={ROOM}
+      gear={{ solo: true, how: cover ? ONE_HOW.covers : ONE_HOW.catches }}
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
@@ -383,6 +392,13 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   pauseRef.current = pause;
   const overRef = useRef(false);
   overRef.current = stage === "over";
+  const [prefs, setPrefs] = useJumpPrefs();
+  /** The sim on the field, and whether a down is being played on it (the gear waits for its end). */
+  const onField = useRef<PlaySim | null>(null);
+  const between = useCallback(() => {
+    const s = onField.current;
+    return !s || s.phase === "pre" || s.phase === "motion" || !!s.result;
+  }, []);
   useEffect(() => {
     // (Somebody else's game goes on without him: nothing to pause.)
     const away = () => void (document.hidden && !overRef.current && !drive && pauseRef.current());
@@ -426,10 +442,14 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   // Their ball: nothing to choose and nobody on the field to step, so the door's short wait is run here.
   useEffect(() => {
     if (drive || door.stage !== "call" || game.ours || game.over) return;
-    const t = setTimeout(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const go = () => {
+      // (The pause menu or the gear's sheet is up: their ball waits too.)
+      if (isPaused()) return void (t = setTimeout(go, 300));
       for (let i = 0; i <= LOT_CLOCK.theirs && door.stage === "call"; i++) door.step();
       sync();
-    }, 700);
+    };
+    t = setTimeout(go, 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door.stage, g.snaps]);
@@ -572,9 +592,11 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   passerRef.current = passer;
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
+  onField.current = sim;
   return (
     <>
       <PlayField
+        sound={prefs.sound}
         park
         throws={buttons && passer}
         sim={sim}
@@ -618,6 +640,9 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         }}
       />
       {buttons && stage === "play" && <LotThrows ref={throws} />}
+      {stage !== "over" && (
+        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} onLeave={onLeave} />
+      )}
       {/* One line: what happened, low between the thumbs; what he is there to do, up under the score for two seconds and gone at the snap. */}
       {word && stage !== "over" && (
         <div className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center ${say || stage !== "play" ? "bottom-[24%]" : "top-11"}`}>
