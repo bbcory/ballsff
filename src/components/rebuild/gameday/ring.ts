@@ -31,3 +31,19 @@ export function ring(held: Held, cx: number, cy: number, men: readonly { id: str
     }),
   );
 }
+
+/** So far apart, middle to middle, two who stand after a dead ball (yards). */
+export const WIDE = 1.15;
+/** After a ball nobody came down with: two who would be drawn in each other each take half a step aside. */
+export function spread(men: readonly { id: string; x: number; y: number }[]): Map<string, [number, number]> {
+  const by = new Map<string, [number, number]>(men.map((m) => [m.id, [0, 0]]));
+  men.forEach((a, i) =>
+    men.slice(i + 1).forEach((b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= WIDE) return;
+      const [ux, uy] = d > 0.05 ? [dx / d, dy / d] : [1, 0], half = (WIDE - d) / 2, p = by.get(a.id)!, q = by.get(b.id)!;
+      (p[0] -= ux * half), (p[1] -= uy * half), (q[0] += ux * half), (q[1] += uy * half);
+    }),
+  );
+  return by;
+}
