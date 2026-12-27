@@ -3271,7 +3271,7 @@ export class Stage {
   /** TWO ON TWO and ONE ON ONE, the ball is over: who won it shows it, who lost it takes it (arcade). Never the same one twice running. */
   private beats = { won: "", lost: "" };
   beat(won: string | null, lost: string | null) {
-    for (const [who, list, k] of [[won, ["gsPoint", "gsClap", "clFlex", "clPump", "clRoar"], "won"], [lost, ["frArms", "idHips", "idKnees", "ctDrop2"], "lost"]] as const) {
+    for (const [who, list, k] of [[won, ["clArms", "clRoar", "clFlex", "clHammer", "gsPoint"], "won"], [lost, ["idKnees", "frArms", "ctDrop2", "idHips"], "lost"]] as const) {
       const r = who ? this.rigs.get(who) : undefined;
       if (!r) continue;
       // (Only a drawing that is there by now; asking for one brings it for the next time.)
@@ -3370,6 +3370,8 @@ export class Stage {
     if (this.catchesHere && (w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
+    // (The beat after a play: its drawings have to be there by the first one.)
+    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
