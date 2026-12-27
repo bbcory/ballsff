@@ -1,0 +1,319 @@
+/**
+ * The sound of the City's first corner. It makes nothing and plays nothing until `on`, which has to come from inside a tap (an iPhone gives sound to a
+ * finger and to nobody else). From then on it runs by itself: two or three quiet things that go round without a seam (the bay, the grill, by night
+ * music from far off), and over them single things from where they are (corner-plan.ts). The tram is the picture's: it says when.
+ */
+import { dice, making, RATE, TAKES, type SoundId } from "@/components/rebuild/gameday/audio/bodies";
+import { Keeper } from "@/components/rebuild/gameday/audio/keeper";
+import * as M from "./corner-makers";
+import { CornerPlan, PLACE, type Cue, type Thing } from "./corner-plan";
+
+/** Milliseconds of making between two breaths, and seconds that are planned ahead. */
+const SLICE = 4;
+const AHEAD = 0.7;
+const LOUD = 2.6;
+type Maker = (r: ReturnType<typeof dice>) => M.Making;
+const ready = (id: SoundId, take: number): Maker => () => making(id, take);
+/** What there is of each, and how many kinds. */
+const KINDS: Record<Thing, readonly Maker[]> = {
+  wave: Array(4).fill(M.wave),
+  gull: Array(5).fill(M.gull),
+  man: Array(9).fill(M.man),
+  woman: Array(9).fill(M.woman),
+  child: Array(4).fill(M.child),
+  laugh: Array(4).fill(M.laugh),
+  turned: Array(3).fill(M.turned),
+  palms: Array(2).fill(M.palms),
+  mast: Array(3).fill(M.mast),
+  cricket: Array(4).fill(M.cricket),
+  ballSoft: takes("stoneSoft"),
+  ballHard: takes("stoneHard"),
+  net: takes("chainNet"),
+  rim: takes("rim"),
+  shoe: takes("shoe"),
+  hands: takes("hands"),
+  arena: takes("roar"),
+};
+function takes(id: SoundId): Maker[] {
+  return Array.from({ length: TAKES[id] }, (_, k) => ready(id, k));
+}
+type Loop = "surf" | "sizzle" | "music";
+const LOOPS: Record<Loop, { make: Maker; rate: number; vol: number; pan: number; far: number; night?: true }> = {
+  surf: { make: M.surf, rate: RATE, vol: 0.02, pan: PLACE.sea, far: 0.3 },
+  sizzle: { make: M.sizzle, rate: RATE, vol: 0.055, pan: PLACE.stand, far: 0.06 },
+  music: { make: M.music, rate: M.SLOW, vol: 0.05, pan: PLACE.music, far: 0.9, night: true },
+};
+const NIGHT_ONLY = new Set<string>(["cricket", "arena", "music"]);
+const DAY_ONLY = new Set<string>(["gull", "child"]);
+
+/** Everything that hangs on one audio engine: thrown away with it. */
+interface Desk {
+  ctx: AudioContext;
+  out: GainNode;
+  street: GainNode;
+  /** Everything of the day goes through one, everything of the night through the other; what belongs to both, to `street`. */
+  hour: { day: GainNode; night: GainNode };
+  loops: Map<Loop, AudioBufferSourceNode>;
+  /** The plan's clock, against the engine's. */
+  zero: number;
+}
+
+export class CornerSound {
+  private keeper: Keeper | null = null;
+  private desk: Desk | null = null;
+  private plan = new CornerPlan(Math.random);
+  private isNight = false;
+  private wanted = false;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** What is made, and what of it is ready to be played: a thing is in one of the two, never kept twice. */
+  private made = new Map<string, Float32Array<ArrayBuffer>>();
+  private bufs = new Map<string, AudioBuffer>();
+  private line: string[] = [];
+  private now: { key: string; g: M.Making } | null = null;
+  private pumping = false;
+  private seed = 1 + Math.floor(Math.random() * 1e6);
+  private last = new Map<Thing, number>();
+
+  /** It is on (whether or not the phone lets it be heard this moment). */
+  get playing() {
+    return this.wanted;
+  }
+  /** Only from inside a tap. */
+  on(o: { night?: boolean } = {}) {
+    if (typeof window === "undefined") return;
+    if (o.night !== undefined) this.isNight = o.night;
+    this.keeper ??= this.keep();
+    this.wanted = true;
+    this.keeper.want();
+    this.keeper.tap();
+    this.prepare();
+    this.timer ??= setInterval(this.step, 200);
+    this.step();
+  }
+  off() {
+    this.wanted = false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    const d = this.desk;
+    this.desk = null;
+    if (d) this.hush(d);
+  }
+  night(yes: boolean) {
+    if (yes === this.isNight) return;
+    this.isNight = yes;
+    if (!this.wanted) return;
+    this.prepare();
+    const d = this.desk;
+    if (!d) return;
+    this.plan.from(d.ctx.currentTime - d.zero);
+    this.hours(d, 0.7);
+  }
+  /** It sets off toward us from that side (−1 left, 1 right), and stands at its stop `seconds` from now. */
+  tram(way: -1 | 1, seconds: number = M.TRAM.comes) {
+    this.rides("comes", seconds, M.TRAM.comes, way * 0.95, PLACE.tram);
+  }
+  /** It leaves for that side, and is out of sight in so many seconds. */
+  tramGoes(way: -1 | 1, seconds: number = M.TRAM.goes) {
+    this.rides("goes", seconds, M.TRAM.goes, PLACE.tram, way * 0.95);
+  }
+  /** The page is left. */
+  gone() {
+    this.off();
+    this.unlisten?.();
+    this.keeper = this.unlisten = null;
+    this.made.clear();
+    this.bufs.clear();
+    this.line = [];
+    this.now = null;
+  }
+  private unlisten: (() => void) | null = null;
+
+  /** What an iPhone needs so that a call or another app doesn't leave it silent for good (audio/keeper.ts). */
+  private keep(): Keeper {
+    const k = new Keeper({
+      make: () => {
+        const c = new AudioContext();
+        // (Quiet when the phone is on silent, and never in the way of his own music.)
+        const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+        if (session) session.type = "ambient";
+        return c;
+      },
+      now: () => performance.now() / 1000,
+      shown: () => document.visibilityState !== "hidden",
+    });
+    const tap = () => this.wanted && k.tap();
+    const seen = () => {
+      if (document.visibilityState !== "hidden") return this.wanted ? k.back() : undefined;
+      const d = this.desk;
+      this.desk = null;
+      if (d) this.hush(d);
+    };
+    const kinds = ["pointerup", "touchend", "click", "keydown"];
+    for (const e of kinds) window.addEventListener(e, tap, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", seen);
+    this.unlisten = () => {
+      for (const e of kinds) window.removeEventListener(e, tap, { capture: true });
+      document.removeEventListener("visibilitychange", seen);
+    };
+    return k;
+  }
+
+  /** What isn't made yet gets in the line, one of everything first: then the corner is whole early, and only grows more various. */
+  private prepare() {
+    const fits = (k: string) => (this.isNight ? !DAY_ONLY.has(k) : !NIGHT_ONLY.has(k));
+    const all = [...(Object.keys(LOOPS) as Loop[]).filter(fits).map((k) => [`${k}:0`, 0] as const), ...(Object.keys(KINDS) as Thing[]).filter(fits).flatMap((k) => KINDS[k].map((_, i) => [`${k}:${i}`, i] as const)), ["comes:0", 1] as const, ["goes:0", 1] as const];
+    this.line = all.filter(([k]) => !this.has(k) && this.now?.key !== k).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+    if (this.pumping || !this.line.length) return;
+    this.pumping = true;
+    setTimeout(this.pump, 30);
+  }
+  private maker(key: string): Maker {
+    const [k = "", i = "0"] = key.split(":");
+    if (k === "comes") return M.tramComes;
+    if (k === "goes") return M.tramGoes;
+    return LOOPS[k as Loop]?.make ?? KINDS[k as Thing][Number(i)]!;
+  }
+  private pump = () => {
+    const t0 = performance.now();
+    while (this.wanted && performance.now() - t0 < SLICE) {
+      if (!this.now) {
+        const key = this.line.shift();
+        if (!key) return void (this.pumping = false);
+        this.now = { key, g: this.maker(key)(dice(this.seed++)) };
+      }
+      const s = this.now.g.next();
+      if (!s.done) continue;
+      this.made.set(this.now.key, s.value as Float32Array<ArrayBuffer>);
+      this.now = null;
+    }
+    // (Turned off in the middle of it: `on` takes it up again.)
+    if (!this.wanted) return void (this.pumping = false);
+    setTimeout(this.pump, 16);
+  };
+
+  private build(ctx: AudioContext): Desk {
+    const [out, street, day, night] = [ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain()];
+    const low = ctx.createBiquadFilter();
+    low.type = "highpass";
+    low.frequency.value = 90;
+    const stop = ctx.createDynamicsCompressor();
+    stop.threshold.value = -12;
+    stop.ratio.value = 5;
+    stop.attack.value = 0.004;
+    stop.release.value = 0.25;
+    day.connect(street);
+    night.connect(street);
+    street.connect(low);
+    // (The house fronts give a little of it back.)
+    for (const [late, k] of [[0.06, 0.15], [0.145, 0.09]] as const) {
+      const [d, g] = [ctx.createDelay(0.3), ctx.createGain()];
+      d.delayTime.value = late;
+      g.gain.value = k;
+      street.connect(d).connect(g).connect(low);
+    }
+    low.connect(stop).connect(out).connect(ctx.destination);
+    out.gain.value = 0;
+    out.gain.setTargetAtTime(LOUD, ctx.currentTime, 0.35);
+    const desk: Desk = { ctx, out, street, hour: { day, night }, loops: new Map(), zero: ctx.currentTime };
+    this.plan = new CornerPlan(Math.random);
+    this.hours(desk, 0);
+    return desk;
+  }
+  private hours(d: Desk, slow: number) {
+    for (const [k, on] of [["day", !this.isNight], ["night", this.isNight]] as const) {
+      const g = d.hour[k].gain;
+      if (slow) g.setTargetAtTime(on ? 1 : 0, d.ctx.currentTime, slow);
+      else g.value = on ? 1 : 0;
+    }
+  }
+  private hush(d: Desk) {
+    const t = d.ctx.currentTime;
+    d.out.gain.cancelScheduledValues(t);
+    d.out.gain.setTargetAtTime(0, t, 0.08);
+    setTimeout(() => {
+      for (const s of d.loops.values()) s.stop();
+      d.out.disconnect();
+      // (Nobody listens: the phone's engine may rest too.)
+      if (!this.desk && d.ctx.state === "running") void d.ctx.suspend().catch(() => undefined);
+    }, 450);
+  }
+
+  private has(key: string) {
+    return this.made.has(key) || this.bufs.has(key);
+  }
+  private buffer(d: Desk, key: string, rate = RATE): AudioBuffer | null {
+    const kept = this.bufs.get(key);
+    if (kept) return kept;
+    const o = this.made.get(key);
+    if (!o) return null;
+    const b = d.ctx.createBuffer(1, o.length, rate);
+    b.copyToChannel(o, 0);
+    this.bufs.set(key, b);
+    this.made.delete(key);
+    return b;
+  }
+  /** From a place to the ear: duller and quieter the farther off. */
+  private send(d: Desk, src: AudioBufferSourceNode, to: AudioNode, vol: number, pan: number, far: number) {
+    const [f, g] = [d.ctx.createBiquadFilter(), d.ctx.createGain()];
+    f.type = "lowpass";
+    f.Q.value = 0.4;
+    f.frequency.value = 700 + 9000 * (1 - far) ** 2;
+    g.gain.value = vol;
+    const last = src.connect(f).connect(g);
+    // (An old phone without it hears everything in the middle.)
+    const side = d.ctx.createStereoPanner ? d.ctx.createStereoPanner() : null;
+    if (side) side.pan.value = pan;
+    const end = side ? last.connect(side) : last;
+    end.connect(to);
+    src.addEventListener("ended", () => end.disconnect());
+    return { gain: g, side };
+  }
+  private rides(key: "comes" | "goes", seconds: number, own: number, from: number, to: number) {
+    const d = this.desk;
+    const b = d && this.buffer(d, `${key}:0`);
+    if (!d || !b) return;
+    const src = d.ctx.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = Math.max(0.75, Math.min(1.35, own / Math.max(1, seconds)));
+    const { side } = this.send(d, src, d.street, 0.17, from, 0.4);
+    side?.pan.setValueAtTime(from, d.ctx.currentTime);
+    side?.pan.linearRampToValueAtTime(to, d.ctx.currentTime + seconds);
+    src.start();
+  }
+
+  private step = () => {
+    const ctx = this.keeper?.get() ?? null;
+    if (!this.wanted || !ctx) return;
+    if (this.desk?.ctx !== ctx) this.desk = this.build(ctx);
+    const d = this.desk;
+    for (const k of Object.keys(LOOPS) as Loop[]) {
+      const l = LOOPS[k];
+      if (d.loops.has(k) || (l.night && !this.isNight)) continue;
+      const b = this.buffer(d, `${k}:0`, l.rate);
+      if (!b) continue;
+      const src = ctx.createBufferSource();
+      [src.buffer, src.loop] = [b, true];
+      const { gain } = this.send(d, src, l.night ? d.hour.night : d.street, 0, l.pan, l.far);
+      gain.gain.setTargetAtTime(l.vol, ctx.currentTime, 0.8);
+      src.start(0, Math.random() * b.duration);
+      d.loops.set(k, src);
+    }
+    for (const c of this.plan.next(ctx.currentTime - d.zero + AHEAD, this.isNight)) this.play(d, c);
+  };
+  private play(d: Desk, c: Cue) {
+    // (Never the same one twice running, and of those that are made.)
+    const have = KINDS[c.what].map((_, i) => i).filter((i) => this.has(`${c.what}:${i}`));
+    const other = have.length > 1 ? have.filter((i) => i !== this.last.get(c.what)) : have;
+    const i = other[Math.floor(c.pick * other.length)];
+    const b = i === undefined ? null : this.buffer(d, `${c.what}:${i}`);
+    if (!b || i === undefined) return;
+    this.last.set(c.what, i);
+    const src = d.ctx.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = c.rate;
+    this.send(d, src, NIGHT_ONLY.has(c.what) ? d.hour.night : DAY_ONLY.has(c.what) ? d.hour.day : d.street, c.vol, c.pan, c.far);
+    src.start(Math.max(d.ctx.currentTime, d.zero + c.at));
+    // (scripts/sound writes down what is heard; on the page nobody has put this there.)
+    (globalThis as { __corner?: unknown[] }).__corner?.push([+(d.zero + c.at).toFixed(2), c.what, +c.vol.toFixed(3), +c.pan.toFixed(2)]);
+  }
+}
