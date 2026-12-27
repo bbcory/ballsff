@@ -18,7 +18,6 @@ import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import type { warmCage } from "./hoops-warm";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town } from "./town";
@@ -386,19 +385,12 @@ if (LIVE) {
       }, 150);
     };
     let here: (typeof now.street.doors)[number] | null = null;
-    /** The Cage's court, being made ready as he comes near (hoops-warm.ts). */
-    let court: ReturnType<typeof warmCage> | null = null;
-    let warming = false;
+    /** The Cage's game files, asked for as he comes near (hoops-warm.ts). */
+    let asked = false;
     const warm = (far: number) => {
-      if (far < 45 && q.get("warm") !== "0" && !court && !warming && !inside) {
-        warming = true;
-        void import("./hoops-warm").then((m) => {
-          if (warming && !inside) court = m.warmCage(night);
-        });
-      } else if (far > 75 && warming) {
-        court?.stop();
-        [court, warming] = [null, false];
-      }
+      if (far >= 45 || asked || inside) return;
+      asked = true;
+      void import("./hoops-warm").then((m) => m.fetchCage());
     };
     // Coral Street, past the top of this one: out there, and in again from there.
     let way = "";
@@ -453,12 +445,11 @@ if (LIVE) {
       const at = here;
       if (inside || !at) return;
       inside = true;
-      court?.taken();
       thumb.id = -1;
       keys.clear();
       show(false);
       enter.style.display = sign.style.display = "none";
-      openGame(at.id, night, async () => {
+      openGame(at.id, night, r.domElement.toDataURL("image/jpeg", 0.72), async () => {
         // (Another team's night now: the wall, the board, their shirts and their lane. The street is built anew in the dark, without loading anything.)
         if (at.id === "cage" && tonight()) {
           blink.style.transition = "none";

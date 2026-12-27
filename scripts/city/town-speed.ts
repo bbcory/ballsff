@@ -86,7 +86,6 @@ for (const way of ways.split(",")) {
   await to(7, 60, 25000, "TOWN.town.at === 'hoops'");
   if ((await js("TOWN.town.at")) !== "hoops") throw new Error("not in Hoops Street: the door cannot be measured"); await rate("over to Hoops Street");
   await to(8, -60, 25000); await to(21.6, -88, 12000); await rate("Hoops Street to the Cage"); await shot("cage");
-  console.log(`  the court was made ready in ${await js("window.WARMED ?? 'not yet'")} ms before the tap`);
   const t2 = await js("performance.now()");
   await js("[...document.querySelectorAll('button')].find((b) => b.textContent === 'Go in' && b.style.display !== 'none')?.click()");
   // (The court says that it loads, and stops saying it: whichever way the screen is laid over the page.)
