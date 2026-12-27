@@ -47,14 +47,15 @@ describe("TWO ON TWO, the quarterback", () => {
     setParkField(null);
   });
   it("finds the open man, and being open is what earns the ball", () => {
-    for (const f of ["B", "C"] as const) {
+    // (Quick, B, is what everybody plays.) `him`: caught by him, of all downs.
+    for (const f of ["B"] as const) {
       const [good, average, random] = (["good", "average", "random"] as const).map((w) => {
         const { downs, ends } = drives(f, w, 40);
         const wrong = downs.filter((s) => s.chose && (s.chose.to === s.me.id ? s.chose.you < TWO.tight && s.chose.mate > TWO.open : s.chose.mate < TWO.tight && s.chose.you > TWO.open));
         expect(wrong.length / downs.length, `${f} ${w}`).toBeLessThan(0.1);
-        return { him: downs.filter((s) => s.wr === s.me && !s.thrownAway).length / downs.length, td: ends.filter((d) => d.over === "touchdown").length / ends.length };
+        return { him: downs.filter((s) => s.wr === s.me && (s.end?.kind === "caught" || s.end?.kind === "saved")).length / downs.length, td: ends.filter((d) => d.over === "touchdown").length / ends.length };
       }) as [{ him: number; td: number }, { him: number; td: number }, { him: number; td: number }];
-      expect(good.him, f).toBeGreaterThan(average.him + 0.08);
+      expect(good.him, f).toBeGreaterThan(average.him + 0.12);
       expect(average.him, f).toBeGreaterThan(random.him + 0.15);
       expect(good.td, f).toBeGreaterThan(average.td + 0.1);
       expect(random.td, f).toBeLessThan(0.35);

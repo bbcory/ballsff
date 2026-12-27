@@ -82,6 +82,31 @@ export interface AirRun {
  */
 export const RUNS = { grab: 1.2, rush: 1.05, first: 1.2, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, seen: 0.1, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, beats: { B: 0.63, C: 0.63 }, early: 0.08, falls: 3, yard: { B: 0.01, C: 0.033 }, less: { B: 0.36, C: 0.32 }, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
+/**
+ * The moves of the man with the ball (B and C), no buttons of their own. Timing decides; whoever only presses gains nothing.
+ *  `spin`: a cut of more than this (radians) is told as a spin. `told`: from this speed on (yards a second) a cut that beats nobody is told too.
+ *  LOW: so many of the corner's lunges go for the legs. He sinks during the tell, then leaves his feet: he gets him from so much farther off, but whom he misses he lies `miss` seconds.
+ *  HURDLE: JUMP with the ball. So long in the air, so high (shares of his height), clear of a low one from and until. Over him, and the corner lies `down` seconds. A man who stands takes him
+ *  out of the air. Landing he is slow for a moment, and the next one not before `rests`.
+ *  STIFF ARM: the thumb leaned into the corner, by so much from straight on (radians), after he began his lunge and for at least `holds`: he is shed for `loses` seconds. Once in a run.
+ */
+export const MOVES = { spin: (115 * Math.PI) / 180, told: 5, low: { share: 0.35, reach: 0.1, miss: 0.7 }, hurdle: { len: 0.45, high: 0.34, clear: [0.08, 0.38], down: 1, slow: 0.4, rests: 0.9 }, stiff: { from: (20 * Math.PI) / 180, to: (58 * Math.PI) / 180, holds: 0.1, loses: 0.42 } } as const;
+/** What the man with the ball is doing now, for the pictures: it stays until the next one. */
+export interface RunMove {
+  kind: "juke" | "spin" | "hurdle" | "stiff";
+  /** `sim.t` as it began. */
+  at: number;
+  /** To his left or right as he runs; a stiff arm: the side the corner is on. */
+  way: -1 | 1;
+  /** Radians of the turn (a cut); else 0. */
+  turn: number;
+  /** Yards a second as he began it. */
+  speed: number;
+  foe: string | null;
+  /** Null: not decided yet. */
+  won: boolean | null;
+}
+
 /** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
 const LATE = 1, SURE = 0.6;
 /** He covers: what his corner can do. `slaps`: when his press gets the ball away and when he holds on to it (air.ts); where he stands decides what is in his reach (`hands`). */
@@ -158,6 +183,14 @@ export class AirPractice extends PlaySim {
   /** Until when he lunges, and how often he has in this run. */
   protected leans: number | null = null;
   protected lunged = 0;
+  /** This lunge goes for his legs; and whether he has left his feet. */
+  protected low = false;
+  /** The run's moves (MOVES): the last one, when the next hurdle may come, since when he leans into the corner, and the one stiff arm he has. */
+  move: RunMove | null = null;
+  private hurdleAt = -9;
+  private leansAt: number | null = null;
+  private leansTo: 1 | -1 = 1;
+  private stiffed = false;
   /** When he last turned hard without anything coming of it. */
   protected swung = -9;
   /** Since when both of them have been on their feet after the catch. */
@@ -256,6 +289,7 @@ export class AirPractice extends PlaySim {
     this.past = [];
     for (const x of [m, ...this.corners]) delete x.rush;
     [this.both, this.leans, this.lunged] = [null, null, 0];
+    [this.low, this.move, this.hurdleAt, this.leansAt, this.stiffed] = [false, null, -9, null, false];
     this.swung = -9;
     [this.carry, this.lost, this.jumped, this.passes] = [null, { until: -9, n: 0, way: [0, 0], turned: false, stood: true }, null, { far: 99, t: 0 }];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
@@ -377,7 +411,31 @@ export class AirPractice extends PlaySim {
     this.thumbs = [right, up];
   }
   press(kind: LeapKind, /** Steps ago (online). */ ago = 0): boolean {
-    return this.phase === "live" && press(this.free, this.me, kind, ago);
+    if (this.phase !== "live") return false;
+    // (With the ball JUMP is the hurdle: not one after the other.)
+    if (kind === "jump" && this.carries(this.me)) return !this.me.leap && this.hurdles(this.me);
+    return press(this.free, this.me, kind, ago);
+  }
+  /** This lunge goes for his legs (the ring says so as well). */
+  get lowLunge() {
+    return this.low;
+  }
+  protected carries(m: Man) {
+    return this.feel !== "A" && !!this.carry && !this.carry.over && this.hasIt === m;
+  }
+  /** Over whoever comes at his legs. */
+  protected hurdles(m: Man): boolean {
+    const H = MOVES.hurdle, w = this.free, d = this.afterHim, speed = Math.hypot(m.vx, m.vy);
+    if (this.t < this.hurdleAt + H.rests || m.down > 0 || !leap(w, m, "jump")) return false;
+    Object.assign(m.leap!, { len: H.len, top: m.tall * H.high });
+    this.hurdleAt = this.t;
+    this.move = { kind: "hurdle", at: this.t, way: d && (d.x - m.x) * this.goesFor < 0 ? -1 : 1, turn: 0, speed, foe: null, won: null };
+    return true;
+  }
+  /** He is over it: his feet are high enough. (Not the jump he caught it in.) */
+  private get hurdling(): { clear: boolean } | null {
+    const l = this.hasIt.leap, s = l ? this.free.t - l.at : 0;
+    return l && this.move?.kind === "hurdle" && this.t - this.move.at < MOVES.hurdle.len + 0.1 ? { clear: s >= MOVES.hurdle.clear[0] && s <= MOVES.hurdle.clear[1] } : null;
   }
   override snap() {
     if (this.phase === "pre") (this.phase = "live"), this.events.push("snap");
@@ -530,33 +588,76 @@ export class AirPractice extends PlaySim {
     if ((m.y - this.goal) * this.goesFor >= 0) return w.events.push(`td:${m.id}`), ends("touchdown");
     if (m.down > 0) return ends("down");
     if (m.x <= w.left + 0.41 || m.x >= w.right - 0.41) return ends("out");
-    const since = this.t - c.at, far = d ? Math.hypot(d.x - m.x, d.y - m.y) : 99, up = !!d && d.down <= 0 && !d.leap && !m.leap && this.chases;
+    const since = this.t - c.at, far = d ? Math.hypot(d.x - m.x, d.y - m.y) : 99, over = this.hurdling, up = !!d && d.down <= 0 && !d.leap && (!m.leap || !!over) && this.chases;
+    // (Nobody gets faster in the air.)
+    if (over && this.move) ((v0) => v0 > this.move!.speed && ([m.vx, m.vy] = [(m.vx / v0) * this.move!.speed, (m.vy / v0) * this.move!.speed]))(Math.hypot(m.vx, m.vy));
+    // (A hurdle that has come down over nobody costs him a step.)
+    if (this.move?.kind === "hurdle" && this.move.won === null && !m.leap) (this.move = { ...this.move, won: false }), (m.slow = Math.max(m.slow, MOVES.hurdle.slow));
     if (this.both === null && d && !m.leap && !d.leap && d.down <= 0) this.both = this.t;
     // The cut: from the thumb on, not once his body has turned.
     const q = RUNS.cut, f = this.feel === "C" ? "C" : "B", old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
-    if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
+    if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, (this.low = this.o.rng!.next() < MOVES.low.share), (this.leansAt = null), w.events.push(`lunge:${d.id}${this.low ? ":low" : ""}`);
     const lunges = this.leans !== null && this.t < this.leans, into = lunges ? this.t - this.leans! + RUNS.lunge.lasts : 0, tells = RUNS.lunge.tells[Math.max(1, Math.min(this.lunged, RUNS.lunge.tells.length)) - 1]!, winds = lunges && into < tells, answers = winds && into >= RUNS.lunge.seen;
+    // (Low, and it has found nobody: he lies there.)
+    if (d && this.low && !lunges) {
+      this.low = false;
+      if (d.down <= 0) this.lies(d, MOVES.low.miss);
+    }
+    // (Leaned into him: since when. Straight on it starts anew.)
+    // (Right behind him either side is his. The side counts as it was when he began to lean: leaning he runs across him.)
+    const off = d ? (d.x - m.x) * this.goesFor : 0, lean = Math.atan2(tx * this.goesFor, ty * this.goesFor), by = Math.abs(lean), to: 1 | -1 = lean > 0 ? 1 : -1;
+    if (!lunges || v < 0.5 || by < MOVES.stiff.from || by > MOVES.stiff.to || (this.leansAt !== null && to !== this.leansTo)) this.leansAt = null;
+    else if (this.leansAt === null && (Math.abs(off) < 0.6 || off > 0 === to > 0)) [this.leansAt, this.leansTo] = [this.t, to];
     if (d) d.rush = lunges ? RUNS.lunge.times : this.lunged || l.n ? RUNS.rush : RUNS.first;
     // (Off his balance no longer: from standing.)
     if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
+    // (Every hard cut is told, whether it beats anybody or not.)
+    const angle = old && v > 0.01 && was > 0.01 ? Math.acos(Math.max(-1, Math.min(1, (tx * old.vx + ty * old.vy) / (v * was)))) : 0;
+    const cuts = (won: boolean) => (this.move = { kind: angle > MOVES.spin ? "spin" : "juke", at: this.t, way: (old!.vx * ty - old!.vy * tx) < 0 ? 1 : -1, turn: angle, speed: was, foe: won ? d!.id : null, won });
     const turns = !!old && v > 0.5 && was > 0.5 * m.top && (tx * old.vx + ty * old.vy) / (v * was) <= Math.cos(q.turn);
     if (d && up && turns && !l.turned && this.t - this.swung > 0.35 && (winds ? answers : far < q.near) && (first || winds || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (first || winds || (!lunges && this.t > l.until + q.rests - q.loses))) {
       // (Hardly going yet: he starts the way the man was going.)
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
       this.lost = { until: this.t + (first ? q.less[f] : winds ? (1 - Math.max(0, into / tells - 0.82) * q.falls) * (q.early * (tells - into) + Math.max(0.02, q.beats[f] + q.yard[f] * ((this.goal - m.y) * this.goesFor - 17))) : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
       if (lunges) this.leans = this.t;
+      this.low = false;
+      cuts(true);
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
     }
     // (There and back again is one cut: made before he could see the lunge, it is wasted.)
+    if (turns && !l.turned && !m.leap && was > MOVES.told && this.t - (this.move?.at ?? -9) > 0.3) cuts(false);
     if (up && turns && !l.turned) this.swung = this.t;
     if (up) l.turned = turns;
-    if (d && up && !first && !winds && far < RUNS.grab && this.t >= l.until) {
+    if (d && up && !first && !winds && far < RUNS.grab + (this.low ? MOVES.low.reach : 0) && this.t >= l.until) {
+      // Over him; or into him.
+      if (over && this.low && over.clear) {
+        this.move = { ...this.move!, foe: d.id, won: true };
+        this.low = false;
+        this.leans = this.t;
+        this.lies(d, MOVES.hurdle.down);
+        return;
+      }
+      if (over) this.move = { ...this.move!, foe: d.id, won: false };
+      // Held off, once: the thumb was leaned into him in time.
+      if (!over && !this.low && !this.stiffed && this.leansAt !== null && this.t - this.leansAt >= MOVES.stiff.holds) {
+        this.stiffed = true;
+        const v0 = Math.hypot(d.vx, d.vy) || 1;
+        this.move = { kind: "stiff", at: this.t, way: this.leansTo, turn: 0, speed: Math.hypot(m.vx, m.vy), foe: d.id, won: true };
+        this.lost = { until: this.t + MOVES.stiff.loses, n: l.n + 1, way: [d.vx / v0, d.vy / v0], turned: false, stood: false };
+        this.leans = this.t;
+        return;
+      }
       if ((this.goal - m.y) * this.goesFor <= RUNS.falls) return w.events.push(`td:${m.id}`), ends("touchdown");
       return w.events.push(`tackle:${m.id}:${d.id}`), ends("tackled");
     }
     // (On a long field nobody has to watch him all the way.)
     if (since > (d ? RUNS.most : 1.6) && (this.goal - m.y) * this.goesFor > 8) ends("free");
+  }
+  /** On the ground for so long, and up again. */
+  private lies(d: Man, secs: number) {
+    const t = this.free.t;
+    [d.down, d.ground] = [secs, { at: t, from: t + Math.max(0.05, secs - LEAP.rises), up: t + secs, why: "knock" }];
   }
   protected toss() {
     const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);

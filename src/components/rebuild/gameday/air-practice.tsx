@@ -126,6 +126,9 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
   c.stroke();
 }
 
+/** What the receiver's cameras go by. (TWO ON TWO: only a ball that is for him; and with one for his mate the picture is behind that one.) */
+const sees = (s: AirPractice) => (s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
+
 /** TWO ON TWO: the way that was drawn for him, faint, until the ball is thrown. He needn't take it. */
 function suggested(c: CanvasRenderingContext2D, st: Stage, s: TwoOnTwo) {
   const way = s.ways.you;
@@ -182,7 +185,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
   // (ONE ON ONE has a run after the catch, and that is only in B and C: there he never plays in A, and the button goes between those two.)
-  const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one && chose === "A" ? "B" : chose;
+  const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one?.makes ? "B" : one && chose === "A" ? "B" : chose;
   const props = useRef({ off, def, kit, mode, flow, room, balls, feel, one, done, board });
   props.current = { off, def, kit, mode, flow, room, balls, feel, one, done, board };
   const nextFeel = () => {
@@ -358,7 +361,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
       if (goEnds.current && props.current.one) (goEnds.current = false), stage.newGo();
-      stage.aim(turn.shot(seesOf(now2), eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), held ? 0 : dt, cut.current), dt, cut.current);
+      stage.aim(turn.shot(sees(now2), eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       // (What happens in the run after a catch is told to the stage in words, as a down tells it: the lunge, the cut, the tackle, over the line. In A there is no such run.)
       if (told2.of !== now2) told2 = { of: now2, n: 0 };
@@ -389,7 +392,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (!lunger) lunge = null;
         else {
           if (lunge === null) [lunge, lunges, runs] = [now2.t, runs === now2.carry ? lunges + 1 : 1, now2.carry];
-          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!, now2.lowLunge);
         }
         if (now2 instanceof CoverOne && !now2.end && now2.phase !== "pre") closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), now2.close);
         if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
@@ -506,7 +509,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           </>
           )}
           <div className="flex gap-2">
-            {arcadeOn() && (
+            {arcadeOn() && !one?.makes && (
               <button type="button" aria-label={`You run: ${RUNS_LIKE[feel]}. Tap for the next one`} onClick={nextFeel} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
                 <span>
                   <span className="text-foreground/70">You run:</span> {RUNS_LIKE[feel]}

@@ -15,7 +15,7 @@ export type Who = keyof typeof RECEIVERS;
 /** Plays one down to its end. */
 export function down(s: TwoOnTwo, who: Who, seed: number, each?: (s: TwoOnTwo) => void) {
   const T = RECEIVERS[who], r = makeRng(seed * 41 + 5), press = 0.27 + r.normal() * T.sd, ox = r.normal() * T.off, oy = r.normal() * T.off;
-  let leg = 0, up = false, till = 0, wild: [number, number] = [0, 0], cut = -9, to = 1, n = 0, juke = 0, jukeT = 0;
+  let leg = 0, up = false, till = 0, wild: [number, number] = [0, 0], cut = -9, to = 1, n = 0, over = 99, last = -9, juke = 0, jukeT = 0;
   s.snap();
   for (let i = 0; i < 60 * 20 && !(s.end && s.ready); i++) {
     const m = s.me, c = s.cb1, b = s.free.ball;
@@ -24,8 +24,12 @@ export function down(s: TwoOnTwo, who: Who, seed: number, each?: (s: TwoOnTwo) =
       s.run(...wild);
       if (!up && s.flying && b && b.aim.t - s.free.t < 0.1 + r.next() * 0.9) (up = true), s.press(r.next() < 0.75 ? "jump" : "dive");
     } else if (s.carry && !s.carry.over && s.wr === m) {
-      const l = s.free.events.filter((e) => e.startsWith("lunge:")).length;
-      if (l > n) (n = l), r.next() < T.cuts && ((cut = s.t + T.at + r.normal() * 0.04), (to = m.x < 9 ? 1 : m.x > 44 ? -1 : s.cb!.x > m.x ? -1 : 1));
+      const l = s.free.events.filter((e) => e.startsWith("lunge:")), low = l.at(-1)?.endsWith(":low");
+      // (A low one is jumped over, if he tells it.)
+      if (l.length > n) (n = l.length), r.next() < T.cuts && (low && r.next() < T.cuts + 0.15 ? (over = s.t + T.at + r.normal() * 0.04) : (cut = s.t + T.at + r.normal() * 0.04), (to = m.x < 9 ? 1 : m.x > 44 ? -1 : s.cb!.x > m.x ? -1 : 1));
+      if (s.t >= over) (over = 99), s.press("jump");
+      // (And the last man, from the front: a cut as he comes near.)
+      const z = s.cb2; if (z.y > m.y - 0.5 && Math.hypot(z.x - m.x, z.y - m.y) < 3.1 && s.t > last + 1 && z.down <= 0) (last = s.t), r.next() < T.cuts && ((cut = s.t + (who === "good" ? 0.02 : 0.1) + Math.abs(r.normal()) * 0.05), (to = m.x < 9 ? 1 : m.x > 44 ? -1 : z.x > m.x ? -1 : 1));
       const now = s.t >= cut && s.t < cut + 0.24;
       s.run(now ? to : m.x < 3 ? 0.3 : m.x > 50 ? -0.3 : 0, now ? 0.2 : 1);
     } else if (s.flying && b && s.wr === m) {

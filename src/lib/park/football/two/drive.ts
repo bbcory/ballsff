@@ -15,7 +15,7 @@ export const DRIVE = {
   /** The Lot's goal line, and how far the ground goes on behind it before the fence (its yards). */
   goal: 100, deep: 8,
   /** How good the corners are (0 to 1): in the first drive, and so much more after every touchdown. */
-  level: { first: 0.3, more: 0.1, most: 0.9 },
+  level: { first: 0.5, more: 0.08, most: 0.9 },
   /** Seconds the men stand there before the snap. */
   breath: 0.8,
 } as const;

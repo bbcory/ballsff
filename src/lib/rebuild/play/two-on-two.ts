@@ -43,15 +43,19 @@ export const TWO = {
   /** Open for at least so long, not just as his corner blinked. */
   holds: 0.22,
   /** Open: so many yards between him and his corner, as they will be in a moment. Less than `tight`: covered. Later in the down he takes a little less. */
-  open: 2.7, tight: 1.9, settles: 0.35,
+  open: 2.7, tight: 1.9, /** At the end of his patience he puts it up for a man with at least so much: a jump ball. */ last: 0.7, settles: 0.35,
   /** A ball's way: so many yards a second, and so long in the air at least and at most. */
   pace: 19, air: [0.75, 1.9],
   /** How far off his throws are (yards, and more for every yard). */
   wild: [0.22, 0.018],
   /** A corner whom the other receiver is in the way of: this near. */
   blocks: 1.55,
+  /** And for no longer than this in one run (seconds). */
+  blocked: 0.7,
   /** The corners (level 0 and 1): how late they see what their man does, how much of his running they read ahead, how fast they are beside him; and where they stay: so far up the field of him, so far inside. */
   corner: { late: [0.3, 0.18], read: [0.9, 1], runs: [0.97, 1.02], over: 1.3, inside: 0.5 },
+  /** The corner the ball wasn't for is the last man: he falls back so far behind where it comes down, and then comes at him from the front. A hard cut this near to him leaves him standing for so long. */
+  last2: { deep: 6, ahead: 2.5, cut: 3.4, loses: 0.6 },
   /** Behind the line or beside it nobody throws to him: so much less open. */
   short: { y: 3, less: 1.6 },
   /** Farther than this from the passer it has to be clearer, so much for every yard. */
@@ -98,6 +102,11 @@ export class TwoOnTwo extends AirPractice {
   private lookFor = 0;
   private mateCuts = -9;
   private mateTo = 1;
+  /** Until when the last man stands there, beaten by a cut; and the move it was. */
+  private stands = -9;
+  private sawMove: unknown = null;
+  private mateLeaps = Infinity;
+  private readonly held2: Record<string, number> = {};
   private answered = 0;
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
@@ -212,7 +221,7 @@ export class TwoOnTwo extends AirPractice {
       if (t > TWO.late) {
         // Nobody: to the one who has at least a chance, or away with it.
         const best = saw.you >= saw.mate ? this.me : this.mate, g = Math.max(saw.you, saw.mate);
-        if (g > TWO.tight && best.id === p.looks) return goes(best);
+        if (g > TWO.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
         // (To the side he is looking at.)
         this.thrownAway = true;
         return goes(you ? this.me : this.mate);
@@ -222,6 +231,7 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Over his corner, so that he has to go up for it? */
   private highFor(m: Man) {
+    if (this.freeBy(m) < TWO.open) return true;
     const c = m === this.me ? this.cb1 : this.cb2, v = Math.hypot(m.vx, m.vy), ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
     return this.freeBy(m) < TWO.open + 0.9 || ahead > 0.5 || m.y - this.qb.y > 26;
   }
@@ -274,7 +284,10 @@ export class TwoOnTwo extends AirPractice {
     else {
       const m = this.wr, spot = b && !this.end ? b.aim : { x: m.x + m.vx * 0.5, y: m.y + m.vy * 0.5 }, near = Math.hypot(spot.x - c1.x, spot.y - c1.y), runs = !!this.carry && !this.carry.over;
       // (Theirs who isn't on him: there, but not into the ball. After the catch he is after him too.)
-      c1.stick = runs ? (this.t - this.carry!.at < 0.35 ? [0, 0] : toward(c1, spot.x, spot.y)) : !this.end && near > 3 ? toward(c1, spot.x, spot.y, 0.9) : [0, 0];
+      const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
+      const q = this.move;
+      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && (this.stands = this.t + Z.loses);
+      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x, Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {
       // (A press that came a moment too early is kept, as for the others.)
@@ -325,8 +338,9 @@ export class TwoOnTwo extends AirPractice {
     const m = this.mate, w = this.free, c = this.cb!;
     if (!this.carry || this.carry.over) return void (m.stick = [0, 0]);
     const n = w.events.filter((e) => e.startsWith(`lunge:${c.id}`)).length;
-    if (n > this.answered) (this.answered = n), this.o.rng!.next() < 0.1 + 0.2 * this.level && ((this.mateCuts = this.t + 0.28), (this.mateTo = m.x < 8 ? 1 : m.x > FIELD_W - 8 ? -1 : c.x > m.x ? -1 : 1));
+    if (n > this.answered) (this.answered = n), this.o.rng!.next() < 0.1 + 0.2 * this.level && (this.low ? (this.mateLeaps = this.t + 0.28) : 1) && !this.low && ((this.mateCuts = this.t + 0.28), (this.mateTo = m.x < 8 ? 1 : m.x > FIELD_W - 8 ? -1 : c.x > m.x ? -1 : 1));
     const cuts = this.t >= this.mateCuts && this.t < this.mateCuts + 0.24, edge = m.x < 3 ? 0.35 : m.x > FIELD_W - 3 ? -0.35 : 0;
+    if (this.t >= this.mateLeaps) (this.mateLeaps = Infinity), this.hurdles(m);
     m.stick = cuts ? [this.mateTo, 0.2] : [edge, 1];
   }
   /** Gets between the man with the ball and whoever is nearest to him. (The person does that himself.) */
@@ -342,7 +356,7 @@ export class TwoOnTwo extends AirPractice {
     if (o.down > 0 || o.leap) return;
     for (const c of this.corners) {
       const d = Math.hypot(c.x - o.x, c.y - o.y), to = Math.hypot(h.x - c.x, h.y - c.y) || 1, front = ((o.x - c.x) * (h.x - c.x) + (o.y - c.y) * (h.y - c.y)) / to;
-      if (d < TWO.blocks && front > -0.2) c.slow = Math.max(c.slow, 0.12);
+      if (d < TWO.blocks && front > -0.2 && (this.held2[c.id] = (this.held2[c.id] ?? 0) + 1 / 60) < TWO.blocked) c.slow = Math.max(c.slow, 0.12);
     }
   }
   override get ready() {
@@ -360,7 +374,7 @@ export class TwoOnTwo extends AirPractice {
     if (this.gone < 0 && k < 1) Object.assign(this.ball, { x: FIELD_W / 2, y: (TWO.from + 0.3) * k, z: 0.4 + (TALL * 0.55 - 0.4) * k, held: null });
     // The second one who is after him brings him down as well.
     const c = this.carry, m = this.wr, d = this.legsOf[1];
-    if (c && !c.over && !m.leap && m.down <= 0 && this.t - c.at > 0.6 && !d.leap && d.down <= 0 && d.slow <= 0 && Math.hypot(d.x - m.x, d.y - m.y) < RUNS.grab) {
+    if (c && !c.over && !m.leap && m.down <= 0 && this.t - c.at > 0.6 && !d.leap && d.down <= 0 && d.slow <= 0 && this.t >= this.stands && !(m.leap as unknown) && Math.hypot(d.x - m.x, d.y - m.y) < RUNS.grab) {
       [c.over, c.overAt] = ["tackled", this.t];
       for (const e of [`tackle:${m.id}:${d.id}`, `ran:${m.id}:tackled`]) this.free.events.push(e), this.events.push(`air:${e}`);
       for (const x of [m, d]) [x.stick, x.vx, x.vy] = [[0, 0], 0, 0];
