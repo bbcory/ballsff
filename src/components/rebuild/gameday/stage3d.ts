@@ -29,6 +29,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
+import { along, eyeAt, glide, pick, type Post, VIEW, type View } from "./pile-view";
 import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
@@ -977,6 +978,10 @@ export class Rig {
     this.quit(0.28);
   }
   /** Where his chest is (scene). */
+  /** Where one of his joints is drawn (its number in the skeleton); null = he isn't there yet. */
+  joint(b: number): THREE.Vector3 | null {
+    return this.ath?.bones[b]?.getWorldPosition(new THREE.Vector3()) ?? null;
+  }
   chest(out: THREE.Vector3) {
     return this.ath!.bones[BI.chest]!.getWorldPosition(out);
   }
@@ -3369,6 +3374,48 @@ export class Stage {
   private lay = new Map<string, Line2>();
   /** Who is in the tackle: from its first picture until each is on his feet again. */
   private inPile = new Set<string>();
+  /** The way from the camera to the two on the ground is kept clear, from the hit on. */
+  private gate(sim: PlaySim, men: readonly Body[]): { at: { x: number; y: number }; to: { x: number; y: number } } | null {
+    const two = sim.phase === "done" ? men.filter((m) => this.inPile.has(m.id)) : [], eye = this.camera.position;
+    if (!two.length) return null;
+    return { at: { x: two.reduce((q, m) => q + m.x + m.sx, 0) / two.length, y: two.reduce((q, m) => q + m.y + m.sy, 0) / two.length }, to: { x: eye.x + HALF, y: -eye.z } };
+  }
+  /** After a tackle: where the camera goes to see the two (pile-view.ts), and how far it is. */
+  private spy: { of: PlaySim; to: View; turn: number; up: number; vt: number; vu: number; go: number; vg: number; look: number } | null = null;
+  /** The camera is where it always is; from here on round the two on the ground, so that nobody stands before them. `ahead` = what it looks at. */
+  private spyPile(sim: PlaySim, dt: number, ahead: THREE.Vector3): void {
+    if (!arcadeFootball() || this.twoPhones || sim.free || sim.phase !== "done" || !sim.result || sim.result.td || this.crowdOf !== sim || Math.abs(this.cam.orbit) > 0.01 || this.atFence) return void (this.spy = null);
+    const s = this.spy?.of === sim ? this.spy : (this.spy = { of: sim, to: { turn: 0, up: 0 }, turn: 0, up: 0, vt: 0, vu: 0, go: 0, vg: 0, look: 0 }), at = this.camera.position, mid = { x: 0, y: 0, z: 0 }, points: { x: number; y: number; z: number }[] = [];
+    for (const id of this.inPile) {
+      for (const b of [0, 4, 9, 15, 19, 23]) {
+        const p = this.rigs.get(id)?.joint(b);
+        if (p) points.push(p);
+      }
+    }
+    if (!points.length) return;
+    for (const p of points) (mid.x += p.x / points.length), (mid.z += p.z / points.length);
+    [s.go, s.vg] = glide(s.go, s.vg, along(mid.z + this.cam.fy), VIEW.along, dt);
+    at.z += s.go;
+    ahead.z += s.go;
+    if ((s.look -= dt) <= 0) {
+      s.look = VIEW.again;
+      const others: Post[] = [];
+      for (const [id, r] of this.rigs) {
+        const a = r.joint(0), b = r.joint(4);
+        if (!a || !b || this.inPile.has(id) || LYING.test(r.doing)) continue;
+        if (Math.hypot(a.x - mid.x, a.z - mid.z) < 14) others.push({ a: { x: a.x, y: 0, z: a.z }, b });
+      }
+      // (Never farther out over a side line than it stands anyway: stands, a fence.)
+      const side = Math.max(HALF - 1, Math.abs(at.x));
+      s.to = pick(at, mid, points, others, s.to, (p) => Math.abs(p.x) <= side);
+    }
+    [s.turn, s.vt] = glide(s.turn, s.vt, s.to.turn, VIEW.swing, dt);
+    [s.up, s.vu] = glide(s.up, s.vu, s.to.up, VIEW.rise, dt);
+    if (!s.turn && !s.up && !s.go) return;
+    const p = eyeAt(at, mid, s), q = eyeAt(ahead, mid, { turn: s.turn, up: 0 });
+    at.set(p.x, p.y, p.z);
+    this.camera.lookAt(q.x, q.y, q.z);
+  }
   /** Everybody's step aside in the crowd round the ball (crowd.ts), from the hand-off or the catch until the next line-up. Not in free football, which has a way of its own. */
   private crowd(sim: PlaySim, dt: number, me: string | undefined): Map<string, [number, number]> | null {
     if (!arcadeFootball() || this.twoPhones || sim.free) return (this.crowdOf = null);
@@ -3418,7 +3465,7 @@ export class Stage {
     const he = has && sim.phase !== "done" ? men.find((m) => m.id === has) : undefined, foes = he ? men.filter((m) => !m.still && !m.lies && !m.holds && sim.byId.get(m.id)?.side !== sim.byId.get(he.id)?.side) : [];
     const gap = (m: Body) => Math.hypot(m.x + m.sx - he!.x - he!.sx, m.y + m.sy - he!.y - he!.sy);
     if (foes.length) foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)).near = CROWD.chase;
-    const by = keepApart(men, dt, { x0: 0, x1: FIELD_W, y0: -sim.o.los - 10, y1: 110 - sim.o.los });
+    const by = keepApart(men, dt, { x0: 0, x1: FIELD_W, y0: -sim.o.los - 10, y1: 110 - sim.o.los }, this.gate(sim, men));
     // (Who stands at its edge looks at them.)
     const two = men.filter((m) => this.inPile.has(m.id) && m.lies);
     if (two.length) {
@@ -5497,6 +5544,7 @@ export class Stage {
     this.camera.up.set(0, 1, 0);
     if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
     else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
+    this.spyPile(sim, dt, new THREE.Vector3(panX, c.lookUp, -(c.fy + c.side * c.ahead)));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();

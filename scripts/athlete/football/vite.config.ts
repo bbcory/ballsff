@@ -2,7 +2,7 @@
 // OLD=<path of an older copy of the app> PORT=5322 shows the same pages with that copy's code and files.
 // (It does not watch public/: start it again after a new moves file.)
 // Pictures (POST /shot?name=x) are saved outside the repo, in BB Players/animations/source/football/shots.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
@@ -25,8 +25,18 @@ const shots = {
     });
   },
 };
+// (The game's own camera, cut out of the play screen: the screen itself brings the server's code along, which a bench can't load.)
+const cam = {
+  name: "play-cam",
+  resolveId: (id: string) => (id.endsWith("play-cam.virtual.ts") ? "/play-cam.virtual.ts" : null),
+  load(id: string) {
+    if (!id.includes("play-cam.virtual.ts")) return null;
+    const s = readFileSync(`${app}src/components/rebuild/gameday/play-field.tsx`, "utf8").replace(/\r\n/g, "\n"), a = s.indexOf("const landing ="), b = s.indexOf("\n}\n", s.indexOf("function camFor(")) + 3;
+    return `import { FIELD_W } from "@/lib/rebuild/play/design"; const camPref = (): string => "game"; type PlaySim = any; type CamWant = any;\n${s.slice(a, b)}\nexport { camFor };`;
+  },
+};
 export default defineConfig({
-  plugins: [shots],
+  plugins: [shots, cam],
   root: here("."),
   cacheDir: here(`../../../../source/football/vite-${port}`),
   publicDir: `${app}public`,

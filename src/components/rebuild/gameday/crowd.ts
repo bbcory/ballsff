@@ -40,6 +40,8 @@ export const CROWD = {
   pace: 9, most: 5,
   /** Round the two of the tackle, as in free football (ring.ts): whoever is near steps out and looks at them. */
   ring: 2.1,
+  /** Between the two of the tackle and the camera nobody stands: out to the side, so far from the middle of the way, for so many yards from them. */
+  gate: 1.9, open: 5,
   /** Somebody lies across his way: round him, by the shorter end, at this pace (yards a second). */
   round: 4.5,
   /** With room again he is back at his place in about so long (seconds). */
@@ -81,7 +83,7 @@ export function goHome([sx, sy]: readonly [number, number], dt: number): [number
 }
 
 /** Everybody's step aside in the next picture. */
-export function keepApart(men: readonly Body[], dt: number, field?: Lines): Map<string, [number, number]> {
+export function keepApart(men: readonly Body[], dt: number, field?: Lines, gate?: { at: Spot2; to: Spot2 } | null): Map<string, [number, number]> {
   const at = men.map((m) => ({ x: m.x + m.sx, y: m.y + m.sy })), by = new Map(men.map((m, i) => [m.id, i])), fade = Math.exp(-dt / CROWD.back);
   const mate = men.map((m) => (m.holds === undefined ? -1 : (by.get(m.holds) ?? -1)));
   men.forEach((m, i) => !m.still && (at[i] = { x: m.x + m.sx * fade, y: m.y + m.sy * fade }));
@@ -114,9 +116,18 @@ export function keepApart(men: readonly Body[], dt: number, field?: Lines): Map<
       break;
     }
   });
+  const gx = gate ? gate.to.x - gate.at.x : 0, gy = gate ? gate.to.y - gate.at.y : 0, gl = Math.hypot(gx, gy);
   for (let n = 0; n < 8; n++) {
     men.forEach((m, i) => {
       if (m.still) return;
+      // (In the way of the camera: to the side he is on.)
+      if (gate && gl > 1 && !m.lies) {
+        const px = at[i]!.x - gate.at.x, py = at[i]!.y - gate.at.y, on = (px * gx + py * gy) / gl, off = (px * -gy + py * gx) / gl;
+        if (on > 0.5 && on < CROWD.open && Math.abs(off) < CROWD.gate) {
+          const go = (off < 0 ? -1 : 1) * (CROWD.gate - Math.abs(off)), to = inside(i, { x: at[i]!.x + (-gy / gl) * go, y: at[i]!.y + (gx / gl) * go });
+          shift(i, to.x - at[i]!.x, to.y - at[i]!.y);
+        }
+      }
       men.forEach((o, k) => {
         if (k === i || k === mate[i]) return;
         if (o.lies) {
