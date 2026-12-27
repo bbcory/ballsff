@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BODY, BOUNDS, BOXES, CAM, POSTS, STICK, camAt, camBack, camTurn, camWants, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
+import { ROOMS, STREET, roomAt, BODY, BOUNDS, BOXES, CAM, POSTS, STICK, camAt, camBack, camTurn, camWants, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
 
 /** Walks one way for so many seconds at a jog, a sixtieth at a time. */
 const go = (x: number, z: number, heading: number, secs: number, who: Parameters<typeof walk>[4] = []): [number, number] => {
@@ -163,5 +163,25 @@ describe("somebody who walks", () => {
     // Against the shop fronts, the walker on the street side: nowhere to go but the wall.
     const by = [{ name: "Dad", x: -22.4, z: -30, r: 1.1 }];
     expect(shove(-23.05, -30, by)).toEqual([-23.05, -30]);
+  });
+});
+
+describe("the rooms that open from the street", () => {
+  it("opens FRESH CUTS only walking at its door, and PACK DAY only stepping off the kerb toward it", () => {
+    expect(roomAt(-22.2, -61.9, -Math.PI / 2, true)).toBe("FRESH CUTS");
+    expect(roomAt(-22.2, -61.9, Math.PI / 2, true)).toBeNull();
+    expect(roomAt(-22.2, -61.9, -Math.PI / 2, false)).toBeNull();
+    expect(roomAt(-22.2, -50, -Math.PI / 2, true)).toBeNull();
+    expect(roomAt(-15, BOUNDS.z0 + 1, Math.PI, true)).toBe("PACK DAY");
+    expect(roomAt(-15, BOUNDS.z0 + 1, 0, true)).toBeNull();
+    expect(roomAt(10, BOUNDS.z0 + 1, Math.PI, true)).toBeNull();
+  });
+  it("puts him back on free ground, where the same room does not take him straight in again", () => {
+    for (const [name, [x, z, heading]] of Object.entries(ROOMS)) {
+      expect(free(x, z, [], STREET), name).toBe(true);
+      expect(doorAt(x, z), name).toBe(name);
+      // (He comes out facing the street: walking on the way he faces is not walking back in.)
+      expect(roomAt(x, z, heading, true), name).toBeNull();
+    }
   });
 });

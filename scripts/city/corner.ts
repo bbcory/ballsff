@@ -24,7 +24,9 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
+import { freshCuts } from "./cuts";
+import { packDay } from "./pack-room";
+import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
@@ -463,12 +465,49 @@ if (LIVE) {
     const door = doorAt(me.x, me.z);
     if (door !== me.door) {
       me.door = door;
-      sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : "";
+      sign.textContent = door ? (door === "DRIP SHOP" || door === "FRESH CUTS" ? `${door} · walk in` : door === "PACK DAY" ? "PACK DAY · cross the lane" : `${door} · opens soon`) : "";
       sign.style.opacity = door ? "1" : "0";
     }
     // At DRIP SHOP's door, walking at it: in.
     if (want > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
+    // At FRESH CUTS' door, or off the kerb toward PACK DAY: that room, as a screen of its own.
+    const room = want > 0 ? roomAt(me.x, me.z, goes(p, me.yaw), true) : null;
+    if (room) visit(room);
   };
+  /**
+   * Into a room that is a screen of its own, and back out: the picture goes dark, the street stands still behind it, the room opens over
+   * it; its Out or Back button shuts it and he stands outside the door, facing the street.
+   */
+  let away = false;
+  const visit = (room: Room) => {
+    if (away) return;
+    away = true;
+    [thumb.id, me.wait, me.door, sign.style.opacity] = [-1, true, null, "0"];
+    hush();
+    dim.style.transition = "none";
+    dim.style.opacity = "1";
+    let shut: (() => void) | null = null;
+    const back = () => {
+      if (!away) return;
+      shut?.();
+      const [x, z, heading] = ROOMS[room];
+      Object.assign(me, { x, z, heading, yaw: Math.PI, back: CAM.back, door: null, wait: true });
+      away = false;
+      stride(0, hour());
+      requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
+    };
+    const failed = (e: unknown) => {
+      (window as { SAY?: (w: string) => void }).SAY?.(`${room} did not open: ${e instanceof Error ? e.message : String(e)}`);
+      back();
+    };
+    try {
+      if (room === "PACK DAY") shut = packDay(document.body, back);
+      else void freshCuts(document.body, back).then((s) => (away ? (shut = s) : s()), failed);
+    } catch (e) {
+      failed(e);
+    }
+  };
+  (window as unknown as { AWAY: unknown }).AWAY = () => away;
   // ── what people say as he walks by (src/lib/city/says.ts): a bubble by them, a tap on it for more ──
   const heard: Record<string, Heard> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
@@ -635,8 +674,11 @@ if (LIVE) {
   }
   const step = (at: number) => {
     const a = performance.now();
-    move(hour());
-    now.draw();
+    // (In a room that is a screen of its own the street stands still and is not drawn.)
+    if (!away) {
+      move(hour());
+      now.draw();
+    }
     if (on) {
       const w = performance.now() - a;
       if (last) gaps.push(at - last);

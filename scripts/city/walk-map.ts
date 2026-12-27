@@ -44,8 +44,20 @@ export const DOORS: readonly { name: string; x: number; z: number }[] = [
   { name: "THE SHOE WALL", x: -24, z: 1.85 },
   { name: "DRIP SHOP", x: -24, z: -39.35 },
   { name: "FRESH CUTS", x: -24, z: -61.9 },
+  // (Its door is across Gull Lane, where the street ends for now: the sign comes up at the kerb.)
+  { name: "PACK DAY", x: -18.5, z: -74 },
 ];
 export const NEAR_DOOR = 7;
+/** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
+export const ROOMS = { "FRESH CUTS": [-22.2, -61.9, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
+export type Room = keyof typeof ROOMS;
+/** Walking at FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
+export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
+  if (!pushing) return null;
+  if (x < -21.6 && Math.abs(z - -61.9) < 2.6 && Math.sin(way) < -0.55) return "FRESH CUTS";
+  if (z < BOUNDS.z0 + 1.6 && x > -22 && x < -8 && Math.cos(way) < -0.55) return "PACK DAY";
+  return null;
+}
 
 /** Inside the street's own walls? */
 const inside = (x: number, z: number, g: Ground = STREET): boolean => x >= g.bounds.x0 + BODY && x <= g.bounds.x1 - BODY && z >= g.bounds.z0 + BODY && z <= g.bounds.z1 - BODY;
