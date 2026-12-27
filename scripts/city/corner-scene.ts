@@ -727,13 +727,17 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       put(0, 0.05, 0.62);
       put(0.14, 0.05, -0.5);
       put(-0.14, 0.05, -0.5);
+      // (A body that stands up from the ground, so one on its feet reads as a bird and not as a paper dart.)
+      put(0, 0, 0.34);
+      put(0, 0.72, 0.16);
+      put(0, 0, -0.42);
     }
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(v), 3));
     const mesh = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ color: night ? 0x6c7386 : 0xf2ede2, side: THREE.DoubleSide })));
     mesh.frustumCulled = false;
     mesh.position.set(...FLOCK);
-    mesh.scale.y = 0.35;
+    mesh.scale.x = 0.3;
     mesh.rotation.y = Math.PI / 2;
     return mesh;
   })();
@@ -1127,7 +1131,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       const ga = gs * TAU;
       gulls.position.set(FLOCK[0] + 15 * Math.sin(ga), FLOCK[1] + 16 * Math.sin(Math.PI * gs) ** 0.8, FLOCK[2] - 15 * (1 - Math.cos(ga)));
       gulls.rotation.set(0, Math.atan2(Math.cos(ga), -Math.sin(ga)), gs > 0 && gs < 1 ? 0.3 * Math.sin(Math.PI * gs) : 0);
-      gulls.scale.y = gs > 0 && gs < 1 ? 0.35 + 1.1 * Math.abs(Math.sin(t * 8)) : 0.35;
+      // (Wings folded on the ground, beating in the air.)
+      const up2 = gs > 0 && gs < 1;
+      gulls.scale.set(up2 ? 1 : 0.3, up2 ? 0.35 + 1.1 * Math.abs(Math.sin(t * 8)) : 1, 1);
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
@@ -1143,8 +1149,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       "city-junie": JUNIE[o.upright ? 1 : 0],
       // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
-      "city-renata": night ? [10.0, 0, 2.4, -R] : [-18.4, 0.5, -4.6, R],
-      "city-moe": night ? [5.2, 0, 2.2, R] : [-15.6, 0.5, -4.4, -R + 0.5],
+      "city-renata": night ? [10.9, 0, 2.6, -R] : [-18.4, 0.5, -4.6, R],
+      "city-moe": night ? [4.0, 0, 1.6, R] : [-15.6, 0.5, -4.4, -R + 0.5],
       "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
     both: { you: YOU, "city-junie": JUNIE },

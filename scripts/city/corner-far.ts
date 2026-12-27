@@ -89,7 +89,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
       box(mx - 34, mx + 34, ay + 224, ay + 266, mz - 3, mz + 3, col("#27324f"));
       box(mx - 27, mx + 27, ay + 231, ay + 259, mz + 3, mz + 5, col("#f4f1e6"), { glow: c3(13, 12.5, 11), dayGlow: c3(1.05, 1.03, 0.98) });
       if (night) {
-        halos.push({ at: [mx, ay + 245, mz + 8], size: 80, kind: 0, c: c3(0.42, 0.43, 0.46) });
+        halos.push({ at: [mx, ay + 245, mz + 8], size: 46, kind: 0, c: c3(0.4, 0.41, 0.44) });
         k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.34, 0.36, 0.4) });
       }
     }
