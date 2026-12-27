@@ -360,7 +360,7 @@ function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 
   if (r.kind === "fum") return { text: theirs ? "They dropped it. Your ball." : "You dropped it. Their ball.", good: theirs };
   const turned = g.poss !== was.poss;
   const first = !turned && !was.over && g.over;
-  const what = r.kind === "sack" ? `Sacked, ${yd(r.yards)} back` : r.kind === "inc" || r.kind === "away" ? "Incomplete" : r.yards >= 0 ? `${yd(r.yards)}` : `${yd(r.yards)} back`;
+  const what = r.kind === "sack" ? `Sacked, ${yd(r.yards)} back` : r.kind === "inc" && r.note === "Too early" ? "Too early" : r.kind === "inc" && r.by ? "Knocked away" : r.kind === "inc" || r.kind === "away" ? "Incomplete" : r.yards >= 0 ? `${yd(r.yards)}` : `${yd(r.yards)} back`;
   const then = first ? " Past the middle: four downs to score." : turned ? (theirs ? " Stopped them. Your ball." : " Out of downs. Their ball.") : "";
   const good = theirs ? turned || r.yards <= 2 : first || (!turned && r.yards >= 4);
   return { text: `${what}.${then}`, good };

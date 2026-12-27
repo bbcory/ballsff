@@ -454,7 +454,7 @@ export class CareerDown {
           line = "Dropped it. That one was yours.";
         } else {
           score = this.ringAtThrow >= 1 ? 0.1 + cuts : -0.2;
-          line = r.by ? `Broken up by ${last(r.by)}.` : r.note === "Dropped" ? "Couldn't hold on in traffic." : "Off target. Nothing you could do.";
+          line = r.by ? `Broken up by ${last(r.by)}.` : r.note === "Too early" ? "Too early." : r.note === "Dropped" ? "Couldn't hold on in traffic." : "Off target. Nothing you could do.";
           if (this.ringAtThrow >= 1) grow("rec", 0.3 + cuts);
         }
       } else if (route && play.kind !== "run") {
