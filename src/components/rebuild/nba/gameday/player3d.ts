@@ -2888,8 +2888,12 @@ export class Rig {
     }
     // (Arcade: up again before he had finished the last one, it is a new one. And his own miss back in his hands is a rebound, not the end of a dunk.)
     if (arcadeMoves()) {
-      if (s && s !== this.shotOf) this.now = null;
+      // (The game puts a copy of itself in its place, at the last whistle and time and again online: the same shot, going on from where it was, is no new one.)
+      const same = !!s && !!this.shotOf && s !== this.shotOf && s.kind === this.shotKind && Math.abs(s.t - this.shotT) <= 12 && s.t > 2;
+      if (same && this.wentUp === this.shotOf) this.wentUp = s;
+      if (s && s !== this.shotOf && !same) this.now = null;
       this.shotOf = s ?? null;
+      [this.shotT, this.shotKind] = s ? [s.t, s.kind] : [-1, ""];
     }
     if (s && !this.lost) {
       if (!this.now) {
@@ -2945,6 +2949,8 @@ export class Rig {
   private riseL = false;
   /** The shot he is in, as the game has it. */
   private shotOf: unknown = null;
+  private shotT = -1;
+  private shotKind = "";
   /** The shot whose move has been begun. */
   private wentUp: unknown = null;
   private diveL = false;
