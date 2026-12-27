@@ -19,7 +19,7 @@ describe("comes out at the shooter", () => {
     expect(run(out, () => 5, false)).toEqual([]);
     expect(run([...Array(30).fill(8), ...Array(30).fill(2)], () => 5)).toEqual([]);
   });
-  it("has all six drawn", () => {
-    expect(Object.keys(feel.like).sort()).toEqual(["h_face", "sl_stay", "x_chest", "x_close", "x_past", "x_ride"]);
+  it("has them all drawn", () => {
+    expect(Object.keys(feel.like).sort()).toEqual(["h_face", "sl_bar", "sl_dig", "sl_stay", "x_chest", "x_close", "x_drop", "x_past", "x_ride"]);
   });
 });

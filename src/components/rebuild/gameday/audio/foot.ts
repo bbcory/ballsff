@@ -158,6 +158,19 @@ export class FootEar extends Ear {
     return !s.ents.some((e) => e.side !== m.side && Math.hypot(e.x - m.x, e.y - m.y) < 5);
   }
 
+  /** The play that has had its man on the ground. */
+  private downed: object | null = null;
+  /** Once a drawn frame of a down: the man with the ball is heard when the picture has him on the grass, pictures after the whistle's rules. */
+  down(s: PlaySim, hips: (id: string) => number | null) {
+    const id = s.ball.held;
+    if (!s.result || !id || this.downed === s.result) return;
+    const h = hips(id);
+    if (h === null || h > LYING[0]) return;
+    this.downed = s.result;
+    const m = s.byId.get(id);
+    this.say(this.stone ? "downStone" : "downGrass", 0.5, this.at(m));
+  }
+
   /** One word from the down. `onD` = the person is on defense (the crowd is theirs), `me` = the man they have. */
   event(e: string, s: PlaySim, onD: boolean, me: string | null) {
     const [word = "", a, b] = e.split(":");

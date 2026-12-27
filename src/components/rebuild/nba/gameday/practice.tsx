@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
@@ -23,6 +24,7 @@ import { loadAthletes } from "../../athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
+import type { Ending } from "./night-end";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
@@ -168,6 +170,8 @@ export interface OnlineGame {
    * (big, top, bottom; "" hides one) and whether the play cards show, or null for the usual buttons.
    */
   career?: (() => { big: string; top: string; low: string; cards: boolean } | null) | undefined;
+  /** Career: the last horn has gone, and how it ended (null: not yet). It goes on behind the card. */
+  ending?: (() => Ending | null) | undefined;
   /** One on one: the next man is coming in, and how far into it he is (0…1; null: nobody). The game must stand still for it (comes-in.ts). */
   nextIn?: (() => number | null) | undefined;
   /** Career: his takeover's emblem while it's on, painted on the floor under him. */
@@ -673,7 +677,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     setUp(false);
     let dead = false;
     let made: Court3D | null = null;
-    const cv = document.createElement("canvas");
+    // (The last game's surface, if it is waiting: court-surface.ts.)
+    const cv = courtCanvas(lost > 0);
     cv.className = "absolute inset-0 h-full w-full";
     canvas.current = cv;
     host.current?.appendChild(cv);
@@ -712,6 +717,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       dead = true;
       cv.removeEventListener("webglcontextlost", gone);
       made?.dispose();
+      if (!made) courtUnused(cv);
       if (court.current === made) court.current = null;
       cv.remove();
       if (canvas.current === cv) canvas.current = null;
@@ -1014,6 +1020,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.park && s.ents[s.ctrl[nowRole]]?.team === myTeamRef.current) mineAt.current = me.i;
       if (c) c.nextIn = onlineRef.current?.nextIn?.() ?? null;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
+      if (c) c.ending = onlineRef.current?.ending?.() ?? null;
       c?.frame(s, kits, now < hold.current ? 0.0001 : dt, me.i);
       // The swipe has had its moment: the stick has him again.
       if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {

@@ -3,6 +3,7 @@
  * own beat) and the people on the sidelines (chunky little bodies, one shape bent into poses by the shader, also one draw).
  */
 import * as THREE from "three";
+import { glassOnly } from "../glass";
 
 import { FAN_KINDS, paintFans, punch, scatter, type Teams } from "./arcade-paint";
 import type { Shared } from "./arcade-marks";
@@ -96,7 +97,7 @@ export class Crowd {
     this.g.setAttribute("iOwn", new THREE.InstancedBufferAttribute(own, 4));
     this.g.setAttribute("iSkin", paint(seats.map(() => SKIN[Math.floor(r() * SKIN.length)]!)));
     this.g.instanceCount = n;
-    const map = new THREE.CanvasTexture(paintFans());
+    const map = glassOnly(new THREE.CanvasTexture(paintFans()));
     map.anisotropy = 2;
     const m = new THREE.ShaderMaterial({
       uniforms: {

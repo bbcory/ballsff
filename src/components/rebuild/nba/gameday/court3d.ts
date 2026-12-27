@@ -9,8 +9,10 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
 import { letGo } from "../../gameday/let-go";
@@ -28,6 +30,7 @@ import { ComesIn } from "./comes-in";
 import { habitBody } from "./habits";
 import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
+import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -636,9 +639,10 @@ export class Court3D {
   private clockFace: THREE.MeshBasicMaterial | null = null;
 
   /** With `away` it is game night in the arena; without, the practice gym. */
-  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
+  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ private readonly lite = false) {
     packsSoon("nba");
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    const r = (this.renderer = courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;
@@ -812,8 +816,8 @@ export class Court3D {
     this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
 
     const pm = new THREE.PMREMGenerator(r);
-    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = env;
+    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = env.texture;
     this.scene.environmentIntensity = this.rich ? 0.72 : 0.32;
     pm.dispose();
     this.disposables.push(env);
@@ -868,7 +872,7 @@ export class Court3D {
     r.toneMappingExposure = 1;
     if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
     const env = arenaEnv(r, paints(kit).main);
-    this.scene.environment = env;
+    this.scene.environment = env.texture;
     this.scene.environmentIntensity = 0.3;
     this.disposables.push(env);
     const sun = (this.sun = new THREE.DirectionalLight());
@@ -2176,7 +2180,7 @@ export class Court3D {
   private back: { team: number; n: number } | null = null;
   /** How far a man in a check, or walking off, is drawn from where the game has him: what is painted round his feet goes with him. */
   private stepped(i: number, way: "x" | "z") {
-    return this.off || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
+    return this.off || this.night || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
   }
   /** One on one as it was: nothing is handed over, the game goes on. (With the court rules there is a check up top there too.) */
   private flows(sim: HoopSim) {
@@ -2186,7 +2190,7 @@ export class Court3D {
     // (From the basket until the two of them have the ball between them.)
     const stopped = this.park(sim)?.check;
     if (this.back && sim.n > this.back.n + 2 && (!stopped || stopped.given >= 0)) this.back = null;
-    if (!this.off) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && i === stopped.top) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
+    if (!this.off && !this.night) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && i === stopped.top) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
     const c = this.check;
     if (c) {
       // (Tapped after they had begun: it is live ten steps after that. Tapped on the way up there, it is a short one from the start.)
@@ -2257,10 +2261,40 @@ export class Court3D {
   private told: { i: number; to: number; n: number; says: string } | null = null;
   /** The park, once it is over: hands in the middle, and off. */
   private off: WalkOff | null = null;
+  /** Career: how it ended, from the last horn on (null: it hasn't, or it is not that kind of game). */
+  ending: Ending | null = null;
+  private night: NightEnd | null = null;
+  /** The picture as the horn went, and where it goes from there. */
+  private nightCam: { from: THREE.Vector3; turn: THREE.Quaternion; zoom: number; to: ReturnType<NightEnd["seen"]> | null } | null = null;
   private together(sim: HoopSim, dt: number, holder: number) {
     if (this.off && sim.phase !== "final") {
       this.off = null;
       for (const r of this.rigs) r.walks = "";
+    }
+    if (!this.ending || sim.phase !== "final") {
+      if (this.night) for (const r of this.rigs) r.walks = "";
+      this.night = null;
+    } else if (arcadeMoves()) {
+      const end = this.ending;
+      const men = sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), tall: e.pl.ht / 12, wt: e.pl.wt ?? 212, free: this.rigs[i]!.down, won: e.team === end.won, id: e.pl.id }));
+      if (!this.night) {
+        this.night = new NightEnd(men, end, CT.half * 2, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, (i, id) => this.rigs[i]?.act("cheer", undefined, id, sim.n + i));
+        for (const [i, m] of men.entries()) if (!m.won) this.rigs[i]!.sobers();
+        this.nightCam = { from: this.cam.position.clone(), turn: this.cam.quaternion.clone(), zoom: this.cam.zoom, to: null };
+        // (Paper from the roof is for the home crowd, on a night that was worth it.)
+        if (end.won === 0) end.big ? this.arena?.win() : this.arena?.cheer(1);
+      }
+      this.night.step(men, dt).forEach((d, i) => {
+        const r = this.rigs[i]!;
+        Object.assign(r.aside, { x: d.x, z: d.z, vx: d.vx, vz: d.vz });
+        r.facing = d.yaw;
+        r.walks = d.gait;
+        // (What he would have made of his own last basket, had it been enough.)
+        if (!men[i]!.won) r.sobers(/^ef_/);
+      });
+      const c = this.nightCam;
+      if (c) c.to ??= this.night.seen([c.from.x, c.from.z]);
+      return;
     }
     if (this.off) {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
@@ -3200,7 +3234,7 @@ export class Court3D {
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
     // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
     // much as that takes and back when it doesn't; it never turns.
-    if (this.loud && me && !this.staged && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined);
+    if (this.loud && me && !this.staged && !this.night && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;
@@ -3208,6 +3242,17 @@ export class Court3D {
       this.cam.lookAt(...this.staged.look);
       for (const h of this.hoops) h.visible = true;
       this.mark.visible = this.job.visible = false;
+    }
+    // (Career, the last horn: it doesn't turn round to the other basket any more, it goes in on them.)
+    const horn = this.nightCam;
+    if (!this.staged && this.night && horn?.to) {
+      const k = this.night.near;
+      this.cam.position.set(...horn.to.at);
+      this.cam.lookAt(...horn.to.look);
+      this.cam.quaternion.slerp(horn.turn, 1 - k);
+      this.cam.position.lerpVectors(horn.from, this.tmp.set(...horn.to.at), k);
+      this.cam.zoom = lerp(horn.zoom, 1, k);
+      this.cam.updateProjectionMatrix();
     }
     this.ball.visible = this.ballBlob.visible = !this.staged || this.staged.ball;
     if (this.debugView) {
@@ -3220,7 +3265,7 @@ export class Court3D {
     // Arcade: the ball's edge. Strong while it is nobody's, thin in somebody's hands, next to nothing in your own: there you know.
     if (this.rim) {
       const held = b.state === "held";
-      const want = !this.ball.visible || this.staged ? 0 : !held ? 0.95 : me && b.holder === me.i ? 0.1 : 0.5;
+      const want = !this.ball.visible || this.staged || this.night ? 0 : !held ? 0.95 : me && b.holder === me.i ? 0.1 : 0.5;
       this.rim.k += (want - this.rim.k) * (1 - Math.exp(-dt * (want > this.rim.k ? 14 : 6)));
       const { on, through, ball, k } = this.rim;
       on.visible = through.visible = ball.visible = k > 0.02;
@@ -3407,9 +3452,7 @@ export class Court3D {
     this.picture?.dispose();
     this.flames?.dispose();
     this.blobGeo.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.width = this.renderer.domElement.height = 1;
+    keepCourtSurface(this.renderer, this.lite);
   }
 }
 

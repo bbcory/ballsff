@@ -7,6 +7,7 @@
  */
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { glassOnly } from "../../glass";
 import { BOARD_X, BOARD_Z } from "./arcade-floor";
 import { lightUp, RING, ROOM, type Room, type Style } from "./arcade-light";
 import {
@@ -704,7 +705,7 @@ export class ArcadeArena {
           c.fill();
         }
       }
-    const t = this.keep(new THREE.CanvasTexture(cv));
+    const t = this.keep(glassOnly(new THREE.CanvasTexture(cv)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     const dm = this.keep(

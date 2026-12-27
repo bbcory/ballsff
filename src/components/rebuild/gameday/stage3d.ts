@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import * as THREE from "three";
+import { paintBack } from "../glass";
 import { letGo as letSceneGo } from "./let-go";
 import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/components/rebuild/athlete/athlete";
 
@@ -2472,6 +2473,7 @@ export class Stage {
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
+    canvas.addEventListener("webglcontextlost", paintBack);
     this.renderer.info.autoReset = false;
     // (For checking a level: scripts/athlete/football/look.ts.)
     const set = (globalThis as { __LOOK?: number }).__LOOK;
