@@ -52,9 +52,9 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
           @keyframes cr-ride-in { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
           @media (prefers-reduced-motion: reduce) { .cr-ride * { animation: none !important } }
         `}</style>
-        <div className="cr-ride flex w-full max-w-sm flex-col gap-3">
+        <div className="cr-ride flex w-full max-w-sm flex-col gap-3 landscape:max-w-xl landscape:gap-2">
           <span className="text-center font-display text-[1.75rem] leading-none">{where}</span>
-          <span className="block h-16 shrink-0 overflow-hidden rounded-2xl border-[5px]" style={{ borderColor: ask.us.c }} aria-hidden>
+          <span className="block h-16 shrink-0 overflow-hidden rounded-2xl border-[5px] landscape:hidden" style={{ borderColor: ask.us.c }} aria-hidden>
             <span className="relative block h-full">
               <span className="absolute inset-x-0 bottom-4 h-5 opacity-50" style={{ background: "repeating-linear-gradient(90deg, var(--muted) 0 26px, transparent 26px 32px, var(--muted) 32px 48px)", animation: "cr-ride-road 1.6s linear infinite" }} />
               <span className="absolute inset-x-0 bottom-1.5 h-1" style={{ background: "repeating-linear-gradient(90deg, var(--muted-foreground) 0 48px, transparent 48px 96px)", animation: "cr-ride-road 0.45s linear infinite" }} />
@@ -75,15 +75,16 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
             )}
           </div>
           {!said && (
-            <div className="flex flex-col gap-2">
+            <div className="flex w-full flex-col gap-2 landscape:flex-row">
               {message.answers.map((a) => (
-                <button key={a.id} type="button" onClick={() => (setSaid(a), onAnswer?.(a))} className="min-h-12 rounded-2xl border-2 border-border bg-surface px-4 text-[15px] font-bold active:scale-[0.98]">
+                <button key={a.id} type="button" onClick={() => (setSaid(a), onAnswer?.(a))} className="min-h-12 w-full rounded-2xl border-2 border-border bg-surface px-4 text-[15px] font-bold active:scale-[0.98]">
                   {a.t}
                 </button>
               ))}
             </div>
           )}
-          {seats}
+          {/* (Sideways there is no room for the seats: the line says where he sits.) */}
+          <span className="flex w-full landscape:hidden">{seats}</span>
           <span className="text-center text-[15px] font-semibold">{spot}</span>
           <button type="button" onClick={go} className={`min-h-12 shrink-0 rounded-2xl px-6 text-[16px] font-bold ${said ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
             {said ? "Go in" : "Put the phone away"}
