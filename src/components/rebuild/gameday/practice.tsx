@@ -24,6 +24,7 @@ import { CallSheet, DefenseSheet, LOOK_SHORT, LookStrip, PlayStrip, SUGGESTED, t
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
+import { small } from "@/components/rebuild/gameday/small";
 
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
@@ -266,7 +267,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               <button type="button" onClick={nextPlay} className="rb-cta">
                 Next play
               </button>
-              <button type="button" onClick={() => (setTally(ZERO), setResult(null), los === START ? setN((x) => x + 1) : setLos(START))} className="col-span-2 text-center text-[11px] text-muted-foreground underline">
+              <button type="button" onClick={() => (setTally(ZERO), setResult(null), los === START ? setN((x) => x + 1) : setLos(START))} className={`col-span-2 text-center ${small("text-[11px]")} text-muted-foreground underline`}>
                 Back to the {START}, clear stats
               </button>
             </div>

@@ -33,6 +33,8 @@ import { SKILL } from "@/lib/career/nfl/engine/slices";
 import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
 import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
+import { small } from "@/components/rebuild/gameday/small";
+import { readFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
@@ -219,11 +221,15 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
   const career = useMemo(() => (down ? { me: sess.me.id, under, comes, star: stage === "takeover", job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes, stage]);
+  // (A line he has been told twice today isn't told again: the banner says what happened.)
+  const said = useRef(new Map<string, number>());
+  const newLine = useMemo(() => !!rep && saidTwice(said.current, rep.line), [rep]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
-    const t = setTimeout(() => (sess.done(rep), toNext()), sess.arcade ? (big ? 2800 : 1700) : big ? 5200 : 3400);
+    // (Arcade: never gone before the line and "Your grade up" can be read.)
+    const t = setTimeout(() => (sess.done(rep), toNext()), sess.arcade ? Math.max(big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep]);
@@ -249,7 +255,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
           {/* (Kick off is always on the screen: what doesn't fit scrolls under it.) */}
           <div className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4" style={{ touchAction: "pan-y" }}>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+            <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
               {ask.mode === "moments" ? "Moments" : "Full game"} · {POS_LABEL[pos]}
             </div>
             <div className="mt-1 font-display text-3xl leading-none">
@@ -302,7 +308,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         <div className="flex min-h-0 flex-1 items-center justify-center px-6">
           <div className="flex max-h-full w-full max-w-2xl items-stretch gap-3">
             <div className="flex w-[150px] shrink-0 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-3 text-center">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your grade</div>
+              <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>Your grade</div>
               <div className="font-display text-6xl leading-none text-[var(--tm-ink)]">{letter(r.grade)}</div>
               <div className="mt-1 text-xs tabular-nums text-muted-foreground">{r.grade} of 100</div>
               <div className={`mt-2 rounded px-2 py-0.5 text-xs font-bold ${r.won ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
@@ -310,7 +316,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               </div>
             </div>
             <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-3" style={{ touchAction: "pan-y" }}>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your line</div>
+              <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>Your line</div>
               <div className="mt-0.5 text-sm font-semibold leading-snug">{lineText(pos, r.stats)}</div>
               {r.moments.length > 0 && (
                 <ul className="mt-2 text-[13px] leading-snug">
@@ -399,9 +405,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           stage === "sideline" || stage === "takeover" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={r} def={onD} />
-              <span className="jp-chip">{rep.line}</span>
+              {newLine && <span className="jp-chip">{rep.line}</span>}
               {rep.score !== 0 && (
-                <span className={`rounded px-2 py-0.5 text-[11px] font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
+                <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
                   Your grade {rep.score > 0 ? "up" : "down"}
                 </span>
               )}
@@ -437,7 +443,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           ) : stage === "huddle" ? (
             <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <div className="min-w-0 flex-1 px-1">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                <div className={`${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
                   {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
@@ -456,7 +462,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                         className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left ${o.play.id === play.id ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
                       >
                         <div className="truncate text-[13px] font-bold leading-tight">{o.play.name}</div>
-                        <div className="truncate text-[10px] leading-tight opacity-80">{i === 0 ? "Coach's call" : o.why}</div>
+                        <div className={`line-clamp-2 ${small("text-[10px]")} leading-tight opacity-80`}>{i === 0 ? "Coach's call" : o.why}</div>
                       </button>
                     ))}
                   </div>

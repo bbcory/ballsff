@@ -15,6 +15,7 @@ import { ALL_LOOKS, ALL_PLAYS, CATS, fitsCat, FORMS, formOf, LOOK_NAME, type Cat
 import { downWord, spotWord } from "./calls";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
+import "@/components/rebuild/gameday/small";
 
 const CAT_WORD: Record<Cat, string> = { short: "Short pass", medium: "Medium pass", deep: "Deep pass", screen: "Screen", inside: "Inside run", outside: "Outside run" };
 const RAIL: { k: "forms" | Cat; label: string }[] = [
