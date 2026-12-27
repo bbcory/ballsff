@@ -223,7 +223,7 @@ interface Call {
 function PauseButton({ onLeave }: { onLeave: () => void }) {
   const pause = usePause(onLeave);
   return (
-    <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto flex -m-0.5 h-11 w-11 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
+    <button type="button" onClick={pause} aria-label="Pause" className={`pointer-events-auto flex ${arcadeOn() ? "-m-0.5 h-11 w-11" : "h-10 w-10"} items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur`}>
       <Pause className="h-4 w-4" />
     </button>
   );
