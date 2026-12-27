@@ -174,7 +174,7 @@ describe("the moves after the catch (B: what everybody plays)", () => {
   }, 60000);
   it("are told in one thing to read: what, which way, how fast, against whom, and whether it was enough", () => {
     const seen = new Map<string, number>();
-    for (const how of ["read", "wrong", "mash all", "lean"] as const) for (const x of runs("B", how, 40)) for (const m of x.moves) seen.set(`${m.kind}:${m.won}`, (seen.get(`${m.kind}:${m.won}`) ?? 0) + 1);
-    for (const k of ["juke:true", "juke:false", "spin:false", "hurdle:true", "hurdle:false", "stiff:true"]) expect(seen.get(k) ?? 0, k).toBeGreaterThan(0);
+    for (const how of ["read", "wrong", "mash all", "lean", "cut"] as const) for (const x of runs("B", how, 40)) for (const m of x.moves) seen.set(`${m.kind}:${m.won}`, (seen.get(`${m.kind}:${m.won}`) ?? 0) + 1);
+    for (const k of ["juke:true", "juke:false", "spin:false", "hurdle:true", "hurdle:false", "stiff:true", "stumble:true"]) expect(seen.get(k) ?? 0, k).toBeGreaterThan(0);
   }, 60000);
 });

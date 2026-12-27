@@ -18,6 +18,8 @@ export const DRIVE = {
   level: { first: 0.5, more: 0.08, most: 0.9 },
   /** Seconds the men stand there before the snap. */
   breath: 0.8,
+  /** The same before the very first one: where he is, where the end zone is. */
+  first: 2,
 } as const;
 export interface Drive {
   /** The down that is played or comes next, 1 to 4. */
@@ -50,5 +52,6 @@ export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; 
   const los = DRIVE.goal - d.toGo, k = d.n * 4 + d.down - 1;
   const s = new TwoOnTwo({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los);
   s.feel = feel;
+  s.breath = d.n || d.down > 1 ? DRIVE.breath : DRIVE.first;
   return s;
 }

@@ -33,7 +33,7 @@ import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
-import { type Passer, PasserShow } from "./passer";
+import { OnePasser, type OneRules, type Passer, PasserShow } from "./passer";
 import { feelOf, type Look, LOOKS } from "./feel";
 import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -113,6 +113,12 @@ const HELD = 0.62;
 const INHAND = 0.92;
 /** The last bit of a ball's way into his hands takes this long (seconds; tight feels). */
 const HOMES = 0.075;
+/** Free football: out of the thrower's hand on to its flight (seconds). */
+const LEAVES = 0.2;
+/** ONE ON ONE: so much later than meant he throws at the latest (air-practice.ts). */
+const WAITS = 1.4, /** And he does it while the corner is no farther in front of his man than this (COVER.throws there). */ AHEAD1 = 4.2;
+/** TWO ON TWO: the snap is this long in the air (two-on-two.ts TWO.snap, a picture less). */
+const SNAPS = 0.25;
 /** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
 const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
@@ -603,6 +609,8 @@ export class Rig {
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
   /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
   watch: number | null = null;
+  /** ONE ON ONE: he is the one who throws, up the field (1) or down it (-1); 0: he isn't. */
+  throwsTo: 0 | 1 | -1 = 0;
   /** In coverage (Stage.backs): since when he runs with his back to the passer (below zero = he doesn't), and so on. */
   back2: { ran: number; slow: number; past: number; bail: boolean; since: number; way: number; side: number } | null = null;
   /** When he last turned to run (chest and arms). */
@@ -1743,8 +1751,9 @@ export class Rig {
     const wild = /^(dive|tackle|hurdle|stumble|swat|leap)$/.test(kind);
     // A passer has it in both hands at his shoulder until he takes off with it.
     const upField = o.mvy;
-    this.gone = e.role === "QB" && o.hasBall && sim.phase === "live" && (this.gone ? upField > 2 : upField > 4.6);
-    const passer = e.role === "QB" && e.side === "o" && o.hasBall && sim.phase === "live" && !this.gone && !pre;
+    const throws1 = this.throwsTo !== 0 && o.hasBall, on1 = upField * (this.throwsTo || 1);
+    this.gone = (e.role === "QB" || throws1) && o.hasBall && (sim.phase === "live" || throws1) && (this.gone ? on1 > 2 : on1 > 4.6);
+    const passer = (throws1 || (e.role === "QB" && e.side === "o" && o.hasBall && sim.phase === "live" && !pre)) && !this.gone;
     const throwing = kind === "throw";
     const fight = e.pose === "block" || e.pose === "rush";
     const set = pre && e.pose === "set" && !moving;
@@ -3031,6 +3040,40 @@ export class Stage {
   private airMen = new Map<string, AirMan>();
   private catchFiles: Promise<void> | null = null;
   private passing = new PasserShow();
+  private onePasser = new OnePasser();
+  /** ONE ON ONE: the one who throws, seen as a quarterback (passer.ts); `way` = where the attack goes, 1 or -1. Null: nobody just now. */
+  private threw1: { passer: Passer; has: boolean; way: 1 | -1 } | null = null;
+  private wasPasser: string | null = null;
+  private throwing(sim: PlaySim) {
+    const s = sim as unknown as OneRules & { passer?: Passer | null; way?: number; kind?: string; cb?: { y: number; vy: number } | null; wr: { y: number; vy: number } }, f = sim.free;
+    this.threw1 = null;
+    if (!f || s.passer || (f.feel ?? "A") === "A" || typeof s.throwAt0 !== "number" || !this.real) return;
+    let back = false;
+    for (const a of this.airMen.values()) if (a.flick) back = true;
+    // (He waits until the corner is in front of his man, but not far: how long that takes at the speed they have.)
+    let likely = s.throwAt0;
+    if (s.cb && Number.isFinite(likely) && s.gone < 0) {
+      const w1 = (s.way ?? 1) < 0 ? -1 : 1, lead = (s.cb.y - s.wr.y) * w1, more = (s.cb.vy - s.wr.vy) * w1, last = s.throwAt0 + WAITS;
+      for (likely = Math.max(likely, sim.t); likely < last; likely += 0.05) if (((l) => l > 0.3 && l < AHEAD1)(lead + more * (likely - sim.t))) break;
+      likely = Math.min(likely, last);
+    }
+    const one = this.onePasser.says({ t: sim.t, gone: s.gone, likely, throwAt0: s.throwAt0, flicked: s.flicked, high: /^(deep|fade|shoulder|over|wide)$/.test(s.kind ?? ""), qb: s.qb, wr: s.wr, held: f.held, ball: !!f.ball }, back);
+    if (one) this.threw1 = { ...one, way: (s.way ?? 1) < 0 ? -1 : 1 };
+  }
+  /** A ball that has just left his hand: from where that was drawn to where the rules have it, in a moment. */
+  private leaves9: { ball: object | null; by: THREE.Vector3; t: number } = { ball: null, by: new THREE.Vector3(), t: 9 };
+  private leaving(sim: PlaySim, dt: number): number {
+    const l = this.leaves9, ball = sim.free!.ball!, p = this.ball.position, who = (sim as { passer?: Passer | null }).passer ?? this.threw1?.passer;
+    if (l.ball !== ball) {
+      const from = who && /^(winds|threw)$/.test(who.does) && !sim.free!.dead ? this.rigs.get(who.who) : undefined;
+      l.ball = ball;
+      l.t = 9;
+      if (from && l.by.copy(from.hand).sub(p).length() < 4.5) l.t = 0;
+    } else l.t += dt;
+    const u = Math.min(1, l.t / LEAVES);
+    if (u < 1) p.addScaledVector(l.by, 1 - u * u * (3 - 2 * u));
+    return u;
+  }
   private runs: RunOne | null = null;
   private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
@@ -3139,8 +3182,12 @@ export class Stage {
     this.catchFiles ??= Promise.all(AIR_PACKS.map((p) => want(p))).then((all) => void (all.every(Boolean) ? (this.catchesHere = true) : (this.catchFiles = null)));
     if (this.catchesHere && (w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
-    if ((sim as { passer?: Passer | null }).passer) void want("nfl-quarterback");
-    if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
+    if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
+    if (!m) {
+      const gone1 = this.airMen.get(e.id);
+      gone1?.away(r, w.t, dt);
+      return void (r.owes = gone1?.owes ?? NOTHING_OWED);
+    }
     if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
@@ -3448,16 +3495,22 @@ export class Stage {
     return [(gx / far) * all - l[0], (gy / far) * all - l[1]];
   }
   /** This throw, drawn: where and when it left his hand, and where it is going to end. */
-  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean } | null = null;
+  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean; /** The end it was going to before it was known better, against the one it has now: how that goes away. */ said: THREE.Vector3; was: THREE.Vector3; t: number; over: number } | null = null;
   /** One flight from the hand it leaves to where it really ends: in his hands, on the hand that knocks it down, or clear of everybody. */
   private fly(sim: PlaySim, f: Fate, mitts: Rig | undefined, dt: number) {
     const air = sim.ball.air!;
     const w = this.flight!;
     const to = this.ends(sim, f, mitts, _b2);
     // (It may be known better, or another way, as it comes: the end moves over, it doesn't jump.)
-    if (!w.sure) w.to.copy(to);
-    // (Quickly while it still has far to go: then it is only a slightly other throw. Late, it would be a bend.)
-    else w.to.lerp(to, 1 - Math.exp(-dt * (10 + 40 * clamp((f.left - 0.25) / 0.15, 0, 1))));
+    // (Spread over most of the way it has left, slowly at first: in a picture or two it was a bend in the middle of the throw.)
+    if (!w.sure) w.said.copy(to);
+    w.t += dt;
+    if (w.said.distanceTo(to) > 0.05) {
+      w.was.multiplyScalar(1 - smooth(w.t / w.over)).add(w.said).sub(to);
+      [w.t, w.over] = [0, clamp(f.left * 0.8, 0.05, 0.5)];
+    }
+    w.said.copy(to);
+    w.to.copy(to).addScaledVector(w.was, 1 - smooth(Math.min(1, w.t / w.over)));
     w.sure = true;
     const all = air.t + f.left - w.at;
     const k = all > 0.01 ? clamp((air.t - w.at) / all, 0, 1) : 1;
@@ -3467,7 +3520,8 @@ export class Stage {
     p.y += 4 * k * (1 - k) * air.peak * 1.15 * share * share;
     // And on to his very hands: by then they are where they were going to be, or an inch or two off.
     // (Only by what the guess was off, and not pulled to them: that had it speed up as it came, and brake.)
-    if (!mitts || f.left >= 0.15) return;
+    // (Never out of the passer's own hand.)
+    if (!mitts || f.left >= 0.15 || air.t <= w.at) return;
     const u = smooth(1 - f.left / 0.15);
     const e = sim.byId.get(f.who ?? f.to)!;
     const at = f.who === f.to || !f.whoAt ? f.toAt : f.whoAt;
@@ -5050,6 +5104,7 @@ export class Stage {
     // The ball is nearly there: the man it's for goes and gets it, and the defender on him goes up with him.
     const coming = comingCatch(sim);
     const fate = this.look2(sim, coming);
+    this.throwing(sim);
     // (Arcade: when it is known he won't get near it, he doesn't make as if he had it: he pulls up and watches it go.)
     // (And he makes up his mind which catch it is a little sooner, so that the ball can be on its way to those hands.)
     if (coming && coming.left <= (fate ? 0.5 : CATCH_LEAD) && fate?.end !== "missed") {
@@ -5119,7 +5174,8 @@ export class Stage {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
       rig.perks = sim.o.perks?.[e.id];
-      const has = sim.ball.held === e.id && !sim.ball.air;
+      const has = (sim.ball.held === e.id && !sim.ball.air) || (!!this.threw1?.has && this.threw1.passer.who === e.id);
+      rig.throwsTo = this.threw1?.passer.who === e.id ? this.threw1.way : 0;
       // Two men locked up stand chest to chest, not inside each other: the sim's distances are life size and the
       // bodies are drawn bigger, so each is drawn a little back from the man he's on.
       let [ox, oy] = [0, 0];
@@ -5199,6 +5255,8 @@ export class Stage {
         // (Free football has a quarterback of its own rules: passer.ts.)
         const thrower = (sim as { passer?: Passer | null }).passer;
         if (thrower?.who === e.id && sim.free) this.passing.step(rig, thrower, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig));
+        else if (this.threw1?.passer.who === e.id) this.passing.step(rig, this.threw1.passer, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), this.threw1.way < 0 ? Math.PI : 0, Math.hypot(e.vx, e.vy) > 2), (this.wasPasser = e.id);
+        else if (this.wasPasser === e.id) this.passing.rest(rig), (this.wasPasser = null);
         else if (e === sim.qb) this.pocket(sim, rig, aims);
         if (sim.free && thrower?.open.includes(e.id) && !rig.doing) rig.want = { kind: "wave", arm: e.x > sim.qb.x ? 0 : 1, x: 0, y: 0, z: 0, k: 1 };
         rig.aiming = aims;
@@ -5227,7 +5285,7 @@ export class Stage {
     const b = sim.ball;
     let size = 1;
     this.spin += dt * 26;
-    let holder = b.held && !b.air ? this.rigs.get(b.held) : undefined;
+    let holder = b.held && !b.air ? this.rigs.get(b.held) : this.threw1?.has ? this.rigs.get(this.threw1.passer.who) : undefined;
     if (this.away >= 0 && holder && (this.away += dt) > 0.13 && !this.freed) {
       // Out of bounds, over everybody.
       this.freed = true;
@@ -5250,7 +5308,7 @@ export class Stage {
       this.ball.rotation.set(0.2, kicker.root.rotation.y, 0);
       size = HELD;
       this.ballShadow.visible = false;
-    } else if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
+    } else if (holder && ((sim.phase !== "pre" && sim.phase !== "motion") || this.threw1?.has)) {
       // Caught in his hands first, then brought in.
       holder.inward(this.ball.position);
       // (Free football: out of the air and in to his chest, as his hands bring it.)
@@ -5282,9 +5340,10 @@ export class Stage {
       this.fum = this.meet = null;
       // (The last bit of its way into the hands that will have it: air-men.ts.)
       for (const [id, a] of this.airMen) if (this.rigs.has(id)) a.settle(this.rigs.get(id)!);
-      const seen = this.airBall.step(sim.free, this.airMen.values(), dt, this.stepPast)!;
+      const seen = this.airBall.step(sim.free, this.airMen.values(), dt, this.stepPast, this.threw1 && !this.threw1.has && this.threw1.passer.does !== "threw" ? (this.rigs.get(this.threw1.passer.who)?.hand.toArray() as [number, number, number] | undefined) : undefined)!;
       if (!sim.free.dead) size = 1.5 - (1.5 - INHAND) * this.airBall.k;
       this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
+      if (!sim.free.dead || this.leaves9.ball !== f) size = HELD + (size - HELD) * this.leaving(sim, dt);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
       this.ballShadow.visible = true;
@@ -5310,7 +5369,7 @@ export class Stage {
       // (Until it leaves his hand it is in it; from there on it is one flight.)
       const thrower = this.rigs.get(sim.qb.id);
       const free = !fate || !thrower || !(thrower.act?.kind === "throw" || thrower.doing.startsWith("th")) || a.t > letGo(a.dur);
-      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false };
+      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false, said: new THREE.Vector3(), was: new THREE.Vector3(), t: 1, over: 1 };
       if (fate) this.fly(sim, fate, mitts, dt);
       else if (mitts && mitts.hands.distanceTo(this.ball.position) < 5) this.ball.position.lerp(mitts.hands, smooth(1 - coming!.left / 0.2));
       const k = clamp(a.t / a.dur, 0, 1);
@@ -5357,6 +5416,16 @@ export class Stage {
       this.ballShadow.visible = true;
       this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
       this.ballShadow.scale.set(0.8, 0.8, 1);
+      // (On its way back to the quarterback of free football: off the grass and into his hands.)
+      const q9 = sim.free && (sim as { passer?: Passer | null }).passer, to9 = q9 && q9.does === "snap" ? this.rigs.get(q9.who) : undefined;
+      if (to9 && q9) {
+        const u = clamp((sim.t - q9.since) / SNAPS, 0, 1);
+        this.ball.position.lerp(to9.hand, u);
+        this.ball.position.y += Math.sin(u * Math.PI) * 0.35;
+        this.ball.rotation.set(-this.spin * 0.4, 0, 0);
+        this.ballShadow.position.set(this.ball.position.x, 0.04, this.ball.position.z);
+        size = 1 - (1 - HELD) * u;
+      }
     }
 
     if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));

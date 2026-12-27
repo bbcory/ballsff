@@ -74,6 +74,11 @@ describe("a man who goes up for it, as he is seen", () => {
       expect(step).toBeLessThan(0.14);
       expect(Math.hypot(...man.owes)).toBeLessThan(0.02);
     }
+    // The next ball is another corner's while he still lies there: no leap back.
+    const man = new AirMan("d"), r = dummy();
+    man.owes = [1.2, 0];
+    for (let i = 0, was = 1.2; i < 30; i++, was = man.owes[0]) man.away(r, 1), expect(was - man.owes[0]).toBeLessThan(0.08);
+    expect(man.owes[0]).toBe(0);
   });
   it("only names moves that are drawn, and picks by how he was going", () => {
     for (const v of [0, 5]) for (const a of [-3, -1.5, 0, 1.5, 3]) for (const n of [0, 1, 2, 3]) for (const at of [null, { ahead: -0.2, right: 0 }, { ahead: 0.2, right: -0.3 }]) expect(nfl_air.like).toHaveProperty(jumpFor(v, a, n, at).id);
