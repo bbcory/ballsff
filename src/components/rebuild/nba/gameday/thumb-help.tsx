@@ -4,7 +4,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
-import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal } from "./teach";
+import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal, sayOf } from "./teach";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -25,6 +25,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   const word = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
+  const [park, setPark] = useState(false);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
   const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "" });
   // (Taken away, not only faded: with motion turned down there is no fade.)
@@ -100,6 +101,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               q.until = t + TEACH.showMs;
               q.l[`saw_${k}`] = learn(`saw_${k}`);
               setNow(k);
+              setPark(!!s.park);
             }
           } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take"].includes(q.on)) stop(t, 1500);
         }
@@ -140,7 +142,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
             </span>
           )}
-          <span className="rounded-lg bg-background/75 px-2 py-1.5 text-center text-[14px] font-bold leading-[1.15]">{LESSON[now].say}</span>
+          <span className="rounded-lg bg-background/75 px-2 py-1.5 text-center text-[14px] font-bold leading-[1.15]">{sayOf(now, park)}</span>
         </div>
       )}
     </>

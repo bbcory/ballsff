@@ -7,7 +7,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ARC, cueFor, onFire, type Light } from "@/lib/rebuild/nba/play/arcade";
 import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
-import { chaserOf, lobLight } from "@/lib/rebuild/nba/play/stunts";
+import { chaserOf, lobLeft, lobLight, STUNT } from "@/lib/rebuild/nba/play/stunts";
 import { defends, readLearned } from "./teach";
 
 /** The one thing it needs from the court: where a spot on the floor is on the screen. */
@@ -20,6 +20,14 @@ export interface ArcadeHudHandle {
   frame(sim: HoopSim, me: Ent, floor: Floor | null, page: { big: HTMLElement | null; small: HTMLElement | null; /** Each team's HEAT bar, home first. */ heat: readonly (HTMLElement | null)[] }, tick: () => void): void;
 }
 const LIT: Record<Light, string> = { 0: "", 1: "good", 2: "best" };
+/** Park has one rule, gold means now: what is only coming is a gray ring round the button that fills (styles.css, "soon"), and no green asks for a tap. (Two of two
+ *  people new to it wanted to tap STEAL while it was green.) */
+const LIT_PARK: Record<Light, string> = { 0: "", 1: "soon", 2: "best" };
+/** How full the ring is, 0 to 1: `wait` steps to go of the `most` there were when this chance began. */
+export const soonFill = (wait: number, most: number): number => (most > 0 ? Math.min(1, Math.max(0, 1 - wait / most)) : 1);
+export function setSoon(b: HTMLElement | null, full: number) {
+  b?.style.setProperty("--soon", full.toFixed(3));
+}
 
 /** Trying out "knowing what is coming" (`ArcadeRules.read`) against the computer: `?read=1`, on a test page only, never in the app. */
 export const readOn = () => import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("read") === "1";
@@ -59,21 +67,31 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
   const chase = useRef<HTMLDivElement>(null);
   const was = useRef("");
   const told = useRef({ yes: false, at: -1e9 });
+  /** This chance, and how many steps there were to go when it began. */
+  const chance = useRef({ id: "", most: 0 });
   useImperativeHandle(ref, () => ({
     frame(sim, me, floor, page, tick) {
       const a = sim.arc;
       if (!a) return;
       const c = cueFor(sim, me);
+      const park = !!sim.park, lit = park ? LIT_PARK : LIT;
+      const fill = (id: string, wait: number) => {
+        const q = chance.current;
+        if (q.id !== id) (q.id = id), (q.most = wait);
+        return soonFill(wait, (q.most = Math.max(q.most, wait)));
+      };
       if (me.side === 1) {
         const put = (b: HTMLElement | null, l: Light) => {
-          if (b && b.dataset["in"] !== LIT[l]) b.dataset["in"] = LIT[l];
+          if (b && b.dataset["in"] !== lit[l]) b.dataset["in"] = lit[l];
         };
+        if (park && (c.big === 1 || c.steal === 1)) setSoon(c.big === 1 ? page.big : page.small, fill(c.id, c.wait));
         put(page.big, c.big);
         put(page.small, c.steal);
       } else {
         if (page.small?.dataset["in"]) page.small.dataset["in"] = "";
         // A lob on its way up to him: SHOOT lights when it is there to be thrown down.
-        const l = LIT[lobLight(sim, me)];
+        const up = lobLight(sim, me), l = lit[up];
+        if (park && up === 1) setSoon(page.big, fill(`lob${sim.n - Math.round(sim.ball.pt)}`, lobLeft(sim) - STUNT.lob));
         if (page.big && l) page.big.dataset["in"] = l;
       }
       // Somebody is running him down: a mark at that man's feet.
@@ -96,7 +114,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
           const ang = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
           el.style.opacity = "1";
           el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg)`;
-          el.style.color = c.steal === 2 || c.lit === 2 ? "var(--primary)" : c.lit ? "var(--success)" : "var(--foreground)";
+          el.style.color = c.steal === 2 || c.lit === 2 ? "var(--primary)" : c.lit && !park ? "var(--success)" : "var(--foreground)";
         } else el.style.opacity = "0";
       }
       // The ball lights when it is there to take (`read`: a crossover, or a man who has been shut down).
@@ -106,7 +124,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         const p = c.ask === "hands" && me.side === 1 && floor ? (floor.ballOn?.() ?? floor.project(b.x, b.y, 2)) : null;
         if (p) {
           o.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
-          o.style.borderColor = c.lit === 2 ? "var(--primary)" : "var(--success)";
+          o.style.borderColor = c.lit === 2 ? "var(--primary)" : park ? "var(--foreground)" : "var(--success)";
         }
         o.style.opacity = p ? "1" : "0";
       }
@@ -115,8 +133,9 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         // (Park, new to defending: one thing at a time, teach.ts. The button lights all the same. Looked up twice a second until he knows.)
         const lane = me.side === 1 && c.what === "lane";
         if (lane && !!sim.park && !told.current.yes && performance.now() - told.current.at > 500) told.current = { yes: defends(readLearned()), at: performance.now() };
-        const say = lane && (!sim.park || told.current.yes) ? (c.steal === 2 ? "JUMP THE PASS" : "PASS COMING") : "";
+        const say = lane && (!sim.park || told.current.yes) ? (c.steal === 2 ? park ? "STEAL THE PASS" : "JUMP THE PASS" : "PASS COMING") : "";
         if (h.textContent !== say) h.textContent = say;
+        if (park) h.style.color = c.steal === 2 ? "" : "var(--foreground)";
         h.style.opacity = say ? "1" : "0";
       }
       for (const t of [0, 1] as const) {

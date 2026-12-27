@@ -253,7 +253,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           c: first === GYM ? undefined : parkTeam(first).c,
           line: first === GYM ? GYM_LINE : parkTeam(first).weakness,
           bill: billOf(lastScore(phone(), "hoops", first)),
-          button: next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again",
+          button: next || !last ? "Play" : "Play again",
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
@@ -696,13 +696,13 @@ function End({
   return (
     <div
       role="dialog"
-      aria-label={won ? "You win" : "You lost"}
+      aria-label={won ? "You won" : "You lost"}
       className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pt-[58px]"
       style={{ touchAction: "none" }}
     >
       <div className="rounded-2xl border border-border bg-background/85 px-6 py-3 text-center">
         <p className="flex items-baseline justify-center gap-5 font-display text-5xl leading-none">
-          <span className={won ? "text-success" : ""}>{won ? "You win" : "You lost"}</span>
+          <span className={won ? "text-success" : ""}>{won ? "You won" : "You lost"}</span>
           <span className="tabular-nums">
             {us} - {them}
           </span>
@@ -736,7 +736,7 @@ function End({
           onClick={onAgain}
           className={`min-h-12 rounded-2xl font-bold ${next ? "border border-border bg-background/85 px-6" : "bg-primary px-7 text-primary-foreground"}`}
         >
-          {foe !== GYM ? "Run it back" : won ? "Next five" : "Get back in"}
+          {foe === GYM && won ? "Next five" : "Play again"}
         </button>
         {next && (
           <button

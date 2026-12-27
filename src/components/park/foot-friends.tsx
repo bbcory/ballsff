@@ -204,7 +204,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
         </p>
         {room.at !== "looking" && (
           <button type="button" className={plain} onClick={room.leave}>
-            Go back
+            Back
           </button>
         )}
       </Page>
@@ -214,7 +214,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
     return (
       <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
         <p className={`text-4xl font-black ${after.won ? "text-primary" : ""}`}>
-          {after.won ? "You win" : "You lost"} {after.score[0]} - {after.score[1]}
+          {after.won ? "You won" : "You lost"} {after.score[0]} - {after.score[1]}
         </p>
         <p className="text-sm text-muted-foreground">Against {friend?.name ?? "your friend"}</p>
         {after.mine === "in" && (
@@ -233,7 +233,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
           onClick={room.again}
         >
           {after.mine !== "in"
-            ? "Again"
+            ? "Play again"
             : room.host && after.waitingFor.length
               ? "Start anyway"
               : "You're in"}

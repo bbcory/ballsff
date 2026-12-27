@@ -158,7 +158,9 @@ function drawBall(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number,
   c.stroke();
 }
 
-export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {
+/** Park says "early" and "late" for everything his thumb does, in both sports; the other games keep their words. */
+export const parkWord = (t: string): string => (t === "TOO SOON" || t === "TOO EARLY" ? "EARLY" : t === "TOO LATE" ? "LATE" : t);
+export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number, park = false) {
   const oo = s.oo;
   if (!oo || s.result) return;
   const foe = s.byId.get(oo.foe), me = s.byId.get(oo.me);
@@ -230,7 +232,7 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
     c.lineJoin = "round";
     c.lineWidth = 6;
     c.strokeStyle = INK;
-    const text = got.k === "open" && got.g === 2 ? "WIDE OPEN" : word;
+    const text = got.k === "open" && got.g === 2 ? "WIDE OPEN" : park ? parkWord(word) : word;
     c.strokeText(text, x, y);
     c.fillStyle = color;
     c.fillText(text, x, y);

@@ -64,6 +64,8 @@ export const PARK = {
   by: 2,
   /** Seconds to shoot once it is cleared (the arcade game's own), and steps nobody can strip the man taking it out after a basket. */
   shot: 12,
+  /** A team of the computer's alone, against people: every second of its trip is somebody's wait. */
+  theirs: 9,
   grace: 75,
   /** The check: where the ball starts, and the two wings. */
   top: [25, 30.4] as readonly [number, number],
@@ -316,6 +318,13 @@ function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, n
   return { top, spots };
 }
 
+/** Seconds to shoot for the team that has it. */
+export const shotOf = (sim: HoopSim): number => {
+  const p = sim.park!;
+  if (p.rules.run || !p.people.size) return PARK.shot;
+  for (const i of p.people) if (sim.ents[i]!.team === sim.offTeam) return PARK.shot;
+  return PARK.theirs;
+};
 /** One on one: how long a basket has to itself, the longest until somebody has it, and how near he has to be (steps, feet); `start`: the ball up top at the start and after a whistle. */
 export const RUN = { start: 40, net: 16, most: 54, near: 3.4 } as const;
 function startRun(sim: HoopSim, keeps: boolean) {
@@ -329,6 +338,24 @@ function startRun(sim: HoopSim, keeps: boolean) {
   p.clear = false;
   p.held = p.since = p.still = 0;
   sim.arc!.tell = null;
+}
+/**
+ * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
+ * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
+ */
+export const CHASE = { near: 11, low: 7 } as const;
+export function parkChase(sim: HoopSim) {
+  const b = sim.ball;
+  if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
+  // (Three on three: only if nobody is anywhere near it.)
+  if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
+  for (const s of [0, 1] as const) {
+    const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
+    if (!free.length) continue;
+    const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
+    [e.tx, e.ty] = [b.x, b.y];
+  }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
 export function parkRun(sim: HoopSim) {
@@ -349,8 +376,8 @@ export function parkRun(sim: HoopSim) {
   e.stun = 0;
   Object.assign(b, { state: "held", holder: e.i, fl: null });
   e.caught = 0;
-  sim.clock = PARK.shot * 60;
-  sim.arc!.pace = PARK.shot * 60;
+  sim.clock = shotOf(sim) * 60;
+  sim.arc!.pace = shotOf(sim) * 60;
   sim.events.push({ k: "catch", n: sim.n, e: e.i });
   p.run = null;
   p.free = true;
@@ -390,8 +417,8 @@ export function parkCheck(sim: HoopSim) {
     p.check = null;
     p.clear = true;
     p.held = p.since = p.still = 0;
-    sim.clock = PARK.shot * 60;
-    sim.arc!.pace = PARK.shot * 60;
+    sim.clock = shotOf(sim) * 60;
+    sim.arc!.pace = shotOf(sim) * 60;
     sim.ctrl[0] = top.i;
     if (sim.human[1]) sim.ctrl[1] = top.man;
     for (const e of sim.ents) e.late = 0;
@@ -586,8 +613,8 @@ export function parkSteer(sim: HoopSim) {
       p.free = false;
       p.since = 0;
       // The clock to shoot starts now.
-      sim.clock = Math.max(sim.clock, PARK.shot * 60);
-      sim.arc!.pace = Math.max(sim.arc!.pace, PARK.shot * 60);
+      sim.clock = Math.max(sim.clock, shotOf(sim) * 60);
+      sim.arc!.pace = Math.max(sim.arc!.pace, shotOf(sim) * 60);
     }
   }
   if (p.out >= 0 && b.state !== "pass") p.out = -1;

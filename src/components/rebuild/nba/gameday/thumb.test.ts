@@ -4,7 +4,7 @@ import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
-import { defends, glassTime, LESSON, lessonFor, lessonOf, STAYS, TEACH, goldSteal } from "./teach";
+import { defends, glassTime, LESSON, lessonFor, lessonOf, sayOf, STAYS, TEACH, goldSteal } from "./teach";
 import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, tooSoon, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
@@ -263,6 +263,8 @@ describe("basketball's right thumb", () => {
     for (const l of [{ take: 1 }, { saw_take: 3 }]) expect(lessonFor(s, me, "def", { walk: 1, guard: 1, ...l }, null)).toBeNull();
     me.y = h.y - 12;
     expect(lessonFor(s, me, "def", { walk: 1, guard: 1 }, null)).toBeNull();
+    // One word for one thing, in Park only.
+    expect([sayOf("stay", true), sayOf("stay", false), sayOf("guard", true)]).toEqual(["Swipe: cut him off", "Swipe: stay in front", "Drag: stay in front of him"]);
     // (He has picked it up, shut down: gold for a moment.)
     me.y = h.y - 3;
     expect(goldSteal(s, me)).toBe(false);
@@ -270,6 +272,8 @@ describe("basketball's right thumb", () => {
     s.arc!.safe.e = -1;
     s.arc!.tell = null;
     expect(goldSteal(s, me)).toBe(true);
+    // (And the later "Tap: steal" isn't said in Park at all.)
+    expect(lessonFor(s, me, "def", { walk: 1, shoot: 1, attack: 2, pass: 2, cross: 2, take: 1, stay: 2, block: 2 }, null)).toBeNull();
   });
   it("counts what he did as the lesson it was", () => {
     expect(lessonOf({ k: "move", kind: "spin", way: null, rim: true }, "ball")).toBe("attack");

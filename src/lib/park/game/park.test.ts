@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { isThree } from "@/lib/rebuild/nba/play/court";
+import { CT, isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
@@ -636,5 +636,38 @@ describe("after a dunk", () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("a teammate who has won the ball back", () => {
+  it("gives it to the person at once when he is free, inside the arc too, and never to a man who is covered", () => {
+    let [won, given, inside] = [0, 0, 0];
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = live(new ParkGame(setup(seed, "deep", [0])));
+      const s = g.sim;
+      let at = 0;
+      let since = -1;
+      for (let k = 0; k < 60 * 90 && !g.over; k++) {
+        const me = g.manOf(0)!;
+        const free = s.openness(me);
+        const back = !g.cleared && !g.checking && s.phase === "live" && s.offTeam === 0;
+        const h = s.handler();
+        if (back && h && h.team === 0 && h !== me) {
+          if (since < 0) (since = s.n), won++;
+        } else if (!back) since = -1;
+        g.step();
+        for (; at < s.events.length; at++) {
+          const e = s.events[at]!;
+          if (e.k !== "pass" || !back || since < 0 || e.to !== me.i || s.ents[e.e]!.team !== 0) continue;
+          given++;
+          expect(free).toBeGreaterThan(-0.25);
+          if (Math.hypot(me.x - CT.rimX, me.y - CT.rimY) < 20) inside++;
+          since = -1;
+        }
+      }
+    }
+    expect(won).toBeGreaterThan(5);
+    expect(given / won).toBeGreaterThan(0.4);
+    expect(inside).toBeGreaterThan(0);
   });
 });
