@@ -20,7 +20,7 @@ export interface StageMan {
 
 export function SquadStage({ men, label, className = "" }: { men: readonly StageMan[]; label: string; className?: string }) {
   const place = useRef<HTMLDivElement>(null);
-  const stage = useRef<{ show(m: readonly StageMan[]): void; stop(): void } | null>(null);
+  const stage = useRef<{ show(m: readonly StageMan[]): void; stop(): void; broke(on: () => void): void } | null>(null);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(men);
   const now = useRef(men);
@@ -38,6 +38,14 @@ export function SquadStage({ men, label, className = "" }: { men: readonly Stage
         s.canvas.setAttribute("role", "img");
         s.canvas.setAttribute("aria-label", label);
         el.replaceChildren(s.canvas);
+        // (Men who can't be drawn: the screen stands without them.)
+        s.broke(() => {
+          if (gone) return;
+          stage.current = null;
+          s.stop();
+          el.replaceChildren();
+          setFailed(true);
+        });
         s.show(now.current);
       })
       // (A phone that can't draw them still has the names.)

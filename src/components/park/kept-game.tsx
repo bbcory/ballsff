@@ -52,15 +52,16 @@ export function useKeptGame(room: ParkRoomView) {
   return { game, left, done, tally };
 }
 
+/** `score`: this phone's points first, as on the end card. */
 export function LeftGame({ who, score, back }: { who: string; score: [number, number]; back: () => void }) {
+  const [mine, theirs] = score;
+  const stood = mine > theirs ? "You were ahead" : mine < theirs ? "You were behind" : "It was tied";
   return (
     <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
       <p role="status" className="text-xl font-bold">
         {who} left the game
       </p>
-      <p className="text-4xl font-black tabular-nums">
-        {score[0]} - {score[1]}
-      </p>
+      <p className="text-3xl font-black tabular-nums">{`${stood} ${mine} - ${theirs}`}</p>
       <button
         type="button"
         onClick={back}
