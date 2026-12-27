@@ -1,0 +1,86 @@
+/**
+ * Park's shot bar, his own and the other man's (Cory, Dec 26: the gold's size is how good a shooter he is, what is let go in it goes in, and a man on him makes it smaller while he
+ * shoots). So a miss explains itself: the hollow part is the gold that was taken from him. The other man's bar is the same one, beside him, while you guard him: there you see your own
+ * defense work. The rule and its numbers are the game's (`shot.gold`, rebuild/nba/play); where it isn't there yet the bar is what it was. Pure but for the little component.
+ */
+import { forwardRef, useImperativeHandle, useRef } from "react";
+
+export interface GoldNow {
+  /** Half of the gold in steps, now; what it would be with nobody on him; how far its middle is from the top of the jump; how much he is bothered, 0 to 1. */
+  n: number;
+  full: number;
+  mid: number;
+  con: number;
+}
+export interface ShotSeen {
+  t: number;
+  ideal: number;
+  pw: number;
+  gw: number;
+  gold?: GoldNow | undefined;
+}
+/** A piece of the bar, in shares of it from below. */
+export interface Piece {
+  at: number;
+  high: number;
+}
+export interface Look {
+  fill: number;
+  gold: Piece;
+  /** As it would be with nobody on him; null: nothing has been taken from it that one could see. */
+  was: Piece | null;
+}
+/** The middle of the gold stands always at the same height: the thumb learns one spot. */
+const MID = 0.76;
+/** Less than this much of the bar taken, at both ends together: not worth a second line. */
+const SEEN = 0.03;
+export function lookOf(s: ShotSeen): Look {
+  const span = s.ideal / MID, at = (v: number) => Math.min(1, Math.max(0, v / span));
+  const piece = (half: number): Piece => {
+    const mid = s.ideal + (s.gold?.mid ?? 0), low = at(mid - half);
+    return { at: low, high: at(mid + half) - low };
+  };
+  // (As small as it really is: a gold drawn bigger than it counts would be a lie. Without the rule the old least size.)
+  const gold = piece(s.gold ? Math.max(0.35, s.gold.n) : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full) : gold;
+  return { fill: at(s.t), gold, was: full.high - gold.high > SEEN ? full : null };
+}
+
+/** One word after a shot, small over the shooter: was there somebody on him? In between it says nothing. */
+export const afterShot = (con: number | undefined): "Contested" | "Open" | null => (con === undefined ? null : con >= 0.5 ? "Contested" : con < 0.15 ? "Open" : null);
+
+const pc = (v: number) => `${(v * 100).toFixed(2)}%`;
+export function lay(el: HTMLElement | null, p: Piece | null) {
+  if (!el) return;
+  el.style.opacity = p ? "1" : "0";
+  if (p) (el.style.bottom = pc(p.at)), (el.style.height = pc(p.high));
+}
+
+export interface FoeBarHandle {
+  /** Drawn in every picture; null: he isn't shooting. `x`, `y`: his chest, `left`: on this side of him. */
+  draw(l: Look | null, x: number, y: number, left: boolean, now: number): void;
+}
+/** How long it stays after he has let go, so that one sees where the line was (milliseconds). */
+const STAYS = 700;
+export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
+  const box = useRef<HTMLDivElement>(null), was = useRef<HTMLDivElement>(null), gold = useRef<HTMLDivElement>(null), fill = useRef<HTMLDivElement>(null), last = useRef(-1e9);
+  useImperativeHandle(ref, () => ({
+    draw(l, x, y, left, now) {
+      const b = box.current;
+      if (!b) return;
+      if (!l) return void (now - last.current > STAYS && (b.style.opacity = "0"));
+      last.current = now;
+      b.style.opacity = "1";
+      b.style.transform = `translate(${(x + (left ? -58 : 34)).toFixed(0)}px, ${(y - 66).toFixed(0)}px)`;
+      lay(was.current, l.was);
+      lay(gold.current, l.gold);
+      if (fill.current) fill.current.style.height = pc(l.fill);
+    },
+  }));
+  return (
+    <div ref={box} data-foe-bar="" className="nbp-meter !left-0 !top-0" style={{ opacity: 0 }} aria-hidden>
+      <div ref={was} className="nbp-meter-was" />
+      <div ref={gold} className="nbp-meter-best" />
+      <div ref={fill} className="nbp-meter-fill" />
+    </div>
+  );
+});
