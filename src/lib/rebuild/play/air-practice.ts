@@ -90,7 +90,7 @@ export const RUNS = { grab: 1.2, rush: 1.05, first: 1.2, grace: 0.4, lunge: { at
  *  out of the air. Landing he is slow for a moment, and the next one not before `rests`.
  *  STIFF ARM: the thumb leaned into the corner, by so much from straight on (radians), after he began his lunge and for at least `holds`: he is shed for `loses` seconds. Once in a run.
  */
-export const MOVES = { spin: (115 * Math.PI) / 180, told: 5, low: { share: 0.35, reach: 0.1, miss: 0.7, brushes: { after: 0.3, near: 1.6 } }, hurdle: { len: 0.45, high: 0.34, clear: [0.08, 0.38], down: 1, slow: 0.4, rests: 0.9 }, stiff: { from: (20 * Math.PI) / 180, to: (58 * Math.PI) / 180, holds: 0.1, loses: 0.42 } } as const;
+export const MOVES = { spin: (115 * Math.PI) / 180, told: 5, low: { share: 0.35, reach: 0.1, miss: 0.7, brushes: { after: 0.45, near: 1.6 } }, hurdle: { len: 0.45, high: 0.34, clear: [0.08, 0.38], down: 1, slow: 0.4, rests: 0.9 }, stiff: { from: (20 * Math.PI) / 180, to: (58 * Math.PI) / 180, holds: 0.1, loses: 0.42 } } as const;
 /** What the man with the ball is doing now, for the pictures: it stays until the next one. */
 export interface RunMove {
   /** `stumble`: he cut round a low one, but only just: a hand at his legs. Only to be seen: it costs him nothing. */
@@ -433,6 +433,8 @@ export class AirPractice extends PlaySim {
     const H = MOVES.hurdle, w = this.free, d = this.afterHim, speed = Math.hypot(m.vx, m.vy);
     if (this.t < this.hurdleAt + H.rests || m.down > 0 || !leap(w, m, "jump")) return false;
     Object.assign(m.leap!, { len: H.len, top: m.tall * H.high });
+    // (Whom he brushes on the way doesn't bring him down: he lands on his feet and runs on.)
+    m.clean = m.leap!.at;
     this.hurdleAt = this.t;
     this.move = { kind: "hurdle", at: this.t, way: d && (d.x - m.x) * this.goesFor < 0 ? -1 : 1, turn: 0, speed, foe: null, won: null };
     return true;

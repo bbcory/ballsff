@@ -51,6 +51,8 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
   if (!b || s.free.held || !(s.flying || s.end)) return void (tail.length = 0);
+  // (Thrown away: nobody is to run for it.)
+  const away = s instanceof TwoOnTwo && s.thrownAway;
   // Its shadow on the ground under it, and the way it still has to go: where it is over the field can be seen without looking up.
   const dot = (x: number, y: number, r: number, fill: string) => {
     c.beginPath();
@@ -63,11 +65,11 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
     c.fill();
   };
   if (!s.free.dead) {
-    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.22, "rgba(255,255,255,0.8)");
+    if (!b.loose && !away) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.22, "rgba(255,255,255,0.8)");
     dot(b.x, b.y, 0.62, "rgba(4,8,18,0.7)");
     dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
   }
-  if (!s.free.dead && !b.loose) {
+  if (!s.free.dead && !b.loose && !away) {
     c.beginPath();
     let open = false;
     for (let a = 0; a <= 32; a++) {

@@ -290,7 +290,7 @@ export class TwoOnTwo extends AirPractice {
       // (Theirs who isn't on him: there, but not into the ball. After the catch he is after him too.)
       const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
       const q = this.move;
-      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && (this.stands = this.t + Z.loses);
+      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && this.beats(q, c1);
       c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {
@@ -302,6 +302,13 @@ export class TwoOnTwo extends AirPractice {
     // A ball that pops up is anybody's: whoever of them is near is in it.
     if (b?.loose && !w.held && !w.dead) for (const m of [r1, c1]) if (!w.men.includes(m) && Math.hypot(b.x - m.x, b.y - m.y) < 4) (w.men = [...w.men, m]), (w.stale = true);
     this.inTheWay();
+  }
+  /** The last man is beaten by that cut: he stands, and it is told like every other one. */
+  private beats(q: NonNullable<AirPractice["move"]>, c: Man) {
+    this.stands = this.t + TWO.last2.loses;
+    if (!q.won) this.sawMove = this.move = { ...q, foe: c.id, won: true };
+    // (The step hands it on to `events`, with "air:" before it.)
+    this.free.events.push(`cut:${this.wr.id}:${c.id}`);
   }
   /** The other pair's corner. */
   private pair(r: Man, c: Man) {
