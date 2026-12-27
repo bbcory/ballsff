@@ -85,6 +85,13 @@ export class PasserShow {
       const see = p ? ([p.x - HALF, r.tall * 0.8, -p.y] as const) : null;
       r.toBall = see && !q.throws ? { at: [...see], k: [0, 0], palm: 0, trunk: [0, Math.max(-RIGHT, Math.min(LEFT, -to * TWIST))], look: [...see], eyes: 1 } : null;
     } else [this.way, r.toBall] = [null, null];
+    // (Gone sooner than anybody could tell: at least his arm comes through.)
+    if (q.throws && q.throws !== this.of && q.does === "threw") {
+      this.of = q.throws;
+      this.late = true;
+      this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
+      r.show(this.arm, { in: 0.05, top: moves, hold: true, out: 0.25 });
+    }
     // (The ball goes later than was settled: he waits with his arm back, it never comes through empty.)
     if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) (this.late = true), r.seek?.(BACK / 30 / lengthOf(this.arm as AnyMove));
     else if (this.late && q.does === "threw" && r.doing === this.arm) r.seek?.(Math.min(1, (BACK / 30 + (t - q.since)) / lengthOf(this.arm as AnyMove)));
@@ -138,14 +145,15 @@ export class OnePasser {
   says(s: OneRules, back: boolean): { passer: Passer; has: boolean } | null {
     const has = s.gone < 0 && !s.held && (!s.ball || s.flicked) && !back;
     const does = s.gone >= 0 ? (s.t - s.gone < AFTER ? "threw" : null) : (has || back) && (s.t >= (s.likely ?? s.throwAt0) - WINDS || (this.did === "winds" && !!this.throws)) ? "winds" : has ? "stands" : null;
-    if (!does || (does === "threw" && !this.throws)) return (this.throws = null);
+    if (!does) return (this.throws = null);
     if (does !== this.did) {
       // (Straight from one throw into the next: that is another one, with a wind-up of its own.)
       if (does === "winds") this.throws = null;
       [this.did, this.since] = [does, s.t];
     }
     if (does === "winds") this.throws ??= { at: Math.max(s.likely ?? s.throwAt0, s.t + 0.12), to: s.wr.id, high: s.high };
-    else if (does === "stands") this.throws = null;
+    else if (does === "threw") this.throws ??= { at: s.gone, to: s.wr.id, high: s.high };
+    else this.throws = null;
     return { has, passer: { who: s.qb.id, does, since: this.since, looks: s.wr.id, looksSince: 0, throws: this.throws, fakes: null, begs: false, open: [] } };
   }
 }
