@@ -14,6 +14,7 @@ import { myPointsQuery } from "@/components/points-pill";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
+import { smallEngine } from "@/lib/small-sound";
 import { smartBack } from "@/lib/nav-history";
 import { loadPack } from "@/lib/games/load";
 import { GAME_INFO, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
@@ -48,20 +49,14 @@ export function setSoundOn(on: boolean) {
 
 type Sfx = "tap" | "lock" | "spin" | "win" | "lose" | "horn" | "buzz" | "tick" | "stamp" | "good" | "bad" | "coin" | "whoosh" | "reveal" | "milestone";
 
-let ctx: AudioContext | null = null;
-
 /** Tiny synthesized sounds (no audio files) plus a matching haptic. */
 export function sfx(kind: Sfx, step = 0) {
   haptic(kind === "win" || kind === "horn" || kind === "milestone" ? "success" : kind === "lose" || kind === "buzz" || kind === "bad" ? "warning" : kind === "lock" || kind === "stamp" || kind === "good" ? "medium" : "light");
   if (typeof window === "undefined" || !soundOn()) return;
   try {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return;
-    ctx ??= new AC();
-    const c = ctx;
-    // A context first made outside a tap (a sound fired from a timer) starts suspended on iPhones and would
-    // stay silent: wake it on every sound, which works as soon as one comes from a tap. A refusal is fine.
-    if (c.state === "suspended") void Promise.resolve(c.resume()).catch(() => undefined);
+    // (Started and woken as an iPhone wants it: small-sound.ts.)
+    const c = smallEngine();
+    if (!c) return;
     const t0 = c.currentTime;
     const tone = (freq: number, start: number, dur: number, type: OscillatorType = "square", vol = 0.06, slide?: number) => {
       const o = c.createOscillator();
