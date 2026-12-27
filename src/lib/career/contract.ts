@@ -11,6 +11,7 @@
 import type { AttrKey, Pos } from "@/lib/rebuild/types";
 import type { NPos } from "@/lib/rebuild/nba/types";
 import type { Scene, StoryState } from "./story/types";
+import type { TaleState } from "./tale/types";
 
 export type CareerSport = "nfl" | "nba";
 export const CAREER_SPORTS: CareerSport[] = ["nfl", "nba"];
@@ -550,6 +551,8 @@ export interface Todo {
   note?: string;
   /** For choice/decision/contract: what he can pick. */
   options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
+  /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
+  many?: { n: number; /** What the button says once he has picked. */ go: string; also?: string };
 }
 
 export interface Now {
@@ -732,4 +735,6 @@ export interface CareerSave<W = unknown> {
   gearTold?: string[];
   /** Full, Light or Off. */
   storyMode: "full" | "light" | "off";
+  /** The new story (career/tale). Missing in every career made before it: those play exactly as before. */
+  tale?: TaleState;
 }

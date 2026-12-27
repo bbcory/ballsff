@@ -5,26 +5,32 @@
  */
 import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { User } from "lucide-react";
+import { footballTeam } from "@/lib/park/football/teams";
+import { pairOf, type Pair } from "@/lib/park/football/two/pairs";
+import { tougherOn } from "@/lib/park/football/two/tougher";
+import { isNewTo, taught, throwWord } from "@/lib/park/football/two/sides";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
 import { countWeek, weekWord } from "@/lib/park/football/two/week";
+import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
-import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
+import { firstWord, isFirst, nothingDone } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
 import type { TwoOnTwo as Down } from "@/lib/rebuild/play/two-on-two";
 import { GameScreen } from "@/components/rebuild/gameday/sideways";
 import { TwoPasser } from "./two-passer";
 import { TwoEnd } from "@/components/park/menu/two-end";
-import { FirstWords, pushTo, standAt } from "./first-words";
+import { FirstWords, pushTo, standAt, type Word } from "./first-words";
 import { TwoWords, type TwoWordsHandle } from "./two-words";
 
 type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
-export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = false, onCover, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | "me" | null; onWho: (id: PasserId | "me") => void; /** He can choose to throw it himself; and the door to covering. */ canMe?: boolean; onCover?: (() => void) | undefined; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
   const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
@@ -34,7 +40,10 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
   const [flying, setFlying] = useState(false);
   const [tried, setTried] = useState<{ id: number; text: string } | null>(null);
   /** ONE ON ONE's three words for the ball that comes to him: only for somebody who doesn't know them from there. */
-  const [ball, setBall] = useState<FirstWord | null>(null);
+  const [ball, setBall] = useState<Word | null>(null);
+  /** He throws and has not played a drive of it yet. */
+  const [learns] = useState(() => ({ on: youThrow && isNewTo("throw") }));
+
   const spot = useRef<HTMLDivElement | null>(null), push = useRef<HTMLDivElement | null>(null), words = useRef<TwoWordsHandle>(null);
   const at = useRef<{ drive: Drive; told: unknown }>({ drive, told: null });
   const [first] = useState(() => ({ on: !keptTwo().played, told: {}, ball: isFirst(bestOne()) ? nothingDone() : { run: true, jump: true, take: true } }));
@@ -46,8 +55,9 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
     return () => clearTimeout(t);
   }, [tried]);
   /** Who throws for him: each has his own way (rebuild/play/two-on-two.ts ARMS). */
-  const throwsNow = useRef<PasserId>(passerOf(who).id);
-  throwsNow.current = passerOf(who).id;
+  const passer = passerOf(who === "me" ? null : who);
+  const throwsNow = useRef<PasserId>(passer.id);
+  throwsNow.current = passer.id;
   const hooks = useMemo<OneHooks>(
     () => ({
       next: () => null,
@@ -69,9 +79,10 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
         const pre = s.phase === "pre";
         if (c.of !== s || c.pre !== pre) (c.of = s), (c.pre = pre), (c.since = c.now);
         setFlying(s.flying);
-        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
+        const mine = s.wr === s.me, over = !!d.over, he = (seen as unknown) instanceof YouThrow ? (seen as unknown as YouThrow) : null, word = first.on && !over && !youThrow ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
         const due = first.on && !over && (mine || (!s.carry && !s.flying)) ? firstWord(s, first.ball) : null;
-        setBall(due);
+        const own = learns.on && !over ? throwWord({ pre, canThrow: (s as unknown as YouThrow).canThrow, rushing: !!(s as unknown as YouThrow).rushTells }) : null;
+        setBall(own ?? due);
         const aim = s.free.ball?.aim;
         if (due === "run" && aim) {
           const [x, y, , front] = project(aim.x, aim.y, 0.03);
@@ -79,7 +90,10 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
           pushTo(push.current, aim.x - s.me.x, aim.y - s.me.y);
         }
         const busy = s.flying || !!s.carry || !!s.end || over;
-        words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
+        // (Who has just walked in: their names over them until the first snap, and what they do.)
+        const pair = tougherOn() && pre && d.down === 1 ? pairOf(stands.current) : null;
+        const them = pair ? { men: [s.cb1, s.cb2].map((m, i) => ({ x: m.x, y: m.y, n: menOf(pair)[i]! })), does: pair.does } : null;
+        words.current?.frame({ them, me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy && !he, word, rusher: he && he.gone0 ? he.rushMan : null }, project);
       },
       dances: () => pickNow(picking.current),
       ended: (seen) => {
@@ -97,6 +111,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
         if (a.told === s && a.drive.over && s.ready && !closing.current && pickOver(p, t)) {
           setAsks(false);
           closing.current = true;
+          if (learns.on) (learns.on = false), taught("throw");
           const was = keptTwo(), now = countTwo(a.drive.over === "touchdown"), wk = countWeek(a.drive.over === "touchdown");
           setWeek(wk ? weekWord(wk) : null);
           first.on = false;
@@ -106,7 +121,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
         }
       },
     }),
-    [first, youThrow],
+    [first, youThrow, learns],
   );
   const closing = useRef(false);
   /** This week's team, where it is switched on: what the drive did to them, for the end's word. Null: nothing of it. */
@@ -136,11 +151,16 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
     setClosed(null);
   }, []);
   const left = DRIVE.downs - drive.down + 1;
-  const pick = (id: PasserId) => (onWho(id), setChoosing(false));
+  const pick = (id: PasserId | "me") => {
+    // (Changing between throwing and catching starts the screen anew: those who belong to the next drive come first.)
+    if ((id === "me") !== youThrow) rows.current?.(wanted.current, true);
+    onWho(id);
+    setChoosing(false);
+  };
   if (!who)
     return (
       <GameScreen>
-        <TwoPasser who={null} onPick={pick} />
+        <TwoPasser who={null} onPick={pick} me={canMe} onCover={onCover} />
         <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-50 h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground">
           Done
         </button>
@@ -192,14 +212,14 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
               ))}
             </div>
           )}
-          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} onAgain={again} onLeave={onLeave} />}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} next={tougherOn() ? nextLine(closed.row) : undefined} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
             <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
-              <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />
-              {passerOf(who).n}. Change
+              {who === "me" ? <User className="ml-1.5 h-6 w-6 text-warning" aria-hidden /> : <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />}
+              {who === "me" ? "You" : passer.n}. Change
             </button>
           )}
-          {closed && choosing && <TwoPasser who={who} onPick={pick} />}
+          {closed && choosing && <TwoPasser who={who} onPick={pick} me={canMe} onCover={onCover} />}
         </div>
         </>
       }
@@ -207,3 +227,6 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
   );
 }
 const project0 = () => [0, 0, 0, false] as const;
+/** The two of a pair by name (teams.ts), the one on him first. */
+const menOf = (p: Pair): string[] => p.men.map((id) => footballTeam(p.team).men.find((m) => m.id === id)!.n);
+const nextLine = (row: number): string => `Next: ${menOf(pairOf(row)).join(" & ")}. ${pairOf(row).does}.`;

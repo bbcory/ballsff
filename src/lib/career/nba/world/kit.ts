@@ -24,6 +24,7 @@ import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
 import { Log, type HoopsWorld, type HStep } from "./state";
 import { autoScore, train, trust } from "./week";
+import { follow, keep, schoolYear, watching } from "../tale/world";
 
 const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 
@@ -31,6 +32,7 @@ const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 const COUNTS = new Set(["mvp", "allpro", "allstar", "title", "record", "milestone", "allamerican", "award"]);
 function finish(w: HoopsWorld, log: Log): HStep {
   w.n++;
+  follow(w);
   const won = log.facts.filter((f) => COUNTS.has(f.k)).map((f) => ({ ...f, s: w.season, at: w.n }));
   if (won.length) w.book = [...(w.book ?? []), ...won];
   const player: NonNullable<HStep["player"]> = {};
@@ -60,6 +62,7 @@ function nextYear(w: HoopsWorld, p: CareerPlayer, s: number, yr: number, log: Lo
   w.stage = "college";
   const him = { ...p, age: p.age + 1, wear: log.wear };
   startCollege(w, him, s, yr, log, { ...(o.stay ? { stay: true } : {}), ...(o.promise ? { promise: o.promise } : {}) });
+  schoolYear(w);
   return him;
 }
 
@@ -156,12 +159,12 @@ export const kit: WorldKit<HoopsWorld> = {
 
   ask(w, p, todo, mode, o): GameAsk {
     const id = todo.replace(/^game:/, "");
-    if (w.stage === "hs") return hsAsk(w, p, Number(id), mode, o?.earn);
-    if (w.stage === "college") return collegeAsk(w, p, Number(id), mode, o?.earn);
+    if (w.stage === "hs") return watching(w, hsAsk(w, p, Number(id), mode, o?.earn));
+    if (w.stage === "college") return watching(w, collegeAsk(w, p, Number(id), mode, o?.earn));
     if (w.stage === "predraft") return showAsk(w, p, mode, o?.earn);
     const x = copy(w);
     syncMe(x.lg, p);
-    return proAsk(x, p, id, mode, o?.earn);
+    return watching(x, proAsk(x, p, id, mode, o?.earn));
   },
 
   sim: simGame,
@@ -171,6 +174,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const log = new Log();
     const id = todo.replace(/^game:/, "");
     minutesAfter(w, result, log);
+    keep(w, w.stage, result);
     if (w.stage === "hs") {
       hsPlayed(w, p, Number(id), result, log);
       hsStats(w, result);
@@ -352,13 +356,14 @@ function people(w: HoopsWorld): Person[] {
 /** The man at his spot in his class he's always measured against. */
 export function rivalOf(w: HoopsWorld): { name: string; note: string; id?: string } {
   const r = makeRng(mixSeed(w.seed, "rival"));
-  const name = madeName(r);
+  const name = w.tale?.bell.name ?? madeName(r);
   const inLg = w.lg.players.find((x) => x.n === name);
   if (inLg) return { name, id: inLg.id, note: inLg.t >= 0 ? `${w.lg.teams[inLg.t]!.n}, ${Math.round(inLg.ovr)} overall` : inLg.pr ? `${inLg.col}. Mocks have him at No. ${inLg.pr.rk}` : "Out of the league" };
   if (w.stage === "hs") return { name, note: "Same spot, same class, more stars" };
   return { name, note: `${rivalSchool(w).name}` };
 }
 export const rivalSchool = (w: HoopsWorld) => {
+  if (w.tale?.bell.s !== undefined) return SCHOOLS[w.tale.bell.s]!;
   const list = SCHOOLS.filter((s) => s.pr >= 78 && s.i !== w.col?.s);
   return list[(mixSeed(w.seed, "rivalS") >>> 0) % list.length]!;
 };

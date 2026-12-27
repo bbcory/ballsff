@@ -79,6 +79,19 @@ export interface OneRow {
   best: number;
 }
 export const NO_ROW: OneRow = { won: [], best: 0 };
+/**
+ * For somebody the start is too easy for: once his best row is `after` or more, a new row begins with man `from` (the first who isn't
+ * one of the three soft ones) and goes on from there. The men are who they are: nobody is made better for it, he only meets them sooner.
+ * A row counts its wins as ever. Prepared and switched off: the lead turns it on (docs: shared notes if-its-too-easy.md).
+ */
+export const FIRST = { on: false, after: 10, from: 4 };
+/** (Picture pages on this PC can look at it early with ?first=1; that is not in the app people get.) */
+const early = (): boolean => import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("first=1");
+export const firstOn = (): boolean => FIRST.on || early();
+/** How many of the line's first men a row leaves out. */
+export const skipped = (row: OneRow): number => (firstOn() && row.best >= FIRST.after ? FIRST.from - 1 : 0);
+/** The number of the man a row meets next. */
+export const numberOf = (row: OneRow): number => row.won.length + 1 + skipped(row);
 /** After a game. `score` null = he walked out of it, which is a loss. `over`: what to show, and `next`: the row that goes on (or the new one). */
 export function afterOne(row: OneRow, score: OneScore | null): { lost: OneScore | null; won: readonly OneScore[]; next: OneRow } {
   if (score && score[0] > score[1]) {

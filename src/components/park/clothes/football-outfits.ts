@@ -27,7 +27,7 @@ export const FOOTBALL_OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
   ),
   // They carry sofas.
   moving: five(
-    { ...tee, topA: "#d9622b", topB: "#262a33", lowA: "#262a33", lowB: "#d9622b", hatA: "#262a33", hatB: "#d9622b", shoe: "#b9813f", shoeB: "#4a3220", sole: "#2a2018", shoes: "boots", low: "jeans" },
+    { ...tee, topA: "#d9622b", topB: "#262a33", lowA: "#262a33", lowB: "#d9622b", hatA: "#262a33", hatB: "#d9622b", shoe: "#4d5a3f", shoeB: "#23262e", sole: "#2a2018", shoes: "boots", low: "jeans" },
     { hat: "cap", hatA: "#f4f4f2", hatB: "#262a33", lowA: "#d8c9a8" },
     { number: true, wrist: "both", wristC: "#f4f4f2" },   // (Not a tank top: on 338 pounds it stands out like a plate.)
     { top: "ltee", low: "cargo", lowA: "#c9a66b" },
@@ -94,7 +94,7 @@ export const FOOTBALL_OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
 const MATES: readonly Outfit[] = [
   { ...hoodie, topA: "#1d4ed8", topB: "#f8fafc", topP: "stripes", lowA: "#2b2f3a", lowB: "#f8fafc", hat: "beanie", hatA: "#f8fafc", hatB: "#1b1e26", shoe: "#f8fafc", shoeB: "#1b1e26", sole: "#f8fafc" },
   { ...tee, topA: "#1d4ed8", topB: "#f8fafc", lowA: "#1b1e26", lowB: "#f8fafc", hatA: "#1b1e26", hatB: "#f8fafc", shoe: "#1b1e26", shoeB: "#f8fafc", sole: "#f8fafc", number: true, band: "wide", bandC: "#f8fafc", socks: "high", shoes: "runner" },
-  { ...tee, top: "vest", low: "jeans", topA: "#1d4ed8", topB: "#f8fafc", lowA: "#2c4a78", lowB: "#c98a3a", hat: "cap", hatA: "#1b1e26", hatB: "#f8fafc", shoe: "#b9813f", shoeB: "#4a3220", sole: "#2a2018", number: true, shoes: "boots" },
+  { ...tee, top: "vest", low: "jeans", topA: "#1d4ed8", topB: "#f8fafc", lowA: "#2c4a78", lowB: "#c98a3a", hat: "cap", hatA: "#1b1e26", hatB: "#f8fafc", shoe: "#4d5a3f", shoeB: "#23262e", sole: "#2a2018", number: true, shoes: "boots" },
   { ...tee, low: "longs", topA: "#1d4ed8", topB: "#f8fafc", lowA: "#1b1e26", lowB: "#f8fafc", hat: "wrap", hatA: "#1b1e26", hatB: "#f8fafc", shoe: "#f8fafc", shoeB: "#1b1e26", sole: "#f8fafc", number: true, sleeve: "left", sleeveC: "#f8fafc", shoes: "hightop" },
 ];
 /**

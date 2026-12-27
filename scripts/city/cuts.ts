@@ -9,6 +9,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
+import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 
 const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
@@ -252,12 +253,14 @@ async function put(kind: "hair" | "beard", id: string) {
   speak("");
   await stand(-1.3);
   for (const c of capes) c.visible = true;
+  roomSound("cape");
   cutting = performance.now();
+  roomSound("clippers");
   await wait(1000);
   cutting = -1;
   self.gone();
   self = both(you(), 0, Z, Math.PI + spin);
-  if (kind === "hair") sweep();
+  if (kind === "hair") (sweep(), roomSound("snips"));
   await wait(150);
   for (const c of capes) c.visible = false;
   await stand(-2.3);

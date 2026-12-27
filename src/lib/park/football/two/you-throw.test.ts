@@ -11,7 +11,7 @@ import { YOU_THROW } from "./you-throw";
 
 afterEach(() => setParkField(null));
 const one = (n = 1) => (setParkField("lot"), twoOnTwo({ off: L[0]!, def: pairLine(0), play, rng: makeRng(n) }, newDrive(), "B", "throw") as YouThrow), steps = (s: YouThrow, secs: number) => { for (let i = 0; i < secs * 60; i++) s.step(); };
-it("is off as it ships", () => expect(YOU_THROW.on).toBe(false));
+it("is on, and one line turns it off", () => expect(YOU_THROW.on).toBe(true));
 it("he is the quarterback until the ball is gone, then the man it goes to; the thumb he still holds doesn't take that one along", () => {
   for (const side of ["left", "right"] as const) {
     const s = one();
@@ -62,3 +62,21 @@ it("skill decides", () => {
   expect(a).toBeGreaterThan(r + 0.3);
   void qbDown;
 }, 60000);
+it("hit as he throws: the ball goes, he goes down after it, and the picture stays with him that long", () => {
+  for (let n = 1; n < 30; n++) {
+    const s = one(n);
+    s.snap();
+    while (s.gone0 && !s.end && s.t < 8) {
+      if (s.rushTells && s.rushTells.t > 0.2) s.throwTo2("left", false);
+      s.step();
+    }
+    if (s.kept || !s.passer.hit) continue;
+    expect([s.passer.does === "down", s.justThrew]).toEqual([false, true]);
+    steps(s, 0.2);
+    expect([s.passer.does, s.justThrew]).toEqual(["down", true]);
+    steps(s, 0.3);
+    expect(s.justThrew).toBe(false);
+    return;
+  }
+  throw new Error("never hit");
+});

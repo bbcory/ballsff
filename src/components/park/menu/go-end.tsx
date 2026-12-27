@@ -43,7 +43,7 @@ const LOOK: Record<Ball["look"], string> = {
   goal: "border-2 border-dashed border-warning text-warning",
 };
 
-export function GoEnd({ balls, count, unit, small = false, room, total, best, word, says, button, stake, leave = "Done", onNext, onLeave }: {
+export function GoEnd({ balls, count, unit, small = false, room, total, best, word, note, says, button, stake, leave = "Done", onNext, onLeave }: {
   balls: readonly Ball[];
   /** The big number when so many of the counted balls are in. */
   count: (n: number) => ReactNode;
@@ -57,6 +57,8 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
   total: number;
   best: boolean;
   word: string;
+  /** One more line under it: who comes next. */
+  note?: string | undefined;
   /** All of it, for somebody who can't see it. */
   says: string;
   button: string;
@@ -95,7 +97,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
     return k < 0 ? "" : k < n ? "one-ball" : "invisible";
   };
   return (
-    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word.replace(/\.$/, "")}.`}`}>
+    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word.replace(/\.$/, "")}.`}${note ? ` ${note}` : ""}`}>
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />
@@ -122,6 +124,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
         <span className={`h-8 font-display text-3xl leading-none ${told ? "one-word" : "invisible"} ${best ? "text-warning" : "text-foreground/85"}`} aria-hidden>
           {word}
         </span>
+        {note && <span className="px-3 text-center text-[15px] font-bold leading-tight text-foreground" aria-hidden>{note}</span>}
         <span className="one-call grid h-14 min-w-[14rem] place-items-center rounded-2xl bg-primary px-8 font-display text-3xl leading-none text-primary-foreground" aria-hidden>
           <span>
             {button}

@@ -4505,7 +4505,7 @@ export class PlaySim {
     if (this.o.play.kind === "screen") for (const e of this.ents) if (e.side === "d" && e.pose === "rush") e.readAt = this.t + 0.7 * (1 - this.keyed * 0.3);
     this.events.push("catch");
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
-    const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70) });
+    const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70), up: r.p.way === "up" });
     this.secureT = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
     this.caughtAt = this.t + this.secureT;
     if (place) this.events.push(`placed:${place}:${r.id}`);

@@ -1060,9 +1060,6 @@ export function dressArcadePlayer(parts: GearParts, ctx: GearCtx): () => void {
     // Speed: a bright collar, and two slashes down each side.
     const pop = cl === "gold" ? white : paint("#ff4fa3");
     g.band(sock, y, 0.097, 0.118, 0.0105, pop);
-    const sides = slice(shoe, y, 0.043, 0.12);
-    for (const a of [0.0585, 0.079])
-      g.band(sides, (v) => v.r[1] + (v.r[2] + 0.01) * 0.62, a, a + 0.0125, 0.0042, pop);
   }
   const sp = pick("spats");
   if (sp === "tape" || sp === "both")

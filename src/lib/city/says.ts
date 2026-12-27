@@ -4,6 +4,7 @@
  * Everybody has eight lines: two for each of four times (by day, by night, after a win, after a loss). Of each two, the first is
  * short enough to be called out as the player walks past (`pass`), and the second is what they say when tapped (`tap`).
  * The tone is the story's: dry and real, funny at times, never cheesy. Nobody mentions betting, odds or cash. Every name is made up.
+ * Cass and Dot are working names, suggested to the owner and not yet picked.
  * The ids are the street's own (scripts/city/people.ts) where somebody stands there already.
  */
 
@@ -53,7 +54,7 @@ export const STREET_VOICES: readonly StreetVoice[] = [
     },
   },
   {
-    id: "city-barber", name: "The barber", at: "in the door of Fresh Cuts, clippers off",
+    id: "city-barber", name: "Cass", at: "the barber, in the door of Fresh Cuts, clippers off",
     lines: {
       day: ["Who did that to your head?", "Sit. I'm not cutting, I'm looking. All right, I'm cutting."],
       night: ["Chair's open. For now.", "Before a game they all want the same cut. After, they want it back."],
@@ -62,7 +63,7 @@ export const STREET_VOICES: readonly StreetVoice[] = [
     },
   },
   {
-    id: "city-drip", name: "Drip Shop", at: "at the counter of Drip Shop, folding",
+    id: "city-drip", name: "Dot", at: "the keeper, at the counter of Drip Shop, folding",
     lines: {
       day: ["New rail's out. Don't touch the white.", "My sister did the window. I did everything else. It says so nowhere."],
       night: ["We close when the drop goes off.", "Try it under this light, then under the street's. It's two different shirts."],

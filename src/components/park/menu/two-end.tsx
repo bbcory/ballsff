@@ -8,7 +8,7 @@ export function twoWordOf(row: number, was: number, best: number): string {
   if (row) return row === best ? "One more for a new best" : best + 1 - row <= near ? `${best + 1 - row} more for a new best` : "";
   return was > 1 ? (was >= best ? "Your best streak" : `${was} in a row before that`) : "";
 }
-export function TwoEnd({ over, short, tries, row, was, best, week, onAgain, onLeave }: { /** This week's team (lib/park/football/two/week.ts): its word comes before his own best. */ week?: string | null | undefined; over: "touchdown" | "stopped" | "picked"; /** Yards that were missing. */ short: number; /** In how many tries. */ tries: number; row: number; was: number; best: number; onAgain: () => void; onLeave: () => void }) {
+export function TwoEnd({ over, short, tries, row, was, best, week, next, onAgain, onLeave }: { /** This week's team (lib/park/football/two/week.ts): its word comes before his own best. */ week?: string | null | undefined; over: "touchdown" | "stopped" | "picked"; /** Yards that were missing. */ short: number; /** In how many tries. */ tries: number; row: number; was: number; best: number; /** Who walks in next, and what they do. */ next?: string | undefined; onAgain: () => void; onLeave: () => void }) {
   const td = over === "touchdown", first = td && row > best;
   return (
     <GoEnd
@@ -19,6 +19,7 @@ export function TwoEnd({ over, short, tries, row, was, best, week, onAgain, onLe
       total={td ? row : 0}
       best={first}
       word={week || twoWordOf(row, was, best)}
+      note={next}
       says={td ? `Touchdown. ${row} in a row.` : `${short} yards short.`}
       button={td ? "Next one" : "Again"}
       onNext={onAgain}

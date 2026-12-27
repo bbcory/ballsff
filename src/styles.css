@@ -4697,6 +4697,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-thread { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: .32rem; padding: 1rem .9rem; overflow-y: auto; overscroll-behavior: contain; }
 .cr-msg { max-width: 80%; align-self: flex-start; }
 .cr-msg p { padding: .6rem .9rem .65rem; border-radius: 1.25rem; border-bottom-left-radius: .4rem; font-size: 1.0313rem; line-height: 1.34; overflow-wrap: anywhere; background: color-mix(in oklab, var(--foreground) 12%, var(--background)); }
+.cr-msg-note { align-self: center; max-width: 88%; margin: .5rem 0; text-align: center; font-size: .9375rem; font-style: italic; line-height: 1.35; color: var(--muted-foreground); }
 .cr-msg[data-me] { align-self: flex-end; margin: .35rem 0; }
 .cr-msg[data-me] p { border-radius: 1.25rem; border-bottom-right-radius: .4rem; background: var(--primary); color: var(--primary-foreground); font-weight: 550; }
 .cr-msg[data-new] { animation: cr-msg .3s cubic-bezier(.2, 1.2, .35, 1) backwards; transform-origin: 0 100%; }

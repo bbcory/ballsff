@@ -1,0 +1,131 @@
+/**
+ * Career, the new story — who stands in a scene and what he looks like. Everybody is the game's own player model, as still pictures (one drawn once
+ * per person, so a talk never runs a second live model on a phone): the story's own people as they were made (career/tale/faces.ts), the parent like
+ * whoever he built, everybody else with a look of their own. Away from the game (home, the bus) people wear their own clothes, him too. Only a
+ * phone that can't draw them shows flat shapes (`Extra` in extra.tsx). A person looks the same every time: it all comes from his id and the seed.
+ */
+import { useEffect, useState } from "react";
+import { BEARDS, HAIRS, HEADS, SKINS } from "@/components/rebuild/athlete/hero-look";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { READY_FITS } from "@/components/park/clothes/ready-fits";
+import { gearOfOutfit, loadPrints, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
+import { figurePlayer } from "@/lib/career/tale/faces";
+import { type Person, whoIs } from "@/lib/career/tale/who";
+import type { CareerLook, CareerPlayer, CareerSave } from "@/lib/career/contract";
+import { makeRng, mixSeed } from "@/lib/games/rng";
+
+export type Colors = { c: string; c2: string; word: string };
+export type ExtraKind = "mom" | "dad" | "coach" | "writer" | "light" | "kid" | "man";
+export interface Someone {
+  id: string;
+  name: string;
+  seed: number;
+  skin: string;
+  /** What he is drawn as on a phone that can't draw the model (extra.tsx). */
+  flat?: ExtraKind;
+  /** On his team: in his colors. */
+  mate: boolean;
+  /** Who he is in this story: face, clothes (career/tale/who.ts). */
+  who?: Person;
+}
+/** Where nobody is in a uniform: at home, at Lou's cart after the game, on the bus, in the car. */
+export const awayFromTheGame = (scene: { id: string; place?: string }) => ["home", "bus", "campus"].includes(scene.place ?? "") || /^(nba|nfl|all)\.(home|parent)\./.test(scene.id);
+/** Ids and names that are no players, for the flat stand-in. */
+const FLAT: [RegExp, ExtraKind][] = [
+  [/coach|promiser/i, "coach"],
+  [/^writer$|reporter|press/i, "writer"],
+  [/^other$/, "light"],
+  [/^mom$|mother/i, "mom"],
+  [/^dad$|father/i, "dad"],
+  [/scout|agent|doctor|teacher|owner|driver|janitor|principal|\bgm\b/i, "man"],
+];
+export function someone(save: CareerSave, id: string, name: string, team?: string): Someone {
+  const seed = mixSeed(save.seed, `tale-face-${id}`), r = makeRng(seed);
+  const skin = SKINS[r.int(SKINS.length)]!;
+  const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : id === "kid" && save.player.age < 22 ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
+  const who = whoIs(save, id, name, undefined, team) ?? undefined;
+  return { id, name, seed, skin, mate: who?.mate ?? save.tale?.people[id]?.where === "team", ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
+}
+
+/** A player nobody made by hand: a head, a cut and a beard that go together, always the same for the same person. */
+export function lookFor(w: Someone, age: number): CareerLook {
+  const r = makeRng(w.seed), pick = <T,>(xs: readonly T[]) => xs[r.int(xs.length)]!;
+  const dark = (SKINS as readonly string[]).indexOf(w.skin) > 5;
+  const heads = HEADS.filter((h) => ((h.w["euro"] ?? 0) > 0.5) !== dark);
+  const cuts = HAIRS.filter((h) => (dark ? h.group !== "Long" && !["straight", "slick", "sidepart", "spiky", "crew"].includes(h.v) : h.group === "Short" && h.v !== "waves"));
+  const color = dark ? "#17120f" : pick(["#17120f", "#3a2718", "#5b3a21"]);
+  return { skin: w.skin, head: pick(heads.length ? heads : HEADS).v, face: {}, hair: { style: pick(cuts.length ? cuts : HAIRS).v, color }, beard: { style: age < 20 || r.next() < 0.4 ? "none" : pick(BEARDS.slice(1)).v, color }, shape: {}, tattoos: {}, brow: { style: 11 }, marks: {} };
+}
+
+const drawn = new Map<string, string>();
+/** One picture after another: two models built at once is a stutter on a phone. */
+let line: Promise<unknown> = Promise.resolve();
+type Model = Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">;
+const keyOf = (p: Model, colors: Colors) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors]);
+async function still(p: Model, colors: Colors): Promise<string | null> {
+  const key = keyOf(p, colors);
+  const had = drawn.get(key);
+  if (had) return had;
+  const { PlayerView, lookPatch } = await import("../player3d-view");
+  // (Clothes come down as small files of their own; without them he would be drawn in a plain uniform.)
+  const worn = p.gear["home"];
+  if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
+  const view = new PlayerView(document.createElement("canvas"), 560);
+  try {
+    const gear = p.gear["home"] ?? {};
+    const pic = await view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
+    if (pic) drawn.set(key, pic);
+    return pic;
+  } finally {
+    view.dispose();
+  }
+}
+/** The pictures of these players, as they get ready. `null` = this phone can't draw him, and he is drawn flat instead. */
+export function useStills(list: { id: string; model: Model; colors: Colors }[]): Record<string, string | null> {
+  const [pics, setPics] = useState<Record<string, string | null>>(() => Object.fromEntries(list.flatMap((x) => (drawn.has(keyOf(x.model, x.colors)) ? [[x.id, drawn.get(keyOf(x.model, x.colors))!]] : []))));
+  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors)}`).join("|");
+  useEffect(() => {
+    let gone = false;
+    for (const x of list) {
+      const job = line.then(() => (gone ? null : still(x.model, x.colors).catch(() => null)));
+      line = job;
+      void job.then((pic) => !gone && setPics((was) => ({ ...was, [x.id]: pic })));
+    }
+    return () => void (gone = true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return pics;
+}
+const plain = { c: "#4a5262", c2: "#d6d9df", word: "" };
+type Drawn = { id: string; model: Model; colors: Colors };
+const dressed = (model: Model, o: Outfit): Model => ({ ...model, sport: "nba", gear: { home: gearOfOutfit(o) } });
+/** Clothes of his own with no number on them, the same every time: for whoever has picked none. */
+const ownClothes = (seed: number): Outfit => {
+  const fits = READY_FITS.filter((x) => !x.outfit.number);
+  return fits[seed % fits.length]!.outfit;
+};
+const picked = () => {
+  try {
+    return !!window.localStorage.getItem("bb-park-outfit");
+  } catch {
+    return false;
+  }
+};
+/** The player himself: as he is in uniform, or away from the game in the clothes picked in the closet. */
+export const mine = (me: CareerPlayer, colors: Colors, street: boolean, seed: number): Drawn => ({ id: "me", model: street ? dressed(me, picked() ? myOutfit() : ownClothes(seed)) : me, colors });
+/** The model of somebody who isn't him. `street`: away from the game, so nobody is in a uniform. */
+export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = false): Drawn {
+  const shirt = w.mate ? colors : plain;
+  const r = makeRng(mixSeed(w.seed, "body"));
+  if (w.who) {
+    const { face, outfit } = w.who;
+    const model = figurePlayer(face) as unknown as Model;
+    const own = outfit ?? (street ? (face.wear["usual"] ?? ownClothes(w.seed)) : undefined);
+    if (own) return { id: w.id, model: dressed(model, own), colors: shirt };
+    const num = face.game ? Object.values(face.game)[0]! : face.num || String((w.seed % 54) + 1);
+    return { id: w.id, model: { ...model, sport: me.sport, num: num === me.num ? "8" : num }, colors: shirt };
+  }
+  const ht = Math.round(me.body.ht + (r.next() - 0.5) * 5), wt = Math.round(me.body.wt + (r.next() - 0.5) * 24);
+  const model: Model = { id: `tale-${w.id}`, last: w.name.split(" ").at(-1) ?? "", num: "8", sport: me.sport, body: { ...me.body, ht, wt }, look: lookFor(w, me.age), gear: {} };
+  return { id: w.id, model: dressed(model, ownClothes(w.seed)), colors: shirt };
+}

@@ -17,6 +17,7 @@ import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
+import { holdMaking } from "@/components/rebuild/gameday/audio/mix";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { loadAthletes } from "../../athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
@@ -27,7 +28,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { parkBoard } from "@/lib/park/game/rules";
 import { mateCall, parkCall } from "./park-calls";
 import { afterShot, FoeBar, type FoeBarHandle, lay, lookOf } from "./shot-bar";
-import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
+import { ArcadeHud, flowOn, guardOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
@@ -359,6 +360,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The court that has been shown (a new one, after the phone took the old one's graphics away, is built again first). */
   const shownCourt = useRef<object | null>(null);
 
+  // (The sounds are made once the court is up, not while it loads: audio/mix.ts.)
+  useEffect(() => {
+    holdMaking(!up && !no3d && !failed);
+    return () => holdMaking(false);
+  }, [up, no3d, failed]);
   /** A game that comes from outside (the park, a career, two phones) brings its own men and colors. */
   const brought = !!online;
   useEffect(() => {
@@ -603,7 +609,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
-    const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
+    const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })
@@ -760,6 +766,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const his = mateCall(ev, { me: mineAt.current, team: myTeamRef.current }, (i) => s.ents[i]?.team);
         if (his) setMateSays({ id: ev.n, ...his });
       }
+      // (Five on five and career: his hand went up on time, small, over the shooter. arcade.ts `guard`.)
+      if (!s.park && ev.k === "hand" && ev.by === s.ctrl[1] && sideRef.current === 1) buzz("light"), setMateSays({ id: ev.n, who: ev.e, text: "On time" });
       if (!ears.current) hear(s, ev, s.game ? 0 : 0);
       if (ev.k === "release" && ev.auto) continue;
       if (ev.k === "release") {
@@ -1091,7 +1099,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             const look = lookOf(sh);
             meterFill.current!.style.height = `${(look.fill * 100).toFixed(2)}%`;
             lay(meterGood.current, look.edge), lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
-          }
+          } else if (sh.free !== undefined) {
+            // (Five on five, career: hollow is what the man on him has taken.)
+            const was = Math.max(sh.free, 1.2);
+            lay(meterWas.current, was - half > 0.35 ? { at: clamp01((sh.ideal - was) / span), high: clamp01((was * 2) / span) } : null);
+          } else if (meterWas.current) meterWas.current.style.opacity = "0";
           meterHold.current = now;
         } else {
           if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";

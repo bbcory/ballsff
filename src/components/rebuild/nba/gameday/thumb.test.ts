@@ -196,7 +196,12 @@ describe("basketball's right thumb", () => {
     const me = s.ents[s.ctrl[0]]!;
     const d = s.ents[me.man]!;
     [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
-    expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
+    // (His very first time with the ball in range, in a game of five: how SHOOT works, before anything else. Once he has shot, or made any move here, never.)
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("shoot");
+    expect(lessonFor(s, me, "ball", { shoot: 1 }, null)).toBe("attack");
+    [me.x, me.y] = [25, 70];
+    expect(lessonFor(s, me, "ball", {}, null)).not.toBe("shoot");
+    [me.x, me.y] = [25, 28];
     expect(lessonFor(s, me, "ball", { attack: 1 }, null)).toBe("attack");
     // The pass comes second; nothing else until both are known, and the step back last.
     const mate = s.side(0).find((m) => m !== me)!;
@@ -235,11 +240,13 @@ describe("basketball's right thumb", () => {
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1, attack: 2, cross: 2 }, null)).not.toBe("pass");
   });
-  it("Park with teammates: walking and shooting come first there too, in the full-court game they don't", () => {
+  it("Park with teammates: walking and shooting come first there too; the full-court game only says how to shoot, once", () => {
     const s = game();
     const me = s.ents[s.ctrl[0]]!;
     [me.x, me.y, me.act] = [25, 28, "idle"];
-    expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
+    // (The full-court game says how SHOOT works once, to somebody who has never played here, and never how to walk.)
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("shoot");
+    expect(lessonFor(s, me, "ball", { shoot: 1 }, null)).toBe("attack");
     Object.assign(s, { park: { clear: true, check: null } });
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");

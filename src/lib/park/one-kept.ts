@@ -11,7 +11,7 @@
  * it is over. The row that loss ended is held (`offer`) only until the next game opens: a new row drops it, `backOne` takes it up.
  */
 import type { ParkSave } from "./game/game";
-import { afterOne, NO_ROW, ONE, type OneRow, type OneScore } from "./game/one";
+import { afterOne, NO_ROW, numberOf, ONE, type OneRow, type OneScore } from "./game/one";
 import type { Store } from "./kept";
 
 /** The game he is in. */
@@ -63,7 +63,7 @@ function rowOf(v: unknown): OneRow {
 function gameOf(v: unknown, row: OneRow): OneGame | null {
   const g = v as Partial<OneGame> | null;
   // (The man is the row's next one, whatever the store says.)
-  if (!g || typeof g !== "object" || !whole(g.seed) || g.number !== row.won.length + 1) return null;
+  if (!g || typeof g !== "object" || !whole(g.seed) || (g.number !== row.won.length + 1 && g.number !== numberOf(row))) return null;
   const s = g.save as Partial<ParkSave> | null | undefined;
   const score = s ? scoreOf(s.score) : null;
   const save: ParkSave | null =
@@ -117,7 +117,7 @@ export function beginOne(s: Store | null, seed: number, you: number | null): One
   const k = keptOne(s);
   if (k.game) return { ...k, game: k.game };
   // (A new game is not the one run back: the offer is gone.)
-  const game: OneGame = { number: k.row.won.length + 1, seed, you, save: null, plays: PLAYS };
+  const game: OneGame = { number: numberOf(k.row), seed, you, save: null, plays: PLAYS };
   const v = { row: k.row, game, used: k.used, offer: null };
   write(s, v);
   return v;
@@ -130,7 +130,7 @@ export function backOne(s: Store | null, seed: number, you: number | null): (One
   const k = keptOne(s);
   if (!k.offer) return null;
   const row: OneRow = { won: k.offer, best: k.row.best };
-  const v = { row, game: { number: row.won.length + 1, seed, you, save: null, plays: PLAYS }, used: true, offer: null };
+  const v = { row, game: { number: numberOf(row), seed, you, save: null, plays: PLAYS }, used: true, offer: null };
   write(s, v);
   return v;
 }

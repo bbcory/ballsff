@@ -41,6 +41,9 @@ export const playsOn = () => !(import.meta.env.DEV && typeof window !== "undefin
 /** Chase-downs, lobs finished in the air, off the glass, dives (`ArcadeRules.stunts`). `?stunts=0` on a test page shows it without. */
 export const stuntsOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("stunts") === "0");
 
+/** Park's defense for his own man, and a gold that shrinks with a man on him (`ArcadeRules.guard`). `?guard=0` on a test page shows it without. */
+export const guardOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("guard") === "0");
+
 const TAUGHT = "bb-hoop-arcade";
 const taught = () => {
   try {
