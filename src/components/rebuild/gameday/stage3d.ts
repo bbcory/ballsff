@@ -115,6 +115,10 @@ const INHAND = 0.92;
 const HOMES = 0.075;
 /** Free football: out of the thrower's hand on to its flight (seconds). */
 const LEAVES = 0.2;
+/** ONE ON ONE: so much later than meant he throws at the latest (air-practice.ts). */
+const WAITS = 1.4, /** And he does it while the corner is no farther in front of his man than this (COVER.throws there). */ AHEAD1 = 4.2;
+/** TWO ON TWO: the snap is this long in the air (two-on-two.ts TWO.snap, a picture less). */
+const SNAPS = 0.25;
 /** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
 const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
@@ -3041,12 +3045,19 @@ export class Stage {
   private threw1: { passer: Passer; has: boolean; way: 1 | -1 } | null = null;
   private wasPasser: string | null = null;
   private throwing(sim: PlaySim) {
-    const s = sim as unknown as OneRules & { passer?: Passer | null; way?: number; kind?: string }, f = sim.free;
+    const s = sim as unknown as OneRules & { passer?: Passer | null; way?: number; kind?: string; cb?: { y: number; vy: number } | null; wr: { y: number; vy: number } }, f = sim.free;
     this.threw1 = null;
     if (!f || s.passer || (f.feel ?? "A") === "A" || typeof s.throwAt0 !== "number" || !this.real) return;
     let back = false;
     for (const a of this.airMen.values()) if (a.flick) back = true;
-    const one = this.onePasser.says({ t: sim.t, gone: s.gone, throwAt0: s.throwAt0, flicked: s.flicked, high: /^(deep|fade|shoulder|over|wide)$/.test(s.kind ?? ""), qb: s.qb, wr: s.wr, held: f.held, ball: !!f.ball }, back);
+    // (He waits until the corner is in front of his man, but not far: how long that takes at the speed they have.)
+    let likely = s.throwAt0;
+    if (s.cb && Number.isFinite(likely) && s.gone < 0) {
+      const w1 = (s.way ?? 1) < 0 ? -1 : 1, lead = (s.cb.y - s.wr.y) * w1, more = (s.cb.vy - s.wr.vy) * w1, last = s.throwAt0 + WAITS;
+      for (likely = Math.max(likely, sim.t); likely < last; likely += 0.05) if (((l) => l > 0.3 && l < AHEAD1)(lead + more * (likely - sim.t))) break;
+      likely = Math.min(likely, last);
+    }
+    const one = this.onePasser.says({ t: sim.t, gone: s.gone, likely, throwAt0: s.throwAt0, flicked: s.flicked, high: /^(deep|fade|shoulder|over|wide)$/.test(s.kind ?? ""), qb: s.qb, wr: s.wr, held: f.held, ball: !!f.ball }, back);
     if (one) this.threw1 = { ...one, way: (s.way ?? 1) < 0 ? -1 : 1 };
   }
   /** A ball that has just left his hand: from where that was drawn to where the rules have it, in a moment. */
@@ -3054,7 +3065,7 @@ export class Stage {
   private leaving(sim: PlaySim, dt: number): number {
     const l = this.leaves9, ball = sim.free!.ball!, p = this.ball.position, who = (sim as { passer?: Passer | null }).passer ?? this.threw1?.passer;
     if (l.ball !== ball) {
-      const from = who?.does === "threw" && !sim.free!.dead ? this.rigs.get(who.who) : undefined;
+      const from = who && /^(winds|threw)$/.test(who.does) && !sim.free!.dead ? this.rigs.get(who.who) : undefined;
       l.ball = ball;
       l.t = 9;
       if (from && l.by.copy(from.hand).sub(p).length() < 4.5) l.t = 0;
@@ -5405,6 +5416,16 @@ export class Stage {
       this.ballShadow.visible = true;
       this.ballShadow.position.set(b.x - HALF, 0.04, -b.y);
       this.ballShadow.scale.set(0.8, 0.8, 1);
+      // (On its way back to the quarterback of free football: off the grass and into his hands.)
+      const q9 = sim.free && (sim as { passer?: Passer | null }).passer, to9 = q9 && q9.does === "snap" ? this.rigs.get(q9.who) : undefined;
+      if (to9 && q9) {
+        const u = clamp((sim.t - q9.since) / SNAPS, 0, 1);
+        this.ball.position.lerp(to9.hand, u);
+        this.ball.position.y += Math.sin(u * Math.PI) * 0.35;
+        this.ball.rotation.set(-this.spin * 0.4, 0, 0);
+        this.ballShadow.position.set(this.ball.position.x, 0.04, this.ball.position.z);
+        size = 1 - (1 - HELD) * u;
+      }
     }
 
     if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
