@@ -10,7 +10,8 @@
  * `seesOf` (an AirPractice); TWO ON TWO fills a CatchSees of its own.
  *
  * The thumb: when the view comes round, a direction he is already pushing goes on meaning the same way on the FIELD until he lets go or clearly
- * changes it; from then on it means what the picture shows. The turn is on a clock of its own (`TURN.secs`), eased at both ends, round the inside of
+ * changes it; from then on it means what the picture shows (while it turns: the picture it is turning to). A small move of it meanwhile takes him
+ * the way the thumb moved in the picture as it is at that moment (`CatchCam.thumb`). The turn is on a clock of its own (`TURN.secs`), eased at both ends, round the inside of
  * the field, and the camera never rolls.
  */
 import type { CamWant } from "./stage3d";
@@ -21,16 +22,31 @@ export const CATCH_VIEWS: readonly CatchView[] = ["behind", "qb", "ball"];
 export const VIEW_NAME: Readonly<Record<CatchView, string>> = { behind: "behind", qb: "QB", ball: "ball" };
 export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.indexOf(v) + 1) % CATCH_VIEWS.length]!;
 
-/** How long the turn takes (seconds), and how far a thumb that is down must move round before it counts as a new direction (radians). */
-export const TURN = { secs: 0.45, change: (60 * Math.PI) / 180, still: 0.1 } as const;
 /**
- * The view from in front of him. `back`: how far the camera stands from the point it follows at least; `beyond`: how far past the spot where the ball is
- * to be met it stays, so that the spot is never behind it or under the picture's lower edge; `toSpot`: how much of the way from him to that spot the
- * followed point lies; `most`: it never stands farther off than this; `height` and how much more for each yard farther off; `ahead`: how far past the
- * point it looks, toward the passer; `tilt`: how far down it looks with nothing in the air (radians), `half`: how far above and below that the picture
- * shows what matters (a little less than half of what a phone on its side sees); `pace`: how fast it gets to its place once a ball is in the air.
+ * How long the turn takes (seconds), how far a thumb that is down must move round before it counts as a new direction (radians), and how little is no
+ * thumb at all. `open`: the same while he is going for a ball in a picture that has come round under his thumb and stands. There the thumb that
+ * meant "ahead" points at the top of the picture and he runs toward its bottom, and a ball that comes short is behind him, at the top: with a quarter
+ * turn no thumb could send him back for it (found by Checking, Dec 26, 2026). With the ball in his hands nobody wants back, and a quarter turn it stays.
+ * (Not `const`: a count can set `open` to a quarter turn, which is the rule without it.)
  */
-export const FRONT = { back: 13, beyond: 14, toSpot: 0.5, most: 36, height: 5.2, rise: 0.08, ahead: 10, tilt: (11 * Math.PI) / 180, half: (17 * Math.PI) / 180, speed: 7, pace: 6 } as const;
+export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 };
+/**
+ * The view from in front of him (the corner's view, air-shot.ts COVER, a little nearer). `back`, `height`, `ahead`: how far off, how high, how far past him
+ * it looks, toward the passer. The spot where the ball is to be met lies between him and the camera, so the camera stays at least `past` yards beyond it
+ * (up to `most` under a high ball: the ball needs the top of the picture and the spot the bottom) and goes `rise` higher for every yard that takes on top.
+ * `toSpot`: how much of the way across to the spot the followed point lies. It looks down `down` with nothing in the air (radians), then just far enough
+ * for the spot to be `low` of the way down the lower half of the picture, never so far that the ball is nearer the top than `high` of the upper half;
+ * `half`: half the picture's height as an angle on a phone on its side (the narrowest there is). `pace`: how fast all of it gets to its place.
+ */
+export const FRONT = { back: 11, height: 6.2, ahead: 7, past: 10, most: 16, rise: 0.12, toSpot: 0.5, down: 0.26, low: 0.78, high: 0.82, half: (21.5 * Math.PI) / 180, pace: 7 } as const;
+/**
+ * When the view from the front comes back: "ball" (`early`) and "QB" (`qbEarly`) can begin this long before the ball is due (seconds). 0, at the
+ * catch, is what is used: begun 0.3 s before it, the picture was in the fastest part of its swing just as he timed his jump, and field, fence and
+ * crowd rushed past in the one moment this view is for (Checking's film, Dec 26, 2026). My count (scripts/air/cam-run.ts, feel B, points after the
+ * catch against "behind") liked the early turn: at the catch "QB" about 10% and "ball" about 30% fewer, 0.3 s early "QB" the same and "ball" 17%
+ * fewer; Checking's count saw no difference. (Not `const`: the count tries others.)
+ */
+export const END = { early: 0, qbEarly: 0 };
 
 /** What a game shows the camera. Field yards; `heading`: which way the picture looks from behind him (radians, 0 = up the field). */
 export interface CatchSees {
@@ -38,8 +54,8 @@ export interface CatchSees {
   heading: number;
   /** The middle of the ground across: the camera comes round on that side. */
   mid: number;
-  /** The ball while it is in the air on its way to somebody: where it is and where it is to be met. Null otherwise. */
-  ball: { x: number; y: number; z: number; aim: { x: number; y: number } } | null;
+  /** The ball while it is in the air on its way to HIM: where it is, where it is to be met, and how long until then (seconds). Null otherwise. */
+  ball: { x: number; y: number; z: number; aim: { x: number; y: number }; left?: number | undefined } | null;
   /** He has it (caught it, or runs with it). */
   has: boolean;
   /** This ball is over. */
@@ -48,7 +64,7 @@ export interface CatchSees {
   covers?: boolean;
 }
 
-/** Does this view look at him from the front right now? */
+/** Does this view look at him from the front right now? (Without what `END` adds: that needs to know where the picture was, and is `CatchCam`'s.) */
 export function faces(view: CatchView, s: CatchSees): boolean {
   if (view === "behind" || s.covers || s.has) return false;
   // (qb: from the line-up on. ball: from the throw on; a ball that wasn't caught leaves it there until the next line-up, there is nothing to turn back for.)
@@ -58,20 +74,30 @@ export function faces(view: CatchView, s: CatchSees): boolean {
 /** The shot from in front of him, before it is swung round (the swing is `CatchCam`'s). */
 export function frontShot(s: CatchSees): Omit<CamWant, "orbit" | "round"> {
   const m = s.me, b = s.ball, [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)];
-  const level = (back: number, height: number, tilt: number) => height - Math.tan(tilt) * (back + FRONT.ahead);
-  if (!b) return { fx: m.x, fy: m.y, back: FRONT.back, height: FRONT.height, ahead: FRONT.ahead, lookUp: level(FRONT.back, FRONT.height, FRONT.tilt), speed: FRONT.speed, flip: false, lift: 0, pan: 1 };
-  // How far ahead of him it comes down: the camera stands past that spot, and follows a point between him and it.
-  const far = Math.max(0, (b.aim.x - m.x) * dx + (b.aim.y - m.y) * dy), k = FRONT.toSpot;
-  const back = Math.min(FRONT.most, Math.max(FRONT.back, far * (1 - k) + FRONT.beyond)), height = FRONT.height + (back - FRONT.back) * FRONT.rise;
-  const [fx, fy] = [m.x + (b.aim.x - m.x) * k, m.y + (b.aim.y - m.y) * k], [ex, ey] = [fx + dx * back, fy + dy * back];
-  // It looks down far enough for the spot on the grass, and never so far that the ball leaves the picture at the top.
-  const spot = Math.atan2(height, Math.max(1, Math.hypot(b.aim.x - ex, b.aim.y - ey))), ball = Math.atan2(b.z - height, Math.max(1, Math.hypot(b.x - ex, b.y - ey)));
-  const tilt = Math.min(Math.max(FRONT.tilt, spot - FRONT.half), FRONT.half - ball);
-  return { fx, fy, back, height, ahead: FRONT.ahead, lookUp: level(back, height, tilt), speed: FRONT.speed, rate: FRONT.pace, flip: false, lift: 0, pan: 1 };
+  // How far ahead of him it comes down, and how far to his side.
+  const lead = b ? Math.max(0, Math.min(30, (b.aim.x - m.x) * dx + (b.aim.y - m.y) * dy)) : 0, aside = b ? (b.aim.x - m.x) * dy - (b.aim.y - m.y) * dx : 0;
+  // How far beyond the spot the camera has to be. A ball high up there needs the top of the picture, and the spot the bottom: both fit only from farther off.
+  let past: number = FRONT.past;
+  if (b) {
+    const over = Math.atan2(b.z - FRONT.height, Math.max(4, lead + past - ((b.x - m.x) * dx + (b.y - m.y) * dy)));
+    past = Math.min(FRONT.most, Math.max(past, FRONT.height / Math.tan(Math.max(0.2, (FRONT.low + FRONT.high) * FRONT.half - Math.max(0, over)))));
+  }
+  const more = Math.max(0, lead + past - FRONT.back), back = FRONT.back + more * 0.4, height = FRONT.height + more * FRONT.rise;
+  // (The camera is `back` beyond the point it follows: with a ball far in front of him the point goes out towards it, and he is small for a moment and comes on.)
+  const on = more * 0.6, eye = on + back;
+  // How far down it looks: for the spot on the ground in front of it, and for the ball up there beyond him.
+  let down: number = FRONT.down;
+  if (b) {
+    const spot = Math.atan2(height, Math.max(1, eye - lead)), ball = Math.atan2(height - b.z, Math.max(1, eye - ((b.x - m.x) * dx + (b.y - m.y) * dy)));
+    down = Math.min(Math.max(down, spot - FRONT.low * FRONT.half), ball + FRONT.high * FRONT.half);
+  }
+  const side = aside * FRONT.toSpot;
+  return { fx: m.x + dx * on + dy * side, fy: m.y + dy * on - dx * side, back, height, ahead: FRONT.ahead, lookUp: height - Math.tan(down) * (back + FRONT.ahead), speed: FRONT.pace, rate: FRONT.pace, flip: false, lift: 0, pan: 1 };
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
 export class CatchCam {
   view: CatchView;
@@ -80,10 +106,15 @@ export class CatchCam {
   private side: 1 | -1 = 1;
   /** Where the picture is going: false behind him, true in front of him. */
   private front = false;
-  /** What the thumb means: false as from behind him, true as from in front. And the direction it had when the picture began to turn under it. */
-  private means = false;
-  private held: [number, number] | null = null;
-  private down = false;
+  /** The picture has begun to come back before the catch: it stays behind him, caught or not, until the next ball is in the air. */
+  private ran = false;
+  /**
+   * What the thumb means: its direction in the picture (radians) when it was put down or last clearly changed, and how far round the picture it was
+   * meant in stands (`turned`). `ahead`: that picture is the one this turn is going to, not the one on the screen yet. Null: let go.
+   */
+  private meant: { thumb: number; turned: number; ahead: boolean } | null = null;
+  private last: number | null = null;
+  private has = false;
   constructor(view: CatchView = "behind") {
     this.view = view;
   }
@@ -91,21 +122,45 @@ export class CatchCam {
   get round(): number {
     return smooth(this.u);
   }
+  /** The same as an angle, with its side (radians): a thumb at angle a in the picture points at a - turned as from behind him. */
+  get turned(): number {
+    return this.side * Math.PI * smooth(this.u);
+  }
+  /** Where this turn ends. */
+  private get goal(): number {
+    return this.front ? this.side * Math.PI : 0;
+  }
+  private wants(s: CatchSees): boolean {
+    if (this.view === "behind" || s.covers) return false;
+    // (Coming back before the catch: it is on its way behind him as he gets it, and stays there, caught or not, until the next ball is in the air.)
+    const early = this.view === "ball" ? END.early : END.qbEarly, soon = !!s.ball && early > 0 && s.ball.left !== undefined && s.ball.left <= early;
+    if (soon) this.ran = true;
+    else if (s.ball || (!s.has && !s.over)) this.ran = false;
+    if (this.ran) return false;
+    return faces(this.view, s);
+  }
   /**
    * The shot to draw. `behind`: the game's own shot from behind him, as it would draw it. `cut`: a new line-up, the picture starts where it belongs.
    * Call once a picture, before `thumb`.
    */
   shot(s: CatchSees, behind: CamWant, dt: number, cut = false): CamWant {
-    const front = faces(this.view, s);
-    // (Round the inside of the field, and back the same way: decided as a turn begins.)
-    if (this.u === 0 || cut) this.side = s.me.x > s.mid ? -1 : 1;
+    if (cut) this.ran = false;
+    const front = this.wants(s);
+    if (front !== this.front || cut) {
+      // (Round the inside of the field. Running back down the field the picture looks the other way, and so does "inside". In front of him both ways
+      //  round are the same picture, so the way back is chosen anew.)
+      if (this.u === 0 || this.u === 1 || cut) this.side = (s.me.x > s.mid ? 1 : -1) * (Math.cos(s.heading) < 0 ? -1 : 1) > 0 ? 1 : -1;
+      // (A new turn: a thumb that was ahead of the last one is in the picture it was meant in, like any other.)
+      if (this.meant) this.meant.ahead = false;
+    }
     this.front = front;
+    this.has = s.has;
     this.u = cut ? (front ? 1 : 0) : Math.max(0, Math.min(1, this.u + ((front ? 1 : -1) * dt) / TURN.secs));
-    // (No thumb on the screen: the next one means what the picture shows.)
-    if (cut || !this.down) (this.means = front), (this.held = null);
+    // (A new line-up under a thumb that is down: it means what the new picture shows.)
+    if (cut && this.meant && this.last !== null) this.meant = { thumb: this.last, turned: this.goal, ahead: false };
     const e = this.round;
     if (e === 0) return behind;
-    const f = frontShot(s), o = behind.orbit ?? -s.heading;
+    const f = frontShot(s);
     return {
       ...behind,
       fx: mix(behind.fx, f.fx, e),
@@ -113,31 +168,41 @@ export class CatchCam {
       back: mix(behind.back, f.back, e),
       height: mix(behind.height, f.height, e),
       ahead: mix(behind.ahead, f.ahead, e),
-      speed: mix(behind.speed, f.speed, e),
       lookUp: mix(behind.lookUp ?? 0, f.lookUp ?? 0, e),
-      // (With a ball in the air it gets to its place at a pace of its own: the spot is in the picture from early on.)
-      rate: e === 1 ? f.rate : behind.rate,
+      // (All of it at one pace: a camera that is round him before it is far enough off loses him for a moment.)
+      rate: f.rate,
       pan: 1,
       flip: false,
       // (The swing is this clock's own: the stage only has to be there.)
-      orbit: o + this.side * Math.PI * e,
+      orbit: (behind.orbit ?? -s.heading) - this.turned,
       round: 30,
     };
   }
   /**
-   * The thumb as it is on the picture (right, up; any length) → as the game takes it from behind him (right, up). While the picture turns under a
-   * thumb that is down, it keeps the meaning it had; let go, or moved clearly round, it means what the picture shows (or will show: a turn is short).
+   * The thumb as it is on the picture (right, up; any length) → as the game takes it from behind him (right, up).
+   *
+   * Where the thumb was put down goes on meaning the same way on the field, however the picture turns under it. What it has moved from there counts
+   * the way the picture on the screen shows it at that moment: the same way round while the picture is the one it was put down in, the other way
+   * round once he is seen from the other side, and less and less in between (seen from the side there is no left or right of his way). So a roll to
+   * the picture's left takes him to the picture's left at every step of a turn. Let go, or moved more than a quarter turn from where it was put
+   * down, it means what the picture shows; while the picture turns, the picture it is turning to: whoever puts his thumb somewhere new in a turn is
+   * ahead of the picture, not behind it. (Going for a ball in a picture that has come round and stands, 25 degrees are enough: TURN.open.)
+   *
+   * Call it when the thumb moves; calling it in every picture while a thumb is down is right too.
    */
   thumb(right: number, up: number): [number, number] {
     const len = Math.hypot(right, up);
-    this.down = len >= TURN.still;
-    if (!this.down) (this.means = this.front), (this.held = null);
-    else if (this.means !== this.front) {
-      if (!this.held) this.held = [right / len, up / len];
-      const cos = (this.held[0] * right + this.held[1] * up) / len;
-      if (cos < Math.cos(TURN.change)) (this.means = this.front), (this.held = null);
-    } else this.held = null;
-    return this.means ? [-right, -up] : [right, up];
+    if (len < TURN.still) return (this.meant = null), (this.last = null), [right, up];
+    const a = Math.atan2(up, right), now = this.turned;
+    this.last = a;
+    // (Going for a ball, the picture round and standing: he steers by what he sees much sooner. See TURN.open.)
+    const q0 = this.meant, open = !!q0 && !this.has && !q0.ahead && now === this.goal && Math.cos(now - q0.turned) < 0;
+    const q = !q0 || Math.abs(wrap(a - q0.thumb)) > (open ? TURN.open : TURN.change) ? (this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now }) : q0;
+    const k = q.ahead ? 1 : Math.cos(now - q.turned);
+    // (The picture it was meant in, or the thumb where it was put down: the thumb itself, to the last digit.)
+    if (k === 1 || a === q.thumb) return Math.cos(q.turned) < 0 ? [-right, -up] : [right, up];
+    const b = q.thumb - q.turned + wrap(a - q.thumb) * k;
+    return [Math.cos(b) * len, Math.sin(b) * len];
   }
 }
 
@@ -150,14 +215,14 @@ export function seesOf(s: {
   end: unknown;
   carry: unknown;
   mode: string;
-  free: { held: string | null; ball: { x: number; y: number; z: number; aim: { x: number; y: number }; loose: boolean } | null };
+  free: { t?: number; held: string | null; ball: { x: number; y: number; z: number; aim: { x: number; y: number; t?: number }; loose: boolean } | null };
 }): CatchSees {
-  const b = s.free.ball;
+  const b = s.free.ball, t = s.free.t;
   return {
     me: s.me,
     heading: s.heading,
     mid: (s.room.left + s.room.right) / 2,
-    ball: b && s.flying && !b.loose ? b : null,
+    ball: b && s.flying && !b.loose ? { x: b.x, y: b.y, z: b.z, aim: b.aim, left: b.aim.t !== undefined && t !== undefined ? b.aim.t - t : undefined } : null,
     has: !!s.carry || s.free.held === s.me.id,
     over: !!s.end,
     covers: s.mode === "corner",
