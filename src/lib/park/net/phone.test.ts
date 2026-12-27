@@ -678,6 +678,42 @@ describe("the app put away for a minute in the middle of a game", () => {
     expect(t.twoHosts).toBe(0);
   }, 120_000);
 
+  // Found by Basketball gameplay, Dec 26, 2026: in 6 games of 80 he still counted as here a second after his phone was put away. Two faults. A word he
+  // sent just before his goodbye arrived after it on an uneven line and brought him back for two seconds (seed 20, on a line that loses nothing). And
+  // his one goodbye was lost (the others, on a line that loses a tenth). His words are numbered now, and he says goodbye three times.
+  it("a friend's phone put away: the computer has his man a second later, whatever the line did to his last words", () => {
+    for (const [seed, lost] of [[20, 0], [37, 0], [12, 0.1], [14, 0.1], [25, 0.1], [29, 0.1], [31, 0.1]] as const) {
+      const t = squad(seed, 75, lost);
+      t.run(30);
+      t.sleep(2);
+      t.run(1);
+      expect(t.phone(0)!.state().here[2], `seed ${seed}`).toBe(false);
+      expect(t.phone(0)!.state().away[2], `seed ${seed}`).toBe(true);
+      // And he is back when he is back.
+      t.run(5);
+      t.wake(2);
+      t.run(2);
+      expect(t.phone(0)!.state().here[2], `seed ${seed}, back`).toBe(true);
+      expect(t.phone(0)!.state().away[2], `seed ${seed}, back`).toBe(false);
+    }
+  }, 120_000);
+  it("a word that was on its way before the goodbye doesn't bring him back, one sent after it does", () => {
+    const t = squad(20, 75, 0);
+    t.run(30);
+    const host = t.phone(0)! as unknown as { hearUp(seat: number, m: unknown): void; round: number };
+    const word = (n: number, bye = false) => ({ y: "U", t: host.round, s: 2, n, k: 0, st: [0, 0], b: [], e: -1, sv: null, ...(bye ? { bye: 1 } : {}) });
+    host.hearUp(2, word(1e6, true));
+    expect(t.phone(0)!.state().here[2]).toBe(false);
+    host.hearUp(2, word(1e6 - 1));
+    expect(t.phone(0)!.state().here[2]).toBe(false);
+    host.hearUp(2, word(1e6 + 1));
+    expect(t.phone(0)!.state().here[2]).toBe(true);
+    // (A phone that doesn't number its words yet is taken as before.)
+    host.hearUp(2, word(1e6 + 2, true));
+    host.hearUp(2, { ...word(0), n: undefined });
+    expect(t.phone(0)!.state().here[2]).toBe(true);
+  }, 60_000);
+
   it("the one whose phone runs the game: the next takes it at once with the score kept, and he comes back as a player, not as a second host", () => {
     const t = squad(42, 75, 0.1);
     t.run(30);

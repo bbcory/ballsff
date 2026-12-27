@@ -36,6 +36,23 @@ describe("the dives of free football", () => {
       expect(was).toBe(d.frames - 1);
     }
   });
+  it("falls short of his place for a ball that is nearer than his hands are drawn, all of it as it is there, never in a leap, and has made it up as he stands", () => {
+    const tall = 2.9, d = DIVES["dvAhead"]!, h = handsOf(d, false), near = 0.45 * tall, show = new DiveShow("dvAhead", false, 0, 0.7, 0);
+    const c = { n: 1, ends: "caught", t: 0.3, press: 0, body: { x: 0, y: 0, dir: 0, way: 0 }, ball: { x: h.right * tall, y: h.ahead * tall - near } };
+    const r = { doing: "dvAhead", show: (id: string) => ((r.doing = id), true), seek() {} }, m = { tall, leap: {}, contact: c, ground: null, down: 0 } as unknown as Parameters<DiveShow["falls"]>[0] & { leap: object | null; down: number; ground: unknown };
+    let was: readonly number[] = [0, 0], at30 = 0;
+    for (let i = 1; i <= 110; i++) {
+      const t = i / 60;
+      if (t > 0.7) (m.leap = null), (m.down = 1);
+      if (t > 1) m.ground = { up: 1.5 } as never;
+      show.falls(m, t, 1 / 60), show.step(r, m, t, 1 / 60);
+      expect(Math.hypot(show.short[0] - was[0]!, show.short[1] - was[1]!)).toBeLessThan(0.17);
+      was = [...show.short];
+      if (i === 19) at30 = show.short[1];
+    }
+    expect(at30).toBeCloseTo(-near, 1);
+    expect(Math.hypot(...show.short)).toBeLessThan(0.05);
+  });
   it("lies there as long as the rules have him down, then gets up; quicker when he jumps up", () => {
     for (const wants of ["stick", "jump"] as const) {
       const m = newMan({ id: "a", side: "o", tall: 3, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 97, hands: 97, hold: 80 }), w = newAir([m]);

@@ -183,13 +183,14 @@ export function want(p: PackId): Promise<boolean> {
   }
   return w;
 }
+/** Only a screen that shows them asks for these (`want`): before the game, the park, and the tackles of ONE ON ONE. No other game fetches them. */
+export const ON_ASKING = /-(pregame|park|lay)$/;
 const begun = new Set<Sport>();
 /** Once a game is running: the sport's packs, one after another, out of the way of everything else. */
 export function packsSoon(sport: Sport, after = 5000) {
   if (begun.has(sport) || !arcadeOn() || typeof window === "undefined") return;
   begun.add(sport);
-  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file && !/-(pregame|park)$/.test(p));
-  // (Moves for before the game come only when a screen that shows them asks: `want`.)
+  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file && !ON_ASKING.test(p));
   const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
   void (async () => {
     await wait(after);

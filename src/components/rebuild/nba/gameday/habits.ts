@@ -68,11 +68,15 @@ export function bodyOf(k: Habit | null, off: boolean, away: number, has: boolean
 }
 /** Against a man who keeps reaching he has it out at his side, an arm before it: so one sees the ball, and what the other one is after. */
 const AWAY: Body = { handle: "o_shield" };
+/** Steps after a check in which nobody who guards stands up. */
+export const DOWN_FIRST = 60;
 /** What this man's body says, one on one; null in every other game, and for a person's man (but for the ball he keeps from a man who reaches). */
 export function habitBody(sim: HoopSim, e: Ent): Body | null {
   const p = sim.park;
   if (!p?.rules.run) return null;
   const o = sim.ents[e.man];
   if (p.people.has(e.i)) return o && sim.handler()?.i === e.i && habitOf(sim, o.team) === "reaches" ? AWAY : null;
-  return bodyOf(habitOf(sim, e.team), standsOff(sim, e.team), o ? Math.hypot(o.x - e.x, o.y - e.y) : 0, sim.handler()?.i === e.i);
+  const has = sim.handler()?.i === e.i, body = bodyOf(habitOf(sim, e.team), standsOff(sim, e.team), o ? Math.hypot(o.x - e.x, o.y - e.y) : 0, has);
+  // (Straight from the check he is down in his stance like anybody: that he gives room, or waits on his toes, is seen once it has been live for a moment.)
+  return body?.tall && !has && p.rules.court && sim.n - p.live < DOWN_FIRST ? { guard: "guard" } : body;
 }

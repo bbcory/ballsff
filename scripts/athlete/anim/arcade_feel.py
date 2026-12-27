@@ -128,10 +128,48 @@ def lost():
     return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
 
 
+def checks():
+    """The Park, up top after a basket (nba/gameday/street.ts)."""
+    K = kit()
+    P, arm = K.Pack("nba-feel"), K.arm
+    # on his way up there: the ball between his forearm and his hip. From the waist up; he walks as he walks
+    FREE = arm(-0.26, 0.50, 0.10, (0.0, -0.75, 0.65), (0.85, 0.0, 0.3), (-0.6, 0.0, -0.8))
+    pose = lambda u: dict(B=(0.52, 0, 0.03, 0, 0.03), s=(0.02, 0.05, 0.04), c=(0.0, 0.02, 0), L=K.at(FREE, 0, 0.01 * u, 0.05 * u), e=(0, 1.2, 5))
+
+    def carry():
+        N, UNDER = 30, ((-0.86, -0.42, 0.10), (0.25, -0.10, 0.96))
+
+        def balls(m):
+            m.ball = K.curve([(0, (-0.235, 0.630, 0.085)), (8, (-0.235, 0.637, 0.090)), (15, (-0.235, 0.630, 0.085)), (23, (-0.235, 0.624, 0.080)), (29, (-0.235, 0.630, 0.085))], N)
+            K.held(m, "n", [(0, UNDER, (-0.75, 0.0, -0.65)), (29, UNDER, (-0.75, 0.0, -0.65))], 99, [(0, *K.READY[:3])], 4)
+
+        return K.draw(N, [(0, pose(0)), (8, pose(1)), (15, pose(0)), (23, pose(-1)), (29, pose(0))], balls=balls, marks=[0, 8, 15, 23, 29], start=None, end=None, wide=0.17, stag=0.05)
+
+    P("k_carry", "e_clap", "Walks up top, the ball on his hip", hands="ball", tags=["check"])(carry)
+    # the exchange itself, two men on one clock, as in arcade_street.py (its kit, its stances, its way of drawing)
+    import arcade_street as S
+    two, at, HAVE, WAITS, SAT, GO, HIM = S.two, K.at, S.HAVE, S.WAITS, S.SAT, S.GO, S.HIM
+    ck = lambda keys, start, end, **k: (lambda: S.ck(keys, start, end, **k))
+    TALL = dict(B=(0.525, -0.01, 0.02, 0.10, 0.05), s=(-0.05, 0.05, 0), c=(-0.03, 0, 0))
+    # he is ahead: he gets it, looks at him, takes it round behind his back and flips it to him from the other side
+    P("k_flip_a", "e_clap", "Check, flipped: tosses it to him, and gets it back from behind his back", hands="ball", tags=["check"])(ck([(4, dict(B=(0.46, -0.05, 0.22), A=two(0.56, 0.25, -0.1))), (8, dict(B=(0.50, -0.01, 0.10), A=two(0.70, 0.37, 0.3))), (11, dict(A=two(0.71, 0.36, 0.4, -0.14))),
+        (18, dict(TALL, A=S.HIPS, e=(0, 1.15, 3))), (26, dict(TALL, A=at(S.HIPS, 0, 0.01), e=(0, 0.9, 2.4))), (32, dict(B=(0.47, -0.03, 0.18), A=two(0.60, 0.33, 0.0, -0.15), e=(0, 0.7, 1.8))), (36, dict(B=(0.455, -0.04, 0.22), A=two(0.58, 0.31, 0.0)))], HAVE, GO, **S.EASE_))
+    BACK, ROUND, FLIP = arm(-0.30, 0.56, -0.10, (0.35, -0.35, -0.87), (0.92, 0.1, 0.35), (-0.8, 0.0, -0.6)), arm(-0.05, 0.545, -0.215, (0.95, -0.1, 0.15), (0.05, 0.25, 0.97), (-0.75, 0.0, -0.65)), arm(0.10, 0.60, -0.17, (0.9, 0.25, 0.35), (-0.1, 0.35, 0.93), (-0.8, 0.1, -0.6))
+    P("k_flip_b", "e_clap", "Check, flipped: takes it, round his back with it, and there you are", hands="ball", tags=["check"])(ck([(10, dict(B=(0.475, -0.03, 0.14), A=two(0.70, 0.32, 0.4, -0.14))), (14, dict(B=(0.475, -0.04, 0.12), A=two(0.70, 0.28, 0.3))), (18, dict(B=(0.51, -0.01, 0.04, 0.0, 0.03), R=two(0.62, 0.20, 0.1, -0.24), L=at(S.LOOSE, -0.03, 0.05, 0.02), e=(0, 1.15, 2))),
+        (22, dict(B=(0.505, 0.0, 0.05, 0.20, -0.03), s=(0.02, 0.12, 0), R=BACK, L=at(S.LOOSE, -0.08, 0.08, 0.05), e=(0, 1.15, 2))), (25, dict(B=(0.50, 0.01, 0.07, 0.30, -0.05), s=(0.04, 0.18, 0), R=ROUND)), (28, dict(B=(0.495, 0.02, 0.09, 0.28, -0.06), s=(0.06, 0.18, 0), R=FLIP, L=at(S.LOOSE, -0.10, 0.12, 0.06))), (31, dict(R=at(FLIP, -0.02, 0.05, -0.02), L=at(S.OUTA, -0.03, 0.05), e=HIM)), (35.5, dict(B=(0.44, -0.03, 0.24, 0.10), s=(0.08, 0.06, 0), R=at(S.LOOSE, -0.20, 0.10, 0.0), L=at(S.OUTA, -0.04, 0.03, 0.02))), (41, dict(SAT))], WAITS, SAT, **S.STEPS_))
+    # nobody needs to have it but him: a hand on the ball, a nod, and down
+    TOUCH = arm(-0.10, 0.79, 0.40, (0.1, -0.55, 0.83), (0.05, -0.83, -0.55), (-0.8, -0.4, 0.2))
+    P("k_nod_a", "e_what", "Check: holds it out, he may touch it", hands="ball", tags=["check"])(ck([(6, dict(TALL, A=two(0.76, 0.30, 0.1), e=(0, 1.15, 3))), (11, dict(B=(0.52, 0.0, 0.05, -0.15), s=(0.0, -0.10, 0), A=two(0.74, 0.385, 0.05), e=(0, 1.15, 3))), (14.5, dict(B=(0.51, 0.0, 0.07, -0.15), A=two(0.68, 0.38, -0.05), e=(0, 1.1, 3))),
+        (19, dict(B=(0.52, -0.01, 0.04, -0.10), A=two(0.73, 0.34, 0.1), e=(0, 0.95, 3))), (25, dict(B=(0.52, -0.02, 0.03), A=two(0.70, 0.27, 0.1), e=(0, 1.2, 3))), (36, dict(GO))], HAVE, GO, **S.EASE_))
+    P("k_nod_b", "e_clap", "Check: a slap on the ball, a nod", hands="open", tags=["check"])(ck([(6, dict(B=(0.485, -0.02, 0.12), R=at(TOUCH, -0.05, 0.12, -0.12), L=at(S.LOOSE, -0.02, 0.03, 0.03))), (11, dict(B=(0.47, 0.02, 0.20), R=at(TOUCH, 0, 0.09, -0.02), s=(0.08, 0.10, 0), e=(0, 0.75, 1.6))), (14, dict(B=(0.465, 0.03, 0.22), R=TOUCH, s=(0.10, 0.12, 0), e=(0, 0.8, 1.6))),
+        (18, dict(B=(0.485, 0.0, 0.14), R=at(TOUCH, -0.08, -0.02, -0.14), e=(0, 1.15, 2.5))), (22, dict(B=(0.49, -0.02, 0.10), A=at(S.LOOSE, -0.03, 0.04, 0.03), e=(0, 0.75, 2.2))), (26, dict(e=(0, 1.15, 3))), (36, dict(SAT))], WAITS, SAT, **S.STEPS_))
+    return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
+
+
 NAMES = dict(m_fcross=("m_cross", "Feel: snatched across as he turns"), m_fpound=("m_inout", "Feel: one hard pound as he turns"), m_fgo=("m_hesi", "Feel: shoved ahead, gone"), m_fstop=("m_hesi", "Feel: stopped dead"))
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import pack
 
     o = feel()
-    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams(), **passes(), **lost()})
+    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **checks(), **threes(), **slams(), **passes(), **lost()})

@@ -692,6 +692,20 @@ export class Athlete {
     const e = this.root.matrixWorld.elements;
     return [e[12]!, e[14]!, Math.atan2(e[8]!, e[10]!)];
   }
+  /** The move he is coming into is on ground of its own, and he comes into it from where he is seen, however his hips are turned (the tackles after a catch). Set with each move. */
+  keeps = false;
+  /** Which way round his hips come into it: as both turns stood in the last picture, and the sign between them. Null: not settled yet. */
+  private round: { was: Float32Array; one: Float32Array; way: number } | null = null;
+  private goesRound(p: Float32Array, one: Float32Array, dot: number): number {
+    const c = this.round;
+    // (The same turn can be written with either sign: each is followed from picture to picture.)
+    const same = (a: Float32Array, b: Float32Array) => (a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]! + a[3]! * b[3]! < 0 ? -1 : 1);
+    if (!c) return (this.round = { was: p.slice(0, 4), one: one.slice(0, 4), way: dot < 0 ? -1 : 1 }).way;
+    c.way *= same(p, c.was) * same(one, c.one);
+    c.was.set(p.subarray(0, 4));
+    c.one.set(one.subarray(0, 4));
+    return c.way;
+  }
   /** The ground his move is on (Going.from), this frame. */
   private ground: readonly [number, number, number] | null = null;
   /** How much of a move his legs take part in (a passer on the run keeps running). */
@@ -796,6 +810,7 @@ export class Athlete {
   seams = false;
   private over = 0;
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
+    this.round = null;
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     if (this.seams) this.over = Math.max(this.over, this.one?.k ?? 0);
     // One move cut off by another goes on from the shape he is in.
@@ -1132,6 +1147,8 @@ export class Athlete {
           const n = i * 4;
           let dot = 0;
           for (let q = 0; q < 4; q++) dot += P[n + q]! * _one[n + q]!;
+          // (Turned about half-way round from it, the short way changes sides while he comes in, and he would whip round in one picture: which way he goes is settled as it begins.)
+          if (i === 0 && this.keeps) dot = this.goesRound(P, _one, dot);
           for (let q = 0; q < 4; q++) P[n + q] = P[n + q]! * (1 - w) + _one[n + q]! * (dot < 0 ? -w : w);
         }
         for (let i = NB * 4; i < POSE; i++) P[i] = mix(P[i]!, _one[i]!, kb);
@@ -1167,7 +1184,13 @@ export class Athlete {
       q(BI.spine).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
       q(BI.chest).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
       _q.setFromAxisAngle(UP, t);
+      // (On ground that isn't under him yet they turn where HE is, not about where the move is drawn: he would jump a yard and more.)
+      const off = this.keeps && this.ground ? 1 - (this.one?.k ?? 0) : 0, ox = off * (this.ground?.[0] ?? 0), oz = off * (this.ground?.[1] ?? 0);
+      hip.x -= ox;
+      hip.z -= oz;
       hip.applyQuaternion(_q);
+      hip.x += ox;
+      hip.z += oz;
     }
     if (this.square && this.one) {
       _a.set(0, 0, 1).applyQuaternion(q(BI.chest)).applyQuaternion(q(BI.spine)).applyQuaternion(q(0));

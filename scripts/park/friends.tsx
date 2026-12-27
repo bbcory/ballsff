@@ -17,6 +17,13 @@ import {
 import { FootFriends } from "@/components/park/foot-friends";
 import { ParkFriends } from "@/components/park/friends";
 import { localWire } from "@/lib/park/net/local-wire";
+import { TWO, type TwoDuel } from "@/lib/park/net/one-two";
+import { TwoOne } from "@/components/park/friends-one";
+import { TwoMates } from "@/components/park/friends-two";
+import type { MateDrive } from "@/lib/park/net/two-mates";
+import { hand } from "./two-mates-thumbs";
+import { useEffect } from "react";
+import { newThumb, thumbs } from "./one-two-thumbs";
 
 const q = new URLSearchParams(location.search);
 try {
@@ -67,7 +74,7 @@ function testCard(name: string): unknown {
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("one") ? "&one=1" : ""}${q.get("two") ? "&two=1" : ""}${q.get("mates") ? "&mates=1" : ""}${q.get("auto") ? `&auto=${q.get("auto")}` : ""}${q.get("back") ? `&back=${q.get("back")}` : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -95,11 +102,47 @@ function footMan(name: string) {
   };
 }
 
+// ?one=1: football's ONE ON ONE for two (Cory catches first, Sam covers). auto=1: the computer's thumbs on both phones. back=0: a
+// press counts as it arrives. For scripts: `__two` is the game on this phone.
+const oneWire = localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) });
+function One() {
+  useEffect(() => {
+    if (q.get("auto") !== "1") return;
+    const t = newThumb(Math.random);
+    const id = setInterval(() => {
+      const b = (window as unknown as { __two?: TwoDuel }).__two?.ball;
+      if (b) thumbs(t, b);
+    }, 16);
+    return () => clearInterval(id);
+  }, []);
+  return <TwoOne seat={q.get("name") === "Sam" ? 1 : 0} wire={oneWire} channel="one-two-test" onLeave={() => location.reload()} onDuel={keep} />;
+}
+const keep = (d: TwoDuel) => void ((window as unknown as { __two?: TwoDuel }).__two = d);
+if (q.get("back")) TWO.back = Number(q.get("back"));
+
+// ?two=1: football's TWO ON TWO for two friends (both receivers, the computer throws; Cory's phone runs the downs, Sam is the friend).
+// auto=1: the computer's thumbs on both phones. For scripts: `__mates` is the game on this phone.
+function Mates() {
+  return <TwoMates seat={q.get("name") === "Sam" ? 1 : 0} wire={oneWire} channel="two-mates-test" onLeave={() => location.reload()} onGame={(g) => void ((window as unknown as { __mates?: MateDrive }).__mates = g)} />;
+}
+
+// (auto=1, auto=slow, auto=still: the computer's thumbs, also when the game was opened through the room, ?foot=1&mates=1.)
+if (q.get("auto") && (q.get("two") === "1" || q.get("mates") === "1")) {
+  const st = { of: null, leg: 0, up: false }, how = q.get("auto") === "slow" || q.get("auto") === "still" ? (q.get("auto") as "slow" | "still") : "good";
+  setInterval(() => {
+    const b = (window as unknown as { __mates?: MateDrive }).__mates?.ball;
+    if (b) hand(st, b, (window as unknown as { __how?: "good" | "slow" | "still" }).__how ?? how);
+  }, 16);
+}
+
 function Page() {
+  if (q.get("one") === "1") return <One />;
+  if (q.get("two") === "1") return <Mates />;
   // ?foot=1: football Park for two.
   if (q.get("foot") === "1")
     return (
       <FootFriends
+        two={q.get("mates") === "1"}
         onClose={() => location.reload()}
         makeWire={() => {
           const wire = localWire({

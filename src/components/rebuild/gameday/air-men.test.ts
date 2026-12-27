@@ -51,6 +51,35 @@ function down(high: number, side: number, early: number, o: { kind?: LeapKind; h
 const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("a man who goes up for it, as he is seen", () => {
+  it("a corner who dives past one on his feet is drawn beside him, never through him, and is back at his place when he is up; in feel A nothing of it", () => {
+    for (const feel of ["A", "B"] as const) {
+      const of = { tall: T, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }, o = newMan({ id: "o", side: "o", x: 20, y: 5, ...of }), d = newMan({ id: "d", side: "d", x: 20.1, y: 2, ...of });
+      const w = newAir([o, d]), man = new AirMan("d"), r = dummy();
+      w.feel = feel;
+      let least = 9, step = 0, was: readonly number[] = [0, 0];
+      for (let i = 0; i < 120; i++) {
+        const t = i / 60;
+        w.t = t;
+        if (i === 6) d.leap = { kind: "dive", at: t, len: 0.5, from: 0, way: 0, speed: 7 } as never;
+        if (i === 36) (d.leap = null), (d.down = 0.5);
+        if (i === 66) d.down = 0;
+        if (i >= 6 && i < 40) d.y += 7 / 60;
+        man.step(r, d, w, 1 / 60, null, undefined, o);
+        step = Math.max(step, Math.hypot(man.owes[0] - was[0]!, man.owes[1] - was[1]!));
+        was = [...man.owes];
+        if (i >= 6 && i < 60 && Math.abs(d.y + man.owes[1] - o.y) < 0.8) least = Math.min(least, Math.abs(d.x + man.owes[0] - o.x));
+      }
+      if (feel === "A") expect(least).toBeCloseTo(0.1, 5);
+      else expect(least).toBeGreaterThan(0.8);
+      expect(step).toBeLessThan(0.14);
+      expect(Math.hypot(...man.owes)).toBeLessThan(0.02);
+    }
+    // The next ball is another corner's while he still lies there: no leap back.
+    const man = new AirMan("d"), r = dummy();
+    man.owes = [1.2, 0];
+    for (let i = 0, was = 1.2; i < 30; i++, was = man.owes[0]) man.away(r, 1), expect(was - man.owes[0]).toBeLessThan(0.08);
+    expect(man.owes[0]).toBe(0);
+  });
   it("only names moves that are drawn, and picks by how he was going", () => {
     for (const v of [0, 5]) for (const a of [-3, -1.5, 0, 1.5, 3]) for (const n of [0, 1, 2, 3]) for (const at of [null, { ahead: -0.2, right: 0 }, { ahead: 0.2, right: -0.3 }]) expect(nfl_air.like).toHaveProperty(jumpFor(v, a, n, at).id);
     expect(jumpFor(0, 2, 1).id).toMatch(/^auUp/);

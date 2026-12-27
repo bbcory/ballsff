@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ParkGame } from "@/lib/park/game/game";
 import { oneMan, oneSetup } from "@/lib/park/game/one";
-import { bodyOf, habitBody } from "./habits";
+import { bodyOf, DOWN_FIRST, habitBody } from "./habits";
 
 const me = oneMan(4).player;
 describe("one on one: his habit in his body", () => {
@@ -32,6 +32,18 @@ describe("one on one: his habit in his body", () => {
     // Never room that isn't there, nor a wall he isn't.
     expect(bodyOf("back", true, 3.5, false)).toEqual({ guard: "guard" });
     expect(bodyOf("up", false, 6, false)).toEqual({ guard: "guard" });
+  });
+  it("straight from the check he is down in his stance, and only then stands up", () => {
+    const n = Array.from({ length: 24 }, (_, k) => k + 1).find((k) => oneMan(k).habit === "back")!;
+    const game = new ParkGame(oneSetup({ ...me, id: "me" }, n, 5)), his = game.sim.ents.find((e) => e.team === 1)!;
+    let up = 0;
+    for (let k = 0; k < 900; k++) {
+      game.step();
+      if (!habitBody(game.sim, his)?.tall) continue;
+      up++;
+      expect(game.sim.n - game.sim.park!.live).toBeGreaterThanOrEqual(DOWN_FIRST);
+    }
+    expect(up).toBeGreaterThan(0);
   });
   it("where nothing drawn says it, nothing is promised", () => {
     expect(bodyOf("shadesLeft", false, 2.7, false)).toEqual({ guard: "guard" });

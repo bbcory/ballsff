@@ -38,8 +38,10 @@ const KEY = "bb-park-one";
 /**
  * The men's way of playing, counted up whenever a man with the same number plays differently (or is another man): a game cut off under an
  * older one can't go on step for step, so it starts anew against the same number, and the row is kept. (1, or nothing: the first 24 men.)
+ * Also when the court's own rules change under everybody. 3: Cory's court rules (Dec 27, 2026): a check up top after every score, nothing
+ * taken back after one, over the line is the other man's ball, gold is in.
  */
-export const PLAYS = 2;
+export const PLAYS = 3;
 /** No row is longer than this on a phone that tells the truth. */
 const MOST = 500;
 
