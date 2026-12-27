@@ -223,7 +223,7 @@ const noWords: Moment = {
   choices: [
     pick("fair", "Text him: \"Fair.\"", [act("Three dots. For a long time. Then, from him: \"ok\"")], [near(1), note("owned-it"), quiet(false)]),
     pick("leave", "Leave it.", [], [note("let-it-go")]),
-    pick("back", "Post his worst line of the season back.", [tays("that one wasn't you")], [rate(-1), fans(8), note("piled-on"), note("posted-his-line")]),
+    pick("back", "Post his worst line of the season back.", [tays(() => "that one wasn't you")], [rate(-1), fans(8), note("piled-on"), note("posted-his-line")]),
   ],
 };
 

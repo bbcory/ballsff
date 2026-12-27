@@ -72,8 +72,8 @@ const fork: Moment = {
   ],
   choices: [
     pick("stay", "\"Play. I'm not done watching you.\"", [act("Tay looks out at the empty lot for a bit."), tays("ok. one more. but you have to stop taking buses, you look insane")], [nearTay(1), note("tay-plays")], (n) => cl(n) >= 1),
-    pick("stay-no", "\"Play. I'm not done watching you.\"", [act("Tay looks out at the empty lot for a bit."), tays("you've seen me play once this year."), act("It isn't mean. It's just true. The letter goes back in on Monday.")], [note("tay-left")], (n) => cl(n) < 1),
-    pick("coach", "\"You called every play. Do you know how many people can do that?\"", [tays("it was annoying is what it was"), act("But Tay has stopped laughing. In the window you can see it land.")], [nearTay(1), note("tay-coaches")]),
+    pick("stay-no", "\"Play. I'm not done watching you.\"", [act("Tay looks at you for a bit."), tays("you've seen me play once this year."), act("It isn't mean. It's just true. The letter goes back in on Monday.")], [note("tay-left")], (n) => cl(n) < 1),
+    pick("coach", "\"You called every play. You know how rare that is?\"", [tays("it was annoying is what it was"), act("But Tay has stopped laughing. In the window you can see it land.")], [nearTay(1), note("tay-coaches")]),
     pick("stop", "\"You're allowed to stop, you know.\"", [act("The heater ticks."), tays("nobody said that yet. everybody keeps saying the other thing.")], [nearTay(1), note("tay-left"), note("said-you-can-stop")]),
   ],
 };

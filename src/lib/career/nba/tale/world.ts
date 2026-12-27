@@ -64,7 +64,7 @@ export function begin(w: HoopsWorld, o: { you: string; pos: NPos; friend?: strin
   const taken = new Set([o.you, lastName(hs.coach), ...o.others.map(lastName)].map((x) => x.toLowerCase()));
   const r = makeRng(mixSeed(w.seed, "tale:rival"));
   let name = madeName(r);
-  for (let i = 0; i < 60 && (taken.has(lastName(name).toLowerCase()) || isReal(name) || w.lg.players.some((x) => x.n === name)); i++) name = madeName(r);
+  for (let i = 0; i < 60 && (/^Core?y /.test(name) || taken.has(lastName(name).toLowerCase()) || isReal(name) || w.lg.players.some((x) => x.n === name)); i++) name = madeName(r);
   w.tale = { bell: { name, pos: o.pos, moves: [] }, nights: [], met: [] };
   // The friend from home plays on his team.
   const mate = hs.mates[1] ?? hs.mates[0];

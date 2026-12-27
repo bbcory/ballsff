@@ -137,7 +137,7 @@ const standings: Moment = {
     pick("real", "\"How is it up there, really?\"", [act("It takes him until the next morning."), bell("loud. then really quiet"), bell("you?")], [near(2), note("asked-really")], talking),
     pick("help", "\"Come sit next to me, then.\"", [bell("don't joke"), bell("which side")], [near(1)], all(talking, not(starting))),
     pick("mail", "Put it in an envelope and mail it to him.", [act("No note. You ring your own line in pen. A week later it comes back, with his line ringed too.")], [near(2), quiet(false), note("wrote-first")], silent),
-    pick("bin", "Throw it out.", [], [], silent),
+    pick("bin", "Throw it out.", [], [near(-1)], silent),
   ],
 };
 
@@ -171,7 +171,7 @@ const knee: Moment = {
     ], [near(3), rate(1), coach(-2), note("went-to-the-chair"), quiet(false)]),
     pick("call", "Call him. Every Sunday, at seven.", [act("The first one he doesn't pick up. The second one he picks up and says nothing, and you hear a ball. The third one he says: \"It's six where I am.\"")], [near(2), note("called-sundays"), quiet(false)]),
     pick("word", "Text him: \"get right.\"", [act("Delivered. You know that word by now.", silent), bell("k. second time you've sent me that", all(talking, mark("texted"))), bell("k", all(talking, not(mark("texted"))))], []),
-    pick("none", "You've got a game tomorrow.", [act("You do have a game tomorrow.")], [near(-2), note("said-nothing")]),
+    pick("none", "You've got a game tomorrow.", [act("You do have a game tomorrow. Nobody asks you about it afterward.")], [near(-2), note("said-nothing"), quiet(true)]),
   ],
 };
 
@@ -214,7 +214,7 @@ const hisNight: Moment = {
       act((n) => `They ask him about you. "I'm ahead of somebody," says ${B(n)}. He gives your number, ${mine(n)}, and then his own, and he doesn't smile.`, all(silent, higher, (n) => !!drafted(n))),
       act((n) => `They ask him about you. "Who?" says ${B(n)}.`, silent),
       bell((n) => `${hisPick(n)}. You were ${mine(n)}. I did the math before I hugged my mom.`, all(higher, (n) => !!drafted(n))),
-      bell((n) => `${hisPick(n)}. You were ${mine(n)}. I'm going to think about that until about 2040.`, (n) => hisPick(n) > 0 && !!drafted(n)),
+      bell((n) => `${hisPick(n)}. You were ${mine(n)}. I'm going to think about that until I'm about sixty.`, (n) => hisPick(n) > 0 && !!drafted(n)),
       bell("They read sixty names and I listened to all sixty. I can say them. Do you want me to say them?", (n) => hisPick(n) === 0),
       bell("Somebody finally called my name out loud. It sounded like a different guy.")),
   ],
@@ -223,7 +223,7 @@ const hisNight: Moment = {
     pick("good", "\"You earned that one.\"", [act("He looks for the joke in it. It takes him a while to believe there isn't one."), bell("Okay. Don't do that.")], [near(2)], talking),
     pick("see", "\"See you in October.\"", [bell("I already know the date.")], [rate(1)], talking),
     pick("clap", "Stand up and clap.", [act((n) => `You are on your feet before most of the room. The camera finds you. So does ${B(n)}. He nods, once.`)], [near(2), quiet(false), note("said-his-name")], silent),
-    pick("sit", "Turn the TV off.", [], [], silent),
+    pick("sit", "Turn the TV off.", [], [near(-1)], silent),
   ],
 };
 
@@ -247,7 +247,7 @@ const bigFloor: Moment = {
     pick("count", "\"What's the count? All of them, since school.\"", [act("He doesn't have to think about it. He has it by quarter.")], [rate(1), near(1)], all(talking, metBefore)),
     pick("bus", "Catch the bus.", [bell("Go. I've got forty more.")], [], talking),
     pick("wait", "Wait for him by the tunnel.", [act((n) => `It takes him half an hour. "You're still here," says ${B(n)}. It isn't a question. "So are you," you say.`)], [near(2), quiet(false), note("said-his-name")], silent),
-    pick("go", "Go.", [], [], silent),
+    pick("go", "Go.", [], [near(-1)], silent),
   ],
 };
 
@@ -271,7 +271,7 @@ const boxes: Moment = {
     pick("better", "\"They gave up on you. Good.\"", [act("Read. Then, much later:"), bell("i needed one person to say it like that")], [rate(2)], talking),
     pick("quiet", "\"That's the job.\"", [bell("yeah"), act("He doesn't write for a while.")], [near(-1)], talking),
     pick("send", "Send him tape. No note.", [act("A box comes back. Inside it is the same roll of tape, half used, and a drawing of a circle.")], [near(2), quiet(false), note("carried-boxes")], silent),
-    pick("nothing", "Nothing.", [], [], silent),
+    pick("nothing", "Nothing.", [], [near(-1)], silent),
   ],
 };
 
