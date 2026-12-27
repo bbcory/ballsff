@@ -117,7 +117,7 @@ export class Check {
    */
   hurry(steps: number) {
     if (this.rate) return;
-    const c = this.times, home = Math.min(c.has, 30);
+    const c = this.times, home = c.has > CHECK_LONG ? 30 : c.has;
     if (this.f >= c.give && this.f < c.got) {
       this.f = c.back + (1 - (this.f - c.give) / (c.got - c.give)) * (c.has - c.back);
       this.from = null;
