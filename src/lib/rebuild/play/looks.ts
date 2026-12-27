@@ -125,8 +125,13 @@ function standIn(p: Partial<Man>, spot: string): Man {
   };
 }
 
+/** Somebody made up who has a look of his own (the Lot's men: lib/park/football/lot-looks.ts); what it leaves out he has as everybody. */
+export interface OwnLook {
+  hero?: HeroLook | undefined;
+  skin?: string | undefined;
+}
 /** `spot`: his place on the field, for somebody who is nothing more than that. */
-export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
+export function footballLook(man: Partial<Man> & OwnLook, spot = ""): FootballLook {
   const p = standIn(man, spot);
   let line = lineOf(p.id);
   if (!line && !/^00-/.test(p.id)) {
@@ -140,7 +145,7 @@ export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
   const ink = inkOf(p.id);
   const tips = TIPS[flags.find((c) => TIPS[c]) ?? ""];
   return {
-    skin: arcadeSkin(line ? `#${line[2]}` : PLAIN),
+    skin: man.skin ?? arcadeSkin(line ? `#${line[2]}` : PLAIN),
     hero: {
       hair: { style: HAIR_CODE[t[0]!] ?? "short", color, ...(tips ? { tips } : {}) },
       // (A fair man's beard is darker than his hair.)
@@ -154,6 +159,7 @@ export function footballLook(man: Partial<Man>, spot = ""): FootballLook {
       eye: "#2a1509",
       // (Where and how much is his; what is drawn is made up.)
       ...(ink ? { ink: inkFor(ink, inkSeed(p.id)) } : {}),
+      ...man.hero,
     },
     visor: note.includes("V"),
     // Quarterbacks and kickers go without gloves unless he is known for them.

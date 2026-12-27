@@ -7,6 +7,7 @@
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Player } from "@/lib/rebuild/types";
 import { lineupOf } from "../down";
+import { LOT_LOOKS } from "../lot-looks";
 import type { FootballKind, FootballMan, FootballSkill, FootballTeam } from "../teams";
 
 /** Points a rating moves for one step of a lean. */
@@ -70,7 +71,8 @@ export function footballCrew(team: FootballTeam, men = 5): Player[] {
   const [thrower, snapper, runner] = [of("thrower")[0], of("snapper")[0], of("runner")[0]];
   const rest = team.men.filter((m) => m !== thrower && m !== snapper && m !== runner);
   const five = [thrower, snapper, rest[0], rest[1], runner].map((m, i) => m ?? team.men[i]!);
-  const out = five.map((m, i) => player(m.id, m.n, m.j, m.ht, m.wt, KIND[(["thrower", "snapper", "receiver", "receiver2", "runner"] as const)[i]!], m.lean, menTune.form[team.id] ?? FORM[team.id] ?? 0));
+  // (`hero`: how he looks, for the picture only: rebuild/play/looks.ts reads it, no rule does.)
+  const out: Player[] = five.map((m, i) => Object.assign(player(m.id, m.n, m.j, m.ht, m.wt, KIND[(["thrower", "snapper", "receiver", "receiver2", "runner"] as const)[i]!], m.lean, menTune.form[team.id] ?? FORM[team.id] ?? 0), { hero: LOT_LOOKS[m.id] }));
   if (men > 5) out.push(player(`${team.id}x5`, "Sixth man", "50", 72, 198, KIND.extra1));
   if (men > 6) out.push(player(`${team.id}x6`, "Seventh man", "60", 74, 232, KIND.extra2));
   return out.slice(0, men);
