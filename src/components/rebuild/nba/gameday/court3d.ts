@@ -2059,12 +2059,13 @@ export class Court3D {
         const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
         const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
         this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, cut ? null : (this.ball.position.toArray() as [number, number, number]));
-        for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
+        // (Whoever is still coming down from his basket lands first: he takes it up from there, `checks`.)
+        for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
         // (Tapped on the way up there: no time for anything but the nod, and down.)
         if ((ck.T ?? 84) < CHECK_SHORT) {
           const c = this.check;
           c.hurry(ck.T!);
-          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
         }
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
@@ -2192,7 +2193,7 @@ export class Court3D {
         this.tapped = true;
         const left = Math.max(4, LIVE_AFTER - Math.max(0, stopped.t - (stopped.tapped ?? stopped.t)));
         c.hurry(left);
-        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
       }
       c.on(dt);
       if (c.over || !(stopped || sim.phase === "dead")) {
@@ -2206,7 +2207,7 @@ export class Court3D {
         // (Put on his spot at the last moment, a man loses what he had begun: he takes it up from where they are.)
         for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
           const id = `k_${c.id}_${x}`;
-          if (!this.rigs[i]!.in(id)) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
+          if (!this.rigs[i]!.in(id) && !this.rigs[i]!.aloft) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
         }
     }
     // (With the ball he looks at the basket whatever he does. Not here: he walks up there like anybody, and turns round over the last steps.)
@@ -2235,7 +2236,7 @@ export class Court3D {
     if (!stopped) return;
     const [ra, rb] = [this.rigs[w.a]!, this.rigs[w.b]!].map((r, h) => [this.wx(sim.ents[h ? w.b : w.a]!.x) + r.aside.x, this.wz(sim.ents[h ? w.b : w.a]!.y) + r.aside.z]) as [number[], number[]];
     const yaw = Math.atan2(rb[0]! - ra[0]!, rb[1]! - ra[1]!);
-    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
+    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) for (const [i, a] of [[w.a, yaw], [w.b, yaw + Math.PI]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.facing = a;
     if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
         const r = this.rigs[i]!;
         r.grips = this.check ? c.who === x : null;

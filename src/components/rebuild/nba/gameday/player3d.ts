@@ -4502,6 +4502,10 @@ export class Rig {
     if (this.part && this.ath?.playing === this.part.id) this.ath.quit(0.16);
     this.part = null;
   }
+  /** His feet are off the floor (arcade): nothing that wants them on it begins now. */
+  get aloft() {
+    return arcadeMoves() && this.up > 0.12;
+  }
   /** His arms are where they belong at once, not on their way there. */
   settle() {
     this.fresh = true;
