@@ -40,6 +40,7 @@ import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
+import { LOT_SAYS, LOT_TIP_MS, lotFirstDid, lotFirstNeeds, sackWhy } from "@/lib/park/football/lot/first";
 import { keepLastScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
@@ -343,6 +344,14 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
   /** Times he has beaten them, counted when the game ended. */
   const [wins, setWins] = useState(0);
   const lights = useRef<HTMLDivElement>(null);
+  /** His first downs as the passer (lot/first.ts): the throw tip is up; the down it was last said in, and the one whose snap was counted. */
+  const [tip, setTip] = useState(false);
+  const tipped = useRef<LotDown | null>(null);
+  const snapped = useRef<LotDown | null>(null);
+  const sacked = useRef<LotDown | null>(null);
+  const why = useRef("");
+  /** Where the man who rushes was, across the field from him, the last time he was still more than three yards off. */
+  const from = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => void timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -523,6 +532,19 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
    */
   const close = (s: PlaySim): Partial<CamWant> | undefined => (s.result ? did(s) : freeCam(s, mineIs.id, theirs));
   const say = stage === "after" && said ? said : null;
+  // His first downs as the passer, on his own phone's game: what to tap, and after a sack why. (Somebody else's game has its own line there.)
+  const passer = !drive && !theirs && job === "qb";
+  const down = now?.down;
+  // (The ball waits for his tap: the down is lined up and nothing has moved. `door.set` is not asked: that is the ball snapped for him.)
+  const atLine = passer && door.stage === "line" && !!down && down === game.now?.down && down.sim.phase === "pre" && !down.sim.result && lotFirstNeeds(phone(), "snap");
+  const wasSacked = passer && !!say && down?.sim.result?.kind === "sack";
+  if (wasSacked && now && sacked.current !== now) {
+    sacked.current = now;
+    why.current = lotFirstNeeds(phone(), "sack") ? sackWhy(from.current) : "";
+    lotFirstDid(phone(), "sack");
+  }
+  const passerRef = useRef(false);
+  passerRef.current = passer;
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
   return (
@@ -544,6 +566,19 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
         onFrame={(live) => {
           // The line about his job is gone at the snap.
           if (hintRef.current && live === sim && sim !== peek?.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);
+          // His first downs as the passer: a snap counted once a down, and how to throw said as the ball comes to him.
+          const at = game.now;
+          if (passerRef.current && at && live === at.down.sim && live.phase === "live") {
+            if (snapped.current !== at) ((snapped.current = at), (from.current = 0), lotFirstDid(phone(), "snap"), redraw((n) => n + 1));
+            const qb = live.ents.find((e) => e.id === mineIs.id), r = at.down.rusher;
+            if (qb && Math.hypot(r.x - qb.x, r.y - qb.y) > 3) from.current = r.x - qb.x;
+            if (tipped.current !== at && lotFirstNeeds(phone(), "throw")) {
+              tipped.current = at;
+              lotFirstDid(phone(), "throw");
+              setTip(true);
+              later(() => setTip(false), LOT_TIP_MS);
+            }
+          }
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
           const el = lights.current, d = game.now?.down;
           if (!el || !d) return;
@@ -556,6 +591,25 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       {word && stage !== "over" && (
         <div className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center ${say || stage !== "play" ? "bottom-[24%]" : "top-11"}`}>
           <span className={`rounded px-3 py-1 ${say ? `font-display text-2xl leading-none ${say.good ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}` : "bg-background/85 text-[13px] font-semibold"}`}>{word}</span>
+        </div>
+      )}
+      {wasSacked && why.current && stage !== "over" && (
+        <div data-lot-why className="pointer-events-none absolute inset-x-0 bottom-[15%] z-20 flex justify-center px-3">
+          <span className="rounded bg-background/90 px-3 py-1 text-[13px] font-semibold text-foreground">{why.current}</span>
+        </div>
+      )}
+      {atLine && (
+        <div data-lot-snap className="pointer-events-none absolute inset-x-0 bottom-[26%] z-20 flex flex-col items-center gap-1.5 px-3">
+          <span className="animate-pulse rounded-2xl bg-primary px-5 py-2 font-display text-3xl leading-none text-primary-foreground shadow-lg">{LOT_SAYS.snap}</span>
+          <span className="rounded bg-background/85 px-3 py-1 text-center text-[12px] font-semibold text-foreground">{LOT_SAYS.lights}</span>
+        </div>
+      )}
+      {tip && passer && stage === "play" && (
+        <div data-lot-throw className="pointer-events-none absolute inset-x-0 top-[88px] z-20 flex justify-center px-6">
+          <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
+            {LOT_SAYS.throw}
+            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{LOT_SAYS.stick}</span>
+          </span>
         </div>
       )}
       {/* The other phone's line (two people): one row under the hint's place, over the end card too. */}
