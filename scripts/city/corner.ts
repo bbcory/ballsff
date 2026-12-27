@@ -40,7 +40,7 @@ import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo } fr
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
 const PAGE = !!(window as unknown as { CITY_PAGE?: boolean }).CITY_PAGE;
-if (PAGE) for (const k of ["fit", "meter", "live", "arcade"]) if (!q.has(k)) q.set(k, "1");
+if (PAGE) for (const k of ["fit", "live", "arcade"]) if (!q.has(k)) q.set(k, "1");
 const waiting = document.getElementById("wait");
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 // (fit=1: as large as the screen it is opened on, for a phone.)
