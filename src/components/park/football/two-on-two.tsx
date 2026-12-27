@@ -14,6 +14,7 @@ import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/fo
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
 import { countWeek, weekWord } from "@/lib/park/football/two/week";
+import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone } from "@/lib/park/football/one/first";
@@ -29,6 +30,14 @@ import { TwoWords, type TwoWordsHandle } from "./two-words";
 type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
+
+/** The same test as where the word is said (gameday/air-practice.tsx): calm feel has none, nor does a ball for his mate, one thrown away, one he kept, or one he covers and never touched. */
+const whySaid = (x: unknown): boolean => {
+  const s = x as { feel?: string; carry?: unknown; end?: { kind: string } | null; wr?: unknown; me?: unknown; thrownAway?: boolean; kept?: boolean };
+  if ((s.feel ?? "A") === "A" || s.kept || s.carry || !s.end) return false;
+  if (x instanceof YouCover) return s.end.kind === "knocked" || s.end.kind === "picked";
+  return s.wr === s.me && !s.thrownAway;
+};
 
 export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = false, onCover, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | "me" | null; onWho: (id: PasserId | "me") => void; /** He can choose to throw it himself; and the door to covering. */ canMe?: boolean; onCover?: (() => void) | undefined; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
@@ -101,7 +110,8 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
         if (a.told !== s) {
           const d = driveAfter(a.drive, s);
           if (d) {
-            if (!d.over) setTried({ id: performance.now(), text: triedFor(a.drive.toGo, d.toGo, !!s.carry) });
+            // (Where a word over the field says why it isn't his (catch-hits.ts), no plate lies on top of it.)
+            if (!d.over) setTried(whySaid(s) ? null : { id: performance.now(), text: triedFor(a.drive.toGo, d.toGo, !!s.carry) });
             (a.told = s), (a.drive = d), setDrive(d);
           }
         }
