@@ -45,7 +45,7 @@ function keptFeel(): Feel {
 }
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
-function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
+export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
   if (!b || s.free.held || !(s.flying || s.end)) return void (tail.length = 0);
