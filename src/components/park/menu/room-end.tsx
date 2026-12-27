@@ -4,7 +4,7 @@
  */
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { Page } from "@/components/rebuild/app/frame";
+import { Page } from "./room-page";
 import { parkTeam } from "@/lib/park/game/teams";
 import { type RoomView, standing } from "./room-look";
 import { SquadStage } from "./squad-stage";
@@ -125,13 +125,13 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
         )
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw+var(--ends,0px))/2+1.4rem))]">
         <div className="min-h-0 min-w-0 flex-1">
           <SquadStage men={standing(room.seats, room.side)} label="Your squad" />
         </div>
-        <div className="landscape:grid landscape:w-[50%] landscape:overflow-y-auto landscape:[align-content:safe_center]">
+        <div className="landscape:grid landscape:w-[50%] landscape:grid-cols-[minmax(0,1fr)] landscape:overflow-y-auto landscape:[align-content:safe_center]">
           <div className="text-center">
-            <p className={`flex items-baseline justify-center gap-4 font-display text-6xl leading-none ${full ? "landscape:text-4xl" : "landscape:text-5xl"}`}>
+            <p className={`flex items-baseline justify-center gap-4 font-display text-6xl leading-none ${full ? "landscape:text-4xl" : "landscape:text-[clamp(2.25rem,7vw,3rem)]"}`}>
               <span className={after.won ? "text-success" : ""}>{after.won ? "You won" : "You lost"}</span>
               <span className="tabular-nums">
                 {after.score[0]} - {after.score[1]}

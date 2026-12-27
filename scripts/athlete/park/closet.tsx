@@ -37,7 +37,7 @@ await wait(100); console.log(`him: ${await until(q.has("hang") ? "stuck" : "ther
 // (&lose=1: the graphics card lets go of the picture and never gives it back. &hang=1: the player's file never comes.)
 if (q.has("lose")) { const c = document.querySelector("canvas")!; c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(); console.log(`lost: ${await until("getting ready", 8)}`); console.log(`again: ${await until("there", 60)}, a new picture: ${document.querySelector("canvas") !== c}`); }
 if (q.has("hang")) { document.title = "done"; await wait(1e6); }
-const first = await pictures(); if (q.get("tab")) { button(q.get("tab")!)!.click(); await wait(300); }
+const first = await pictures(); if (q.has("edges")) (await import("./edges")).edges(q.get("tab") ?? "closet"); if (q.get("tab")) { button(q.get("tab")!)!.click(); await wait(300); }
 let taps = 0, scrolls = 0; for (const t of (q.get("tap") ?? "").split(",").filter(Boolean)) { const b = button(t); if (!b) console.log("NO BUTTON", t); else if (!seen(b)) { scrolls++; const r = b.getBoundingClientRect(); console.log(`SCROLL first: ${t} (${Math.round(r.x)}, ${Math.round(r.y)})`); } taps++; b?.click(); await wait(500); }
 console.log(`TAPS ${taps}, to be scrolled to ${scrolls}`); const then = await pictures(); await wait(900);
 console.log(`first shelf ready after ${first} ms, this one after ${then} ms; kept: ${localStorage.getItem("bb-park-outfit") ?? "nothing yet"}`); document.title = "done";

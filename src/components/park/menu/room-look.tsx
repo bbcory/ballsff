@@ -7,7 +7,7 @@ import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { readOutfit } from "@/components/park/clothes/wear";
-import { Page } from "@/components/rebuild/app/frame";
+import { Page } from "./room-page";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { type AfterView, RoomEnd } from "./room-end";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -246,7 +246,7 @@ function Waiting({ room }: { room: RoomView }) {
         )
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw+var(--ends,0px))/2+1.4rem))]">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
             <SquadStage men={standing(room.seats, room.side)} label="Your squad, waiting" />

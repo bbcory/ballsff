@@ -582,7 +582,7 @@ function FriendsHud({
       )}
       {/* (His own is said at the arc: practice.tsx.) */}
       {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && sim.offTeam !== mine && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
           THEY HAVE TO TAKE IT BACK
         </div>
       )}
