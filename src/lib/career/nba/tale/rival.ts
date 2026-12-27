@@ -306,7 +306,7 @@ const nextLocker: Moment = {
   ],
   choices: [
     pick("ball", "Throw him the ball.", [act("He catches it without looking. He never could stand it when people did that.")], [near(1), rate(1), quiet(false)]),
-    pick("book", "\"Who's going to keep the book now?\"", [bell("Both of us had it in for the same guy the whole time. That's going to be weird for him."), act("He means you. He also means himself.")], [near(1), quiet(false)]),
+    pick("book", "\"Who's going to keep the book now?\"", [bell("Me. Yours too. Somebody has to."), act("He already has a pencil behind his ear.")], [near(1), quiet(false)]),
     pick("rules", "\"One rule. Don't count my shots.\"", [bell("Four."), act("It's been one drill.")], [rate(1), quiet(false)]),
   ],
 };
@@ -329,7 +329,7 @@ const lastLap: Moment = {
   ],
   choices: [
     pick("same", "\"Whoever quits first buys the fish.\"", [bell("You're going to make me play till I'm forty over a fish."), act("He doesn't say no.")], [near(1), rate(1), note("fish-bet")], talking),
-    pick("tell", "Tell him you're scared of it too.", [act("The ball doesn't start again for a while."), bell("Okay. Good. I thought it was just me who was broken.")], [near(2), note("said-it-out-loud")], talking),
+    pick("tell", "Tell him you're scared of it too.", [act("The ball doesn't start again for a while."), bell("Okay. Good. I thought it was just me.")], [near(2), note("said-it-out-loud")], talking),
     pick("write", "Write to him about the magazine.", [act("\"You could have just said it.\" Three dots. \"i did just say it\"")], [near(3), quiet(false), note("said-it-out-loud")], silent),
     pick("cut", "Cut the page out. Don't tell anybody.", [act("It's in a drawer with an old piece of the Ledger.")], [rate(1)], silent),
     pick("fine", "\"We've got years.\"", [bell("Sure.")], [near(-1)], talking),
@@ -351,10 +351,10 @@ const ends: Moment[] = [
     act((n) => `A Sunday, a little before seven. Coach Amos's old gym. ${seasonWord(seasons(n))} are over, and your key still works.`),
     act((n) => `${B(n)} is at the far basket, getting his own rebounds.`),
     ...first("say",
-      bell("I had your locker next to mine and I still never beat you to the gym. I'm starting today.", mark("same-side")),
-      bell("You pulled up a chair for me once. I brought two.", mark("went-to-the-chair")),
-      bell("You asked me once how it really was. Nobody else did. It was bad. It's good now.", mark("asked-really")),
-      bell("There's carpet on this one now. By the door. I thought you'd like that.", mark("halfway-gym")),
+      bell("I had your locker next to mine and I still never beat you to the gym. I'm starting today. You're late.", mark("same-side")),
+      bell("You pulled up a chair for me once. I brought two. You're late.", mark("went-to-the-chair")),
+      bell("You asked me once how it really was. Nobody else did. It was bad. Also, you're late.", mark("asked-really")),
+      bell("There's carpet on this one now. By the door. You're late.", mark("halfway-gym")),
       bell("You're late."),
     ),
     act("You're not late. It's six fifty-eight."),

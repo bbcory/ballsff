@@ -32,7 +32,7 @@ const oneLetter: Moment = {
       tays("that night in the top row was the best seat i ever had. they don't have a top row there. i asked.", mark("came-to-watch"))),
   ],
   choices: [
-    pick("ask", "Ask your coach to make a call for Tay.", [act("He writes the name down slowly. \"I'll make one,\" he says. \"I had one saved up for you.\""), tays("what did you do. he called me \"son of a gun\". is that good")], [nearTay(2), coach(-3), note("spent-the-call")]),
+    pick("ask", "Ask your coach to make a call for Tay.", [act("He writes the name down slowly. \"I'll make one,\" he says. \"I had one saved up for you.\""), tays("what did you do. he called me \"chief\". is that good")], [nearTay(2), coach(-3), note("spent-the-call")]),
     pick("drive", "\"I'll drive you there. First day.\"", [tays("in what. you don't have a car"), tays("ok. in what though")], [nearTay(2), note("drove-tay")]),
     pick("fine", "\"You'll be great there.\"", [tays("yeah no totally"), act("Tay folds the letter along a line that wasn't there before.")], [nearTay(-1), note("said-youll-be-great")]),
   ],
@@ -216,7 +216,7 @@ const lastOne: Moment = {
       act("The last thing in that thread is a year old. It's a thumbs up.")),
   ],
   choices: [
-    pick("tell", "Send it.", [act("Eleven seconds."), tays("ok"), tays("ok. then i'm going to see all of them"), act("Tay means the games. All of them.")], [nearTay(2), note("told-tay-first")]),
+    pick("tell", "Send it.", [act("Eleven seconds."), tays("ok"), tays("ok. then i'm going to see all of them"), act("Tay does.")], [nearTay(2), note("told-tay-first")]),
     pick("no", "Delete it.", [act("Tay finds out from the paper, like everybody.")], [nearTay(-1), note("deleted-it")]),
   ],
 };
