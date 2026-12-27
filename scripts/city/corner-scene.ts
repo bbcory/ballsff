@@ -1,9 +1,11 @@
 /**
- * City · the first street corner of Coast Town (slice 0 of CITY-PLAN.md: pictures only, nothing in the app).
- * Coral Street runs from the camera down to the sea; Gull Lane crosses it with the tram on it. On the left: THE RAIL
- * (clothes) in brick, then the coral block with the barber on its corner, then the cream block with the cafe. On the
- * right: the food stand on its tiled square, the court behind its fence, a low shed for boards, the bay. The tower
- * stands far off downtown. Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
+ * City · the first street corner of Banner Bay (slice 0 of CITY-PLAN.md: pictures only, nothing in the app).
+ * Coral Street runs from the camera down to the sea; Gull Lane crosses it with the Ring Line's tram on it. On the left:
+ * THE SHOE WALL in brick, then the coral house (Number 14's flats, DRIP SHOP under its drop, FRESH CUTS on the corner),
+ * then across the lane the cream block with PACK DAY under it. On the right: Lou's stand on its tiled square, the court
+ * behind its fence, the paper stand, then sand and the whole bay (corner-far.ts). Fronts one will walk into have a pane
+ * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
+ * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
@@ -11,6 +13,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
 import { farShore, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
+import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
 
@@ -106,6 +109,54 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
         F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
       }
   };
+  /** A plain block, no rounded edges (small things, and many of them). */
+  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
+    T.add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
+  /** Something that stands out of a wall along its line a to b (left to right as you face it): from `o0` to `o1` feet out, `y0` to `y1` up. */
+  const ledge = (a: V3, b: V3, y0: number, y1: number, o0: number, o1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) => {
+    const d = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize();
+    const out = new THREE.Vector3().crossVectors(d, up);
+    const xs = [a[0] + out.x * o0, a[0] + out.x * o1, b[0] + out.x * o0, b[0] + out.x * o1];
+    const zs = [a[2] + out.z * o0, a[2] + out.z * o1, b[2] + out.z * o0, b[2] + out.z * o1];
+    slab(Math.min(...xs), Math.max(...xs), y0, y1, Math.min(...zs), Math.max(...zs), c, more);
+  };
+  /** A pane set back into a wall: where it is on the wall (shares of its width and height), how deep, and what is seen in it. */
+  type Inset = { u0: number; u1: number; v0: number; v1: number; deep: number; uv?: UV; glow?: THREE.Color };
+  /** One of a painted front's panes (corner-shops.ts gives them in dots), to be set back. */
+  const pane = (of: { w: number; h: number; panes: Pane[] }, i: number, deep: number, glow?: THREE.Color): Inset => {
+    const [x, y, w, h] = of.panes[i]!;
+    return { u0: x / of.w, u1: (x + w) / of.w, v0: 1 - (y + h) / of.h, v1: 1 - y / of.h, deep, ...(glow ? { glow } : {}) };
+  };
+  /**
+   * A wall from a to b whose panes stand back in it, so the wall has a thickness: the picture is cut round each pane, the pane goes `deep` feet
+   * in with cheeks, a sill and a head round it. The low sun and the lamps then have edges to catch, and what is behind the glass moves against the frame.
+   */
+  const pushed = (a: V3, b: V3, tall: number, uv: UV, sets: Inset[], o: { cell?: number; glow?: THREE.Color; cheek?: THREE.Color } = {}) => {
+    const d = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]);
+    const len = d.length();
+    d.normalize();
+    const out = new THREE.Vector3().crossVectors(d, up);
+    const P = (u: number, v: number, deep = 0): V3 => [a[0] + d.x * len * u - out.x * deep, a[1] + tall * v, a[2] + d.z * len * u - out.z * deep];
+    const piece = (u0: number, u1: number, v0: number, v1: number, deep = 0, look: UV = sub(uv, u0, u1, v0, v1), glow = o.glow) => {
+      if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return;
+      F.quad(P(u0, v0, deep), P(u1, v0, deep), P(u1, v1, deep), P(u0, v1, deep), look, { cell: o.cell ?? 3, ...(glow ? { glow } : {}) });
+    };
+    const cheek = o.cheek ?? col("#d9cdb8");
+    let u = 0;
+    for (const s of [...sets].sort((p, q) => p.u0 - q.u0)) {
+      piece(u, s.u0, 0, 1);
+      piece(s.u0, s.u1, 0, s.v0);
+      piece(s.u0, s.u1, s.v1, 1);
+      piece(s.u0, s.u1, s.v0, s.v1, s.deep, s.uv ?? sub(uv, s.u0, s.u1, s.v0, s.v1), s.glow ?? o.glow);
+      const side = { cell: 9, tint: cheek };
+      F.quad(P(s.u0, s.v0), P(s.u0, s.v0, s.deep), P(s.u0, s.v1, s.deep), P(s.u0, s.v1), L.white, side);
+      F.quad(P(s.u1, s.v0, s.deep), P(s.u1, s.v0), P(s.u1, s.v1), P(s.u1, s.v1, s.deep), L.white, side);
+      F.quad(P(s.u0, s.v1, s.deep), P(s.u1, s.v1, s.deep), P(s.u1, s.v1), P(s.u0, s.v1), L.white, { cell: 9, tint: cheek.clone().multiplyScalar(0.7) });
+      F.quad(P(s.u0, s.v0), P(s.u1, s.v0), P(s.u1, s.v0, s.deep), P(s.u0, s.v0, s.deep), L.white, side);
+      u = s.u1;
+    }
+    piece(u, 1, 0, 1);
+  };
   /** Cloth out over a shopfront from the wall line a to b, `out` feet into the street, with a hanging edge. */
   const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -186,15 +237,54 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // ── the left side of Coral Street ───────────────────────────────────────
   const CREAM = col("#f1e2c2");
   const STONE = col("#e6dccb");
-  // THE RAIL: brick, three floors.
+  // THE SHOE WALL: brick, three floors. The shop is two of them: the windows below and a second wall of boxes above.
   F.wall([-24, 0.5, 40], [-24, 0.5, 22], 12.5, L.brickPlain, { cell: 3 });
-  F.wall([-24, 0.5, 22], [-24, 0.5, -18], 12.5, L.railFront, { cell: 2.5, glow: c3(1.7, 1.55, 1.3) });
-  flats([-24, 13, 40], [-24, 13, -18], 13, 2, 10.5, 5, L.brickBay, 0.75, 3);
-  box(-25, -23.6, 33.4, 34.8, -18, 40, STONE);
-  box(-24.6, -23.8, 12.7, 13.3, -18, 40, STONE);
+  pushed([-24, 0.5, 22], [-24, 0.5, -18], 12.5, L.railFront, [pane(SHOE, 0, 2.2), pane(SHOE, 1, 1.3), pane(SHOE, 2, 2.2)], { cell: 2.5, glow: c3(1.9, 1.7, 1.4) });
+  {
+    // (The boxes of one window, as they lie on the sheet: the upper floor shows them again.)
+    const [px, py, pw, ph] = SHOE.panes[2]!;
+    const boxes = sub(L.railFront, px / SHOE.w, (px + pw) / SHOE.w, 1 - (py + ph) / SHOE.h, 1 - py / SHOE.h);
+    const part = (z0: number, z1: number, look: UV) => F.wall([-24, 13, z0], [-24, 13, z1], 10.5, look, { cell: 3, glow: c3(3.4, 2.7, 1.9) });
+    part(40, 28.4, L.brickBay[1]!);
+    part(28.4, 16.8, L.brickBay[0]!);
+    pushed([-24, 13, 16.8], [-24, 13, -18], 10.5, L.brickPlain, [{ u0: 0.03, u1: 0.485, v0: 0.12, v1: 0.9, deep: 1.1, uv: boxes, glow: c3(2.3, 2.0, 1.6) }, { u0: 0.515, u1: 0.97, v0: 0.12, v1: 0.9, deep: 1.1, uv: boxes, glow: c3(2.3, 2.0, 1.6) }], { cell: 3 });
+    for (const z of [16.8, -0.6, -18]) ledge([-24, 0, z + 0.5], [-24, 0, z - 0.5], 14.2, 22.5, 0, 0.3, col("#8f4a38"));
+    ledge([-24, 0, 16.8], [-24, 0, -18], 22.45, 23, 0, 0.5, STONE);
+    ledge([-24, 0, 16.8], [-24, 0, -18], 13.9, 14.3, 0, 0.45, STONE);
+  }
+  // The top floor: flats, each window with a stone head and a sill that stand out of the wall.
+  for (let i = 0; i < 5; i++) {
+    const [z0, z1] = [40 - i * 11.6, 40 - (i + 1) * 11.6];
+    const k = [1, 2, 0, 2, 0][i]!;
+    F.wall([-24, 23.5, z0], [-24, 23.5, z1], 10.5, L.brickBay[k]!, { cell: 3, glow: k === 1 ? c3(0, 0, 0) : k === 2 ? c3(1.4, 2.0, 3.2) : c3(3.4, 2.7, 1.9) });
+    const [w0, w1] = [z0 - 11.6 * 0.26, z0 - 11.6 * 0.74];
+    ledge([-24, 0, w0], [-24, 0, w1], 23.5 + 10.5 * 0.2, 23.5 + 10.5 * 0.235, 0, 0.5, STONE);
+    ledge([-24, 0, w0], [-24, 0, w1], 23.5 + 10.5 * 0.82, 23.5 + 10.5 * 0.87, 0, 0.35, STONE);
+    if (i === 3) {
+      // (Somebody's cooler, hung under the window, dripping.)
+      slab(-24, -22.7, 24.3, 25.65, w0 - 1.6, w0 - 3.9, col("#c9cdd2"));
+      slab(-22.7, -22.62, 24.45, 25.5, w0 - 1.75, w0 - 3.75, col("#6a6c72"));
+    }
+  }
+  slab(-25, -23.6, 33.4, 34.8, -18, 40, STONE);
+  for (let z = 39; z > -18; z -= 2.3) slab(-24, -23.45, 32.6, 33.4, z - 0.5, z + 0.5, col("#cfc3ad"));
   block({ x0: -64, x1: -24, y0: 0, y1: 34, z0: -18, z1: 40 }, false);
   awning([-24, 14, 22], [-24, 14, -18], [5.5, 0, 0], 2, L.awnCoral);
+  for (const z of [21.6, 8, -5, -17.6]) bar([-24, 15.2, z], [-18.6, 12.1, z], 0.06, col("#2b2f36"));
   [0, 3, 1].forEach((k, i) => F.wall([-23.9, 3.2 + (i % 2) * 0.3, 37 - i * 3.6], [-23.9, 3.2 + (i % 2) * 0.3, 34.6 - i * 3.6], 3.4, L.posters[k]!, { cell: 5 }));
+  // Its sign over the pavement: a shoebox with the lid off, on an iron arm.
+  bar([-24, 27.6, -9], [-18.2, 27.6, -9], 0.11, col("#23302f"));
+  bar([-24, 25.4, -9], [-21, 27.5, -9], 0.06, col("#23302f"));
+  for (const x of [-21.6, -19]) bar([x, 27.6, -9], [x, 26.4, -9], 0.03, col("#23302f"));
+  slab(-22.6, -18, 24.4, 26.4, -10.1, -7.9, col("#e8735a"));
+  slab(-22.6, -18, 25.0, 25.5, -10.14, -7.86, col("#f3e6cc"));
+  T.add(new THREE.BoxGeometry(4.9, 0.4, 2.5), col("#f3e6cc"), new THREE.Matrix4().compose(new THREE.Vector3(-20.1, 26.9, -9), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.22), new THREE.Vector3(1, 1, 1)));
+  ball(-19.4, 26.6, -9, 0.7, col("#1f8f95"), {}, 0);
+  // The step at its door, the handle, a pipe down the corner of the house.
+  ledge([-24, 0, 4.6], [-24, 0, -0.9], 0.5, 0.8, 0, 1.3, col("#8a8782"));
+  slab(-25.34, -25.22, 4.2, 6.6, 0.3, 0.55, col("#f0b84a"));
+  tube(-23.62, -17.6, 0.5, 33.4, 0.2, 0.2, col("#7d6a5c"));
+  for (const y of [6, 16, 26]) slab(-24, -23.4, y, y + 0.25, -17.9, -17.3, col("#5d4c40"));
   // Things on its roof: a tank on legs, a vent, an aerial.
   tube(-40, 10, 37.5, 45, 3.4, 3.4, col("#8a5a44"));
   T.add(new THREE.ConeGeometry(3.8, 2.4, 10), col("#6d4a35"), at(-40, 46.2, 10));
@@ -210,15 +300,166 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   bar([-24, 17.5, 2], [-19.6, 20.2, 2], 0.09, col("#d9cdb8"));
   C.quad([-19.9, 16.6, 2], [-19.9, 16.6, -2.4], [-19.9, 19.8, -2.4], [-19.9, 19.8, 2], K.flag, { cell: 9, sway: [0.02, 0.3], k: 1.2 });
 
-  // The coral block: the way in to the flats, then FRESH CUT on the corner.
-  F.wall([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, { cell: 3, glow: c3(2.6, 2.1, 1.5) });
-  F.wall([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, { cell: 3, glow: c3(1.5, 1.6, 1.7) });
-  flats([-24, 13, -18], [-24, 13, -66], 13, 3, 10, 4, L.coralBay, 0.7, 3);
+  // The coral house, Number 14: the way in to the flats, DRIP SHOP, and FRESH CUTS on the corner.
+  pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(2.2, 2.6, 2.9)), pane(DRIP, 1, 1.2, c3(2.0, 2.5, 2.8))], { cell: 3, glow: c3(2.4, 2.6, 2.8) });
+  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(1.7, 1.75, 1.8)), pane(CUTS_AT, 1, 5, c3(2.4, 2.0, 1.5))], { cell: 3, glow: c3(1.5, 1.6, 1.7) });
+  // Where a foot of the street's z lies in each of the two pictures (20 dots a foot).
+  const dz = (px: number) => -18 - px / 20;
+  const bz = (px: number) => -42 - px / 20;
+  const fy = (py: number) => 0.5 + 12.5 * (1 - py / 260);
+  // Number 14: a step, a round lamp over the arch.
+  ledge([-24, 0, dz(36)], [-24, 0, dz(136)], 0.5, 0.82, 0, 1.2, col("#d9cdb8"));
+  bar([-24, fy(34), dz(86)], [-23, fy(34), dz(86)], 0.05, col("#23302f"));
+  ball(-22.9, fy(34) - 0.45, dz(86), 0.42, paleBulb, { glow: c3(9, 6.4, 3), dayGlow: paleBulb }, 0);
+  if (night) halos.push({ at: [-22.9, fy(34) - 0.45, dz(86)], size: 4.5, kind: 0, c: c3(1.0, 0.66, 0.3) });
+  // DRIP SHOP: in the window a figure on a stand wears today's piece; a step and a long handle at the door.
+  {
+    const [mz, mx, y0] = [dz(DRIP.panes[0]![0] + 132), -25.9, fy(DRIP.panes[0]![1] + DRIP.panes[0]![3])];
+    const pale = col("#f4f1ea");
+    tube(mx, mz, y0, y0 + 0.3, 1.0, 1.0, col("#0e2236"));
+    for (const s of [-0.28, 0.28]) tube(mx, mz + s, y0 + 0.3, y0 + 3.0, 0.2, 0.26, col("#27324f"));
+    tube(mx, mz, y0 + 2.9, y0 + 5.0, 0.52, 0.74, col("#f0b84a"));
+    for (const s of [-1, 1]) bar([mx, y0 + 4.85, mz + s * 0.7], [mx + 0.2, y0 + 3.3, mz + s * 0.95], 0.17, pale, 0.13);
+    for (const s of [-1, 1]) bar([mx, y0 + 4.9, mz + s * 0.62], [mx, y0 + 4.3, mz + s * 0.86], 0.24, col("#f0b84a"), 0.2);
+    tube(mx, mz, y0 + 5.0, y0 + 5.3, 0.16, 0.16, pale);
+    ball(mx, y0 + 5.7, mz, 0.42, pale, {}, 1);
+    const [d0, d1] = [dz(DRIP.panes[1]![0]), dz(DRIP.panes[1]![0] + DRIP.panes[1]![2])];
+    ledge([-24, 0, d0 + 0.3], [-24, 0, d1 - 0.3], 0.5, 0.8, 0, 1.3, col("#cfe4ea"));
+    slab(-25.24, -25.1, 3.2, 6.6, d1 + 0.5, d1 + 0.75, col("#f4f8fa"));
+  }
+  // Its sign: a drop of water as tall as a man, hung out over the pavement, lit from inside; small ones run down the wall under the arm.
+  {
+    const [sx, sz] = [-18.6, -30.6];
+    const iron = col("#23302f");
+    bar([-24, 22.4, sz], [sx + 0.4, 22.4, sz], 0.13, iron);
+    bar([-24, 19.4, sz], [-21.2, 22.3, sz], 0.07, iron);
+    bar([sx, 22.4, sz], [sx, 22.2, sz], 0.05, iron);
+    const pts = ([[0, 0], [1.1, 0.25], [1.95, 1.0], [2.3, 2.1], [2.1, 3.2], [1.5, 4.3], [0.85, 5.4], [0.32, 6.3], [0, 6.9]] as const).map(([r, y]) => new THREE.Vector2(r, y));
+    const water = c3(0.06, 0.5, 0.86);
+    T.add(new THREE.LatheGeometry(pts, 18), water, new THREE.Matrix4().compose(new THREE.Vector3(sx, 13.4, sz), new THREE.Quaternion(), new THREE.Vector3(1.3, 1.3, 0.8)), { glow: c3(1.3, 4.6, 6.4), dayGlow: c3(0.1, 0.62, 1.05) });
+    // (The light that lies on a drop, and the darker foot of it.)
+    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(sx - 1.25, 16.8, sz + 1.75), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5), new THREE.Vector3(0.36, 1.05, 0.1)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
+    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), at(sx + 1.2, 14.7, sz + 1.7).scale(new THREE.Vector3(0.22, 0.22, 0.06)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
+    F.wall([sx - 2.7, 11.3, sz], [sx + 2.7, 11.3, sz], 1.55, L.dripSign, { cell: 9, glow: c3(1.6, 3.2, 4.2) });
+    for (const x of [sx - 2.2, sx + 2.2]) bar([x, 12.85, sz], [x * 0.5 + sx * 0.5, 13.7, sz], 0.03, iron);
+    [[19.2, 0.3], [17.4, 0.24], [15.9, 0.18], [14.7, 0.13]].forEach(([y, r]) => T.add(new THREE.IcosahedronGeometry(r!, 1), water, at(-23.82, y!, sz - 1.4).scale(new THREE.Vector3(0.6, 1.5, 1)), { glow: c3(1.3, 4.6, 6.4), dayGlow: c3(0.36, 1.02, 1.3) }));
+    if (night) {
+      halos.push({ at: [sx, 17.2, sz + 1.6], size: 13, kind: 0, c: c3(0.07, 0.3, 0.5) });
+      for (const y of [19.2, 17.4, 15.9]) halos.push({ at: [-23.6, y, sz - 1.4], size: 1.4, kind: 2, c: c3(0.4, 1.2, 1.6) });
+    }
+  }
+  // FRESH CUTS: three chairs inside, the door standing open into the street.
+  for (const px of [78, 173, 268]) {
+    const [z, x] = [bz(px), -27.2];
+    tube(x, z, 0.5, 2.2, 0.5, 0.16, col("#c9cdd2"));
+    slab(x - 0.9, x + 0.9, 2.2, 2.75, z - 0.95, z + 0.95, col("#b23a48"));
+    slab(x - 1.05, x - 0.7, 2.75, 5.6, z - 0.9, z + 0.9, col("#b23a48"));
+    slab(x - 1.0, x + 0.6, 3.5, 3.75, z - 1.15, z - 0.95, col("#c9cdd2"));
+    slab(x - 1.0, x + 0.6, 3.5, 3.75, z + 0.95, z + 1.15, col("#c9cdd2"));
+  }
+  {
+    const hinge = bz(CUTS_AT.panes[1]![0] + CUTS_AT.panes[1]![2]);
+    slab(-24, -20.3, 0.6, fy(CUTS_AT.panes[1]![1]), hinge - 0.22, hinge - 0.02, col("#27324f"));
+    slab(-23.5, -20.8, 4.6, 9.3, hinge - 0.25, hinge + 0.01, col("#cfe4ea"));
+    slab(-20.8, -20.6, 4.6, 5.6, hinge + 0.0, hinge + 0.14, col("#f0b84a"));
+    ledge([-24, 0, bz(340)], [-24, 0, bz(456)], 0.5, 0.78, 0, 1.2, col("#d9cdb8"));
+  }
+  // The flats: twelve windows, every one a different life.
+  const lives: [0 | 1 | 2, string][][] = [
+    [[2, "bike"], [0, "flowers"], [1, "towel"], [2, "plants"]],
+    [[1, "cat"], [2, "line"], [0, "warm"], [1, "cooler"]],
+    [[0, "set"], [1, "blind"], [2, "ball"], [1, "flowers"]],
+  ];
+  lives.forEach((row, f) =>
+    row.forEach(([k, life], i) => {
+      const [z0, z1, y] = [-18 - i * 12, -30 - i * 12, 13 + f * 10];
+      const glow = life === "set" ? c3(1.3, 2.0, 3.3) : life === "blind" || k === 1 ? c3(0, 0, 0) : c3(3.4, 2.7, 1.9).multiplyScalar(0.8 + rnd() * 0.5);
+      F.wall([-24, y, z0], [-24, y, z1], 10, L.coralBay[k]!, { cell: 3, glow });
+      const zw = (u: number) => z0 - 12 * u;
+      if (k === 2) {
+        // A balcony that is really there: a slab, an iron rail, and what is kept on it.
+        const [b0, b1, out] = [zw(0.2), zw(0.8), 3.1];
+        slab(-24, -24 + out, y + 0.15, y + 0.5, b1, b0, col("#e9dcc6"));
+        const iron = col("#2b2f36");
+        const rail = (a: V3, b: V3) => {
+          bar([a[0], y + 3.7, a[2]], [b[0], y + 3.7, b[2]], 0.07, iron);
+          bar([a[0], y + 0.9, a[2]], [b[0], y + 0.9, b[2]], 0.04, iron);
+          const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.9));
+          for (let q = 0; q <= n; q++) bar([a[0] + ((b[0] - a[0]) * q) / n, y + 0.5, a[2] + ((b[2] - a[2]) * q) / n], [a[0] + ((b[0] - a[0]) * q) / n, y + 3.7, a[2] + ((b[2] - a[2]) * q) / n], 0.035, iron);
+        };
+        rail([-24, 0, b0], [-24 + out, 0, b0]);
+        rail([-24 + out, 0, b0], [-24 + out, 0, b1]);
+        rail([-24 + out, 0, b1], [-24, 0, b1]);
+        if (life === "bike") {
+          for (const z of [b0 - 1.7, b0 - 4.9]) T.add(new THREE.TorusGeometry(1.05, 0.07, 4, 14).rotateY(Math.PI / 2), col("#20242c"), at(-22.4, y + 1.6, z));
+          bar([-22.4, y + 1.6, b0 - 1.7], [-22.4, y + 2.9, b0 - 2.9], 0.06, col("#c8423a"));
+          bar([-22.4, y + 2.9, b0 - 2.9], [-22.4, y + 1.6, b0 - 4.9], 0.06, col("#c8423a"));
+          bar([-22.4, y + 2.9, b0 - 2.9], [-22.4, y + 2.75, b0 - 4.4], 0.06, col("#c8423a"));
+          bar([-22.4, y + 2.75, b0 - 4.4], [-22.4, y + 3.3, b0 - 4.5], 0.05, col("#20242c"));
+        } else if (life === "plants") {
+          for (const [z, h] of [[b0 - 0.9, 2.2], [b0 - 2.4, 1.4], [b1 + 1, 2.8]] as const) {
+            tube(-21.7, z, y + 0.5, y + 1.3, 0.42, 0.55, col("#c06a4a"));
+            C.wall([-21.7, y + 1.2, z + 0.8], [-21.7, y + 1.2, z - 0.8], h, K.bush, { cell: 9, sway: [0.02, 0.05], k: 1.1 });
+          }
+        } else if (life === "ball") {
+          ball(-21.9, y + 0.92, b0 - 1.2, 0.42, col("#d9722e"), {}, 1);
+          tube(-22.2, b1 + 1.4, y + 0.5, y + 6.2, 0.05, 0.05, col("#3a3f48"));
+          T.add(new THREE.ConeGeometry(2.3, 0.9, 8), col("#f0b84a"), at(-22.2, y + 6.4, b1 + 1.4));
+        } else {
+          // A line of washing from this balcony to the next window along.
+          const [p, q]: [V3, V3] = [[-21.05, y + 5.6, b1 + 0.3], [-23.7, y + 5.2, z1 - 5.5]];
+          bar(p, q, 0.02, col("#d9cdb8"));
+          ["#e8735a", "#f6efe2", "#3f6f9a", "#f0b84a", "#f6efe2"].forEach((tone, n) => {
+            const m = mid(p, q, 0.12 + n * 0.19);
+            const w2 = n % 2 ? 0.75 : 1.05;
+            C.quad([m[0], m[1] - (n % 2 ? 1.5 : 2.3), m[2] + w2], [m[0], m[1] - (n % 2 ? 1.5 : 2.3), m[2] - w2], [m[0], m[1], m[2] - w2], [m[0], m[1], m[2] + w2], K.cloth, { tint: col(tone), cell: 9, sway: [0.1, 0.16], k: 1.2 });
+          });
+        }
+        return;
+      }
+      // A sill that stands out, and what is on it.
+      const [w0, w1, sy] = [zw(0.3), zw(0.7), y + 10 * 0.25];
+      ledge([-24, 0, w0 + 0.4], [-24, 0, w1 - 0.4], sy - 0.3, sy, 0, 0.55, col("#f6efe2"));
+      ledge([-24, 0, w0 + 0.3], [-24, 0, w1 - 0.3], y + 7.85, y + 8.2, 0, 0.3, col("#f6efe2"));
+      if (life === "flowers") {
+        slab(-23.9, -23.1, sy, sy + 0.7, w1 - 0.2, w0 + 0.2, col("#7a4a34"));
+        C.wall([-23.1, sy + 0.5, w0 + 0.5], [-23.1, sy + 0.5, w1 - 0.5], 1.5, K.bush, { cell: 9, sway: [0.02, 0.04], k: 1.15 });
+      } else if (life === "towel") C.quad([-23.4, sy - 2.6, w0 - 0.5], [-23.4, sy - 2.6, w0 - 2.6], [-23.4, sy + 0.05, w0 - 2.6], [-23.4, sy + 0.05, w0 - 0.5], K.cloth, { tint: col("#3fa8b8"), cell: 9, sway: [0.03, 0.07], k: 1.2 });
+      else if (life === "cat") {
+        // The cat that owns the sill.
+        const fur = col("#d9a25a");
+        const cz = w0 - 2.1;
+        T.add(new THREE.IcosahedronGeometry(1, 1), fur, at(-23.6, sy + 0.42, cz).scale(new THREE.Vector3(0.36, 0.42, 0.72)));
+        ball(-23.55, sy + 0.86, cz - 0.62, 0.3, fur, {}, 1);
+        for (const s of [-0.14, 0.14]) T.add(new THREE.ConeGeometry(0.1, 0.22, 4), fur, at(-23.55, sy + 1.2, cz - 0.62 + s));
+        bar([-23.6, sy + 0.2, cz + 0.6], [-23.45, sy - 0.5, cz + 0.9], 0.07, fur, 0.04);
+      } else if (life === "cooler") {
+        slab(-24, -22.7, sy - 1.75, sy - 0.35, w0 - 0.8, w0 - 3.1, col("#c9cdd2"));
+        slab(-22.7, -22.62, sy - 1.6, sy - 0.5, w0 - 0.95, w0 - 2.95, col("#6a6c72"));
+      } else if (life === "blind") F.wall([-23.82, sy + 0.1, w0 + 0.1], [-23.82, sy + 0.1, w1 - 0.1], 5.2, L.white, { cell: 9, tint: col("#d9cdb8") });
+    }),
+  );
   F.wall([-64, 34, -18], [-24, 34, -18], 9, L.coralPlain, { cell: 6 });
   box(-25.1, -23.6, 42.5, 44, -66, -18, STONE);
-  box(-24.5, -23.8, 12.7, 13.3, -66, -18, STONE);
+  for (let z = -20; z > -66; z -= 6) slab(-24, -23.3, 41.3, 42.5, z - 0.35, z + 0.35, col("#d9cdb8"));
+  slab(-24.5, -23.8, 12.7, 13.3, -66, -18, STONE);
+  tube(-23.62, -65.4, 0.5, 42.5, 0.2, 0.2, col("#7d6a5c"));
   block({ x0: -64, x1: -24, y0: 0, y1: 43, z0: -66, z1: -18 }, false);
   awning([-24, 13.6, -43], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
+  for (const z of [-43.4, -54.5, -65.6]) bar([-24, 14.6, z], [-19.1, 11.7, z], 0.06, col("#2b2f36"));
+  // On its roof: somebody's garden with a sunshade, a dish, and a kite that got caught on the aerial.
+  for (const z of [-22, -27, -32]) {
+    slab(-27.5, -25.6, 44, 45.3, z - 2, z + 2, col("#8a5a44"));
+    C.wall([-26.5, 45.1, z + 2.2], [-26.5, 45.1, z - 2.2], 2.6, K.bush, { cell: 9, sway: [0.03, 0.06], k: 1.15 });
+  }
+  tube(-29, -37.5, 44, 51, 0.07, 0.07, col("#3a3f48"));
+  T.add(new THREE.ConeGeometry(4, 1.5, 8), col("#e8735a"), at(-29, 51.3, -37.5));
+  T.add(new THREE.SphereGeometry(1.7, 10, 4, 0, TAU, 0, 1.0), col("#d9dde0"), new THREE.Matrix4().compose(new THREE.Vector3(-27, 46.2, -50), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.9), new THREE.Vector3(1, 1, 1)));
+  tube(-27, -50, 44, 46, 0.08, 0.08, col("#3a3f48"));
+  bar([-26.5, 44, -60], [-26.5, 55, -60], 0.07, col("#3a3f48"));
+  for (const y of [52, 53.4]) bar([-26.5, y, -61.6], [-26.5, y, -58.4], 0.035, col("#3a3f48"));
+  C.quad([-26.3, 52.2, -60], [-26.3, 54.4, -57.6], [-26.3, 57.4, -59.4], [-26.3, 55.2, -61.8], K.cloth, { tint: col("#f0b84a"), cell: 9, sway: [0.1, 0.3], k: 1.25 });
+  C.quad([-26.3, 49, -59.4], [-26.3, 49, -59.9], [-26.3, 52.4, -60.3], [-26.3, 52.4, -59.8], K.cloth, { tint: col("#c8423a"), cell: 9, sway: [0.5, 0.1], k: 1.25 });
   // The barber's pole, turning.
   tube(-23.3, -42, 4.6, 7.6, 0.34, 0.34, col("#f6efe2"));
   for (let k = 0; k < 5; k++) tube(-23.3, -42, 4.8 + k * 0.56, 5.08 + k * 0.56, 0.36, 0.36, col(k % 2 ? "#27324f" : "#c8423a"));
@@ -244,8 +485,17 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   F.wall([-15, 9.6, -64.9], [-11.4, 9.6, -64.9], 0.84, L.street[0]!, { cell: 9 });
   F.wall([-13.3, 8.6, -63.2], [-13.3, 8.6, -66.8], 0.84, L.street[1]!, { cell: 9 });
 
-  // Across Gull Lane: the cream block, CAFE GULL under it, tables out on the pavement.
-  F.wall([-24, 0.5, -100], [-24, 0.5, -135], 11.5, L.cafe, { cell: 5, glow: c3(1.9, 1.6, 1.2) });
+  // Across Gull Lane: the cream block, PACK DAY under it. Its tall sign hangs off the corner over the pavement, bulbs all round, facing up the street.
+  pushed([-24, 0.5, -100], [-24, 0.5, -135], 11.5, L.cafe, [{ u0: 22 / 420, u1: 72 / 420, v0: 1 - 160 / 180, v1: 1 - 64 / 180, deep: 1.2, glow: c3(2.6, 2.2, 1.5) }, { u0: 96 / 420, u1: 406 / 420, v0: 1 - 162 / 180, v1: 1 - 62 / 180, deep: 1.6, glow: c3(2.4, 2.0, 1.4) }], { cell: 5, glow: c3(1.9, 1.6, 1.2), cheek: col("#f0b84a") });
+  ledge([-24, 0, -100.6], [-24, 0, -105], 0.5, 0.8, 0, 1.3, col("#d9cdb8"));
+  {
+    const [x0, x1, y0, y1, z] = [-23.2, -15.6, 12.6, 31.2, -100.4];
+    const iron = col("#23302f");
+    slab(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.5, z - 0.05, col("#1b2140"));
+    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(2.6, 2.3, 1.7) });
+    for (const y of [y0 + 2, y1 - 2]) bar([-24.4, y, z - 0.3], [x0, y, z - 0.3], 0.12, iron);
+    if (night) halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.85, 0.62, 0.3) });
+  }
   F.wall([-24, 0.5, -135], [-24, 0.5, -190], 11.5, L.white, { cell: 6, tint: CREAM });
   flats([-24, 12, -100], [-24, 12, -190], 12, 2, 10, 8, L.creamBay, 0.7, 5);
   F.wall([-64, 0.5, -100], [-24, 0.5, -100], 11.5, L.white, { cell: 5, tint: CREAM });
@@ -255,12 +505,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   box(-64, -23.6, 31.6, 33, -100.9, -99.6, STONE);
   block({ x0: -64, x1: -24, y0: 0, y1: 32, z0: -190, z1: -100 }, false);
   awning([-24, 12.4, -100], [-24, 12.4, -135], [6, 0, 0], 2.1, L.awnTeal);
-  for (const z of [-108, -118, -128]) {
-    tube(-17.5, z, 0.5, 3, 0.1, 0.1, col("#3a3f48"));
-    tube(-17.5, z, 3, 3.15, 1.4, 1.4, col("#f3e6cc"));
-    tube(-17.5, z, 3.15, 8.4, 0.07, 0.07, col("#3a3f48"));
-    T.add(new THREE.ConeGeometry(3.6, 1.5, 8), col(z === -118 ? "#f3e6cc" : "#1f8f95"), at(-17.5, 8.9, z));
-  }
 
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
@@ -290,7 +534,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // Tonight's game, on a board at the kerb across the street; somebody at a window over the barber's; a ball somebody let roll.
   F.quad([-19.4, 0.5, 3.4], [-16.4, 0.5, 3.4], [-16.4, 4.7, 2.5], [-19.4, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
   box(-19.3, -16.5, 0.5, 4.5, 1.2, 1.4, col("#3a3f48"));
-  F.wall([-23.88, 23, -18], [-23.88, 23, -30], 10, L.coralBay[0]!, { cell: 3, glow: c3(3.6, 2.9, 2.0) });
   ball(1.4, 0.42, 9.5, 0.42, col("#d9722e"), {}, 1);
   casters.push({ crown: [1.4, 9.5], h: 0.7, r: 0.5 });
   tube(17.6, 12.6, 0.5, 4.0, 0.14, 0.14, col("#3a3f48"));
@@ -380,24 +623,82 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   slung([-24, 18.5, -60], [26, 18, -62], 3, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
-  // The tram on Gull Lane, its lamps on the rails. A piece of its own, so it can come, stand at the stop and go (`tramAt`).
+  // The tram on Gull Lane, number 7 of the Ring Line: a rounded nose with one big lamp, doors, people inside, a bow up to the wire.
+  // A piece of its own, so it can come, stand at the stop and go (`tramAt`).
   const tx = -5;
   const [street, streetF] = [T, F];
   T = new Twin(H);
   F = new Faces(H);
-  F.wall([tx - 34, 1.2, -79], [tx, 1.2, -79], 9, L.tram, { cell: 6, glow: c3(2.4, 2.0, 1.4) });
-  F.wall([tx, 1.2, -79], [tx, 1.2, -87], 9, L.tramFront, { cell: 6, glow: c3(3.2, 2.9, 2.2) });
-  box(tx - 34, tx, 10.2, 10.8, -87, -79, col("#d9cdb8"));
-  box(tx - 31, tx - 3, 0.3, 1.2, -86.5, -79.5, col("#23262c"));
-  bar([tx - 14, 10.8, -83], [tx - 17, 16.9, -83], 0.07, col("#2b2f36"));
+  {
+    const [nx, cz, R] = [tx - 4, -83, 4];
+    const dark = col("#23262c");
+    F.wall([tx - 34, 1.2, -79], [nx, 1.2, -79], 9, L.tram, { cell: 6, glow: c3(2.4, 2.0, 1.4) });
+    // The nose: its picture laid round half a circle.
+    const N = 8;
+    for (let i = 0; i < N; i++) {
+      const [a0, a1] = [(Math.PI * i) / N, (Math.PI * (i + 1)) / N];
+      const p = (a: number, y: number): V3 => [nx + R * Math.sin(a), y, cz + R * Math.cos(a)];
+      F.quad(p(a0, 1.2), p(a1, 1.2), p(a1, 10.2), p(a0, 10.2), sub(L.tramFront, i / N, (i + 1) / N), { cell: 6, glow: c3(3.0, 2.7, 2.0) });
+    }
+    const half = (y0: number, y1: number, r: number, c: THREE.Color) => T.add(new THREE.CylinderGeometry(r, r, y1 - y0, 10, 1, false, 0, Math.PI), c, at(nx, (y0 + y1) / 2, cz));
+    // Roof: a cream lid, a raised middle with the coolers on it; the dark skirt and the wheels under.
+    slab(tx - 34, nx, 10.2, 10.75, -87, -79, col("#d9cdb8"));
+    half(10.2, 10.75, R + 0.05, col("#d9cdb8"));
+    slab(tx - 32, nx - 1, 10.75, 11.35, -85.6, -80.4, col("#b9b2a2"));
+    for (const x of [tx - 28, tx - 10]) slab(x - 2.4, x + 2.4, 11.35, 12.1, -85, -81, col("#8a9096"));
+    slab(tx - 33.5, nx, 0.45, 1.25, -86.7, -79.3, dark);
+    half(0.45, 1.25, R - 0.3, dark);
+    for (const x of [tx - 27, tx - 9]) for (const dx of [-1.6, 1.6]) T.add(new THREE.CylinderGeometry(1.05, 1.05, 0.5, 10).rotateX(Math.PI / 2), col("#3a3f48"), at(x + dx, 1.25, -79.25));
+    // A bumper, the lamp in the middle of the nose, the bell under the roof's edge.
+    T.add(new THREE.TorusGeometry(R + 0.12, 0.16, 4, 10, Math.PI).rotateX(Math.PI / 2).rotateY(-Math.PI / 2), col("#c9cdd2"), at(nx, 1.9, cz));
+    ball(nx + R + 0.02, 3.5, cz, 0.62, paleBulb, { glow: c3(10, 9, 6.5), dayGlow: c3(1.5, 1.45, 1.3) }, 1);
+    T.add(new THREE.TorusGeometry(0.68, 0.1, 4, 10).rotateY(Math.PI / 2), col("#c9cdd2"), at(nx + R + 0.05, 3.5, cz));
+    ball(nx + 1.2, 11.0, cz, 0.34, col("#f0b84a"), {}, 0);
+    // The bow to the wire.
+    const iron = col("#2b2f36");
+    for (const s of [-1, 1]) {
+      bar([tx - 19, 12.1 - 0.75, cz + s * 0.9], [tx - 16, 14.4, cz + s * 0.9], 0.07, iron);
+      bar([tx - 16, 14.4, cz + s * 0.9], [tx - 18.6, 16.95, cz + s * 0.6], 0.07, iron);
+    }
+    bar([tx - 18.6, 16.95, cz - 1.6], [tx - 18.6, 16.95, cz + 1.6], 0.09, iron);
+    bar([tx - 16, 14.4, cz - 0.9], [tx - 16, 14.4, cz + 0.9], 0.05, iron);
+  }
   const [tramT, tramF] = [T, F];
   T = street;
   F = streetF;
+  // The wire over the rails, hung from arms on posts; and the stop on the corner: its sign, its timetable, a bench.
   bar([-700, 17, -83], [700, 17, -83], 0.04, col("#2b2f36"));
+  for (const x of [-15, 15.5]) {
+    tube(x, -75.4, 0.5, 19.5, 0.22, 0.16, col("#2f5a4a"));
+    bar([x, 18.6, -75.4], [x, 18.6, -84.4], 0.08, col("#2f5a4a"));
+    bar([x, 19.4, -75.4], [x, 18.65, -81], 0.035, col("#2b2f36"));
+    bar([x, 18.6, -83], [x, 17, -83], 0.03, col("#2b2f36"));
+    ball(x, 19.7, -75.4, 0.26, col("#2f5a4a"), {}, 0);
+  }
+  tube(-17.6, -74.6, 0.5, 9.6, 0.1, 0.1, col("#8a9096"));
+  F.wall([-19.2, 5.6, -74.5], [-16, 5.6, -74.5], 4, L.stop, { cell: 9, glow: c3(1.2, 1.2, 1.1) });
+  T.add(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 14).rotateX(Math.PI / 2), col("#1f8f95"), at(-17.6, 10.4, -74.6));
+  T.add(new THREE.CylinderGeometry(0.8, 0.8, 0.14, 14).rotateX(Math.PI / 2), col("#f3e6cc"), at(-17.6, 10.4, -74.58));
+  // The paper stand on the other corner: its one big page faces up the street.
+  {
+    const [kx0, kx1, kz0, kz1] = [21.5, 28.5, -73, -68.6];
+    const green = col("#2f5a4a");
+    box(kx0, kx1, 0.5, 3.4, kz0, kz1, green);
+    F.wall([kx0, 3.4, kz1], [kx1, 3.4, kz1], 4.4, L.news, { cell: 9, glow: c3(1.5, 1.4, 1.1) });
+    slab(kx0, kx1, 3.4, 7.8, kz0, kz1 - 0.05, green);
+    slab(kx0 - 0.5, kx1 + 0.5, 7.8, 8.3, kz0 - 0.3, kz1 + 2.2, col("#23302f"));
+    slab(kx0 - 0.5, kx1 + 0.5, 7.2, 7.8, kz1 + 2.1, kz1 + 2.2, col("#f3e6cc"));
+    slab(kx0 + 0.3, kx1 - 0.3, 3.3, 3.5, kz1, kz1 + 1.1, col("#8a6a44"));
+    if (night) halos.push({ at: [(kx0 + kx1) / 2, 6, kz1 + 0.8], size: 9, kind: 0, c: c3(0.8, 0.66, 0.4) });
+  }
+  // After dark the cover in the road lets its steam go.
+  if (night) for (const [y, size] of [[1.4, 4], [3.6, 6], [6.4, 8]] as const) halos.push({ at: [-5 + y * 0.12, y, -38], size, kind: 1, c: c3(0.5, 0.5, 0.52) });
   const tramHalos: Parameters<typeof dots>[0] = [];
   const tramBeams: Parameters<typeof cones>[0] = [];
   if (night) {
-    for (const z of [-80.5, -85.5]) tramHalos.push({ at: [tx + 0.2, 3.5, z], size: 4, kind: 0, c: c3(1.0, 0.95, 0.75) });
+    tramHalos.push({ at: [tx + 0.4, 3.5, -83], size: 6, kind: 0, c: c3(1.0, 0.95, 0.75) });
+    // (Where the bow rubs the wire, now and then a blue-white spark.)
+    tramHalos.push({ at: [tx - 18.6, 17, -83], size: 2.2, kind: 2, c: c3(1.2, 1.6, 2.4) });
     tramBeams.push({ from: [tx + 0.3, 3.5, -83], to: [tx + 34, 0.3, -83], r0: 0.8, r1: 6, c: c3(0.7, 0.66, 0.5) });
   }
 
@@ -433,7 +734,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     }
   }
   // Across the bay: the lighthouse, the next town, and whichever of the big things is being tried.
-  const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "a");
+  const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   // Downtown: the tower, and lower blocks round it and behind the cream one.
   const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
     F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
@@ -583,8 +884,14 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
           { at: [-20, 12], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, -8], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, 2], rx: 7, rz: 6, c: c3(1.19, 0.91, 0.56) },
-          { at: [-20, -52], rx: 8, rz: 9, c: c3(0.91, 0.98, 1.05) },
-          { at: [-20, -30], rx: 6, rz: 5, c: c3(1.05, 0.77, 0.49) },
+          // (Light falls out of every door that will open, the color of its shop.)
+          { at: [-20, -50.5], rx: 8, rz: 8, c: c3(0.91, 0.98, 1.05) },
+          { at: [-20.5, -62], rx: 7, rz: 3.2, c: c3(1.5, 1.1, 0.6) },
+          { at: [-20, -32], rx: 7, rz: 5.5, c: c3(0.6, 1.0, 1.3) },
+          { at: [-20.5, -39.4], rx: 7.5, rz: 2.6, c: c3(0.5, 1.2, 1.7) },
+          { at: [-21.5, -22.4], rx: 4, rz: 3, c: c3(1.05, 0.77, 0.49) },
+          { at: [-20.5, -102.8], rx: 7, rz: 3, c: c3(1.5, 1.15, 0.6) },
+          { at: [-19, -28], rx: 5, rz: 6, c: c3(0.2, 0.7, 1.0) },
           { at: [-19, -116], rx: 9, rz: 16, c: c3(1.19, 0.84, 0.49) },
           { at: [13, 2], rx: 8, rz: 9, c: c3(1.40, 0.91, 0.42) },
           { at: [20, 10], rx: 9, rz: 7, c: c3(1.40, 0.91, 0.42) },

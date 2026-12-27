@@ -135,6 +135,98 @@ function painting(p: GroundPlan): Atlas {
         c.fillStyle = "#55585e";
         for (let k = 0; k < 5; k++) c.fillRect(x + 0.1, z + 0.25 + k * 0.5, 1.2, 0.14);
       }
+    // ── what years of use leave on a road ──
+    // Where it was dug up and laid again: darker tar with a sealed edge; and the black lines where cracks were poured shut.
+    for (const [x, z, w, d] of [[-9.5, -22, 6, 11], [3, -52, 7.5, 6], [-2, 18, 5, 9], [5, -112, 6, 12], [-11, -150, 8, 10]] as const) {
+      c.fillStyle = "rgba(38,38,42,0.55)";
+      c.fillRect(x, z, w, d);
+      c.strokeStyle = "rgba(20,20,22,0.6)";
+      c.lineWidth = 0.22;
+      c.strokeRect(x, z, w, d);
+    }
+    c.strokeStyle = "rgba(18,18,20,0.7)";
+    c.lineWidth = 0.2;
+    for (let k = 0; k < 7; k++) {
+      let [x, z] = [-10 + r() * 20, -180 + r() * 200];
+      c.beginPath();
+      c.moveTo(x, z);
+      for (let i = 0; i < 7; i++) c.lineTo((x += r() * 3 - 1.5), (z += 2 + r() * 4));
+      c.stroke();
+    }
+    // Where the wheels run: two darker bands each way, and the curve of whoever turned into Gull Lane too fast.
+    for (const x of [-8.6, -3.4, 3.4, 8.6]) {
+      const band = c.createLinearGradient(x - 1.1, 0, x + 1.1, 0);
+      band.addColorStop(0, "rgba(22,22,25,0)");
+      band.addColorStop(0.5, "rgba(22,22,25,0.2)");
+      band.addColorStop(1, "rgba(22,22,25,0)");
+      c.fillStyle = band;
+      c.fillRect(x - 1.1, all.z0, 2.2, AREA.d);
+    }
+    c.strokeStyle = "rgba(14,14,16,0.42)";
+    c.lineWidth = 0.55;
+    for (const k of [0, 5.2]) {
+      c.beginPath();
+      c.moveTo(4 + k * 0.4, -40);
+      c.bezierCurveTo(4 + k * 0.4, -62, 10 + k, -78 - k * 0.5, 34, -79 - k);
+      c.stroke();
+    }
+    // Places to stand a car along the left kerb: worn white corners, an oil spot in each.
+    c.strokeStyle = "rgba(240,234,216,0.62)";
+    c.lineWidth = 0.4;
+    for (let z = -16; z >= -58; z -= 14) {
+      c.beginPath();
+      c.moveTo(-12, z);
+      c.lineTo(-5.2, z);
+      c.lineTo(-5.2, z - 2.4);
+      c.moveTo(-5.2, z + 2.4);
+      c.lineTo(-5.2, z);
+      c.stroke();
+      if (z > -58) {
+        c.fillStyle = "rgba(16,16,20,0.4)";
+        c.beginPath();
+        c.ellipse(-8.4 + r(), z - 6 - r() * 3, 1.1, 1.9, r(), 0, 7);
+        c.fill();
+      }
+    }
+    // A stop line before the rails, and the rails' bed: setts, darker than the road, a groove beside each rail.
+    c.fillStyle = "rgba(240,234,216,0.7)";
+    c.fillRect(-11.6, -64.4, 11.2, 0.9);
+    c.fillStyle = "#5f5b55";
+    c.fillRect(all.x0, -87.2, AREA.w, 8.4);
+    c.fillStyle = "rgba(30,28,26,0.4)";
+    for (let x = all.x0; x < all.x0 + AREA.w; x += 1.25) c.fillRect(x, -87.2, 0.14, 8.4);
+    for (let z = -87.2; z < -78.8; z += 1.4) c.fillRect(all.x0, z, AREA.w, 0.24);
+    for (const z of [-85.35, -80.65]) {
+      c.fillStyle = "#1c1d20";
+      c.fillRect(all.x0, z - 0.45, AREA.w, 0.9);
+      c.fillStyle = "#d4d8dc";
+      c.fillRect(all.x0, z - 0.14, AREA.w, 0.28);
+    }
+    // The gutters: a damp dark strip along each kerb, what the wind left in it.
+    for (const x of [-12, 10.9]) {
+      c.fillStyle = "rgba(20,22,26,0.4)";
+      c.fillRect(x, all.z0, 1.1, AREA.d);
+      for (let i = 0; i < 70; i++) {
+        c.fillStyle = ["rgba(196,150,60,0.8)", "rgba(120,140,70,0.8)", "rgba(230,226,214,0.7)", "rgba(150,90,50,0.8)"][Math.floor(r() * 4)]!;
+        c.fillRect(x + r() * 0.9, -190 + r() * 230, 0.3 + r() * 0.4, 0.3 + r() * 0.7);
+      }
+    }
+    // Puddles from the morning's hosing: the sky lies in them.
+    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [8.4, -30, 2.6, 4.2], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
+      c.fillStyle = "rgba(24,30,40,0.6)";
+      c.beginPath();
+      c.ellipse(x, z, rx * 1.12, rz * 1.12, 0.2, 0, 7);
+      c.fill();
+      c.fillStyle = "rgba(128,170,200,0.5)";
+      c.beginPath();
+      c.ellipse(x + 0.1, z, rx * 0.86, rz * 0.86, 0.2, 0, 7);
+      c.ellipse(x - rx * 0.5, z + rz * 0.7, rx * 0.5, rz * 0.4, 0.5, 0, 7);
+      c.fill();
+      g.fillStyle = "rgb(85,85,85)";
+      g.beginPath();
+      g.ellipse(x + 0.1, z, rx * 0.86, rz * 0.86, 0.2, 0, 7);
+      g.fill();
+    }
     // Sand, past the shed.
     c.fillStyle = "#d9c7a0";
     c.fillRect(p.sand.x0, p.sand.z0, p.sand.x1 - p.sand.x0, p.sand.z1 - p.sand.z0);
@@ -148,6 +240,28 @@ function painting(p: GroundPlan): Atlas {
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
     }
+    // Where the pavement dips to the crossings: pads of yellow studs. The kerb painted red by the hydrant, yellow where the tram stops.
+    for (const [x, z, w, d] of [[-14.4, -72.6, 2.4, 6.8], [12, -72.6, 2.4, 6.8], [-14.4, -100.6, 2.4, 6.8], [12, -100.6, 2.4, 6.8], [-22.6, -75.4, 8.4, 1.4], [14.2, -75.4, 8.4, 1.4]] as const) {
+      c.fillStyle = "#d9a83a";
+      c.fillRect(x, z, w, d);
+      c.fillStyle = "rgba(120,84,20,0.5)";
+      for (let i = 0.3; i < w; i += 0.6) for (let j = 0.3; j < d; j += 0.9) c.fillRect(x + i - 0.12, z + j - 0.2, 0.24, 0.4);
+    }
+    c.fillStyle = "#c8423a";
+    c.fillRect(-12.9, 6, 0.9, 16);
+    c.fillStyle = "#e0b23a";
+    c.fillRect(-60, -74.9, 36, 0.9);
+    // Old gum, a stain under the stand's tap, the line the mop bucket leaves outside the barber's.
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = `rgba(40,36,34,${0.14 + r() * 0.18})`;
+      const left = r() < 0.6;
+      c.fillRect(left ? -23.5 + r() * 11 : 12.5 + r() * 12, -180 + r() * 215, 0.3 + r() * 0.3, 0.4 + r() * 0.5);
+    }
+    c.fillStyle = "rgba(60,52,44,0.22)";
+    c.beginPath();
+    c.ellipse(-21, -60, 2.6, 4.4, 0.3, 0, 7);
+    c.ellipse(14.6, 1, 1.6, 3.4, 0, 0, 7);
+    c.fill();
     // The square by the stand: clay tiles laid on the slant.
     c.fillStyle = "#c98566";
     c.fillRect(p.plaza.x0, p.plaza.z0, p.plaza.x1 - p.plaza.x0, p.plaza.z1 - p.plaza.z0);

@@ -5,6 +5,7 @@
  */
 import { roll, word } from "@/components/park/courts/kit";
 import { Atlas, type UV } from "./corner-kit";
+import { dripPlate, fourteenDrip, freshCuts, newsFront, packFront, packSign, shoeWall, stopBoard, tramNose, tramSide } from "./corner-shops";
 
 type C2 = CanvasRenderingContext2D;
 export const INK = "#20242c";
@@ -27,23 +28,23 @@ export async function faces(): Promise<void> {
     }),
   );
 }
-const SIGN = (px: number) => `700 ${px}px "City Sign", "Arial Narrow", sans-serif`;
-const HAND = (px: number) => `400 ${px}px "City Hand", Impact, sans-serif`;
-const TEXT = (px: number) => `600 ${px}px "City Text", Arial, sans-serif`;
+export const SIGN = (px: number) => `700 ${px}px "City Sign", "Arial Narrow", sans-serif`;
+export const HAND = (px: number) => `400 ${px}px "City Hand", Impact, sans-serif`;
+export const TEXT = (px: number) => `600 ${px}px "City Text", Arial, sans-serif`;
 
-const text = (c: C2, s: string, x: number, y: number, font: string, ink: string, align: CanvasTextAlign = "center", max?: number) => {
+export const text = (c: C2, s: string, x: number, y: number, font: string, ink: string, align: CanvasTextAlign = "center", max?: number) => {
   c.font = font;
   c.textAlign = align;
   c.textBaseline = "middle";
   c.fillStyle = ink;
   c.fillText(s, x, y, max);
 };
-const rr = (c: C2, x: number, y: number, w: number, h: number, r: number) => {
+export const rr = (c: C2, x: number, y: number, w: number, h: number, r: number) => {
   c.beginPath();
   c.roundRect(x, y, w, h, r);
 };
 /** Specks and blotches, so no flat color is quite flat. */
-function worn(c: C2, w: number, h: number, seed: number, k = 1) {
+export function worn(c: C2, w: number, h: number, seed: number, k = 1) {
   const r = roll(seed);
   for (let i = 0; i < (w * h) / 900; i++) {
     c.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.03 * k})` : `rgba(255,255,255,${0.035 * k})`;
@@ -58,7 +59,7 @@ function worn(c: C2, w: number, h: number, seed: number, k = 1) {
   }
 }
 /** Dirt run down from an edge by years of rain. */
-function streaks(c: C2, x: number, y: number, w: number, len: number, seed: number, a = 0.1) {
+export function streaks(c: C2, x: number, y: number, w: number, len: number, seed: number, a = 0.1) {
   const r = roll(seed);
   for (let i = 0; i < w / 5; i++) {
     const [sx, l] = [x + r() * w, len * (0.3 + r() * 0.7)];
@@ -69,7 +70,7 @@ function streaks(c: C2, x: number, y: number, w: number, len: number, seed: numb
     c.fillRect(sx, y, 1.5 + r() * 3, l);
   }
 }
-function brick(c: C2, w: number, h: number, seed: number, tone: [number, number, number] = [165, 83, 60], rowH = 7) {
+export function brick(c: C2, w: number, h: number, seed: number, tone: [number, number, number] = [165, 83, 60], rowH = 7) {
   const r = roll(seed);
   c.fillStyle = "#b8a48c";
   c.fillRect(0, 0, w, h);
@@ -83,7 +84,7 @@ function brick(c: C2, w: number, h: number, seed: number, tone: [number, number,
     }
   worn(c, w, h, seed + 1, 0.8);
 }
-function plaster(c: C2, w: number, h: number, seed: number, base: string) {
+export function plaster(c: C2, w: number, h: number, seed: number, base: string) {
   c.fillStyle = base;
   c.fillRect(0, 0, w, h);
   worn(c, w, h, seed, 1.1);
@@ -100,7 +101,7 @@ function plaster(c: C2, w: number, h: number, seed: number, base: string) {
   }
 }
 /** Glass by day: dark, with the sky lying in it. What is behind it is drawn first by the caller. */
-function sheen(c: C2, x: number, y: number, w: number, h: number, a = 0.5) {
+export function sheen(c: C2, x: number, y: number, w: number, h: number, a = 0.5) {
   const g = c.createLinearGradient(x, y, x + w * 0.6, y + h);
   g.addColorStop(0, `rgba(190,220,235,${a})`);
   g.addColorStop(0.45, `rgba(120,160,190,${a * 0.35})`);
@@ -192,7 +193,7 @@ function flowers(c: C2, x: number, y: number, w: number, seed: number) {
   }
 }
 /** A hanging thing in a shop window: a shirt on a rail. */
-function shirt(c: C2, x: number, y: number, s: number, color: string, num?: string) {
+export function shirt(c: C2, x: number, y: number, s: number, color: string, num?: string) {
   c.fillStyle = color;
   c.beginPath();
   c.moveTo(x - s * 0.5, y);
@@ -279,7 +280,10 @@ export interface Looks {
   coralPlain: UV;
   cafe: UV;
   creamBay: UV[];
-  shed: UV;
+  dripSign: UV;
+  stop: UV;
+  news: UV;
+  packTall: UV;
   standSign: UV;
   standMenu: UV;
   standBody: UV;
@@ -307,83 +311,7 @@ export function walls(a: Atlas): Looks {
   });
 
   // THE RAIL: the clothes store. 40 feet of brick with two big windows, a door between, the sign over them.
-  const railFront = a.slot(1040, 338, (c, g, w, h) => {
-    brick(c, w, h, 3, [150, 72, 54], 8);
-    // The sign band.
-    c.fillStyle = "#1c2230";
-    c.fillRect(0, 26, w, 66);
-    c.fillStyle = SUN;
-    c.fillRect(0, 26, w, 4);
-    c.fillRect(0, 88, w, 4);
-    text(c, "THE SHOE WALL", w / 2, 60, SIGN(60), CREAM);
-    text(c, "KICKS · SOCKS · LACES", w * 0.16, 60, TEXT(15), SUN);
-    text(c, "BANNER BAY · EST. HERE", w * 0.84, 60, TEXT(15), SUN);
-    g.fillStyle = "#fff";
-    g.font = SIGN(60);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("THE SHOE WALL", w / 2, 60);
-    g.fillStyle = "#888";
-    g.fillRect(0, 26, w, 4);
-    g.fillRect(0, 88, w, 4);
-    const win = (x: number, ww: number, k: number) => {
-      const [y, hh] = [112, 196];
-      c.fillStyle = "#11151d";
-      c.fillRect(x - 6, y - 6, ww + 12, hh + 12);
-      // Inside: a warm room, a rail of shirts, a shelf of shoes.
-      const back = c.createLinearGradient(0, y, 0, y + hh);
-      back.addColorStop(0, "#f2d6a4");
-      back.addColorStop(1, "#b98556");
-      c.fillStyle = back;
-      c.fillRect(x, y, ww, hh);
-      c.fillStyle = "#5a4030";
-      const cols = [CORAL, TEAL, CREAM, NAVY, SUN, "#ffffff", BRICK, SEA];
-      // (A wall of shoes: two more shelves of them above.)
-      for (const row of [0, 1]) {
-        c.fillStyle = "#6d4a35";
-        c.fillRect(x, y + 44 + row * 42, ww, 5);
-        for (let i = 0; i < 8; i++) {
-          c.fillStyle = cols[(i * 5 + k + row * 3) % cols.length]!;
-          rr(c, x + 12 + i * ((ww - 30) / 8), y + 27 + row * 42, 34, 17, 6);
-          c.fill();
-          c.fillStyle = "#fff";
-          c.fillRect(x + 12 + i * ((ww - 30) / 8), y + 40 + row * 42, 34, 4);
-        }
-      }
-      c.fillStyle = "#6d4a35";
-      c.fillRect(x, y + 128, ww, 6);
-      for (let i = 0; i < 8; i++) {
-        c.fillStyle = cols[(i * 3 + k) % cols.length]!;
-        rr(c, x + 12 + i * ((ww - 30) / 8), y + 110, 34, 17, 6);
-        c.fill();
-        c.fillStyle = "#fff";
-        c.fillRect(x + 12 + i * ((ww - 30) / 8), y + 124, 34, 4);
-      }
-      g.fillStyle = "#fff";
-      g.fillRect(x, y, ww, hh);
-      sheen(c, x, y, ww, hh, 0.2);
-      text(c, k ? "NEW IN" : "OPEN LATE", x + ww / 2, y + hh - 14, TEXT(13), "rgba(255,255,255,0.85)");
-    };
-    win(40, 380, 0);
-    win(620, 380, 1);
-    // The door, half glass.
-    c.fillStyle = "#1f8f95";
-    c.fillRect(452, 106, 136, 232);
-    c.fillStyle = "#f2d6a4";
-    c.fillRect(468, 122, 104, 130);
-    g.fillStyle = "#ddd";
-    g.fillRect(468, 122, 104, 130);
-    sheen(c, 468, 122, 104, 130, 0.3);
-    c.fillStyle = SUN;
-    c.fillRect(556, 232, 8, 30);
-    text(c, "PUSH", 520, 270, TEXT(12), CREAM);
-    // The step, and where the wall meets the pavement.
-    c.fillStyle = "#8a8782";
-    c.fillRect(0, h - 14, w, 14);
-    streaks(c, 0, 92, w, 26, 9, 0.2);
-    c.fillStyle = "rgba(0,0,0,0.25)";
-    c.fillRect(0, h - 18, w, 4);
-  });
+  const railFront = a.slot(1040, 338, shoeWall);
 
   // Flats over the shop: brick bays, 12 feet by 10.5.
   const brickBay = [0, 1, 2].map((k) =>
@@ -407,95 +335,8 @@ export function walls(a: Atlas): Looks {
   });
 
   // The barber: the coral building's street corner.
-  const barber = a.slot(480, 260, (c, g, w, h) => {
-    plaster(c, w, h, 31, "#e58a6e");
-    c.fillStyle = "#f6efe2";
-    c.fillRect(0, 16, w, 50);
-    text(c, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#c8423a");
-    text(c, "BARBER", w * 0.83, 42, SIGN(26), NAVY);
-    g.fillStyle = "#fff";
-    g.fillRect(0, 16, w, 50);
-    // One wide window with two chairs seen from behind, and mirrors.
-    const [x, y, ww, hh] = [28, 84, 290, 140];
-    c.fillStyle = "#f6efe2";
-    c.fillRect(x - 5, y - 5, ww + 10, hh + 10);
-    c.fillStyle = "#dfe9ea";
-    c.fillRect(x, y, ww, hh);
-    for (let i = 0; i < 3; i++) {
-      c.fillStyle = "#9fc0c8";
-      rr(c, x + 20 + i * 92, y + 12, 62, 70, 8);
-      c.fill();
-      c.fillStyle = "#b23a48";
-      rr(c, x + 30 + i * 92, y + 78, 44, 48, 8);
-      c.fill();
-      c.fillStyle = "#c9cdd2";
-      c.fillRect(x + 48 + i * 92, y + 124, 8, 16);
-    }
-    g.fillStyle = "#fff";
-    g.fillRect(x, y, ww, hh);
-    sheen(c, x, y, ww, hh, 0.22);
-    text(c, "WALK IN · FADES · LINE UPS", x + ww / 2, y + hh - 12, TEXT(11), "rgba(30,40,60,0.8)");
-    // The door.
-    c.fillStyle = NAVY;
-    c.fillRect(346, 78, 104, 182);
-    c.fillStyle = "#dfe9ea";
-    c.fillRect(358, 90, 80, 100);
-    g.fillStyle = "#ccc";
-    g.fillRect(358, 90, 80, 100);
-    sheen(c, 358, 90, 80, 100, 0.3);
-    c.fillStyle = "#8a8782";
-    c.fillRect(0, h - 10, w, 10);
-    streaks(c, 0, 66, w, 30, 12, 0.16);
-  });
-  const door = a.slot(480, 260, (c, g, w, h) => {
-    plaster(c, w, h, 37, "#e58a6e");
-    // An arched way in to the flats, a row of letter boxes, a small window with bars, a drain pipe.
-    c.fillStyle = "#f6efe2";
-    c.beginPath();
-    c.moveTo(60, h);
-    c.lineTo(60, 110);
-    c.arc(120, 110, 60, Math.PI, 0);
-    c.lineTo(180, h);
-    c.fill();
-    c.fillStyle = "#3b2a22";
-    c.beginPath();
-    c.moveTo(72, h);
-    c.lineTo(72, 112);
-    c.arc(120, 112, 48, Math.PI, 0);
-    c.lineTo(168, h);
-    c.fill();
-    c.fillStyle = "#1f8f95";
-    c.fillRect(76, 124, 88, 136);
-    c.fillStyle = "#f3e6cc";
-    c.beginPath();
-    c.arc(120, 112, 40, Math.PI, 0);
-    c.fill();
-    g.fillStyle = "#999";
-    g.beginPath();
-    g.arc(120, 112, 40, Math.PI, 0);
-    g.fill();
-    text(c, "14", 120, 96, SIGN(22), INK);
-    for (let i = 0; i < 6; i++) {
-      c.fillStyle = "#b9bdc2";
-      c.fillRect(214 + (i % 3) * 34, 120 + Math.floor(i / 3) * 26, 30, 22);
-      c.fillStyle = "#3a3f48";
-      c.fillRect(220 + (i % 3) * 34, 127 + Math.floor(i / 3) * 26, 18, 3);
-    }
-    window2(c, g, 350, 90, 80, 96, "#f6efe2", 1, 91);
-    c.strokeStyle = "#2b2f36";
-    c.lineWidth = 2.5;
-    for (let k = 0; k < 5; k++) {
-      c.beginPath();
-      c.moveTo(354 + k * 18, 88);
-      c.lineTo(354 + k * 18, 188);
-      c.stroke();
-    }
-    c.fillStyle = "#7d6a5c";
-    c.fillRect(462, 0, 9, h);
-    c.fillStyle = "#8a8782";
-    c.fillRect(0, h - 10, w, 10);
-    streaks(c, 0, 0, w, 44, 16, 0.14);
-  });
+  const barber = a.slot(480, 260, freshCuts);
+  const door = a.slot(480, 260, fourteenDrip);
   // Coral flats above: 12 by 10 feet. One with somebody in it, one with green shutters, one with a small balcony door.
   const coralBay = [0, 1, 2].map((k) =>
     a.slot(240, 200, (c, g, w, h) => {
@@ -529,31 +370,7 @@ export function walls(a: Atlas): Looks {
   });
 
   // Across the side street: a cream block with a cafe under it. Further off, so coarser.
-  const cafe = a.slot(420, 180, (c, g, w, h) => {
-    plaster(c, w, h, 71, "#f1e2c2");
-    c.fillStyle = TEAL;
-    c.fillRect(0, 10, w, 36);
-    text(c, "CAFE GULL", w / 2, 29, SIGN(30), CREAM);
-    g.fillStyle = "#aaa";
-    g.fillRect(0, 10, w, 36);
-    for (let i = 0; i < 3; i++) {
-      const x = 20 + i * 134;
-      c.fillStyle = "#e9b877";
-      c.fillRect(x, 62, 112, 100);
-      c.fillStyle = "rgba(60,30,20,0.5)";
-      for (let k = 0; k < 3; k++) {
-        c.beginPath();
-        c.arc(x + 22 + k * 34, 118, 8, 0, 7);
-        c.fill();
-        c.fillRect(x + 14 + k * 34, 126, 16, 30);
-      }
-      g.fillStyle = "#fff";
-      g.fillRect(x, 62, 112, 100);
-      sheen(c, x, 62, 112, 100, 0.18);
-    }
-    c.fillStyle = "#8a8782";
-    c.fillRect(0, h - 8, w, 8);
-  });
+  const cafe = a.slot(420, 180, packFront);
   const creamBay = [0, 1].map((k) =>
     a.slot(168, 140, (c, g, w, h) => {
       plaster(c, w, h, 75 + k, "#f1e2c2");
@@ -563,34 +380,9 @@ export function walls(a: Atlas): Looks {
       c.fillRect(0, h - 6, w, 6);
     }),
   );
-  // On the far right, low: where boards are kept.
-  const shed = a.slot(552, 180, (c, g, w, h) => {
-    c.fillStyle = "#2f8f9a";
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = "rgba(0,0,0,0.12)";
-    for (let x = 0; x < w; x += 14) c.fillRect(x, 0, 2, h);
-    worn(c, w, h, 83, 1.2);
-    c.fillStyle = CREAM;
-    c.fillRect(30, 18, 300, 52);
-    text(c, "BOARD SHED", 180, 45, SIGN(40), "#c8423a");
-    g.fillStyle = "#999";
-    g.fillRect(30, 18, 300, 52);
-    // Boards leaned on the wall.
-    [CORAL, SUN, CREAM, "#ffffff", "#ff9ad0"].forEach((k, i) => {
-      c.fillStyle = k;
-      c.beginPath();
-      c.ellipse(380 + i * 30, 104, 11, 70, 0.05 * (i - 2), 0, 7);
-      c.fill();
-      c.fillStyle = "rgba(0,0,0,0.25)";
-      c.fillRect(379 + i * 30, 40, 2, 128);
-    });
-    c.fillStyle = "#12313a";
-    c.fillRect(60, 86, 120, 94);
-    c.fillStyle = "#f2d6a4";
-    c.fillRect(200, 92, 110, 62);
-    g.fillStyle = "#fff";
-    g.fillRect(200, 92, 110, 62);
-  });
+  const dripSign = a.slot(256, 72, dripPlate);
+  const stop = a.slot(128, 160, stopBoard);
+  const news = a.slot(256, 160, newsFront);
 
   // The food stand.
   const standSign = a.slot(480, 104, (c, g, w, h) => {
@@ -737,6 +529,8 @@ export function walls(a: Atlas): Looks {
     c.fillStyle = "rgba(255,235,200,0.35)";
     c.fillRect(w * 0.62, 0, w * 0.2, h);
   });
+  // (Beside the tower on the sheet, being as tall.)
+  const packTall = a.slot(176, 432, packSign);
   const farBlock = [0, 1].map((k) =>
     a.slot(96, 96, (c, g, w, h) => {
       c.fillStyle = k ? "#c9b49a" : "#b88f7a";
@@ -754,66 +548,8 @@ export function walls(a: Atlas): Looks {
     }),
   );
   // The tram that runs the ring: cream over teal, a row of windows with people in them.
-  const tram = a.slot(576, 152, (c, g, w, h) => {
-    c.fillStyle = CREAM;
-    rr(c, 0, 0, w, h, 18);
-    c.fill();
-    c.fillStyle = TEAL;
-    c.fillRect(0, h * 0.58, w, h * 0.34);
-    c.fillStyle = SUN;
-    c.fillRect(0, h * 0.55, w, 5);
-    const r = roll(131);
-    for (let i = 0; i < 9; i++) {
-      const x = 14 + i * 62;
-      c.fillStyle = "#f2d6a4";
-      rr(c, x, 18, 52, 58, 6);
-      c.fill();
-      if (r() < 0.75) {
-        c.fillStyle = ["#3a2a26", "#5a3a2a", "#27324f"][i % 3]!;
-        c.beginPath();
-        c.arc(x + 16 + r() * 20, 50, 9, 0, 7);
-        c.fill();
-        c.fillRect(x + 6 + r() * 20, 58, 26, 18);
-      }
-      g.fillStyle = "#fff";
-      rr(g, x, 18, 52, 58, 6);
-      g.fill();
-      sheen(c, x, 18, 52, 58, 0.22);
-    }
-    text(c, "RING LINE", w * 0.5, h * 0.76, SIGN(30), CREAM);
-    text(c, "7", w * 0.06, h * 0.76, SIGN(34), SUN);
-    c.fillStyle = "#23262c";
-    c.fillRect(0, h * 0.92, w, h * 0.08);
-  });
-  const tramFront = a.slot(136, 152, (c, g, w, h) => {
-    c.fillStyle = CREAM;
-    rr(c, 0, 0, w, h, 18);
-    c.fill();
-    c.fillStyle = TEAL;
-    c.fillRect(0, h * 0.58, w, h * 0.34);
-    c.fillStyle = "#f2d6a4";
-    rr(c, 12, 16, w - 24, 62, 8);
-    c.fill();
-    g.fillStyle = "#ddd";
-    rr(g, 12, 16, w - 24, 62, 8);
-    g.fill();
-    sheen(c, 12, 16, w - 24, 62, 0.3);
-    c.fillStyle = INK;
-    c.fillRect(30, 2, w - 60, 13);
-    text(c, "PIER", w / 2, 9, TEXT(11), SUN);
-    for (const x of [26, w - 26]) {
-      c.fillStyle = "#fff8e0";
-      c.beginPath();
-      c.arc(x, h * 0.74, 10, 0, 7);
-      c.fill();
-      g.fillStyle = "#fff";
-      g.beginPath();
-      g.arc(x, h * 0.74, 10, 0, 7);
-      g.fill();
-    }
-    c.fillStyle = "#23262c";
-    c.fillRect(0, h * 0.92, w, h * 0.08);
-  });
+  const tram = a.slot(576, 152, tramSide);
+  const tramFront = a.slot(136, 152, tramNose);
   const board = a.slot(192, 112, (c, _g, w, h) => {
     c.fillStyle = "#f4f4f0";
     c.fillRect(0, 0, w, h);
@@ -831,7 +567,7 @@ export function walls(a: Atlas): Looks {
     }
     worn(c, w, h, 151, 1.2);
   });
-  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, shed, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, tonight, mural, tower, farBlock, tram, tramFront, board, planks };
+  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, dripSign, stop, news, packTall, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, tonight, mural, tower, farBlock, tram, tramFront, board, planks };
 }
 
 export interface Cuts {
@@ -844,6 +580,7 @@ export interface Cuts {
   sail: UV;
   net: UV;
   cloud: UV;
+  cloth: UV;
 }
 /** The sheet of things with holes in them. */
 export function cuts(a: Atlas): Cuts {
@@ -1010,5 +747,15 @@ export function cuts(a: Atlas): Cuts {
     c.fillRect(0, h * 0.78, w, h * 0.22);
     c.globalCompositeOperation = "source-over";
   });
-  return { frond, link, pennant, flag, gull, bush, sail, net, cloud };
+  // A piece of cloth on a line: white, to be dyed where it hangs; a fold or two, a hem.
+  const cloth = a.slot(48, 64, (c, _g, w, h) => {
+    c.fillStyle = "#ffffff";
+    rr(c, 1, 1, w - 2, h - 2, 4);
+    c.fill();
+    c.fillStyle = "rgba(0,0,0,0.1)";
+    for (const x of [w * 0.3, w * 0.62]) c.fillRect(x, 2, 3, h - 4);
+    c.fillStyle = "rgba(0,0,0,0.14)";
+    c.fillRect(1, h - 7, w - 2, 3);
+  });
+  return { frond, link, pennant, flag, gull, bush, sail, net, cloud, cloth };
 }

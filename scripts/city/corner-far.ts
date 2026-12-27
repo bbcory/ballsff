@@ -155,7 +155,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
   sky.forEach(([x, y, w, a], i) => {
     const z = -5600 - (i % 3) * 300;
     const u: UV = i % 2 ? [k.cloud[2], k.cloud[1], k.cloud[0], k.cloud[3]] : k.cloud;
-    k.X.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + w * 0.3, z], [x - w / 2, y + w * 0.3, z], u, { cell: 9999, flat: c3(1.28 * a, 1.08 * a, 0.96 * a), flatNight: c3(0.075 * a, 0.09 * a, 0.15 * a) });
+    k.X.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + w * 0.3, z], [x - w / 2, y + w * 0.3, z], u, { cell: 9999, flat: c3(1.28 * a, 1.08 * a, 0.96 * a), flatNight: c3(0.2 * a, 0.23 * a, 0.33 * a) });
   });
   return { lamp };
 }
