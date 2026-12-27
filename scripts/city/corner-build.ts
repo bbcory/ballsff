@@ -63,7 +63,7 @@ for (const f of files) {
   } else if (f.endsWith(".webp")) pics[basename(f)] = "data:image/webp;base64," + readFileSync(file).toString("base64");
   else cpSync(file, join(out, basename(f)));
 }
-writeFileSync(join(out, "town.js"), `window.TOWN="${Buffer.concat(parts).toString("base64")}";\n`);
+writeFileSync(join(out, "town.js"), `window.TOWNBIN="${Buffer.concat(parts).toString("base64")}";\n`);
 writeFileSync(join(out, "pics.js"), `window.PICS=${JSON.stringify(pics)};\n`);
 const html = readFileSync(join(out, "index.html"), "utf8");
 for (const mark of ["/*BUILT*/false", "/*MAN*/{}", "<!--PICS-->"]) if (!html.includes(mark)) throw new Error("page.html has lost " + mark);

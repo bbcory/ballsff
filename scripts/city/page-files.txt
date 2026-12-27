@@ -41,7 +41,7 @@ park/men/night1.webp
 park/men/night2.webp
 park/men/night3.webp
 park/men/night4.webp
-rebuild-data/arcade/cloth-2488fc0c.webp
+rebuild-data/arcade/cloth-704e4a20.webp
 rebuild-data/arcade/ink-14703d14.webp
 rebuild-data/arcade/man1-32c4f0da.bin
 rebuild-data/arcade/man2-031669e3.bin

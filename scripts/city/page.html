@@ -23,7 +23,7 @@ addEventListener("unhandledrejection", function (e) { SAY(String((e.reason && e.
   var here = function (u) { if (typeof u !== "string") return u; var m = BUILT && /(?:^|\/)(?:fonts|rebuild-data\/arcade)\/([^\/]+\.(?:woff2|webp))$/.exec(u); return m ? m[1] : u.charAt(0) === "/" && u.charAt(1) !== "/" ? u.slice(1) : u; };
   var part = function (u) { var s = typeof u === "string" ? u : (u && (u.url || u.href)) || "", i = s.indexOf("rebuild-data/"); return i < 0 ? null : MAN[s.slice(i).split("?")[0]] || null; };
   // (As a script: a page shown inside a frame may not be let near a plain data file.)
-  var town = !BUILT ? null : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "./town.js"; s.onerror = function () { no(new Error("town.js did not load")); }; s.onload = function () { var t = atob(window.TOWN), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); window.TOWN = null; ok(a.buffer); }; document.head.appendChild(s); });
+  var town = !BUILT ? null : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "./town.js"; s.onerror = function () { no(new Error("town.js did not load")); }; s.onload = function () { var t = atob(window.TOWNBIN), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); window.TOWNBIN = null; ok(a.buffer); }; document.head.appendChild(s); });
   var F = window.FontFace;
   window.FontFace = function (name, src, more) { return new F(name, typeof src === "string" ? src.replace(BUILT ? /url\((["']?)\/?(?:fonts\/)?/g : /url\((["']?)\//g, "url($1") : src, more); };
   window.FontFace.prototype = F.prototype;
