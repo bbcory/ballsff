@@ -281,3 +281,5 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
   as long as `RUNS.cut.beats` has him. On his feet it stays `adStumble`.
 - The bar starts all of these out of `ovLunge`, as the game does. `not-yet.ts` switches a move off altogether: a pair that is in it shows its stand-in.
 - `scripts/athlete/football/tackles.html?arcade=1&feel=B&ids=side:lyBig,cut:lsRoll` films any of them out of a real run from the game's camera.
+
+- In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.

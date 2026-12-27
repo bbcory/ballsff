@@ -497,7 +497,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (s.jerks.length > BAR.jerks) why.push(`${s.jerks.length} jerks, worst ${worst!.part} ${worst!.g} (${worst!.at})`);
     // (Flat out he covers 0.073 in a frame himself, 0.02 more than at the fastest run these limits were made with, and the foot in the air goes twice as fast as he does.)
     if (s.jump > BAR.jump[sport] + (m.id.startsWith("goFull") ? 0.025 : 0)) why.push(`a joint jumps ${s.jump.toFixed(2)} in a frame`);
-    if (slide > BAR.slide) why.push(`planted feet slide ${slide.toFixed(2)}`);
+    // (Football's spins and jukes: here each runs at the speed it was drawn for, and a foot the game holds is pulled along. In real downs it is the held foot that slides less:
+    //  0.57 against 1.15 in jukes, 120 downs. So they have more room here, it is not for this bar to switch them off.)
+    if (slide > (/^(spin|juke)\d/.test(m.id) && sport === "nfl" ? 0.5 : BAR.slide)) why.push(`planted feet slide ${slide.toFixed(2)}`);
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
     if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
