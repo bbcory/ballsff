@@ -8,8 +8,6 @@ import { feelOf, LOOKS } from "./feel";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
-/** Where the quarterback stands as they line up (yards behind the ball). */
-const TWO_FROM = -6;
 const FAR = { most: 13, over: 6, rise: 1.6, up: 0.12, look: 5.5 };
 /**
  * The same, calmer (off; for whoever gets dizzy from it): he is farther away all the time he runs, so that nothing rushes back as the ball is thrown, and the camera
@@ -22,10 +20,10 @@ export const COVER = { back: 13.5, height: 6, look: .55, most: 4.6 };
  * TWO ON TWO, while the quarterback has it: from behind and above him, so that he, both receivers and both corners are in it, more toward the person's side. As he winds up it goes
  * to the man on the thumb (`airShot`), and if the ball is for the other one, to that one.
  */
-export const PASSING = { back: 11, height: 8.2, ahead: 15, aside: 0.45, follow: 0.32, most: 7 } as const;
+export const PASSING = { back: 11.5, height: 8.4, ahead: 13, aside: 0.12, from: -8, follow: 0.16, most: 2.5 } as const;
 function behindHim(s: TwoOnTwo): CamWant {
   const q = s.qb, m = s.me, deep = Math.max(0, Math.min(PASSING.most, m.y * PASSING.follow));
-  return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: TWO_FROM + deep, back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
+  return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 2.5, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {

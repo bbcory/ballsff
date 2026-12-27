@@ -207,13 +207,13 @@ function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed:
   const man = useMemo(() => today()?.man ?? null, []);
   const foe = man?.team.id ?? "night";
   const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
-  useDressed(() => footballOutfits(foe, [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
+  useDressed(() => footballOutfits(foe, (two ? [game.me, ...game.mates] : [game.me]).map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return [lineupOf([thrower, snapper, game.me, a, b]), cornerIs(footballCrew(game.team, 5), man?.id, true), cornerIs(footballCrew(game.team, 5), man?.id, false)];
   }, [game, man]);
-  const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
+  const them = { ...(two ? { name: game.team.name, nick: game.team.name, ab: "LOT" } : { name: "Practice", nick: "Practice", ab: "PRA" }), c: game.team.c, c2: game.team.c2 };
   const kept = (n: number) => {
     try {
       if (n > bestKept()) localStorage.setItem(BEST, String(n));

@@ -33,7 +33,7 @@ export interface Passer {
   open: readonly string[];
 }
 export const TWO = {
-  snap: 0.27, drop: 0.9, from: -5, to: -10, winds: 0.45,
+  snap: 0.27, drop: 0.9, from: -5, to: -9, winds: 0.45,
   /** So long he looks at one man at least and at most before he goes to the other; his head needs `turns` to get there. */
   looks: [0.55, 0.8], turns: 0.25,
   /** The first throw may be on its way so long after the snap; with nobody open he gets rid of it at this time. */
