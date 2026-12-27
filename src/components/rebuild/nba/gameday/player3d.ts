@@ -2750,7 +2750,8 @@ export class Rig {
         // (And the other way: a lob becomes his in the middle of a jump, so the game has him a foot and a half higher from one step to the next, and
         // the ball, still where it was, would be left behind under his hands. He is seen to get up there.)
         else if (fell < -0.6 && e.shot) this.airLeft += fell + 0.25;
-        this.airLeft *= Math.exp(-dt * 14);
+        // (Up it is slower: he was brought to the height of the lob before it was his, and goes on from there.)
+        this.airLeft *= Math.exp(-dt * (this.airLeft < 0 ? 8 : 14));
         if (Math.abs(this.airLeft) < 0.02) this.airLeft = 0;
       }
       this.up = Math.max(0, e.z + this.airLeft);
@@ -3144,6 +3145,13 @@ export class Rig {
       const flat = Math.hypot(cx.shown.x - this.root.position.x, cx.shown.z - this.root.position.z);
       y = clamp(cx.shown.y - (this.root.position.y + this.H * 1.1), 0, 1.5) * (1 - smooth((flat - 2.6) / 1.6));
     }
+    // (Up for a lob: the game has him at the height of it only once it is his, a foot or two higher from one step to the next. He is seen to get up there with
+    //  the last of its way, so that his hand and the ball are there together.)
+    const lob = arcadeMoves() && !cx.has && !!cx.lob && cx.incoming > 0.75 && !!cx.shown && e.z > 0;
+    if (lob) {
+      const flat = Math.hypot(cx.shown!.x - this.root.position.x, cx.shown!.z - this.root.position.z);
+      y = clamp(cx.shown!.y - 0.2 - (this.root.position.y + this.H * 1.12), 0, 2.8) * smooth((cx.incoming - 0.78) / 0.18) * smooth(e.z / 0.5) * (1 - smooth((flat - 3) / 1.6));
+    }
     // (A block is a hand on the ball however short he is: what his own jump and his arm leave between them he gets up there, most of it before it is
     //  known whether he has it, the last of it when he does.)
     const r = this.rise;
@@ -3163,7 +3171,7 @@ export class Rig {
       if (r.t > r.hit - 8) y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.12), 0, 2.4) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
       this.lifted = true;
     }
-    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (r && !r.chase ? 30 : 20) : 7)));
+    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (lob ? 45 : r && !r.chase ? 30 : 20) : 7)));
     // (It is his jump that is higher: he has it as he goes up, loses it as he comes down, and lands when he lands. He never hangs there.)
     if (this.lifted) {
       this.off.y = Math.min(this.off.y, Math.max(0, e.z) * 1.4);
