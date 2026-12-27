@@ -40,8 +40,11 @@ document.title = "walk";
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
+await town.later?.();
+town.mark("the eight in full");
 const parts = [import("./hoops"), import("./football")];
 await parts[0];
+town.mark("Hoops Street");
 times["hoops"] = Math.round(performance.now() - t0);
 if (straight && !field) {
   town.at = "hoops";

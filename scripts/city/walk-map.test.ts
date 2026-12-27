@@ -176,6 +176,9 @@ describe("the rooms that open from the street", () => {
     expect(roomAt(-15, BOUNDS.z0 + 1, Math.PI, true)).toBe("PACK DAY");
     expect(roomAt(-15, BOUNDS.z0 + 1, 0, true)).toBeNull();
     expect(roomAt(10, BOUNDS.z0 + 1, Math.PI, true)).toBeNull();
+    expect(roomAt(-22.2, -22.3, -Math.PI / 2, true)).toBe("YOUR PLACE");
+    expect(roomAt(-22.2, -26, -Math.PI / 2, true)).toBeNull();
+    expect(doorAt(-22, -22)).toBe("YOUR PLACE");
   });
   it("puts him back on free ground, where the same room does not take him straight in again", () => {
     for (const [name, [x, z, heading]] of Object.entries(ROOMS)) {
