@@ -6,7 +6,7 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
-import { X } from "lucide-react";
+import { Repeat, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { footballOutfits } from "@/components/park/clothes/football-outfits";
@@ -159,7 +159,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
   if (practice) return dressed ? <Practice seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
-    <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <Screen sides team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
@@ -397,7 +397,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       </span>
       {/* (Where football's other screens have it: the right end of the score.) */}
       {stage !== "over" && (
-        <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
+        <button type="button" onClick={pause} aria-label="Pause" className="relative after:absolute after:-inset-1.5 after:content-[''] pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       )}
@@ -446,21 +446,24 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       </Card>
     ) : stage === "call" && ours ? (
       <Card>
-        {/* One row, low: his own man stands just above it. */}
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        {/* One row, low: his own man stands just above it. Everything in it is a finger high (44 px), and no wider than what the notch leaves. */}
+        <div className={`grid gap-2 ${door.pair ? "grid-cols-1" : drive ? "grid-cols-[1fr_auto]" : "grid-cols-[1fr_auto_auto]"}`}>
           {/* Park menu's: four small fields drawn from the plays themselves, his own line in his outfit's color. */}
           <PlayPicker plays={game.plays} me={(p) => (mine && !door.pair && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
-          <div className={`h-[70px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
+          <div className={`h-[92px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[33px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-11 rounded-xl border px-2.5 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
               </button>
             ))}
           </div>
           {/* What he is without the ball: his last answer stands, and nothing waits for one. */}
           {!drive && (
-            <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="col-span-2 -mt-1 h-5 w-fit text-left text-[11px] text-muted-foreground">
-              Their ball: you {rush ? "rush the passer" : "cover a man"} · <span className="underline">change</span>
+            <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="h-[92px] w-[92px] rounded-xl border border-border px-2 text-left text-[12px] font-semibold leading-tight text-muted-foreground">
+              Their ball: you {rush ? "rush the passer" : "cover a man"}
+              <span className="mt-1 flex items-center gap-1 text-foreground">
+                <Repeat className="h-3.5 w-3.5 text-primary" aria-hidden /> change
+              </span>
             </button>
           )}
         </div>
@@ -534,6 +537,6 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="pointer-events-auto mx-auto mb-1 w-[min(700px,97%)] border border-border bg-background/90 p-2">{children}</div>;
+  return <div className="pointer-events-auto mx-auto mb-[max(0.25rem,var(--safe-bottom,0px))] w-[min(760px,calc(97%-var(--side-l,0px)-var(--side-r,0px)))] rounded-2xl border border-border bg-background/90 p-2">{children}</div>;
 }
 

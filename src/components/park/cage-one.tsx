@@ -302,7 +302,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         </div>
       )}
       {his && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 flex flex-col items-start gap-1.5">
           <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
             HE HAS TO TAKE IT BACK
           </span>

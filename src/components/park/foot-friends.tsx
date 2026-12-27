@@ -130,13 +130,13 @@ const Page = ({
   onBack: () => void;
   children: React.ReactNode;
 }) => (
-  <div className="fixed inset-0 z-[60] flex flex-col bg-background text-foreground">
+  <div className="fixed inset-0 z-[60] flex flex-col bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-foreground">
     <div className="flex items-center gap-3 px-4 pb-2 pt-[calc(var(--safe-top,0px)+12px)]">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="grid h-10 w-10 place-items-center rounded-full border border-border"
+        className="grid h-11 w-11 place-items-center rounded-full border border-border"
       >
         ←
       </button>

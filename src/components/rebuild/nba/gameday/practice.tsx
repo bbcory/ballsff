@@ -219,10 +219,10 @@ interface Call {
 }
 
 /** Its own piece because the pause menu belongs to GameScreen: only something drawn inside it can open the menu. */
-function PauseButton({ onLeave }: { onLeave: () => void }) {
+function PauseButton({ onLeave, park }: { onLeave: () => void; /** Park: as big to the finger as a button should be, without looking it. */ park?: boolean }) {
   const pause = usePause(onLeave);
   return (
-    <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
+    <button type="button" onClick={pause} aria-label="Pause" className={`${park ? "relative after:absolute after:-inset-1 after:rounded-full after:content-[''] " : ""}pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur`}>
       <Pause className="h-4 w-4" />
     </button>
   );
@@ -1231,7 +1231,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : "–");
 
   return (
-    <GameScreen className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={
+    <GameScreen sides={!!online?.sim.park} className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={
       <>
         {clean && (
           <details className="text-left">
@@ -1288,7 +1288,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Top row. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
           <div className="flex gap-1.5">
-          <PauseButton onLeave={onClose} />
+          <PauseButton park={!!online?.sim.park} onLeave={onClose} />
           <button type="button" hidden={clean} onClick={() => setGear((g) => !g)} aria-label="Settings" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
             <Settings2 className="h-4 w-4" />
           </button>
