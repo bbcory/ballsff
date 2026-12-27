@@ -3527,7 +3527,7 @@ export class Rig {
     const face = !!cx.face && !!cx.park && arcadeMoves() && e.stun <= 0 && e.jump <= 0 && here("h_face", "nba");
     const kind = (e.hands > 0 || face) && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
     if (kind) {
-      if (kind !== this.holds[0] || !on || !HELD.has(on)) this.holds = [kind, kind === "h_up" && cx.park && (face || cx.onBall) && here("h_face", "nba") ? "h_face" : arcadeMoves() ? this.pick(kind === "h_up" ? "up" : "box", id, n) : kind];
+      if (kind !== this.holds[0] || !on || !HELD.has(on)) this.holds = [kind, kind === "h_up" && cx.park && (face || cx.onBall) && here("h_face", "nba") ? (here("h_face2", "nba") && roll("face", n, id) < 0.5 ? "h_face2" : "h_face") : arcadeMoves() ? this.pick(kind === "h_up" ? "up" : "box", id, n) : kind];
       const hold = this.holds[1] as Move;
       if (on !== hold) ath.play(hold, 1, { hold: true, in: 0.18, top: true });
       ath.seek((cx.clock / (infoOf(hold).n / 30)) % 1);

@@ -51,13 +51,13 @@ export const slideOf = (id: string): string => ready(SLIDES[Math.floor(roll("sli
 // ── one-offs ────────────────────────────────────────────────────────────────
 export const POOLS = {
   // (By how tall he is: a small man stretches for it, a big one goes straight up. Pack nba-again.)
-  contest: ["g_high", "g_late", "g_wall", "g_turn"],
-  contestSmall: ["g_stretch", "g_high", "g_late", "g_turn"],
+  contest: ["g_high", "g_late", "g_wall", "g_turn", "g_slide"],
+  contestSmall: ["g_stretch", "g_high", "g_late", "g_turn", "g_slide"],
   contestBig: ["g_tree", "g_high", "g_wall", "g_late"],
   wide: ["g_fly", "g_long", "g_late", "g_peel"],
   block: ["g_block", "g_spike", "g_pin"],
-  board: ["r_two", "r_one", "r_snatch", "r_tip", "r_wide"],
-  boardBig: ["r_snatch", "r_two", "r_wide"],
+  board: ["r_two", "r_one", "r_snatch", "r_tip", "r_wide", "r_outlet"],
+  boardBig: ["r_snatch", "r_two", "r_wide", "r_outlet"],
   boardRun: ["r_fly", "r_one", "r_fly", "r_tip"],
   reach: ["s_poke", "s_rip", "s_lunge", "s_rip"],
   swat: ["s_swipe", "s_two"],
@@ -67,7 +67,7 @@ export const POOLS = {
   fallen: ["x_slip", "x_plant", "x_slip"],
   // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
   ankles: ["x_trip", "x_spill", "x_plant"],
-  lunge: ["x_lunge", "x_overreach"],
+  lunge: ["x_lunge", "x_overreach", "x_stumble"],
   // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
   nearly: ["x_skate", "x_overreach", "x_grab"],
   // Really broken, and still up. On his feet: the game slides him, and a hand on the floor (x_plant) would be dragged along.
@@ -81,7 +81,7 @@ export const POOLS = {
   up: ["h_up", "h_tall", "h_wave"],
   box: ["h_box", "h_wedge", "h_seat"],
   // Passes: straight ahead, a long way, to a man beside him (by how good his hands are), right beside him, behind him, and lobs.
-  pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over"],
+  pass: ["pass", "p_bounce", "p_touch", "p_push", "p_one", "p_scoop", "p_over", "p_hip"],
   passFar: ["p_over", "p_outlet", "p_skip", "p_one"],
   passRun: ["p_outlet"],
   passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
@@ -89,7 +89,7 @@ export const POOLS = {
   passNear: ["p_hand", "p_shovel"],
   // (The ones for show, each for its own moment: `showPass`.)
   passThread: ["p_bounce", "p_bounce1"],
-  passPlain: ["p_shovel", "p_hook", "p_bounce1"],
+  passPlain: ["p_shovel", "p_hook", "p_bounce1", "p_hip"],
   passRound: ["p_wrap"],
   passShowAll: ["p_nolook", "p_behind", "p_wrap"],
   passBack: ["p_back", "p_drop"],
@@ -303,7 +303,7 @@ export function parkTake(plain: Pool, e: Ent, m: Moment, floor: boolean): Pool {
 /** Drawn for a ball coming from his left. */
 export const LEFTWARD = new Set(["c_side", "c_wide", "c_back", "c_run"]);
 /** Both hands go to the ball. */
-export const TWO_HANDS = new Set<string>(["r_two", "r_snatch", "r_wide", "k_reject", "k_pin2"]);
+export const TWO_HANDS = new Set<string>(["r_two", "r_snatch", "r_wide", "r_outlet", "k_reject", "k_pin2"]);
 /** A jump at a shot, as the game tells it: from behind or not, and how many steps until his hand is where the ball will be. What came of
  *  it is only known then. */
 export interface Rise {
@@ -343,7 +343,7 @@ export function fallAt(t: number, T: number, n: number, m: number): number {
 /** The man it was done to. */
 export const lostTo = (how: string): string => (how === "reject" ? "v_back" : how === "pin" ? "v_pinned" : "v_strip");
 /** Held stances, that the game's clock runs. */
-export const HELD = new Set<string>([...POOLS.up, ...POOLS.box, "h_face"]);
+export const HELD = new Set<string>([...POOLS.up, ...POOLS.box, "h_face", "h_face2"]);
 
 /** Who a move has beaten. Mostly the man guarding him; but the defense may have switched in the same step, and then it is the one who has lost his
  *  feet over it, not the one who has just taken over. (`stun` runs down by one in the step it is given.) */
