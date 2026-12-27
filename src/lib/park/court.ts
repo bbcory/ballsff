@@ -7,6 +7,8 @@ export interface ParkCourt {
   owner?: ParkOwner;
   /** ONE ON ONE at the Cage: how many he has won in a row as this game opens. The place notices (courts/cage.ts); nothing else reads it. */
   row?: number;
+  /** The Shore after dark (courts/shore.ts). The other two have one hour each. */
+  night?: boolean;
 }
 export interface ParkOwner {
   name: string;
@@ -15,6 +17,9 @@ export interface ParkOwner {
   c2: string;
 }
 let on: ParkCourt | null = null;
+let dark = false;
+/** What hour it is outside, for courts asked for from now on: somebody who comes in from a street at night plays at night. */
+export const setParkNight = (night: boolean) => void (dark = night);
 export const parkCourt = () => on;
 export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner, row = 0) =>
-  void (on = id ? { id, lite, ...(owner ? { owner } : {}), ...(row > 0 ? { row } : {}) } : null);
+  void (on = id ? { id, lite, ...(owner ? { owner } : {}), ...(row > 0 ? { row } : {}), ...(dark && id === "shore" ? { night: true } : {}) } : null);

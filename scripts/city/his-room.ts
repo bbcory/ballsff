@@ -1,0 +1,352 @@
+// City · his own place, up the stairs at Number 14: his shirts on the wall, his trophies in the cabinet, a pair of shoes for every team, all read out of his career
+// (src/lib/career/his-place.ts). What he hasn't won stands there as an empty place. A tap on anything says what it is. Behind its door on Coral Street (corner.ts), and by
+// itself: /his.html (his-page.ts; ?hour=night). Fits the window, upright or sideways, and turns with the phone.
+import * as THREE from "three";
+import type { CareerSave, CareerSport } from "@/lib/career/contract";
+import { hisPlace, saysOf, type HisPlace, type Shape, WALL } from "@/lib/career/his-place";
+import { type CareerCard, listCareers, loadCareer } from "@/lib/career/store";
+import { resolveTeam } from "@/lib/team-identity";
+import { maker } from "./shoe-room";
+
+type Keep = <T extends { dispose(): void }>(o: T) => T;
+/** One career, read. (The world is only asked for its past seasons; the league itself isn't loaded for that.) */
+export async function readPlace(s: CareerSave, card?: CareerCard | null): Promise<HisPlace> {
+  const { world } = s.sport === "nba" ? await import("@/lib/career/nba/world") : await import("@/lib/career/nfl/world");
+  const schools = s.sport === "nba" ? (await import("@/lib/career/nba/world/schools")).schoolAb : ((m) => (ab: string) => m.SCHOOL_BY_AB[ab])(await import("@/lib/career/nfl/world/schools"));
+  const history = world!.history(s.world), p = s.player, hs = (s.world as { hs?: { c?: string; c2?: string; team?: { c: string; c2: string } } }).hs, last = history.at(-1);
+  const gear = p.gear["home"] ?? {};
+  return hisPlace({
+    sport: s.sport, first: p.first, last: p.last, num: p.num, facts: s.facts, history, shoe: gear["shoeC"], sole: gear["soleC"],
+    // (The card says where he is today: a new team counts from the first day.)
+    now: card?.ab && !history.some((l) => l.ab === card.ab) ? { ab: card.ab, team: card.team, stage: !last ? "hs" : last.stage === "hs" ? (schools(card.ab)?.name === card.team ? "college" : "pro") : "pro", season: last ? last.season + 1 : Number((s.world as { season?: number }).season ?? (s.world as { year?: number }).year ?? (s.world as { start?: number }).start ?? new Date(s.created).getFullYear()) } : undefined,
+    colors: (ab, stage, team) => {
+      if (card?.ab === ab && card.team === team) return { c: card.c, c2: card.c2 };
+      if (stage === "hs") return hs?.team ?? (hs?.c && hs.c2 ? { c: hs.c, c2: hs.c2 } : null);
+      if (stage === "college") return schools(ab) ?? null;
+      const t = resolveTeam(team, s.sport);
+      return t ? { c: t.primary, c2: t.secondary } : null;
+    },
+  });
+}
+/** Every career on this phone, the one played last first. */
+export async function allPlaces(): Promise<{ card: CareerCard; read: () => Promise<HisPlace | null> }[]> {
+  const cards = (await Promise.all((["nba", "nfl"] as CareerSport[]).map((s) => listCareers(s).catch(() => [])))).flat().filter((c) => !!c);
+  return cards.sort((a, b) => b.updated - a.updated).map((card) => ({ card, read: async () => ((s) => (s ? readPlace(s, card) : null))(await loadCareer(card.sport, card.slot)) }));
+}
+const NOBODY: HisPlace = hisPlace({ sport: "nba", first: "", last: "", num: "", facts: [], history: [], colors: () => null });
+
+const GOLD = "#e9b949", DEEP = "#b8822a", GHOST = "#4a5670", WOOD = "#7d5530", PALE = "#b5814c";
+const lum = (hex: string) => ((c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11)(new THREE.Color(hex));
+const ink = (c: string) => (lum(c) > 0.35 ? "#15181f" : "#fbf7ee");
+const M = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s: number | [number, number, number] = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === "number" ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
+type Maker = ReturnType<typeof maker>;
+
+/** One trophy, standing at (0, 0, 0), about a foot and a half high. `won` or only its place. */
+function trophy(k: Maker, shape: Shape, won: boolean, at: THREE.Matrix4) {
+  const [a, b, foot] = won ? [GOLD, DEEP, "#2b2f3b"] : [GHOST, GHOST, GHOST];
+  const add = (g: THREE.BufferGeometry, c: string, m = new THREE.Matrix4()) => k.add(g, c, at.clone().multiply(m));
+  const base = (r = 0.34, h = 0.2) => add(new THREE.CylinderGeometry(r * 0.86, r, h, 14), foot, M(0, h / 2, 0));
+  const turned = (pts: [number, number][], c: string, y = 0) => add(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 20), c, M(0, y, 0));
+  if (shape === "cup" || shape === "bigcup") {
+    const s = shape === "bigcup" ? 1.35 : 1, up = at.clone().multiply(M(0, 0, 0, 0, 0, 0, s)), put = (g: THREE.BufferGeometry, c: string, m: THREE.Matrix4) => k.add(g, c, up.clone().multiply(m));
+    put(new THREE.CylinderGeometry(0.3, 0.36, 0.22, 14), foot, M(0, 0.11, 0));
+    put(new THREE.LatheGeometry(([[0.2, 0], [0.09, 0.1], [0.08, 0.32], [0.17, 0.42], [0.36, 0.66], [0.43, 1.06], [0.39, 1.06], [0.02, 0.62]] as const).map(([r, h]) => new THREE.Vector2(r, h)), 22), a, M(0, 0.22, 0));
+    for (const q of [-1, 1]) put(new THREE.TorusGeometry(0.2, 0.04, 6, 14, Math.PI * 1.15), b, M(q * 0.42, 1.0, 0, 0, 0, q > 0 ? -Math.PI * 0.6 : Math.PI * 0.45));
+  } else if (shape === "man") {
+    // (Somebody going up with the ball.)
+    base(0.32, 0.3);
+    add(new THREE.SphereGeometry(0.13, 12, 9), a, M(0.02, 1.27, 0));
+    add(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), a, M(0, 0.95, 0, 0, 0, -0.1));
+    for (const [x, y, r, l] of [[-0.1, 0.56, 0.25, 0.34], [0.12, 0.54, -0.35, 0.3]] as const) add(new THREE.CapsuleGeometry(0.07, l, 4, 8), b, M(x, y, 0, 0, 0, r));
+    add(new THREE.CapsuleGeometry(0.052, 0.34, 4, 8), a, M(0.2, 1.33, 0, 0, 0, -0.42));
+    add(new THREE.CapsuleGeometry(0.052, 0.26, 4, 8), a, M(-0.2, 1.02, 0.05, 0, 0, 0.8));
+    add(new THREE.SphereGeometry(0.13, 12, 9), won ? "#e8735a" : a, M(0.3, 1.6, 0));
+  } else if (shape === "star") {
+    base(0.3, 0.2);
+    add(new THREE.CylinderGeometry(0.05, 0.08, 0.36, 8), b, M(0, 0.38, 0));
+    const s = new THREE.Shape();
+    for (let i = 0; i < 10; i++) ((r, w) => (i ? s.lineTo(Math.sin(w) * r, Math.cos(w) * r) : s.moveTo(Math.sin(w) * r, Math.cos(w) * r)))(i % 2 ? 0.19 : 0.46, (i / 10) * Math.PI * 2);
+    s.closePath();
+    add(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }), a, M(0, 0.98, -0.06));
+  } else if (shape === "plaque") {
+    k.add(new THREE.BoxGeometry(0.92, 1.16, 0.09), won ? "#6b4526" : GHOST, at.clone().multiply(M(0, 0.62, -0.05, -0.16)));
+    if (won) {
+      k.add(new THREE.BoxGeometry(0.7, 0.42, 0.04), a, at.clone().multiply(M(0, 0.4, 0.05, -0.16)));
+      k.add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 18), a, at.clone().multiply(M(0, 0.87, -0.03, Math.PI / 2 - 0.16)));
+      for (const y of [0.32, 0.42, 0.51]) k.add(new THREE.BoxGeometry(0.5, 0.025, 0.02), DEEP, at.clone().multiply(M(0, y, 0.08, -0.16)));
+    }
+  } else if (shape === "ball") {
+    base(0.3, 0.24);
+    turned([[0.22, 0], [0.1, 0.12], [0.2, 0.28]], b, 0.24);
+    add(new THREE.SphereGeometry(0.36, 18, 13), a, M(0, 0.86, 0));
+    if (won) for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) add(new THREE.TorusGeometry(0.362, 0.014, 5, 26), DEEP, M(0, 0.86, 0, x, y));
+  } else {
+    base(0.36, 0.34);
+    turned([[0.06, 0.34], [0.2, 0.36], [0.36, 0.46], [0.4, 0.62], [0.2, 0.76], [0.13, 0.84], [0.13, 0.96], [0.001, 0.96]], won ? "#c98a3f" : GHOST);
+    add(new THREE.SphereGeometry(0.235, 16, 12), won ? "#d79a4c" : GHOST, M(0, 1.16, 0.01, 0, 0, 0, [0.92, 1.15, 1]));
+    if (won) add(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), "#8c5a24", M(0, 1.2, -0.02, -0.25, 0, 0, [0.98, 1.12, 1.02])), add(new THREE.ConeGeometry(0.045, 0.12, 6), "#d79a4c", M(0, 1.13, 0.25, Math.PI / 2));
+  }
+}
+/** One shoe from the side, its toe to the right. */
+function shoe(k: Maker, c: string, sole: string, trim: string, at: THREE.Matrix4) {
+  const cut = (pts: [number, number][], deep: number, color: string, z: number) => {
+    const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    k.add(new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 6 }), color, at.clone().multiply(M(0, 0, z - deep / 2)));
+  };
+  cut([[-0.62, 0.02], [0.66, 0.02], [0.76, 0.12], [0.7, 0.19], [-0.6, 0.19], [-0.68, 0.12]], 0.44, sole, 0);
+  cut([[-0.6, 0.2], [0.68, 0.2], [0.7, 0.33], [0.5, 0.42], [0.2, 0.52], [0.02, 0.76], [-0.1, 0.92], [-0.52, 0.94], [-0.6, 0.6]], 0.36, c, 0);
+  cut([[-0.4, 0.24], [0.1, 0.24], [0.3, 0.4], [-0.06, 0.4], [-0.34, 0.62], [-0.44, 0.6]], 0.41, trim, 0);
+  cut([[-0.54, 0.9], [-0.1, 0.88], [-0.1, 0.97], [-0.54, 1.0]], 0.38, trim, 0);
+  for (let i = 0; i < 4; i++) k.add(new THREE.BoxGeometry(0.05, 0.035, 0.3), "#fbf7ee", at.clone().multiply(M(0.02 + i * 0.11, 0.8 - i * 0.105, 0, 0, 0, -0.8)));
+}
+
+/** What one can tap: where it hangs in its own piece, how big, what it says. */
+interface Thing { x: number; y: number; w: number; h: number; says: [string, string] }
+interface Piece { group: THREE.Group; w: number; h: number; things: Thing[] }
+
+/** A picture for flat things: the shirts and the small plates. */
+class Sheet {
+  readonly cv = document.createElement("canvas");
+  readonly c: CanvasRenderingContext2D;
+  private x = 0;
+  private y = 0;
+  private row = 0;
+  constructor(readonly w = 2048, readonly h = 1024) {
+    [this.cv.width, this.cv.height] = [w, h];
+    this.c = this.cv.getContext("2d")!;
+  }
+  /** Room for something, painted at once with its corner at 0,0; gives where it lies. */
+  put(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): [number, number, number, number] {
+    if (this.x + w > this.w) [this.x, this.y, this.row] = [0, this.y + this.row + 4, 0];
+    const at: [number, number, number, number] = [this.x, this.y, w, h];
+    this.c.save();
+    this.c.translate(this.x, this.y);
+    this.c.beginPath();
+    this.c.rect(0, 0, w, h);
+    this.c.clip();
+    paint(this.c);
+    this.c.restore();
+    this.x += w + 4;
+    this.row = Math.max(this.row, h);
+    return at;
+  }
+  /** A flat thing out of it, `w` by `h` feet, its middle where it is put. */
+  quad([x, y, pw, ph]: [number, number, number, number], w: number, h: number, m: THREE.Matrix4): THREE.BufferGeometry {
+    const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * pw) / this.w, 1 - (y + (1 - uv.getY(i)) * ph) / this.h);
+    return g.applyMatrix4(m);
+  }
+}
+const fit = (c: CanvasRenderingContext2D, text: string, x: number, y: number, most: number, px: number, weight = 800) => {
+  do c.font = `${weight} ${px}px system-ui, sans-serif`; while (c.measureText(text).width > most && (px -= 2) > 11);
+  c.fillText(text, x, y);
+};
+
+/** The three pieces of furniture, each around its own middle, its foot at 0. */
+function pieces(h: HisPlace, night: boolean, keep: Keep): Piece[] {
+  const sheet = new Sheet(), flats: THREE.BufferGeometry[][] = [[], [], []], makers = [maker(night), maker(night), maker(night)] as const, things: Thing[][] = [[], [], []];
+  const plate = (text: string, won: boolean) => sheet.put(236, 44, (c) => {
+    c.fillStyle = won ? "#e9b949" : "#39435a";
+    c.fillRect(0, 0, 236, 44);
+    c.fillStyle = won ? "#2a1c08" : "#aab4ca";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    fit(c, text, 118, 24, 224, 36, 800);
+  });
+  // ── his shirts ──
+  const SW = 2.05, SH = 2.5, wallW = 3 * SW + 0.5, wallH = 2 * SH + 0.45;
+  for (let i = 0; i < WALL; i++) {
+    const s = h.shirts[i], x = (i % 3 - 1) * (SW + 0.12), y = wallH - 0.1 - SH / 2 - Math.floor(i / 3) * (SH + 0.16), k = makers[0], next = h.next[i - h.shirts.length];
+    k.box(x - SW / 2, x + SW / 2, y - SH / 2, y + SH / 2, 0, 0.12, s ? "#2a2118" : "#39435a");
+    const art = sheet.put(328, 400, (c) => {
+      c.fillStyle = s ? "#efe2c8" : "#26304a";
+      c.fillRect(0, 0, 328, 400);
+      const shirt = () => {
+        c.beginPath();
+        // (Football has sleeves.)
+        const sleeves = h.sport === "nfl" ? [[108, 40], [132, 40], [146, 66], [164, 72], [182, 66], [196, 40], [220, 40], [262, 62], [300, 142], [262, 164], [250, 142], [250, 330], [78, 330], [78, 142], [66, 164], [28, 142], [66, 62]] as const : null;
+        for (const [q, [px, py]] of (sleeves ?? ([[104, 40], [128, 40], [136, 74], [164, 92], [192, 74], [200, 40], [224, 40], [236, 96], [262, 132], [262, 330], [66, 330], [66, 132], [92, 96]] as const)).entries()) q ? c.lineTo(px, py) : c.moveTo(px, py);
+        c.closePath();
+      };
+      c.textAlign = "center";
+      if (!s) {
+        shirt();
+        c.setLineDash([12, 10]);
+        c.lineWidth = 4;
+        c.strokeStyle = "#7483a6";
+        c.stroke();
+        c.fillStyle = "#aab4ca";
+        if (next) fit(c, next, 164, 374, 300, 26, 700);
+        return;
+      }
+      shirt();
+      c.fillStyle = s.c;
+      c.fill();
+      c.lineWidth = 11;
+      c.lineJoin = "round";
+      c.strokeStyle = lum(s.c2) < 0.02 && lum(s.c) < 0.05 ? "#f3e6cc" : s.c2;
+      c.stroke();
+      c.fillStyle = ink(s.c);
+      fit(c, h.last.toUpperCase(), 164, h.sport === "nfl" ? 124 : 146, h.sport === "nfl" ? 160 : 176, 30);
+      c.font = "900 132px system-ui, sans-serif";
+      c.lineWidth = 9;
+      c.strokeStyle = ink(s.c) === "#fbf7ee" ? "#0008" : "#fff8";
+      c.strokeText(s.num, 164, 270);
+      c.fillText(s.num, 164, 270);
+      c.fillStyle = "#2a2118";
+      fit(c, s.ab, 60, 376, 90, 30);
+      c.textAlign = "right";
+      fit(c, s.from === s.to ? String(s.from) : `${s.from} – ${s.to}`, 312, 376, 190, 26, 600);
+    });
+    flats[0]!.push(sheet.quad(art, SW - 0.16, SH - 0.16, M(x, y, 0.13)));
+    things[0]!.push({ x, y, w: SW, h: SH, says: s ? saysOf.shirt(s) : [next ?? "An empty place", next ? "Its shirt goes here." : h.over ? "You never needed it." : "For the next team, if there is one."] });
+  }
+  // ── the cabinet ──
+  const CW = 1.34, CH = 2.45, cabW = 5 * CW + 0.3, cabH = 2 * CH + 0.35, k = makers[1];
+  k.box(-cabW / 2, cabW / 2, 0, cabH, -0.1, 0, "#2c364f");
+  for (const y of [0, CH + 0.1, cabH - 0.12]) k.box(-cabW / 2, cabW / 2, y, y + 0.12, 0, 1.15, WOOD);
+  for (const x of [-cabW / 2, cabW / 2 - 0.12]) k.box(x, x + 0.12, 0, cabH, 0, 1.15, WOOD);
+  for (const y of [CH + 0.08, cabH - 0.14]) k.box(-cabW / 2 + 0.2, cabW / 2 - 0.2, y - 0.03, y, 0.1, 0.2, "#ffe2a6", true);
+  h.trophies.forEach((t, i) => {
+    const x = (i % 5 - 2) * CW, y = i < 5 ? CH + 0.22 : 0.12, won = t.years.length > 0;
+    trophy(k, t.shape, won, M(x, y + 0.32, 0.5, 0, 0, 0, t.shape === "bigcup" ? 0.95 : 1.08));
+    k.box(x - 0.6, x + 0.6, y, y + 0.32, 0.2, 0.92, won ? "#3a2a1a" : "#313c56");
+    flats[1]!.push(sheet.quad(plate(won && t.years.length > 1 ? `${t.short} ×${t.years.length}` : t.short, won), 1.2, 0.28, M(x, y + 0.16, 0.93)));
+    things[1]!.push({ x, y: y + 1.1, w: CW, h: CH, says: saysOf.trophy(t) });
+  });
+  // ── his shoes ──
+  const PW = 2.1, PH = 1.62, shW = 3 * PW + 0.3, shH = 2 * PH + 0.2, q = makers[2];
+  q.box(-shW / 2, shW / 2, 0, shH, -0.1, 0, "#2c364f");
+  for (const y of [0, PH, shH - 0.1]) q.box(-shW / 2, shW / 2, y, y + 0.1, 0, 1.1, PALE);
+  for (const x of [-shW / 2, shW / 2 - 0.1]) q.box(x, x + 0.1, 0, shH, 0, 1.1, PALE);
+  for (let i = 0; i < WALL; i++) {
+    const s = h.shirts[i], x = (i % 3 - 1) * PW, y = (i < 3 ? PH : 0) + 0.1;
+    if (s) for (const [dx, z] of [[0.14, 0.32], [-0.1, 0.8]] as const) shoe(q, h.shoe.c, h.shoe.sole, s.c, M(x + dx, y, z, 0, 0.12, 0, 0.98));
+    else q.add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 22), GHOST, M(x, y + 0.03, 0.55));
+    flats[2]!.push(sheet.quad(plate(s ? s.ab : i === h.shirts.length && !h.over ? "Next" : "", !!s), 1.5, 0.28, M(x, y + 0.02, 1.13)));
+    things[2]!.push({ x, y: y + 0.7, w: PW, h: PH, says: s ? saysOf.shoes(s) : ["An empty place", h.over ? "No pair was needed for it." : "For the pair you wear next."] });
+  }
+  const map = keep(new THREE.CanvasTexture(sheet.cv));
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const flat = keep(new THREE.MeshBasicMaterial({ map, color: night ? "#b9b2c8" : "#ffffff", toneMapped: false }));
+  return ([[wallW, wallH], [cabW, cabH], [shW, shH]] as const).map(([w, hh], i) => {
+    const group = new THREE.Group().add(makers[i]!.mesh(keep));
+    for (const g of flats[i]!) group.add(new THREE.Mesh(keep(g), flat));
+    return { group, w, h: hh, things: things[i]! };
+  });
+}
+
+const CSS = `
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:absolute;inset:0}
+.top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));font:700 15px system-ui,sans-serif;color:#f6efe0}
+.top b{font-size:clamp(16px,4.8vw,21px);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 2px 6px #000}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;font:700 15px system-ui,sans-serif;background:#0d1320d9;color:#f6efe0;cursor:pointer}
+.says{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(92vw,430px);min-height:58px;border-radius:14px;padding:10px 16px;background:#0d1320e8;color:#f6efe0;font:500 15px/1.3 system-ui,sans-serif;text-align:center}
+.says b{display:block;font-size:16px;font-weight:800;color:#f0b84a}
+@media (orientation:landscape) and (max-height:430px){.says{min-height:0;padding:7px 16px;font-size:14px;width:min(60vw,430px);bottom:max(6px,env(safe-area-inset-bottom))}.says b{display:inline;font-size:14px;margin-right:6px}button{min-height:40px}}
+`;
+/** The room, opened inside `host`, in a sealed box so its looks touch nothing outside. `out`: he tapped Street. The answer closes it again. */
+export async function hisRoom(host: HTMLElement, out: () => void, night: boolean, given?: HisPlace[]): Promise<() => void> {
+  const shell = document.createElement("div");
+  shell.style.cssText = `position:fixed;inset:0;z-index:30;background:${night ? "#10182c" : "#27466a"};touch-action:manipulation`;
+  const sh = shell.attachShadow({ mode: "open" }), el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "") => Object.assign(document.createElement(tag), { className: cls });
+  const canvas = el("canvas"), top = el("div", "top"), name = el("b"), says = el("div", "says"), leave = el("button"), other = el("button");
+  leave.textContent = "Street";
+  says.setAttribute("role", "status");
+  top.append(leave, name, other);
+  sh.append(Object.assign(document.createElement("style"), { textContent: CSS }), canvas, top, says);
+  const list = given ? given.map((p) => ({ read: async () => p as HisPlace | null })) : await allPlaces();
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.5, 120), scene = new THREE.Scene();
+  let trash: { dispose(): void }[] = [], now: Piece[] = [], at = 0, asked = 0, dead = false;
+  const mark = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: "#f0b84a", transparent: true, opacity: 0.95, toneMapped: false, depthTest: false }));
+  mark.renderOrder = 9;
+  const say = ([a, b]: [string, string]) => says.replaceChildren(Object.assign(document.createElement("b"), { textContent: a }), b);
+  const draw = () => !dead && r.render(scene, cam);
+  /** Upright one over the other, sideways side by side; the camera as near as all of it allows. */
+  const lay = () => {
+    const [w, h] = [shell.clientWidth, shell.clientHeight];
+    if (!w || !h || !now.length) return;
+    r.setSize(w, h, false);
+    canvas.style.cssText = `width:${w}px;height:${h}px`;
+    const upright = h > w, [wall, cab, shoes] = now as [Piece, Piece, Piece], GAP = 0.45;
+    if (upright) {
+      let y = 0.35;
+      for (const p of [shoes, cab, wall]) p.group.position.set(0, y, 0), (y += p.h + GAP);
+    } else {
+      for (const [p, x] of [[wall, -(cab.w + wall.w) / 2 - GAP], [cab, 0], [shoes, (cab.w + shoes.w) / 2 + GAP]] as const) p.group.position.set(x, p === shoes ? 0.9 : 0.35, 0);
+    }
+    const tall = upright ? wall.group.position.y + wall.h : Math.max(wall.h, cab.h) + 0.35, wide = upright ? cab.w : wall.w + cab.w + shoes.w + GAP * 2;
+    // (The buttons on top and the words at the bottom cover a strip each: what is shown lies between them.)
+    const [over, under] = [58 / h, (upright ? 92 : 54) / h], free = 1 - over - under, half = Math.tan((cam.fov * Math.PI) / 360);
+    cam.aspect = w / h;
+    const need = Math.max((tall + 0.3) / free / (2 * half), (wide + 0.35) / cam.aspect / (2 * half)) + 1.1, seen = 2 * (need - 1.1) * half, mid = tall / 2 + 0.05 + ((over - under) / 2) * seen;
+    cam.position.set(0, mid, need);
+    cam.lookAt(0, mid, 0);
+    cam.updateProjectionMatrix();
+    draw();
+  };
+  const show = async (i: number) => {
+    const n = ++asked, p = (await list[i]?.read().catch(() => null)) ?? NOBODY;
+    if (dead || n !== asked) return;
+    for (const o of trash) o.dispose();
+    trash = [];
+    scene.clear();
+    const keep: Keep = (o) => (trash.push(o), o);
+    // The room round it: a painted wall, a skirting, boards, a rug, a ball of his game.
+    const k = maker(night);
+    k.box(-30, 30, -6, 30, -0.7, -0.12, "#3f6f86");
+    k.box(-30, 30, 0, 0.42, -0.12, 0.02, "#efe2c8");
+    k.box(-30, 30, -0.4, 0, -0.12, 14, "#c99e66");
+    for (let x = -30; x < 30; x += 1.4) k.box(x, x + 0.04, 0, 0.01, 0, 14, "#a97f4b");
+    if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(3.75, 0.3, 2.2, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
+    else k.add(new THREE.SphereGeometry(0.4, 18, 13), "#d9702e", M(3.75, 0.4, 2.2)), [0, Math.PI / 2].forEach((a) => k.add(new THREE.TorusGeometry(0.402, 0.014, 5, 26), "#2a1a10", M(3.75, 0.4, 2.2, a, 0.5)));
+    scene.add(k.mesh(keep), mark);
+    mark.visible = false;
+    now = pieces(p, night, keep);
+    for (const q of now) scene.add(q.group);
+    name.textContent = p.name.trim() || "Your place";
+    const won = p.trophies.filter((t) => t.years.length).length;
+    say(p === NOBODY || !p.last ? ["All of this is still empty", "Play a career, and it fills up by itself."] : [won ? `${won} of ${p.trophies.length} trophies` : "The shelves are waiting", p.more > 0 ? `${p.shirts.length} shirts on the wall, ${p.more} more in the closet. Tap anything.` : "Tap anything to see what it is."]);
+    other.style.display = list.length > 1 ? "" : "none";
+    other.textContent = "Next";
+    other.setAttribute("aria-label", "Your next career");
+    lay();
+  };
+  const ray = new THREE.Raycaster(), wall = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.5), hit = new THREE.Vector3();
+  canvas.addEventListener("pointerup", (e) => {
+    const b = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), cam);
+    if (!ray.ray.intersectPlane(wall, hit)) return;
+    for (const p of now)
+      for (const t of p.things) {
+        const [x, y] = [hit.x - p.group.position.x - t.x, hit.y - p.group.position.y - t.y];
+        if (Math.abs(x) > t.w / 2 || Math.abs(y) > t.h / 2) continue;
+        say(t.says);
+        mark.visible = true;
+        mark.position.set(p.group.position.x + t.x, p.group.position.y + t.y, 0.95);
+        mark.scale.set((t.w * 0.97) / 0.79, (t.h * 0.97) / 0.79, 1);
+        return void draw();
+      }
+  });
+  leave.onclick = () => out();
+  other.onclick = () => void show((at = (at + 1) % list.length));
+  host.append(shell);
+  await show(0);
+  const watch = new ResizeObserver(lay);
+  watch.observe(shell);
+  return () => {
+    dead = true;
+    watch.disconnect();
+    for (const o of trash) o.dispose();
+    mark.geometry.dispose();
+    (mark.material as THREE.Material).dispose();
+    r.dispose();
+    // (Handed back at once: a phone runs out after a few, and the street wants its own back.)
+    r.forceContextLoss();
+    shell.remove();
+  };
+}

@@ -6,6 +6,8 @@ import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
+import { townOn } from "@/lib/park/town";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import {
   lazy,
   Suspense,
@@ -88,6 +90,8 @@ const Friends = lazy(async () => {
   };
 });
 
+/** The town, walked (town-screen.tsx). Behind its own switch, off: lib/park/town.ts. Nothing of it is fetched before he opens it. */
+const TownScreen = lazy(() => import("@/components/park/town-screen").then((m) => ({ default: m.TownScreen })));
 /** What he wears: his player stands there and tries it on. (Brings the 3D with it.) */
 const Closet = lazy(() =>
   import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })),
@@ -145,6 +149,49 @@ const lastCourt = (): Place => {
   }
 };
 
+/** What the first button plays: the next team once he has beaten the last one, else the last one again. */
+function upNext(record: ParkRecord, last: string) {
+  const up = last && record[last]?.[0] ? nextTeam(last) : undefined;
+  const next = up && !record[up.id]?.[0] ? up : undefined;
+  return { next, first: next?.id ?? (last || PARK_TEAMS[0]!.id) };
+}
+/** Whom he meets if he walks up to the Shore now. */
+export const upAtShore = () => parkTeam(cutHere("shore")?.foe ?? upNext(recordOf(phone()), lastTeam(phone())).first);
+/** The game the phone cut off, if it was played at this door. */
+function cutHere(at: "gym" | "shore") {
+  const cut = cutOff(phone());
+  return cut && (cut.foe === GYM) === (at === "gym") ? cut : null;
+}
+/**
+ * Straight into a game, without the page in front: the city's doors open it (the Old Gym: five on five; the Shore: the next of the eight teams, or
+ * the game the phone cut off). `onDone`: he has come out.
+ */
+export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => void }) {
+  useParkClothes();
+  const { you } = useYou("nba");
+  const [go, setGo] = useState<{ foe: string; men: PPlayer[]; you: number | null; from: (ParkSave & { seed: number }) | null } | null>(null);
+  const enter = useCallback(
+    (foe: string, slot: number | null, from: (ParkSave & { seed: number }) | null) =>
+      void parkSquadFor(slot)
+        .catch(() => parkSquadFor(null))
+        .then((men) => setGo({ foe, men, you: slot, from })),
+    [],
+  );
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current) return;
+    began.current = true;
+    const cut = cutHere(at);
+    if (cut) return enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
+    const foe = at === "gym" ? GYM : upAtShore().id;
+    dropCutOff(phone());
+    if (foe !== GYM) keepLast(phone(), foe);
+    enter(foe, you, null);
+  }, [at, enter, you]);
+  const next = (id: string) => (dropCutOff(phone()), keepLast(phone(), id), enter(id, go?.you ?? null, null));
+  return go && <Game key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
+}
+
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
   useParkClothes();
@@ -189,6 +236,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const next1 = line1 && oneMan(numberOf(line1));
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  /** The town (town-screen.tsx), behind its switch: open or not. */
+  const [town, setTown] = useState(false);
   /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
   const [pairs, setPairs] = useState<{ me: PPlayer } | null>(null);
   const openPairs = () => {
@@ -237,10 +286,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     keepLast(phone(), id);
     enter(id, you, null);
   };
-  /** What the first button plays: the next team once he has beaten the last one, else the last one again. */
-  const up = last && record[last]?.[0] ? nextTeam(last) : undefined;
-  const next = up && !record[up.id]?.[0] ? up : undefined;
-  const first = next?.id ?? (last || PARK_TEAMS[0]!.id);
+  const { next, first } = upNext(record, last);
   /** Until he has played one to its end he sees the rules at the top. */
   const fresh = !Object.keys(record).length;
   // (While he chooses: the court of the game the first button plays, and its men's paint, are built ahead in a picture nobody sees. court-ahead.ts.)
@@ -273,6 +319,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     );
   if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
   if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
+  if (town)
+    return (
+      <Suspense fallback={null}>
+        <TownScreen onBack={() => setTown(false)} />
+      </Suspense>
+    );
   if (friends)
     return (
       <Suspense fallback={null}>
@@ -337,6 +389,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
           // (TWO ON TWO at the Cage with a mate he picks. Behind its own switch, off: lib/park/game/pairs.ts.)
           ...(pairsOn() ? [{ name: "Two on two", line: "At the Cage with a mate you pick, first to 11", onOpen: openPairs }] : []),
+          // (The town, walked: Coral Street and the basketball part. Only with the arcade look, and behind its own switch, off: lib/park/town.ts.)
+          ...(townOn(arcadeOn()) ? [{ name: "The town", line: "Walk Coral Street and the courts", onOpen: () => setTown(true) }] : []),
           // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
           ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}

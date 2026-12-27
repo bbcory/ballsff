@@ -63,7 +63,8 @@ interface Pose {
   left?: Arm;
   phone?: boolean;
 }
-const POSES: Record<string, Pose> = {
+/** (Exported for the town's standing people, scripts/city/figures.ts: the same figures, so the two can't drift.) */
+export const POSES: Record<string, Pose> = {
   fence: {
     drop: 0,
     knee: [0.42, 1.62, 0.1],
@@ -168,7 +169,7 @@ function figure(pose: string, head: Head, fine: boolean, beach = false): THREE.B
     g.setAttribute(k, new THREE.BufferAttribute(a.array, a.itemSize));
   return g;
 }
-function shape(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
+export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const part: number[] = [];
