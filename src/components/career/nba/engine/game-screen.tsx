@@ -115,6 +115,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   /** The opening tip (arcade): its words are read while the floor stands ready, then the night begins by itself. */
   const goNow = useRef<(() => void) | null>(null);
   const read = useRef(0);
+  /** What there is to say before the tip, and whether the scene before it has said it already: then the game goes straight on, without a card. */
+  const tipWords = useRef("");
+  const told = useRef(false);
   /** The floor has been drawn, and the scene before the game (if there is one) is over. */
   const [floor, setFloor] = useState(false);
   const shown = useMemo<OnlineGame | null>(() => {
@@ -154,7 +157,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       kits,
       quiet: true,
       alone: true,
-      opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
+      opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen, words: { of: () => ({ id: game.id, text: tipWords.current, call: `${ask.player.num ? `#${ask.player.num} ` : ""}${ask.player.last}` }), said: () => void (told.current = true) } } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
       under: () => (ownNow.current && sim.n < sim.sigUntil ? (groundArt(ownNow.current.icon, ownNow.current.i) ?? null) : null),
@@ -167,7 +170,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       },
       frame(dt, there) {
         if (there) setFloor(true);
-        if (goNow.current && there && !isPaused() && (read.current -= Math.min(dt, 0.1)) <= 0) return goNow.current();
+        if (goNow.current && there && !isPaused() && (told.current || (read.current -= Math.min(dt, 0.1)) <= 0)) return goNow.current();
         if (stage !== "play" || isPaused() || game.hoop !== sim) return;
         if (after >= 0) {
           // The stretch is over: let the last play breathe, then hand the game back to the engine.
@@ -249,6 +252,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   };
   const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
   const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
+  tipWords.current = tip ? tipText : "";
   if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
   goNow.current = tip ? go : null;
   const checkIn = () => {
@@ -277,7 +281,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onSim={simShift}
         onLeave={onQuit}
       />
-    ) : tip ? (!floor ? null : (
+    ) : tip ? (!floor || told.current ? null : (
       <button type="button" onClick={go} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/55 p-6 text-center" style={{ clipPath: "inset(56px 0 0 0)" }}>
         <span className="font-display text-6xl leading-none">{w!.title}</span>
         <span className="mt-3 block max-w-[46ch] text-[16px] font-semibold leading-snug">{tipText}</span>
