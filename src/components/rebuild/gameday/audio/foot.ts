@@ -444,7 +444,7 @@ export class FootEar extends Ear {
     if (this.blow) {
       const d = doing?.(this.blow.who) ?? "";
       // (A swing brings him round first: the bodies meet three pictures after the rules say so.)
-      if (d.startsWith("tk") || ++this.blow.seen > 2) {
+      if (/^(tk|ly)/.test(d) || ++this.blow.seen > 2) {
         this.say(this.blow.id, this.blow.vol, this.blow.w, d.startsWith("tkSwing") ? 0.1 : 0);
         this.blow = null;
       }
