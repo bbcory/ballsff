@@ -3,6 +3,7 @@
  * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
  * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
+import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
@@ -79,6 +80,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
         const busy = s.flying || !!s.carry || !!s.end || over;
         words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
       },
+      dances: () => pickNow(picking.current),
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
         if (a.told !== s) {
@@ -88,7 +90,11 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
             (a.told = s), (a.drive = d), setDrive(d);
           }
         }
-        if (a.told === s && a.drive.over && s.ready && !closing.current) {
+        // (A touchdown: he is asked how he celebrates, once, before the end is shown.)
+        const p = picking.current, t = performance.now() / 1000;
+        if (a.told === s && a.drive.over === "touchdown" && p.since === null && !closing.current && twoDancesOn()) (p.since = t), setAsks(true);
+        if (a.told === s && a.drive.over && s.ready && !closing.current && pickOver(p, t)) {
+          setAsks(false);
           closing.current = true;
           const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
           first.on = false;
@@ -100,11 +106,22 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
     [first],
   );
   const closing = useRef(false);
+  /** A touchdown: the five celebrations stand there, and the drive's end waits for his pick (lib/park/football/two/dances.ts). */
+  const picking = useRef<Picking>(noPick());
+  const [asks, setAsks] = useState(false);
+  const dance = (move: string) => {
+    const p = picking.current;
+    if (p.since === null || p.move) return;
+    [p.move, p.at] = [move, performance.now() / 1000];
+    setAsks(false);
+  };
   const again = useCallback(() => {
     at.current.drive = newDrive(at.current.drive);
     setDrive(at.current.drive);
     setTried(null);
     closing.current = false;
+    picking.current = noPick();
+    setAsks(false);
     setClosed(null);
   }, []);
   const left = DRIVE.downs - drive.down + 1;
@@ -154,6 +171,15 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
             <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
               Done
             </button>
+          )}
+          {asks && !closed && (
+            <div role="group" aria-label="Celebrate" className="pointer-events-auto absolute bottom-[max(1rem,var(--safe-bottom,0px))] left-1/2 flex -translate-x-1/2 gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              {TWO_DANCES.map(([word, move]) => (
+                <button key={move} type="button" onClick={() => dance(move)} className="h-12 whitespace-nowrap rounded-xl bg-background/85 px-4 font-display text-lg leading-none text-foreground active:scale-95">
+                  {word}
+                </button>
+              ))}
+            </div>
           )}
           {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
