@@ -48,7 +48,7 @@ describe("how he plays", () => {
     expect(place({ ...high, points: 1 }, k, openTo(high, kit)).points).toBe(1);
   });
   it("a good game teaches more than a lazy one, and a career's ceilings are never rewritten", () => {
-    const k = kits.nfl, p = man(0.5), total = (x: CareerPlayer) => Object.keys(x.now).reduce((n, a) => n + x.now[a]! + (x.part[a] ?? 0), 0);
+    const k = kits.nfl, m = man(0.5), p = { ...m, now: Object.fromEntries(Object.entries(m.now).map(([a, v]) => [a, Math.min(v, m.ceil[a]! - 20)])), part: {} }, total = (x: CareerPlayer) => Object.keys(x.now).reduce((n, a) => n + x.now[a]! + (x.part[a] ?? 0), 0);
     const good = growFrom(p, game(p, 1), k.engine, {}, true, "college").player, lazy = growFrom(p, game(p, 0), k.engine, {}, true, "college").player;
     expect(total(good)).toBeGreaterThan(total(lazy));
     expect(good.ceil).toEqual(p.ceil);
