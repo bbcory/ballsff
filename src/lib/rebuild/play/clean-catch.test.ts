@@ -2,7 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import { ball, tally } from "../../../../scripts/air/clean";
 import { setParkField } from "@/lib/park/field";
 import { lostWord } from "@/components/rebuild/gameday/catch-hits";
-import { leap, newAir, newMan, setFeel, stepAir, throwBall, type Man } from "./air";
+import { leap, newAir, newMan, press, setFeel, stepAir, throwBall, type Man } from "./air";
 
 afterAll(() => setParkField(null));
 const N = 60;
@@ -34,3 +34,19 @@ it("says why it wasn't his: his timing first, then who won it", () => {
   expect([w("missed", "early"), w("knocked", "late"), w("knocked", "good"), w("picked", null), w("missed", "good"), w("caught", "early")]).toEqual(["TOO EARLY", "TOO LATE", "KNOCKED AWAY", "PICKED OFF", "OUT OF REACH", null]);
   void ball;
 });
+it("alone and in reach he catches it whether he jumps or not, and whenever he jumps; how well he timed it is still said", () => {
+  const man = (): Man => newMan({ id: "a", side: "o", tall: 2.8, x: 20, y: 0, dir: Math.PI, spd: 80, acc: 80, agi: 80, spring: 75, hands: 60, hold: 70 });
+  for (const f of ["B", "C"] as const) for (const z of [1.2, 1.9, 4.2]) for (const at of [null, 0.8, 0.5, 0.35, 0.26, 0.12]) for (const kind of ["jump", "dive"] as const) {
+    const m = man(), w = newAir([m]);
+    setFeel(w, [m], f);
+    throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20.3, y: 0.3, z }, 1.5);
+    let up = false;
+    for (let i = 0; i < 200 && !w.held && !w.dead; i++) {
+      if (!up && at !== null && w.ball!.aim.t - w.t <= at) (up = true), press(w, m, kind);
+      stepAir(w);
+    }
+    expect(w.held, `${f} height ${z}, ${kind} ${at}`).toBe("a");
+  }
+  const T = tally("alone", "average", 60);
+  expect((T.n - T.caught) / T.n).toBeLessThan(0.05);
+}, 60000);

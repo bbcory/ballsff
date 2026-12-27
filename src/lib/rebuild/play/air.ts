@@ -154,6 +154,10 @@ export interface Man {
   plain?: boolean;
   /** He lies: since when, when he is on his feet again (null: he stays down as long as the thumb is off the stick), after a dive or a knock. He gets up in the time before `up`. */
   ground: { at: number; up: number | null; from: number; why: "dive" | "knock" } | null;
+  /** B and C, nobody near him: what his thumb pressed for this ball, and when. His body goes at the best moment for it; how well HE timed it is said by this. */
+  asked?: { kind: LeapKind; at: number } | null;
+  /** And his body went by itself: perfect it is only if his thumb says so too. */
+  itself?: boolean;
   /** A press that is kept until it can be done. */
   wants: { kind: LeapKind; at: number } | null;
   /** His part in the ball that is coming (contact.ts); null: none. */
@@ -314,16 +318,16 @@ export function throwBall(w: Air, from: { x: number; y: number; z: number }, to:
   const pull = PULL * Math.min(1, (FLOAT / time) ** 2);
   w.ball = { ...from, pull, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time + (pull * time) / 2, aim: { ...to, t: w.t + time }, loose: false };
   [w.held, w.dead] = [null, false];
-  for (const m of w.men) [m.spent, m.near] = [0, 9];
+  for (const m of w.men) [m.spent, m.near, m.asked, m.itself] = [0, 9, null, false];
 }
 
 /** B or C, and not as it always was. */
 const quickOf = (w: Air) => (w.feel && w.feel !== "A" ? w.feel : null);
 /** Seconds his press was off the best moment for a ball that is at him at `t` (over 0: too early). Null: he isn't off his feet. */
-export const offBy = (m: Man, t: number) => (m.leap ? t - m.leap.at - LEAP[m.leap.kind].peak : null);
+export const offBy = (m: Man, t: number) => (m.leap ? t - (m.asked?.at ?? m.leap.at) - LEAP[m.leap.kind].peak : null);
 /** The rare one (feel.ts TIMED). */
 export function perfectTouch(m: Man, b: { x: number; y: number }, t: number): boolean {
-  const o = m.leap?.from ? null : offBy(m, t);
+  const o = m.leap?.from || (m.itself && !m.asked) ? null : offBy(m, t);
   return o !== null && Math.abs(o) <= TIMED.perfect && (m.leap!.kind === "dive" || hyp(b.x - m.x, b.y - m.y) <= (m.grabs?.spot ?? 0) * m.tall);
 }
 /** How long he lies there when he has been beaten like that, seconds. */
@@ -394,6 +398,8 @@ export function leap(w: Air, m: Man, kind: LeapKind, /** Steps ago (online: a pr
 export function press(w: Air, m: Man, kind: LeapKind, ago = 0): boolean {
   // (It is in his hands in the next moment anyway.)
   if (!m.leap && m.contact?.ends === "caught" && m.contact.t - w.t < 0.1 && w.plan) return true;
+  // (Up by himself already, or not yet: what he presses says how well he timed it, and his body does the rest.)
+  if (untouched(w, m) || (!m.asked && !m.told && untouched(w, m, true))) return (m.asked ??= { kind, at: w.t - ago / 60 }), (w.stale = true);
   if (leap(w, m, kind, ago)) return true;
   const g = m.ground;
   if (g && kind === "jump" && (g.up === null || g.up - w.t > LEAP.keeps)) {
@@ -405,6 +411,31 @@ export function press(w: Air, m: Man, kind: LeapKind, ago = 0): boolean {
   }
   m.wants = { kind, at: w.t };
   return true;
+}
+/** B and C: a ball is coming to him, he is on his feet, and nobody of the other side can be at it with him. */
+const NOBODY = 1.6;
+function untouched(w: Air, m: Man, /** Off his feet already, by himself. */ up = false): boolean {
+  const b = w.ball;
+  if (!quickOf(w) || m.side !== "o" || !b || b.loose || w.held || w.dead || !!m.leap !== up || m.down > 0) return false;
+  const left = b.aim.t - w.t;
+  return left > -0.1 && hyp(b.aim.x - m.x, b.aim.y - m.y) < m.top * Math.max(0, left) + 4.5 && w.men.every((x) => x.side === m.side || x.down > 0.5 || hyp(x.x - b.aim.x, x.y - b.aim.y) - x.top * Math.max(0, left) > NOBODY);
+}
+/**
+ * Alone with it he does himself what the ball asks for, at the best moment: up for a high one, whether the thumb said so, or when, or not at all; and laid out for one that he can't get on his feet, if
+ * the thumb pressed anything. There, with nobody near, it is a catch (Cory, Dec 27). Not there: no jump of his helps.
+ */
+function byHimself(w: Air, m: Man) {
+  const b = w.ball!, left = b.aim.t - w.t;
+  if (left > LEAP.jump.peak + 0.02) return;
+  const up = b.aim.z > m.tall * BODY.chest.over, tries: LeapKind[] = up ? ["jump"] : [];
+  if (m.asked) tries.push("dive");
+  for (const kind of tries) {
+    if (left > LEAP[kind].peak + 0.012) continue;
+    const c: Man = { ...m, stick: [...m.stick], leap: null }, a: Air = { ...w, men: [c], events: [] };
+    // (On his feet he would have it anyway: then he stays on them.)
+    if (kind === "dive" && [0, 0.05, 0.1, 0.15, 0.2, 0.25].some((s) => (reach(m, ballIn(b, s), w.t + s, 0, m.x + m.vx * s, m.y + m.vy * s) ?? 9) <= FREE * 0.5)) return;
+    if (leap(a, c, kind) && (c.leap!.meets?.gap ?? 9) <= FREE) return void ((m.itself = true), leap(w, m, kind));
+  }
 }
 /** Where and when the ball will be nearest to his hands in the jump he is in. */
 function meeting(w: Air, m: Man): Leap["meets"] {
@@ -423,6 +454,11 @@ export function stepAir(w: Air, dt = 1 / 60) {
   w.t += dt;
   for (const m of w.men) {
     legs(w, m, dt);
+    if (!w.peek && !w.replay) {
+      if (untouched(w, m)) byHimself(w, m);
+      // (Somebody is there after all: what he pressed is done now.)
+      else if (m.asked && !m.leap && m.down <= 0 && w.ball && !w.held && !w.ball.loose && w.ball.aim.t > w.t && w.t - m.asked.at < LEAP.keeps) leap(w, m, m.asked.kind);
+    }
     if (m.wants && w.t - m.wants.at > LEAP.keeps) m.wants = null;
     if (m.wants && leap(w, m, m.wants.kind)) m.wants = null;
   }
@@ -633,6 +669,14 @@ function fought(w: Air, m: Man): boolean {
 }
 /** A receiver this near (yards), and a defender only holds on to it if he is this near the very top of his jump (seconds). The computer's man (`plain`) more seldom. */
 export const BESIDE = { near: 2.2, top: 0.04, plain: { near: 3, top: 0.015 } };
+/** B and C: up in time with a man on him, and nearer to where it comes down than that man: his hands get to it from so far (yards), and in a close one it is his. */
+const FIRST = 0.35;
+function first(w: Air, m: Man): boolean {
+  const b = w.ball!;
+  if (!quickOf(w) || m.side !== "o" || w.men.some((x) => x.slaps || x.reads)) return false;
+  const mine = hyp(m.x - b.aim.x, m.y - b.aim.y);
+  return w.men.every((x) => x.side === m.side || hyp(x.x - b.aim.x, x.y - b.aim.y) > mine - 0.15);
+}
 /** The one place where it is decided. */
 function hands(w: Air) {
   const b = w.ball!;
@@ -653,7 +697,7 @@ function hands(w: Air) {
     const far = free && !!quickOf(w) && !b.loose && gap > m.near + 1e-4 && m.near <= (m.leap ? FREE : FREE * 0.5) && gap <= FREE + 0.25;
     // With a man at it too: at the top, his whole reach and a bit more; near it, only what his hands are really on; on the way up or down he only gets fingers to it.
     const slap = m.slaps !== undefined && m.leap?.kind === "jump" && Math.abs(w.t - m.leap.at - LEAP.jump.peak - m.slaps.late) <= m.slaps.wide;
-    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? (gap <= snap && !later) || far : gap <= 0 || far) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= (quickOf(w) ? snap * 0.5 : -snap * 0.3) : false) : gap <= 0;
+    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? (gap <= snap && !later) || far : gap <= 0 || far) : m.leap ? (time === 2 ? gap <= snap || (gap > m.near + 1e-4 && m.near <= FIRST && gap <= FIRST + 0.25 && first(w, m)) : time === 1 ? gap <= (quickOf(w) ? snap * 0.5 : -snap * 0.3) : false) : gap <= 0;
     // It is going away from him again: that was as near as it gets.
     const past = gap > m.near + 1e-4;
     m.near = Math.min(m.near, gap);
@@ -666,7 +710,7 @@ function hands(w: Air) {
   if (over) for (const t of tries) if (t.m.side === "d" && t.m.slaps === undefined && off(t.m, w.t) > off(over, over.leap!.meets!.t) + (t.m.edge ?? -0.02)) t.took = t.close = false;
   const took = tries.filter((t) => t.took);
   if (took.length) {
-    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35) + (t.m.fights ?? 0) + (quickOf(w) && t.m.side === "o" && t.time > 0 && !w.men.some((x) => x.slaps || x.reads) ? CLEAR : 0);
+    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35) + (t.m.fights ?? 0) + (quickOf(w) && t.m.side === "o" && t.time > 0 && !w.men.some((x) => x.slaps || x.reads) ? CLEAR * (first(w, t.m) ? 2 : 1) : 0);
     took.sort((p, q) => worth(q) - worth(p));
     const best = took[0]!, foe = tries.filter((t) => t.m.side !== best.m.side && (t.took || t.gap <= t.snap)).sort((p, q) => worth(q) - worth(p))[0];
     const lead = foe ? worth(best) - worth(foe) : 9;
