@@ -1318,6 +1318,20 @@ function skinTone(hex: string): THREE.Color {
  * drawings, one or many; "foot": football's clothes.
  */
 const worn = new Set<string>();
+/** What a man of this look has tattooed where, as he will be made. */
+export const inkOfLook = (ap: HeroSpec["ap"], seed: number): Record<string, string> => ap.hero?.ink ?? inkFor(ap.tattoos, seed);
+/**
+ * Who can come in, said before anybody is built: a substitute with ink arriving after the paint was built would be a second build in the middle of play.
+ * Returns what the paint now keeps.
+ */
+export function sayWorn(inks: readonly Record<string, string>[], football = false): string[] {
+  for (const ink of inks) for (const p of INK_AT) {
+    const [kind] = inkSpec(ink[p], p);
+    if (kind) worn.add(kind === 1 ? "old" : "sleeve");
+  }
+  if (football) for (const w of ["foot", "old", "sleeve"]) worn.add(w);
+  return [...worn].sort();
+}
 /** The paint without what nobody has on. Every cut leaves the same picture for whoever is here. */
 function cutPaint(glsl: string, paint: string): [string, string] {
   const ink = worn.has("old") || worn.has("sleeve");
@@ -1841,7 +1855,7 @@ export function makeArcade(
       brow: look.brow,
       eye: look.eye,
       marks: look.marks,
-      ink: l.ap.hero?.ink ?? inkFor(l.ap.tattoos, l.seed),
+      ink: inkOfLook(l.ap, l.seed),
       kit: l.kit,
       street: own?.paint,
     },
