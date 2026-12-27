@@ -64,8 +64,8 @@ orange arm (`lib/park/football/lot-looks.ts`: hair, beard, build, with the list 
 same in every game he is in. `lot-outfits.test.ts` holds it: forty different heads, and no paint the phone hasn't built already. Change one of them, and his face for
 the card has to be taken again (`scripts/athlete/park/faces.ts`).
 
-**ONE ON ONE and TWO ON TWO have three colors** (`lotOutfits`): yours, which nobody else has on anywhere; theirs, their own unless that is one like yours; and one plain color,
-mostly white, for your quarterback and your mate. The quarterback is one of four (`PASSERS`: calm, loud, old, young); they throw the same.
+**ONE ON ONE and TWO ON TWO have two colors** (`lotOutfits`): yours, which your quarterback and mate have on top too (the ring says which is you) and nobody of theirs has
+anywhere; and theirs, their own unless that is one like yours. The quarterback is one of four (`PASSERS`: calm, loud, old, young); they throw the same.
 `LotFootball` takes `passer`; left out it is the calm one. Pictures: `scripts/park/lot-men.html` through `cage-men-shot.ts`.
 
 ## The biggest risk

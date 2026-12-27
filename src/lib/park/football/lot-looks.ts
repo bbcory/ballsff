@@ -110,11 +110,11 @@ export const PASSERS: readonly PasserLook[] = [
   { id: "loud", n: "Siren", j: "9", skin: "#603a26", hero: born(["bigafro", BLACK], ["none", BLACK], "vshape") },
   // Old: long gray hair and a gray beard; he has thrown here since before the fence.
   { id: "old", n: "Unc", j: "44", skin: "#ce9770", hero: born(["long", "#b9b5ad"], ["huge", "#b9b5ad"], "soft") },
-  // Young: thin, in shorts, his yellow school bag still on.
+  // Young: thin, in shorts, his school bag still on.
   { id: "young", n: "Junior", j: "17", skin: "#bd8157", hero: born(["curly", "#4a2f1d"], NONE, "slight") },
 ];
 /** Who throws when nobody has chosen. */
 export const PASSER: PasserId = "calm";
 export const passerOf = (id: string | null | undefined): PasserLook => PASSERS.find((p) => p.id === id) ?? PASSERS.find((p) => p.id === PASSER)!;
-/** The other receiver, on the far side: a dark cap and shoes (white against a dark team), bare arms. */
+/** The other receiver, on the far side: a dark cap and shoes (white against a dark team), bare arms. His top is your color. */
 export const MATE = { n: "Wheels", j: "11", skin: "#7d4e34", hero: born(["short", BLACK], ["none", BLACK], "cut") } as const;

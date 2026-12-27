@@ -109,28 +109,29 @@ export function footballOutfits(foe: string, squad: readonly { id: string; outfi
 
 /** What a team wears on top in the practice against somebody in its own color. (Their second color is mostly a white or a black, and white is your side.) */
 const ALSO: Readonly<Record<string, string>> = { night: "#2e7d5b", moving: "#2aa198", cold: "#b57bea", double: "#2f9e5a", bus: "#7a45c9", cross: "#e8702a", fuse: "#19b8a6", keys: "#39d0a0" };
-/** Your side in TWO ON TWO: the four who can throw, and your mate. `topA` is what everybody has on who isn't you or theirs (`side`). */
+/** Your side in TWO ON TWO: the four who can throw, and your mate. Their tops are your color in the game (`topA` here stands in for it); no yellow or lime of their own. */
 const all = { ...tee, topA: "#f4f4f2", topB: "#1b1e26", lowA: "#8b92a3", lowB: "#1b1e26", hatA: "#1b1e26", hatB: "#f4f4f2", shoe: "#f4f4f2", shoeB: "#1b1e26", sole: "#f4f4f2" } as const;
 export const PASSER_OUTFITS: Readonly<Record<PasserId, Outfit>> = {
-  calm: { ...all, ...hoodie, topA: all.topA, hat: "bucket", hatA: "#c9995a", hatB: "#5a4030", lowA: "#c9995a", lowB: "#5a4030", shoe: "#5a4030", shoes: "court" },
-  loud: { ...all, number: true, sleeve: "both", sleeveC: "#ff7a1f", low: "longs", lowA: "#ff7a1f", lowB: "#1b1e26", band: "tie", bandC: "#ff7a1f", shoes: "hightop", chain: "gold" },
-  old: { ...all, top: "vest", low: "jeans", lowA: "#4a5f86", lowB: "#c98a3a", shoe: "#b9813f", shoeB: "#4a3220", sole: "#2a2018", shoes: "boots" },
-  young: { ...all, low: "shorts", lowA: "#1b1e26", socks: "high", sockC: "#ffd23a", bag: "yes", bagC: "#ffd23a", shoes: "runner" },
+  calm: { ...all, ...hoodie, topA: all.topA, hat: "bucket", hatA: "#c9995a", hatB: "#5a4030", lowA: "#5a4030", lowB: "#c9995a", shoe: "#5a4030", shoes: "court" },
+  loud: { ...all, number: true, sleeve: "both", sleeveC: "#ff7a1f", low: "longs", lowA: "#ff7a1f", lowB: "#1b1e26", band: "tie", bandC: "#ff7a1f", shoes: "hightop", chain: "silver" },
+  old: { ...all, top: "vest", low: "jeans", lowA: "#4a5f86", lowB: "#c98a3a", shoe: "#6d4a35", shoeB: "#4a3220", sole: "#2a2018", shoes: "boots" },
+  young: { ...all, low: "shorts", lowA: "#1b1e26", socks: "high", sockC: "#f4f4f2", bag: "yes", bagC: "#1b1e26", shoes: "runner" },
 };
 /** (His cap and shoes are dark, or white where the other team is dark: never near their color. A lime cap among yellow shirts was lost.) */
 export const MATE_OUTFIT: Outfit = { ...all, top: "tank", low: "longs", number: true, hat: "cap", hatA: all.topA, hatB: all.topB, shoe: all.topA, sole: all.topA, shoes: "runner", socks: "high" };
 
 /**
- * ONE ON ONE and TWO ON TWO at the Lot: your color is yours alone. The other team is in its own, or in another when that is one like yours. `ours`: who is
- * with you, by player id: all in one plain color, so there are you, yours and theirs.
+ * ONE ON ONE and TWO ON TWO at the Lot: your color is your side's. The other team is in its own, or in another when that is one like yours, and never has
+ * yours on. `ours`: who is with you, by player id: their tops are your color; the ring says which of you is you.
  */
 export function lotOutfits(foe: string, mine: Outfit, you: string, ours: { passer?: { id: string; look: PasserId } | undefined; mate?: string | undefined } = {}): Record<string, Outfit> {
   const t = footballTeam(foe);
   const main = [t.c, ALSO[t.id]!].find((c) => !alike(c, mine.topA)) ?? PLAIN[0];
-  const side = [PLAIN[2], PLAIN[1], PLAIN[0]].find((c) => !alike(c, mine.topA) && apart(c, main) > 105) ?? PLAIN[2];
-  const with_ = (o: Outfit) => leaveYours(o, side, mine.topA);
+  // (On your color: a number or a stripe has to show.)
+  const second = [PLAIN[2], PLAIN[0]].find((c) => apart(c, mine.topA) > 105) ?? PLAIN[0];
+  const with_ = (o: Outfit): Outfit => ({ ...o, topA: mine.topA, topB: second });
   // (Dark first: one of theirs has a white cap on, and stands right by him.)
-  const trim = [PLAIN[0], PLAIN[2]].find((c) => !alike(c, mine.topA) && apart(c, main) > 105) ?? side;
+  const trim = [PLAIN[0], PLAIN[2]].find((c) => !alike(c, mine.topA) && apart(c, main) > 105) ?? PLAIN[2];
   return {
     ...Object.fromEntries(t.men.map((m, i) => [m.id, leaveYours(FOOTBALL_OUTFITS[t.id]![i]!, main, mine.topA)])),
     ...(ours.passer ? { [ours.passer.id]: with_(PASSER_OUTFITS[ours.passer.look]) } : {}),
