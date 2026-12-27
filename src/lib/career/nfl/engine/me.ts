@@ -41,13 +41,22 @@ export function lineups(side: Side, me: Player): { inn: Lineup; out: Lineup } {
   const at = Math.min(rank, n - 1);
   const inn = lineupFrom({ ...depth, [pos]: [...order.slice(0, at), me.id, ...order.slice(at)] }, roster);
   const out = lineupFrom({ ...depth, [pos]: order }, roster.filter((p) => p.id !== me.id));
-  // (A team short of men fills the hole with the best it has left, and that can be him: a receiver was taken as the second back, was missing
-  // at his own spot, and his game stopped on its first play. He stays where he plays; the hole is filled without him, as when he sits.)
-  const at0 = (l: Lineup) => [(l as unknown as Record<string, Player | Player[]>)[pos] ?? []].flat();
-  if (at0(inn).slice(0, n).some((p) => p.id === me.id)) return { inn, out };
-  const men = at0(out), mine = [...men.slice(0, at), me, ...men.slice(at)].slice(0, Math.max(1, men.length));
-  return { inn: { ...out, [pos]: pos === "QB" ? me : mine, rating: new Map(out.rating).set(me.id, me.ovr) }, out };
+  return { inn: menAt(inn, pos).slice(0, n).some((p) => p.id === me.id) ? inn : keptAt(out, me, at), out };
 }
+
+const menAt = (l: Lineup, pos: Pos): Player[] => [(l as unknown as Record<string, Player | Player[]>)[pos] ?? []].flat();
+/**
+ * A team short of men fills the hole with the best it has left, and that can be him: a receiver was taken as the second back, was missing at
+ * his own spot, and his game stopped on its first play (or, skipped, he had a back's few yards). He stays where he plays: `without` is the team
+ * lined up without him, holes filled, and he goes into it at his own position, `at` places down.
+ */
+export function keptAt(without: Lineup, me: Player, at: number): Lineup {
+  const men = menAt(without, me.p), mine = [...men.slice(0, at), me, ...men.slice(at)].slice(0, Math.max(1, men.length));
+  return { ...without, [me.p]: me.p === "QB" ? mine[0] : mine, rating: new Map(without.rating).set(me.id, me.ovr) };
+}
+/** Has he been taken to fill a hole at another position? */
+export const elsewhere = (l: Lineup, me: Player): boolean =>
+  (Object.keys(l) as (keyof Lineup)[]).some((k) => k !== "rating" && k !== me.p && menAt(l, k as Pos).some((p) => p?.id === me.id));
 
 export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster as Player[]), side.roster as Player[]);
 
