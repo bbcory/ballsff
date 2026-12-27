@@ -112,9 +112,12 @@ describe("the check up top", () => {
     }
     expect(Math.hypot(was[0]!, was[1]! - 3, was[2]!)).toBeLessThan(0.6);
   });
+  const far = b, near = [[0.4, 3.1, 0.7], [-0.4, 3.1, 0.7]] as const;
   it("tapped, it is his and over in ten steps, wherever it was, and the ball never jumps", () => {
     for (const id of Object.keys(CHECKS)) for (let at = 1; at < 47; at += 3) {
       const c = new Check(0, 3, id, 48);
+      // (Hand to hand their hands meet; these two stand further apart.)
+      const b = CHECKS[id]!.how === "hand" ? near : far;
       let was = c.ball(a, b, R), k = 0;
       for (; k < at; k++) c.on(1 / 60), (was = c.ball(a, b, R));
       if (c.over) continue;
@@ -122,7 +125,7 @@ describe("the check up top", () => {
       for (k = 0; k < 10; k++) {
         c.on(1 / 60);
         const now = c.ball(a, b, R);
-        expect(Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2])).toBeLessThan(1.9);
+        expect(Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2])).toBeLessThan(CHECKS[id]!.how === "hand" ? 0.5 : 1.9);
         was = now;
       }
       expect(c.over).toBe(true);
