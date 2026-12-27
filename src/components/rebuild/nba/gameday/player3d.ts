@@ -2904,7 +2904,14 @@ export class Rig {
       const rise = Math.max(1, s.ideal - lift);
       // (Steps are taken a little quicker than they were made, so all of them are seen.)
       const from = Math.max(m0, m1 - (s.foot ? lift * 0.78 : lift / 2));
+      // (Let go and shown already, and something else had him since, a nod at the check: that shot is behind him. It went off a second time, on the spot.)
+      if (arcadeMoves() && on !== id && s.rel >= 0 && this.wentUp === s) {
+        this.lost = true;
+        this.now = null;
+        return this.doing(ath, e, cx, dt);
+      }
       if (on !== id) {
+        this.wentUp = s;
         ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
         this.shotF = from;
       }
@@ -2938,6 +2945,8 @@ export class Rig {
   private riseL = false;
   /** The shot he is in, as the game has it. */
   private shotOf: unknown = null;
+  /** The shot whose move has been begun. */
+  private wentUp: unknown = null;
   private diveL = false;
   private swatU = 0;
   /** Arcade rules: the jump the game has told him about, a shot that was taken from him, and a look he owes somebody for it. */
