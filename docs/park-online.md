@@ -99,6 +99,9 @@ with people on both sides does not exist yet. Short runs: 2 games a line, so the
 - Everybody else on the screen is about a quarter of a second behind the host's game.
 - A button (shoot, pass, steal) shows its result about 0.35 to 0.45 seconds after the press. The game itself judges it by what the
   phone was showing when it was pressed, up to a third of a second back, so a well-timed press still counts as well-timed.
+- Since Dec 26 the beginning of it is seen in the picture of the press: his jump shot, a pass's arm, the jump at a shot, the hand at the
+  ball and a dribble move (`net/early.ts`; `scripts/gameday/friend-buttons.ts`: 17 ms at 30 and 75 ms each way, before 117 to 233). What comes
+  of it is still the game's word. A lay-up and a dunk still wait: his phone can't tell yet which of the two it will be.
 - The phone's own man moves with the thumb at once: measured 33 ms from push to movement with the lead on, 260 to 470 ms without it.
   He is drawn up to a quarter second of running ahead of the host's picture, about 1 foot from where the host has him on average.
   The price: in tight spots he can look half a step past his defender when the host says he isn't. Measured over 4 games a line, few
