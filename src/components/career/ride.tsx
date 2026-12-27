@@ -53,23 +53,23 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
           @media (prefers-reduced-motion: reduce) { .cr-ride * { animation: none !important } }
         `}</style>
         <div className="cr-ride flex w-full max-w-sm flex-col gap-3 landscape:max-w-xl landscape:gap-2">
-          <span className="text-center font-display text-[1.75rem] leading-none">{where}</span>
+          <span className="text-center font-display text-[1.75rem] leading-none landscape:text-[1.3rem]">{where}</span>
           <span className="block h-16 shrink-0 overflow-hidden rounded-2xl border-[5px] landscape:hidden" style={{ borderColor: ask.us.c }} aria-hidden>
             <span className="relative block h-full">
               <span className="absolute inset-x-0 bottom-4 h-5 opacity-50" style={{ background: "repeating-linear-gradient(90deg, var(--muted) 0 26px, transparent 26px 32px, var(--muted) 32px 48px)", animation: "cr-ride-road 1.6s linear infinite" }} />
               <span className="absolute inset-x-0 bottom-1.5 h-1" style={{ background: "repeating-linear-gradient(90deg, var(--muted-foreground) 0 48px, transparent 48px 96px)", animation: "cr-ride-road 0.45s linear infinite" }} />
             </span>
           </span>
-          <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-surface p-3" aria-live="polite">
+          <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-surface p-3 landscape:gap-1 landscape:p-2" aria-live="polite">
             <span className="text-[13px] font-bold text-muted-foreground">{FROM[message.from]}</span>
             {message.t.map((t, i) => (
-              <span key={t} className="self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-[15px] leading-snug" style={{ animation: `cr-ride-in .25s ${0.2 + i * 0.6}s ease-out both` }}>
+              <span key={t} className="self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-[15px] leading-snug landscape:py-1" style={{ animation: `cr-ride-in .25s ${0.2 + i * 0.6}s ease-out both` }}>
                 {t}
               </span>
             ))}
-            {said && <span className="self-end rounded-2xl rounded-br-md bg-primary px-3 py-2 text-[15px] leading-snug text-primary-foreground">{said.t}</span>}
+            {said && <span className="self-end rounded-2xl rounded-br-md bg-primary px-3 py-2 text-[15px] leading-snug landscape:py-1 text-primary-foreground">{said.t}</span>}
             {said?.back && (
-              <span className="self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-[15px] leading-snug" style={{ animation: "cr-ride-in .25s .5s ease-out both" }}>
+              <span className="self-start rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-[15px] leading-snug landscape:py-1" style={{ animation: "cr-ride-in .25s .5s ease-out both" }}>
                 {said.back}
               </span>
             )}
@@ -85,7 +85,7 @@ export function Ride({ ask, message, onAnswer, onDone }: { ask: GameAsk; /** Wha
           )}
           {/* (Sideways there is no room for the seats: the line says where he sits.) */}
           <span className="flex w-full landscape:hidden">{seats}</span>
-          <span className="text-center text-[15px] font-semibold">{spot}</span>
+          <span className={`text-center text-[15px] font-semibold ${said ? "landscape:hidden" : ""}`}>{spot}</span>
           <button type="button" onClick={go} className={`min-h-12 shrink-0 rounded-2xl px-6 text-[16px] font-bold ${said ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
             {said ? "Go in" : "Put the phone away"}
           </button>
