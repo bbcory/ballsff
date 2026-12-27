@@ -12,16 +12,16 @@ describe("who stands in a scene", () => {
     const s = save("nfl", { "coach.hs": { where: "team" } });
     for (const [id, name] of [["coach.hs", "Coach Moss"], ["writer", "Dana Mercer"], ["dunn", "Coach Dunn"], ["friend.mom", "Ms. Reyes"], ["parent", "Mom"]] as const) {
       const { model } = drawn(s, id, name);
-      expect([model.sport, !!model.gear.home["clTop"]], id).toEqual(["nba", true]);
+      expect([model.sport, !!model.gear["home"]!["clTop"]], id).toEqual(["nba", true]);
     }
-    expect(drawn(s, "coach.hs", "Coach Moss").model.gear.home["bodyC"] ?? JSON.stringify(drawn(s, "coach.hs", "Coach Moss").model.gear.home)).toContain(team.c);
+    expect(drawn(s, "coach.hs", "Coach Moss").model.gear["home"]!["bodyC"] ?? JSON.stringify(drawn(s, "coach.hs", "Coach Moss").model.gear["home"])).toContain(team.c);
   });
   it("players are in uniform where the game is, in his colors when they are on his team, and in their own clothes away from it", () => {
     const s = save("nfl", { friend: { where: "team" }, tull: { where: "other" } });
     const [f, t] = [drawn(s, "friend", "Gus Pearce"), drawn(s, "tull", "Emory Tull")];
-    expect([f.model.sport, f.model.num, f.model.gear.home["clTop"], f.colors.c]).toEqual(["nfl", "27", undefined, team.c]);
+    expect([f.model.sport, f.model.num, f.model.gear["home"]!["clTop"], f.colors.c]).toEqual(["nfl", "27", undefined, team.c]);
     expect([t.model.sport, t.model.num, t.colors.c === team.c]).toEqual(["nfl", "1", false]);
-    expect(drawn(s, "friend", "Gus Pearce", true).model.gear.home["clTop"]).toBeTruthy();
+    expect(drawn(s, "friend", "Gus Pearce", true).model.gear["home"]!["clTop"]).toBeTruthy();
     expect(f.model.look.hair.style).toBe("curlfringe");
   });
 });
