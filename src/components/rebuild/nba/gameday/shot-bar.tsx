@@ -5,19 +5,12 @@
  */
 import { forwardRef, useImperativeHandle, useRef } from "react";
 
-export interface GoldNow {
-  /** The gold in steps, all of it, now; what it would be with nobody on him; how far its middle is from the top of the jump; how much he is bothered, 0 to 1. */
-  n: number;
-  full: number;
-  mid: number;
-  con: number;
-}
+/** What is read of a shot. `pw`: half of the gold right now; `gold.full`: ALL of it with nobody on him (both in steps); `gold.mid`: how far its middle is from the top of the jump. */
 export interface ShotSeen {
   t: number;
   ideal: number;
   pw: number;
-  gw: number;
-  gold?: GoldNow | undefined;
+  gold?: { full: number; mid: number } | null | undefined;
 }
 /** A piece of the bar, in shares of it from below. */
 export interface Piece {
@@ -41,11 +34,11 @@ export function lookOf(s: ShotSeen): Look {
     return { at: low, high: at(mid + half) - low };
   };
   // (As small as it really is: a gold drawn bigger than it counts would be a lie. Without the rule the old least size.)
-  const gold = piece(s.gold ? s.gold.n / 2 : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full / 2) : gold;
+  const gold = piece(s.gold ? s.pw : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full / 2) : gold;
   return { fill: at(s.t), gold, was: full.high - gold.high > SEEN ? full : null };
 }
 
-/** One word after a shot, small over the shooter: was there somebody on him? In between it says nothing. */
+/** One word after a shot, small over the shooter: was there somebody on him? (A third is a man standing right in front of him, without a jump.) In between it says nothing. */
 export const afterShot = (con: number | undefined): "Contested" | "Open" | null => (con === undefined ? null : con >= 0.33 ? "Contested" : con < 0.15 ? "Open" : null);
 
 const pc = (v: number) => `${(v * 100).toFixed(2)}%`;
@@ -77,10 +70,14 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
     },
   }));
   return (
-    <div ref={box} data-foe-bar="" className="nbp-meter !left-0 !top-0" style={{ opacity: 0 }} aria-hidden>
-      <div ref={was} className="nbp-meter-was" />
-      <div ref={gold} className="nbp-meter-best" />
-      <div ref={fill} className="nbp-meter-fill" />
+    <div ref={box} data-foe-bar="" className="pointer-events-none absolute left-0 top-0 h-[132px] w-6" style={{ opacity: 0, transition: "opacity .12s" }} aria-hidden>
+      {/* (Two of two people new to it weren't sure whose bar that was: it looks like his own. As YOU stands over him, HIM stands over this.) */}
+      <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-background/90 px-1.5 py-1 text-[12px] font-extrabold leading-none text-foreground">HIM</span>
+      <div className="nbp-meter !left-0 !top-0">
+        <div ref={was} className="nbp-meter-was" />
+        <div ref={gold} className="nbp-meter-best" />
+        <div ref={fill} className="nbp-meter-fill" />
+      </div>
     </div>
   );
 });

@@ -1057,7 +1057,6 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const top = sh.ideal + (sh.gold?.mid ?? 0), half = sh.gold ? sh.pw : Math.max(sh.pw, 1.2);
           const off = Math.abs(sh.t - top);
           const zone = (sh.gold ? off < half : off <= half) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
-          const look = s.park ? lookOf(sh) : null;
           mt.style.opacity = "1";
           mt.dataset["grade"] = "";
           if (mt.dataset["in"] !== zone) {
@@ -1077,7 +1076,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           meterGood.current!.style.height = at(sh.gw * 2);
           meterBest.current!.style.bottom = at(top - half);
           meterBest.current!.style.height = at(half * 2);
-          if (look) lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
+          // (Park: and what a man on him has taken of it, hollow. shot-bar.tsx.)
+          if (s.park) lay(meterWas.current, lookOf(sh).was);
           meterHold.current = now;
         } else {
           if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";

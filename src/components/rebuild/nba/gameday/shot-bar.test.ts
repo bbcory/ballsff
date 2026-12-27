@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { afterShot, lookOf } from "./shot-bar";
 
-const shot = (n: number, full = n, more = {}) => ({ t: 20, ideal: 38, pw: n, gw: 8, gold: { n, full, mid: 0, con: 0 }, ...more });
+// (`n` and `full`: all of the gold, as the game counts it; `pw` is half of it.)
+const shot = (n: number, full = n) => ({ t: 20, ideal: 38, pw: n / 2, gold: { n, full, mid: 0, con: 0 } });
 describe("Park's shot bar", () => {
   it("keeps the gold's middle at one height, whatever its size", () => {
     for (const n of [1, 3, 6]) {
@@ -18,7 +19,7 @@ describe("Park's shot bar", () => {
   });
   it("is never drawn bigger than it counts, and where the rule isn't there it is the bar it was", () => {
     expect(lookOf(shot(0.5)).gold.high).toBeCloseTo((0.5 * 0.76) / 38, 5);
-    const old = lookOf({ t: 20, ideal: 38, pw: 0.4, gw: 8 });
+    const old = lookOf({ t: 20, ideal: 38, pw: 0.4 });
     expect(old.gold.high).toBeCloseTo((2 * 1.2 * 0.76) / 38, 5);
     expect(old.was).toBeNull();
   });
