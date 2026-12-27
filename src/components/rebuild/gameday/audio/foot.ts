@@ -71,6 +71,8 @@ const ARM: Record<string, { out: SoundId; vol: number; high: number }> = {
   old: { out: "throwSoft", vol: 0.15, high: 0.86 },
   young: { out: "toss", vol: 0.3, high: 1.14 },
 };
+/** A ball up at least this long was thrown deep (seconds). */
+const BOMB = 1.6;
 /** A ball that is up at least this long hangs, and they draw a breath (seconds). */
 const HANGS = 1.1;
 /** What the man with the ball does (the rules' own word, play/air-practice.ts). */
@@ -85,6 +87,8 @@ const LYING = [0.2, 0.32] as const;
 const FALLS = 1.3;
 /** Seconds between two breaths of theirs, at the least. */
 const BREATHS = 4;
+/** A gain from here on is a deep one (yards). */
+const DEEP = 25;
 /** Steps heard after a catch, and no more: that he runs on, not every step he takes. */
 const STEPS = 4;
 
@@ -363,6 +367,8 @@ export class FootEar extends Ear {
   /** TWO ON TWO, and the quarterback as he was last seen. */
   private inTwo = false;
   private passing: (Passing & { of: object }) | null = null;
+  /** The ball on its way was thrown deep: caught, that is what they answer. */
+  private long = false;
   /** Once a drawn frame, before the ball's own words are heard. Null: there is no quarterback. */
   quarterback(q: Passing | null, w: Coming) {
     const was = this.passing;
@@ -376,6 +382,7 @@ export class FootEar extends Ear {
     if (was.has && !q.has) {
       this.say(arm.out, arm.vol, where);
       const b = w.ball;
+      this.long = !!b && !b.loose && b.aim.t - w.t > BOMB;
       if (b && !b.loose && b.aim.t - w.t > HANGS && this.murmurs("breath", 0.26, 0.3, 0.6))
         this.breathed = this.now;
     }
@@ -527,6 +534,9 @@ export class FootEar extends Ear {
           this.say("catchTwo", 0.4, w);
           return true;
         }
+        // (Before anything else is said about it: nothing smaller then talks over it.)
+        if (this.long && his && how === "snap") this.moment("bombWhoa", 0.55, 0.25);
+        this.long = false;
         if (this.hits && his) {
           // Right on him when he took it, both of them off the grass.
           const over =
@@ -622,6 +632,9 @@ export class FootEar extends Ear {
       else if (this.stone) this.say("chainFence", 0.16, ball, 0.1);
       return;
     }
+    // (A deep one come down: that has its own answer, whichever side threw it.)
+    if ((word === "td" || word === "pass") && r.kind === "pass" && yards >= DEEP)
+      if (this.moment("bombWhoa", 0.55, 0.2)) return;
     if (word === "td") {
       this.crowd(onD !== (r.kind === "int" || r.kind === "fum") ? "groan" : "roar");
       return;
@@ -653,6 +666,7 @@ export class FootEar extends Ear {
     const good = onD ? word === "sack" || yards < 0 : yards >= 10;
     const bad = onD ? yards >= 20 : word === "sack";
     if (word === "int" || word === "fum") return;
+    if (word === "sack" && this.moment("sackOhh", 0.5, 0.25)) return;
     if (good) this.crowd(word === "sack" || yards >= 25 ? "cheer" : "clap", 1, 0.25);
     else if (bad) this.crowd("groan", 0.8, 0.3);
   }

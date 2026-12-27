@@ -22,6 +22,8 @@ export interface TaleFace {
   look: CareerLook;
   /** What they have on, by occasion. Every person but those only ever in uniform has "usual". */
   wear: Readonly<Record<string, Outfit>>;
+  /** What they have with them in their own clothes: "ball", "book" or "apron:#color" (components/career/holds.ts). */
+  holds?: string;
   /** In uniform on these occasions: the number on the shirt. */
   game?: Readonly<Record<string, string>>;
   /** Face sliders laid over `look.face` for a moment: faces don't move in the game, so a mood is another still face. */
@@ -119,7 +121,7 @@ const TAY: TaleFace = {
 
 // ── Coach Amos: 71, keeps the book, locks up the gym. ──
 const AMOS: TaleFace = {
-  id: "amos", name: "Coach Amos", ht: 71, wt: 180, num: "",
+  id: "amos", name: "Coach Amos", ht: 71, wt: 180, num: "", holds: "book",
   look: born({
     skin: "#603a26", head: "r", frame: "lean", flesh: { belly: 0.25 },
     face: { age: 1, bags: 0.6, fold: 0.6, cheeks: -0.3, nlen: 0.3, earsz: 0.6, lobe: 0.7, eyea: -0.4, smile: 0.3, chin: 0.3 },
@@ -132,7 +134,7 @@ const AMOS: TaleFace = {
 // ── Junie: eleven, always at the gym with a ball. ──
 const junie = (more: Partial<Outfit> = {}) => wear(["tank", SUN, CORAL], ["shorts", TEAL, CREAM], ["hightop", CORAL, WHITE, WHITE], ["none", CORAL, CREAM], { band: "thin", bandC: TEAL, socks: "high", sockC: WHITE, wrist: "left", wristC: CORAL, ...more });
 const JUNIE: TaleFace = {
-  id: "junie", name: "Junie", ht: 57, wt: 82, num: "43",
+  id: "junie", name: "Junie", ht: 57, wt: 82, num: "43", holds: "ball",
   look: born({
     skin: "#a87450", head: "q", frame: "soft", flesh: { belly: -0.4 },
     face: { eyes: 0.5, open: 0.35, jaw: -0.35, chin: -0.05, heft: 0.25, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.15, bones: -0.6, smile: 0.35, headl: -0.3 },
@@ -158,7 +160,7 @@ const REYES: TaleFace = {
 
 // ── Lou: 52, flips the fish at the only stand there is. ──
 const LOU: TaleFace = {
-  id: "lou", name: "Lou", ht: 70, wt: 215, num: "",
+  id: "lou", name: "Lou", ht: 70, wt: 215, num: "", holds: `apron:${TEAL}`,
   look: born({
     skin: "#d5a27c", head: "h", frame: "soft", flesh: { belly: 0.45 },
     face: { age: 0.7, bags: 0.6, fold: 0.7, nose: 0.3, nball: 0.4, lids: 0.7, smile: -0.35, headw: 0.2, earsz: 0.3 },

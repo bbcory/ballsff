@@ -268,7 +268,7 @@ export class HoopEar extends Ear {
         this.say(this.fall, 0.38, this.at(under), TO_FLOOR);
       this.nearly(s, ev);
       if (!people) return;
-      if (b === "over") this.goWild(0.14);
+      if (b === "over") this.moment("posterRoar", 0.6, 0.14) || this.goWild(0.14);
       else if (this.stone) {
         // At the fence nobody claps for two points. For one let go exactly right somebody says so, now and then, with his hand on it.
         // (Not when it was the last: then they all have.)
@@ -295,7 +295,8 @@ export class HoopEar extends Ear {
       if (!this.shown) this.say("glass", 0.4, hoop, ev.hit / 60);
     } else if (ev.k === "block") {
       this.say("hands", 0.5, this.at(s.ents[ev.by]));
-      if (people && ours(ev.by)) this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
+      if (people && ours(ev.by) && !this.moment("blockNo", 0.48, 0.12))
+        this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
     } else if (ev.k === "steal") {
       // (Off a man's dribble, or out of the air: two different things to have happened to him. Louder when his own man is in it.)
       this.took = this.now;
@@ -340,7 +341,11 @@ export class HoopEar extends Ear {
         if (ev.how === "spun") this.say("shoe", 0.2, this.at(s.ents[ev.e]), 0.1);
         else this.say(this.fall, 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
         // (Put down by a dunk: they hold their breath until it is through.)
-        if (people && s.ents[ev.by]?.shot?.kind !== "dunk")
+        if (
+          people &&
+          s.ents[ev.by]?.shot?.kind !== "dunk" &&
+          !(ev.how === "ankles" && this.moment("anklesOoh", 0.5, TO_FLOOR + 0.16))
+        )
           this.crowd(
             ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh",
             1,

@@ -33,3 +33,24 @@ it("keeps the stops in a row, and the best of them", () => {
   expect(keptStops(s)).toEqual({ row: 2, best: 2 });
   expect(countStop(false, s)).toEqual({ row: 0, best: 2 });
 });
+it("as the ball gets there he stands in the middle of the picture, and the camera never swings off the passer", async () => {
+  const { AirCam } = await import("@/components/rebuild/gameday/air-shot"), { coverDown } = await import("../../../../../scripts/air/two-cover");
+  setParkField("lot");
+  let seen = 0;
+  for (let n = 0; n < 12; n++) {
+    const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(n * 13 + 5) }, newDrive(), "B", "cover") as YouCover, cam = new AirCam();
+    let first = true;
+    coverDown(s, "good", n, (q) => {
+      const c = cam.shot(q, 1 / 60, first, true), b = q.free.ball;
+      first = false;
+      expect(Math.abs(c.orbit! - Math.PI)).toBeLessThan(0.01);
+      if (q.flying && b && Math.abs(b.aim.t - q.free.t - 0.1) < 0.009) seen++, expect(Math.abs(c.fx - q.me.x)).toBeLessThan(0.5);
+    });
+  }
+  expect(seen).toBeGreaterThan(5);
+});
+it("the man with the ball dodges with a juke that is told, to the side he goes", () => {
+  const { downs } = coverDrives("good", 40), jukes = downs.filter((s) => s.move?.kind === "juke");
+  expect(jukes.length).toBeGreaterThan(5);
+  for (const s of jukes) expect([Math.abs(s.move!.way), s.move!.won, [s.cb1.id, s.cb2.id].includes(s.move!.foe!)]).toEqual([1, null, true]);
+}, 60000);

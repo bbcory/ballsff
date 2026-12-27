@@ -13,6 +13,7 @@ import { buildSide } from "./rotation";
 import { assistOf, handsOff, isUser, isHurt, NBA_SAVE_VERSION, NBA_SLOT_BASE, pushNews, type Front, type NbaSave } from "./save";
 import { bestSystem, rosterFit, systemOf } from "./systems";
 import { addStat, BX, clamp, zeroStat, type NCoach, type NGame, type NPick, type NPlayer, type NPos, type NStat, type NTrait } from "./types";
+import { ownSort } from "./own-sort";
 
 // ---------------------------------------------------------------- starting a save
 
@@ -409,7 +410,7 @@ export function standings(save: NbaSave): Row[] {
   for (const r of rows) r.pct = r.w + r.l ? r.w / (r.w + r.l) : 0;
   for (const conf of [0, 1]) {
     const list = rows.filter((r) => save.teams[r.t]!.conf === conf);
-    list.sort((a, b) => {
+    ownSort(list, (a, b) => {
       if (Math.abs(b.pct - a.pct) > 1e-9) return b.pct - a.pct;
       const ab = (h2h.get(a.t * 64 + b.t) ?? 0) - (h2h.get(b.t * 64 + a.t) ?? 0);
       if (ab) return -ab;

@@ -30,7 +30,9 @@ function behindHim(s: TwoOnTwo): CamWant {
 /** He covers: from behind him, at the passer, who is to be read. Whoever has got past him comes toward us: it goes back with that one. */
 function facing(s: YouCover): CamWant {
   const m = s.me, r = s.end ? s.wr : s.his, past = Math.max(0, Math.min(11, Math.max(r.y, s.his.y) - m.y - 1)), b = s.flying ? s.free.ball : null;
-  return { fx: m.x * 0.72 + s.qb.x * 0.28, fy: m.y, back: 9.5 + past, height: 6.2 + past * 0.18, ahead: 9, speed: 7, orbit: Math.PI, round: 2.2, flip: false, lift: 0, pan: 1, lookUp: b ? Math.min(4, 0.5 + Math.max(0, b.z - 3) * 0.5) : 0 };
+  // (The ball is on its way, or somebody has it: he stands in the middle and farther off, clear of the buttons.)
+  const his = s.gone0 ? 0.72 : 1, off = s.gone0 ? 9.5 : 13;
+  return { fx: m.x * his + s.qb.x * (1 - his), fy: m.y, back: off + past, height: 6.2 + past * 0.18, ahead: 9, speed: 7, orbit: Math.PI, round: 2.2, flip: false, lift: 0, pan: 1, lookUp: b ? Math.min(4, 0.5 + Math.max(0, b.z - 3) * 0.5) : 0 };
 }
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {
@@ -103,7 +105,8 @@ export class AirCam {
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
-    let want = leapShot(s, base);
+    // (The look from the side is a receiver's. Who covers in TWO ON TWO keeps the passer before him, also in the air: swung round, he himself was out of the picture.)
+    let want = s instanceof YouCover ? base : leapShot(s, base);
     if (look) {
       // (It is where he is, at once; only what the ball asks for on top comes at the pace it always had. Trailing him, he slips about in the picture as if on ice.)
       // (Taken over a corner who goes down for it: for a moment the camera waits between the two, a little farther off, so that he is seen falling away.)

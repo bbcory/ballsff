@@ -6,15 +6,16 @@
  *
  * Nothing of ONE ON ONE's row is touched: a game against a friend is no win in a row and no loss.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { ParkSetup } from "@/lib/park/game/game";
 import { ONE } from "@/lib/park/game/one";
 
-/** The one switch. Off: there is no button for it anywhere, for anybody. The lead turns it on. */
-const ON = false;
+/** The one switch. On for the arcade look only (the site admin). Off: there is no button for it anywhere. Turning it off is this one line. */
+const ON = true;
 /** (Picture pages on this PC can look at it early with ?c1=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("c1=1");
-export const cageTwoOn = (): boolean => ON || early();
+export const cageTwoOn = (): boolean => (ON && arcadeOn()) || early();
 /** What the room is told it is for (room.ts: a room for two, one a side). */
 export const CAGE_TWO = "cage1";
 

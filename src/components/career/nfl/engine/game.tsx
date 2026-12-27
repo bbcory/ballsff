@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
 import { looksOf, theirWay } from "@/lib/career/tale/cast";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +37,8 @@ import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeov
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
-export const letter = (g: number) => (g >= 93 ? "A+" : g >= 87 ? "A" : g >= 82 ? "A-" : g >= 78 ? "B+" : g >= 73 ? "B" : g >= 69 ? "B-" : g >= 65 ? "C+" : g >= 60 ? "C" : g >= 55 ? "C-" : g >= 48 ? "D" : "F");
+// (One scale for his grade: the page after the game says the same letter.)
+export { letter };
 /** The running grade from the downs played so far (the same sum session.ts finishes with). */
 const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(pos, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
 

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
-import { FLASH, FLASH_COLS, INK_AT, inkFor, inkSpec } from "./arcade-ink";
+import { FLASH_COLS, INK_AT, INK_ROWS, inkFor, inkSpec, needsNew, NEW_AT } from "./arcade-ink";
 import type { FootballKit } from "./hero-football";
 import type { HeroSpec, Kit } from "./hero";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
@@ -31,45 +31,54 @@ import {
 type Level = 0 | 1 | 2;
 /** The sheet of tattoo drawings: one small picture for everybody, fetched the first time someone with ink stands there. */
 const INK_FILE = "ink-14703d14.webp";
+const INK_FILE_2 = "ink2-ee66de3f.webp";
 const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 let sheet: THREE.DataTexture | undefined;
 let inkReady: Promise<void> = Promise.resolve();
-/** For pictures: the drawings are there when this is done. */
-export const loadInk = (): Promise<void> => (flashSheet(), inkReady);
-function flashSheet(): THREE.DataTexture {
-  if (sheet) return sheet;
+/** Which of the two files have been asked for. */
+const asked = [false, false];
+/** For pictures: the drawings are there when this is done. (`more`: the second sheet too.) */
+export const loadInk = (more = false): Promise<void> => (flashSheet(more), inkReady);
+function flashSheet(more = false): THREE.DataTexture {
   // Bare skin until it is there.
-  const t = (sheet = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat));
-  t.needsUpdate = true;
+  if (!sheet) (sheet = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat)).needsUpdate = true;
+  const t = sheet;
   if (typeof Image === "undefined" || typeof document === "undefined") return t;
-  const im = new Image();
-  im.src = `/rebuild-data/arcade/${INK_FILE}`;
-  inkReady = im
-    .decode()
-    .then(() => {
-      const [w, h] = [im.width, im.height / 2];
-      const cv = document.createElement("canvas");
-      cv.width = w;
-      cv.height = im.height;
-      const c = cv.getContext("2d", { willReadFrequently: true })!;
-      c.drawImage(im, 0, 0);
-      const px = c.getImageData(0, 0, w, im.height).data;
-      const two = new Uint8Array(w * h * 2);
-      for (let i = 0, n = w * h; i < n; i++) {
-        two[i * 2] = px[i * 4]!;
-        two[i * 2 + 1] = px[(i + n) * 4]!;
-      }
-      // (A new size needs a new place on the graphics chip.)
-      t.dispose();
-      t.image = { data: two, width: w, height: h };
-      t.generateMipmaps = true;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.magFilter = THREE.LinearFilter;
-      t.unpackAlignment = 1;
-      t.needsUpdate = true;
-    })
-    .catch(() => void (sheet = undefined));
+  if (!asked[0]) fetchInk(t, 0);
+  if (more && !asked[1]) fetchInk(t, 1);
   return t;
+}
+/** One file into its rows of the one picture: the first sheet's on top, the second's under them (its top half is the lines, its bottom half the shade). */
+function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
+  asked[which] = true;
+  const im = new Image();
+  im.src = `/rebuild-data/arcade/${which ? INK_FILE_2 : INK_FILE}`;
+  const had = inkReady;
+  const one = im.decode().then(() => {
+    const [w, h] = [im.width, im.height / 2];
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = im.height;
+    const c = cv.getContext("2d", { willReadFrequently: true })!;
+    c.drawImage(im, 0, 0);
+    const px = c.getImageData(0, 0, w, im.height).data;
+    const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
+    const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
+    const from = which ? (NEW_AT / FLASH_COLS) * cell * w : 0;
+    for (let i = 0, n = w * h; i < n; i++) {
+      all[(from + i) * 2] = px[i * 4]!;
+      all[(from + i) * 2 + 1] = px[(i + n) * 4]!;
+    }
+    // (A new size needs a new place on the graphics chip.)
+    t.dispose();
+    t.image = { data: all, width: w, height: cell * INK_ROWS };
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.unpackAlignment = 1;
+    t.needsUpdate = true;
+  }, () => void (asked[which] = false));
+  inkReady = Promise.all([had, one]).then(() => undefined);
 }
 export interface Shaped extends Part {
   shapes: { at: Uint16Array; d: Int8Array; k: number }[];
@@ -1055,13 +1064,17 @@ float tat( int k, float u, float v ) {
   if ( k == 13 ) { return 1.0; }
   if ( k == 14 ) { float y = mod( r, 3.0 ); vec2 a = vec2( fract( w * 1.5 ) - 0.5, ( y - 1.5 ) * 0.9 ), b = vec2( fract( w * 1.5 + 0.5 ) - 0.5, ( y - 1.5 ) * 0.9 ); float d = abs( length( a * vec2( 1.0, 1.25 ) ) - 0.30 ) - 0.085; return max( ai( d ), ai( max( abs( b.x ) - 0.26, abs( b.y ) - 0.075 ) ) ); }
   if ( k == 15 ) { float y = mod( r, 2.6 ) - 1.3; float a = 0.13 * sin( w * 12.566 ); float x = fract( w * 1.5 ) - 0.5; return max( max( ai( abs( y - a ) - 0.065 ), ai( abs( y + a ) - 0.065 ) ), max( ai( abs( y - x * 3.4 ) * 0.4 - 0.05 ) * step( abs( x ), 0.15 ), ai( abs( y + x * 3.4 ) * 0.4 - 0.05 ) * step( abs( x ), 0.15 ) ) ); }
+  // Black waves: solid from shoulder to cuff, cut through by three bare lines that run round him.
+  if ( k == 16 ) { float y = v * 17.0 + 0.55 * sin( u * 12.566 ) + 0.18 * sin( u * 31.416 ); return 0.96 * ( 1.0 - ai( abs( fract( y ) - 0.5 ) - 0.095 ) * step( abs( y - 3.0 ), 1.6 ) ); }
+  // Wide bands: by turns a solid one, a row of big teeth and a row of big dots, with bare skin between.
+  if ( k == 17 ) { float y = v * 24.0; float n = mod( floor( y ), 3.0 ), f = fract( y ); if ( abs( f - 0.5 ) > 0.40 ) return 0.0; if ( n == 0.0 ) return 0.95; if ( n == 1.0 ) return ai( ( f - 0.5 ) - 1.6 * ( abs( fract( u * 7.0 ) - 0.5 ) - 0.25 ) ); return ai( length( vec2( ( fract( u * 6.0 ) - 0.5 ) * 1.1, f - 0.5 ) ) - 0.30 ); }
   float m = sin( w * 6.283 / 6.0 * 2.0 + sin( r * 0.9 ) * 1.6 ) + sin( r * 1.3 + w ); return ai( abs( m ) - 0.42 );
 }
-uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0;
+uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0; float inkNear = 0.0;
 /** One drawing of the sheet: p from -0.5 to 0.5, h how tall it is on him. x: its ink, y: 1 where the background keeps off. */
 vec2 flash( int i, vec2 p, float h ) {
   if ( abs( p.x ) > 0.49 || abs( p.y ) > 0.49 ) return vec2( 0.0 );
-  float per = inkPx / h; vec2 g = vec2( ${FLASH_COLS}.0, ${Math.ceil(FLASH.length / FLASH_COLS)}.0 );
+  float per = inkPx / h; vec2 g = vec2( ${FLASH_COLS}.0, ${INK_ROWS}.0 );
   vec2 t = textureLod( flashT, ( vec2( float( i % ${FLASH_COLS} ), float( i / ${FLASH_COLS} ) ) + 0.5 + p ) / g, clamp( log2( per * 160.0 ), 0.0, 4.0 ) ).rg;
   float e = per * 5.6;
   // (From further off his lines get a little bolder, or they would wash out.)
@@ -1093,11 +1106,12 @@ vec2 piece( int n, vec4 A, vec4 B, float u, float v, float wide, bool down, int 
 /** u round him (0..1), v along, wide: how far it is round him there. Up is where the drawings point. */
 float inkOf( int n, float u, float v, float wide, bool down ) {
   vec4 A = inkA[ n ], B = inkB[ n ]; int k = int( A.x );
-  if ( k == 1 ) return v < B.x || v > B.y ? 0.0 : tat( int( A.w ), u, v );
-  if ( k == 3 ) { vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; return flash( int( A.w ), p, B.w ).x; }
+  if ( k == 1 ) { if ( v < B.x || v > B.y ) return 0.0; inkNear = 1.0; return tat( int( A.w ), u, v ); }
+  if ( k == 3 ) { if ( A.y == 3.0 ) u += 0.5; if ( A.y == 5.0 ) u -= 0.13; vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; vec2 one = flash( int( A.w ), p, B.w ); inkNear = one.y; return one.x; }
   // (Bare skin until the sheet of drawings is there: shading alone is only a smudge.)
   if ( v < B.x || v > B.y || textureSize( flashT, 0 ).x < 2 ) return 0.0;
-  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) return f.x;
+  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) { inkNear = f.y; return f.x; }
+  inkNear = 1.0;
   // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
   vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
   float end = min( v - B.x, B.y - v ) - 0.003 - 0.0025 * sin( u * 25.13 + A.y ) - 0.0015 * sin( u * 43.98 );
@@ -1118,11 +1132,13 @@ float inkAt( vec3 r ) {
   else if ( q.x > 0.118 && along > 0.0 && q.y < 0.86 ) {
     vec3 u = normalize( E - S ), v = normalize( W - E ); float t = smoothstep( -0.02, 0.02, dot( q - E, normalize( u + v ) ) ); vec3 ax = normalize( mix( u, v, t ) ); vec3 o = q - mix( S + u * along, E + v * dot( q - E, v ), t );
     vec3 a1 = normalize( cross( ax, vec3( 0.0, 0.0, 1.0 ) ) ), a2 = cross( ax, a1 ); float d = mix( along, 0.1535 + dot( q - E, v ), t ); float a = atan( dot( o, a2 ), dot( o, a1 ) ) / 6.2832;
-    if ( d <= 0.316 ) { n = s; iu = ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a + ARMU ); iv = d; iw = 6.2832 * length( o ); dn = true; }
+    if ( d <= ( inkA[ s ].x == 3.0 && inkA[ s ].y == 4.0 ? 0.352 : 0.316 ) ) { n = s; iu = ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a + ARMU ); iv = d; iw = 6.2832 * length( o ); dn = true; }
   }
   else if ( q.y > 0.848 && q.y < 0.886 ) { float a = atan( r.x, r.z + 0.01 ) / 6.2832; n = 4; iu = inkA[ 4 ].x == 3.0 ? a - 0.19 : a; iv = r.y; iw = 6.2832 * length( r.xz + vec2( 0.0, 0.01 ) ); }
   else if ( q.y <= 0.848 && q.y > 0.6 ) { float x = r.z > 0.0 ? r.x : - r.x; n = 5; iu = inkA[ 5 ].x == 3.0 ? ( r.z > 0.0 ? x - 0.052 : x ) / 0.34 : x / 0.34 + 0.5; iv = r.y; iw = 0.34; }
   // (Right on the line between two places a point's neighbours are measured another way, and the soft edge of a drawing would be worked out from nonsense: there the edge is hard.)
+  // (A drawing for his chest or for his back alone.)
+  if ( n == 5 && inkA[ 5 ].x == 3.0 && ( ( inkA[ 5 ].y == 1.0 && r.z < 0.0 ) || ( inkA[ 5 ].y == 2.0 && r.z > 0.0 ) ) ) n = -1;
   inkSeam = fwidth( float( n ) ) > 0.0 ? 0.0 : 1.0;
   if ( n < 0 ) return 0.0;
   if ( inkOn[ n ] < 1 ) return 0.0;
@@ -1154,7 +1170,11 @@ if ( kind == 0 ) {
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
   }
-  { float ink = inkAt( vR.xyz ); col = mix( col, col * 0.012 + vec3( 0.007, 0.008, 0.011 ), ink ); isSkin *= 1.0 - 0.85 * ink; }
+  { float ink = inkAt( vR.xyz );
+    // On dark skin black ink all but vanishes: there the skin round a drawing is lifted a little and the ink is a deeper black, more the darker he is. Light skin: as it was.
+    float deep = 1.0 - smoothstep( 0.022, 0.13, dot( toneC, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+    col = mix( col, col * 1.6 + vec3( 0.062, 0.040, 0.030 ), deep * inkNear );
+    col = mix( col, mix( col * 0.012 + vec3( 0.007, 0.008, 0.011 ), vec3( 0.0015, 0.002, 0.004 ), deep ), ink ); isSkin *= 1.0 - 0.85 * ink; }
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
@@ -1354,7 +1374,7 @@ function bodyMat(
     inkOn: { value: inks.map((i) => i[0]) },
     inkA: { value: inks.map((i) => new THREE.Vector4(i[0], i[1], i[2], i[3])) },
     inkB: { value: inks.map((i) => new THREE.Vector4(i[4], i[5], i[6], i[7])) },
-    flashT: { value: inks.some((i) => i[0] > 1) ? flashSheet() : blank },
+    flashT: { value: inks.some((i) => i[0] > 1) ? flashSheet(inks.some(needsNew)) : blank },
     edgeC: { value: tint(k.edge) },
     bodyC: { value: tint(k.body) },
     inkC: { value: tint(k.ink) },

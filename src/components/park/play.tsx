@@ -62,7 +62,8 @@ import { firstBasket, firstDone,
   type ParkRecord,
 } from "@/lib/park/kept";
 import { billOf } from "@/components/park/menu/bill";
-import { keepLastScore, lastScore } from "@/lib/park/last-score";
+import { remembers, type MetTeam } from "@/lib/city/remembers";
+import { keepDunkedOn, keepLastScore, lastScore, metLast } from "@/lib/park/last-score";
 import { keptOne } from "@/lib/park/one-kept";
 import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -551,6 +552,8 @@ function Game({
           countGame(phone(), foe, game.winner === 0);
           // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
           keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
+          // (And whether he dunked on one of them himself: they won't forget that one.)
+          keepDunkedOn(phone(), foe, sim.events.some((ev) => ev.k === "make" && ev.over !== undefined && sim.ents[ev.e]?.pl.id === me.id));
           return;
         }
         const now = sim.score[0] + sim.score[1];
@@ -629,6 +632,8 @@ function Hud({
 }) {
   const [, tick] = useState(0);
   const [ended, setEnded] = useState(false);
+  // They have met before: one of theirs says so as it begins, once. (Read here, before this game writes its own end. Not in a game carried on.)
+  const [met] = useState(() => (foe === GYM || game.setup.from ? null : remembers(foe as MetTeam, metLast(phone(), foe))));
   useEffect(() => {
     const id = setInterval(() => tick((v) => v + 1), 120);
     return () => clearInterval(id);
@@ -705,18 +710,28 @@ function Hud({
   const back = !game.cleared && !game.checking && sim.phase === "live";
   const rules = sim.park!.rules;
   const two = winByTwo(sim.score, rules.to, rules.by);
-  if (!back && !two) return guard;
+  const says = met && sim.n * STEP < MET_SECS && !sim.score[0] && !sim.score[1] ? met : null;
+  if (!back && !two && !says) return guard;
   return (
     <>
     {guard}
     <div className={`pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
+      {says && (
+        <p className="max-w-[250px] rounded-2xl rounded-tl-sm border border-border bg-background/90 px-3.5 py-2 text-[15px] font-semibold leading-snug">
+          <span className="block text-[13px] font-bold text-foreground/70">{says.who}</span>
+          {says.t}
+        </p>
+      )}
       {/* (His own is said at the arc: practice.tsx.) */}
       {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
     </div>
     </>
   );
 }
+
+/** So long into the game one of theirs has his say about last time (seconds). */
+const MET_SECS = 5;
 
 /** What the button calls the two. (It was a round "A": three of three people new to it had no idea what that is.) */
 const GUARDS = { A: "normal", B: "cuts you off" } as const;

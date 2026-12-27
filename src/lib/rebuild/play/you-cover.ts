@@ -34,7 +34,7 @@ export class YouCover extends TwoOnTwo {
   /** As it was thrown: was he right on the man it is for. Null: not thrown yet. */
   onHim: boolean | null = null;
   private dodged = -9;
-  private dodgeTo = 0;
+  private dodgeTo: -1 | 1 = 1;
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
     super(o, way, side, level, far);
@@ -102,6 +102,8 @@ export class YouCover extends TwoOnTwo {
     if (c && Math.hypot(c.x - m.x, c.y - m.y) < D.near && this.t - this.dodged > D.rests) {
       this.dodged = this.t;
       this.dodgeTo = m.x < 6 ? 1 : m.x > FIELD_W - 6 ? -1 : c.x > m.x ? -1 : 1;
+      // (To be seen as the juke it is. Who it is against is not beaten by it: he only has to turn.)
+      this.move = { kind: "juke", at: this.t, way: this.dodgeTo, turn: 1.1, speed: Math.hypot(m.vx, m.vy), foe: c.id, won: null };
     }
     if (this.t - this.dodged < D.lasts) return [this.dodgeTo, 0.35];
     return [m.x < 3 ? 0.4 : m.x > FIELD_W - 3 ? -0.4 : 0, 1];

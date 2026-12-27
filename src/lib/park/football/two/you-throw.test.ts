@@ -5,8 +5,8 @@ import { qbDown, qbDrives } from "../../../../../scripts/air/two-qb";
 import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
 import { TWO } from "@/lib/rebuild/play/two-on-two";
-import { YOURS, YouThrow } from "@/lib/rebuild/play/you-throw";
-import { driveAfter, newDrive, twoOnTwo } from "./drive";
+import { HARD, YOURS, YouThrow } from "@/lib/rebuild/play/you-throw";
+import { driveAfter, hardOf, newDrive, twoOnTwo } from "./drive";
 import { YOU_THROW } from "./you-throw";
 
 afterEach(() => setParkField(null));
@@ -79,4 +79,31 @@ it("hit as he throws: the ball goes, he goes down after it, and the picture stay
     return;
   }
   throw new Error("never hit");
+});
+it("his first drives are kind until he scores; then a step for every touchdown in a row, and stopped he is on the first step again", () => {
+  const d = newDrive(), td = { ...d, tds: 1, over: "touchdown" as const };
+  expect(hardOf(d)).toBe(0);
+  expect(hardOf(newDrive({ ...d, over: "stopped" }))).toBe(0);
+  expect(hardOf(newDrive(td))).toBe(2);
+  expect(hardOf(newDrive({ ...newDrive(td), over: "stopped" }))).toBe(1);
+  for (let i = 1; i < HARD.length - 1; i++) expect([HARD[i + 1]!.count < HARD[i]!.count, HARD[i + 1]!.late < HARD[i]!.late, HARD[i + 1]!.good > HARD[i]!.good]).toEqual([true, true, true]);
+});
+it("a ball is only jumped by the corner of a man who wasn't gold as he threw it, nor just before", () => {
+  setParkField("lot");
+  let jumped = 0, gold = 0;
+  for (let n = 0; n < 60; n++) {
+    const s = twoOnTwo({ off: L[0]!, def: pairLine(0), play, rng: makeRng(n) }, { ...newDrive(), tds: 1, n: n % 6 }, "B", "throw") as YouThrow;
+    let last = -9;
+    s.snap();
+    const m = s.man(n % 2 ? "left" : "right"), at = 1 + (n % 10) * 0.12;
+    while (s.gone0 && !s.end) {
+      if (s.isOpen(m)) last = s.passer.throws ? last : s.t;
+      if (s.t >= at) s.throwTo2(m === s.man("left") ? "left" : "right", false);
+      const asked = s.passer.throws ? s.passer.throws.at - YOURS.winds : null;
+      s.step();
+      if (asked !== null && !s.gone0 && !s.kept) (asked - last <= YOURS.just - 0.05 ? (gold++, expect(s.cb!.reads).toBeFalsy()) : s.cb!.reads && jumped++);
+    }
+  }
+  expect(gold).toBeGreaterThan(5);
+  expect(jumped).toBeGreaterThan(0);
 });
