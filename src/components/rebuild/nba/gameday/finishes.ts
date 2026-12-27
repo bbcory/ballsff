@@ -325,7 +325,8 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
     const left = of?.filter((x) => x !== last || of.length === 1);
     if (left) return me(byFit(left, roll("fancy", s.n, p.id), p));
-    if (s.quick && h < 0.5) return me(byFit(FANCY.quick, roll("fancy", s.n, p.id), p));
+    // (Offline, not the catch he just shot: it came twice running.)
+    if (s.quick && h < 0.5) return me(byFit(s.alone ? FANCY.quick.filter((x) => x !== last) : FANCY.quick, roll("fancy", s.n, p.id), p));
     if (!s.quick && h > 0.2) return me(his());
   }
   if (s.move === "back") return me("j_step");
@@ -335,7 +336,7 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   // (Career: he times his thumb to how it looks. The release he picked, or his own form if he has picked none, is what he gets every time.)
   if (own && RELEASE[own]) return me(RELEASE[own]!);
   if (arcade && p.cx) return me(formOf(p));
-  if (s.quick) return me(h < 0.55 ? "j_catch" : his());
+  if (s.quick) return me(h < 0.55 && !(arcade && s.alone && last === "j_catch") ? "j_catch" : his());
   // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
   if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");
   return me(h > 0.86 ? "j_pull" : his());
@@ -434,6 +435,8 @@ export class Finishes {
   private stop = -9999;
   private his = new Map<string, string[]>();
   private shot = new Map<string, string>();
+  /** The last shot each man took straight off a catch. */
+  private caught = new Map<string, string>();
   private all: string[] = [];
 
   see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false, fire = false, /** The last seconds of a close game. */ tight = false): Finish | null {
@@ -481,8 +484,10 @@ export class Finishes {
       peak: arcade && !two && !!e.pl.cx && (tight || (ev.n - this.stop < 330 && ents.every((o) => o.side === e.side || Math.hypot(o.x - e.x, o.y - e.y) > 9))),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {
-      const f = pickFinish(e.pl, { ...s, far: !two && (e.shot?.read.dist ?? 0) > 27 }, righty(ev.e), e.shot?.st, [this.shot.get(e.pl.id) ?? ""], arcade);
+      const f = pickFinish(e.pl, { ...s, far: !two && (e.shot?.read.dist ?? 0) > 27 }, righty(ev.e), e.shot?.st, [(arcade && s.quick && !two ? this.caught.get(e.pl.id) : undefined) ?? this.shot.get(e.pl.id) ?? ""], arcade);
       this.shot.set(e.pl.id, f.id);
+      // (Off a catch it is the last of those that he doesn't do again, whatever he shot in between: offline.)
+      if (s.quick) this.caught.set(e.pl.id, f.id);
       return f;
     }
     const mine = this.his.get(e.pl.id) ?? [];
