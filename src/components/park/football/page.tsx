@@ -26,7 +26,6 @@ import { invited } from "@/lib/park/net/invite";
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
-/** (Not "corner": new readers thought of the corner of the field. And they asked how four throws make 22.) */
 const TWO_IS = "Get away from your man and he throws it to you. Four tries to get it all the way.";
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
