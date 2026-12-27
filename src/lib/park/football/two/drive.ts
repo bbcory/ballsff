@@ -7,6 +7,7 @@ import type { Play } from "@/lib/rebuild/play/design";
 import type { Feel } from "@/lib/rebuild/play/feel";
 import type { PlayOptions } from "@/lib/rebuild/play/sim";
 import { TwoOnTwo, WAYS } from "@/lib/rebuild/play/two-on-two";
+import { tougherOn } from "./tougher";
 
 export const DRIVE = {
   downs: 4,
@@ -29,8 +30,10 @@ export interface Drive {
   /** Touchdowns so far, over all his drives; which drive this is. */
   tds: number;
   n: number;
+  /** Touchdowns in a row before this drive: what the corners go by, if they do (tougher.ts). */
+  row: number;
 }
-export const newDrive = (was?: Drive | null): Drive => ({ down: 1, toGo: DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1 });
+export const newDrive = (was?: Drive | null, /** The row he has from before (kept.ts). */ row = 0): Drive => ({ down: 1, toGo: DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: !was ? row : was.over === "touchdown" ? was.row + 1 : 0 });
 export const levelOf = (d: Drive) => Math.min(DRIVE.level.most, DRIVE.level.first + d.tds * DRIVE.level.more);
 export interface DownSeen {
   end: { kind: string } | null;
@@ -52,6 +55,7 @@ export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; 
   const los = DRIVE.goal - d.toGo, k = d.n * 4 + d.down - 1;
   const s = new TwoOnTwo({ ...o, los }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los);
   s.feel = feel;
+  if (tougherOn()) s.harder(d.row);
   s.breath = d.n || d.down > 1 ? DRIVE.breath : DRIVE.first;
   return s;
 }

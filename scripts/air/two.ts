@@ -1,6 +1,7 @@
 /** TWO ON TWO: a good, an average and a random thumb as the receiver.   bun scripts/air/two.ts [drives] */
 import { makeRng } from "../../src/lib/games/rng";
 import { driveAfter, newDrive, twoOnTwo, type Drive } from "../../src/lib/park/football/two/drive";
+import { TOUGHER } from "../../src/lib/park/football/two/tougher";
 import { setParkField } from "../../src/lib/park/field";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
 import type { Arm, TwoOnTwo } from "../../src/lib/rebuild/play/two-on-two";
@@ -55,11 +56,11 @@ export function down(s: TwoOnTwo, who: Who, seed: number, each?: (s: TwoOnTwo) =
   }
   return s;
 }
-export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTwo) => void, arm: Arm = "calm") {
+export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTwo) => void, arm: Arm = "calm", /** Touchdowns in a row he comes with. */ row = 0) {
   setParkField("lot");
   const downs: TwoOnTwo[] = [], ends: Drive[] = [];
   for (let k = 0; k < n; k++) {
-    let d: Drive = { ...newDrive(), n: k, tds };
+    let d: Drive = { ...newDrive(null, row), n: k, tds };
     for (let i = 0; !d.over && i < 6; i++) {
       const s = down(Object.assign(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), { arm }), who, k * 7 + d.down, each);
       downs.push(s);
@@ -72,7 +73,17 @@ export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTw
   setParkField(null);
   return { downs, ends };
 }
-if (import.meta.main && process.argv[3] === "arms") {
+if (import.meta.main && process.argv[3] === "row") {
+  // How many touchdowns in a row, with the corners getting better: each step of it by itself, and the row that makes.
+  TOUGHER.on = true;
+  const N = Number(process.argv[2]) || 100;
+  for (const who of ["good", "average"] as const) {
+    const p = Array.from({ length: 9 }, (_, row) => drives("B", who, N, row, undefined, "calm", row).ends.filter((d) => d.over === "touchdown").length / N);
+    let all = 1, mean = 0;
+    const at: number[] = p.map((x) => ((all *= x), (mean += all), all));
+    console.log(who.padEnd(8), "touchdowns of 100 at 0, 1, 2 .. in a row:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[8]!) / Math.max(0.05, 1 - p[8]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length);
+  }
+} else if (import.meta.main && process.argv[3] === "arms") {
   // The four who throw, beside each other.
   const N = Number(process.argv[2]) || 200, pc = (n: number, of: number) => Math.round((100 * n) / Math.max(1, of));
   for (const who of ["good", "average"] as const) for (const arm of ["calm", "loud", "old", "young"] as const) {

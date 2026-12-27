@@ -68,6 +68,16 @@ export const TWO = {
   idle: { under: 0.45, less: 0.9 },
 } as const;
 
+/**
+ * The corners after so many touchdowns in a row: as they always were (0) up to `most`, and what of them changes on the way there, to be seen from where he stands. Never his timing,
+ * never the throw: only the men against him. `starts`: how far off him they line up. `over`: how far up the field of him they stay. `late`: how late they see a cut. `breaks`: how late
+ * they go for the ball. `deep`: how far behind the ball the second one waits. `blocked`: how long the mate holds one up.
+ */
+export const HARDER = {
+  most: 4, first: 0.4,
+  starts: [3.6, 1.7], over: [1.3, 0.6], late: [1, 0.3], breaks: [1, 0.25], deep: [6, 2], blocked: [0.7, 0.3],
+} as const;
+
 /** Who throws. Each has his own way, to be felt at the first ball; none of them is the better one. */
 export type Arm = "calm" | "loud" | "old" | "young";
 export interface Throws {
@@ -117,6 +127,8 @@ export class TwoOnTwo extends AirPractice {
   readonly cb1: Man;
   readonly cb2: Man;
   readonly passer: Passer;
+  /** How much better the corners are, 0 to 1 (HARDER). */
+  private tough = 0;
   /** Who throws. (May be said until the ball is gone.) */
   arm: Arm = "calm";
   /** How long this ball is in the air (seconds). */
@@ -182,6 +194,17 @@ export class TwoOnTwo extends AirPractice {
   }
   override set feel(f: Feel) {
     setFeel(this.free, [this.me, this.mate, ...this.corners], f);
+  }
+  /** Before the snap: so many touchdowns in a row he has. */
+  harder(row: number) {
+    if (this.phase !== "pre" || row < 1) return;
+    this.tough = Math.min(1, HARDER.first + ((1 - HARDER.first) * (row - 1)) / (HARDER.most - 1));
+    this.react *= this.now("breaks");
+    for (const c of this.corners) (c.y = this.now("starts")), Object.assign(this.byId.get(c.id)!, { y: c.y, sy: c.y });
+  }
+  private now(what: "starts" | "over" | "late" | "breaks" | "deep" | "blocked") {
+    const [a, b] = HARDER[what];
+    return a + (b - a) * this.tough;
   }
   /** He still has it (or it isn't snapped yet). */
   get gone0() {
@@ -329,7 +352,7 @@ export class TwoOnTwo extends AirPractice {
       const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
       const q = this.move;
       if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && this.beats(q, c1);
-      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
+      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + this.now("deep")), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {
       // (A press that came a moment too early is kept, as for the others.)
@@ -358,8 +381,8 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Where his man is, as he saw it a moment ago and reads it on; a little up the field of him and inside. A hard cut gets away from him, running on doesn't. */
   private shadows(r: Man, c: Man, past: readonly Seen[]): [number, number] {
-    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? TWO.mates : 1), was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
-    const x = was.x + was.vx * on + (r.x < FIELD_W / 2 ? 1 : -1) * K.inside, y = was.y + was.vy * on + K.over, k = mix(K.runs);
+    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? TWO.mates : 1) * this.now("late"), was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
+    const x = was.x + was.vx * on + (r.x < FIELD_W / 2 ? 1 : -1) * K.inside, y = was.y + was.vy * on + this.now("over"), k = mix(K.runs);
     const dx = x + was.vx * 0.12 - c.x, dy = y + was.vy * 0.12 - c.y, d = Math.hypot(dx, dy);
     // (Never up to a man who hasn't started.)
     if (this.t < 0.5 && dy < 0) return [0, was.vy > 2 ? 0.3 : 0];
@@ -411,7 +434,7 @@ export class TwoOnTwo extends AirPractice {
     if (o.down > 0 || o.leap) return;
     for (const c of this.corners) {
       const d = Math.hypot(c.x - o.x, c.y - o.y), to = Math.hypot(h.x - c.x, h.y - c.y) || 1, front = ((o.x - c.x) * (h.x - c.x) + (o.y - c.y) * (h.y - c.y)) / to;
-      if (d < TWO.blocks && front > -0.2 && (this.held2[c.id] = (this.held2[c.id] ?? 0) + 1 / 60) < TWO.blocked) c.slow = Math.max(c.slow, 0.12);
+      if (d < TWO.blocks && front > -0.2 && (this.held2[c.id] = (this.held2[c.id] ?? 0) + 1 / 60) < this.now("blocked")) c.slow = Math.max(c.slow, 0.12);
     }
   }
   override get ready() {
