@@ -72,6 +72,8 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
   const view = new PlayerView(document.createElement("canvas"), 560);
   try {
+    // (A child is framed as a grown man would be, and so stands small in his picture.)
+    view.stageHt = p.body.ht < 62 ? 74 : 0;
     const gear = p.gear["home"] ?? {};
     const pic = await view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
     if (pic) drawn.set(key, pic);

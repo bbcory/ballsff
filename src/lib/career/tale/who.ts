@@ -28,23 +28,23 @@ const COACHES: readonly TaleFace[] = [
     look: born({ skin: "#5f3a26", head: "b", frame: "natural", flesh: { belly: 0.2 }, face: { age: 0.6, fold: 0.4, brow: 0.2, smile: -0.1 }, hair: ["bald", DARK], beard: ["circle", GRAY], brow: [4, "#15110f"], eye: "#2a1509", marks: { rough: 0.3 } }),
     wear: { usual: wear(["zipped", TEAM, CREAM], ["track", INK, ASH], LIGHT, bare, { glasses: "round", glassC: INK }) } },
   { id: "coach-3", name: "Coach", ht: 70, wt: 172, num: "",
-    look: born({ skin: "#c78d63", head: "t", frame: "lean", face: { age: 0.9, fold: 0.7, bags: 0.5, cheeks: -0.3, eyes: 0.15, lids: -0.2 }, hair: ["short", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16", marks: { rough: 0.6, moles: 0.3 } }),
+    look: born({ skin: "#c78d63", head: "t", frame: "lean", face: { age: 0.9, fold: 0.7, bags: 0.5, cheeks: -0.3, eyes: 0.15, lids: -0.2 }, hair: ["crew", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16", marks: { rough: 0.6, moles: 0.3 } }),
     wear: { usual: wear(["ltee", TEAM, CREAM], ["track", COAL, ASH], LIGHT, ["cap", TEAM, CREAM]) } },
 ];
 /** The one from the college, in the third row: everything on him is new. */
 const DUNN: TaleFace = { id: "dunn", name: "Coach Dunn", ht: 73, wt: 196, num: "",
   look: born({ skin: "#d9a684", head: "l", frame: "natural", face: { age: 0.45, fold: 0.3, smile: 0.3, lids: 0.2 }, hair: ["sidepart", SALT], beard: ["none", SALT], brow: [3, GRAY], eye: "#4a6a7a", marks: { blush: 0.2 } }),
-  wear: { usual: wear(["polo", NAVY, WHITE], ["longs", SAND, BROWN], WALK, bare, { wrist: "left", wristC: SALT }) } };
+  wear: { usual: wear(["polo", NAVY, WHITE], ["longs", SAND, BROWN], WALK, bare) } };
 
 /** A man from a pro club with a pad on his knee: he says nothing he doesn't have to. */
 const SCOUT: TaleFace = { id: "scout", name: "A scout", ht: 71, wt: 190, num: "",
-  look: born({ skin: "#a87450", head: "p", frame: "natural", face: { age: 0.6, fold: 0.4, bags: 0.5, lids: 0.5, smile: -0.2 }, hair: ["crew", GRAY], beard: ["shadow", GRAY], brow: [8, "#35231a"], eye: "#2a1509", marks: { rough: 0.3 } }),
+  look: born({ skin: "#a87450", head: "p", frame: "natural", face: { age: 0.6, fold: 0.4, bags: 0.3, lids: 0, eyes: 0.35, open: 0.5, smile: -0.2 }, hair: ["crew", GRAY], beard: ["shadow", GRAY], brow: [8, "#35231a"], eye: "#2a1509", marks: { rough: 0.3 } }),
   wear: { usual: wear(["zipped", COAL, ASH], ["longs", SLATE, INK], WALK, ["cap", COAL, ASH]) } };
 
 // ── the two reporters: the one with the notebook (a woman or a man, by the name of this career), and the one with the light ──
 const NOTEBOOK_HER: TaleFace = { id: "writer-her", name: "The reporter", ht: 65, wt: 138, num: "",
-  look: born({ skin: "#8d5a3c", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.45, fold: 0.3, bags: 0.3, smile: 0.1, lids: 0.15 }, hair: ["bigcurl", DARK], beard: ["none", DARK], brow: [5, DARK], eye: "#2a1509", shape: HERS_SHAPE }),
-  wear: { usual: wear(["jacket", SLATE, CREAM], ["jeans", NAVY, SAND], ["boots", BROWN, BROWN, INK], bare, { glasses: "round", glassC: INK, bag: "yes", bagC: BROWN }) } };
+  look: born({ skin: "#8d5a3c", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.45, fold: 0.3, bags: 0.3, smile: 0.1, lids: 0.15 }, hair: ["long", DARK], beard: ["none", DARK], brow: [5, DARK], eye: "#2a1509", shape: HERS_SHAPE }),
+  wear: { usual: wear(["zipped", "#d98a7c", CREAM], ["jeans", INK, SAND], ["boots", BROWN, BROWN, INK], bare, { glasses: "round", glassC: INK, bag: "yes", bagC: BROWN }) } };
 const NOTEBOOK_HIM: TaleFace = { id: "writer-him", name: "The reporter", ht: 70, wt: 168, num: "",
   look: born({ skin: "#c78d63", head: "k", frame: "slight", face: { age: 0.55, fold: 0.4, bags: 0.6, smile: 0.05, lids: 0.3 }, hair: ["messy", "#4f3322"], beard: ["shadow", "#4f3322"], brow: [9, "#35231a"], eye: "#4a2a16" }),
   wear: { usual: wear(["jacket", BROWN, SAND], ["jeans", NAVY, SAND], WALK, bare, { glasses: "round", glassC: BROWN, bag: "yes", bagC: SLATE }) } };

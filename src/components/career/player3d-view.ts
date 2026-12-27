@@ -269,6 +269,8 @@ export class PlayerView {
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
     [this.rig, this.ent, this.pads, this.held, this.talker] = [c.rig, c.ent, c.pads, c.held, c.talker];
+    // (A child stands small, as in the still picture: people.ts.)
+    this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
     this.look("body");
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
