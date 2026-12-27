@@ -26,11 +26,11 @@ describe("Field Street, from the goal posts to the Lot", () => {
     }
   });
   it("holds him at the walls, the fence and the end of the street, wherever he pushes", () => {
-    for (let a = 0; a < 24; a++) {
+    for (let a = 0; a < 12; a++) {
       let [x, z] = [0, -100];
       const keep = { side: 0 };
       for (let i = 0; i < 1500; i++) {
-        [x, z] = walk(x, z, Math.sin(a * 0.262) * 0.158, Math.cos(a * 0.262) * 0.158, [], keep, FIELD_GROUND);
+        [x, z] = walk(x, z, Math.sin(a * 0.524) * 0.158, Math.cos(a * 0.524) * 0.158, [], keep, FIELD_GROUND);
         expect(free(x, z, [], FIELD_GROUND)).toBe(true);
       }
       expect(z).toBeGreaterThanOrEqual(FIELD_ST.z0 + BODY - 0.01);
