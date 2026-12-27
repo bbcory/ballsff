@@ -896,6 +896,23 @@ export class Athlete {
     out.set(o.mirror ? -at(0) : at(0), at(1), at(2));
     return true;
   }
+  /** The hand the ball comes to next in the move he is playing, how many of its frames from now (`within` at most), and where it is then
+   *  (his space, heights, into `out`). Null while a hand has it, or if none gets it that soon. */
+  nextHand(within: number, out: THREE.Vector3): { h: 0 | 1; left: number } | null {
+    const o = this.one;
+    const c = o && clipOf(o.id, this.arc);
+    const A = c?.A ?? (this.arc ? arcade : moves);
+    if (!o || !c || c.b === undefined || !A) return null;
+    const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
+    for (let f = Math.ceil(p); f <= Math.min(c.n - 1, p + within); f++) {
+      const b = c.b + f * 5;
+      const h = A[b + 3]! > 500 ? 0 : A[b + 4]! > 500 ? 1 : -1;
+      if (h < 0) continue;
+      out.set((o.mirror ? -A[b]! : A[b]!) / 1e4, A[b + 1]! / 1e4, A[b + 2]! / 1e4);
+      return { h: (o.mirror ? 1 - h : h) as 0 | 1, left: f - p };
+    }
+    return null;
+  }
   /** Square his chest to the front while a move plays (a shooter faces the rim however the recorded one stood). */
   square = false;
   /** The game lifts him off the floor itself: the recording's own jump is taken out. */
