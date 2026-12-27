@@ -21,6 +21,8 @@ import { corner, shadowOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
+import { cityYou } from "./city-you";
+import { nightAt } from "./hour";
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
@@ -39,7 +41,7 @@ let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), nu
 const said: string[] = [];
 /** Something failed: kept for STATS, and in the page said on the screen (page.html shows it). */
 const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: string) => void }).SAY?.(w));
-const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
+const stats: Record<string, unknown> = { hour: nightAt(q.get("hour")) ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
 /** walk=1: the trial of walking (walk-map.ts). A thumb on the left of the screen, or the arrow keys, walks the player down the street; the camera follows behind. */
 let walking = q.get("walk") === "1";
@@ -122,12 +124,15 @@ async function stand(night: boolean): Promise<Stand> {
       });
   };
 
-  // The player in front: a plain arcade man in street clothes, standing as he stands in the closet.
+  // The player in front: the one the player made, in their Park clothes (city-you.ts), standing as in the closet. Nobody made: a plain arcade man.
   if (q.get("man") !== "0")
     try {
+      const own = await cityYou();
+      // (The closet's clothes: what they wear in Park.)
+      wear = own.wear;
       await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
-      const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+      const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
       const d = new Drive();
       /** Him, in what he has on now. */
       const dressed = () => {
@@ -346,7 +351,8 @@ async function stand(night: boolean): Promise<Stand> {
   };
 }
 
-let now = await stand(q.get("hour") === "night");
+// (No hour asked for: the phone's own clock says, and the button still changes it.)
+let now = await stand(nightAt(q.get("hour")));
 let ms = 0;
 for (let i = 0; i < 24; i++) {
   now.move(num("t", 40) + i / 30, 0);
