@@ -2053,6 +2053,10 @@ export class Rig {
     const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (0.7 * R), 0, 1);
     return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
+  /** His hips as they are seen (scene). */
+  middle(out: THREE.Vector3) {
+    return this.ath ? this.ath.bones[BI.hips]!.getWorldPosition(out) : out.copy(this.root.position);
+  }
   /** Where the ball is that he has: in his hands, or on its way to his arm. */
   ballAt(): [number, number, number] {
     return this.inward(new THREE.Vector3()).toArray();
@@ -3086,7 +3090,9 @@ export class Stage {
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
   private homing: { was: THREE.Vector3; held: string | null; has: number; /** How fast it flew last (yards a second, the rules' own). */ flew: number; /** Where the man was who has it. */ body: THREE.Vector3 } | null = null;
   private homes(held: string | null, wall: number, dt: number, flies: number) {
-    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, has: 9, flew: 0, body: new THREE.Vector3() }), same = !!held && h.held === held, body = held ? this.rigs.get(held)?.root.position : undefined;
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, has: 9, flew: 0, body: new THREE.Vector3() }), same = !!held && h.held === held, him = held ? this.rigs.get(held) : undefined;
+    // (His hips as they are seen: getting up, what he is hung on is somewhere else at once.)
+    const body = him?.middle(_b4);
     // (A new hand on it; from one man to another by a cut of the picture, that is nobody's way: at once.)
     h.has = same ? h.has + wall : held && !h.held ? 0 : 9;
     if (held && h.has < HOMES.while) {
