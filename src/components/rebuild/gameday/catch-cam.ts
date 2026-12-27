@@ -27,9 +27,10 @@ export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.in
  * thumb at all. `open`: the same while he is going for a ball in a picture that has come round under his thumb and stands. There the thumb that
  * meant "ahead" points at the top of the picture and he runs toward its bottom, and a ball that comes short is behind him, at the top: with a quarter
  * turn no thumb could send him back for it (found by Checking, Dec 26, 2026). With the ball in his hands nobody wants back, and a quarter turn it stays.
- * (Not `const`: a count can set `open` to a quarter turn, which is the rule without it.)
+ * SWITCHED OFF: `open` is a quarter turn, which is the rule without it. Nobody's count showed a gain and mine a small cost. So for now, whoever
+ * holds the thumb up in "ball" has to let go once to send him back. If a real thumb stumbles over that: 25 degrees, `(25 * Math.PI) / 180`.
  */
-export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 };
+export const TURN = { secs: 0.4, change: Math.PI / 2, open: Math.PI / 2, still: 0.1 };
 /**
  * The view from in front of him (the corner's view, air-shot.ts COVER, a little nearer). `back`, `height`, `ahead`: how far off, how high, how far past him
  * it looks, toward the passer. The spot where the ball is to be met lies between him and the camera, so the camera stays at least `past` yards beyond it
@@ -186,7 +187,7 @@ export class CatchCam {
    * round once he is seen from the other side, and less and less in between (seen from the side there is no left or right of his way). So a roll to
    * the picture's left takes him to the picture's left at every step of a turn. Let go, or moved more than a quarter turn from where it was put
    * down, it means what the picture shows; while the picture turns, the picture it is turning to: whoever puts his thumb somewhere new in a turn is
-   * ahead of the picture, not behind it. (Going for a ball in a picture that has come round and stands, 25 degrees are enough: TURN.open.)
+   * ahead of the picture, not behind it. (TURN.open, switched off, would make that 25 degrees while he goes for a ball in a picture that stands.)
    *
    * Call it when the thumb moves; calling it in every picture while a thumb is down is right too.
    */
