@@ -1788,9 +1788,10 @@ export function makeArcade(
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
+  // (Up close too: 1024 wide is more than a phone shows of a chest, and twice that was 19 MB a man, ten times over on a floor.)
   const pic = own?.print
-    ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [1024, 512, 256][level]!)
-    : letters(l.kit, l.bust || own ? 32 : [1024, 512, 256][level]!, fb);
+    ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [512, 512, 256][level]!)
+    : letters(l.kit, l.bust || own ? 32 : [512, 512, 256][level]!, fb);
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
   const lids = clamp(
     1 +
