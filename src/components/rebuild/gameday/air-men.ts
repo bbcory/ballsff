@@ -49,6 +49,8 @@ const scene = (x: number, y: number, z: number): V3 => [x - HALF, z, -y];
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** All jumps are drawn on one clock: this many seconds from the press to their end. */
 const DRAWN = 35 / 30, DOWN = 0.75;
+/** Back to his place (yards a second). */
+const HOME = 4;
 /** What his arm is short of a ball he is drawn nearer to it: so fast (yards a second), and no farther from his place than this (yards). */
 const GOES = 7, FARTHEST = 1.1;
 /** So far apart two are drawn who are laid out side by side (yards, middle to middle). */
@@ -199,7 +201,11 @@ export class AirMan {
     return this.pair.face;
   }
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
-  away(r: Shown, now: number) {
+  away(r: Shown, now: number, dt = 1 / 60) {
+    // (Still drawn a little beside his place: he makes it up on his way, not in one picture.)
+    const far = Math.hypot(...this.owes), q = far < 0.02 ? 0 : Math.max(0, 1 - (HOME * dt) / far);
+    [this.less, this.beside] = [[this.less[0] * q, this.less[1] * q], [this.beside[0] * q, this.beside[1] * q]];
+    this.owes = [this.owes[0] * q, this.owes[1] * q];
     this.pair.away(r, now);
     // (What he was about to catch is nothing to him any more: left standing, the next ball was drawn towards him, yards from where it is.)
     this.pull = this.holds = this.shown = this.was = this.went = this.met = null;
@@ -317,7 +323,7 @@ export class AirMan {
       const near = Math.max(0, Math.min(1, (1.3 * m.tall - Math.abs(on)) / (0.5 * m.tall))), side = Math.abs(now) > 0.05 ? Math.sign(now) : off < 0 ? -1 : 1, by = Math.max(0, Math.min(1.3, PAST - side * off)) * near * side;
       to = [k * by, -s * by];
     }
-    const ox = to[0] - this.beside[0], oy = to[1] - this.beside[1], far = Math.hypot(ox, oy), q = far > 8 * dt ? (8 * dt) / far : 1;
+    const ox = to[0] - this.beside[0], oy = to[1] - this.beside[1], far = Math.hypot(ox, oy), most = (m.leap ? 8 : HOME) * dt, q = far > most ? most / far : 1;
     this.beside = [this.beside[0] + ox * q, this.beside[1] + oy * q];
     this.owes = [this.less[0] + this.beside[0], this.less[1] + this.beside[1]];
   }

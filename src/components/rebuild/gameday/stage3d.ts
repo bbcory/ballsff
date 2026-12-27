@@ -3123,7 +3123,11 @@ export class Stage {
     if (this.catchesHere && (w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
-    if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
+    if (!m) {
+      const gone1 = this.airMen.get(e.id);
+      gone1?.away(r, w.t, dt);
+      return void (r.owes = gone1?.owes ?? NOTHING_OWED);
+    }
     if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
