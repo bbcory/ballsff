@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Baker } from "./kit";
-import { cornerOf, SHOPS_ALL } from "./cage";
+import { cornerOf, rowBanner, rowStep, SHOPS_ALL } from "./cage";
 import { PLACES } from "./park-scene";
 
 describe("park places", () => {
@@ -84,5 +84,27 @@ describe("whose court it is", () => {
     expect(parkCourt()).toEqual({ id: "cage", lite: true });
     setParkCourt(null);
     expect(parkCourt()).toBeNull();
+  });
+});
+
+describe("the Cage notices a row", () => {
+  it("is the place as it always is below three wins, and for every game that has no row", () => {
+    for (const w of [undefined, 0, 1, 2, -1, Number.NaN]) expect(rowStep(w)).toBe(0);
+  });
+  it("steps up at the third, the sixth and the tenth win, and stays there", () => {
+    expect([3, 5, 6, 9, 10, 11, 60].map((w) => rowStep(w))).toEqual([1, 1, 2, 2, 3, 3, 3]);
+  });
+  it("counts on the banner", () => {
+    expect(rowBanner(10)[1]).toBe("10 IN A ROW");
+    expect(rowBanner(23)[1]).toBe("23 IN A ROW");
+  });
+  it("is told with the court, and only when there is a row", async () => {
+    const { parkCourt, setParkCourt } = await import("@/lib/park/court");
+    const owner = { name: "Pops", ab: "SUN", c: "#b3261e", c2: "#1b1b1b" };
+    setParkCourt("cage", false, owner, 6);
+    expect(parkCourt()).toEqual({ id: "cage", lite: false, owner, row: 6 });
+    setParkCourt("cage", false, owner, 0);
+    expect(parkCourt()).toEqual({ id: "cage", lite: false, owner });
+    setParkCourt(null);
   });
 });

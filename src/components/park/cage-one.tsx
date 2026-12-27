@@ -40,7 +40,8 @@ const hisBall = (seed: number) => seed - (seed % 2);
 /** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
   const m = oneMan(number), t = m.team;
-  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 });
+  // (The place notices how far his row has come: courts/cage.ts. The man's number is one more than the wins before him.)
+  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 }, number - 1);
 }
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
