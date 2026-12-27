@@ -2295,7 +2295,7 @@ export class Court3D {
     } else if (ev.k === "wall") {
       const go = sim.ents[ev.by]?.dash;
       // (He was there already, on his own feet: it goes on his chest. Else he slides across to get there.)
-      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : "chest", ev.n);
+      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : (sim.ents[ev.e]?.lock ?? 0) > 50 ? "chest long" : "chest", ev.n);
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };

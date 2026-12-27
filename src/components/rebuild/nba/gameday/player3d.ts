@@ -3358,10 +3358,10 @@ export class Rig {
     // A wall, or into the lane: thrown at a spot the game has named.
     if ((b?.k === "wall" || b?.k === "lane") && b.at && b.t < 0.05 && !cx.has && arcadeMoves()) {
       const a = way(b.at);
-      const chest = b.st === "chest" && !!cx.park && here("x_chest", "nba");
+      const chest = !!b.st?.startsWith("chest") && !!cx.park && here("x_chest", "nba");
       const m = chest ? { id: "x_chest", mirror: !this.righty } : b.k === "wall" ? { id: "x_wall", mirror: a < 0 } : laneOf(a);
       // (There as the game gets him there: a dash is so many steps, and the clip arrives at its frame 6.)
-      const T = chest ? 0.62 : b.k === "wall" ? 23 / 30 : clamp(((e.dash?.[2] ?? 9) / 60) * (19 / 6), 0.5, 1.1);
+      const T = chest ? (b.st === "chest long" ? 1.15 : 0.62) : b.k === "wall" ? 23 / 30 : clamp(((e.dash?.[2] ?? 9) / 60) * (19 / 6), 0.5, 1.1);
       ath.play(ready<Move>(m.id, "nba"), T, { in: 0.05, out: 0.2, mirror: m.mirror });
       this.wasStun = Math.max(this.wasStun, e.stun, 40);
     }
