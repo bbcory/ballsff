@@ -23,7 +23,7 @@ if (!school) setParkField("lot");
 const { Stage, stageReady } = await import("@/components/rebuild/gameday/stage3d"), { L, play } = await import("../../air/feel"), { down } = await import("../../air/two"), { coverDown } = await import("../../air/two-cover");
 // (All the moves at once: the games are played without a pause, nothing could come meanwhile.)
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...Object.keys(PACKS).filter((p) => p.startsWith("nfl-") && !/-(pregame|duel)$/.test(p)).map((p) => want(p as PackId))]); await stageReady();
-const sheet = N("sheet", 0), [W, H] = q.get("tall") ? [195, 422] : sheet || q.get("film") ? [844, 390] : [422, 195], st = new Stage(document.getElementById("c") as HTMLCanvasElement) as Any; st.resize(W, H, 1); st.career = school; /* (&off=1: without the step aside in the crowd, as it was.) */ st.twoPhones = !!q.get("off"); /* (&stay=1: the camera stays where it was after a tackle.) */ if (q.get("stay")) st.spyPile = () => undefined;
+const sheet = N("sheet", 0), [W, H] = q.get("tall") ? [390, 844] : sheet || q.get("film") ? [844, 390] : [422, 195], st = new Stage(document.getElementById("c") as HTMLCanvasElement) as Any; st.resize(W, H, 1); st.career = school; /* (&off=1: without the step aside in the crowd, as it was.) */ st.twoPhones = !!q.get("off"); /* (&stay=1: the camera stays where it was after a tackle.) */ if (q.get("stay")) st.spyPile = () => undefined;
 const eye = st.look ?? st.composer, draw = eye.render.bind(eye); if (!q.get("draw")) eye.render = () => undefined;
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "LOT" } as Any, v = new THREE.Vector3();
 const said: Record<string, number> = {}, seen: Record<string, number> = {}, beaten: Record<string, number> = {}, order: string[] = [], leaps: string[] = [], off: string[] = [], why: Record<string, number> = {}; let twice = 0, clock = 0, downs = 0, pictures = 0;
@@ -99,7 +99,7 @@ function sees(s: Any) {
   if (st.spy) { blind.turn = Math.max(blind.turn, Math.abs(st.spy.turn)); blind.up = Math.max(blind.up, st.spy.up); }
 }
 // (&cam=1&film=13,22: these tackles of the count as rows, three pictures before the hit and eight after it, a fifth of a second apart.)
-const FW = 338, FH = 156, films = (q.get("film") ?? "").split(",").filter(Boolean).map(Number), strip = Object.assign(document.createElement("canvas"), { width: FW * 6, height: Math.max(1, films.length) * FH * 2 }), sx = strip.getContext("2d")!, ring3: HTMLCanvasElement[] = []; let due = 0, filming: { row: number; n: number } | null = null;
+const [FW, FH] = q.get("tall") ? [195, 422] : [338, 156], films = (q.get("film") ?? "").split(",").filter(Boolean).map(Number), strip = Object.assign(document.createElement("canvas"), { width: FW * 6, height: Math.max(1, films.length) * FH * 2 }), sx = strip.getContext("2d")!, ring3: HTMLCanvasElement[] = []; let due = 0, filming: { row: number; n: number } | null = null;
 function film(s: Any) {
   if (blindOf?.of === s && blindOf.at === clock && films.includes(blind.tackles)) { filming = { row: films.indexOf(blind.tackles), n: 0 }; for (const c of ring3) put(c, "before"); }
   if (clock < due) return; due = clock + N("fstep", 0.2) - 0.005; const c = Object.assign(document.createElement("canvas"), { width: FW, height: FH }); c.getContext("2d")!.drawImage(st.renderer.domElement, ...(q.get("near") ? near9(s) : [0, 0, W, H]) as [number, number, number, number], 0, 0, FW, FH); ring3.push(c); if (ring3.length > 3) ring3.shift();

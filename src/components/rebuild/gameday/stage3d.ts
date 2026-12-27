@@ -3381,11 +3381,11 @@ export class Stage {
     return { at: { x: two.reduce((q, m) => q + m.x + m.sx, 0) / two.length, y: two.reduce((q, m) => q + m.y + m.sy, 0) / two.length }, to: { x: eye.x + HALF, y: -eye.z } };
   }
   /** After a tackle: where the camera goes to see the two (pile-view.ts), and how far it is. */
-  private spy: { of: PlaySim; to: View; turn: number; up: number; vt: number; vu: number; go: number; vg: number; look: number } | null = null;
+  private spy: { of: PlaySim; to: View; turn: number; up: number; vt: number; vu: number; go: number; vg: number; sx: number; vx: number; look: number } | null = null;
   /** The camera is where it always is; from here on round the two on the ground, so that nobody stands before them. `ahead` = what it looks at. */
   private spyPile(sim: PlaySim, dt: number, ahead: THREE.Vector3): void {
     if (!arcadeFootball() || this.twoPhones || sim.free || sim.phase !== "done" || !sim.result || sim.result.td || this.crowdOf !== sim || Math.abs(this.cam.orbit) > 0.01 || this.atFence) return void (this.spy = null);
-    const s = this.spy?.of === sim ? this.spy : (this.spy = { of: sim, to: { turn: 0, up: 0 }, turn: 0, up: 0, vt: 0, vu: 0, go: 0, vg: 0, look: 0 }), at = this.camera.position, mid = { x: 0, y: 0, z: 0 }, points: { x: number; y: number; z: number }[] = [];
+    const s = this.spy?.of === sim ? this.spy : (this.spy = { of: sim, to: { turn: 0, up: 0 }, turn: 0, up: 0, vt: 0, vu: 0, go: 0, vg: 0, sx: 0, vx: 0, look: 0 }), at = this.camera.position, mid = { x: 0, y: 0, z: 0 }, points: { x: number; y: number; z: number }[] = [];
     for (const id of this.inPile) {
       for (const b of [0, 4, 9, 15, 19, 23]) {
         const p = this.rigs.get(id)?.joint(b);
@@ -3397,6 +3397,10 @@ export class Stage {
     [s.go, s.vg] = glide(s.go, s.vg, along(mid.z + this.cam.fy), VIEW.along, dt);
     at.z += s.go;
     ahead.z += s.go;
+    const half = Math.hypot(at.x - mid.x, at.y, at.z - mid.z) * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
+    [s.sx, s.vx] = glide(s.sx, s.vx, along(mid.x - at.x, half * VIEW.middle), VIEW.across, dt);
+    at.x += s.sx;
+    ahead.x += s.sx;
     if ((s.look -= dt) <= 0) {
       s.look = VIEW.again;
       const others: Post[] = [];
@@ -3411,7 +3415,7 @@ export class Stage {
     }
     [s.turn, s.vt] = glide(s.turn, s.vt, s.to.turn, VIEW.swing, dt);
     [s.up, s.vu] = glide(s.up, s.vu, s.to.up, VIEW.rise, dt);
-    if (!s.turn && !s.up && !s.go) return;
+    if (!s.turn && !s.up && !s.go && !s.sx) return;
     const p = eyeAt(at, mid, s), q = eyeAt(ahead, mid, { turn: s.turn, up: 0 });
     at.set(p.x, p.y, p.z);
     this.camera.lookAt(q.x, q.y, q.z);

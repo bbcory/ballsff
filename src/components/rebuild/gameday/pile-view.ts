@@ -29,6 +29,8 @@ export const VIEW = {
   turnCost: 0.3, upCost: 0.03, gain: 0.08,
   /** The fall carries the two on, up to four yards: more than `loose` from where the ball is by the rules, and the camera goes along (yards, yards a second). */
   loose: 0.8, along: 4.5,
+  /** To the side it goes along when they are farther from the middle than this much of half the picture: a phone held upright is narrow. */
+  middle: 0.45, across: 7,
   /** Farther back for each yard up. */
   back: 0.45,
   /** It looks again this often (seconds). */
@@ -76,8 +78,8 @@ export function pick(eye: P3, mid: P3, points: readonly P3[], others: readonly P
 }
 
 /** How far the camera goes along with the two. */
-export function along(off: number): number {
-  return Math.sign(off) * Math.max(0, Math.abs(off) - VIEW.loose);
+export function along(off: number, loose: number = VIEW.loose): number {
+  return Math.sign(off) * Math.max(0, Math.abs(off) - loose);
 }
 
 /** One number on its way: slow at both ends, never quicker than `most`. */
