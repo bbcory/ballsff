@@ -19,11 +19,11 @@ export const PAIRS: readonly Pair[] = [
   // Top Floor and Bubble Wrap.
   { team: "moving", men: ["moving3", "moving4"], does: "They start right in your face", how: { starts: 1.6, over: 1, late: 0.85, short: 0.9, long: 1, deep: 5.5, blocked: 0.65 } },
   // Overtime and Exact Change.
-  { team: "bus", men: ["bus3", "bus4"], does: "They jump every short ball", how: { starts: 3, over: 0.9, late: 0.7, short: 0.05, long: 1, deep: 5, blocked: 0.6 } },
+  { team: "bus", men: ["bus3", "bus4"], does: "They pounce on short throws", how: { starts: 3, over: 0.9, late: 0.7, short: 0.05, long: 1, deep: 5, blocked: 0.6 } },
   // Black Ice and Popsicle.
-  { team: "cold", men: ["cold3", "cold4"], does: "One cut won't shake them", how: { starts: 2.8, over: 0.8, late: 0.45, short: 0.8, long: 0.8, deep: 4.5, blocked: 0.55 } },
+  { team: "cold", men: ["cold3", "cold4"], does: "Turn, and they turn with you", how: { starts: 2.8, over: 0.8, late: 0.45, short: 0.8, long: 0.8, deep: 4.5, blocked: 0.55 } },
   // Gatepost and Deadbolt.
-  { team: "keys", men: ["keys3", "keys4"], does: "They do all of it, and they help each other", how: { starts: 1.7, over: 0.6, late: 0.3, short: 0.2, long: 0.3, deep: 2, blocked: 0.3 } },
+  { team: "keys", men: ["keys3", "keys4"], does: "All of that, and they help each other", how: { starts: 1.7, over: 0.6, late: 0.3, short: 0.2, long: 0.3, deep: 2, blocked: 0.3 } },
 ];
 /** Against whom, with so many touchdowns in a row. (Whoever beats the last pair meets it again.) */
 export const pairOf = (row: number): Pair => PAIRS[Math.max(0, Math.min(PAIRS.length - 1, row))]!;
