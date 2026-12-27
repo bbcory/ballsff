@@ -70,7 +70,7 @@ export class SeatScene {
   onLight: ((k: number) => void) | null = null;
   onEnd: (() => void) | null = null;
 
-  private constructor(private readonly canvas: HTMLCanvasElement, private readonly ask: GameAsk) {
+  private constructor(private readonly canvas: HTMLCanvasElement, private ask: GameAsk) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }));
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -78,11 +78,7 @@ export class SeatScene {
     r.shadowMap.type = THREE.PCFShadowMap;
   }
   /** Everything he needs, and the scene. Fails quietly on a phone that can't have it: then the game opens as it did. */
-  /** Brings what a seat is made of down ahead of time, while he still picks how to play: the first one of the day would else come too late for its game. */
-  static async warm(nfl: boolean): Promise<void> {
-    await Promise.all([loadAthletes("nba"), loadHero(0, nfl), want("nba-talk"), loadStreet(0, piecesOf({ top: "polo", low: "track", shoes: "court" } as Outfit)), nfl ? import("./nfl/world/arcade-gear") : null]);
-  }
-  static async make(canvas: HTMLCanvasElement, ask: GameAsk, late: () => boolean = () => false): Promise<SeatScene | null> {
+  static async make(canvas: HTMLCanvasElement, ask: GameAsk, late: () => boolean = () => false, how: { /** The breath between two people (ms). */ rest?: () => number; /** Everybody sits: only the paints are missing. */ near?: () => void } = {}): Promise<SeatScene | null> {
     const nfl = ask.sport === "nfl";
     const polo: Outfit = { top: "polo", topA: ask.us.c, topB: ask.us.c2, topP: "plain", low: "track", lowA: "#2b2f38", lowB: "#8b919c", hat: "none", hatA: "#2b2f38", hatB: "#f4f4f0", shoes: "court", shoe: "#f4f4f0", shoeB: "#8b919c", sole: "#f4f4f0" } as Outfit;
     const [, , talk] = await Promise.all([loadAthletes("nba"), loadHero(0, nfl), want("nba-talk"), loadStreet(0, piecesOf(polo)).catch(() => undefined)]);
@@ -92,7 +88,7 @@ export class SeatScene {
     const s = new SeatScene(canvas, ask);
     s.dresser = dresser;
     try {
-      await s.build(polo, late);
+      await s.build(polo, late, how);
       return s;
     } catch {
       s.dispose();
@@ -136,11 +132,15 @@ export class SeatScene {
     this.paintOff?.();
     this.paintOff = null;
   }
-  private async build(polo: Outfit, late: () => boolean) {
+  /** The game as he chose to play it: the seat was got ready before he had. */
+  for(ask: GameAsk) {
+    this.ask = ask;
+  }
+  private async build(polo: Outfit, late: () => boolean, how: { rest?: () => number; near?: () => void }) {
     const { ask, scene } = this, { player: p, us } = ask, H = p.body.ht / 12, r = makeRng(mixSeed(ask.seed, "seat"));
     // (A breath between two people, for the ride on the screen; and nobody more is made once it has gone on without him.)
     const rest = async () => {
-      await new Promise((ok) => setTimeout(ok, 0));
+      await new Promise((ok) => setTimeout(ok, how.rest?.() ?? 0));
       if (late()) throw new Error("too late");
     };
     this.place(H);
@@ -169,6 +169,7 @@ export class SeatScene {
     me.t.does("towel");
     coach.ath.root.position.set(2.2 * H, 0, 0.3 * H);
     this.size();
+    how.near?.();
     // (Its paints are worked out on the side: at once, with the first picture, everything would stand still for as long as that takes, the way on to the game too.)
     await this.r.compileAsync(scene, this.cam);
     await rest();
@@ -411,7 +412,12 @@ export class SeatScene {
     this.onSay?.(line, p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
   }
 
+  /** The phone took its picture away (it was put aside for a while). */
+  get lost() {
+    return this.r.getContext().isContextLost();
+  }
   dispose() {
+    if (this.dead) return;
     this.paintBack();
     this.dead = true;
     cancelAnimationFrame(this.raf);
