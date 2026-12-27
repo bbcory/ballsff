@@ -25,6 +25,7 @@ import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { parkBoard } from "@/lib/park/game/rules";
+import { parkCall } from "./park-calls";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
@@ -717,16 +718,26 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const ears = useRef<{ of: Mode; on: HoopHearing } | null>(null);
   if (arcadeOn() && ears.current?.of !== mode) ears.current = { of: mode, on: new HoopHearing({ crowd: five && !online?.gym }) };
 
+  /** Park: his man on the court, whichever end he is at. */
+  const mineAt = useRef(-1);
   const onEvents = useCallback((s: HoopSim, evs: Ev[]) => {
     ears.current?.on.events(s, evs);
+    // (Park: its own words, only for what he did or what was done to him: park-calls.ts. "HE FAKED YOU" below needs who jumped, and stays.)
+    const say = (w: { id: number; text: string; good: boolean }) => {
+      if (!s.park || w.text === "HE FAKED YOU") setWord(w);
+    };
     for (const ev of evs) {
+      if (s.park && mineAt.current >= 0) {
+        const called = parkCall(ev, { me: mineAt.current, ours: sideRef.current === 0, solo: s.ents.length === 2, team: myTeamRef.current, name: (i) => surname(s.ents[i]!.pl.n).toUpperCase(), later: !!s.arc?.rules.ahead });
+        if (called) setWord({ id: ev.n, ...called });
+      }
       if (!ears.current) hear(s, ev, s.game ? 0 : 0);
       if (ev.k === "release" && ev.auto) continue;
       if (ev.k === "release") {
         const e = s.ents[ev.e]!;
         buzz(ev.grade === "perfect" ? "medium" : "light");
         setTip(false);
-        if (ev.perfect && e.team === myTeamRef.current) setWord({ id: ev.n, text: "PERFECT", good: true });
+        if (ev.perfect && e.team === myTeamRef.current) say({ id: ev.n, text: "PERFECT", good: true });
         if (meter.current && ev.e === s.ctrl[0]) meter.current.dataset["grade"] = ev.grade;
         if (ev.e === s.ctrl[sideRef.current]) help.current?.did("shoot");
         setCall({ id: ev.n, grade: ev.grade, made: null, line: `${spotName(e.x, e.y)} · ${Math.round(ev.chance * 100)}% look` });
@@ -746,23 +757,23 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (s.arc) {
           const under = ev.k === "make" && call === "over" ? surname(s.ents[ev.under!]!.pl.n).toUpperCase() : "";
           const said = ev.k !== "make" ? "" : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : under ? (under === "YOU" ? "HE DUNKED ON YOU" : `POSTERIZED ${under}`) : call === "perfect" && !s.park ? "PERFECT" : "";
-          if (said && s.mode === "half") setWord({ id: ev.n, text: said, good: ours });
-        } else if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
+          if (said && s.mode === "half") say({ id: ev.n, text: said, good: ours });
+        } else if (s.mode === "half") say({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
       } else if (ev.k === "hot") {
         if (!ev.on) continue;
         buzz("success");
         const hot = surname(s.ents[ev.e]!.pl.n).toUpperCase();
         // (Park's stand-in is called You.)
-        setWord({ id: ev.n, text: hot === "YOU" ? "YOU'RE ON FIRE" : `${hot} IS ON FIRE`, good: sideRef.current === 0 });
+        say({ id: ev.n, text: hot === "YOU" ? "YOU'RE ON FIRE" : `${hot} IS ON FIRE`, good: sideRef.current === 0 });
       } else if (ev.k === "steal") {
         buzz("warning");
-        setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
+        say({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "block") {
         buzz("warning");
-        setWord({ id: ev.n, text: `${ev.how === "pin" ? "PINNED IT" : ev.chase ? "CHASED DOWN" : ev.how === "reject" ? "REJECTED" : "BLOCKED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
+        say({ id: ev.n, text: `${ev.how === "pin" ? "PINNED IT" : ev.chase ? "CHASED DOWN" : ev.how === "reject" ? "REJECTED" : "BLOCKED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "clock") {
         buzz("warning");
-        setWord({ id: ev.n, text: ev.lost ? "LOST IT OUT OF BOUNDS" : "SHOT CLOCK", good: (sideRef.current === 1) });
+        say({ id: ev.n, text: ev.lost ? "LOST IT OUT OF BOUNDS" : "SHOT CLOCK", good: (sideRef.current === 1) });
       } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
         // (Arcade: what his thumb just did, small and by him, until he knows it.)
         if (s.arc && performance.now() - moved.current < 900) {
@@ -774,10 +785,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (s.arc) {
           // (Park's B: said when he is really past him, not when the move is made.)
           if (s.arc.rules.ahead) got.current = { n: ev.n, h: ev.e, d: s.ents[ev.e]!.man };
-          else if (won) setWord({ id: ev.n, text: "BEAT HIM", good: true });
+          else if (won) say({ id: ev.n, text: "BEAT HIM", good: true });
           continue;
         }
-        setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
+        say({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
       } else if (ev.k === "down") {
         // (A stumble says nothing by itself: the move has its own word. Nor does somebody else's.)
         const by = s.ents[ev.by]?.team === myTeamRef.current;
@@ -785,47 +796,48 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         buzz(by ? "success" : "warning");
         if (!onlineRef.current || onlineRef.current.alone) hold.current = performance.now() + 80;
         const who = surname(s.ents[ev.e]!.pl.n).toUpperCase();
-        setWord({ id: ev.n, text: ev.how === "ankles" ? (by ? `BROKE ${who}'S ANKLES` : ev.e === s.ctrl[1] ? "HE DROPPED YOU" : `${who} IS DOWN`) : by ? `LAID ${who} OUT` : `${who} GOT DUNKED ON`, good: by });
+        say({ id: ev.n, text: ev.how === "ankles" ? (by ? `BROKE ${who}'S ANKLES` : ev.e === s.ctrl[1] ? "HE DROPPED YOU" : `${who} IS DOWN`) : by ? `LAID ${who} OUT` : `${who} GOT DUNKED ON`, good: by });
       } else if (ev.k === "chase") {
         if (ev.on === s.ctrl[0] && sideRef.current === 0) buzz("light");
       } else if (ev.k === "lob" && (ev.how === "blown" || ev.how === "tipped")) {
         buzz("warning");
         const ours = s.ents[ev.e]?.team === myTeamRef.current;
-        setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
+        say({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
       } else if (ev.k === "dive") {
-        setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
+        say({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
       } else if (ev.k === "tired") {
+        if (s.park && ev.e !== mineAt.current) continue;
         buzz("warning");
         // (By him, small: across the middle it was over the men under the basket.)
         help.current?.note("Heavy legs");
       } else if (ev.k === "charge") {
         buzz("warning");
-        setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
+        say({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
       } else if (ev.k === "wall") {
         const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
         buzz("medium");
-        setWord({ id: ev.n, text: mine ? "SHUT DOWN" : "CUT OFF", good: mine });
+        say({ id: ev.n, text: mine ? "SHUT DOWN" : "CUT OFF", good: mine });
       } else if (ev.k === "tip" && ev.by === s.ctrl[1]) {
         buzz("medium");
-        setWord({ id: ev.n, text: "TIPPED", good: sideRef.current === 1 });
+        say({ id: ev.n, text: "TIPPED", good: sideRef.current === 1 });
       } else if (ev.k === "show" && s.ents[s.ctrl[1]]?.jump) {
-        setWord({ id: ev.n, text: "HE FAKED YOU", good: false });
+        say({ id: ev.n, text: "HE FAKED YOU", good: false });
       } else if (ev.k === "fire") {
         buzz("success");
-        setWord({ id: ev.n, text: ev.team === myTeamRef.current ? "YOU'RE ON FIRE" : "THEY'RE ON FIRE", good: ev.team === myTeamRef.current });
+        say({ id: ev.n, text: ev.team === myTeamRef.current ? "YOU'RE ON FIRE" : "THEY'RE ON FIRE", good: ev.team === myTeamRef.current });
       } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && !s.arc.rules.plays && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
-        setWord({ id: ev.n, text: "HE LOST YOU", good: false });
+        say({ id: ev.n, text: "HE LOST YOU", good: false });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
-        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : s.park ? "EARLY" : "TOO SOON") : "REACHED", good: false });
+        say({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : s.park ? "EARLY" : "TOO SOON") : "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
-        setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         buzz("warning");
-        setWord({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
-        setWord({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
+        say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period") {
-        setWord({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
+        say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
         const f = onlineRef.current ? onlineRef.current.final() : s.final();
         const top = (ls: typeof f.hl) => [...ls].sort((a, b) => b.pts - a.pts).slice(0, 3).map((l) => `${surname(l.n)} ${l.pts} pts, ${l.orb + l.drb} reb, ${l.ast} ast`);
@@ -943,6 +955,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const nowRole: 0 | 1 = s.game ? (s.offTeam === myTeamRef.current ? 0 : 1) : sideRef.current;
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
+      if (s.park && s.ents[s.ctrl[nowRole]]?.team === myTeamRef.current) mineAt.current = me.i;
       if (c) c.nextIn = onlineRef.current?.nextIn?.() ?? null;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
       c?.frame(s, kits, now < hold.current ? 0.0001 : dt, me.i);
