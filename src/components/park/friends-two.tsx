@@ -36,14 +36,20 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
   const [flying, setFlying] = useState(false);
   useEffect(() => {
     onGame?.(game);
+    // (Picture pages on this PC look at the game through this.)
+    if (import.meta.env.DEV) (window as unknown as { __mates?: MateDrive }).__mates = game;
     wire.join(channel, (m) => game.hear(m));
     const t = setInterval(() => {
       game.tick();
       const v = game.view();
       setView((was) => (JSON.stringify(was) === JSON.stringify(v) ? was : v));
     }, TWO.every);
+    // (Put away: nothing is said or heard, so the other phone shows that it waits; back: it goes on where it stood.)
+    const seen = () => void (game.away = document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", seen);
     return () => {
       clearInterval(t);
+      document.removeEventListener("visibilitychange", seen);
       wire.leave(channel);
     };
   }, [game, wire, channel, onGame]);

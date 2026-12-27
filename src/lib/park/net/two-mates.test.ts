@@ -27,6 +27,20 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(presses).toBeGreaterThan(0);
     expect(old).toBe(0);
   }, 120_000);
+  it("a drive that is stopped and one that is picked off end the same on both phones, with every down in between", () => {
+    const stopped = playMates({ seed: 4, ms: 100, lost: 0.03, how: "slow" }), picked = playMates({ seed: 4, ms: 100, lost: 0.03, how: "still" });
+    expect([stopped.drive[0].over, stopped.same, stopped.downs, stopped.wrong]).toEqual(["stopped", true, 4, 0]);
+    expect([picked.drive[0].over, picked.same, picked.wrong]).toEqual(["picked", true, 0]);
+  }, 120_000);
+  it("the friend's phone is put away for five seconds: the game stands, and goes on to the same end when it is back", () => {
+    const frames: number[] = [];
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, away: [200, 500], each: (phones) => void frames.push(phones[0]!.sim?.part === "host" ? phones[0]!.sim.rows.length : -1) });
+    expect(r.over && r.same).toBe(true);
+    expect(r.wrong).toBe(0);
+    // (Two seconds unheard and it stands: no step from then until he is back.)
+    expect(frames[499]).toBe(frames[340]);
+    expect(frames[560]!).toBeGreaterThan(frames[499]!);
+  }, 60_000);
   it("on a perfect line the friend's phone is three steps behind and nothing is ever played again for nothing", () => {
     const r = playMates({ seed: 3, ms: 0, lost: 0 });
     expect(r.over && r.same).toBe(true);

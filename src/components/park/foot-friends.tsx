@@ -34,10 +34,14 @@ import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
+import { TWO_ROOM } from "@/lib/park/net/two-on";
 
 type ParkWire = Wire & { close(): void };
 /** What each person does, said once and plainly. */
 export const FOOT_WHO = "You catch, they cover. Then the other way round.";
+const TWO_WHO = "You're the two receivers. The quarterback throws to whoever gets open.";
+/** TWO ON TWO with a friend: the same room, another game (friends-two.tsx). */
+const TwoMates = lazy(() => import("@/components/park/friends-two").then((m) => ({ default: m.TwoMates })));
 const LotFootball = lazy(() =>
   import("@/components/park/football/game").then((m) => ({ default: m.LotFootball })),
 );
@@ -48,7 +52,10 @@ export function FootFriends({
   me,
   onClose,
   to,
+  two,
 }: {
+  /** TWO ON TWO together (the two friends are the two receivers) and not five on five against each other. */
+  two?: boolean | undefined;
   /** His own football player (football/you.ts); left out, the stand-in. */
   me?: LotYou | undefined;
   makeWire: () => ParkWire;
@@ -72,7 +79,7 @@ export function FootFriends({
   const foot = team.startsWith(`${FOOT_ROOM}-`);
   useEffect(() => {
     if (!host || at !== "in") return;
-    if (!foot) pick(`${FOOT_ROOM}-${FOOTBALL_TEAMS[0]!.id}`);
+    if (!foot) pick(`${FOOT_ROOM}-${two ? TWO_ROOM : FOOTBALL_TEAMS[0]!.id}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, at, foot]);
   // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.
@@ -83,14 +90,22 @@ export function FootFriends({
   // A code typed here that belongs to a basketball room: say so. (A football room is basketball for a blink while
   // its maker's phone is still telling it what it is for, so this waits a moment.)
   const [wrong, setWrong] = useState(false);
-  const other = at === "in" && !host && !foot;
+  // (And a football room for the other football game: together, or against each other.)
+  const together = team === `${FOOT_ROOM}-${TWO_ROOM}`;
+  const other = at === "in" && !host && (!foot || together !== !!two);
   useEffect(() => {
     if (!other) return void setWrong(false);
     const t = window.setTimeout(() => setWrong(true), 2500);
     return () => window.clearTimeout(t);
   }, [other]);
   const g = room.game;
-  if (g && foot)
+  if (g && foot && together && two)
+    return (
+      <Suspense fallback={null}>
+        <TwoMates key={g.go.seed} seat={g.seat >= 3 ? 1 : 0} wire={g.wire} channel={`park-two-${g.code}-${g.go.seed}`} onLeave={() => room.done()} />
+      </Suspense>
+    );
+  if (g && foot && !together && !two)
     return (
       <FootGameOn
         key={g.go.seed}
@@ -111,14 +126,18 @@ export function FootFriends({
     return (
       <Page title="Football with a friend" onBack={room.leave}>
         <p className="max-w-xs text-base font-semibold">
-          That code is for a basketball game. Open basketball Park, With friends, and join there.
+          {!foot
+            ? "That code is for a basketball game. Open basketball Park, With friends, and join there."
+            : together
+              ? "That code is for two on two together. Open football Park, With a friend under Two on two, and join there."
+              : "That code is for a game against each other. Open football Park, With a friend, and join there."}
         </p>
         <button type="button" className={plain} onClick={room.leave}>
           Back
         </button>
       </Page>
     );
-  return <FootRoom room={room} onClose={onClose} />;
+  return <FootRoom room={room} onClose={onClose} two={!!two} />;
 }
 
 const Page = ({
@@ -153,7 +172,7 @@ const plain =
   "min-h-12 w-full max-w-xs rounded-2xl border border-border px-6 text-sm font-semibold";
 
 /** Before and after a game: the door, the code, the two people, the card. */
-function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }) {
+function FootRoom({ room, onClose, two }: { room: ParkRoomView; onClose: () => void; two: boolean }) {
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
   const me = room.seats[0];
@@ -184,9 +203,9 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
       </Page>
     ) : (
       <Page title="Football with a friend" onBack={onClose}>
-        <p className="text-xl font-bold">Against each other at the Lot</p>
+        <p className="text-xl font-bold">{two ? "Two on two, same team" : "Against each other at the Lot"}</p>
         <p className="max-w-xs text-sm text-muted-foreground">
-          Two phones, five a side, first to {FOOT_RULES.to}. {FOOT_WHO}
+          {two ? `Two phones. ${TWO_WHO}` : `Two phones, five a side, first to ${FOOT_RULES.to}. ${FOOT_WHO}`}
         </p>
         <button type="button" className={big} onClick={room.make}>
           Make a game
@@ -268,10 +287,11 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
           }
         />
       </div>
-      <p className="max-w-xs text-sm font-semibold">{FOOT_WHO}</p>
+      <p className="max-w-xs text-sm font-semibold">{two ? TWO_WHO : FOOT_WHO}</p>
       <p className="max-w-xs text-xs text-muted-foreground">
-        Five a side, first to {FOOT_RULES.to}. A teammate throws to you; the computer plays
-        everybody else.
+        {two
+          ? "Four tries to get it all the way. The computer covers you both."
+          : `Five a side, first to ${FOOT_RULES.to}. A teammate throws to you; the computer plays everybody else.`}
       </p>
       {room.host ? (
         <button type="button" className={big} disabled={!both} onClick={room.start}>

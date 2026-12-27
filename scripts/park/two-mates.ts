@@ -44,7 +44,7 @@ export interface MatesRun {
   steered: number;
   his: number;
 }
-export function playMates(o: { seed: number; ms: number; lost: number; most?: number; each?: (phones: Phone[], now: number) => void }): MatesRun {
+export function playMates(o: { seed: number; ms: number; lost: number; most?: number; how?: "good" | "still" | "slow"; /** From this frame to that the friend's phone is put away. */ away?: [number, number]; each?: (phones: Phone[], now: number) => void }): MatesRun {
   setParkField("lot");
   const line = new PretendLine(makeRng(o.seed * 131 + 7), { ms: o.ms, lost: o.lost, joinMs: 0 });
   let now = 0, n = o.seed * 1000;
@@ -66,11 +66,12 @@ export function playMates(o: { seed: number; ms: number; lost: number; most?: nu
   for (let f = 0; f < (o.most ?? 60 * 180); f++) {
     now += 1000 / 60;
     line.advance(now);
+    if (o.away) phones[1]!.game.away = f >= o.away[0] && f < o.away[1];
     for (const p of phones) {
       p.sim ??= p.game.makes();
       const s = p.sim!;
       if (s.phase === "pre" && ++p.wait > 15) s.snap();
-      hand(p, s);
+      hand(p, s, o.how);
       s.step();
       if (s.end) p.game.ended(s);
       if ((s.end && s.ready) || p.game.wants(s)) {

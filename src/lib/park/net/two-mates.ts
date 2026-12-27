@@ -302,6 +302,8 @@ export class MateDrive {
   private k = 0;
   private last = -1e9;
   private more: number | null = null;
+  /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
+  away = false;
 
   constructor(readonly seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
 
@@ -387,6 +389,7 @@ export class MateDrive {
     if (this.now() - this.last >= NET.every) this.send();
   }
   send() {
+    if (this.away) return;
     const cur = this.ball, w: MateWord = { seat: this.seat, d: this.drive, dv: this.dv };
     this.last = this.now();
     if (cur?.part === "host") {
@@ -402,7 +405,7 @@ export class MateDrive {
   }
   hear(m: unknown) {
     const w = m as MateWord, cur = this.ball, other = this.seat ? 0 : 1;
-    if (!w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
+    if (this.away || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
     this.heard = this.now();
     if (this.seat === 1) {
       // The drive is the other phone's to count: only ever a newer one.
