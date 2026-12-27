@@ -2622,6 +2622,7 @@ export class Court3D {
     const pop = 1 - (1 - u.in) ** 3;
     u.mesh.visible = true;
     u.mesh.position.set(this.wx(e.x), 0.03, this.wz(e.y));
+    if (this.rigs[e.i]?.laid) u.mesh.position.copy(this.rigs[e.i]!.root.position).setY(0.03);
     u.mesh.scale.setScalar((9.2 + Math.sin(this.clock * 4) * 0.3) * (1.5 - 0.5 * pop));
     u.mesh.rotation.z = Math.atan2(this.cam.position.x - u.mesh.position.x, this.cam.position.z - u.mesh.position.z);
     u.mesh.material.opacity = 0.95 * pop;

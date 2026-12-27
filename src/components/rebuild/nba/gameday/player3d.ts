@@ -2657,7 +2657,8 @@ export class Rig {
     if (this.ath && !snap && !arcadeMoves()) this.small(this.ath, e, cx, dt, sp);
 
     // A soft dark patch under him (the real shadow comes from the light).
-    this.blob.position.set(wx + this.slipX, 0.025, wz + this.slipZ);
+    if (this.laid) this.blob.position.copy(this.root.position).setY(0.025);
+    else this.blob.position.set(wx + this.slipX, 0.025, wz + this.slipZ);
     const k = 1 / (1 + high * 0.5);
     this.blob.scale.set(H * 0.2 * k, H * 0.15 * k, 1);
   }
