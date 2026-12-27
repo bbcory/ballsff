@@ -3347,7 +3347,9 @@ export class Stage {
       // (A dead ball, free football: the two who went for it end on one spot.)
       const free = sim.free;
       if (!arcadeFootball() || !free || !(sim as { end?: unknown }).end || carry) return null;
-      const up = free.men.filter((m) => !m.leap && m.down <= 0 && this.rigs.has(m.id));
+      // (The man under the thumb is kept beside the others, not among them.)
+      const me = (sim as unknown as { me?: (typeof free.men)[number] }).me, all = me && !free.men.some((m) => m.id === me.id) ? [me, ...free.men] : free.men;
+      const up = all.filter((m) => !m.leap && m.down <= 0 && this.rigs.has(m.id));
       return spread(up.map((m) => ({ id: m.id, x: m.x + this.rigs.get(m.id)!.owes[0], y: m.y + this.rigs.get(m.id)!.owes[1] })));
     }
     const two = sim.ents.filter((e) => this.fell.includes(e.id));
