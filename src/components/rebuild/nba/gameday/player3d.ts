@@ -1335,7 +1335,7 @@ export class Rig {
       geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
     }
     // Career only: what he wears, cut into the same geometry (no extra draw).
-    const level = standing ? 0 : e.pl.look ? 1 : 2;
+    const level = standing ? 0 : e.pl.look && !e.pl.far ? 1 : 2;
     const isNew = modelled && !!ap && heroReady(level);
     if (ap && e.pl.cx?.gear && !isNew) dress(geo, e.pl.cx.gear, { H, reach: 1, righty: this.righty });
     // (The menus dress him themselves, still standing: see `stand`.)

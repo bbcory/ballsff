@@ -12,6 +12,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Brain } from "./brain";
 import type { ParkSetup } from "./game";
 import type { Habit } from "./stand";
+import { ONE_LOOKS } from "./one-looks";
 import { PARK_TEAMS, type ParkTeam } from "./teams";
 
 /** To what; and after how many steps of play (four minutes) the next basket wins, whoever makes it. */
@@ -60,7 +61,8 @@ export function oneMan(number: number): OneMan {
   const p = team.players[place]!;
   const a = Object.fromEntries(Object.entries(p.a).map(([r, v]) => [r, Math.max(25, Math.min(99, v + by))])) as NAttrs;
   const u = Math.min(1, (number - 1) / 7);
-  return { number, team, player: { ...p, a }, brain: { ...team.brain, touch: TOUCH[0] + (TOUCH[1] - TOUCH[0]) * u }, habit };
+  const look = ONE_LOOKS[p.id];
+  return { number, team, player: { ...p, a, ...(look ? { look, far: true } : {}) }, brain: { ...team.brain, touch: TOUCH[0] + (TOUCH[1] - TOUCH[0]) * u }, habit };
 }
 /** His game against the man with this number. (Ones and twos; who was scored on has the ball; the man on the ball cuts you off.) */
 export const oneSetup = (you: PPlayer, number: number, seed: number): ParkSetup => {
