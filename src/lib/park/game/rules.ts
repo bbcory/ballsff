@@ -40,6 +40,12 @@ export interface ParkRules {
   run?: "loser" | "winner";
   /** One on one: the one thing the away man always does (stand.ts). */
   habit?: Habit;
+  /** After this many steps of play the next basket wins, whoever makes it. */
+  last?: number;
+  /** The first game somebody ever plays here: the gold on his shot bar is wide until he has made a basket (`WIDE`). The door says so, nobody else. */
+  wide?: boolean;
+  /** A game carried on: how many steps had been played before (the game underneath counts from 0 again). */
+  ago?: number;
   /** Who has it first: 0 home, 1 away. */
   first?: 0 | 1;
   /** How each team's computer players think: home, away. */
@@ -145,6 +151,10 @@ export class Park {
   sagged = 0;
   /** How often he has been stopped this time (or the man who shades wrong-footed), and whether the man who waits has just been waiting. */
   stops = 0;
+  /** The next basket wins (`ParkRules.last`): from the step it began. The event `sudden` says so once. */
+  sudden = false;
+  /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
+  wide = 0;
   waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
@@ -182,10 +192,11 @@ export function parkWinner(score: readonly [number, number], rules: ParkRules): 
   return score[0] > score[1] ? 0 : 1;
 }
 
-/** The middle of the scoreboard: what it is played to, or "POINT" when the next basket can win it for somebody. */
+/** The middle of the scoreboard: what it is played to, "POINT" when the next basket can win it for somebody, "WINS" (under NEXT) once the next basket wins it for anybody. */
 export function parkBoard(sim: HoopSim): string {
   const r = sim.park!.rules;
   const [to, by] = [r.to ?? PARK.to, r.by ?? PARK.by];
+  if (sim.park!.sudden && sim.phase !== "final") return "WINS";
   const most = r.ones ? 2 : 3;
   const [a, b] = sim.score;
   const can = (x: number, y: number) => x + most >= to && x + most - y >= by;
@@ -197,7 +208,15 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
   if (r.k !== "make" && r.k !== "ft") return false;
-  const w = parkWinner(sim.score, p.rules);
+  // (His first basket: from here on the bar is everybody's.)
+  if (p.wide && r.k === "make" && p.people.has(r.e)) p.wide = 0;
+  let w = parkWinner(sim.score, p.rules);
+  // (Long enough: this basket wins it, however the score stood. It takes him to what the game is played to, so whoever has won is always the one
+  // with more, on the board, in the row and in what is kept.)
+  if (w < 0 && p.sudden && r.k === "make") {
+    w = sim.ents[r.e]!.team;
+    sim.score[w] = p.rules.to ?? PARK.to;
+  }
   if (w >= 0) {
     p.winner = w;
     sim.phase = "final";
@@ -481,6 +500,8 @@ export function personOf(sim: HoopSim, side: 0 | 1): Ent | null {
   return null;
 }
 
+/** Half of the wide gold, in steps of a sixtieth: a release a sixth of a second off is still in it. (About two and a half times a good shooter's.) */
+export const WIDE = 10;
 /** A check at the top: the game's start, and after every whistle. Three spots, a man on each, the ball up top. */
 export function parkIn(sim: HoopSim) {
   const p = sim.park!;
@@ -489,6 +510,7 @@ export function parkIn(sim: HoopSim) {
     return;
   }
   if (sim.n === 0) {
+    if (p.rules.wide) p.wide = WIDE;
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     for (const e of sim.ents) if (e.team === 1 && p.rules.persons1?.includes(e.pl.id)) p.people.add(e.i);
@@ -545,6 +567,10 @@ export function parkSteer(sim: HoopSim) {
   style(sim);
   if (sim.phase !== "live" || p.rules.full) return;
   p.was = sim.ents.map((e) => [e.x, e.y]);
+  if (p.rules.last && !p.sudden && sim.n + (p.rules.ago ?? 0) >= p.rules.last && sim.ball.state !== "shot" && !p.run) {
+    p.sudden = true;
+    sim.events.push({ k: "sudden", n: sim.n });
+  }
   if (p.check) {
     // Everybody is walked to his spot, whoever plays him (after this step his buttons are his again).
     sim.ctrl[0] = sim.ctrl[1] = -1;

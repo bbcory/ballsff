@@ -298,7 +298,7 @@ export function feed(p: CareerPlayer, add: Record<string, number>): { player: Ca
  * What a game does to him. `coaching` is how good the staff is with each growth group (1 = ordinary, 1.3 = the best).
  * Sim gives about 70 percent: playing always pays best.
  */
-export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coaching: Record<string, number> = {}): { player: CareerPlayer; gains: Gain[] } {
+export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coaching: Record<string, number> = {}, lesson = false): { player: CareerPlayer; gains: Gain[] } {
   const { gain } = kit.growth.age(p.pos, p.age);
   const add: Record<string, number> = {};
   for (const e of r.growth) {
@@ -307,9 +307,33 @@ export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coachin
     const by = e.amount * gain * wearDrag(p.wear) * (coaching[e.group] ?? 1) * (r.mode === "sim" ? 0.7 : 1);
     for (const [k, share] of Object.entries(g)) add[k] = (add[k] ?? 0) + by * share;
   }
-  const out = feed({ ...p, wear: clamp(p.wear + r.wear, 0, 100) }, add);
+  const out = feed({ ...p, wear: clamp(p.wear + r.wear, 0, 100) }, lesson && kit.growth.lesson ? lessonOf(p, add, kit.growth.lesson) : add);
   return out;
 }
+
+/**
+ * One lesson a game: everything goes to one of the ratings he used most tonight, the one that was nearest to its next point, so he goes on with
+ * what he has begun. What is left over when it is as high as it can get goes to the next.
+ */
+export function lessonOf(p: CareerPlayer, add: Record<string, number>, part: number): Record<string, number> {
+  let left = Object.values(add).reduce((n, v) => n + Math.max(0, v), 0) * part;
+  const open = Object.keys(add).filter((k) => add[k]! > 0 && k in p.now && p.now[k]! < (p.ceil[k] ?? 0));
+  const most = Math.max(0, ...open.map((k) => add[k]!));
+  const near = (k: string) => (p.part[k] ?? 0);
+  const order = open.sort((a, b) => Number(add[b]! >= most * USED) - Number(add[a]! >= most * USED) || near(b) - near(a) || add[b]! - add[a]! || (a < b ? -1 : 1));
+  const out: Record<string, number> = {};
+  for (const k of order) {
+    if (left <= 0) break;
+    // All it still can take: every point to its ceiling at what each of them costs.
+    let room = -near(k) * need(p.now[k]!, p.ceil[k]!);
+    for (let v = p.now[k]!; v < p.ceil[k]!; v++) room += need(v, p.ceil[k]!);
+    out[k] = Math.min(left, Math.max(0, room));
+    left -= out[k]!;
+  }
+  return out;
+}
+/** Used about as much as the one he used most: this part of it. */
+const USED = 0.4;
 
 /** A year older: the body fades by the table's rate, faster with heavy wear, and how far it can come back drops with it. Skill never fades. */
 export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {

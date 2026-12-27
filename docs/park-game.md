@@ -52,6 +52,13 @@ both teams: the man on the ball goes where you are going and holds his ground by
 were doing (no dice); a man who is beaten gives way, he is no wall; a dunk needs an open lane, else it is a lay-up; BEAT HIM is said
 when you are past him.
 
+### The very first basket
+
+In the first game somebody ever plays on this phone, once in three on three and once at the Cage, the gold on the shot bar is wide (`WIDE`, a sixth of a
+second either way) until he has made a basket. What is let go in it goes in; outside it a shot is what it always is. Then never again. The doors ask
+`firstBasket` (kept.ts) and pass `wide`; games with others never do. Let go an eighth of a second late, give or take, the first shot goes in 78 of 100
+times in place of 27 to 34 (`scripts/gameday/first-shot.ts`).
+
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.
@@ -158,6 +165,8 @@ worked out here; nothing is saved yet.
   arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
 - **Who scores does not keep it** (`run: "winner"` would). Counted that way, the average thumb had the ball three times or less in 51 of its 55 losses
   to Hammer and scored nothing in 31; this way in none, and nothing in 2 of 43. A loss he had no part in is no reason to go again.
+- **After four minutes of play the next basket wins**, whoever makes it and however the score stood (`ONE.last`; the event `sudden` says so once). It takes
+  him to 7, so the winner always has more. What was played before a cut-off counts (`ParkSave.ago`).
 - **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
   last is what he takes away next (no dice), and he stands that way before it is live, so it can be seen.
 - **A dunk is for a man who has left the other one standing** (`leftStanding`): from no more than 8.5 feet, with him down, frozen or 5 feet away.

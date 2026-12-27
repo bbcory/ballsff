@@ -269,6 +269,8 @@ export type Ev =
   | { k: "flip"; n: number; live: boolean }
   | { k: "period"; n: number; q: number }
   | { k: "final"; n: number }
+  /** Park, one on one: it has gone on long enough, the next basket wins. */
+  | { k: "sudden"; n: number }
   | { k: "sub"; n: number; team: 0 | 1; in: string; out: string }
   | { k: "cover"; n: number; cover: Cover }
   | { k: "feed"; n: number; e: number }
@@ -1063,6 +1065,10 @@ export class HoopSim {
     return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
   }
 
+  /** Park: is this a shot of a person who hasn't made a basket yet, in the first game he ever plays there? */
+  private wideGold(e: Ent, s: { kind: ShotKind; auto: boolean }): boolean {
+    return !!this.park?.wide && !s.auto && !this.oop && s.kind !== "dunk" && s.kind !== "ft" && this.park.people.has(e.i);
+  }
   easeFor(side: 0 | 1) {
     const v = this.opts.ease ?? 0;
     // In a game the easier (or tighter) windows belong to the person's team, whichever end he is at.
@@ -1531,6 +1537,8 @@ export class HoopSim {
     const feet = !ftShot && !lob && reading(this) && read.kind === "jumper" ? READ.feet : 0;
     const later = feet ? READ.hang : 0;
     e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang + later, lift: (rel ? rel[1] : LIFT[read.kind] + run + more) + feet, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
+    // (Park, his very first basket: a wide gold, on the bar and in what counts. rules.ts `wide`.)
+    if (this.wideGold(e, e.shot)) e.shot.pw = e.shot.gw = Math.max(e.shot.pw, this.park!.wide);
     // A fadeaway drifts back off his man.
     if (style === "fade") {
       const d = rimDist(e.x, e.y) || 1;
@@ -1683,6 +1691,8 @@ export class HoopSim {
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
     const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
+    const gold = this.wideGold(e, s) && Math.abs(tm.err) <= s.pw;
+    if (gold) tm.grade = "perfect";
     // (Close in over a man: the thumb decides more of it than the rating does. rim.ts)
     const said = isFt || this.oop ? null : thumbSays(this, read, tm.grade, tm.err, s.auto, open, s.sp ?? 0);
     if (said !== null) tm.delta = said;
@@ -1706,6 +1716,8 @@ export class HoopSim {
     const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist, this.arc.rhythm.has(e.pl.id));
     if (this.arc && s.kind === "jumper" && !s.auto) this.arc.rhythm[perfect ? "add" : "delete"](e.pl.id);
     if (this.park && perfect) make = true;
+    // (And while the gold is wide, what is let go in it goes in: he sees just what counts. Outside it nothing is different.)
+    if (gold) make = true;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;

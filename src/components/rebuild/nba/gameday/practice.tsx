@@ -154,6 +154,8 @@ export interface OnlineGame {
    * (big, top, bottom; "" hides one) and whether the play cards show, or null for the usual buttons.
    */
   career?: (() => { big: string; top: string; low: string; cards: boolean } | null) | undefined;
+  /** One on one: the next man is coming in, and how far into it he is (0…1; null: nobody). The game must stand still for it (comes-in.ts). */
+  nextIn?: (() => number | null) | undefined;
   /** Career: his takeover's emblem while it's on, painted on the floor under him. */
   under?: (() => { key: string; canvas: HTMLCanvasElement; color: string } | null) | undefined;
 }
@@ -307,14 +309,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const tmRef = useRef<0 | 1>(0);
   tmRef.current = tm;
   const quarter = prefs.quarter;
-  const [board, setBoard] = useState({ h: 0, a: 0, q: 1, t: "4:00" });
+  // (A park game says its own from the first moment, also while the court still loads: never a quarter and a shot clock it doesn't have.)
+  const [board, setBoard] = useState(() => (online?.sim.park ? { h: online.sim.score[0], a: online.sim.score[1], q: 0, t: parkBoard(online.sim) } : { h: 0, a: 0, q: 1, t: "4:00" }));
   const [final, setFinal] = useState<Final | null>(null);
   const [round, setRound] = useState(0);
   const sideRef = useRef<0 | 1>(0);
   sideRef.current = side;
   const [team, setTeam] = useState(myPick ?? 0);
   const [play, setPlay] = useState<PlayId>("motion");
-  const [clock, setClock] = useState(24);
+  const [clock, setClock] = useState(online?.sim.park ? 0 : 24);
   /** Arcade: the end of the shot clock, big in the middle (0 = plenty left, or a shot is up). */
   const [late, setLate] = useState(0);
   const [lateMine, setLateMine] = useState(false);
@@ -329,6 +332,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** What SHOOT would be from here on the drive ("DUNK", "LAY-UP", or "" for a shot). */
   const [fin, setFin] = useState("");
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
+  /** He has the ball and has to take it back past the arc first: SHOOT does nothing then. */
+  const off = lab?.big === "TAKE IT BACK";
+  const backAt = useRef<HTMLDivElement>(null);
   const [no3d, setNo3d] = useState(false);
   // No court to show it on: whatever the screen has to say must be seen.
   useEffect(() => {
@@ -722,6 +728,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setTip(false);
         if (ev.perfect && e.team === myTeamRef.current) setWord({ id: ev.n, text: "PERFECT", good: true });
         if (meter.current && ev.e === s.ctrl[0]) meter.current.dataset["grade"] = ev.grade;
+        if (ev.e === s.ctrl[sideRef.current]) help.current?.did("shoot");
         setCall({ id: ev.n, grade: ev.grade, made: null, line: `${spotName(e.x, e.y)} · ${Math.round(ev.chance * 100)}% look` });
       } else if (ev.k === "make" || ev.k === "miss") {
         const made = ev.k === "make";
@@ -936,6 +943,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const nowRole: 0 | 1 = s.game ? (s.offTeam === myTeamRef.current ? 0 : 1) : sideRef.current;
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
+      if (c) c.nextIn = onlineRef.current?.nextIn?.() ?? null;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
       c?.frame(s, kits, now < hold.current ? 0.0001 : dt, me.i);
       // The swipe has had its moment: the stick has him again.
@@ -994,6 +1002,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The arcade game: the buttons light for what he can do, and an arrow says which way the ball is going.
       if (s.arc) arc.current?.frame(s, me, c, { big: shootBtn.current, small: smallBtn.current, heat: heat.current }, () => buzz("light"));
+      // What he has to do before he may shoot, at the nearest place to do it.
+      if (backAt.current) {
+        const a = Math.atan2(me.x - CT.rimX, Math.max(6, me.y - CT.rimY)), r = CT.arc + 2.5;
+        const p = c?.project(CT.rimX + Math.sin(a) * r, CT.rimY + Math.cos(a) * r, 0);
+        const box = root.current;
+        if (p && box) backAt.current.style.transform = `translate(${Math.min(box.clientWidth - 90, Math.max(90, p[0])).toFixed(0)}px, ${Math.min(box.clientHeight - 30, Math.max(120, p[1])).toFixed(0)}px) translate(-50%, -50%)`;
+      }
       if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
@@ -1126,6 +1141,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const STICK_FULL = 0.58;
   /** With swipes on, a quick tap on a teammate over here throws it to him too: told from the stick when the thumb lifts, so it never costs him the stick. */
   const tapAt = useRef({ t: 0, x: 0, y: 0, far: 0 });
+  /** The touch that was told as walking. */
+  const walked = useRef(-1);
   const stickDown = (e: React.PointerEvent) => {
     if (!root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
@@ -1149,6 +1166,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
     }
     if (stickId.current !== null) return;
+    walked.current = -1;
     stickId.current = e.pointerId;
     tapAt.current = { t: performance.now(), x, y, far: 0 };
     stickAt.current = [e.clientX, e.clientY];
@@ -1179,6 +1197,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     // A small dead zone so a resting thumb doesn't creep; a full run by a little past half way out.
     const v = m < STICK_DEAD ? 0 : Math.min(1, (m - STICK_DEAD) / (R * STICK_FULL - STICK_DEAD));
     point(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
+    // (He walks: once a touch.)
+    if (v > 0.5 && walked.current !== e.pointerId) (walked.current = e.pointerId), help.current?.did("walk");
   };
   const stickUp = (e: React.PointerEvent) => {
     if (stickId.current !== e.pointerId) return;
@@ -1236,9 +1256,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           <div ref={knob} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-foreground/80" />
         </div>
 
-        {/* Over the shooter: his name, and the call on his last release. */}
-        {who && (
-          <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap">
+        {/* Over the shooter: his name, and the call on his last release. (Not before the court is there: it would stand in the corner, over Pause.) */}
+        {who && up && !no3d && (
+          <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap" style={{ transform: "translate(-999px,-999px)" }}>
             {call && GRADE_WORD[call.grade] && !(arcade && (call.grade === "perfect" || call.grade === "good")) && (
               <div key={call.id} className={`nbp-pop font-display text-3xl leading-none drop-shadow ${GRADE_CLASS[call.grade]}`}>
                 {GRADE_WORD[call.grade]}
@@ -1250,6 +1270,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               <div ref={meterBest} className="nbp-meter-best" />
               <div ref={meterFill} className="nbp-meter-fill" />
             </div>
+          </div>
+        )}
+
+        {off && (
+          <div ref={backAt} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display text-3xl leading-none text-warning drop-shadow-[0_2px_4px_rgb(0_0_0/.9)]">
+            Take it back here
           </div>
         )}
 
@@ -1286,7 +1312,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {heatBar(0)}
               </div>
               <div className="text-center">
-                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
+                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : board.t === "WINS" ? "NEXT" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
                 <div className="text-[13px] font-bold leading-tight tabular-nums">{board.t}</div>
               </div>
               <div className="text-center">
@@ -1514,10 +1540,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             onPointerUp={shootLift}
             onPointerCancel={shootLift}
             onContextMenu={(e) => e.preventDefault()}
+            data-off={off || undefined}
             className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
+            {/* (While he has to take it back it is no button to press: gray, and what to do stands at the arc.) */}
+            {loose ? "JUMP" : fin && !side ? fin : off ? "SHOOT" : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
         {apart && !intro.on ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}

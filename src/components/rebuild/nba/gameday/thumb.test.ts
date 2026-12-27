@@ -4,7 +4,7 @@ import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
-import { glassTime, LESSON, lessonFor, lessonOf, TEACH } from "./teach";
+import { defends, glassTime, LESSON, lessonFor, lessonOf, STAYS, TEACH, goldSteal } from "./teach";
 import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, tooSoon, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
@@ -217,7 +217,59 @@ describe("basketball's right thumb", () => {
     s.ball.state = "held";
     s.phase = "ft";
     expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
-    for (const l of Object.values(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(4);
+    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : k === "guard" || k === "take" ? 6 : 4);
+  });
+  it("one on one: how he walks, how he shoots, then the rest, and nothing waits for a pass nobody can throw", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    const d = s.ents[me.man]!;
+    [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
+    Object.defineProperty(s, "ents", { value: Object.assign([...s.ents].slice(0, 2), { [me.i]: me, [d.i]: d }) });
+    (s.ents as { length: number }).length = 2;
+    if (!s.ents[me.man]) Object.assign(me, { man: s.ents.findIndex((e) => e && e !== me) });
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "def", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
+    // On defense it isn't said how to shoot, and nothing else before he knows.
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1, attack: 2, cross: 2 }, null)).not.toBe("pass");
+  });
+  it("Park with teammates: walking and shooting come first there too, in the full-court game they don't", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    [me.x, me.y, me.act] = [25, 28, "idle"];
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
+    Object.assign(s, { park: { clear: true, check: null } });
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
+  });
+  it("Park, the first time he defends: stay in front of the man with the ball, once; then when STEAL gets it", () => {
+    const s = game([false, true]);
+    const h = s.ents[s.ball.holder]!;
+    const me = s.ents[h.man]!;
+    [me.x, me.y, h.act] = [h.x, h.y - 3, "idle"];
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
+    Object.assign(s, { park: { clear: true, check: null } });
+    const other = s.ents.find((e) => e.side === me.side && e !== me)!;
+    expect(lessonFor(s, other, "def", { walk: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("guard");
+    // (Who has long been defending is told nothing.)
+    for (const l of [{ steal: 12 }, { steal: 7, block: 5 }, { stay: 2 }]) expect([defends(l), lessonFor(s, me, "def", { walk: 1, ...l }, null)]).toEqual([true, null]);
+    expect([defends({}), defends({ guard: 1, steal: 3 }), defends({ take: 1 }), defends({ saw_take: 3 })]).toEqual([false, false, true, true]);
+    // Then what to watch for, near him, until he has seen it or three times.
+    expect(lessonFor(s, me, "def", { walk: 1, guard: 1 }, null)).toBe("take");
+    for (const l of [{ take: 1 }, { saw_take: 3 }]) expect(lessonFor(s, me, "def", { walk: 1, guard: 1, ...l }, null)).toBeNull();
+    me.y = h.y - 12;
+    expect(lessonFor(s, me, "def", { walk: 1, guard: 1 }, null)).toBeNull();
+    // (He has picked it up, shut down: gold for a moment.)
+    me.y = h.y - 3;
+    expect(goldSteal(s, me)).toBe(false);
+    Object.assign(h, { lock: 20 });
+    s.arc!.safe.e = -1;
+    s.arc!.tell = null;
+    expect(goldSteal(s, me)).toBe(true);
   });
   it("counts what he did as the lesson it was", () => {
     expect(lessonOf({ k: "move", kind: "spin", way: null, rim: true }, "ball")).toBe("attack");

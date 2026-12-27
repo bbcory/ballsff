@@ -49,6 +49,8 @@ const FADE_ELSE = { from: 31, years: [3.5, 4.5, 5.5, 6], late: 7 };
 export const growth: GrowthTable = {
   groups: GROWTH_GROUPS,
   physical: PHYSICAL,
+  // Counted over whole careers (CAREER-GROWTH.md): with a fifth off he is, year by year, where he was before.
+  lesson: 0.8,
   age(pos, age) {
     // Fast through 23, slower to 27, steady to 30, then a trickle: skill and reads never stop, they just slow down.
     const gain = age <= 23 ? 1 : age <= 27 ? 1 - (age - 23) * 0.1 : age <= 30 ? 0.6 - (age - 27) * 0.05 : Math.max(0.2, 0.45 - (age - 30) * 0.05);
