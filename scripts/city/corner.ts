@@ -26,7 +26,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shove, turnTo, walk, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
-import { heard } from "./life";
+import { heard as lifeHeard } from "./life";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -410,7 +410,7 @@ if (LIVE) {
     if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
     // (The street's small stories say themselves what of them is heard. Not after the page has slept.)
-    if (t > was && t - was < 0.5) for (const h of heard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
+    if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
     const dt = Math.min(0.1, Math.max(0, t - was));
     now.move(t, dt);
     was = t;
