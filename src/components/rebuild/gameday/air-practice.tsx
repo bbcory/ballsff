@@ -26,7 +26,7 @@ import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { Again, AGAIN, againOn } from "./again";
 import { AirCam } from "./air-shot";
 import { CatchCam, keepView, keptView, nextView, seesOf, VIEW_NAME, type CatchView } from "./catch-cam";
-import { CatchHits, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
+import { CatchHits, lostWord, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { RunMove } from "./audio/foot";
 import type { Stage } from "./stage3d";
@@ -411,7 +411,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           // (He covers: a hand on it is what he is there for, and has a word of its own.)
           const covers = s instanceof CoverOne || s instanceof YouCover;
           // (The quarterback has kept it himself: nobody has caught anything.)
-          if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(covers ? "corner" : s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
+          if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(covers ? "corner" : s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined, covers || (s instanceof TwoOnTwo && (s.wr !== s.me || s.thrownAway)) ? null : lostWord(s.end));
           if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
