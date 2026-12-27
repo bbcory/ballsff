@@ -1,0 +1,161 @@
+/**
+ * City · the first street corner: what is across the bay. The end of the street is the middle of the picture, so this is where the town says what
+ * it is: a small place that plays, looking over at something bigger. Shapes only (they go into the street's one draw of solid things) and pictures
+ * the wall sheet already has; the haze between the layers comes from how far off each one stands. `look` picks a direction to try:
+ * a the arena across the water, b the bridge, c a wall of downtown; the lighthouse and the clouds are in all of them.
+ */
+import * as THREE from "three";
+import { at, col, type cones, type dots } from "@/components/park/courts/kit";
+import type { Faces, Twin, UV, V3 } from "./corner-kit";
+import { seaY } from "./corner-ground";
+
+export type FarLook = "a" | "b" | "c" | "ab";
+export interface FarKit {
+  night: boolean;
+  T: Twin;
+  F: Faces;
+  /** The see-through draw (clouds). */
+  X: Faces;
+  halos: Parameters<typeof dots>[0];
+  beams: Parameters<typeof cones>[0];
+  rnd: () => number;
+  farBlock: UV[];
+  tower: UV;
+  cloud: UV;
+  bar: (a: V3, b: V3, r: number, c: THREE.Color, r2?: number) => void;
+}
+const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+/** Where the lighthouse's lamp is (the scene turns its beam). */
+export const LIGHTHOUSE: V3 = [14, 0, -1000];
+
+export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
+  const { T, F, night, halos, rnd } = k;
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) => T.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
+  const tube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, sides = 10) => T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, sides), c, at(x, (y0 + y1) / 2, z), more);
+  const lump = (x: number, z: number, w: number, h: number, d: number, c: string, sink = 3) => T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - sink, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+
+  // ── the lighthouse on its rock, at the mouth of the bay ──────────────────
+  const [lx, , lz] = LIGHTHOUSE;
+  const ly = seaY(lz);
+  lump(lx - 6, lz, 46, 16, 26, "#6a6258", 4);
+  lump(lx + 30, lz + 8, 22, 9, 16, "#5a544c", 3);
+  tube(lx, lz, ly + 8, ly + 112, 8.5, 5.2, col("#f6efe2"), {}, 12);
+  for (const [y0, y1] of [[30, 48], [70, 86]] as const) tube(lx, lz, ly + y0, ly + y1, 8.6 - (y0 / 104) * 3.2, 8.6 - (y1 / 104) * 3.2, col("#c8423a"), {}, 12);
+  tube(lx, lz, ly + 112, ly + 114, 7.4, 7.4, col("#27324f"), {}, 12);
+  tube(lx, lz, ly + 114, ly + 125, 4.4, 4.4, col("#fff3c8"), { glow: c3(12, 9.5, 4.5), dayGlow: c3(1.0, 0.95, 0.8) }, 10);
+  T.add(new THREE.ConeGeometry(6, 7, 10), col("#c8423a"), at(lx, ly + 128.5, lz));
+  // (The keeper's house beside it.)
+  box(lx - 30, lx - 12, ly + 8, ly + 22, lz - 8, lz + 8, col("#f3e6cc"));
+  box(lx - 32, lx - 10, ly + 22, ly + 27, lz - 10, lz + 10, col("#a5533c"));
+  const lamp: V3 = [lx, ly + 119.5, lz];
+  if (night) halos.push({ at: lamp, size: 70, kind: 0, c: c3(1.0, 0.8, 0.4) }, { at: [lx - 21, ly + 15, lz + 9], size: 9, kind: 2, c: c3(1.0, 0.7, 0.35) });
+
+  // ── a nearer headland on the right, with the houses of the next town on it ─
+  lump(1250, -1900, 900, 150, 300, "#2f5a4a");
+  lump(700, -1750, 420, 70, 200, "#3a6a50");
+  for (let i = 0; i < 26; i++) {
+    const [x, z] = [330 + rnd() * 900, -1700 - rnd() * 120];
+    const y = seaY(z) + 28 + rnd() * 70 * Math.min(1, (x - 300) / 500);
+    const [w, h] = [18 + rnd() * 22, 12 + rnd() * 14];
+    box(x, x + w, y, y + h, z - 14, z, col(["#f3e6cc", "#e8a58c", "#f6efe2", "#d8c39a"][i % 4]!));
+    box(x - 2, x + w + 2, y + h, y + h + 5, z - 16, z + 2, col(["#a5533c", "#8a5a44", "#1f8f95"][i % 3]!));
+    if (night && rnd() < 0.8) halos.push({ at: [x + w / 2, y + h * 0.5, z + 1], size: 16, kind: 2, c: c3(1.0, 0.72, 0.36) });
+  }
+
+  // ── a: the arena across the water ────────────────────────────────────────
+  if (look === "a" || look === "ab") {
+    const [ax, az] = [215, -1500];
+    const ay = seaY(az);
+    lump(ax + 40, az - 20, 620, 26, 150, "#3f6a52", 6);
+    const ring = (r0: number, r1: number, y0: number, y1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
+      T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 36, 1, true), c, new THREE.Matrix4().compose(new THREE.Vector3(ax, ay + (y0 + y1) / 2, az), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.72)), more);
+    // The bowl: a coral foot, pale stands that lean out, a roof edge that is lit on game nights.
+    ring(172, 176, 14, 44, col("#27324f"));
+    ring(176, 212, 44, 104, col("#e8735a"));
+    ring(212, 226, 104, 112, col("#27324f"), { glow: c3(5.5, 4.6, 3.2) });
+    ring(226, 196, 112, 120, col("#f6efe2"), { glow: c3(2.6, 2.3, 1.9) });
+    // (Ribs up the stands, so the low sun has something to catch; doors in the foot.)
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const [x0, z0, x1, z1] = [ax + Math.cos(a) * 178, az + Math.sin(a) * 178 * 0.72, ax + Math.cos(a) * 215, az + Math.sin(a) * 215 * 0.72];
+      if (Math.sin(a) > -0.15) k.bar([x0, ay + 44, z0], [x1, ay + 105, z1], 3.4, col("#f6efe2"));
+      if (night && Math.sin(a) > 0.1 && i % 2) halos.push({ at: [ax + Math.cos(a) * 175, ay + 26, az + Math.sin(a) * 175 * 0.72 + 2], size: 20, kind: 2, c: c3(1.0, 0.75, 0.4) });
+    }
+    // Four masts of floodlights, the thing you see from every street.
+    for (const [dx, dz] of [[-236, 40], [236, 40], [-200, -150], [200, -150]] as const) {
+      const [mx, mz] = [ax + dx, az + dz];
+      tube(mx, mz, ay + 10, ay + 236, 4.2, 2.4, col("#c9cdd2"), {}, 8);
+      const toward = dx > 0 ? -1 : 1;
+      box(mx - 34, mx + 34, ay + 224, ay + 266, mz - 3, mz + 3, col("#27324f"));
+      box(mx - 27, mx + 27, ay + 231, ay + 259, mz + 3, mz + 5, col("#f4f1e6"), { glow: c3(13, 12.5, 11), dayGlow: c3(1.05, 1.03, 0.98) });
+      if (night) {
+        halos.push({ at: [mx, ay + 245, mz + 8], size: 210, kind: 0, c: c3(0.8, 0.82, 0.86) });
+        k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.34, 0.36, 0.4) });
+      }
+    }
+    // The glow that stands over it when a game is on.
+    if (night) halos.push({ at: [ax, ay + 150, az], size: 620, kind: 0, c: c3(0.3, 0.3, 0.3) });
+    // Its car park's lamps, and the quay in front.
+    box(ax - 420, ax + 460, ay + 4, ay + 12, az + 150, az + 170, col("#b9ad9c"));
+    if (night) for (let x = -400; x <= 440; x += 56) halos.push({ at: [ax + x, ay + 30, az + 172], size: 13, kind: 2, c: c3(1.0, 0.8, 0.5) });
+  }
+
+  // ── b: the bridge across the whole gap ───────────────────────────────────
+  if (look === "b" || look === "ab") {
+    const z = look === "ab" ? -2500 : -1900;
+    const y = seaY(z);
+    const red = col("#c8553f");
+    const [t0, t1] = look === "ab" ? [-230, 640] : [-60, 560];
+    const [deck, top] = [y + 120, y + (look === "ab" ? 430 : 520)];
+    box(-3200, 3200, deck - 9, deck + 5, z - 22, z + 22, red);
+    box(-3200, 3200, deck + 5, deck + 9, z + 20, z + 22, col("#f3e6cc"));
+    for (const tx of [t0, t1]) {
+      for (const s of [-1, 1]) box(tx - 13, tx + 13, y - 4, top, z + s * 26 - 9, z + s * 26 + 9, red);
+      for (const yy of [deck + 80, top - 60, top - 8]) if (yy > deck + 30) box(tx - 10, tx + 10, yy - 12, yy + 12, z - 26, z + 26, red);
+      box(tx - 30, tx + 30, y - 6, y + 30, z - 44, z + 44, col("#8a8378"));
+      if (night) halos.push({ at: [tx, top + 6, z + 30], size: 26, kind: 2, c: c3(1.0, 0.14, 0.1) });
+    }
+    // The cables: a long curve between the towers, a half one to each shore, hangers down to the road.
+    const span = (xa: number, xb: number, ya: number, yb: number, sag: number, n: number) => {
+      const pt = (u: number): V3 => [xa + (xb - xa) * u, ya + (yb - ya) * u - sag * 4 * u * (1 - u), z + 27];
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [pt(i / n), pt((i + 1) / n)];
+        k.bar(p, q, 2.6, red);
+        if (i) k.bar(p, [p[0], deck, p[2]], 0.9, red);
+      }
+    };
+    span(t0, t1, top, top, top - deck - 30, 22);
+    span(t0 - 620, t0, deck, top, 60, 10);
+    span(t1, t1 + 620, top, deck, 60, 10);
+    if (night) for (let x = -2400; x <= 2400; x += 70) halos.push({ at: [x, deck + 16, z + 24], size: 15, kind: 2, c: c3(1.0, 0.8, 0.46) });
+  }
+
+  // ── c: more of downtown, in three depths ─────────────────────────────────
+  if (look === "c" || look === "ab") {
+    const rows: [number, number, number, number, number][] = look === "ab" ? [[-1250, -430, -40, 7, 400], [-1800, -600, -20, 8, 560]] : [[-1150, -620, 380, 12, 300], [-1600, -900, 560, 14, 400], [-2200, -1200, 700, 14, 480]];
+    for (const [z, x0, x1, n, most] of rows)
+      for (let i = 0; i < n; i++) {
+        const w = ((x1 - x0) / n) * (0.55 + rnd() * 0.4);
+        const x = x0 + ((x1 - x0) / n) * i;
+        const h = most * (0.3 + rnd() * 0.7) * (0.6 + 0.4 * Math.sin((i / n) * Math.PI));
+        const y = seaY(z) - 4;
+        const tall = h > most * 0.62;
+        const tint = c3(0.85 + rnd() * 0.3, 0.9 + rnd() * 0.2, 0.95 + rnd() * 0.2);
+        F.wall([x, y, z], [x + w, y, z], h, tall ? k.tower : k.farBlock[i % 2]!, { cell: 80, glow: c3(2.4, 2.0, 1.4), tint });
+        F.wall([x + w, y, z], [x + w, y, z - w * 0.8], h, tall ? k.tower : k.farBlock[(i + 1) % 2]!, { cell: 80, glow: c3(2.0, 1.7, 1.2), tint: tint.clone().multiplyScalar(1.12) });
+        if (tall) {
+          tube(x + w / 2, z - w * 0.4, y + h, y + h + 40 + rnd() * 50, 1.6, 0.5, col("#c9cdd2"), {}, 6);
+          if (night) halos.push({ at: [x + w / 2, y + h + 60, z - w * 0.4], size: 22, kind: 2, c: c3(1.0, 0.13, 0.09) });
+        } else box(x + w * 0.2, x + w * 0.6, y + h, y + h + 12, z - w * 0.5, z - w * 0.2, col("#8a9096"));
+      }
+  }
+
+  // ── clouds: a few big soft ones low over the bay ─────────────────────────
+  const sky: [number, number, number, number][] = [[-2600, 760, 2300, 0.9], [-300, 1150, 2900, 1], [1900, 640, 2000, 0.8], [3600, 980, 2600, 0.9], [900, 1650, 3400, 0.7], [-4200, 1300, 3000, 0.8]];
+  sky.forEach(([x, y, w, a], i) => {
+    const z = -5600 - (i % 3) * 300;
+    const u: UV = i % 2 ? [k.cloud[2], k.cloud[1], k.cloud[0], k.cloud[3]] : k.cloud;
+    k.X.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + w * 0.3, z], [x - w / 2, y + w * 0.3, z], u, { cell: 9999, flat: c3(1.28 * a, 1.08 * a, 0.96 * a), flatNight: c3(0.075 * a, 0.09 * a, 0.15 * a) });
+  });
+  return { lamp };
+}

@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
+import { farShore, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
@@ -31,7 +32,7 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
 }
 
-export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean }): Corner {
+export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean; far?: FarLook }): Corner {
   const { night, keep } = o;
   const group = new THREE.Group();
   const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
@@ -56,7 +57,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   ];
   const DAY = { sunC: c3(2.7, 1.85, 1.05), shade: c3(0.2, 0.25, 0.41), top: c3(0.15, 0.2, 0.33), haze: c3(1.0, 0.86, 0.74) };
   const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
-  const FAR = { thick: 0.0011, clear: 180 };
+  const FAR = { thick: 0.0003, clear: 180 };
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   const moon = new THREE.Vector3(...MOON).normalize();
 
@@ -357,12 +358,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   tube(100, -30, 41, 49, 4, 4, col("#8a5a44"));
   T.add(new THREE.ConeGeometry(4.4, 2.6, 10), col("#6d4a35"), at(100, 50.3, -30));
   for (const [dx, dz] of [[-2.8, -2.8], [2.8, -2.8], [-2.8, 2.8], [2.8, 2.8]] as const) tube(100 + dx, -30 + dz, 38, 41, 0.2, 0.2, col("#3a3f48"));
-  // Past Gull Lane on the right: the shed where boards are kept, low, so the sun comes over it.
-  F.wall([28, 0.5, -150], [28, 0.5, -104], 15, L.shed, { cell: 5, glow: c3(2, 1.7, 1.2) });
-  F.wall([28, 0.5, -104], [74, 0.5, -104], 15, L.white, { cell: 5, tint: col("#2f8f9a") });
-  F.wall([28, 0.5, -170], [28, 0.5, -150], 15, L.white, { cell: 5, tint: col("#2f8f9a") });
-  box(27, 75, 15.5, 16.2, -171, -103, col("#f3e6cc"));
-  block({ x0: 28, x1: 74, y0: 0, y1: 16, z0: -170, z1: -104 });
+  // Past Gull Lane on the right the town stops: sand, the boardwalk, and the whole bay to look at.
 
   // ── the street's own things ─────────────────────────────────────────────
   post(-13.2, -6, 1);
@@ -377,7 +373,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   palm(-14.6, -150, 31, [-1, -2]);
   palm(14.6, -182, 27, [2, 0]);
   for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
-  for (let x = -150; x <= 190; x += 34) if (Math.abs(x) > 20) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
+  for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.2, 12);
   slung([-13.2, 13.2, -6], [15, 11.2, -3], 1.8, 10);
   slung([-24, 18, -30], [26, 16, -34], 3, 16);
@@ -411,10 +407,10 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   bar([-200, 4, -213], [220, 4, -213], 0.12, col("#f3e6cc"));
   bar([-200, 2.3, -213], [220, 2.3, -213], 0.07, col("#f3e6cc"));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - 3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
-  hill(1500, -2900, 1500, 210, 400, "#3f5f58");
-  hill(700, -3300, 900, 150, 300, "#46685f");
-  hill(-1900, -3100, 1400, 260, 400, "#3f5f58");
-  hill(-600, -3600, 700, 120, 300, "#4a6a62");
+  hill(1500, -2900, 1500, 210, 400, "#2a4f4a");
+  hill(700, -3300, 900, 150, 300, "#34605a");
+  hill(-1900, -3100, 1400, 260, 400, "#2a4f4a");
+  hill(-600, -3600, 700, 120, 300, "#3a625c");
   const boats: [number, number, number][] = [[-10, -640, 26], [70, -900, 22], [-90, -1300, 20], [240, -560, 28], [330, -1100, 20], [-240, -820, 22]];
   for (const [x, z, s] of boats) {
     if (!night) C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
@@ -436,6 +432,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
     }
   }
+  // Across the bay: the lighthouse, the next town, and whichever of the big things is being tried.
+  const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "a");
   // Downtown: the tower, and lower blocks round it and behind the cream one.
   const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
     F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
@@ -645,6 +643,13 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     return 170 * ((p - 42) / 8) ** 2;
   };
   if (halos.length) group.add(dots(halos, keep, u.t));
+  // The lighthouse's lamp goes round: two long beams, one behind the other.
+  const sweep = new THREE.Group();
+  sweep.position.set(...shore.lamp);
+  if (night && !o.lite) {
+    sweep.add(cones([{ from: [0, 0, 0], to: [900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }, { from: [0, 0, 0], to: [-900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }], keep, u.t, 0.2));
+    group.add(sweep);
+  }
   if (beams.length && !o.lite) group.add(cones(beams, keep, u.t, 0.2));
 
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
@@ -678,6 +683,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
           under.needsUpdate = true;
         }
       }
+      sweep.rotation.y = t * 0.5;
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;

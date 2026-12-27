@@ -73,7 +73,7 @@ async function stand(night: boolean): Promise<Stand> {
   const places: ((upright: boolean) => void)[] = [];
   const scene = new THREE.Scene();
   const t0 = performance.now();
-  const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE });
+  const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "a") as "a" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   Object.assign(stats, place.counts);
   scene.add(place.group, ...place.lights);
@@ -247,6 +247,10 @@ const count = () => {
 };
 count();
 stats["lastPictureMs"] = +ms.toFixed(1);
+// (save=name: the picture goes to the server that serves this page, which writes it to a file: corner-serve.ts.)
+if (q.get("save")) {
+  await fetch(`/shot?name=${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((b2) => ok(b2!))) }).catch(() => undefined);
+}
 document.title = "done";
 waiting?.remove();
 

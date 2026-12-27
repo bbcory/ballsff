@@ -843,6 +843,7 @@ export interface Cuts {
   bush: UV;
   sail: UV;
   net: UV;
+  cloud: UV;
 }
 /** The sheet of things with holes in them. */
 export function cuts(a: Atlas): Cuts {
@@ -976,5 +977,38 @@ export function cuts(a: Atlas): Cuts {
       c.stroke();
     }
   });
-  return { frond, link, pennant, flag, gull, bush, sail, net };
+  // A cloud: heaps of soft white, flat and a little warm underneath.
+  const cloud = a.slot(384, 120, (c, _g, w, h) => {
+    const r = roll(77);
+    const puff = (x: number, y: number, rad: number, a2: number) => {
+      const gr = c.createRadialGradient(x, y, rad * 0.15, x, y, rad);
+      gr.addColorStop(0, `rgba(255,255,255,${a2})`);
+      gr.addColorStop(0.6, `rgba(255,252,246,${a2 * 0.75})`);
+      gr.addColorStop(1, "rgba(255,250,240,0)");
+      c.fillStyle = gr;
+      c.beginPath();
+      c.arc(x, y, rad, 0, 7);
+      c.fill();
+    };
+    for (let i = 0; i < 46; i++) {
+      const u = r();
+      const top = Math.sin(Math.PI * u) ** 0.7;
+      puff(26 + u * (w - 52), h * 0.72 - r() * top * h * 0.5, 14 + r() * 20 * (0.4 + top), 0.5);
+    }
+    // (Its flat foot, in the shade of itself.)
+    const sh = c.createLinearGradient(0, h * 0.55, 0, h * 0.92);
+    sh.addColorStop(0, "rgba(150,130,150,0)");
+    sh.addColorStop(1, "rgba(150,130,150,0.55)");
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = sh;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = "destination-out";
+    const cutLow = c.createLinearGradient(0, h * 0.78, 0, h);
+    cutLow.addColorStop(0, "rgba(0,0,0,0)");
+    cutLow.addColorStop(1, "rgba(0,0,0,1)");
+    c.fillStyle = cutLow;
+    c.fillRect(0, h * 0.78, w, h * 0.22);
+    c.globalCompositeOperation = "source-over";
+  });
+  return { frond, link, pennant, flag, gull, bush, sail, net, cloud };
 }
