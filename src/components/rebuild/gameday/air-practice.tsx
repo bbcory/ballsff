@@ -174,6 +174,10 @@ export interface OneHooks {
   ended(s: { end: AirEnd | null; mode?: string; ran?: { td?: boolean; yards?: number } | null | undefined; ready?: boolean | undefined }): void;
   /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
   sees?(s: AirPractice, at: (x: number, y: number, z: number) => readonly [number, number, number, boolean]): void;
+  /** Two phones (lib/park/net/one-two.ts): the world for the ball `next` just named is theirs to make. */
+  make?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number] }): AirPractice;
+  /** Two phones: asked in every picture; true: ask for the next ball now, whatever this one shows. */
+  wants?(s: AirPractice): boolean;
 }
 /** His thumbs and what stands at the top keep clear of the notch and of the home bar's end. (Without a notch 1.5 and 0.75 rem, as it was.) */
 const EDGES = { "--al": "max(1.5rem, calc(var(--side-l, 0px) + 0.5rem))", "--ar": "max(1.5rem, calc(var(--side-r, 0px) + 0.5rem))", "--at": "max(0.75rem, var(--side-l, 0px))", "--au": "max(0.75rem, var(--side-r, 0px))" } as CSSProperties;
@@ -264,7 +268,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), rng = makeRng(set ? 500 : freshSeed());
     // (The rules make its balls themselves: where they start, how much sooner each comes.)
-    sim.current = one && asked?.breaks ? coverOne({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
+    sim.current = one && asked?.breaks ? coverOne({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
     if (was) sim.current.takes(was);
     sim.current.feel = props.current.feel;
     cut.current = true;
@@ -356,7 +360,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           haptic(s.carry.over === "touchdown" && his ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
         if (s.end) props.current.one?.ended(s);
-        if (s.end && s.ready) (tail = []), next();
+        if ((s.end && s.ready) || props.current.one?.wants?.(s)) (tail = []), next();
       }
       const now2 = sim.current!;
       // (A place with a board of its own shows his points and his best on it.)
