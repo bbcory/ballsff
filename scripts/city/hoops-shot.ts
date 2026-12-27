@@ -1,16 +1,12 @@
 // The basketball part of town, pictures of both places by day and by night, on this PC in a Chrome without a window:
 //   bun scripts/city/hoops-shot.ts <folder> [place=street,gym] [hour=day,night] [wide,tall] [more of the page's own settings, as a=b&c=d]
 import { mkdirSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
-import { crowd } from "./crowd-plugin";
+import { serveHoops } from "./hoops-serve";
 const [out = "", places = "street,gym", hours = "day,night", ways = "wide", more = ""] = process.argv.slice(2);
 if (!out) throw new Error("which folder?");
 mkdirSync(out, { recursive: true });
-const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const port = 5391;
-const v = await createServer({ configFile: false, plugins: [crowd], root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port, strictPort: true, fs: { strict: false } }, logLevel: "error" });
-await v.listen();
+const port = Number(process.env.PORT ?? 5397);
+const v = await serveHoops(port);
 const debug = 9391;
 const chrome = Bun.spawn([process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${debug}`, `--user-data-dir=${out}/profile`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${debug}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);

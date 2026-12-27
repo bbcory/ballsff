@@ -244,6 +244,9 @@ export interface Place {
   spots: Record<string, [number, number, number, number]>;
   looks: Record<string, number>;
   counts: Record<string, number>;
+  /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
+  stood: [number, number][];
+  walkers(t: number): [number, number][];
   /** Where one looks from and to, on its side and upright. */
   cam: { wide: View; tall: View };
 }
@@ -376,6 +379,13 @@ export function finishPlace(k: Tools, o: {
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
+    stood: [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])],
+    walkers: (t) =>
+      goers.map((w): [number, number] => {
+        const m = (w.off + w.pace * t) % (2 * w.far);
+        const along = m < w.far ? m : 2 * w.far - m;
+        return [w.at.x + Math.sin(w.at.turn) * along, w.at.z + Math.cos(w.at.turn) * along];
+      }),
     counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
       u.t.value = t;

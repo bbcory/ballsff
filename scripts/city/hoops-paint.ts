@@ -7,8 +7,8 @@ import { brick, CREAM, HAND, INK, plaster, rr, SIGN, streaks, SUN, TEAL, text, T
 import { word } from "@/components/park/courts/kit";
 
 type C2 = CanvasRenderingContext2D;
-/** Whose night it is: the second of the eight (park/game/teams.ts). */
-export const BOSS = { name: "RIM RATTLERS", a: "#b3261e", b: "#1b1b1b" } as const;
+/** Whose night it is: the team of the man he meets next at the Cage (hoops.ts says it before a street is built). Until then the second of the eight. */
+export const BOSS = { name: "RIM RATTLERS", a: "#b3261e", b: "#1b1b1b" };
 
 export interface Signs {
   boss: UV;
@@ -91,11 +91,14 @@ export function signs(a: Atlas): Signs {
     brick(c, w, h, 41, [120, 62, 50], 6);
     c.save();
     c.globalAlpha = 0.93;
-    c.fillStyle = "#e9b44a";
+    // (A sunny wall, but for a team in orange or yellow a blue one: they have to stand out from it.)
+    const [red, green] = [parseInt(BOSS.a.slice(1, 3), 16), parseInt(BOSS.a.slice(3, 5), 16)];
+    const [base, ray, pale] = red > 170 && green > 80 ? ["#2a7f8a", "#1f6b78", "#4aa3a8"] : ["#e9b44a", "#e07a3a", "#efc25e"];
+    c.fillStyle = base;
     c.fillRect(0, h * 0.06, w, h * 0.94);
     // Rays from behind them.
     for (let i = 0; i < 22; i += 1) {
-      c.fillStyle = i % 2 ? "#e07a3a" : "#efc25e";
+      c.fillStyle = i % 2 ? ray : pale;
       c.beginPath();
       c.moveTo(w * 0.5, h * 1.05);
       c.lineTo(w * 0.5 + Math.cos(Math.PI * (1 + i / 22)) * w, h * 1.05 + Math.sin(Math.PI * (1 + i / 22)) * w);
@@ -161,8 +164,9 @@ export function signs(a: Atlas): Signs {
     c.fillStyle = BOSS.a;
     c.fillRect(0, 0, w, 34);
     text(c, "TONIGHT AT THE CAGE", w / 2, 18, TEXT(21), "#fff");
-    text(c, "RIM", w / 2, 66, HAND(48), "#fff");
-    text(c, "RATTLERS", w / 2, 114, HAND(48), "#fff");
+    const [one = "", ...more] = BOSS.name.split(" ");
+    text(c, one, w / 2, 66, HAND(48), "#fff", "center", w - 30);
+    text(c, more.join(" "), w / 2, 114, HAND(48), "#fff", "center", w - 30);
     glows(g, 0, 0, w, h, 0.5);
   });
   // The Old Gym: brick with stone, tall arched windows with the light on inside.

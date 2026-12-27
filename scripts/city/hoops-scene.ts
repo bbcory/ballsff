@@ -167,6 +167,8 @@ export function street(o: PlaceOptions): Place {
   if (night) halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
   G.wall([cx0 - 0.25, 4, -83], [cx0 - 0.25, 4, -71], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
   G.wall([cx0 + 2, 3.6, cz1 + 0.3], [cx0 + 12, 3.6, cz1 + 0.3], 5, M.cageBoard, { cell: 6, glow: c3(1.3, 1.2, 1.1) });
+  // (The court keeper's bucket, upside down.)
+  tube(24.6, -98, 0.5, 1.95, 0.95, 0.75, col("#8b98a0"));
   hoop((cx0 + cx1) / 2, cz0 + 5, 1);
   hoop((cx0 + cx1) / 2, cz1 - 5, -1);
   // (At night the light stands in it like water: seen from the Square, it is the one white thing in the part.)
@@ -264,7 +266,7 @@ export function street(o: PlaceOptions): Place {
     ["mother", 18.4, -72, 0.1, 0.5, "walk"],
     ["runner", 9.4, -96, Math.PI, 0, "walk"],
     ["grandpa", -19.4, -112, 0.4, 0, "walk"],
-    ["teen", 19.4, -90, R, 0.5],
+    ["teen", 18.6, -103, 0.5, 0.5],
     ["big-man", -18.6, -138, 0.3, 0.5],
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
