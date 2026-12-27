@@ -24,6 +24,8 @@ AIR.update({
     "one": ((0.13, 0.36, 0.24, 0.6), (0.11, 0.06, -0.06, 1.1)),
     "heel": ((0.12, 0.36, -0.30, 1.2), (0.11, 0.07, 0.02, 0.9)),
     "sit": ((0.14, 0.34, 0.30, 0.1), (0.14, 0.34, 0.30, 0.1)),
+    # (sits there until he has let it go and well after: "sit" shoots them straight at that moment)
+    "seat": ((0.14, 0.34, 0.30, 0.1), (0.14, 0.34, 0.30, 0.1)),
     "outR": ((0.40, 0.16, 0.0, 0.5), (0.05, 0.08, -0.06, 1.1)),
     "outL": ((0.05, 0.08, -0.06, 1.1), (0.40, 0.16, 0.0, 0.5)),
 })
@@ -51,7 +53,7 @@ def make_raw():
     o["j_oneleg"] = dict(low=0.40, lean=0.44, air="one", land=0.05, sett=(-0.07, 1.11, 0.02), top=(-0.07, 1.16, 0.06), start=(-0.05, 0.62, 0.2), dip=0.55, off=9)
     o["j_apart"] = dict(L=9, R=21, N=32, E=44, low=0.37, lean=0.26, air="scissor", wide=0.19, stag=0.09, land=0.06, off=8)
     # stepped back and sat down on the air: both feet kicked out in front, leaning well away
-    o["j_vsit"] = dict(L=9, R=21, N=32, E=44, low=0.36, lean=0.40, air="sit", wide=0.20, stag=0.08, land=0.08, off=10, guide=swing(21, 32, 44))
+    o["j_vsit"] = dict(L=9, R=21, N=32, E=44, low=0.36, lean=0.40, air="seat", wide=0.20, stag=0.08, land=0.08, off=10, guide=swing(21, 32, 44))
     # shown, pulled down under a hand, and up again
     o["j_double"] = dict(low=0.39, air="tuck", ball=[(0, (-0.07, 0.47, 0.22)), (4, (-0.10, 0.36, 0.21)), (8, (-0.07, 0.80, 0.24)), (11, (-0.07, 1.08, 0.18)), (14, (-0.04, 0.78, 0.27)), (17, (-0.07, 1.09, 0.15))],
         right=[(0, SIDE, HIP), (5, LOAD, HIP), (11, WAITER, (-0.5, -0.4, 0.75)), (14, BOTH, (-0.9, -0.4, 0.1)), (17, WAITER, (-0.45, -0.3, 0.85)), (20, PUSH, (-0.4, -0.3, 0.85))])

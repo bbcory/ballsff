@@ -52,12 +52,10 @@ export function courtAhead(o: CourtAhead): () => void {
     const worn = wear.dressGame(made.outfits, wardrobes.roundUp);
     worn.on();
     let court: InstanceType<typeof courts.Court3D> | null = null;
-    let canvas: HTMLCanvasElement | null = null;
     stop = () => {
       if (over) return;
       over = true;
       court?.dispose();
-      if (canvas) canvas.width = canvas.height = 1;
       worn.off();
       o.off();
     };
@@ -65,7 +63,7 @@ export function courtAhead(o: CourtAhead): () => void {
     await Promise.all([athlete.loadAthletes("nba"), hero.loadHero(2), wear.loadStreet(1), wear.loadStreet(2), courts.arcadeReady(false)]);
     if (over) return;
     built = true;
-    canvas = document.createElement("canvas");
+    const canvas = document.createElement("canvas");
     court = new courts.Court3D(canvas, made.kits[0], made.kits[1], () => "standard", false);
     court.resize(Math.max(320, window.innerWidth), Math.max(240, window.innerHeight));
     // (The paints are built off the frame: `built` says when. Then a few pictures, for what is only made as it is first drawn. Never longer than half a minute.)

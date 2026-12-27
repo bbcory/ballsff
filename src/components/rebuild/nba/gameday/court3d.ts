@@ -3366,6 +3366,7 @@ export class Court3D {
     this.blobGeo.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
+    this.renderer.domElement.width = this.renderer.domElement.height = 1;
   }
 }
 
