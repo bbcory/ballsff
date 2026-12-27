@@ -40,6 +40,8 @@ export interface Scene {
   move: MoveKind | null;
   /** And it left his man behind. */
   clean?: boolean;
+  /** Between him and the rim, or right on him, stands a man a good deal taller than he is (never told online: a place differs by a hair). */
+  tall?: boolean;
   /** From way out (only where one phone decides: the other one is not told how far). */
   far?: boolean;
   /** The biggest moment there is: all alone on a fast break, or the last seconds of a close game. */
@@ -176,6 +178,7 @@ const LAID = (
     ["l_runner", (p, s) => when(small(p), 1.6, when(big(p), 0.4, 1)) * when(s.quick, 0.5, 1)],
     ["l_duck", (p, s) => when(big(p), 0.4, 1.4) * when(s.fast, 0.7, 1)],
     ["l_sling", (p, s) => when(big(p), 0.4, 1.4) * when(s.wide > 20, 1.4, 1)],
+    ["l_hide", (p, s) => when(!!s.tall, 7, when(big(p), 0.2, 0.6)) * when(s.fast, 0.6, 1)],
     ["l_blind", (p, s) => when(s.wide > 30, 2, 0.4) * when(big(p), 0.4, 1)],
     ["l_rock", (p, s) => when(p.a.hnd >= 68 && !big(p), 1.4, 0.3) * when(s.fast, 1.5, 0.8) * when(s.quick, 0.4, 1)],
     ["l_inside", () => 1.2, true],
@@ -201,6 +204,8 @@ export const STEPS: Row[] = [
 ];
 /** The arcade's own of those: the ball stays in the hand he dribbled it with. */
 const STEPPED = new Map((["l_euro", "l_hop", "l_spin"] as Move[]).map((id) => [id, { id: `${id}2` as Move, w: () => 1 } as Row]));
+/** The same steps, and then in under the arm of a man a good deal taller. (After a crossover or a burst it was one drawing every single time.) */
+const UNDER = new Map([["l_euro", "l_hide2"], ["l_hop", "l_hide3"]].map(([id, to]) => [id as Move, { id: to as Move, w: () => 1 } as Row]));
 /** Career: the set he picked is his signature (see `signs`). A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -221,7 +226,7 @@ const KINDRED = (his: readonly Move[]) => [...DUNKS, ...SHOW].filter((r) => !!r.
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
 /** The arcade's own that stand in for none of the sets he has to unlock (no euro, reverse, finger roll or floater). */
-const FREE_LAY = new Set<string>(["l_sweep", "l_hang", "l_offer", "l_two", "l_duck", "l_rock", "l_inside", "l_360", "l_bait", "l_mill", "l_wrong", "l_rainbow", "l_dip", "l_careful", "l_shelf", "l_put", "l_heave"]);
+const FREE_LAY = new Set<string>(["l_sweep", "l_hang", "l_offer", "l_two", "l_duck", "l_hide", "l_rock", "l_inside", "l_360", "l_bait", "l_mill", "l_wrong", "l_rainbow", "l_dip", "l_careful", "l_shelf", "l_put", "l_heave"]);
 const ROW = new Map([...DUNKS, ...OOPS, ...LOBLAYS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
 
 /** A man has one jump shot, and one routine at the line, for as long as he plays. */
@@ -260,7 +265,7 @@ const MOREFORMS = (
 const own = (...ids: string[]) => ids as Move[];
 /** What an arcade man does instead of his form when he is on the move: never what he did the last time. */
 const FANCY = {
-  back: own("j_step", "j_apart", "j_away", "j_sidestep", "j_vsit"),
+  back: own("j_step", "j_apart", "j_away", "j_room", "j_sidestep", "j_vsit"),
   spin: own("j_turn", "j_spinaway", "j_fade", "j_fadeup", "j_oneleg", "j_onelegl", "j_onelegr", "j_left", "j_right"),
   move: own("j_pull", "j_left", "j_right", "j_lean", "j_double", "j_apart", "j_into", "j_hang", "j_under", "j_sidestep", "j_onelegl", "j_onelegr"),
   far: own("j_logo", "j_heave2"),
@@ -379,7 +384,7 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   const his = CHOSEN[st];
   const rest = arcade && !!p.cx && !s.foot && !!his && !s.oop && !signs(p, s, his.map((m) => STEPPED.get(m)?.id ?? m), not[0] ?? "");
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : rest ? undefined : his;
-  const rows = rest && s.kind === "dunk" ? KINDRED(his!) : set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const rows = rest && s.kind === "dunk" ? KINDRED(his!) : set ? set.flatMap((id) => [(arcade && STEPPED.get(id)) || ROW.get(id)!, ...(s.foot && s.tall && !p.cx && UNDER.has(id) ? [UNDER.get(id)!] : [])]) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
   const skill = arcade ? skillsOf(p) : undefined;
   const laid = arcade && !set && s.kind === "layup" && !s.oop;
@@ -461,6 +466,7 @@ export class Finishes {
       // (On his way in it is still that move a while longer than for a shot out there.)
       move: mv && ev.n - mv.n < (arcade && (ev.kind === "dunk" || ev.kind === "layup") ? 115 : 75) ? mv.k : null,
       clean: !!mv?.clean,
+      tall: arcade && !this.twoPhones && ents.some((o) => o.side !== e.side && o.stun <= 0 && !(o.down ?? 0) && o.pl.ht >= e.pl.ht + 4 && Math.hypot(o.x - e.x, o.y - e.y) < 6.5),
       foot: e.shot?.foot,
       fire,
       glass: ago(this.glass) < 90,
