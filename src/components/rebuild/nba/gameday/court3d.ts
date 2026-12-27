@@ -1417,7 +1417,7 @@ export class Court3D {
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The pass in the air: from where, after how many steps in his hand, and how far it goes out to the side and up on its way. */
-  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, floor: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
+  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, floor: false, was: undefined as number | undefined, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
   /** A pass is one flight. Out of the hand it was in, to where the hands of the man it is for are going to be, and round or over whoever stands
    *  in between by one curve that is chosen as it leaves: nothing takes hold of it on the way. */
   private flies(sim: HoopSim, dt: number): THREE.Vector3 {
@@ -1435,6 +1435,7 @@ export class Court3D {
     if (f.of !== b.to || b.pt < f.pt) {
       f.of = b.to;
       f.set = f.floor = false;
+      f.was = undefined;
       f.side = f.up = 0;
       f.start.copy(this.shown);
       const gap = thrower >= 0 && this.rigs[thrower] ? near(thrower, this.shown, _fp).distanceTo(this.shown) : 0;
@@ -1544,7 +1545,10 @@ export class Court3D {
         const [u, v] = [k / FLOOR_AT, (k - FLOOR_AT) / (1 - FLOOR_AT)];
         return v < 0 ? lerp(f.from.y, CT.ballR, u * (0.75 + 0.25 * u)) : lerp(CT.ballR, to.y, v * (1.5 - 0.5 * v));
       };
-      if (f.floor && w >= FLOOR_AT && w - 1 / Math.max(1, T - f.hold) < FLOOR_AT && this.rigs[thrower]) this.rigs[thrower]!.bounces++;
+      // (Said on the picture nearest the floor, at 30 pictures a second too: asking only about the step before, every other bounce pass was silent there.)
+      const half = Math.max(0, w - (f.was ?? w)) / 2;
+      if (f.floor && (f.was ?? 0) + half < FLOOR_AT && w + half >= FLOOR_AT && this.rigs[thrower]) this.rigs[thrower]!.bounces++;
+      f.was = w;
       // (A lob goes over everybody as it is.)
       if (!b.lob && (first || down || w < 0.8)) {
         // (Chosen as it leaves. After that it only gives a little, for a man still ahead of it who has moved.)
