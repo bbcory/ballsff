@@ -36,7 +36,7 @@ export const RUN_ONE = {
 
 /** Home free: knees high the last yards into the end zone. `left`: yards to the goal line; `was`: he is at it already (it takes less to go on than to begin). */
 export const struts = (left: number, near: number, speed: number, was: boolean): boolean => left > -1 && left < 12 && near > (was ? 4 : 6) && speed > 4;
-export const STRUT: Readonly<Record<string, string>> = { goRun: "rnHighStep", goSprint: "rnHighStep" };
+export const STRUT: Readonly<Record<string, string>> = { goRun: "rnHighStep", goSprint: "rnHighStep", goFull: "rnHighStep" };
 
 /** Which one, and never the one before it. `near`: yards to the nearest man against him. `n`: how many he has made. */
 export function moveLook(m: Pick<RunMove, "kind" | "way" | "speed" | "won">, near: number, n: number, last: string | undefined): Required<Move> | null {
