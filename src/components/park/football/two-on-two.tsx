@@ -43,6 +43,9 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
     const t = setTimeout(() => setTried(null), TRIED);
     return () => clearTimeout(t);
   }, [tried]);
+  /** Who throws for him: each has his own way (rebuild/play/two-on-two.ts ARMS). */
+  const throwsNow = useRef<PasserId>(passerOf(who).id);
+  throwsNow.current = passerOf(who).id;
   const hooks = useMemo<OneHooks>(
     () => ({
       next: () => null,
@@ -50,11 +53,14 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
         const d = at.current.drive;
         if (d.over) return null;
         const s = twoOnTwo(o, d, feel);
+        s.arm = throwsNow.current;
         // (Before the very first snap there is a sentence to read.)
         if (first.on && d.n === 0 && d.down === 1) s.breath = TWO_SAYS.breath;
         return s;
       },
       sees: (seen, project) => {
+        // (Who throws, as long as he still has the ball: he may have been chosen just now.)
+        if ((seen as unknown as Down).gone0) (seen as unknown as Down).arm = throwsNow.current;
         const s = seen as unknown as Down, d = at.current.drive, c = clock.current, t = performance.now() / 1000;
         c.now += Math.min(0.1, Math.max(0, t - c.last));
         c.last = t;

@@ -61,4 +61,14 @@ describe("TWO ON TWO, the quarterback", () => {
       expect(random.td, f).toBeLessThan(0.35);
     }
   });
+  it("the four who throw are told apart at the first ball, and none of them is the better one", () => {
+    const of = (["calm", "loud", "old", "young"] as const).map((arm) => {
+      const { downs, ends } = drives("B", "good", 50, 0, undefined, arm), mid = (f: (s: (typeof downs)[number]) => number) => downs.filter((s) => !s.thrownAway && s.chose).map(f).sort((a, b) => a - b)[downs.length >> 1] ?? 0;
+      return { arm, td: ends.filter((d) => d.over === "touchdown").length / ends.length, air: mid((s) => s.flew), gone: mid((s) => s.passer.throws!.at) };
+    }), [calm, loud, old, young] = of as [(typeof of)[0], (typeof of)[0], (typeof of)[0], (typeof of)[0]];
+    expect(loud.air).toBeLessThan(calm.air - 0.2);
+    expect(old.air).toBeGreaterThan(calm.air + 0.4);
+    expect(young.gone).toBeLessThan(calm.gone - 0.3);
+    for (const x of of) expect(Math.abs(x.td - calm.td), x.arm).toBeLessThan(0.15);
+  }, 60000);
 });
