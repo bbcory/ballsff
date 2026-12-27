@@ -106,8 +106,10 @@ export function jumpFor(speed: number, off: number, nth: number, /** Where the b
   // (He is brought a good way to it: only one that is still behind him then needs the turn.)
   const any = ["auRun2", "auRun", "auHang"], turn = [0, 1, 2].map((i) => any[(nth + i) % 3]!);
   const behind = !!at && at.ahead < -0.04, beside = !!at && Math.abs(at.right) > 0.2;
-  const id = [...(behind ? ["auTurn"] : []), ...(beside ? ["auLean"] : []), ...turn].find((x) => x !== was)!;
-  return { id, flip: at && Math.abs(at.right) > 0.05 && /Turn|Lean/.test(id) ? at.right > 0 : (nth >> 1) % 2 === 1 };
+  // (A ball to one side has two drawings, one behind him two: they take turns, so that neither is the only thing ever seen.)
+  const two = (a: string, b: string) => (nth % 2 ? [b, a] : [a, b]);
+  const id = [...(behind ? two("auTurn", "auBack") : []), ...(beside ? two("auLean", "auSide") : []), ...turn].find((x) => x !== was)!;
+  return { id, flip: at && Math.abs(at.right) > 0.05 && /Turn|Lean|Side|Back/.test(id) ? at.right > 0 : (nth >> 1) % 2 === 1 };
 }
 
 export class AirMan {
