@@ -16,6 +16,7 @@
  *
  * Pure: no timers and no clock of its own. Call `tick(now)` every frame.
  */
+import { LinkTally, tallyFor, tallyOver } from "./link-tally";
 import type { LinkCopy, LinkGame, LinkKit, Press, Wire } from "./types";
 
 /** Milliseconds, unless it says otherwise. */
@@ -164,6 +165,8 @@ export class ParkPhone {
   private pend: [number, number, number, number, number, number][] = [];
   private pressNo = 0;
   private lag = -1;
+  /** How the line did, for the Phone report (link-tally.ts). */
+  readonly tally = new LinkTally();
   private pressed: [number, number] = [-1, -1e9];
   private stickNow: [number, number] = [0, 0];
   private stickSent = "0,0";
@@ -249,6 +252,7 @@ export class ParkPhone {
     this.held = o.kept ?? null;
     this.begin = o.begin === true && this.line[0] === this.seat;
     this.copy = this.kit.copy();
+    if (this.line.length > 1) tallyFor(this.tally);
     this.wire.join(this.main, (m) => this.hearMain(m));
     this.wire.join(this.up(this.seat), () => undefined);
   }
@@ -257,6 +261,7 @@ export class ParkPhone {
   close() {
     if (this.closed) return;
     this.closed = true;
+    tallyOver(this.tally);
     this.wire.leave(this.main);
     for (const s of this.line) this.wire.leave(this.up(s));
   }
@@ -397,6 +402,20 @@ export class ParkPhone {
       this.hostTick(dt);
       this.show(dt);
     } else this.guestTick(dt);
+    if (this.line.length > 1 && !this.hidden && !this.isOver) this.count(dt);
+  }
+
+  private count(dt: number) {
+    const host = this.role === "host";
+    // (The host listens to every phone it has heard once and that didn't say goodbye, a guest to the host. The silence
+    // that made this phone take over is one silence: the old host counts again once it is heard.)
+    const silent = host
+      ? Math.max(0, ...this.line.filter((s) => s !== this.seat && this.met & (1 << s) && !(this.byes & (1 << s)) && (s !== this.wasHost || this.heard[s]! > this.since)).map((s) => this.now - this.heard[s]!))
+      : this.leftAt === null
+        ? this.now - this.heardHost
+        : 0;
+    const stands = !host && (this.claimAt !== null || this.now - this.heardHost > 700);
+    this.tally.tick({ silent, stood: stands ? dt : 0, moves: Math.max(0, this.round - 1), mended: (this.copy as { mended?: number }).mended ?? 0 });
   }
 
   /** May this phone send one more message right now? */
@@ -649,6 +668,7 @@ export class ParkPhone {
       while (this.pend.length && this.pend[0]![0] <= a) {
         // How long a press takes to come back confirmed: what this phone's own man is led by on its own screen.
         const took = this.now - this.pend.shift()![5];
+        if (took < PARK_NET.pressLife) this.tally.pressed(took);
         if (took < PARK_NET.pressLife)
           this.copy.lag?.((this.lag = this.lag < 0 ? took : this.lag * 0.8 + took * 0.2));
       }

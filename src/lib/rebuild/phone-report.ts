@@ -6,6 +6,7 @@
  * It may cost nothing while he plays: a picture is one number more in a row of buckets, and it is written down only when the field is there, once half a minute
  * later, and when he leaves.
  */
+import { tallyNow, type LinkTally } from "@/lib/park/net/link-tally";
 import { arcadeOn } from "./arcade";
 
 export const REPORT = { screens: 20, errors: 12, /** Buckets of this many milliseconds, so many of them; longer goes into the last. */ step: 2, buckets: 130, /** A gap this long is a pause, not a picture. */ pause: 2000 } as const;
@@ -16,6 +17,8 @@ export interface ScreenFacts {
   level?: number;
   sharp?: number;
   paint?: number;
+  /** A game with a friend on a second phone: how the line between them did (lib/park/net/link-tally.ts). */
+  friend?: string;
 }
 export interface ScreenLine {
   /** Minutes since 1970, with their fraction: when it was opened, and what tells one screen from the next. */
@@ -161,6 +164,8 @@ export function watchScreen(name: string | (() => string), facts: () => ScreenFa
   listen();
   const t0 = performance.now(), at = (Date.now() + (++ids % 100) / 100) / 60000, pics = new Pictures();
   let up: number | null = null, last = 0, over = false, later: ReturnType<typeof setTimeout> | undefined;
+  /** The friend game's line, held on to: the link may be closed before this screen is. Only a game's screen has one. */
+  let line2: LinkTally | null = null;
   const write = (open: boolean, put = false) => {
     let f: ScreenFacts = {};
     try {
@@ -169,7 +174,10 @@ export function watchScreen(name: string | (() => string), facts: () => ScreenFa
       // (Its stage has gone already.)
     }
     const k = keptReport(s), was = k.screens.find((x) => x.at === at);
-    const line: ScreenLine = { at, name: typeof name === "string" ? name : name(), up, facts: { ...was?.facts, ...f }, n: pics.n, mid: pics.mid, worst: Math.round(pics.worst), slow: pics.slow, even33: pics.even33, alive: alive(), lost, ...(open ? { open: true as const } : {}), ...(put ? { away: true as const } : {}) };
+    const called = typeof name === "string" ? name : name();
+    if (/^(Basketball|Football)/.test(called)) line2 = tallyNow() ?? line2;
+    if (line2) f = { ...f, friend: line2.words() };
+    const line: ScreenLine = { at, name: called, up, facts: { ...was?.facts, ...f }, n: pics.n, mid: pics.mid, worst: Math.round(pics.worst), slow: pics.slow, even33: pics.even33, alive: alive(), lost, ...(open ? { open: true as const } : {}), ...(put ? { away: true as const } : {}) };
     k.screens = [...k.screens.filter((x) => x.at !== at), line];
     keep(k, s);
   };
@@ -215,6 +223,6 @@ export function reportText(k: Kept, phone: string, openNow: ReadonlySet<number> 
   const line = (x: ScreenLine) =>
     `${when(x.at)} ${x.name}: cover ${x.up === null ? "never went" : `${x.up} s`}, paint ${n(x.facts.paint)} s, level ${n(x.facts.level, 0)}, sharp ${n(x.facts.sharp, 2)}, ` +
     (x.n ? `middle ${n(x.mid, 0)} ms, worst ${x.worst} ms, over 50 ms ${x.slow} of ${x.n}, even 33 ${x.even33 ? "YES" : "no"}` : "no pictures") +
-    `, contexts ${x.alive} alive ${x.lost} lost${x.open && !openNow.has(x.at) ? (x.away ? ", app put away" : ", CUT OFF WHILE OPEN") : ""}`;
+    `, contexts ${x.alive} alive ${x.lost} lost${x.facts.friend ? `, ${x.facts.friend}` : ""}${x.open && !openNow.has(x.at) ? (x.away ? ", app put away" : ", CUT OFF WHILE OPEN") : ""}`;
   return [`PHONE REPORT, ${phone}`, ...(k.screens.length ? [...k.screens].reverse().map(line) : ["no 3D screens yet"]), k.errors.length ? "WENT WRONG:" : "nothing went wrong", ...[...k.errors].reverse()].join("\n");
 }
