@@ -9,8 +9,10 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
 import { letGo } from "../../gameday/let-go";
@@ -636,9 +638,10 @@ export class Court3D {
   private clockFace: THREE.MeshBasicMaterial | null = null;
 
   /** With `away` it is game night in the arena; without, the practice gym. */
-  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
+  constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ private readonly lite = false) {
     packsSoon("nba");
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    const r = (this.renderer = courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;
@@ -812,8 +815,8 @@ export class Court3D {
     this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
 
     const pm = new THREE.PMREMGenerator(r);
-    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = env;
+    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = env.texture;
     this.scene.environmentIntensity = this.rich ? 0.72 : 0.32;
     pm.dispose();
     this.disposables.push(env);
@@ -868,7 +871,7 @@ export class Court3D {
     r.toneMappingExposure = 1;
     if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
     const env = arenaEnv(r, paints(kit).main);
-    this.scene.environment = env;
+    this.scene.environment = env.texture;
     this.scene.environmentIntensity = 0.3;
     this.disposables.push(env);
     const sun = (this.sun = new THREE.DirectionalLight());
@@ -3407,9 +3410,7 @@ export class Court3D {
     this.picture?.dispose();
     this.flames?.dispose();
     this.blobGeo.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.width = this.renderer.domElement.height = 1;
+    keepCourtSurface(this.renderer, this.lite);
   }
 }
 

@@ -61,7 +61,7 @@ describe("every screen that draws players lets them go", () => {
   ])("%s tells what it drew with before it throws its renderer away", (file) => {
     const code = readFileSync(new URL(file, import.meta.url), "utf8");
     // (Thrown away, or handed back to be lent again: spare-surface.ts.)
-    const gone = code.search(/forceContextLoss\(\);|takeBack\((this\.)?r\);/);
+    const gone = code.search(/forceContextLoss\(\);|takeBack\((this\.)?r\);|keepCourtSurface\(this\.renderer/);
     const told = code.slice(0, gone).search(/let(Scene)?Go\(/);
     expect(gone).toBeGreaterThan(0);
     // (Before the men are taken out of the scene: the shared light table hangs on their paints alone.)

@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
@@ -673,7 +674,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     setUp(false);
     let dead = false;
     let made: Court3D | null = null;
-    const cv = document.createElement("canvas");
+    // (The last game's surface, if it is waiting: court-surface.ts.)
+    const cv = courtCanvas(lost > 0);
     cv.className = "absolute inset-0 h-full w-full";
     canvas.current = cv;
     host.current?.appendChild(cv);
@@ -712,6 +714,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       dead = true;
       cv.removeEventListener("webglcontextlost", gone);
       made?.dispose();
+      if (!made) courtUnused(cv);
       if (court.current === made) court.current = null;
       cv.remove();
       if (canvas.current === cv) canvas.current = null;
