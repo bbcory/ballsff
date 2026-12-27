@@ -144,7 +144,7 @@ export class TwoOnTwo extends AirPractice {
     return this.gone < 0;
   }
   /** Whom the ball is for, from his wind-up on. */
-  get star(): Man {
+  get forWhom(): Man {
     return this.gone < 0 ? (this.passer.throws?.to === this.mate.id ? this.mate : this.me) : this.wr;
   }
   /** Any man of theirs runs on with it. */
