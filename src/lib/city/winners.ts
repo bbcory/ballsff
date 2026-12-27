@@ -85,7 +85,7 @@ export const WINNERS: Readonly<Record<WinnersPlace, Readonly<Record<WinnersStand
       "Two men on him. No, three. Who's left? Then two.",
       "Nobody bite on the first move. Or the second.",
       "He's been here every night. Doesn't he have a home?",
-      "Chain man's already holding the marker up. Tell him to stop that.",
+      "Chain man's already got the marker up. Tell him to stop that.",
     ],
     owns: [
       "Here's the landlord.",
