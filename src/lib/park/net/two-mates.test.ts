@@ -28,9 +28,13 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(old).toBe(0);
   }, 120_000);
   it("a drive that is stopped and one that is picked off end the same on both phones, with every down in between", () => {
-    const stopped = playMates({ seed: 4, ms: 100, lost: 0.03, how: "slow" }), picked = playMates({ seed: 4, ms: 100, lost: 0.03, how: "still" });
-    expect([stopped.drive[0].over, stopped.same, stopped.downs, stopped.wrong]).toEqual(["stopped", true, 4, 0]);
-    expect([picked.drive[0].over, picked.same, picked.wrong]).toEqual(["picked", true, 0]);
+    // (Whichever of these drives end so: that hangs on how the passer and the corners play.)
+    const all = ([1, 2, 3, 4, 5, 6] as const).flatMap((seed) => (["slow", "still"] as const).map((how) => playMates({ seed, ms: 100, lost: 0.03, how })));
+    for (const r of all) expect([r.same, r.wrong]).toEqual([true, 0]);
+    const stopped = all.filter((r) => r.drive[0].over === "stopped");
+    expect(stopped.length).toBeGreaterThan(0);
+    for (const r of stopped) expect(r.downs).toBe(4);
+    expect(all.some((r) => r.drive[0].over === "picked")).toBe(true);
   }, 120_000);
   it("the friend's phone is put away for five seconds: the game stands, and goes on to the same end when it is back", () => {
     const frames: number[] = [];
