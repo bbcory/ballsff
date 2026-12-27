@@ -4,7 +4,7 @@ import { CT, isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, CHECK, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { AIR, CHECK, PARK, QUICK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
 import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
@@ -120,13 +120,14 @@ describe("three on three at one basket", () => {
     expect(makes).toBeGreaterThan(8);
     // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
     expect(checks).toBeGreaterThanOrEqual(makes + 1);
-    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
+    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul" || e.k === "line").length);
     // Never longer than three seconds (a third more after a dunk), and nobody jumps across the floor during the walk.
     expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment);
     expect(moved).toBeLessThan(1);
     expect(far).toBeLessThan(8);
   });
 
+  // (New rules, Dec 26: a tap used to skip the walk only and left the whole exchange; now it is live at once.)
   it("skips the walk when somebody taps, and hears nothing else during a check", () => {
     const g = live(new ParkGame(setup(5, "deep", [0])));
     // Up to the first basket, then into its check.
@@ -142,10 +143,10 @@ describe("three on three at one basket", () => {
       g.pass(0);
       g.step();
     }
-    // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
+    // Nothing he pressed did anything, and it was live a sixth of a second later.
     expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
-    expect(len).toBeGreaterThanOrEqual(CHECK.give);
-    expect(len).toBeLessThan(80);
+    expect(len).toBeGreaterThanOrEqual(QUICK.tap);
+    expect(len).toBeLessThan(20);
     expect(g.cleared).toBe(true);
   });
 
@@ -448,7 +449,7 @@ describe("only on fire", () => {
   it("sends a man who is broken down sliding, for a second and a half at the most", () => {
     let slides = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const g = new ParkGame(setup(seed, "rattlers", [0]));
+      const g = new ParkGame({ ...setup(seed, "rattlers", [0]), old: true });
       const t = new ParkThumb(g, makeRng(seed), "good");
       // (On fire all game, so that there is something to see in six games.)
       let seen = 0;
@@ -615,7 +616,8 @@ describe("his legs in the park", () => {
 });
 
 describe("after a dunk", () => {
-  it("it is live again no sooner than 1.1 s and the exchange later, he stays where he came down till then, and a tap skips it", () => {
+  // (New rules: 1.1 s was the dunk's own time when a check took three seconds; it has 0.8 s of a quicker one.)
+  it("the exchange begins no sooner than 0.8 s after it, he stays where he came down till then, and a tap skips it", () => {
     let seen = 0;
     for (let seed = 1; seed < 12 && seen < 4; seed++) {
       const g = live(new ParkGame(setup(seed, "deep", [0], { first: 0 })));
@@ -627,7 +629,7 @@ describe("after a dunk", () => {
           const ev = g.sim.events[at]!;
           if (ev.k === "make") dunk = ev.kind === "dunk" ? ev.n : -1;
           if (ev.k === "check" && dunk >= 0) {
-            expect(ev.n - dunk).toBeGreaterThanOrEqual(CHECK.dunk - 1);
+            expect(ev.n - dunk).toBeGreaterThanOrEqual(QUICK.dunk - 1);
             expect(ev.n - dunk).toBeLessThanOrEqual(CHECK.walk + CHECK.dunk - CHECK.moment + CHECK.more + 2);
             seen++;
             dunk = -1;
@@ -642,7 +644,7 @@ describe("after a dunk", () => {
 describe("a teammate who has won the ball back", () => {
   it("gives it to the person at once when he is free, inside the arc too, and never to a man who is covered", () => {
     let [won, given, inside] = [0, 0, 0];
-    for (let seed = 1; seed <= 10; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       const g = live(new ParkGame(setup(seed, "deep", [0])));
       const s = g.sim;
       let at = 0;
@@ -669,5 +671,44 @@ describe("a teammate who has won the ball back", () => {
     expect(won).toBeGreaterThan(5);
     expect(given / won).toBeGreaterThan(0.4);
     expect(inside).toBeGreaterThan(0);
+  });
+});
+
+describe("two fingers on the ball", () => {
+  const game = (seed: number, skill: "good" | "masher") => {
+    const g = live(new ParkGame(setup(seed * 7, "deep", [0])));
+    const t = new ParkThumb(g, makeRng(seed + 1), skill);
+    const c = { first: 0, second: 0, steals: 0, late: 0 };
+    let at = g.sim.events.length;
+    let mine = false;
+    for (let k = 0; k < 60 * 60 * 5 && !g.over; k++) {
+      // (A new trip of theirs: what he had is gone.)
+      if (g.checking || g.sim.offTeam === 0) mine = false;
+      t.press();
+      g.step();
+      for (; at < g.sim.events.length; at++) {
+        const e = g.sim.events[at]!;
+        if (e.k === "tip" && g.sim.ents[e.by]!.team === 0) {
+          // (Every finger that leaves them the ball is a first one: there is never a second.)
+          expect(e.one).toBe(true);
+          if (mine) c.late++;
+          mine = true;
+          c.first++;
+        }
+        if (e.k === "steal" && g.sim.ents[e.by]!.team === 0) (c.steals++, mine && c.second++), (mine = false);
+      }
+    }
+    return c;
+  };
+  it("the second in one trip is his ball, and it is over with the trip", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "good"));
+    const sum = (k: "first" | "second" | "late") => all.reduce((a, c) => a + c[k], 0);
+    expect(sum("first")).toBeGreaterThan(15);
+    expect(sum("second")).toBeGreaterThan(2);
+    expect(sum("late")).toBe(0);
+  });
+  it("is nothing for a thumb that presses all the time", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "masher"));
+    expect(all.reduce((a, c) => a + c.second, 0)).toBeLessThanOrEqual(1);
   });
 });

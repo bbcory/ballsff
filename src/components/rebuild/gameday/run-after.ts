@@ -10,12 +10,35 @@ export const SHORT = {
   side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkSwing", speed: 1.15 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide1", speed: 1.35 }],
   front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }],
 } as const;
+/** The same out of the corner's dive (pack nfl-lay): he is laid out in the air when he has him, so nobody stands up beside the man first, and both go on the way they ran. */
+export const LAID = {
+  behind: [{ id: "lyDrag", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
+  side: [{ id: "lyBig", speed: 1.1 }, { id: "lySide", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
+  front: SHORT.front,
+} as const;
+/** Out of the LOW lunge, at his ankles. */
+export const LOW = { behind: [{ id: "lyAnkle", speed: 1.1 }, { id: "lyDrag", speed: 1.1 }], side: [{ id: "lyAnkle", speed: 1.1 }, { id: "lySide", speed: 1.1 }], front: SHORT.front } as const;
+/** He jumped over nobody but into a man who stood: taken out of the air (pack nfl-tackles). */
+export const OUT_OF_THE_AIR = { id: "tkFlipOver", speed: 1.15 } as const;
+/** What a corner looks like while he lunges: any of these is answered by a cut, a tackle or the grass. */
+export const LUNGES = /^(ov(Lunge|Grab)|lnLow)$/;
+/** The lunge that got nothing, and the run is over: one after the other. */
+export const MISSED = [{ id: "ovSlide", speed: 1 }, { id: "ovPound", speed: 1.3 }] as const;
+/** On the grass after a lunge he begins to get up with so much of `down` left (seconds). */
+export const UP_FROM = 0.42;
+/** The dive that a cut has answered: what becomes of him, each in its turn. As long as the rules have him off his balance (RUNS.cut.beats), and a little. */
+export const BEATEN = { juke: ["lsFace", "lsRoll"], spin: ["lsRound", "lsRoll"], any: ["lsFace", "lsRound", "lsRoll"] } as const;
+/** `move` = the runner's move that did it (run-one.ts `won`): past a juke he goes flat, a man who spins takes his arms round with him. */
+export function beatenBy(n: number, last: string | undefined, move = ""): string {
+  const list = move.startsWith("juke") ? BEATEN.juke : move.startsWith("spin") ? BEATEN.spin : BEATEN.any;
+  return list[n % list.length] !== last ? list[n % list.length]! : list[(n + 1) % list.length]!;
+}
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
-/** `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
-export function bringDown(from: number, last: string | undefined, n = 0, over = false): { id: string; speed: number; flip: boolean } {
+/** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
+export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" = false): { id: string; speed: number; flip: boolean } {
   if (over) return { ...(Math.abs(from) < 0.8 ? OVER.front : OVER.else), flip: from > 0 };
-  const list = SHORT[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
+  const list = (laid === "low" ? LOW : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }

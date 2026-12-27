@@ -2,6 +2,7 @@
 import { parkField } from "@/lib/park/field";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
+import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { leapShot } from "./air-leap";
 import { feelOf, LOOKS } from "./feel";
 import type { CamWant } from "./stage3d";
@@ -15,8 +16,24 @@ const FAR = { most: 13, over: 6, rise: 1.6, up: 0.12, look: 5.5 };
 export const CALM = { on: false, back: 13.5, height: 6.1, most: 9.5, over: 7, speed: 4.2 };
 /** He covers: the ball comes at him over everybody. How far back, how high, how much it looks up after the ball: never so much that his own feet leave the picture. */
 export const COVER = { back: 13.5, height: 6, look: .55, most: 4.6 };
+/**
+ * TWO ON TWO, while the quarterback has it: from behind and above him, so that he, both receivers and both corners are in it, more toward the person's side. As he winds up it goes
+ * to the man on the thumb (`airShot`), and if the ball is for the other one, to that one.
+ */
+export const PASSING = { back: 11.5, height: 8.4, ahead: 13, aside: 0.12, from: -8, follow: 0.16, most: 2.5 } as const;
+function behindHim(s: TwoOnTwo): CamWant {
+  const q = s.qb, m = s.me, deep = Math.max(0, Math.min(PASSING.most, m.y * PASSING.follow));
+  return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 2.5, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
+}
+/** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
+function theirs(s: TwoOnTwo): CamWant {
+  const m = s.forWhom, me = s.me, wide = Math.min(6, Math.hypot(m.x - me.x, m.y - me.y) * 0.2);
+  return { fx: m.x * 0.72 + me.x * 0.28, fy: Math.min(m.y, m.y * 0.8 + me.y * 0.2), back: 12 + wide, height: 6.8 + wide * 0.3, ahead: 6, speed: 7, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
+}
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
+  if (s instanceof TwoOnTwo && s.passer.does !== "winds" && s.gone0) return behindHim(s);
+  if (s instanceof TwoOnTwo && s.forWhom !== s.me) return theirs(s);
   const m = s.me, w = s.free, b = w.ball, up = b && s.flying ? b : null;
   const flip = s.mode === "corner";
   const calm = CALM.on && !flip;
@@ -62,7 +79,7 @@ export class AirCam {
   private room = 0;
   shot(s: AirPractice, dt: number, cut = false, /** A new line-up comes after this one, with a cut: the camera needn't find its way back. */ fresh = false): CamWant {
     const want = this.follow(s, dt, cut);
-    this.scored = cut || !fresh || s.carry?.over !== "touchdown" || (s.mode === "corner" && s.free.held !== s.me.id) ? 0 : Math.min(1, this.scored + dt / SCORED.in);
+    this.scored = cut || !fresh || (s instanceof TwoOnTwo && s.forWhom !== s.me) || s.carry?.over !== "touchdown" || (s.mode === "corner" && s.free.held !== s.me.id) ? 0 : Math.min(1, this.scored + dt / SCORED.in);
     if (!this.scored) return want;
     // (Soon off and softly there: most of the dance is to be seen from the front.)
     // (Round by the inside of the field: outside there are people, or a fence.)

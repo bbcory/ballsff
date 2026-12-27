@@ -48,6 +48,7 @@ import nfl_air from "./nfl-air";
 import nfl_land from "./nfl-land";
 import nfl_moss from "./nfl-moss";
 import nfl_over from "./nfl-over";
+import nfl_lay from "./nfl-lay";
 import nfl_dive from "./nfl-dive";
 import nfl_cut from "./nfl-cut";
 import nfl_high from "./nfl-high";
@@ -107,6 +108,7 @@ export const PACKS = {
   "nfl-land": nfl_land as Pack,
   "nfl-moss": nfl_moss as Pack,
   "nfl-over": nfl_over as Pack,
+  "nfl-lay": nfl_lay as Pack,
   "nfl-dive": nfl_dive as Pack,
   "nfl-cut": nfl_cut as Pack,
   "nfl-high": nfl_high as Pack,

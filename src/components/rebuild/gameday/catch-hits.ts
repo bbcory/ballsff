@@ -27,17 +27,18 @@ export const CLOSES = 0.78;
  * the first picture on: any moment of it is the right one. `at` = his feet on the picture
  * (x, y, pixels a yard, in sight), `t` = seconds into it.
  */
-export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, number, number, boolean], t: number, tells: number) {
+export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, number, number, boolean], t: number, tells: number, /** For his legs: jump it. Gold, and two of them. */ low = false) {
   if (!at[3] || t < 0 || t > tells + 0.12) return;
   const u = Math.min(1, t / tells), r = Math.max(26, at[2] * (2.1 - 1.2 * u));
   c.save();
   c.globalAlpha = t > tells ? 1 - (t - tells) / 0.12 : 1;
-  for (const [wide, col] of [[8.5, "rgba(5, 9, 20, 0.6)"], [5, "#ff5a3c"]] as const) {
-    c.beginPath();
-    [c.lineWidth, c.strokeStyle] = [wide, col];
-    c.ellipse(at[0], at[1], r, r * 0.36, 0, 0, Math.PI * 2);
-    c.stroke();
-  }
+  for (const k of low ? [1, 0.62] : [1])
+    for (const [wide, col] of [[8.5, "rgba(5, 9, 20, 0.6)"], [5, low ? "#ffd447" : "#ff5a3c"]] as const) {
+      c.beginPath();
+      [c.lineWidth, c.strokeStyle] = [wide, col];
+      c.ellipse(at[0], at[1], r * k, r * k * 0.36, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
   c.restore();
 }
 

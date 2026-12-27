@@ -101,4 +101,27 @@ export class DiveShow {
     return m.down > 0;
   }
   private lead: number | null = null;
+  /** Where he is drawn against where the game has him (yards, map): short of it, so that a ball that is nearer than his hands are drawn is met at full stretch and not at his helmet. He
+   *  makes the rest up along the grass. */
+  short: [number, number] = [0, 0];
+  private want: [number, number] = [0, 0];
+  private asked = -1;
+  falls(m: Man, t: number, dt: number) {
+    const c = m.contact;
+    if (c && c.n !== this.asked && m.leap && c.ends !== "short") {
+      this.asked = c.n;
+      const h = handsOf(this.d, this.flip), s = Math.sin(this.face), k = Math.cos(this.face), [ws, wk] = [Math.sin(c.body.way ?? c.body.dir), Math.cos(c.body.way ?? c.body.dir)];
+      const dx = c.ball.x - c.body.x - (s * h.ahead + k * h.right) * m.tall, dy = c.ball.y - c.body.y - (k * h.ahead - s * h.right) * m.tall;
+      // (Back along his flight, never on; to the side only a little: his arms can do that.)
+      const back = Math.max(-FALLS.back * m.tall, Math.min(0, dx * ws + dy * wk)), side = Math.max(-FALLS.side, Math.min(FALLS.side, dx * wk - dy * ws)) * Math.min(1, -back / 0.5);
+      this.want = [ws * back + wk * side, wk * back - ws * side];
+    }
+    // All of it by the time the ball is there; and gone again by the time he stands.
+    const lead = Math.max(0.1, this.lead ?? 0.28), up = m.leap ? smooth(Math.min(1, (t - this.at) / lead)) : this.part === "up" ? 0 : 1;
+    const to: [number, number] = [this.want[0] * up, this.want[1] * up], ox = to[0] - this.short[0], oy = to[1] - this.short[1], far = Math.hypot(ox, oy), most = (m.leap ? FALLS.out : FALLS.home) * dt, q = far > most ? most / far : 1;
+    this.short = [this.short[0] + ox * q, this.short[1] + oy * q];
+  }
 }
+/** How far short of the game's own place he may be drawn (heights, back along his flight), and to the side (yards); how fast he gets there and back (yards a second). */
+const FALLS = { back: 0.6, side: 0.4, out: 9, home: 4 } as const;
+const smooth = (u: number) => u * u * (3 - 2 * u);

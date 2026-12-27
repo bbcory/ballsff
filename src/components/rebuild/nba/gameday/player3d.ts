@@ -26,7 +26,7 @@ import { Keen } from "./keen";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { has as here, ready } from "@/components/rebuild/athlete/packs";
-import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, parkTake, type Moment, overHim } from "./acts2";
+import { armsLeftUp, contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, parkTake, type Moment, overHim } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -3315,6 +3315,8 @@ export class Rig {
       // (Coming down is part of it; once he has somewhere to be, it isn't.)
       if (on[0] === "k" && this.going > 5) ath.quit(0.14);
       if (on.startsWith("k_pin")) this.grab = 0;
+      // (Down again, and still held up there: let go of.)
+      if (!cx.has && arcadeMoves() && armsLeftUp(on, e.jump > 0, false)) ath.runOut(0.24);
       if (!cx.has || on.startsWith("k_pin")) return true;
     }
 
@@ -3506,6 +3508,8 @@ export class Rig {
       return true;
     }
     if (on && HELD.has(on)) ath.release(0.22);
+    // (Nothing else wanted him: the jump he was in is over. In the hold of it he had both arms up for as long as the ball was his and he only walked with it.)
+    else if (arcadeMoves() && on === ath.playing && armsLeftUp(on, e.jump > 0, cx.has)) ath.release(0.2);
     return !!ath.playing && ath.playing !== "spin";
   }
   /** The ball is in his hands and not on the floor (arcade rules): winding up, shut down, or bringing down a shot he only showed. */

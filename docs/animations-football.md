@@ -268,3 +268,21 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **Room**: football's packs may be 1.5 MB together (packs.test.ts). What is drawn and asked for by nothing stands as `@rests` in its pk_ file and is not packed: `adSide`, `adBack`, `adOn`, `ldHit`, `cbWhiff`, `cbOver`.
 - **Close up** (nearer than 1.6 yards) the lunge is `ovGrab`: one step into him and both arms round him; `ovLunge` needs room.
 - In a spin and a juke his feet go as drawn (athlete.ts `steps`): held to the grass as in running, they were dragged round (0.44 of his height). nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
+
+## Tackles out of the dive, and the dive that got nothing (pack `nfl-lay`, ONE ON ONE in feels B and C)
+
+The older pairs (`tk…`) have a tackler who comes on his feet. After the corner's lunge (`ovLunge`) he stood up beside the man for a moment before anything happened, and both stopped where they were.
+`run-after.ts` therefore has two lists: `SHORT` for a corner on his feet, `LAID` for one who lunges (`ovLunge`, and `ovGrab` from close up). Frame 0 of the corner in every `ly…b` is `ovLunge` laid out.
+
+- `lyBig` (side): off both feet, carried two yards. `lySide` (side): arms round his thighs, over together. `lyDrag` (behind): he drags the man three steps and falls with the ball out in front.
+  `lyAnkle` (behind and side): a hand on his foot, two long stumbling steps, down full length. Drawn from the runner's left; the stage turns them over.
+- They go on the way he ran, so his ring and the pictures of `tackles.ts` follow his hips (`Rig.hipsAt`), not the spot of the rules.
+- A cut that answers the lunge (`air:cut`): `lsFace` (chest, slide, springs up), `lsRound` (swings right round, a hand to the grass), `lsRoll` (over his shoulder), each in its turn (`beatenBy`). They end where he runs again,
+  as long as `RUNS.cut.beats` has him. On his feet it stays `adStumble`.
+- The bar starts all of these out of `ovLunge`, as the game does. `not-yet.ts` switches a move off altogether: a pair that is in it shows its stand-in.
+- `scripts/athlete/football/tackles.html?arcade=1&feel=B&ids=side:lyBig,cut:lsRoll` films any of them out of a real run from the game's camera.
+
+- In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.
+- **The low lunge** (`air:lunge:<id>:low`, two-on-two.ts and ONE ON ONE from batch 11): `lnLow`, down at once. If the rules lay him down after it (nobody there, or hurdled) it is `ovSlide`, up again `UP_FROM` seconds
+  before he may run. Out of it he tackles by the feet or legs (`LOW`). **Stiff arm** (`sim.move`, won, foe): `lnShed`. **Jumped into a standing man** (hurdle, not won, then `tackle:`): `tkFlipOver`.
+  **A plain miss** as the run ends: `ovSlide` and `ovPound` (slaps the grass) one after the other. `lnLow`, `lnShed` and `ovPound` are written in `pk_lay.py` but not built or looked at yet (December 27, 2026: the PC had to stay quiet); until they are in the pack the game shows what it did before (`has`).

@@ -11,7 +11,9 @@ import { goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf
 import { firstOver, firstWord, playing, isFirst, nothingDone, type FirstSeen } from "@/lib/park/football/one/first";
 import { type CoverSeen, coverUndone, coverWord } from "@/lib/park/football/one/first-cover";
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
+import { goldNow, goldOn } from "@/lib/park/gold-gloves";
 import { FIELD_W } from "@/lib/rebuild/play/design";
+import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { OneEnd } from "@/components/park/menu/one-end";
 import { FirstWords, pushTo, standAt, type Word } from "./first-words";
 
@@ -45,6 +47,8 @@ export function useOne(/** He covers. */ cover = false) {
   const [got, setGot] = useState<{ n: number; points: number } | null>(null);
   /** The go is over and its end may be shown. */
   const [closed, setClosed] = useState(false);
+  /** This go got him the gold gloves: they are on, and the next go is dressed anew. */
+  const [gold, setGold] = useState(false);
   const at = useRef(newCount());
   /** The word that is due, only in the first go he ever plays; and what he has done of it. */
   const [word, setWord] = useState<Word | null>(null);
@@ -64,6 +68,8 @@ export function useOne(/** He covers. */ cover = false) {
         if (!facts) return;
         setGo(c.go);
         setGot({ n: c.go.balls.length, points: pointsOf(facts) });
+        // (The gold gloves go on with the go that got them, before it is his best: so it is once.)
+        if (goOver(c.go) && !cover && goldNow(goScore(c.go), bestOne())) (keepOutfit(goldOn(myOutfit())), setGold(true));
         if (goOver(c.go)) setBest(keepOne(goScore(c.go), undefined, cover));
         if (goOver(c.go) && learns.on) firstOver(undefined, cover);
       },
@@ -90,7 +96,7 @@ export function useOne(/** He covers. */ cover = false) {
     setClosed(false);
     setGo(at.current.go);
   }, [cover]);
-  return { go, best, was, got, closed, word, spot, push, quiet, hooks, again };
+  return { go, best, was, got, closed, gold, word, spot, push, quiet, hooks, again };
 }
 
 /** Over the picture: lights and score at the top; the end of a go in the middle. Only the buttons take a touch. */

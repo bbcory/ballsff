@@ -31,6 +31,25 @@ Why these, where there was a choice:
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
   twos a three is worth double. It is a setting (`ones`).
 
+## Cory's court rules (Dec 26, 2026)
+
+`ParkRules.court`, on at the Cage and in three on three against the computer's teams; not in the Old Gym, and not in games with friends (`old: true`).
+Where something further down says otherwise for those two, this goes.
+
+- **Gold is in** (`gold.ts`, all the numbers). What is let go in the gold goes in, unless it is really blocked. Its size, in whole steps of a sixtieth of a
+  second, is the shooter's rating and the distance: a 74 has 3 from three, 5 from the middle, 6 close in; twelve points are about one step. The green edge
+  beside it is good 65 of 100 times with nobody on him and 28 with somebody all over him; outside both it is a miss.
+- **A man on him makes it smaller** while he holds the ball (`bothered`): by standing there, by how near and how long he is, and most by a jump at the right
+  moment. The same for everybody: the computer's men let go with a hand of their own (`handOf`) against the same gold.
+- **A check after every score**, ball to whoever was scored on, live and cleared: nothing is taken back. Only what is won in play (a defensive rebound, a
+  steal, a loose ball) goes back past the arc. It takes about 2 s, 0.93 of it the exchange (`QUICK`), and the computer's man
+  stands a fifth of a second before he goes; a tap has it live a sixth of a second later.
+- **Over the line is dead**: a loose ball that comes down beyond it, or a person who walks over it with the ball. (Nobody is put out by somebody
+  else's body: without his own thumb he stops at the line.) The other side's, up top. Nothing plays off
+  the fence any more. The computer's men stay inside.
+
+`scripts/gameday/court.ts` counts it, `OLD=1` the rules of before.
+
 ## What only the park has
 Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's
 really cool". So these, and no more until Cory asks:
@@ -92,6 +111,25 @@ once if he is free, wherever he stands, and the person brings it out himself. Be
 
 More than half of the longest wait is the other team's own trip (9 s of 16). Nobody lost a game he had no part in: the average and the good thumb never
 had it five times or less, and never scored two points or fewer in a loss.
+
+### What reading them is worth
+
+`scripts/gameday/reads.ts`, 250 games each, the average thumb with the ball and five different thumbs without it (A / B):
+
+| On defense he | stops a game | a trip of theirs is worth | wins in 100 |
+|---|---|---|---|
+| stands in front, no buttons | 5.2 / 5.8 | 1.36 / 1.31 | 49 / 50 |
+| reads about half | 6.5 / 7.6 | 1.19 / 1.12 | 70 / 66 |
+| reads well (a quarter of a second, nine of ten) | 7.8 / 8.6 | 1.04 / 1.01 | 82 / 77 |
+| presses for everything | 4.1 / 4.9 | 1.48 / 1.40 | 36 / 41 |
+
+So reading is worth 2.6 to 2.8 stops a game, and mashing costs one. But it hardly ever ended in a steal of his own (0.4 a game): what he got for being
+right was mostly a finger on the ball, about six times a game, and they kept it. Hence:
+
+**Two fingers** (`parkSecond`). The second finger he gets on the ball in the same trip, both on gold, is his ball. No dice; it is over with the trip; the
+first is said (`one` on the `tip` event, park-calls.ts has the words) and heard. A thumb that reads well then has 1.3 to 1.7 steals of his own a game, 0.6 stops more, and wins 84 to 87 of 100
+in place of 78 to 82. An ordinary one has 0.5 to 0.7 steals and wins the same; one that presses for everything gets nothing (36, 35, 42 and 40, as
+before). Not at the Cage: a good thumb would beat the third to the sixth man 5 to 12 more times in 100.
 
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
@@ -181,6 +219,9 @@ worked out here; nothing is saved yet.
   arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
 - **Who scores does not keep it** (`run: "winner"` would). Counted that way, the average thumb had the ball three times or less in 51 of its 55 losses
   to Hammer and scored nothing in 31; this way in none, and nothing in 2 of 43. A loss he had no part in is no reason to go again.
+- **A miss that rolls away is for whoever is there first** (`openBall`, more than 12 feet from the rim). No dice and nobody's side; he runs, he doesn't
+  slide. The computer's man needs 0.7 s to see it, a person's man starts by himself only after 0.9 s, and both run to where it is going. From about the same distance he gets it 25 of 100
+  times if he never moves, 29 late (0.6 s), 46 ordinarily (0.35 s) and 51 at once (`scripts/gameday/first-to-it.ts`). Before, it made no difference.
 - **After four minutes of play the next basket wins**, whoever makes it and however the score stood (`ONE.last`; the event `sudden` says so once). It takes
   him to 7, so the winner always has more. What was played before a cut-off counts (`ParkSave.ago`).
 - **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
@@ -197,10 +238,10 @@ worked out here; nothing is saved yet.
   - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first, whatever he does then: stay down.
 - With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
 
-**The first eight are known by one thing each** (`one-looks.ts` hair, beard and build; `clothes/one-outfits.ts` clothes), seen from the game's camera:
-Pops gray curls and beard, Deacon bald with a black beard and cream sleeves, Big Earl a belly and a bucket hat, Jet a white visor and tied-up dreads, Hammer a blond
-mohawk and bare arms, Owl lime headphones and glasses, Beacon a big afro on the tallest man, Net dreads in a coral band. Only in one on one; looks only. Nothing on
-them is ever the player's color. They keep their team's color on top unless it is his. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
+**Each of the 24 is known by one thing**, seen from the game's camera (`one-looks.ts`: hair, beard and build, with the list of who has what;
+`clothes/one-outfits.ts`: clothes). Only in one on one; looks only. Nothing on them is ever the player's color. They keep their team's color on top unless
+it is his. The two teams whose second color is a blue or next to one have another beside it (orchid, teal) against somebody in blue: before that, nine men
+came in the same orange. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
 
 Counted with the scripted good thumb and the test squad's first man, 150 games a man, give or take 8 (`scripts/gameday/row.ts`):
 

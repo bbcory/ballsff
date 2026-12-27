@@ -26,6 +26,7 @@ import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { parkBoard } from "@/lib/park/game/rules";
 import { mateCall, parkCall } from "./park-calls";
+import { afterShot, FoeBar, type FoeBarHandle, lay, lookOf } from "./shot-bar";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
@@ -220,10 +221,10 @@ interface Call {
 }
 
 /** Its own piece because the pause menu belongs to GameScreen: only something drawn inside it can open the menu. */
-function PauseButton({ onLeave, park }: { onLeave: () => void; /** Park: as big to the finger as a button should be, without looking it. */ park?: boolean }) {
+function PauseButton({ onLeave }: { onLeave: () => void }) {
   const pause = usePause(onLeave);
   return (
-    <button type="button" onClick={pause} aria-label="Pause" className={`${park ? "relative after:absolute after:-inset-1 after:rounded-full after:content-[''] " : ""}pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur`}>
+    <button type="button" onClick={pause} aria-label="Pause" className={`pointer-events-auto flex ${arcadeOn() ? "-m-0.5 h-11 w-11" : "h-10 w-10"} items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur`}>
       <Pause className="h-4 w-4" />
     </button>
   );
@@ -336,6 +337,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** He has the ball and has to take it back past the arc first: SHOOT does nothing then. */
   const off = lab?.big === "TAKE IT BACK";
   const backAt = useRef<HTMLDivElement>(null);
+  /** Park: how big his gold was before somebody got to him; and the other man's bar while he guards him (shot-bar.tsx). `foeLeft`: on which side of him, for the whole of a shot. */
+  const meterWas = useRef<HTMLDivElement>(null), foeBar = useRef<FoeBarHandle>(null), foeLeft = useRef<boolean | null>(null);
   /** Park: a teammate's steal or dunk, small over the man himself (park-calls.ts, mateCall). It goes along with him, and is taken away, not only faded. */
   const [mateSays, setMateSays] = useState<{ id: number; who: number; text: string } | null>(null);
   const mateAt = useRef<HTMLDivElement>(null), mateIs = useRef(-1);
@@ -737,8 +740,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     };
     for (const ev of evs) {
       if (s.park && mineAt.current >= 0) {
-        const called = parkCall(ev, { me: mineAt.current, ours: sideRef.current === 0, solo: s.ents.length === 2, team: myTeamRef.current, name: (i) => surname(s.ents[i]!.pl.n).toUpperCase(), later: !!s.arc?.rules.ahead });
+        const called = parkCall(ev, { me: mineAt.current, ours: sideRef.current === 0, solo: s.ents.length === 2, team: myTeamRef.current, name: (i) => surname(s.ents[i]!.pl.n).toUpperCase(), later: !!s.arc?.rules.ahead, ally: (i) => s.ents[i]?.team === myTeamRef.current });
         if (called) setWord({ id: ev.n, ...called });
+        // (After a shot of his, or of the man he guards: was somebody on him? Small, over the shooter.)
+        if (ev.k === "release" && (ev.e === mineAt.current || s.ents[ev.e]?.man === mineAt.current)) {
+          const was = afterShot((ev as { con?: number }).con);
+          if (was) setMateSays({ id: ev.n, who: ev.e, text: was });
+        }
         const his = mateCall(ev, { me: mineAt.current, team: myTeamRef.current }, (i) => s.ents[i]?.team);
         if (his) setMateSays({ id: ev.n, ...his });
       }
@@ -1018,7 +1026,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         swung.current = c.swinging;
       }
       const bounces = c?.takeBounces() ?? 0;
-      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
+      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, hits: c?.hits(), paused: isPaused() || !!gearRef.current });
       else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = arcade ? c.youAt(me) : c.headOf(me);
@@ -1045,8 +1053,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           // The gold band always sits at the same height on the bar, whatever the shot, so the thumb learns one spot.
           const span = sh.ideal / 0.76;
           const at = (v: number) => `${clamp01(v / span) * 100}%`;
-          const off = Math.abs(sh.t - sh.ideal);
-          const zone = off <= Math.max(sh.pw, 1.2) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
+          // (Park: just what counts, however thin it is, and as it is this moment: a man on him makes it smaller. gold.ts)
+          const top = sh.ideal + (sh.gold?.mid ?? 0), half = sh.gold ? sh.pw : Math.max(sh.pw, 1.2);
+          const off = Math.abs(sh.t - top);
+          const zone = (sh.gold ? off < half : off <= half) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
           mt.style.opacity = "1";
           mt.dataset["grade"] = "";
           if (mt.dataset["in"] !== zone) {
@@ -1057,20 +1067,34 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           }
           // (Park: the button fills up to the gold as the bar does, and is gold only then. arcade-hud.tsx.)
           if (s.park && shootBtn.current) {
-            const to = sh.ideal - Math.max(sh.pw, 1.2), is = zone === "best" || zone === "late" ? zone : sh.t < sh.ideal ? "soon" : "";
+            const to = top - half, is = zone === "best" || zone === "late" ? zone : sh.t < sh.ideal ? "soon" : "";
             if (is === "soon") setSoon(shootBtn.current, soonFill(to - sh.t, to));
             if (shootBtn.current.dataset["in"] !== is) shootBtn.current.dataset["in"] = is;
           }
           meterFill.current!.style.height = at(sh.t);
-          meterGood.current!.style.bottom = at(sh.ideal - sh.gw);
+          meterGood.current!.style.bottom = at(top - sh.gw);
           meterGood.current!.style.height = at(sh.gw * 2);
-          meterBest.current!.style.bottom = at(sh.ideal - Math.max(sh.pw, 1.2));
-          meterBest.current!.style.height = at(Math.max(sh.pw, 1.2) * 2);
+          meterBest.current!.style.bottom = at(top - half);
+          meterBest.current!.style.height = at(half * 2);
+          // (Park: the same numbers on a bar that can be read, and what a man on him has taken of the gold, hollow. shot-bar.tsx.)
+          if (s.park) {
+            const look = lookOf(sh);
+            meterFill.current!.style.height = `${(look.fill * 100).toFixed(2)}%`;
+            lay(meterGood.current, look.edge), lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
+          }
           meterHold.current = now;
         } else {
           if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";
           if (now - meterHold.current > 700) mt.style.opacity = "0";
         }
+      }
+      // (Park: the man he guards goes up. The same bar beside him, on the side where he isn't, and never under his own right thumb.)
+      if (s.park && c && foeBar.current) {
+        const foe = me.side === 1 ? s.ents[me.man] : undefined, fs = foe?.shot, on = !!foe && !!fs && fs.rel < 0 && fs.kind !== "dunk" && fs.kind !== "ft" && foe.side === 0;
+        const p = on ? c.project(foe.x, foe.y, foe.pl.ht / 24) : null;
+        if (!on) foeLeft.current = null;
+        else if (p && foeLeft.current === null) foeLeft.current = (c.project(me.x, me.y, 3)?.[0] ?? 0) > p[0] || p[0] > w - 260;
+        foeBar.current.draw(on && p ? lookOf(fs) : null, p?.[0] ?? 0, p?.[1] ?? 0, !!foeLeft.current, now);
       }
       if (now - readAt > 160) {
         readAt = now;
@@ -1296,15 +1320,18 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {GRADE_WORD[call.grade]}
               </div>
             )}
-            <div className="nbp-you" data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
-            <div ref={meter} className="nbp-meter" style={{ opacity: 0 }} aria-hidden>
+            {/* (Park: it steps aside while a big word is said, they lay across each other. His ring stays. Higher up the word would cover the hoop as the ball falls.) */}
+            <div key={online?.sim.park && word ? `away${word.id}` : "you"} className={`nbp-you ${online?.sim.park && word ? "nbp-away" : ""}`} data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
+            <div ref={meter} className={`nbp-meter ${online?.sim.park ? "!h-[150px]" : ""}`} style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
+              <div ref={meterWas} className="nbp-meter-was" style={{ opacity: 0 }} />
               <div ref={meterBest} className="nbp-meter-best" />
               <div ref={meterFill} className="nbp-meter-fill" />
             </div>
           </div>
         )}
 
+        {!!online?.sim.park && up && !no3d && <FoeBar ref={foeBar} />}
         {mateSays && (
           <div ref={mateAt} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
             <span key={mateSays.id} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow-[0_2px_3px_rgb(0_0_0/.9)]">{mateSays.text}</span>
@@ -1319,7 +1346,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Top row. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
           <div className="flex gap-1.5">
-          <PauseButton park={!!online?.sim.park} onLeave={onClose} />
+          <PauseButton onLeave={onClose} />
           <button type="button" hidden={clean} onClick={() => setGear((g) => !g)} aria-label="Settings" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
             <Settings2 className="h-4 w-4" />
           </button>

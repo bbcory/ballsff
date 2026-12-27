@@ -14,7 +14,7 @@
  * sim.ts calls in here at a dozen places, each behind `this.park`. The computer's play for three is in brain.ts.
  */
 import { gapOf, type Habit } from "./stand";
-import { CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
+import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { Memory, type Brain } from "./brain";
 
@@ -40,6 +40,11 @@ export interface ParkRules {
   run?: "loser" | "winner";
   /** One on one: the one thing the away man always does (stand.ts). */
   habit?: Habit;
+  /**
+   * Cory's court rules (Dec 26, 2026): gold is in (gold.ts), a check up top after every score, over the line is dead. Not in the Old Gym, and not
+   * in games with friends, which play as they did.
+   */
+  court?: boolean;
   /** After this many steps of play the next basket wins, whoever makes it. */
   last?: number;
   /** The first game somebody ever plays here: the gold on his shot bar is wide until he has made a basket (`WIDE`). The door says so, nobody else. */
@@ -158,6 +163,12 @@ export class Park {
   /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
   wide = 0;
   waited = false;
+  /** How long a miss has been rolling away from the rim (steps). */
+  away = 0;
+  /** The step the last check went live. */
+  live = -999;
+  /** The team whose person has had a finger on the ball this trip (-1 = nobody). */
+  finger: -1 | 0 | 1 = -1;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -205,6 +216,19 @@ export function parkBoard(sim: HoopSim): string {
   return sim.phase !== "final" && (can(a, b) || can(b, a)) ? "POINT" : String(to);
 }
 
+/**
+ * TWO FINGERS. A person who has read them right (gold) and only got a finger on the ball has it with the second one in the same trip, whichever of
+ * his men he plays by then. No dice. It is over with the trip. Only a person's: the computer's men never press on time, so they get no fingers on
+ * his ball either, only the steals they have always had. Not in the Old Gym, not where people
+ * play against people, and not one on one, where a row would get longer.
+ */
+const fingers = (sim: HoopSim) => !!sim.park && !sim.park.rules.full && !sim.park.rules.run && !(sim.human[0] && sim.human[1]);
+export function parkFirst(sim: HoopSim, d: Ent): boolean {
+  if (!fingers(sim)) return false;
+  sim.park!.finger = d.team;
+  return true;
+}
+export const parkSecond = (sim: HoopSim, d: Ent): boolean => fingers(sim) && sim.park!.finger === d.team;
 /** A trip has ended. True = the park has dealt with it (the game is over, or the ball is already on its way out from under the rim). */
 export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
@@ -236,7 +260,7 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
       break;
     }
   }
-  if (p.rules.run) startRun(sim, p.rules.run === "winner");
+  if (p.rules.run && !p.rules.court) startRun(sim, p.rules.run === "winner");
   else startCheck(sim);
   return true;
 }
@@ -268,6 +292,11 @@ export const CHECK = {
   /** How fast they come back to their spots, feet a second: a jog, a run for a man with a long way to go. */
   pace: [12, 24],
 } as const;
+/**
+ * The same with the court rules. Everybody is on his way while the ball still comes through the net; `give` is the exchange (56 steps: the least in
+ * which all five ways of it can be seen), `tap` how soon it is live once somebody has tapped, `ready` how long the computer's man then stands before he goes.
+ */
+export const QUICK = { moment: 20, dunk: 48, give: 56, tap: 10, ready: 12 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
   t: number;
@@ -282,6 +311,10 @@ export interface Check {
   give: number;
   /** Somebody tapped: no more waiting for the walk. */
   skip: boolean;
+  /** ...and the step of it he did; it is live `tap` steps later. */
+  tapped?: number;
+  /** Nothing went in (over the line): nobody waits for a basket to be seen. */
+  dead?: boolean;
   /** Where each man is going. */
   spots: [number, number][];
 }
@@ -343,10 +376,27 @@ function startRun(sim: HoopSim, keeps: boolean) {
  * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
  * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
  */
-export const CHASE = { near: 11, low: 7 } as const;
+export const CHASE = {
+  near: 11,
+  low: 7,
+  /**
+   * One on one, a ball that has got away from the rim (so many feet) is nobody's by right: whoever is there first has it. The computer's man takes so
+   * long to see it (steps; a 90 at feel for the game a little less), and a person's man runs by himself only when his thumb hasn't by then.
+   */
+  from: 12,
+  sees: 43,
+  sleeps: 54,
+  /** Seconds he runs ahead of a rolling ball. */
+  leads: 0.2,
+} as const;
+/** Is this a ball for whoever gets there first? */
+export const openBall = (sim: HoopSim) => !!sim.park?.rules.run && sim.reb && sim.ball.state === "loose" && rimDist(sim.ball.x, sim.ball.y) > CHASE.from;
 export function parkChase(sim: HoopSim) {
   const b = sim.ball;
   if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const p = sim.park!;
+  const open = openBall(sim);
+  p.away = open ? p.away + 1 : 0;
   const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
   // (Three on three: only if nobody is anywhere near it.)
   if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
@@ -354,7 +404,9 @@ export function parkChase(sim: HoopSim) {
     const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
     if (!free.length) continue;
     const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
-    [e.tx, e.ty] = [b.x, b.y];
+    if (open && p.away < (p.people.has(e.i) ? CHASE.sleeps : CHASE.sees - (e.pl.a.iq - 70) * 0.15)) [e.tx, e.ty] = [e.x, e.y];
+    // (To where it will be as he gets there: running to where it is, he jogged along behind it.)
+    else [e.tx, e.ty] = [b.x + b.vx * CHASE.leads, b.y + b.vy * CHASE.leads];
   }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
@@ -383,23 +435,64 @@ export function parkRun(sim: HoopSim) {
   p.free = true;
 }
 
-function startCheck(sim: HoopSim) {
+/** Over the line: dead, the other side's, and up top. `last` had it or touched it last. */
+function overIt(sim: HoopSim, last: Ent) {
+  const p = sim.park!;
+  const to = last.team === 0 ? 1 : 0;
+  sim.events.push({ k: "line", n: sim.n, e: last.i, to });
+  const b = sim.ball;
+  Object.assign(b, { state: "loose", holder: -1, fl: null, vx: 0, vy: 0, vz: 0, x: clamp(b.x, 1, CT.w - 1), y: clamp(b.y, 1, PARK.deep), z: 0.5 });
+  for (const e of sim.ents) if (e.act === "shoot") (e.act = "idle"), (e.shot = null), (e.z = 0);
+  sim.reb = false;
+  p.swat = false;
+  startCheck(sim, sim.offTeam !== to, true);
+}
+/** How far over the line this man may go (feet): only a person with the ball, where the thumb takes him. */
+export function overLine(sim: HoopSim, e: Ent): number {
+  const p = sim.park;
+  if (!p?.rules.court || p.check || sim.ball.state !== "held" || sim.ball.holder !== e.i || !p.people.has(e.i) || e.act !== "idle") return 0;
+  // (Only where he is walking there himself: somebody else's body never puts him out, he stops at the line.)
+  const s = p.sticks.get(e.i) ?? [sim.sx[e.side], sim.sy[e.side]];
+  const goes = (e.x < 3 && s[0] < -0.2) || (e.x > CT.w - 3 && s[0] > 0.2) || (e.y < 3 && s[1] < -0.2);
+  return goes ? 3 : 0;
+}
+/** Once a step, after everybody and the ball have moved: is it over? */
+export function parkLines(sim: HoopSim) {
+  const p = sim.park!;
+  const b = sim.ball;
+  if (!p.rules.court || sim.phase !== "live" || p.check) return;
+  const out = (x: number, y: number, by: number) => x < -by || x > CT.w + by || y < -by || y > CT.half + by;
+  if (b.state === "held") {
+    const h = sim.ents[b.holder]!;
+    if (out(h.x, h.y, 0.2)) overIt(sim, h);
+    return;
+  }
+  // (Down on the floor beyond it, or so far beyond that nobody will get it back.)
+  if (b.state !== "loose" || !(out(b.x, b.y, 0.4) && (b.z < 1.4 || out(b.x, b.y, 3)))) return;
+  for (let k = sim.events.length - 1; k >= 0; k--) {
+    const ev = sim.events[k]!;
+    const who = ev.k === "block" || ev.k === "tip" ? ev.by : ev.k === "miss" || ev.k === "release" || ev.k === "catch" || ev.k === "reb" || ev.k === "lob" ? ev.e : -1;
+    if (who >= 0 && sim.ents[who]) return overIt(sim, sim.ents[who]!);
+  }
+}
+
+function startCheck(sim: HoopSim, turn = true, dead = false) {
   const p = sim.park!;
   // The other team's ball. (Only the roles change; the ball is still in the net.)
-  sim.turnRound();
+  if (turn) sim.turnRound();
   const { top, spots } = checkSpots(sim, true);
   // Whoever of them is nearest takes it out of the net.
   const cost = (e: Ent) => rimDist(e.x, e.y) + (e.down ? 40 : 0) + e.stun * 0.1 + (e.act !== "idle" ? 6 : 0);
   const gets = sim.side(0).reduce((x, y) => (cost(y) < cost(x) ? y : x));
   // (The last basket on the list is the one that has just gone in.)
   let slam = -1;
-  for (let k = sim.events.length - 1; k >= 0 && k > sim.events.length - 12; k--) {
+  for (let k = sim.events.length - 1; !dead && k >= 0 && k > sim.events.length - 12; k--) {
     const ev = sim.events[k]!;
     if (ev.k !== "make") continue;
     if (ev.kind === "dunk") slam = ev.e;
     break;
   }
-  p.check = { t: 0, given: -1, top: top.i, by: top.man, gets: gets.i, give: CHECK.give, skip: false, spots, ...(slam >= 0 ? { slam } : {}) };
+  p.check = { t: 0, given: -1, top: top.i, by: top.man, gets: gets.i, give: p.rules.court ? QUICK.give : CHECK.give, skip: false, spots, ...(dead ? { dead } : {}), ...(slam >= 0 ? { slam } : {}) };
   p.clear = false;
   sim.arc!.tell = null;
 }
@@ -416,6 +509,10 @@ export function parkCheck(sim: HoopSim) {
   const live = () => {
     p.check = null;
     p.clear = true;
+    p.live = sim.n;
+    // (A new trip: what he always does begins anew. stand.ts looks only once he goes.)
+    p.faked = false;
+    p.sagged = p.stops = 0;
     p.held = p.since = p.still = 0;
     sim.clock = shotOf(sim) * 60;
     sim.arc!.pace = shotOf(sim) * 60;
@@ -442,26 +539,34 @@ export function parkCheck(sim: HoopSim) {
       const gap = gapOf(sim, by);
       walkTo(by, top.x + ((CT.rimX - top.x) / r) * gap, top.y + ((CT.rimY - top.y) / r) * gap, CHECK.pace[0]);
     }
-    if (c.t >= c.given + c.give) live();
+    if (c.t >= c.given + c.give || (p.rules.court && c.tapped !== undefined && c.t >= c.tapped + QUICK.tap)) live();
     return;
   }
   // The walk: everybody to his spot at a walk, a jog for a man with a long way to go. (The computer runs a man to where he is told
   // as fast as he can; told to go a step and a half ahead, he walks.)
   // (Each man is given the pace that has him there a little before the walk may end: nobody is ever short and put there.)
   const slam = c.slam !== undefined;
-  const most = CHECK.walk + (slam ? CHECK.dunk - CHECK.moment : 0);
+  const court = !!p.rules.court;
+  const [moment, dunk] = court ? [c.dead ? 0 : QUICK.moment, QUICK.dunk] : [CHECK.moment, CHECK.dunk];
+  const most = CHECK.walk + (slam ? dunk - moment : 0);
   const left = Math.max(10, most - 10 - c.t) / 60;
   for (const e of sim.ents) {
     e.cut = 0;
-    if (e.i === c.slam && c.t < CHECK.dunk) {
+    if (e.i === c.slam && c.t < dunk) {
       [e.tx, e.ty] = [e.x, e.y];
       continue;
     }
     let [x, y] = c.spots[e.i]!;
     // The man taking it out goes to the ball first.
-    if (e.i === c.gets && b.state !== "held" && b.state !== "pass") [x, y] = [b.x, Math.max(b.y, CT.rimY + 1)];
+    if (e.i === c.gets && !(court && c.gets === c.top) && b.state !== "held" && b.state !== "pass") [x, y] = [b.x, Math.max(b.y, CT.rimY + 1)];
     const d = Math.hypot(x - e.x, y - e.y);
     walkTo(e, x, y, Math.min(CHECK.pace[1], Math.max(CHECK.pace[0], d / left)));
+  }
+  // (Court rules, and he who would have to fetch it is the one who gets it up top: it is sent out to him instead, or he would run there and back.)
+  if (court && c.gets === c.top && c.t >= (c.dead ? 6 : QUICK.moment) && (b.state === "net" || b.state === "loose") && Math.hypot(top.x - b.x, top.y - b.y) > 7) {
+    Object.assign(b, { state: "pass", holder: -1, to: top.i, pt: 0, px: b.x, py: b.y, pz: Math.max(2, Math.min(4.6, b.z)), pT: Math.max(14, Math.round(Math.hypot(top.x - b.x, top.y - b.y) * 1.1)), pick: -1, lob: false, fl: null });
+    sim.arc!.eye = -1;
+    c.gets = -1;
   }
   const gets = sim.ents[c.gets] ?? null;
   if (gets && (b.state === "net" || b.state === "loose") && ((Math.hypot(gets.x - b.x, gets.y - b.y) < 3.2 && b.z < 8) || c.t > 40)) {
@@ -478,7 +583,7 @@ export function parkCheck(sim: HoopSim) {
   const has = b.state === "held" && b.holder === top.i;
   const there = far(top) < 1.2 && (!by || far(by) < 1.6);
   // (A man who is nearly there at the limit gets a few steps more, and the exchange is that much shorter: three seconds in all.)
-  if (!(c.skip || (c.t >= (slam ? CHECK.dunk : CHECK.moment) && has && there) || c.t >= most + (there ? 0 : CHECK.more))) return;
+  if (!(c.skip || (c.t >= (slam ? dunk : moment) && has && there) || c.t >= most + (there ? 0 : CHECK.more))) return;
   // The two of them are in their places (or it has taken long enough, or somebody tapped): anybody who isn't where he should be
   // by now is put there, and the ball is the top man's.
   for (const e of sim.ents) {
@@ -492,7 +597,7 @@ export function parkCheck(sim: HoopSim) {
   c.gets = -1;
   c.given = c.t;
   p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
-  c.give = Math.min(CHECK.give, Math.max(CHECK.least, most + CHECK.give - c.t));
+  c.give = court ? (c.skip ? QUICK.tap : QUICK.give) : Math.min(CHECK.give, Math.max(CHECK.least, most + CHECK.give - c.t));
   sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
 
@@ -593,6 +698,7 @@ export function parkSteer(sim: HoopSim) {
   const b = sim.ball;
   style(sim);
   if (sim.phase !== "live" || p.rules.full) return;
+  if (p.check || p.run || sim.offTeam === p.finger) p.finger = -1;
   p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.rules.last && !p.sudden && sim.n + (p.rules.ago ?? 0) >= p.rules.last && sim.ball.state !== "shot" && !p.run) {
     p.sudden = true;
@@ -656,7 +762,7 @@ export function parkSteer(sim: HoopSim) {
       e.cd = Math.max(e.cd, 2);
     }
   }
-  if (b.state === "loose" && b.y > PARK.deep + 1) {
+  if (!p.rules.court && b.state === "loose" && b.y > PARK.deep + 1) {
     b.y = PARK.deep + 1;
     b.vy = -Math.abs(b.vy) * 0.5;
   }

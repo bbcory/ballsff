@@ -1,5 +1,5 @@
 """Pack nfl-land: free football's clean ways down (rules: rebuild/play/air.ts, `land:<who>:clean`, and `fall` after a dive). Each begins the moment he touches the grass, in
-the pose the jumps of nfl-air end in there (two_air.py TOUCH, frame 22.5; auDive's last frame), so any of them goes behind any jump. He is free to run from that very moment
+the pose the jumps of nfl-air end in there (two_air.py TOUCH, frame 22.5), so any of them goes behind any jump. He is free to run from that very moment
 (after a dive once `down` is over): nothing here may hold his feet. His hands are empty and stay where a ball in them would look right; the game puts it there."""
 import two_catches as C
 from act import act, ground

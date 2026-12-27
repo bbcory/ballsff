@@ -29,6 +29,13 @@ describe("Park's big words: whose is it?", () => {
     expect([over({ k: "steal", by: 2, e: 4, how: "strip" }), over({ k: "make", e: 1, kind: "dunk" }), over({ k: "block", by: 1, e: 5 })]).toEqual([{ who: 2, text: "Steal" }, { who: 1, text: "Dunk" }, { who: 1, text: "Block" }]);
     for (const ev of [{ k: "steal", by: 0, e: 4 }, { k: "steal", by: 4, e: 2 }, { k: "make", e: 4, kind: "dunk" }, { k: "make", e: 1, kind: "jumper" }, { k: "dive", e: 1, ok: false }]) expect(over(ev)).toBeNull();
   });
+  it("after his first finger on the ball says that the next one makes it his, where that is the rule", () => {
+    expect([says({ k: "tip", by: 0, e: 4, one: true }), says({ k: "tip", by: 0, e: 4 }), says({ k: "tip", by: 1, e: 4, one: true })]).toEqual(["TIP IT AGAIN, IT'S YOURS", "YOU TIPPED IT", null]);
+  });
+  it("out is one word, and at the check it says whose ball it is", () => {
+    const ally = (i: number) => i < 3;
+    expect([says({ k: "line", e: 4, to: 0 }), says({ k: "line", e: 0, to: 1 }), says({ k: "check", e: 1, by: 4, T: 60 }, { ally }), says({ k: "check", e: 4, by: 1, T: 60 }, { ally }), says({ k: "check", e: 1, by: 0, T: 60 }, { ally: (i) => i === 0, solo: true })]).toEqual(["OUT", "OUT", "YOUR BALL", "THEIR BALL", "HIS BALL"]);
+  });
   it("writes Pops' ankles, not Pops's", () => {
     expect(says({ k: "down", by: 0, e: 4, how: "ankles" }, { name: () => "POPS" })).toBe("BROKE POPS' ANKLES");
   });
@@ -51,7 +58,7 @@ describe("Park's big words: whose is it?", () => {
           if (!c) continue;
           seen.set(c.text, (seen.get(c.text) ?? 0) + 1);
           const has = Object.entries(ev).some(([k, v]) => ["e", "by", "on", "under"].includes(k) && v === me);
-          expect(has || /YOU|YOUR|THEY|THEIR/.test(c.text), c.text).toBe(true);
+          expect(has || /YOU|YOUR|THEY|THEIR|^OUT$/.test(c.text), c.text).toBe(true);
         }
       }
     }

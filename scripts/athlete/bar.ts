@@ -202,7 +202,9 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : {}) });
+    // (The corner of nfl-lay is laid out in his dive already when he has the man: he comes into it from there, as in the game.)
+    if (f === before - 17 && /^(ly[A-Z]\w*b|ls[A-Z]\w*)$/.test(id)) ath.play("ovLunge" as never, 34 / 30 / 0.95, { mirror: o.mirror });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : /^(ly[A-Z]\w*b|ls[A-Z]\w*)$/.test(id) ? { in: 0.12 } : {}) });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
@@ -270,6 +272,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     });
     for (let b = 0; b < NB; b++) {
       ath.bones[b]!.getWorldPosition(v).sub(ath.root.position).divideScalar(H);
+      if (f >= before && v.distanceTo(was[b]!) > 0.16 && process.env.JUMP) console.log("jump", id, b, f - before, v.distanceTo(was[b]!).toFixed(2));
       if (f >= before) s.jump = Math.max(s.jump, v.distanceTo(was[b]!));
       was[b]!.copy(v);
     }
@@ -466,7 +469,8 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     // (Nor clFence, the flip off the Lot's fence, by its own name and no other: it starts in one place only, after a score, and stage3d.ts lets nothing take him out
     // of it until the next play sets him up afresh. Whoever starts it anywhere else has to take this out again.)
     // (Getting up after a dive, du and dq: the rules let nothing else begin before he is off the ground.)
-    if (!down && m.id !== "clFence") for (const cut of /^d[uq][A-Z]/.test(m.id) ? [0.8] : [0.2, 0.5, 0.8]) {
+    // (Nor the roll out of a beaten dive, lsRoll, before he is right side up: as long as the rules have him off his balance nothing else begins.)
+    if (!down && m.id !== "clFence") for (const cut of /^d[uq][A-Z]/.test(m.id) ? [0.8] : m.id === "lsRoll" ? [0.6, 0.8] : [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
       // Later only a whistle ends it, and then he just gets up.)
@@ -493,7 +497,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (s.jerks.length > BAR.jerks) why.push(`${s.jerks.length} jerks, worst ${worst!.part} ${worst!.g} (${worst!.at})`);
     // (Flat out he covers 0.073 in a frame himself, 0.02 more than at the fastest run these limits were made with, and the foot in the air goes twice as fast as he does.)
     if (s.jump > BAR.jump[sport] + (m.id.startsWith("goFull") ? 0.025 : 0)) why.push(`a joint jumps ${s.jump.toFixed(2)} in a frame`);
-    if (slide > BAR.slide) why.push(`planted feet slide ${slide.toFixed(2)}`);
+    // (Football's spins and jukes: here each runs at the speed it was drawn for, and a foot the game holds is pulled along. In real downs it is the held foot that slides less:
+    //  0.57 against 1.15 in jukes, 120 downs. So they have more room here, it is not for this bar to switch them off.)
+    if (slide > (/^(spin|juke)\d/.test(m.id) && sport === "nfl" ? 0.5 : BAR.slide)) why.push(`planted feet slide ${slide.toFixed(2)}`);
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
     if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
@@ -523,6 +529,8 @@ export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
   const p = PACKS[pack as keyof typeof PACKS];
   if (!p) throw new Error(`no such pack: ${pack}. There are: ${Object.keys(PACKS).join(", ")}`);
   if (!p.file) return [pack.slice(0, 3) as Sport, []];
+  // (The corner's dive, which nfl-lay goes on from, is another file's.)
+  if (pack === "nfl-lay") await want("nfl-over" as never);
   if (!(await want(pack as never))) throw new Error(`${pack}: its file could not be read`);
   const b = readFileSync(`${ROOT}public/rebuild-data/athlete/pack-${pack}-${p.file}.bin`);
   const f = readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
