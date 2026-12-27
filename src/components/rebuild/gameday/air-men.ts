@@ -139,7 +139,11 @@ export class AirMan {
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
-    if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
+    if (m.leap && m.leap !== this.left) {
+      // (Off his feet: the catch he was going to make on them is none any more. Left standing, nobody brought the ball in.)
+      if ((w.feel ?? "A") !== "A" && this.plan) (this.plan = null), (r.grab = null);
+      this.leaves(r, m, m.leap.kind);
+    }
     this.left = m.leap;
     this.pair.avoid = this.caught.slice(0, 2);
     this.pair.falls = (w.feel ?? "A") !== "A";
