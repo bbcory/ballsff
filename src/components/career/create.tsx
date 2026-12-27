@@ -24,6 +24,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   /** The steps he has been through, the one he's on last: the quick way skips some, and back goes the way he came. */
   const [way, setWay] = useState<Step[]>(["start"]);
   const step = way.at(-1)!;
+  /** He has been built (or a style was picked): then the one page's big button puts him on the floor. */
+  const [built, setBuilt] = useState(false);
   const [pos, setPos] = useState<CareerPos>(() => CAREER_POSITIONS[sport].find((p) => kit.engine.tables[p])!);
   const [style, setStyle] = useState(0);
   const [build, setBuild] = useState<(Build & { pie: Pie }) | null>(() => {
@@ -42,6 +44,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   /** Back on the one page. */
   const home = () => (haptic("light"), setErr(null), setWay(["start"]));
   const setPosition = (p: CareerPos) => {
+    setBuilt(false);
     const b = kit.engine.tables[p]!.starters[0]!.build;
     setPos(p);
     setStyle(0);
@@ -89,6 +92,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
           <StartFoot
             named={!!named}
             err={err}
+            built={built}
+            onBuild={() => go("style")}
             onPlay={start}
             more={[
               { label: "His style and build", note: "Pick a style, or build him yourself", go: () => go("style") },
@@ -103,8 +108,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       {step === "start" && t && build && (
         <StartStep sport={sport} ready={(p) => !!kit.engine.tables[p]} pos={pos} onPos={setPosition} who={who} onWho={setWho} man={preview} colors={COLORS} onSkin={(skin) => setLook({ ...look, skin })} onShuffle={() => setLook(randomLook())} line={`${t.archetype(build).name}, ${feet(build.body.ht)}, ${build.body.wt} lb.`} />
       )}
-      {step === "style" && t && <StylePicker table={t} styles={styles} at={style} who={preview} colors={COLORS} onPick={pickStyle} onPlay={() => (pickStyle(style), home())} onChange={() => (pickStyle(style), go("build"))} />}
-      {step === "build" && t && build && <BuildScreen table={t} engine={kit.engine} sport={sport} build={build} who={preview} colors={COLORS} onBuild={setBuild} onDone={home} doneLabel="That's him" />}
+      {step === "style" && t && <StylePicker table={t} styles={styles} at={style} who={preview} colors={COLORS} onPick={pickStyle} onPlay={() => (pickStyle(style), setBuilt(true), home())} onChange={() => (pickStyle(style), go("build"))} />}
+      {step === "build" && t && build && <BuildScreen table={t} engine={kit.engine} sport={sport} build={build} who={preview} colors={COLORS} onBuild={setBuild} onDone={() => (setBuilt(true), home())} doneLabel="That's him" />}
       {step === "look" && <LookEditor player={preview} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
       {step === "name" && t && build && (
         <NameStep kit={kit} table={t} build={build} preview={preview} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />

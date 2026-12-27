@@ -77,6 +77,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [left, setLeft] = useState<Draft | null>(() => (from ? null : readDraft(sport, kit)));
   const [way, setWay] = useState<OpenStep[]>([from ? "pos" : "start"]);
   const step = way.at(-1)!;
+  /** He has been built, to the builder's last page: from then on the one page's big button puts him on the floor. */
+  const [built, setBuilt] = useState(false);
   /** The furthest he got: that is where he goes on after a break, wherever he stood when it came. */
   const far = useRef<OpenStep[]>(way);
   if (OPEN_STEPS.indexOf(step) >= OPEN_STEPS.indexOf(far.current.at(-1)!)) far.current = way;
@@ -121,6 +123,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     setWho(d.who);
     setOrigin(d.origin);
     setWay(d.way);
+    setBuilt(["done", "look", "name"].some((x) => d.way.includes(x as OpenStep)));
     setLeft(null);
   };
   // A new step starts at its top.
@@ -144,7 +147,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const home = () => {
     haptic("light");
     setErr(null);
+    if (step === "done") setBuilt(true);
     if (!openSpent(t, build.ceil, build.pie)) {
+      setBuilt(false);
       const b = ready(build.pos, build.body.hand);
       setPast([b]);
       setBase(b);
@@ -153,6 +158,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   };
   /** Somebody else at another position: his number and what he picked go with the old one. */
   const swapPos = (p: CareerPos, b: Build, from: Build | null) => {
+    setBuilt(false);
     setMoves({});
     setTwo([]);
     setPicks({ moves: [], take: [] });
@@ -194,6 +200,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   // Who to compare him with: where he started, and somebody his size with no strong side.
   const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
   const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An all-around player", build: even }] : [])];
+  /** Into the builder. The ready-made one goes for that: he starts with every point in his own hand, or picks a style there. */
+  const toBuilder = () => (base === build && !built && (setPast([fresh(build.pos, build.body.hand)]), setBase(null)), go("pos"));
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const button = <NextButton onClick={["done", "look", "name"].includes(step) ? home : next}>{NEXT[step]}</NextButton>;
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
@@ -232,9 +240,11 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           <StartFoot
             named={!!named}
             err={err}
+            built={built}
+            onBuild={toBuilder}
             onPlay={start}
             more={[
-              { label: "His skills and size", note: "Start from a style, or place every point yourself: ratings, moves, takeovers", go: () => (base === build && (setPast([fresh(build.pos, build.body.hand)]), setBase(null)), go("pos")) },
+              { label: "His skills and size", note: "Start from a style, or place every point yourself: ratings, moves, takeovers", go: toBuilder },
               { label: "His look and gear", note: "Face, hair, beard, tattoos, body, what he wears", go: () => go("look") },
               { label: "His number and background", note: `Number ${who.num || "?"}, from ${who.town || "nowhere yet"}, and his story so far`, go: () => go("name") },
             ]}

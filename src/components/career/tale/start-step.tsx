@@ -1,6 +1,7 @@
 /**
- * Career — the whole start on one page: his name, where he plays and how he looks, all filled in already. One button and he's on the floor.
- * Everything else the builders can do is behind "Change more". Shared by both ways of building him (open-create.tsx, create.tsx).
+ * Career — the start on one page: his name, where he plays and how he looks, all filled in already. Then the big button builds him: skills, size, ratings,
+ * moves, takeovers (Cory, Dec 27: "it didnt even prompt me to create a build"). Built, he comes back here and the button puts him on the floor. Somebody in a
+ * hurry takes a ready-made player: the small button. Everything else is behind "Change more". Shared by both ways of building him (open-create.tsx, create.tsx).
  */
 import { useState } from "react";
 import { ChevronRight, Shuffle } from "lucide-react";
@@ -71,14 +72,19 @@ export function StartStep({ sport, ready, pos, onPos, who, onWho, man, colors, o
   );
 }
 
-export function StartFoot({ named, err, onPlay, more }: { named: boolean; err: string | null; onPlay: () => void; more: More[] }) {
+export function StartFoot({ named, err, built, onBuild, onPlay, more }: { named: boolean; err: string | null; /** He has been through the builder. */ built: boolean; onBuild: () => void; onPlay: () => void; more: More[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {(err || !named) && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err ?? "He needs a first and a last name."}</p>}
-      <button type="button" disabled={!named} onClick={onPlay} className="rx-cta">
-        Play your first game
+      <button type="button" disabled={!named} onClick={built ? onPlay : onBuild} className="rx-cta">
+        {built ? "Play your first game" : "Build your player"}
       </button>
+      {!built && (
+        <button type="button" disabled={!named} onClick={onPlay} className="rx-alt mt-2">
+          Use a ready-made player
+        </button>
+      )}
       <button type="button" aria-haspopup="dialog" onClick={() => (haptic("light"), setOpen(true))} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
         Change more
       </button>
