@@ -70,3 +70,26 @@ describe("the sidearm one, under a tall man", () => {
     expect(picks(true, false).share).toBe(0);
   });
 });
+
+describe("the steps have two endings, with nobody tall over him", () => {
+  const run = (foot: "euro" | "hop" | "spin", alone: boolean, arcade = true) => {
+    let last = "", twice = 0;
+    const seen = new Set<string>();
+    for (let k = 0; k < 200; k++) {
+      const f = pickFinish(man(70, 75, "a"), { kind: "layup", n: k * 37, wide: 30, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, alone }, true, "", [last], arcade);
+      if ((f.id as string) === last) twice++;
+      seen.add((last = f.id));
+    }
+    return { seen: [...seen].sort(), twice };
+  };
+  it("takes turns between the two, offline", () => {
+    for (const foot of ["euro", "hop", "spin"] as const) {
+      expect(run(foot, true).seen).toEqual([`l_${foot}`, `l_${foot}2`]);
+      expect(run(foot, true).twice).toBe(0);
+    }
+  });
+  it("is left with its one online, and as it was with the arcade off", () => {
+    expect(run("euro", false).seen).toEqual(["l_euro2"]);
+    expect(run("spin", true, false).seen).toEqual(["l_spin"]);
+  });
+});
