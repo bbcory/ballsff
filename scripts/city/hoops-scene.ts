@@ -1,0 +1,573 @@
+/**
+ * City · the basketball part of town (Hoops), after the City planner's page part-hoops.md. Two places so far, each a street of its own:
+ *   street — from the gate, looking west along Hoops Street: the arch with a real rim hanging in it, today's boss team painted on the side of a
+ *            house, the Cage behind its fence under four white lamps, Gym Street turning off, the tram's stop, your team's arena far off.
+ *   gym    — from the corner, looking south down Gym Street: court lines worn into the road, the Old Gym with both doors open, Shootaround
+ *            with its door rolled up, and at the end the Shore's court on the sand with the bay behind the basket.
+ * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
+ */
+import * as THREE from "three";
+import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
+import { farShore } from "./corner-far";
+import { sea, seaY } from "./corner-ground";
+import type { V3 } from "./corner-kit";
+import { courtOn, type Slab } from "./hoops-ground";
+import { BOSS } from "./hoops-paint";
+import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
+
+const R = Math.PI / 2;
+const WARM = c3(2.6, 1.7, 0.85);
+const COOL = c3(1.6, 1.85, 2.3);
+export interface PlaceOptions {
+  night: boolean;
+  keep: Keep;
+  aniso: number;
+  live: boolean;
+}
+const who = (x: number, y: number, z: number, turn: number, shirt: string, legs: string, pose: 0 | 1 | 2, size: number, more: Partial<Person & { play: boolean }> = {}) => ({ x, y, z, turn, shirt: col(shirt), legs: col(legs), k: 0.35, pose, size, ...more });
+/** A worn middle line and a crossing or two. */
+const dashes = (c: CanvasRenderingContext2D, from: number, to: number) => {
+  c.fillStyle = "rgba(240,232,210,0.5)";
+  for (let z = from; z > to; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
+};
+const crossing = (c: CanvasRenderingContext2D, z: number) => {
+  c.fillStyle = "rgba(244,238,220,0.82)";
+  for (let x = -12.4; x < 13; x += 3.6) c.fillRect(x, z, 1.9, 8);
+};
+
+export function street(o: PlaceOptions): Place {
+  const { night, keep } = o;
+  const [cx0, cx1, cz0, cz1] = [27, 81, -112, -46];
+  const lamps: Lamp[] = [
+    { at: [-13, 12.4, 6], c: WARM.clone().multiplyScalar(1.2), r: 15 },
+    { at: [13, 12.4, -34], c: WARM.clone(), r: 15 },
+    { at: [-13, 12.4, -84], c: WARM.clone(), r: 15 },
+    { at: [13, 12.4, -150], c: WARM.clone(), r: 15 },
+    { at: [36, 34, -58], c: COOL.clone().multiplyScalar(1.5), r: 34 },
+    { at: [36, 34, -100], c: COOL.clone().multiplyScalar(1.5), r: 34 },
+    { at: [68, 34, -78], c: COOL.clone().multiplyScalar(1.3), r: 34 },
+    // (The mural is washed from below.)
+    { at: [-19, 2, -40], c: c3(2.4, 1.7, 0.9), r: 17 },
+    { at: [-19, 2, -58], c: c3(2.4, 1.7, 0.9), r: 17 },
+    { at: [-19, 2, -76], c: c3(2.4, 1.7, 0.9), r: 17 },
+    { at: [0, 18, -14], c: c3(1.3, 0.8, 0.45), r: 15 },
+    { at: [24, 12, -46], c: c3(2.2, 0.75, 0.45), r: 11 },
+  ];
+  const k = tools({ night, rnd: roll(411), lamps });
+  const { F, C, G, L, K, M, box, tube, bar, ball, block, mid, flats, ledge, slab, post, palm, fence, hoop, flood, slung, halos, casters } = k;
+  const STONE = col("#e6dccb");
+  const iron = col("#24506a");
+
+  // ── the gate ──
+  const gz = -14;
+  for (const s of [-1, 1]) {
+    box(s * 17 - 2.1, s * 17 + 2.1, 0.5, 3.2, gz - 2.1, gz + 2.1, STONE);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) tube(s * 17 + dx, gz + dz, 3.2, 21, 0.24, 0.2, iron);
+    for (let y = 3.6; y < 20; y += 3.4)
+      for (const dz of [-1, 1]) {
+        bar([s * 17 - 1, y, gz + dz], [s * 17 + 1, y + 3.4, gz + dz], 0.1, iron);
+        bar([s * 17 + 1, y, gz + dz], [s * 17 - 1, y + 3.4, gz + dz], 0.1, iron);
+      }
+    block({ x0: s * 17 - 1.2, x1: s * 17 + 1.2, y0: 0, y1: 21, z0: gz - 1.2, z1: gz + 1.2 });
+    casters.push({ pole: [s * 17, gz], h: 21, r: 1.2 });
+  }
+  const crown = (u: number, up: number): V3 => [-18 + 36 * u, 20.4 + up + Math.sin(Math.PI * u) * 4.2, gz];
+  for (let i = 0; i < 12; i++) {
+    for (const dz of [-1, 1]) {
+      const [a, b] = [crown(i / 12, 0), crown((i + 1) / 12, 0)];
+      bar([a[0], a[1], gz + dz], [b[0], b[1], gz + dz], 0.24, iron);
+      const [c, d] = [crown(i / 12, 3), crown((i + 1) / 12, 3)];
+      bar([c[0], c[1], gz + dz], [d[0], d[1], gz + dz], 0.24, iron);
+      bar([a[0], a[1], gz + dz], [d[0], d[1], gz + dz], 0.1, iron);
+      bar([c[0], c[1], gz + dz], [b[0], b[1], gz + dz], 0.1, iron);
+    }
+    if (i % 2 === 0) ball(crown((i + 0.5) / 12, 3.5)[0], crown((i + 0.5) / 12, 3.5)[1], gz, 0.3, k.paleBulb, { glow: k.bulb, dayGlow: k.paleBulb }, 0);
+  }
+  G.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
+  if (night) halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
+  // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
+  const [ry, rr2] = [10, 0.95];
+  k.T.add(new THREE.TorusGeometry(rr2, 0.09, 6, 18).rotateX(R), col("#e8532a"), new THREE.Matrix4().makeTranslation(0, ry, gz));
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) bar([dx * rr2, ry, gz + dz * rr2], [dx * 2.6, 23.2, gz + dz], 0.045, col("#c9cdd2"));
+  C.wall([-rr2, ry - 1.7, gz], [rr2, ry - 1.7, gz], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
+  C.wall([0, ry - 1.7, gz + rr2], [0, ry - 1.7, gz - rr2], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
+
+  // (One of the two just got it up there.)
+  if (!night) ball(0.5, ry + 1.5, gz + 0.4, 0.42, col("#e8803a"), {}, 1);
+
+  // ── the left side: flats with a shut shop under them, then the wall ──
+  const flat = (a: V3, b: V3, tall: number, plain: typeof L.brickPlain, bays: typeof L.brickBay, warm: number, floors: number, n: number) => {
+    F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 13, plain, { cell: 4 });
+    flats([a[0], 0, a[2]], [b[0], 0, b[2]], 13.5, floors, tall, n, bays, warm);
+    ledge([a[0], 0, a[2]], [b[0], 0, b[2]], 13.1, 13.7, 0, 0.6, STONE);
+    ledge([a[0], 0, a[2]], [b[0], 0, b[2]], 13.5 + floors * tall, 14.9 + floors * tall, 0, 0.9, STONE);
+  };
+  flat([-24, 0, 40], [-24, 0, -24], 10.5, L.coralPlain, L.coralBay, 0.5, 3, 6);
+  block({ x0: -70, x1: -24, y0: 0, y1: 46, z0: -24, z1: 40 });
+  G.wall([-23.8, 0.5, 10], [-23.8, 0.5, -3], 9, M.shutter, { cell: 4 });
+  for (const [i, z] of [-7, -10.2, -13.4, -16.6].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.7], 4, L.posters[i % 6]!, { cell: 9 });
+  for (let i = 0; i < 6; i++) if (i % 2) ledge([-24, 0, 40 - i * 10.6], [-24, 0, 40 - i * 10.6 - 7.4], 24, 24.4, 0, 2.4, col("#5a4a42"));
+  // Today's boss team, as big as a house. A lamp on a short arm over each of them would be too much: three in the ground do it.
+  F.wall([-24, 0, -30], [-24, 0, -31], 30, L.brickPlain, { cell: 6 });
+  F.wall([-70, 0, -30], [-24, 0, -30], 34, L.brickPlain, { cell: 6 });
+  G.wall([-24, 3, -31], [-24, 3, -97], 26, M.boss, { cell: 3 });
+  F.wall([-24, 0.5, -31], [-24, 0.5, -97], 2.5, k.sub(L.brickPlain, 0, 1, 0, 0.3), { cell: 4 });
+  F.wall([-24, 29, -31], [-24, 29, -97], 5, k.sub(L.brickPlain, 0, 1, 0, 0.4), { cell: 5 });
+  ledge([-24, 0, -30], [-24, 0, -97], 34, 35, 0, 0.8, STONE);
+  F.wall([-24, 0, -97], [-70, 0, -97], 34, L.brickPlain, { cell: 6 });
+  block({ x0: -70, x1: -24, y0: 0, y1: 35, z0: -97, z1: -30 });
+  for (const z of [-40, -58, -76]) {
+    slab(-19.7, -18.3, 0.5, 1.2, z - 0.8, z + 0.8, col("#2b2f36"));
+    slab(-19.6, -18.4, 1.2, 1.26, z - 0.7, z + 0.7, k.paleBulb, { glow: c3(7, 5, 2.4), dayGlow: c3(0.6, 0.58, 0.5) });
+    if (night) halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
+  }
+  // The painter's ladder and tins stay by day: the wall is new since this morning.
+  if (!night) {
+    for (const d of [0, 1.6]) bar([-19.6, 0.5, -88 - d], [-23.6, 16, -88 - d], 0.12, col("#d9c08a"));
+    for (let i = 1; i < 10; i++) bar([-19.6 - i * 0.4, 0.5 + i * 1.55, -88], [-19.6 - i * 0.4, 0.5 + i * 1.55, -89.6], 0.08, col("#d9c08a"));
+    for (const [x, z, c] of [[-18.4, -86, BOSS.a], [-17.6, -87.4, "#e9b44a"], [-19, -84.8, "#20242c"]] as const) tube(x, z, 0.5, 1.7, 0.55, 0.55, col(c));
+  }
+
+  // Gym Street turns off here; on its far corner the next house, cream, with a corner shop's cloth.
+  flat([-24, 0, -132], [-24, 0, -200], 11, L.creamBay[0]!, L.creamBay, 0.4, 2, 5);
+  F.wall([-70, 0.5, -132], [-24, 0.5, -132], 13, L.creamBay[0]!, { cell: 5 });
+  flats([-70, 0, -132], [-24, 0, -132], 13.5, 2, 11, 4, L.creamBay, 0.4);
+  k.awning([-24, 12.4, -134], [-24, 12.4, -160], [5.5, 0, 0], 2.6, L.awnTeal);
+  block({ x0: -70, x1: -24, y0: 0, y1: 36, z0: -200, z1: -132 });
+  tube(-15.6, -127, 0.5, 11, 0.14, 0.14, col("#8a9096"));
+  G.wall([-19.8, 9.5, -126.8], [-15.6, 9.5, -126.8], 1.1, M.streetA, { cell: 9, glow: c3(0.3, 0.3, 0.3) });
+  G.wall([-15.5, 10.7, -122.8], [-15.5, 10.7, -127], 1.1, M.streetB, { cell: 9 });
+
+  // ── the right side: a house, the place where one waits, the Cage ──
+  F.wall([30, 0, -8], [30, 0, 40], 13.5, L.brickPlain, { cell: 4 });
+  flats([30, 0, -8], [30, 0, 40], 13.5, 2, 10.5, 4, L.brickBay, 0.5);
+  F.wall([70, 0, -8], [30, 0, -8], 36, L.brickPlain, { cell: 6 });
+  ledge([30, 0, -8], [30, 0, 40], 34.5, 36, 0, 0.9, STONE);
+  block({ x0: 30, x1: 70, y0: 0, y1: 36, z0: -8, z1: 40 });
+  // "Got next?": a bench, its board, a water tap, a bin.
+  slab(38.4, 46.8, 1.9, 2.2, -39, -37.2, col("#b5794a"));
+  slab(38.4, 46.8, 2.7, 4, -39.3, -39.05, col("#b5794a"));
+  for (const x of [39.2, 46]) slab(x - 0.2, x + 0.2, 0.5, 4, -39.2, -37.4, col("#2b2f36"));
+  G.wall([40.2, 5.4, -39.4], [45, 5.4, -39.4], 2.9, M.next, { cell: 9 });
+  for (const x of [40.4, 44.8]) tube(x, -39.6, 0.5, 8.2, 0.09, 0.09, col("#2b2f36"));
+  tube(18.2, -30, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
+  // The Cage: high wire, white poles, the letters lit over its front, the boss's board by the gate.
+  const T18 = 18;
+  fence([cx0, 0.5, cz1], [cx1, 0.5, cz1], T18);
+  fence([cx0, 0.5, -86], [cx0, 0.5, cz1], T18);
+  fence([cx0, 0.5, cz0], [cx0, 0.5, -94], T18);
+  fence([cx1, 0.5, cz0], [cx0, 0.5, cz0], T18);
+  // (The gate stands open into the street.)
+  bar([cx0, 0.5, -94], [cx0, 12, -94], 0.2, k.steel);
+  bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
+  bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
+  fence([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
+  G.wall([cx0 + 1, 12.6, cz1 + 0.5], [cx0 + 21, 12.6, cz1 + 0.5], 5.4, M.cage, { cell: 6, tint: c3(1.8, 1.7, 1.6), glow: c3(5.4, 1.7, 0.9) });
+  box(cx0 + 0.8, cx0 + 21.2, 12.4, 18.2, cz1 - 0.1, cz1 + 0.4, col("#14161f"));
+  if (night) halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
+  G.wall([cx0 - 0.25, 4, -83], [cx0 - 0.25, 4, -71], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
+  G.wall([cx0 + 2, 3.6, cz1 + 0.3], [cx0 + 12, 3.6, cz1 + 0.3], 5, M.cageBoard, { cell: 6, glow: c3(1.3, 1.2, 1.1) });
+  hoop((cx0 + cx1) / 2, cz0 + 5, 1);
+  hoop((cx0 + cx1) / 2, cz1 - 5, -1);
+  // (At night the light stands in it like water: seen from the Square, it is the one white thing in the part.)
+  if (night) for (const [x, z, sz] of [[40, -62, 46], [66, -70, 46], [48, -96, 46], [30, -74, 30]] as const) halos.push({ at: [x, 11, z], size: sz, kind: 0, c: c3(0.2, 0.24, 0.32) });
+  for (const [x, z] of [[cx0 + 1, cz1 - 1], [cx0 + 1, cz0 + 1], [cx1 - 1, cz1 - 1], [cx1 - 1, cz0 + 1]] as const) flood(x, z, 38, (cx0 + cx1) / 2, (cz0 + cz1) / 2, 19);
+  // Behind it the back of a street: brick, stairs, a tank.
+  F.wall([84, 0, -126], [84, 0, -40], 40, L.brickPlain, { cell: 7 });
+  flats([83.9, 0, -124], [83.9, 0, -44], 14, 2, 11, 6, L.brickBay, 0.6);
+  F.wall([84, 0, -40], [150, 0, -40], 40, L.brickPlain, { cell: 8 });
+  block({ x0: 84, x1: 150, y0: 0, y1: 40, z0: -126, z1: -40 });
+  tube(98, -76, 43, 51, 4, 4, col("#8a5a44"));
+  k.T.add(new THREE.ConeGeometry(4.4, 2.6, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(98, 52.3, -76));
+  // Further on: the lot nobody has built on, with its sign; the tram's stop with old arena seats.
+  fence([26, 0.5, -186], [26, 0.5, -126], 6);
+  fence([26, 0.5, -126], [80, 0.5, -126], 6);
+  G.wall([28, 5, -125.4], [40, 5, -125.4], 9, M.asks, { cell: 9, glow: c3(1.2, 1.1, 0.9) });
+  for (const x of [29, 39]) tube(x, -125.8, 0.3, 14.4, 0.16, 0.16, k.steel);
+  const sx = 16;
+  for (const [x, z] of [[sx, -140], [sx + 5, -140], [sx, -156], [sx + 5, -156]] as const) tube(x, z, 0.5, 10, 0.14, 0.14, col("#1f8f95"));
+  box(sx - 1, sx + 6, 10, 10.6, -157, -139, col("#1f8f95"));
+  G.wall([sx - 1, 10.7, -138.9], [sx + 6, 10.7, -138.9], 2.2, M.tramHoops, { cell: 9, glow: c3(2, 2, 2) });
+  for (let i = 0; i < 5; i++) {
+    slab(sx + 3, sx + 4.8, 1.7, 2.1, -142.6 - i * 2.6, -140.6 - i * 2.6, col("#b3261e"));
+    slab(sx + 4.6, sx + 4.9, 2.1, 4.2, -142.6 - i * 2.6, -140.6 - i * 2.6, col("#b3261e"));
+  }
+
+  // ── far off: the arena over the roofs, low houses, the hills behind ──
+  for (let i = 0; i < 20; i++) {
+    const at = (a: number, r: number, y: number): V3 => [150 + Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
+    const [a, b] = [(i / 20) * Math.PI * 2, ((i + 1) / 20) * Math.PI * 2];
+    const u = (i % 5) / 5;
+    G.quad(at(b, 176, 0), at(a, 176, 0), at(a, 192, 84), at(b, 192, 84), k.sub(M.arena, u, u + 0.2), { cell: 90, glow: c3(2.6, 2.2, 1.5) });
+    G.quad(at(b, 192, 84), at(a, 192, 84), at(a, 60, 112), at(b, 60, 112), k.sub(M.arena, 0, 0.1, 0.93, 0.99), { cell: 90 });
+  }
+  if (night) for (const x of [-20, 90, 220, 320]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
+  const far = (x0: number, x1: number, z: number, h: number, i: number, deep = 40) => {
+    F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+  };
+  far(-90, -40, -230, 44, 0);
+  far(-60, -26, -300, 58, 1);
+  far(-24, 6, -420, 40, 0);
+  far(28, 70, -240, 34, 1);
+  far(-170, -90, -520, 96, 0, 70);
+  far(-60, 0, -700, 70, 1, 70);
+  const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -10, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+  hill(-700, -2600, 1100, 230, 400, "#34605a");
+  hill(900, -2900, 1500, 330, 400, "#2a4f4a");
+  hill(100, -3300, 900, 180, 300, "#3a625c");
+
+  // ── the street's own things ──
+  post(-15, 6, 1);
+  post(15, -34, -1);
+  post(-15, -84, 1);
+  post(15, -166, -1);
+  palm(16.5, -58, 27, [1, 2]);
+  palm(-15.5, -106, 31, [2, 1]);
+  palm(16.5, -112, 28, [-1, 2]);
+  palm(-15.5, -146, 30, [1, -2]);
+  palm(16.5, -196, 29, [-1, 2]);
+  slung([-24, 18, -46], [27, 17, -52], 3, 18);
+  slung([-24, 19, -80], [27, 17, -84], 3, 18, true);
+  slung([-24, 18, -140], [18, 15, -136], 3, 16);
+  slung([-24, 17, 20], [30, 18, 14], 3, 18);
+
+  // ── who is about ──
+  const [red, black] = [BOSS.a, BOSS.b];
+  const mx = (cx0 + cx1) / 2;
+  const folk: (Person & { play?: boolean })[] = [
+    // The boss team shoots around.
+    ...([[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]] as const).map(([x, z, turn], i) => who(x, 0.1, z, turn, red, black, 0, 1.06 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
+    // At the wire: two by day, three deep at night.
+    ...(night ? [-52, -55, -58.4, -61, -64.6, -68] : [-56, -60]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#f3e6cc", "#e8735a", "#27324f", "#f0b84a", "#f4f4f0"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
+    ...(night ? [-53.4, -57, -60.2, -63.4] : []).map((z, i) => who(cx0 - 4, 0.5, z, R + 0.1, ["#7a4a8a", "#e8735a", "#d8c39a", "#1f8f95"][i]!, "#27324f", 0, 0.94 + (i % 2) * 0.06)),
+    // "Next": three with one ball. By night they are on their feet.
+    ...[39.8, 42.5, 45.2].map((x, i) => who(x, 0.5, night ? -35.6 : -38, 0.1 * i, ["#2e8b57", "#f4f4f0", "#2e8b57"][i]!, "#20242c", night ? 0 : 1, 0.98 + i * 0.03)),
+    who(19, 0.5, -148, -R, "#f3e6cc", "#4a6f9e", 1, 0.95),
+    who(20.6, 0.5, -160, -R, "#e8735a", "#27324f", 0, 0.95),
+  ];
+  ball(43.6, 0.9, night ? -34 : -35.4, 0.4, col("#d9722e"), {}, 1);
+  ball(mx + 0.4, 12.6, -53.4, 0.4, col("#d9722e"), {}, 1);
+  const walks: Slab[] = [
+    { x0: -24, x1: -14, z0: -101, z1: 44 },
+    { x0: -70, x1: -24, z0: -101, z1: -97 },
+    { x0: -24, x1: -14, z0: -240, z1: -128 },
+    { x0: -70, x1: -24, z0: -132, z1: -128 },
+    { x0: 14, x1: 27, z0: -240, z1: 44 },
+    { x0: 27, x1: 86, z0: -46, z1: -8 },
+  ];
+  // (At night the kids have gone home; the net still swings.)
+  const figures: Parameters<typeof finishPlace>[1]["figures"] = [
+    ...(night ? [] : ([["twin-a", 1.6, -8.4, Math.PI, 0, "film"], ["twin-b", 5.4, -11, -1.3, 0]] as Parameters<typeof finishPlace>[1]["figures"])),
+    ["hooper", -9.5, -30, Math.PI + 0.15, 0, "walk"],
+    ["student", -17.5, -66, -R, 0.5, "film"],
+    ["mother", 18.4, -72, 0.1, 0.5, "walk"],
+    ["runner", 9.4, -96, Math.PI, 0, "walk"],
+    ["grandpa", -19.4, -112, 0.4, 0, "walk"],
+    ["teen", 19.4, -90, R, 0.5],
+    ["big-man", -18.6, -138, 0.3, 0.5],
+    ["shopkeeper", -20, -150, R, 0.5, "carry"],
+    ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
+  ];
+  return finishPlace(k, {
+    keep,
+    aniso: o.aniso,
+    live: o.live,
+    figures,
+    folk,
+    walks,
+    paint: {
+      road(c) {
+        dashes(c, 24, -96);
+        dashes(c, -134, -230);
+        crossing(c, -34);
+        crossing(c, -110);
+        // A ball's own path: footprints of paint from the gate to the Cage.
+        c.fillStyle = "rgba(232,128,58,0.8)";
+        for (let i = 0; i < 15; i++) {
+          const u = i / 14;
+          c.beginPath();
+          c.ellipse(1 + u * u * 12, -20 - u * 66, 0.75, 0.75, 0, 0, 7);
+          c.fill();
+        }
+      },
+      top(c, r, kind) {
+        const court = { x0: cx0, x1: cx1, z0: cz0, z1: cz1 };
+        courtOn(c, court, "#2b3a6b", BOSS.a, r);
+        kind(85, court);
+        c.fillStyle = "#8a7a62";
+        c.fillRect(27, -190, 60, 62);
+        // Chalk under the hanging rim: who got how high.
+        c.strokeStyle = "rgba(255,255,255,0.75)";
+        c.lineWidth = 0.18;
+        for (const [x, z, s] of [[-3, -10, 1.6], [2.2, -7.6, 1.2], [-1, -5.4, 1.9]] as const) c.strokeRect(x, z, s, s);
+      },
+    },
+    spills: [
+      { at: [cx0 + 8, cz1 + 7], rx: 15, rz: 9, c: c3(1.7, 0.5, 0.25) },
+      { at: [18, -76], rx: 15, rz: 32, c: c3(1.5, 1.7, 2.1) },
+      { at: [mx, -79], rx: 40, rz: 46, c: c3(3.2, 3.6, 4.4) },
+      { at: [-18, -146], rx: 9, rz: 14, c: c3(1.3, 0.95, 0.5) },
+      { at: [18, -148], rx: 8, rz: 10, c: c3(1.0, 1.05, 1.0) },
+      { at: [0, -14], rx: 13, rz: 9, c: c3(0.9, 0.5, 0.25) },
+      { at: [22, 14], rx: 10, rz: 20, c: c3(0.5, 0.35, 0.2) },
+    ],
+    end: -2600,
+    key: [-10, 14, -6],
+    spots: {
+      // (The court keeper by his gate, on an upturned bucket at night as by day.)
+      "city-amos": [24.4, 0.5, -98, -R - 0.3],
+    },
+    looks: {},
+    cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
+  });
+}
+
+export function gym(o: PlaceOptions): Place {
+  const { night, keep } = o;
+  const lamps: Lamp[] = [
+    { at: [-13, 12.4, 4], c: WARM.clone().multiplyScalar(1.1), r: 15 },
+    { at: [13, 12.4, -92], c: WARM.clone(), r: 15 },
+    { at: [-13, 12.4, -118], c: WARM.clone(), r: 15 },
+    // The Old Gym's doors, a slab of yellow light; Shootaround's one lamp.
+    { at: [21, 7, -44], c: c3(3.6, 2.3, 0.95), r: 20 },
+    { at: [-20, 7, -44], c: c3(1.7, 1.9, 1.9), r: 15 },
+    { at: [38, 24, -168], c: COOL.clone(), r: 30 },
+    { at: [66, 24, -168], c: COOL.clone(), r: 30 },
+    { at: [2, 12, -150], c: c3(1.3, 0.9, 0.5), r: 18 },
+  ];
+  const k = tools({ night, rnd: roll(733), lamps });
+  const { F, C, G, L, K, M, X, box, tube, bar, ball, block, flats, ledge, slab, post, palm, hoop, flood, slung, halos, beams, pane } = k;
+  void pane;
+  const STONE = col("#e6dccb");
+  const wood = col("#b5794a");
+
+  // ── the right side: the Old Gym ──
+  // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
+  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4 });
+  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5);
+  F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
+  block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
+  const [g0, g1] = [-104, 2];
+  const wall = (z0: number, z1: number) => G.wall([28, 0.5, z0], [28, 0.5, z1], 33, M.gymWall, { cell: 4, glow: c3(2.4, 1.7, 0.85) });
+  wall(g0, -80);
+  wall(-80, -56);
+  wall(-32, -8);
+  F.wall([28, 0.5, -8], [28, 0.5, g1], 33, L.brickPlain, { cell: 4 });
+  // The middle stands out a foot and a half and goes higher, to a point.
+  const [d0, d1] = [-56, -32];
+  F.wall([26.4, 0.5, d0], [26.4, 0.5, d1], 38, L.brickPlain, { cell: 4 });
+  F.wall([28, 0.5, d0], [26.4, 0.5, d0], 38, L.brickPlain, { cell: 5 });
+  F.wall([26.4, 0.5, d1], [28, 0.5, d1], 38, L.brickPlain, { cell: 5 });
+  G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05) });
+  for (const z of [-52.2, -35.8]) box(25.4, 26.5, 3, 17, z - 0.7, z + 0.7, STONE);
+  box(25.2, 26.6, 16.4, 18, -53.4, -34.6, STONE);
+  // (Both leaves thrown right back against the wall, each with its long bar.)
+  for (const [z, s] of [[-52.8, -1], [-35.2, 1]] as const) {
+    box(25.5, 25.9, 3, 15.6, Math.min(z, z + s * 7), Math.max(z, z + s * 7), col("#24506a"));
+    slab(25.3, 25.5, 8.4, 9, Math.min(z + s, z + s * 6), Math.max(z + s, z + s * 6), col("#c9cdd2"));
+  }
+  G.wall([26.1, 20, -55.4], [26.1, 20, -32.6], 4.2, M.gymName, { cell: 6, tint: c3(1.5, 1.4, 1.3), glow: c3(1.6, 1.2, 0.7) });
+  ledge([28, 0, g0], [28, 0, g1], 33.4, 35, 0, 1, STONE);
+  box(25.6, 29, 38.4, 40, d0 - 0.6, d1 + 0.6, STONE);
+  for (let i = 0; i < 5; i++) slab(26.4 - (i + 1) * 1.3, 26.4, 0.5, 3 - i * 0.5, -54, -34, i % 2 ? STONE : col("#d9cdb8"));
+  for (const z of [-54.6, -33.4]) {
+    bar([20.4, 3.4, z], [25.8, 6, z], 0.12, col("#2b2f36"));
+    tube(20.4, z, 0.5, 3.5, 0.12, 0.12, col("#2b2f36"));
+  }
+  F.wall([72, 0, g0], [28, 0, g0], 34, L.brickPlain, { cell: 8 });
+  block({ x0: 26.4, x1: 80, y0: 0, y1: 35, z0: g0, z1: g1 });
+  // What is by the door: the stool, the chalk board, bikes against the wall, a lamp over the arch.
+  tube(20.6, -31, 0.5, 2.9, 0.75, 0.6, wood);
+  G.wall([21.6, 0.9, -30.2], [25.4, 0.9, -30.2], 5, M.winner, { cell: 9 });
+  bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
+  ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
+  if (night) {
+    halos.push({ at: [22.4, 18.8, -44], size: 9, kind: 0, c: c3(1, 0.64, 0.28) }, { at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
+    beams.push({ from: [25.6, 11, -44], to: [6, 0.4, -44], r0: 5, r1: 13, c: c3(0.75, 0.48, 0.2) });
+  }
+  // A low house after it, then nothing but sand.
+  F.wall([28, 0.5, -132], [28, 0.5, -110], 14, L.coralPlain, { cell: 5 });
+  ledge([28, 0, -132], [28, 0, -110], 14.4, 15.4, 0, 0.8, STONE);
+  F.wall([60, 0, -132], [28, 0, -132], 14.5, L.coralPlain, { cell: 6 });
+  F.wall([28, 0.5, -110], [60, 0.5, -110], 14, L.coralPlain, { cell: 6 });
+  block({ x0: 28, x1: 60, y0: 0, y1: 15, z0: -132, z1: -110 });
+
+  // ── the left side: brick, Shootaround, flats down to the beach ──
+  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, L.brickPlain, { cell: 4 });
+  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, L.brickBay, 0.5);
+  ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.7, 0, 0.6, STONE);
+  ledge([-24, 0, 40], [-24, 0, -20], 34.5, 36, 0, 0.9, STONE);
+  F.wall([-24, 0, -20], [-60, 0, -20], 36, L.brickPlain, { cell: 6 });
+  block({ x0: -60, x1: -24, y0: 0, y1: 36, z0: -20, z1: 40 });
+  for (const [i, z] of [14, 10.6, 7.2, -2, -5.4].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.8], 4.1, L.posters[(i + 2) % 6]!, { cell: 9 });
+  // Shootaround: low, one wide door rolled up, the floor and the lit basket behind it.
+  const [s0, s1] = [-24, -66];
+  k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 2.6 }], { cell: 4, cheek: col("#5d6a72") });
+  G.wall([-26.4, 1, s0 - 8.6], [-26.4, 1, s0 - 33.4], 11, M.shoot, { cell: 5, glow: c3(1.9, 1.85, 1.6) });
+  box(-26.2, -23.4, 11.9, 13.4, s0 - 33.8, s0 - 8.2, col("#8b98a0"));
+  G.wall([-23.6, 13.9, s0 - 8], [-23.6, 13.9, s0 - 34], 3, M.shootName, { cell: 6, glow: c3(1.5, 2.1, 2.1) });
+  G.wall([-23.6, 5, s0 - 4], [-23.6, 5, s0 - 7.2], 2.1, M.drying, { cell: 9, tint: c3(1.1, 1.1, 1.1) });
+  ledge([-24, 0, s0], [-24, 0, s1], 17.4, 18.6, 0, 0.8, STONE);
+  block({ x0: -60, x1: -24, y0: 0, y1: 18.5, z0: s1, z1: s0 });
+  F.wall([-24, 0.5, -70], [-24, 0.5, -132], 13, L.coralPlain, { cell: 4 });
+  flats([-24, 0, -70], [-24, 0, -132], 13.5, 2, 10.5, 6, L.coralBay, 0.55);
+  F.wall([-60, 0, -70], [-24, 0, -70], 34, L.coralPlain, { cell: 6 });
+  ledge([-24, 0, -70], [-24, 0, -132], 34.5, 36, 0, 0.9, STONE);
+  k.awning([-24, 12.2, -84], [-24, 12.2, -110], [5.4, 0, 0], 2.6, L.awnCoral);
+  F.wall([-24, 0, -132], [-60, 0, -132], 34, L.coralPlain, { cell: 6 });
+  block({ x0: -60, x1: -24, y0: 0, y1: 36, z0: -132, z1: -70 });
+
+  // ── the end: boards, the Shore's court on the sand, the bay ──
+  const [mx, rz] = [16, -196];
+  hoop(mx, rz, 1);
+  hoop(mx, -152, -1);
+  for (const [x, z] of [[-14, -199], [44, -199]] as const) flood(x, z, 26, mx, -174, 17);
+  // The rail is the stand.
+  for (let x = -70; x <= 86; x += 6) if (x < -6 || x > 6) tube(x, -143, 0.5, 4, 0.13, 0.13, col("#f3e6cc"));
+  for (const [a, b] of [[-70, -8], [8, 86]] as const) {
+    bar([a, 4, -143], [b, 4, -143], 0.13, col("#f3e6cc"));
+    bar([a, 2.3, -143], [b, 2.3, -143], 0.07, col("#f3e6cc"));
+  }
+  // The tall chair.
+  for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]] as const) bar([-12 + dx * 1.4, 0, -186 + dz * 1.4], [-12 + dx, 8, -186 + dz], 0.16, col("#f4f4f0"));
+  slab(-13.6, -10.4, 8, 8.4, -187.6, -184.4, col("#e8735a"));
+  slab(-13.6, -10.4, 8.4, 11, -187.8, -187.4, col("#e8735a"));
+  slung([-24, 16, -136], [28, 14, -138], 3.4, 20);
+  slung([-14, 24, -199], [44, 24, -199], 4, 20);
+  const boats: [number, number, number][] = [[-30, -640, 26], [60, -900, 22], [-90, -1300, 20], [200, -560, 28]];
+  for (const [x, z, s] of boats)
+    if (!night) C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
+    else halos.push({ at: [x, seaY(z) + 9, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
+  if (!night) ([[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [-14, 38, -230, 2.2]] as const).forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), sway: [0.25, 0.25] }));
+  const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - 3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+  hill(1300, -2900, 1500, 200, 400, "#2a4f4a");
+  hill(-1900, -3100, 1400, 230, 400, "#2a4f4a");
+  hill(-300, -3600, 800, 120, 300, "#3a625c");
+  farShore({ night, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
+
+  // ── the street's own things ──
+  post(-15, 4, 1);
+  post(15, -92, -1);
+  post(-15, -118, 1);
+  palm(16.5, -76, 28, [1, 2]);
+  palm(-15.5, -74, 31, [2, 1]);
+  palm(16.5, -116, 27, [-1, -2]);
+  for (const [x, z] of [[-40, -150], [-58, -170], [58, -150], [72, -176], [-34, -190]] as const) palm(x, z, 25 + (Math.abs(x) % 7), [((Math.abs(x) * 3) % 5) - 2, 1], false);
+  slung([-24, 18, -22], [28, 20, -26], 3, 18);
+  slung([-24, 16.5, -62], [28, 20, -64], 3, 18, true);
+  slung([-24, 18, -100], [28, 18, -98], 3, 18);
+  tube(15.6, 10, 0.5, 11, 0.14, 0.14, col("#8a9096"));
+  G.wall([11.4, 9.5, 10.2], [15.6, 9.5, 10.2], 1.1, M.streetB, { cell: 9, glow: c3(0.3, 0.3, 0.3) });
+
+  // ── who is about ──
+  const folk: (Person & { play?: boolean })[] = [
+    who(20.6, 1.4, -31, -R + 0.4, "#f4f4f0", "#4a6f9e", 1, 1.0),
+    who(-25, 1, -52, -0.6, "#5d6a72", "#27324f", 0, 0.95),
+    // Two on their way in, one coming out with a towel.
+    who(18.6, 0.5, -50.5, R - 0.1, "#f08a2c", "#20242c", 0, 1.06),
+    who(17, 0.5, -41, R + 0.2, "#f4f4f0", "#27324f", 0, 1.02),
+    who(22.6, 2, -39, -R + 0.5, "#b3261e", "#20242c", 0, 1.04),
+    // The Shore: a game of six, and those along the rail.
+    ...([[mx - 5, -188, 3.4, 0], [mx + 4, -186, 2.8, 1], [mx - 9, -180, 2.4, 1], [mx + 9, -178, 3.8, 0], [mx, -176, 3.1, 1], [mx + 1, -191, 0.2, 0]] as const).map(([x, z, turn, t], i) => who(x, 0.1, z, turn, t ? "#f4f4f0" : "#1f6fb5", t ? "#27324f" : "#20242c", 0, 1.04 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
+    ...[-22, -17, -13, 10, 14.6, 19, 24, 29].map((x, i) => who(x, 0.5, -141.4, Math.PI + 0.12 * (i % 3) - 0.1, ["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#7a4a8a", "#f4f4f0", "#2e8b57", "#27324f"][i]!, i % 2 ? "#3a3a4a" : "#d8c39a", 0, 0.92 + (i % 3) * 0.05)),
+    who(-12, 8.4, -186, Math.PI, "#e8735a", "#e8735a", 1, 0.95),
+  ];
+  ball(mx + 0.6, 12.4, rz + 3, 0.4, col("#d9722e"), {}, 1);
+  const walks: Slab[] = [
+    { x0: -24, x1: -14, z0: -140, z1: 44 },
+    { x0: 14, x1: 28, z0: -140, z1: 44 },
+    { x0: -72, x1: -24, z0: -146, z1: -134 },
+    { x0: 28, x1: 88, z0: -146, z1: -134 },
+  ];
+  const p = finishPlace(k, {
+    keep,
+    aniso: o.aniso,
+    live: o.live,
+    figures: [
+      ["hooper", 6.4, -22, Math.PI - 0.3, 0, "walk"],
+      ["twin-a", -19, -100, 0.2, 0.5],
+      ["sunhat", -17.4, -98, -0.6, 0.5, "pocket"],
+      ["runner", 18.6, -84, Math.PI, 0.5, "walk"],
+      ["fisher", -8, -112, 0.1, 0, "carry"],
+      ["grandpa", -18, -36, R, 0.5, "fold"],
+      ["teen", 19, -66, 0.3, 0.5, "walk"],
+      ["big-man", 21, -58.6, -0.4, 0.5],
+      ["skater", -6.4, -58, 0.3, 0, "walk"],
+      ["shopkeeper", -20.6, -88, R, 0.5],
+    ],
+    folk,
+    walks,
+    paint: {
+      road(c, r) {
+        // A whole court worn into the road, long after its paint was new.
+        c.save();
+        c.globalAlpha = 0.62;
+        c.strokeStyle = "#f4ead2";
+        c.lineWidth = 0.45;
+        const [z0, z1] = [-86, -4];
+        c.strokeRect(-12.4, z0, 24.8, z1 - z0);
+        c.beginPath();
+        c.moveTo(-12.4, (z0 + z1) / 2);
+        c.lineTo(12.4, (z0 + z1) / 2);
+        c.stroke();
+        c.beginPath();
+        c.ellipse(0, (z0 + z1) / 2, 6, 6, 0, 0, 7);
+        c.stroke();
+        for (const [z, s] of [[z1, -1], [z0, 1]] as const) {
+          c.fillStyle = "rgba(224,122,74,0.55)";
+          c.fillRect(-6, Math.min(z, z + s * 19), 12, 19);
+          c.strokeRect(-6, Math.min(z, z + s * 19), 12, 19);
+          c.beginPath();
+          c.ellipse(0, z + s * 19, 6, 6, 0, 0, 7);
+          c.stroke();
+        }
+        c.restore();
+        // (Worn through where the tyres and the shoes go.)
+        c.fillStyle = "rgba(74,74,79,0.55)";
+        for (let i = 0; i < 260; i++) c.fillRect(-13 + r() * 26, -88 + r() * 86, 0.4 + r() * 2.2, 0.3 + r() * 1.6);
+        crossing(c, -132);
+      },
+      top(c, r, kind) {
+        const sand = { x0: -72, x1: 88, z0: -246, z1: -146 };
+        c.fillStyle = "#d9c7a0";
+        c.fillRect(sand.x0, sand.z0, 160, 100);
+        kind(85, sand);
+        for (let i = 0; i < 500; i++) {
+          c.fillStyle = r() < 0.5 ? "rgba(150,124,84,0.35)" : "rgba(250,238,206,0.4)";
+          c.beginPath();
+          c.ellipse(sand.x0 + r() * 160, sand.z0 + r() * 100, 0.5 + r() * 1.6, 0.2 + r() * 0.5, r() * 3, 0, 7);
+          c.fill();
+        }
+        const court = { x0: mx - 25, x1: mx + 25, z0: rz - 6, z1: -148 };
+        courtOn(c, court, "#2f7fb0", "#e8935a", r);
+        kind(85, court);
+      },
+    },
+    spills: [
+      // Yellow out of the doors, right across the street.
+      { at: [16, -44], rx: 24, rz: 12, c: c3(2.4, 1.55, 0.66) },
+      { at: [22, -44], rx: 10, rz: 10, c: c3(2.0, 1.3, 0.55) },
+      { at: [22, -16], rx: 7, rz: 8, c: c3(0.9, 0.6, 0.28) },
+      { at: [22, -80], rx: 7, rz: 14, c: c3(0.9, 0.6, 0.28) },
+      { at: [-19, -45], rx: 10, rz: 12, c: c3(1.1, 1.2, 1.1) },
+      { at: [-19, -97], rx: 9, rz: 13, c: c3(1.3, 0.95, 0.5) },
+      { at: [mx, -176], rx: 34, rz: 28, c: c3(1.3, 1.45, 1.8) },
+      { at: [0, -139], rx: 30, rz: 8, c: c3(0.9, 0.62, 0.32) },
+    ],
+    end: -214,
+    key: [12, 12, -30],
+    spots: {
+      // Junie waits by the steps with her ball.
+      "city-junie": [15.4, 0.5, -31.6, -R + 0.9],
+    },
+    looks: {},
+    cam: { wide: { fov: 40, from: [-2.4, 6.2, 33], to: [3.4, 7.2, -60], you: [-6.8, 0, 14, Math.PI - 0.5] }, tall: { fov: 64, from: [-2, 5.4, 33], to: [5, 11, -46], you: [-3.2, 0, 14, Math.PI - 0.4] } },
+  });
+  const moon = new THREE.Vector3(...MOON).normalize();
+  p.group.add(sea({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), moon, moonC: c3(0.42, 0.5, 0.64), dayNear: c3(0.1, 0.36, 0.4), dayFar: c3(0.95, 0.74, 0.56), nightNear: c3(0.012, 0.03, 0.06), nightFar: c3(0.03, 0.05, 0.1) }, keep));
+  // (Moths at the lamp over the arch.)
+  if (night) p.group.add(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t));
+  return p;
+}
+export const PLACES = { street, gym } as const;
