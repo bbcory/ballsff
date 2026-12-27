@@ -435,7 +435,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && s.ready && tw?.real === s) {
           twin.current = null;
           if ((had.current = !had.current && tw.begins())) {
-            (rerun.current = tw), (acc = 0), (cut.current = true);
+            // (The paper of a touchdown falls by this clock: the air is clear again.)
+            (rerun.current = tw), (acc = 0), (clock += 8), (cut.current = true);
             return setAgain(true);
           }
         }

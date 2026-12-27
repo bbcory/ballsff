@@ -9,7 +9,7 @@ import type { RunMove } from "@/lib/rebuild/play/sim";
 import type { CamWant } from "./stage3d";
 
 /** Off, there is none; turning it on is this one line, once Cory has seen it. */
-export const AGAIN = { on: false, /** Steps before the moment and after it, and how fast they pass. */ before: 48, after: 36, pace: 0.5 };
+export const AGAIN = { on: false, /** Steps before the moment and after it, and how fast they pass. */ before: 42, after: 36, pace: 0.5 };
 /** (Pages on this PC can look at it early with ?again=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env?.DEV === true && typeof window !== "undefined" && window.location.search.includes("again=1");
 export const againOn = (): boolean => AGAIN.on || early();
@@ -27,6 +27,8 @@ export class Again {
   /** The step the great thing happens in; whose it is. */
   at: number | null = null;
   what: "catch" | "hurdle" | null = null;
+  /** The side it is seen from: not the one the other man is on, unless a fence is there. */
+  private from: 1 | -1 = 1;
   constructor(readonly real: AirPractice, readonly twin: AirPractice) {
     const r = real as unknown as Any;
     for (const name of TOLD) {
@@ -54,11 +56,16 @@ export class Again {
       this.inside--;
     }
   }
+  private looks() {
+    const s = this.real, m = s.wr, c = s.ents.filter((e) => e.side !== m.side).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
+    this.from = c && c.x > m.x ? -1 : 1;
+    if (m.x + this.from * 8 < 0 || m.x + this.from * 8 > FIELD_W) this.from = this.from === 1 ? -1 : 1;
+  }
   /** Is this it? The hurdle comes after the catch, and is what one wants to see then. */
   private sees() {
     const s = this.real, e = s.end, move = (s as { move?: RunMove | null }).move;
-    if (this.what === null && e && (s.mode === "corner" || s.me.side === "d" ? e.kind === "picked" && e.perfect : (e.kind === "caught" || e.kind === "saved") && (e.perfect || e.over))) (this.at = this.steps), (this.what = "catch");
-    if (this.what !== "hurdle" && move?.kind === "hurdle" && move.won && s.me.side === "o") (this.at = this.steps), (this.what = "hurdle");
+    if (this.what === null && e && (s.mode === "corner" || s.me.side === "d" ? e.kind === "picked" && e.perfect : (e.kind === "caught" || e.kind === "saved") && (e.perfect || e.over))) (this.at = this.steps), (this.what = "catch"), this.looks();
+    if (this.what !== "hurdle" && move?.kind === "hurdle" && move.won && s.me.side === "o") (this.at = this.steps), (this.what = "hurdle"), this.looks();
   }
   /** The twin, up to a moment before it; false: it isn't the same. */
   begins(): boolean {
@@ -83,7 +90,7 @@ export class Again {
   }
   /** Low, from the side there is more field on, and coming round a little as it goes. */
   shot(): CamWant {
-    const m = this.twin.wr, side = m.x > FIELD_W / 2 ? -1 : 1;
-    return { fx: m.x, fy: m.y, back: 8.9, height: 2.2, ahead: 0, lookUp: 2, speed: 7, orbit: side * (1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
+    const m = this.twin.wr;
+    return { fx: m.x, fy: m.y, back: 8.9, height: 2.2, ahead: 0, lookUp: 2, speed: 7, orbit: this.from * (1.35 - this.through * 0.55), round: true, flip: false, lift: 0, pan: 1 };
   }
 }
