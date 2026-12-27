@@ -1149,8 +1149,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       "city-junie": JUNIE[o.upright ? 1 : 0],
       // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
-      "city-renata": night ? [10.9, 0, 2.6, -R] : [-18.4, 0.5, -4.6, R],
-      "city-moe": night ? [4.0, 0, 1.6, R] : [-15.6, 0.5, -4.4, -R + 0.5],
+      "city-renata": night ? [9.5, 0, 2.6, -R] : [-18.4, 0.5, -4.6, R],
+      "city-moe": night ? [3.6, 0, 1.6, R] : [-15.6, 0.5, -4.4, -R + 0.5],
       "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
     both: { you: YOU, "city-junie": JUNIE },
