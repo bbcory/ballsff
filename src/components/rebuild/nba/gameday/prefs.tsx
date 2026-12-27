@@ -87,7 +87,7 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
       <div className="text-[11px] font-semibold text-muted-foreground">{title}</div>
       <div className="mt-1 flex gap-1.5">
         {options.map((o) => (
-          <button key={String(o.v)} type="button" onClick={() => onPick(o.v)} className={`h-10 min-w-0 flex-1 px-1 text-xs font-semibold ${value === o.v ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
+          <button key={String(o.v)} type="button" onClick={() => onPick(o.v)} className={`h-11 min-w-0 flex-1 px-1 text-xs font-semibold ${value === o.v ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
             {o.label}
           </button>
         ))}
@@ -138,7 +138,7 @@ export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs;
               setAgain(true);
             }}
             disabled={again}
-            className="mt-2 h-10 w-full border border-border bg-surface-2 text-xs font-semibold"
+            className="mt-2 h-11 w-full border border-border bg-surface-2 text-xs font-semibold"
           >
             {again ? "You'll see the tips again in your next game" : "Show me the swipes again"}
           </button>
