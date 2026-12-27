@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
 import { type FullPerson, wear } from "./people";
 
@@ -38,7 +39,6 @@ let left = false;
 const still = new URLSearchParams(location.search).has("still");
 const stillWas = (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL;
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
-await loadFull();
 
 const [CORAL, CREAM, TEAL, INK, WHITE, WOOD, NAVY] = ["#e8735a", "#f3e6cc", "#1f8f95", "#20242c", "#f4f4f0", "#8a5a3c", "#27324f"];
 const me = { hair: "curls", beard: "none", ...has };
@@ -56,6 +56,8 @@ const others = (id: string, size: number, skin: string, head: string, hair: [str
 const BARBER = others("barber", 0.95, "#c78d63", "j", ["slick", "#15110f"], ["mustache", "#15110f"], { smile: 0.4 }, WHITE, INK, "i_tall");
 const OLD = others("old", 0.93, "#603a26", "r", ["shaved", "#c9c6c0"], ["beard", "#d9d6d0"], { age: 1, lids: 0.6 }, "#69704a", "#5d6673", "b_sit");
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
+// (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
+await loadFull([1], [...new Set([you(), BARBER, OLD, KID].flatMap((p) => piecesOf(p.day)))]);
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
