@@ -212,9 +212,10 @@ export function parkBoard(sim: HoopSim): string {
 /**
  * TWO FINGERS. A person who has read them right (gold) and only got a finger on the ball has it with the second one in the same trip, whichever of
  * his men he plays by then. No dice. It is over with the trip. Only a person's: the computer's men never press on time, so they get no fingers on
- * his ball either, only the steals they have always had. Not in the Old Gym, and not one on one, where a row would get longer.
+ * his ball either, only the steals they have always had. Not in the Old Gym, not where people
+ * play against people, and not one on one, where a row would get longer.
  */
-const fingers = (sim: HoopSim) => !!sim.park && !sim.park.rules.full && !sim.park.rules.run;
+const fingers = (sim: HoopSim) => !!sim.park && !sim.park.rules.full && !sim.park.rules.run && !(sim.human[0] && sim.human[1]);
 export function parkFirst(sim: HoopSim, d: Ent): boolean {
   if (!fingers(sim)) return false;
   sim.park!.finger = d.team;
