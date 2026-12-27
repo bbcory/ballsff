@@ -143,7 +143,7 @@ describe("getting up after a tackle", () => {
     const seen: Record<string, number> = {};
     for (let n = 0; n < 120; n++) {
       const belly = n % 2 === 0, hard = n % 5 === 0, swagger = n % 3 === 0;
-      const g = getUp(belly, hard, swagger, last, n);
+      const g = getUp(belly, hard, swagger, last, Math.floor(n / 2) + Math.floor(n / 7));
       expect(g.id).not.toBe(last);
       expect(g.secs).toBeLessThanOrEqual(belly ? 0.65 : 0.76);
       (last = g.id), (seen[g.id] = (seen[g.id] ?? 0) + 1);
