@@ -56,11 +56,15 @@ const ease = (u: number) => {
   const x = Math.max(0, Math.min(1, u));
   return x * x * (3 - 2 * x);
 };
+/** Frames the man up top has at most to get the ball, wherever it was: just before he gives it away again. */
+const COMES = 7.5;
 /** One check going on. */
 export class Check {
   /** Where in the clips they are (frames). */
   f = 0;
   private from: V3 | null = null;
+  /** The ball was too far off to be reached for: he is thrown it. (Settled as they begin.) */
+  private thrown: boolean | null = null;
   /** Whose it was last, and how much of it is in his right hand rather than his left. */
   private had = "a";
   private right = 0.5;
@@ -70,9 +74,16 @@ export class Check {
   get over() {
     return this.f >= CHECK_LONG;
   }
+  /** Handed over with their hands further apart than that takes: so many frames sooner and later, or it would be gone and there. */
+  private more = 0;
+  private get times(): Pass {
+    const c = CHECKS[this.id]!;
+    const m = this.more;
+    return m ? { ...c, give: c.give - m, got: c.got + m, back: c.back - m, has: c.has + m } : c;
+  }
   /** Who has it now: the man up top, the man guarding him, or nobody (it is on its way). */
   get who(): "a" | "b" | "" {
-    const c = CHECKS[this.id]!;
+    const c = this.times;
     return this.f < c.give || this.f >= c.has ? "a" : this.f >= c.got && this.f < c.back ? "b" : "";
   }
   /** How far they are into it: 0 as they begin and as they end, 1 between. */
@@ -96,7 +107,9 @@ export class Check {
   /** The ball's middle: on the palms of the man who has it, and between the two of them straight to where the other's hands are. `a`, `b`:
    *  where a ball would lie in each man's left and right hand. */
   ball(a: readonly [V3, V3], b: readonly [V3, V3], R: number): V3 {
-    const c = CHECKS[this.id]!;
+    // (Settled before he lets go of it.)
+    if (CHECKS[this.id]!.how === "hand" && this.f < 6) this.more = Math.max(0, Math.min(2.5, ((far(mix(...a, 0.5), mix(...b, 0.5)) / 1.1) * (CHECK_LONG / this.T) - 2) / 2));
+    const c = this.times;
     const has = this.who;
     const f = this.f;
     if (has) {
@@ -111,7 +124,14 @@ export class Check {
       this.had = has;
       this.asked = f;
       const in_ = mix(l, r, this.right);
-      return (this.from = this.at && f < 6 ? mix(this.at, in_, ease(f / 6)) : in_);
+      if (!this.at || f >= COMES) return (this.from = in_);
+      const d = far(this.at, in_);
+      this.thrown ??= d >= 4;
+      if (!this.thrown) return (this.from = mix(this.at, in_, ease(f / 6)));
+      // (From further off he is thrown it, and it takes as long as it can.)
+      const u = f / COMES;
+      const [x, y, z] = mix(this.at, in_, u);
+      return (this.from = [x, y + Math.min(2.5, d * 0.12) * 4 * u * (1 - u), z]);
     }
     const back = f >= c.back;
     const [t0, t1] = back ? [c.back, c.has] : [c.give, c.got];

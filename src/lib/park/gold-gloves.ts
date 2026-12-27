@@ -1,7 +1,7 @@
 /**
- * Gold gloves: the one piece of clothing that comes only by a deed, a score at ONE ON ONE. Nothing is bought or drawn for it. Switched off
- * until the game's real rules are in and it is counted how often a good thumb gets there (about one go in forty is the aim), and until Cory
- * has seen it: off, they are nowhere, not on the card, not in the closet and not on anybody.
+ * Gold gloves: the one piece of clothing that comes only by a deed, a score at ONE ON ONE. Nothing is bought or drawn for it. On since Dec 26, 2026
+ * (on Cory's yes; a good thumb gets there in about one go of forty). Switched off,
+ * they are nowhere: not on the card, not in the closet and not on anybody.
  */
 import { bestOne } from "./football/one/kept";
 
@@ -9,7 +9,7 @@ import { bestOne } from "./football/one/kept";
  * `at` is the only place the number stands: what a good thumb reaches in one go of forty, counted (600 goes, the duel of a7db34219, Dec 26, 2026):
  * the same in "quick" (B) and "instant" (C).
  */
-export const GOLD: { on: boolean; readonly at: number; readonly name: string; readonly hex: string } = { on: false, at: 22, name: "Gold gloves", hex: "#e0a92e" };
+export const GOLD: { on: boolean; readonly at: number; readonly name: string; readonly hex: string } = { on: true, at: 22, name: "Gold gloves", hex: "#e0a92e" };
 /** His: he has had that score, also before there were any. */
 export const goldMine = (best: number = bestOne()): boolean => GOLD.on && best >= GOLD.at;
 /** This go is the one that got them. */

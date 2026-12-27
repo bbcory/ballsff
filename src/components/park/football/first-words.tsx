@@ -12,7 +12,7 @@ import type { CoverWord } from "@/lib/park/football/one/first-cover";
 export type Word = FirstWord | CoverWord;
 
 const TEXT: Record<Word, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run", stay: "Stay with him", back: "Caught! Run", stop: "Get him" };
-const AT: Record<Word, string> = { stay: "bottom-[152px] left-6", back: "bottom-[152px] left-6", stop: "bottom-[152px] left-6", run: "left-0 top-0", jump: "bottom-[152px] right-6", take: "bottom-[152px] left-6" };
+const AT: Record<Word, string> = { stay: "bottom-[152px] left-[var(--al,1.5rem)]", back: "bottom-[152px] left-[var(--al,1.5rem)]", stop: "bottom-[152px] left-[var(--al,1.5rem)]", run: "left-0 top-0", jump: "bottom-[152px] right-[var(--ar,1.5rem)]", take: "bottom-[152px] left-[var(--al,1.5rem)]" };
 /** Room for it at the edges of the picture (pixels): beside it, over it, under it. */
 const EDGE = { side: 84, top: 170, foot: 24 };
 /** As tall as he is on the picture, about. */
@@ -24,7 +24,7 @@ export function FirstWords({ word, spot, push }: { /** Turned to where his thumb
     <>
     {/* (Far up the field looks like right beside him: two of three people new to it didn't see where "here" was. So the thumb is shown the way too, on the stick's rim: its middle is 82 from both edges, air-practice.tsx.) */}
     {word === "run" && (
-      <div ref={push} data-push="" className="invisible absolute bottom-[82px] left-[82px] h-0 w-0" aria-hidden>
+      <div ref={push} data-push="" className="invisible absolute bottom-[82px] left-[calc(var(--al,1.5rem)+58px)] h-0 w-0" aria-hidden>
         <i className="absolute -left-5 -top-[78px] grid h-10 w-10 place-items-center rounded-full bg-foreground text-background">
           <ArrowUp className="h-7 w-7" strokeWidth={3.5} />
         </i>

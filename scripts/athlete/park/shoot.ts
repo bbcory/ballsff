@@ -30,8 +30,10 @@ ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) waits.ge
 const call = (method: string, params: object = {}) => new Promise<any>((ok) => (waits.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
 await call("Runtime.enable");
 for (const a of process.argv.slice(2)) {
-  const [url, size = "1200x900@1", name] = a.split("=>") as [string, string?, string?], [wh, sc] = size.split("@"), [w, h] = wh!.split("x").map(Number);
+  const [url, size = "1200x900@1", name] = a.split("=>") as [string, string?, string?], [most, edge] = size.split("~"), [wh, sc] = most!.split("@"), [w, h] = wh!.split("x").map(Number);
   await call("Emulation.setDeviceMetricsOverride", { width: w, height: h || 1000, deviceScaleFactor: Number(sc ?? 1), mobile: false });
+  // (What the phone keeps for itself, ~left,top,right,bottom: the page reads it as env(safe-area-inset-...).)
+  const [il, it, ir, ib] = (edge ?? "0,0,0,0").split(",").map(Number); const told = await call("Emulation.setSafeAreaInsetsOverride", { insets: { left: il, top: it, right: ir, bottom: ib } }); if (edge && told?.message) console.log("page error: no margins:", told.message);
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/${url}${url.includes("?") ? "&" : "?"}arcade=1` });
   await Bun.sleep(700); let ok = false;
   broken = false; for (let i = 0; i < 900 && !ok && !broken; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000);

@@ -12,8 +12,9 @@ const shelf = () => traysOf(KINDS.find((k) => k.id === "arms")!, gold).find((t) 
 afterEach(() => void (GOLD.on = false));
 
 describe("gold gloves", () => {
-  it("are switched off as they ship, and then nowhere", () => {
-    expect(GOLD.on).toBe(false);
+  it("are switched on as they ship; switched off they are nowhere", () => {
+    expect(GOLD.on).toBe(true);
+    GOLD.on = false;
     expect([goldMine(40), goldNow(40, 0), goldPrize()]).toEqual([false, false, undefined]);
     expect(shelf().thing!.items.map((i) => i.label)).toEqual(["No gloves", "Gloves"]);
     expect(readOutfit(outfitText(gold))!.gloves).toBe("both");

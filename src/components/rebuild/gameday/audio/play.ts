@@ -35,7 +35,7 @@ const HOOPS: readonly SoundId[] = [
   "whistle",
 ];
 /** The street court's people, each for himself. */
-const FENCE: readonly SoundId[] = ["shout", "wild"];
+const FENCE: readonly SoundId[] = ["shout", "wild", "fenceAww", "gamePoint"];
 const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = [
   "stoneHard",
@@ -106,7 +106,14 @@ function needs(v: Venue): SoundId[] {
           ? [
               ...STONE,
               ...(v === "cage"
-                ? (["chainNet", "chainFence", "chainPerfect", "fenceHand", "fenceHands"] as const)
+                ? ([
+                    "chainNet",
+                    "chainFence",
+                    "chainPerfect",
+                    "fenceHand",
+                    "fenceHands",
+                    "gate",
+                  ] as const)
                 : []),
               ...FENCE,
               ...HOOPS,
@@ -156,6 +163,8 @@ export function playCues(of: (now: number) => Cue[]) {
   const cues = of(now);
   desk()?.play(cues, now);
 }
+/** Seconds since everybody there last went up together. */
+export const sinceRoar = () => mix?.sinceRoar ?? 99;
 /** These, and only these, fade away at once. */
 export const stopMade = (ids: readonly SoundId[]) => mix?.stop(ids);
 export function playCrowd(a: Answer, k = 1) {
@@ -260,6 +269,8 @@ export class FootHearing extends Hearing<FootEar> {
     if (f !== "A")
       prepare([
         ...HITS,
+        "shout",
+        "fenceRise",
         ...(lot
           ? (["plantStone", "strideStone", "lungeStone", "slipStone"] as const)
           : (["plantGrass", "stride", "lungeGrass", "slipGrass"] as const)),
@@ -312,6 +323,7 @@ export class FootHearing extends Hearing<FootEar> {
     this.dry = this.ear.feel === "A";
     this.ear.called = o.hit ?? null;
     this.ear.practice = me;
+    this.ear.watched = w.men.length > 1;
     // (A new ball: nobody is still in the air from the last one.)
     if (this.world !== w) this.ear.grounded();
     this.world = w;

@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDressed } from "@/components/park/clothes/in-game";
-import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { oneOutfits } from "@/components/park/clothes/one-outfits";
 import { RowEnd } from "@/components/park/menu/row-end";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
@@ -40,7 +41,8 @@ const hisBall = (seed: number) => seed - (seed % 2);
 /** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
   const m = oneMan(number), t = m.team;
-  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 });
+  // (The place notices how far his row has come: courts/cage.ts. The man's number is one more than the wins before him.)
+  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 }, number - 1);
 }
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
@@ -71,7 +73,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     return g;
   });
   const man = useMemo(() => oneMan(run.number), [run.number]);
-  useDressed(() => gameOutfits(man.team.id, myOutfit(), me.id), run.seed);
+  useDressed(() => oneOutfits(man, myOutfit(), me.id), run.seed);
   useEffect(() => {
     hisCourt(run.number);
     return () => setParkCourt(null);
@@ -302,7 +304,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         </div>
       )}
       {his && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 flex flex-col items-start gap-1.5">
           <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
             HE HAS TO TAKE IT BACK
           </span>
