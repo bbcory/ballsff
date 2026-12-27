@@ -68,6 +68,8 @@ while (Number(sec()) < upTo && !over) {
   if (fresh2.length || Number(sec()) - last > (lot ? 1.5 : 4)) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
   // (&soon=1: a picture of a ring that is half full, and of the same button gold.)
   if (q.has("soon")) for (const b of document.querySelectorAll<HTMLElement>(".nbp-shoot")) { const f = Number(b.style.getPropertyValue("--soon")), i = b.dataset["in"], k = `${b.textContent} ${i}`; if ((i === "best" || (i === "soon" && f > 0.4)) && !seen.has(k)) (seen.add(k), await snap(k)); }
+  // (&mate=1: a teammate steals it, then dunks, as the game would tell it: to see what stands over him.)
+  if (q.has("mate") && sim && Number(sec()) > 9 && !document.body.dataset["mate"]) { document.body.dataset["mate"] = "1"; const m = sim.ents.find((e) => e.team === 0 && e.i !== sim!.ctrl[0] && e.i !== sim!.ctrl[1])!; sim.events.push({ k: "steal", n: sim.n, by: m.i, e: sim.ents.find((e) => e.team === 1)!.i, how: "strip" } as never); await wait(260); await snap("a teammate's steal"); }
   over = lot ? false : foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(q.has("soon") ? 16 : 60);
 }
 if (q.has("pause")) { document.querySelector<HTMLElement>('[aria-label="Pause"]')?.click(); await wait(400); await snap("paused"); }

@@ -26,6 +26,16 @@ export interface Call {
 
 /** Pops' and Jet's. */
 const of = (name: string) => `${name}'${name.endsWith("S") ? "" : "S"}`;
+/** A teammate's good moment: small, over the man himself, never across the middle (there it would be taken for his own). `who`: over whom. */
+export function mateCall(ev: Ev, w: Pick<Whose, "me" | "team">, teamOf: (i: number) => number | undefined): { who: number; text: string } | null {
+  const mate = (i: number | undefined): i is number => i !== undefined && i !== w.me && teamOf(i) === w.team;
+  if (ev.k === "steal" && mate(ev.by)) return { who: ev.by, text: "Steal" };
+  if (ev.k === "block" && mate(ev.by)) return { who: ev.by, text: "Block" };
+  if (ev.k === "dive" && ev.ok && mate(ev.e)) return { who: ev.e, text: "Got it" };
+  if (ev.k === "down" && ev.how === "ankles" && mate(ev.by)) return { who: ev.by, text: "Ankles" };
+  if (ev.k === "make" && mate(ev.e)) return ev.oop ? { who: ev.e, text: "Alley-oop" } : ev.kind === "dunk" ? { who: ev.e, text: "Dunk" } : null;
+  return null;
+}
 export function parkCall(ev: Ev, w: Whose): Call | null {
   const mine = (i: number | undefined) => i === w.me, yes = (text: string): Call => ({ text, good: true }), no = (text: string): Call => ({ text, good: false });
   const they = w.solo ? "HE" : "THEY";

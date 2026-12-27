@@ -25,7 +25,7 @@ import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { parkBoard } from "@/lib/park/game/rules";
-import { parkCall } from "./park-calls";
+import { mateCall, parkCall } from "./park-calls";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
@@ -336,6 +336,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** He has the ball and has to take it back past the arc first: SHOOT does nothing then. */
   const off = lab?.big === "TAKE IT BACK";
   const backAt = useRef<HTMLDivElement>(null);
+  /** Park: a teammate's steal or dunk, small over the man himself (park-calls.ts, mateCall). It goes along with him, and is taken away, not only faded. */
+  const [mateSays, setMateSays] = useState<{ id: number; who: number; text: string } | null>(null);
+  const mateAt = useRef<HTMLDivElement>(null), mateIs = useRef(-1);
+  mateIs.current = mateSays?.who ?? -1;
+  useEffect(() => {
+    if (!mateSays) return;
+    const t = setTimeout(() => setMateSays(null), 1000);
+    return () => clearTimeout(t);
+  }, [mateSays]);
   const [no3d, setNo3d] = useState(false);
   // No court to show it on: whatever the screen has to say must be seen.
   useEffect(() => {
@@ -730,6 +739,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.park && mineAt.current >= 0) {
         const called = parkCall(ev, { me: mineAt.current, ours: sideRef.current === 0, solo: s.ents.length === 2, team: myTeamRef.current, name: (i) => surname(s.ents[i]!.pl.n).toUpperCase(), later: !!s.arc?.rules.ahead });
         if (called) setWord({ id: ev.n, ...called });
+        const his = mateCall(ev, { me: mineAt.current, team: myTeamRef.current }, (i) => s.ents[i]?.team);
+        if (his) setMateSays({ id: ev.n, ...his });
       }
       if (!ears.current) hear(s, ev, s.game ? 0 : 0);
       if (ev.k === "release" && ev.auto) continue;
@@ -1022,6 +1033,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const box = root.current;
         if (p && box) backAt.current.style.transform = `translate(${Math.min(box.clientWidth - 90, Math.max(90, p[0])).toFixed(0)}px, ${Math.min(box.clientHeight - 30, Math.max(120, p[1])).toFixed(0)}px) translate(-50%, -50%)`;
       }
+      const man = s.ents[mateIs.current], over = man && mateAt.current ? c?.project(man.x, man.y, man.pl.ht / 12 - 0.4) : null;
+      if (over && mateAt.current) mateAt.current.style.transform = `translate(${over[0].toFixed(0)}px, ${Math.max(20, over[1]).toFixed(0)}px) translate(-50%, -100%)`;
       if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
@@ -1292,6 +1305,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
+        {mateSays && (
+          <div ref={mateAt} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
+            <span key={mateSays.id} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow-[0_2px_3px_rgb(0_0_0/.9)]">{mateSays.text}</span>
+          </div>
+        )}
         {off && (
           <div ref={backAt} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display text-3xl leading-none text-warning drop-shadow-[0_2px_4px_rgb(0_0_0/.9)]">
             Take it back here
