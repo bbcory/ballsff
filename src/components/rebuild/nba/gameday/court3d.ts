@@ -2280,7 +2280,7 @@ export class Court3D {
     } else if (ev.k === "reach") {
       // (Arcade rules: with a spot to throw himself at, it is the lane he goes for and not the ball in a hand.)
       const go = sim.arc ? sim.ents[ev.e]?.dash : null;
-      this.rigs[ev.e]?.act(go ? "lane" : "reach", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, sim.arc && !ev.ok ? (ev.timed ? "short" : "miss") : undefined, ev.n);
+      this.rigs[ev.e]?.act(go ? "lane" : "reach", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, ev.early ? "short" : sim.arc && !ev.ok ? (ev.timed ? "short" : "miss") : undefined, ev.n);
     } else if (ev.k === "tip") {
       this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
       this.tippedAt = ev.n;

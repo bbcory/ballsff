@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { testSquad } from "@/lib/park/game/teams";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { IN } from "@/lib/rebuild/nba/play/sim";
+import { IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 import { EARLY, SquadCopy, squadKit, type SquadGame } from "./park-kit";
 import { parkBench, Table } from "./table";
 
@@ -144,5 +144,100 @@ describe("a phone's own jump shot begins on its own screen", () => {
     expect(copy.earlyN.arms).toBe(1);
     for (let i = 0; i < 60; i++) copy.ease(1 / 60);
     expect(copy.earlyN.armBack).toBe(1);
+  });
+});
+
+describe("his other buttons begin on his own screen too (early.ts)", () => {
+  /** The other team has it, seat 1 guards the man with the ball, who is going up for a jump shot. */
+  function guarding(t: number) {
+    const p = pair();
+    const { game, copy, sim, real, show } = p;
+    const h = sim.ents.find((e) => e.team !== real.team && e.man >= 0)!;
+    sim.offTeam = 1;
+    for (const e of sim.ents) e.side = e.team === 1 ? 0 : 1;
+    [h.man, real.man] = [real.i, h.i];
+    Object.assign(h, { x: CT.rimX, y: CT.rimY + 20, vx: 0, vy: 0, act: "idle", shot: null, mv: 0 });
+    Object.assign(real, { x: CT.rimX, y: CT.rimY + 17, stun: 0, jump: 0 });
+    Object.assign(sim.ball, { state: "held", holder: h.i });
+    if (t >= 0) (sim.gather(h, true), Object.assign(h.shot!, { t }));
+    copy.lag(150);
+    // (A picture of the same step again is passed over.)
+    game.step();
+    show();
+    return { ...p, h, me: copy.man()! };
+  }
+  it("a jump at a shot: up in the picture of the press, once, and down again however old the pictures are", () => {
+    const { game, copy, h, me, show } = guarding(24);
+    copy.sim.arc!.remote = { act: "contest", what: "block", big: 1, who: h.i, chase: false } as never;
+    copy.pressed([IN.contest, 0, 0]);
+    expect(me.jump).toBeGreaterThan(20);
+    let ups = 0;
+    let was = me.jump;
+    let high = 0;
+    for (let i = 0; i < 90; i++) {
+      if (i === 9) game.press(1, [IN.contest, 0, 0], 0);
+      game.step();
+      show();
+      if (me.jump > 0 && was <= 0) ups++;
+      was = me.jump;
+      high = Math.max(high, me.z);
+    }
+    expect(copy.buttons.n.jumps).toBe(1);
+    expect(high).toBeGreaterThan(1.5);
+    expect(ups).toBe(0);
+    expect(me.jump).toBe(0);
+  });
+  it("a hand at the ball: swung at once and once, and what came of it is still the game's to say", () => {
+    const { copy, me } = guarding(-1);
+    const from = copy.sim.events.length;
+    copy.pressed([IN.steal, 0, 0]);
+    copy.pressed([IN.steal, 0, 0]);
+    const mine = copy.sim.events.slice(from).filter((e) => e.k === "reach");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ e: me.i, early: true });
+    copy.happened({ k: "reach", n: copy.sim.n + 9, e: me.i, ok: false, timed: false });
+    expect(copy.sim.events.slice(from).filter((e) => e.k === "reach")).toHaveLength(2);
+  });
+  it("a dribble move: begun at once, once, and dropped if the ball isn't his any more", () => {
+    const { game, copy, sim, real, show } = pair();
+    copy.lag(150);
+    const me = copy.man()!;
+    const cross = MOVES.indexOf("cross");
+    copy.pressed([IN.move, cross + 1, 1]);
+    expect(me.mv).toBeGreaterThan(0);
+    expect(me.mk).toBe(cross);
+    let begun = 0;
+    let was = me.mv;
+    for (let i = 0; i < 60; i++) {
+      if (i === 9) game.press(1, [IN.move, cross + 1, 1], 0);
+      game.step();
+      show();
+      if (me.mv > 0 && was <= 0) begun++;
+      was = me.mv;
+    }
+    expect(begun).toBe(0);
+    for (let i = 0; i < 60; i++) (game.step(), show());
+    Object.assign(sim.ball, { state: "held", holder: real.i });
+    show();
+    copy.pressed([IN.move, cross + 1, 1]);
+    Object.assign(sim.ball, { state: "held", holder: sim.ents.find((e) => e.side !== real.side)!.i });
+    game.step();
+    show();
+    expect(me.mv).toBe(0);
+  });
+  it("whole games on a slow line, at one end and with a friend: nothing shown the game never had", () => {
+    for (const seed of [33, 34]) {
+      const t = new Table({ seed, people: [0, 1, 2], bench: parkBench(setup(seed)), ms: 75, lost: 0.05 });
+      const seen = new Set<SquadCopy>();
+      t.run(200, () => {
+        for (const seat of [0, 1, 2]) {
+          const p = t.phone(seat);
+          if (p && p.role !== "host") seen.add(p.copy as SquadCopy);
+        }
+      });
+      const n = [...seen].reduce((a, c) => a + c.buttons.n.jumps + c.buttons.n.swipes + c.buttons.n.moves, 0);
+      expect(n).toBeGreaterThan(0);
+      expect(t.wrong).toBe(0);
+    }
   });
 });
