@@ -5374,7 +5374,7 @@ export class Stage {
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
-      const r = sim.free && /^(ly|tk|ov|mo)/.test(this.rigs.get(mine.id)?.doing ?? "") ? this.rigs.get(mine.id)!.hipsAt() : null, at = r ?? mine;
+      const r = sim.free && /^(ly|tk|ov|mo|up)/.test(this.rigs.get(mine.id)?.doing ?? "") ? this.rigs.get(mine.id)!.hipsAt() : null, at = r ?? mine;
       this.ring(at.x, at.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
       this.ring(at.x, at.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
