@@ -31,7 +31,7 @@ export function takeBack(r: THREE.WebGLRenderer): void {
   r.toneMapping = THREE.NoToneMapping;
   r.toneMappingExposure = 1;
   r.shadowMap.enabled = false;
-  r.setPixelRatio(1);
-  r.setSize(1, 1, false);
+  // (Its size stays: a screen buffer made again at every visit is not given back in time, and ~25 MB a visit ends the page. So a borrower
+  // sizes it only when his size is another one.)
   spare.push(r);
 }

@@ -34,7 +34,8 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   await Promise.all([loadAthletes("nba"), loadHero(LEVEL)]);
   const r = lendSurface();
   const canvas = r.domElement;
-  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const sharp = Math.min(2, window.devicePixelRatio || 1);
+  if (r.getPixelRatio() !== sharp) r.setPixelRatio(sharp);
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFShadowMap;
@@ -77,7 +78,7 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   const size = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
-    r.setSize(w, h, false);
+    if (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp)) r.setSize(w, h, false);
     cam.aspect = w / h;
     if (seats === 1) return;
     // Far enough back for the tallest man and for a third of the width each.
@@ -273,7 +274,10 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
       if (up[0] && seats === 1) frameOn(at, up[0].ath.H);
       else size();
       r.render(scene, cam);
-      return out.toDataURL("image/webp", 0.85);
+      const picture = out.toDataURL("image/webp", 0.85);
+      // (Its memory back now: Safari keeps a dropped canvas's until it gets round to it, and a closet makes dozens a visit.)
+      out.width = out.height = 1;
+      return picture;
     },
     stop() {
       if (dead) return;

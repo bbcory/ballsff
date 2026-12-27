@@ -57,6 +57,7 @@ async function draw(id: string, a: string, b: string, c: string): Promise<string
   }
   g.putImageData(px, 0, 0);
   const url = cv.toDataURL("image/webp", 0.9);
+  cv.width = cv.height = 1;
   if (done.size > 400) done.clear();
   done.set(key, url);
   return url;
