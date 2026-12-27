@@ -85,3 +85,7 @@ What `audio/keeper.ts` is built on, and where it was read:
 - `resume()` may never answer (281566): nobody waits for it.
 - A new engine starts only for a finger that is lifted (`touchend`, `pointerup`, a click), not one that lands (HTML standard, user activation).
 - Not known: Siri, what headphones going in or out tell a page, whether anything helps a home-screen app on iOS 26.0 (291892: probably nothing).
+
+## The beds (Dec 27)
+One quiet recording a place (`beds.ts`), with Cory's yes: "Paris by night" (the Cage and the Lot), "Hall of the Capuchins" (arena and gym), "Festival concert people
+crowd" (stadium). From BigSoundBank (CC0 by its pages) and Wikimedia Commons (public domain).
