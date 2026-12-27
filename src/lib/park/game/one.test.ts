@@ -163,6 +163,28 @@ describe("one on one at the Cage", () => {
     for (const seed of [0, 2, 48, 999998]) expect(new ParkGame(oneSetup(testSquad()[0]!, 1, seed)).sim.offTeam).toBe(0);
     expect(new ParkGame(oneSetup(testSquad()[0]!, 1, 7)).sim.offTeam).toBe(1);
   });
+  it("a miss that rolls away is run after: whoever gets it has got to it", () => {
+    let [misses, far] = [0, 0];
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = new ParkGame(oneSetup(you, 1 + (seed % 8), seed * 13));
+      const t = new ParkThumb(g, makeRng(seed + 1), "average");
+      let at = 0;
+      for (let k = 0; k < 60 * 60 * 5 && !g.over; k++) {
+        t.press();
+        const [x, y] = [g.sim.ball.x, g.sim.ball.y];
+        g.step();
+        for (; at < g.sim.events.length; at++) {
+          const e = g.sim.events[at]!;
+          if (e.k !== "reb") continue;
+          misses++;
+          if (Math.hypot(g.sim.ents[e.e]!.x - x, g.sim.ents[e.e]!.y - y) > 4.5) far++;
+        }
+      }
+    }
+    expect(misses).toBeGreaterThan(40);
+    // (It was one in eight.)
+    expect(far / misses).toBeLessThan(0.03);
+  });
   it("after four minutes the next basket wins, whoever makes it: said once, kept in the save, and he has more points for it", () => {
     let seen = 0;
     for (let seed = 1; seed <= 6; seed++) {

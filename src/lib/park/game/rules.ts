@@ -339,6 +339,24 @@ function startRun(sim: HoopSim, keeps: boolean) {
   p.held = p.since = p.still = 0;
   sim.arc!.tell = null;
 }
+/**
+ * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
+ * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
+ */
+export const CHASE = { near: 11, low: 7 } as const;
+export function parkChase(sim: HoopSim) {
+  const b = sim.ball;
+  if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
+  // (Three on three: only if nobody is anywhere near it.)
+  if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
+  for (const s of [0, 1] as const) {
+    const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
+    if (!free.length) continue;
+    const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
+    [e.tx, e.ty] = [b.x, b.y];
+  }
+}
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
 export function parkRun(sim: HoopSim) {
   const p = sim.park!;
