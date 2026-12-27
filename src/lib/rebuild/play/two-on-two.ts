@@ -68,6 +68,37 @@ export const TWO = {
   idle: { under: 0.45, less: 0.9 },
 } as const;
 
+/** Who throws. Each has his own way, to be felt at the first ball; none of them is the better one. */
+export type Arm = "calm" | "loud" | "old" | "young";
+export interface Throws {
+  /** Open for him: so many yards. What he still tries at the end of his patience, and when that is (seconds). */
+  open: number;
+  last: number;
+  late: number;
+  /** The first ball leaves at the earliest (seconds after the snap), and how far back he is by then (0 to 1). */
+  first: number;
+  back: number;
+  /** The ball: yards a second, seconds more for a flat and for a high one, the least and the most in the air. */
+  pace: number;
+  flat: number;
+  high: number;
+  air: readonly [number, number];
+  /** So many times as far off as Deuce's. */
+  wild: number;
+  /** High ones, to be jumped for: as it comes (0), always (1). */
+  lobs: 0 | 1;
+}
+export const ARMS: Readonly<Record<Arm, Throws>> = {
+  // Waits for the open man.
+  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, flat: 0.12, high: 0.42, air: TWO.air, wild: 1, lobs: 0 },
+  // Hard and flat, there at once.
+  loud: { open: 2.8, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
+  // High and soft, it hangs; he takes his time.
+  old: { open: 2.4, last: 0.5, late: 3.9, first: 1.8, back: 0.95, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
+  // Gone before anybody has looked, covered or not.
+  young: { open: 0.7, last: 0, late: 1.9, first: 1.1, back: 0.35, pace: 21, flat: 0.1, high: 0.36, air: [0.7, 1.8], wild: 4.5, lobs: 0 },
+};
+
 /** Where a receiver runs: yards to his own side line (minus: to the middle) and up the field from where he lined up. */
 export type Way = readonly (readonly [number, number])[];
 /** Two ways that make room for each other: the person's, and his mate's on the other side. */
@@ -86,6 +117,10 @@ export class TwoOnTwo extends AirPractice {
   readonly cb1: Man;
   readonly cb2: Man;
   readonly passer: Passer;
+  /** Who throws. (May be said until the ball is gone.) */
+  arm: Arm = "calm";
+  /** How long this ball is in the air (seconds). */
+  flew = 0;
   /** The ways of this down, on the field. The person's is only a suggestion. */
   readonly ways: { you: [number, number][]; mate: [number, number][] };
   /** Seconds the men stand there before the snap (the screen waits so long). */
@@ -188,8 +223,8 @@ export class TwoOnTwo extends AirPractice {
     const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
     this.film.push({ you: this.freeBy(this.me), mate: this.freeBy(this.mate) });
     const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
-    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, need = TWO.open - Math.max(0, t - 2.4) * TWO.settles;
-    p.open = [...(saw.you > TWO.open ? [this.me.id] : []), ...(saw.mate > TWO.open ? [this.mate.id] : [])];
+    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], need = A.open - Math.max(0, t - 2.4) * TWO.settles;
+    p.open = [...(saw.you > ARMS[this.arm].open ? [this.me.id] : []), ...(saw.mate > ARMS[this.arm].open ? [this.mate.id] : [])];
     // His feet: three steps back, then he stands and shuffles.
     const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
     if (this.gone < 0) {
@@ -212,20 +247,20 @@ export class TwoOnTwo extends AirPractice {
     }
     if (!p.looks) return;
     const you = p.looks === this.me.id, his = you ? saw.you : saw.mate, other = you ? saw.mate : saw.you, since = t - p.looksSince;
-    p.begs = t > 3 && Math.max(his, other) < need;
+    p.begs = t > A.late - 0.6 && Math.max(his, other) < need;
     const goes = (to: Man) => {
       p.throws = { at: t + TWO.winds, to: to.id, high: this.highFor(to) };
       p.begs = false;
       this.chose = { to: to.id, you: saw.you, mate: saw.mate };
       does("winds");
     };
-    if (since >= TWO.turns && t + TWO.winds >= TWO.first && u >= 0.75) {
+    if (since >= TWO.turns && t + TWO.winds >= A.first && u >= A.back) {
       // (Both open: whoever is more so, if that is clear; he has the other one in the corner of his eye.)
       if (his > need && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.me : this.mate);
-      if (t > TWO.late) {
+      if (t > A.late) {
         // Nobody: to the one who has at least a chance, or away with it.
         const best = saw.you >= saw.mate ? this.me : this.mate, g = Math.max(saw.you, saw.mate);
-        if (g > TWO.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
+        if (g > A.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
         // (To the side he is looking at.)
         this.thrownAway = true;
         return goes(you ? this.me : this.mate);
@@ -235,6 +270,8 @@ export class TwoOnTwo extends AirPractice {
   }
   /** Over his corner, so that he has to go up for it? */
   private highFor(m: Man) {
+    const lobs = ARMS[this.arm].lobs;
+    if (lobs > 0) return true;
     if (this.freeBy(m) < TWO.open) return true;
     const c = m === this.me ? this.cb1 : this.cb2, v = Math.hypot(m.vx, m.vy), ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
     return this.freeBy(m) < TWO.open + 0.9 || ahead > 0.5 || m.y - this.qb.y > 26;
@@ -249,21 +286,22 @@ export class TwoOnTwo extends AirPractice {
       const out = m.x > FIELD_W / 2 ? FIELD_W + 4 : -4;
       return void throwBall(w, from, { x: out, y: m.y + 4, z: 0.2 }, 1.5);
     }
-    const c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
+    const A = ARMS[this.arm], c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
     // Where he will be if he runs on as he does now; a man who stands or comes back gets it where he is.
     let air = 1, x = m.x, y = m.y;
     for (let i = 0; i < 4; i++) {
-      air = Math.max(TWO.air[0], Math.min(TWO.air[1], Math.hypot(x - e.x, y - e.y) / TWO.pace + (high ? 0.42 : 0.12)));
+      air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / A.pace + (high ? A.high : A.flat)));
       const k = air * (moving > 2 ? 0.94 : 0.25);
       [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
     }
     void top;
-    const off = TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y), away = c.x > x ? -1 : 1;
+    const off = A.wild * (TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y)), away = c.x > x ? -1 : 1;
     const to = {
       x: Math.max(1.8, Math.min(FIELD_W - 1.8, x + rng.normal() * off + away * 0.3)),
       y: Math.max(w.near + 2, Math.min(this.room.far - 1.5, y + rng.normal() * off)),
       z: m.tall * (high ? topOf(m) + COVER.reach : 0.7),
     };
+    this.flew = air;
     throwBall(w, from, to, air);
     w.ball!.needs = high ? "jump" : "feet";
   }

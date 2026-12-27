@@ -3,7 +3,7 @@ import { makeRng } from "../../src/lib/games/rng";
 import { driveAfter, newDrive, twoOnTwo, type Drive } from "../../src/lib/park/football/two/drive";
 import { setParkField } from "../../src/lib/park/field";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
-import type { TwoOnTwo } from "../../src/lib/rebuild/play/two-on-two";
+import type { Arm, TwoOnTwo } from "../../src/lib/rebuild/play/two-on-two";
 import { L, play } from "./feel";
 /** `cuts`: how long after his corner has turned to run with him he cuts, `works`: he goes on working to get free; how exact his press is, and his place; how he answers a lunge. */
 export const RECEIVERS = {
@@ -55,13 +55,13 @@ export function down(s: TwoOnTwo, who: Who, seed: number, each?: (s: TwoOnTwo) =
   }
   return s;
 }
-export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTwo) => void) {
+export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTwo) => void, arm: Arm = "calm") {
   setParkField("lot");
   const downs: TwoOnTwo[] = [], ends: Drive[] = [];
   for (let k = 0; k < n; k++) {
     let d: Drive = { ...newDrive(), n: k, tds };
     for (let i = 0; !d.over && i < 6; i++) {
-      const s = down(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), who, k * 7 + d.down, each);
+      const s = down(Object.assign(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), { arm }), who, k * 7 + d.down, each);
       downs.push(s);
       const a = driveAfter(d, s);
       if (!a) { ends.push({ ...d, over: "stopped" }); console.log("NOT OVER", k, d.down, s.t, s.end, s.carry); break; }
@@ -72,7 +72,14 @@ export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTw
   setParkField(null);
   return { downs, ends };
 }
-if (import.meta.main) {
+if (import.meta.main && process.argv[3] === "arms") {
+  // The four who throw, beside each other.
+  const N = Number(process.argv[2]) || 200, pc = (n: number, of: number) => Math.round((100 * n) / Math.max(1, of));
+  for (const who of ["good", "average"] as const) for (const arm of ["calm", "loud", "old", "young"] as const) {
+    const { downs: o, ends } = drives("B", who, N, 0, undefined, arm), thrown = o.filter((s) => !s.thrownAway), got = thrown.filter((s) => s.end?.kind === "caught" || s.end?.kind === "saved"), air = thrown.map((s) => s.flew).sort((a, b) => a - b), at = o.map((s) => s.passer.throws?.at ?? 0).sort((a, b) => a - b), m = (a: number[]) => (a[a.length >> 1] ?? 0).toFixed(1);
+    console.log(who.padEnd(8), arm.padEnd(6), `touchdown ${pc(ends.filter((d) => d.over === "touchdown").length, ends.length)} | gone at ${m(at)} | in the air ${m(air)} | to be jumped for ${pc(thrown.filter((s) => s.passer.throws!.high).length, thrown.length)} | caught ${pc(got.length, thrown.length)} | picked ${pc(o.filter((s) => s.end?.kind === "picked").length, o.length)} | away ${pc(o.length - thrown.length, o.length)} | yards a down ${(got.reduce((a, s) => a + s.carry!.y + s.carry!.yards, 0) / o.length).toFixed(1)}`);
+  }
+} else if (import.meta.main) {
   const N = Number(process.argv[2]) || 60, pc = (a: readonly unknown[], n: number) => Math.round((100 * n) / Math.max(1, a.length));
   for (const f of ["B", "C"] as const) for (const tds of [0, 4]) for (const who of ["good", "average", "random"] as const) {
     const { downs: o, ends } = drives(f, who, N, tds), mine = o.filter((s) => s.wr === s.me && !s.thrownAway), his = o.filter((s) => s.wr !== s.me && !s.thrownAway), got = (a: TwoOnTwo[]) => a.filter((s) => s.end?.kind === "caught" || s.end?.kind === "saved").length;
