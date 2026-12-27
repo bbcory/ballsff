@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { QUICK } from "@/lib/park/game/rules";
 import pack from "@/components/rebuild/athlete/packs/nba-falls";
-import { type Falls, fallAt, fallOf, FALLS } from "./falls";
+import more from "@/components/rebuild/athlete/packs/nba-falls2";
+import { downToo, DUNKED, type Falls, fallAt, fallOf, FALLS } from "./falls";
 
 describe("falls", () => {
   const M = [0, 7, 12, 30, 42];
@@ -23,13 +25,13 @@ describe("falls", () => {
     }
   });
   it("leaves out one that isn't here, and does with the only one there is", () => {
-    for (let n = 0; n < 40; n++) expect(fallOf("flat", "p1", n, "pf_star", (x) => x !== "pf_over")).toBe("pf_star");
+    for (let n = 0; n < 40; n++) expect(fallOf("flat", "p1", n, "pf_star", (x) => x === "pf_star")).toBe("pf_star");
     expect(FALLS.flat).toContain(fallOf("flat", "p1", 1, "", () => false));
   });
   it("has more than one of each, all in the pack, and nobody falls the same way twice running", () => {
     for (const how of Object.keys(FALLS) as Falls[]) {
       expect(FALLS[how].length).toBeGreaterThan(1);
-      for (const id of FALLS[how]) expect(Object.keys(pack.like)).toContain(id);
+      for (const id of FALLS[how]) expect([...Object.keys(pack.like), ...Object.keys(more.like)]).toContain(id);
       let last = "";
       for (let n = 0; n < 60; n++) {
         const id = fallOf(how, "p1", n, last);
@@ -37,5 +39,14 @@ describe("falls", () => {
         last = id;
       }
     }
+  });
+  it("dunked on, he goes down too, unless he has to bring the ball up, and is back before it can be live", () => {
+    const check = { top: 3, gets: 4 };
+    expect(downToo(5, check, false)).toBe(true);
+    for (const who of [3, 4, undefined]) expect(downToo(who, check, false)).toBe(false);
+    expect(downToo(5, check, true)).toBe(false);
+    expect(downToo(5, null, false)).toBe(false);
+    // (The rules: 48 steps for a dunk to be seen, 56 for the exchange, and what the walk takes on top.)
+    expect(DUNKED.T + DUNKED.back * 60).toBeLessThan(QUICK.dunk + QUICK.give + QUICK.ready);
   });
 });

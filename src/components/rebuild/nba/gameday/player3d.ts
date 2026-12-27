@@ -20,7 +20,7 @@ import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { EARNED, plainFinish, roll, type Finish } from "./finishes";
-import { type Fall, fallAt, type Falls, startFall } from "./falls";
+import { DUNKED, type Fall, fallAt, type Falls, startFall } from "./falls";
 import { Feel, HANGS, slamOf, threeOf } from "./feel";
 import { Keen } from "./keen";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
@@ -1520,7 +1520,7 @@ export class Rig {
     this.toldK = told ? 0.28 : Math.max(0, Math.min(this.toldK, e.mv > 0 ? 0.034 : 1) - dt);
     const off = arcadeMoves() && has && !e.shot && ((this.trick?.k === "back" && !!this.trick.clip) || told || this.toldK > 0);
     const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
-    let want = this.rimHold ? this.rimHold.yaw : this.downAt ? this.downAt.yaw : this.rooted && this.rooted.t < 0.4 ? this.rooted.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
+    let want = this.rimHold ? this.rimHold.yaw : this.downAt ? this.downAt.yaw : this.rooted && this.rooted.t < (this.rooted.hold ?? 0.4) ? this.rooted.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
     // (Arcade: a pass on its way to him has his chest turned to it, as far round as he can and still run. It isn't caught through his back.)
     const meets = arcadeMoves() && !has && !e.shot && !this.rimHold && this.facing === null && cx.incoming > 0.05;
     if (meets) {
@@ -3078,17 +3078,18 @@ export class Rig {
   /** The park: what he does, with all of him (big.ts); and one on one what he always does (habits.ts), only while he stands or slides. */
   private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
   /** The park, beaten: he stands there on the foot that carries him while the game has him on his way already, and then he runs after. */
-  private rooted: { x: number; z: number; yaw: number; t: number; vx: number; vz: number } | null = null;
+  private rooted: { x: number; z: number; yaw: number; t: number; vx: number; vz: number; /** Laid out by a dunk: how long he stays there, how long he takes to be back, and how he slides. */ hold?: number; back?: number; sx?: number; sz?: number } | null = null;
   private stuck(dt: number, snap: boolean) {
     const r = this.rooted!, p = this.root.position;
     r.t += dt;
-    const k = 1 - smooth((r.t - 0.4) / 0.5);
+    const k = 1 - smooth((r.t - (r.hold ?? 0.4)) / (r.back ?? 0.5));
+    if (r.sx !== undefined && r.sz !== undefined) (r.x += r.sx * dt), (r.z += r.sz * dt), (r.sx *= Math.exp(-3.7 * dt)), (r.sz *= Math.exp(-3.7 * dt));
     // (Off after him: his legs are his own again first, and then he goes.)
     if (r.t > 0.32 && /^x_(lost|wrong)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
     if (snap || k <= 0) return void (this.rooted = null);
     let [x, z] = [(r.x - p.x) * k, (r.z - p.z) * k];
     const far = Math.hypot(x, z);
-    if (far > 2.6) [x, z] = [(x / far) * 2.6, (z / far) * 2.6];
+    if (far > 2.6 && r.hold === undefined) [x, z] = [(x / far) * 2.6, (z / far) * 2.6];
     // (As fast as he is drawn, not as fast as the game has him: his steps go by that.)
     const [wx, wz] = [this.stuckAt.x, this.stuckAt.y];
     if (dt > 0) (r.vx = (x - wx) / dt), (r.vz = (z - wz) / dt);
@@ -3212,13 +3213,15 @@ export class Rig {
     const f = this.fell;
     if (f) {
       f.k += dt * 60;
-      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && (!cx.has || (f.free && f.k < 20)) && !(f.free && f.k > 6 && this.going > 7)) {
+      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && (!cx.has || (f.free && f.k < 20)) && !(f.free && f.k > 6 && (f.laid ? !cx.dead : this.going > 7))) {
         if (on !== f.id) ath.play(f.id, 1, { hold: true, in: 0.07, mirror: f.mirror });
         ath.seek(fallAt(f.marks, f.k, f.T) / (f.n - 1));
         this.wasStun = Math.max(this.wasStun, e.stun);
         this.wasUp = false;
         return true;
       }
+      // (Somebody tapped: it is live, and he is where he has to be at once.)
+      if (f.laid && f.k < f.T && this.rooted) (this.rooted.hold = this.rooted.t), (this.rooted.back = 0.2);
       this.fell = null;
       // (A whistle can have him up from the floor. So can a press that was still on its way online: then he may be straight into something else.)
       if (f.k < f.T) (ath.quit(0.4), (ath.gentle = 0.4));
@@ -4343,8 +4346,12 @@ export class Rig {
     this.act("cheer", undefined, id, n);
     this.bit!.t = -wait;
   }
-  private fell: (Fall & { mirror: boolean; /** The game isn't holding him: he goes when he likes. */ free: boolean }) | null = null;
+  private fell: (Fall & { mirror: boolean; /** The game isn't holding him: he goes when he likes. */ free: boolean; /** Only in the picture, for as long as the ball is dead. */ laid?: boolean }) | null = null;
   private fellLast = "";
+  /** He lies there, in the picture alone, or is on his way back from it. */
+  get laid() {
+    return !!this.fell?.laid || this.rooted?.hold !== undefined;
+  }
   /** He is going up over somebody: how long since they met (−1 = he isn't), and which knee goes into him (0 left, 1 right). */
   private hitT = -1;
   private hitLeg: 0 | 1 = 1;
@@ -4421,6 +4428,16 @@ export class Rig {
     this.rise = this.lying = null;
     this.bit = null;
     this.dropY = this.root.position.y;
+  }
+  /** Dunked on, and only in the picture (falls.ts `DUNKED`): he goes down where he is, away from the man who did it, while the game walks him to his spot. */
+  laidOut(how: Falls, x: number, z: number, n: number) {
+    if (!this.ath || !arcadeMoves() || this.fell) return;
+    this.fall(how, x, z, DUNKED.T, n);
+    if (!this.fell) return;
+    Object.assign(this.fell, { free: true, laid: true });
+    const l = Math.hypot(x, z) || 1, p = this.root.position;
+    this.rooted = { x: p.x, z: p.z, yaw: this.yaw, t: 0, vx: 0, vz: 0, hold: DUNKED.T / 60, back: DUNKED.back, sx: (x / l) * DUNKED.slides, sz: (z / l) * DUNKED.slides };
+    this.stuckAt.set(0, 0);
   }
   act(k: Bit, at?: THREE.Vector3, st?: string, n = 0) {
     if (k === "reach" || k === "swat") this.touched = st !== "miss" && st !== "short";
