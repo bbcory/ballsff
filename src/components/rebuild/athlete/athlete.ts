@@ -1654,6 +1654,25 @@ export class Athlete {
     this.armsKnown = true;
     if (on) this.root.updateWorldMatrix(true, true);
   }
+  private readonly headWas = [BI.neck, BI.head].map((i) => [i, new THREE.Quaternion()] as const);
+  private headKnown = false;
+  private headLate = false;
+  /** The same for his head: turning all the way round, what he looks at is on his other side from one picture to the next. His head comes round after his
+   *  body, his eyes last. Once behind it goes on until it is there. Last of all, every picture. */
+  followHead(on: boolean, dt: number, most = 0.3) {
+    const far = most * Math.min(2, dt * 60), go = (on || this.headLate) && this.headKnown;
+    this.headLate = false;
+    for (const [i, was] of this.headWas) {
+      const q = this.bones[i]!.quaternion;
+      if (go) {
+        const a = was.angleTo(q);
+        if (a > far) q.copy(_q.copy(was).slerp(q, far / a)), (this.headLate = true);
+      }
+      was.copy(q);
+    }
+    this.headKnown = true;
+    if (go) this.bones[BI.neck]!.updateWorldMatrix(false, true);
+  }
   private rootWas = new THREE.Matrix4();
   private hadGround = false;
   /** A move on ground of its own puts his middle somewhere else and turns it, while he himself has not moved. What `flows`

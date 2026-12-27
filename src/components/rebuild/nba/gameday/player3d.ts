@@ -4098,6 +4098,8 @@ export class Rig {
     this.keepOff(ath, cx);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
     this.watch(ath, e, cx, dt, snap);
+    if (snap) ath.followHead(false, 0);
+    else ath.followHead(arcadeMoves() && !!s && s.kind === "layup", dt);
   }
   private watchK = 0;
   /** A ball up at the board that is about to be his: he watches it all the way into his hands. (A head that only turns with the rest of him stops forty
