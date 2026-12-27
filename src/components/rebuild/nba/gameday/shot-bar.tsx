@@ -30,14 +30,12 @@ export interface Look {
 /** The middle of the gold stands always at the same height: the thumb learns one spot. */
 const MID = 0.76;
 /**
- * The bar is not a clock: the way up to `KNEE` of it is the beginning of the jump, and from there on every step of the game is `STEP` of it. Drawn evenly a step was 2.6 px, and a man
- * right on the shooter and one twelve feet away left the same thin line (seen Dec 26); so the gold's size could not be read, and that is what the whole rule is about.
+ * The bar shows the last part of the rise only, every step of the game `STEP` of it (5.4 px of 150), always at the same speed: a shot is timed by its rhythm, and a line that got faster
+ * near the gold would make everybody late. Before that it stands empty, with the gold and what was taken of it to be seen already. (With all of the rise on it a step was 2.6 px, and a man
+ * right on the shooter and one twelve feet away left the same thin line, seen Dec 26: the gold's size could not be read, and that is what the whole rule is about.)
  */
-const KNEE = 0.16, STEP = 0.036;
-export function barAt(ideal: number, t: number): number {
-  const knee = ideal - (MID - KNEE) / STEP, y = knee < 4 ? (t / ideal) * MID : t < knee ? (t / knee) * KNEE : MID + (t - ideal) * STEP;
-  return Math.min(1, Math.max(0, y));
-}
+const STEP = 0.036;
+export const barAt = (ideal: number, t: number): number => Math.min(1, Math.max(0, MID + (t - ideal) * STEP));
 /** Shown from one step on: that is 0.036 of the bar, and of a small gold it is half. */
 const SEEN = 0.012;
 export function lookOf(s: ShotSeen): Look {
