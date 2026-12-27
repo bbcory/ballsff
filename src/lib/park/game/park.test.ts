@@ -563,7 +563,8 @@ describe("the computer's teams", () => {
     expect(ids.size).toBe(24);
     for (const t of PARK_TEAMS) expect(t.strength && t.weakness && t.shooting && t.players.length === 3).toBeTruthy();
     // They let go of a shot no better than the test player we call good (bot.ts PERSON.sharp.aim), and better as they climb.
-    const touch = PARK_TEAMS.map((t) => t.brain.touch ?? 99);
+    // (By what they were made at: the Rattlers rush their shots like a second team and are fourth all the same, for their legs.)
+    const touch = [...PARK_TEAMS].sort((a, b) => (a.mind ?? a.level) - (b.mind ?? b.level)).map((t) => t.brain.touch ?? 99);
     expect(Math.min(...touch)).toBeGreaterThanOrEqual(2.2);
     for (let k = 1; k < touch.length; k++) expect(touch[k]!).toBeLessThanOrEqual(touch[k - 1]!);
   });
