@@ -322,7 +322,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
-  const at = (was: string) => `pointer-events-none absolute inset-x-0 ${top ? "top-[10px] flex justify-center text-center" : was}`;
+  const at = (was: string) => `pointer-events-none absolute inset-x-0 ${top ? "top-[10px] flex justify-center text-center [text-wrap:balance]" : was}`;
   const fit = top ? { maxWidth: "min(240px, calc(100% - 500px))", lineHeight: 1.2 } : undefined;
   const hud = stage === "play" && shown && (
     <>
