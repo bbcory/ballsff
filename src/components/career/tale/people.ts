@@ -75,6 +75,8 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   clearTimeout(idle);
   const view = (painter ??= new PlayerView(document.createElement("canvas"), 560));
   try {
+    // (A child is framed as a grown man would be, and so stands small in his picture.)
+    view.stageHt = p.body.ht < 62 ? 74 : 0;
     const gear = p.gear["home"] ?? {};
     const pic = await view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
     if (pic) drawn.set(key, pic);
