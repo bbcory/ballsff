@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import * as THREE from "three";
+import { letGo as letSceneGo } from "./let-go";
 import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/components/rebuild/athlete/athlete";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -116,6 +117,8 @@ const HOMES = { goes: 16, while: 1.4 } as const;
 /** Free football: out of the thrower's hand on to its flight (seconds). */
 const LEAVES = 0.2;
 /** ONE ON ONE: so much later than meant he throws at the latest (air-practice.ts). */
+/** In the lunge the man is laid out so long after it begins (seconds, at its own pace); and sideways so fast is a step out of somebody's way (yards a second). */
+const LAID_AT = 0.25, STEPS_OUT = 2.2;
 const WAITS = 1.4, /** And he does it while the corner is no farther in front of his man than this (COVER.throws there). */ AHEAD1 = 4.2;
 /** TWO ON TWO: the snap is this long in the air (two-on-two.ts TWO.snap, a picture less). */
 const SNAPS = 0.25;
@@ -3109,6 +3112,12 @@ export class Stage {
     }
     // (He throws himself at him: that is what a cut answers, so it is to be seen: he sinks at once, is laid out a quarter of a second later and stays so until 0.5, over the moments he can grab from (RUNS.lunge.tells).)
     if (ev.startsWith("air:lunge:")) {
+      // (The one who comes for the quarterback somebody plays: he sinks as long as the rules let him, and is laid out as he throws himself.)
+      const q8 = sim as unknown as { rushMan?: { id: string }; rushTells?: { tells: number } | null }, r8 = q8.rushMan?.id === ev.split(":")[2] ? this.rigs.get(q8.rushMan!.id) : undefined;
+      if (r8) {
+        this.comes8 = { at: sim.t, slips: null };
+        return r8.show("ovLunge", { in: 0.09, out: 0.16, from: 0.03, speed: (0.95 * LAID_AT) / ((q8.rushTells?.tells ?? 0.3) + 0.05) });
+      }
       const m = men.find((x) => x.id === ev.split(":")[2]), o = m && men.find((x) => x.side !== m.side), near = !!m && !!o && Math.hypot(o.x - m.x, o.y - m.y) < CLOSE_UP;
       // (With no room for a bound he goes into him with one step.)
       const r = m && this.rigs.get(m.id);
@@ -3184,12 +3193,25 @@ export class Stage {
   }
   /** Free football, somebody plays the quarterback: the one who comes for him misses, or has him. */
   private rush9: object | null = null;
+  /** When he sank for it, and the step aside that was seen in answer to it. */
+  private comes8: { at: number; slips: NonNullable<Passer["slips"]> | null } | null = null;
+  /** What the quarterback is seen to do: as the rules say it, but he slips a man in the moment he steps out of his way. They only know that he has once the other one is past. */
+  private slipped8(sim: PlaySim, p: Passer, q: Ent): Passer {
+    const c = this.comes8, by = (sim as unknown as { rushMan?: { id: string; x: number; y: number } }).rushMan;
+    if (!c || !by) return p;
+    if (sim.t < c.at || sim.t - c.at > 1.6) return ((this.comes8 = null), p);
+    const side = q.x - by.x, out = Math.sign(side || q.vx) * q.vx;
+    if (!c.slips && sim.t - c.at > 0.12 && p.does === "stands" && out > STEPS_OUT && Math.hypot(side, q.y - by.y) < 3.4) c.slips = { at: sim.t, by: by.id, way: q.vx > 0 ? 1 : -1, clean: true };
+    return c.slips ? { ...p, slips: c.slips } : p;
+  }
   private rushed(sim: PlaySim, r: Rig, q: Ent, p: Passer) {
     const what = p.slips && p.slips !== this.rush9 && p.slips.at >= sim.t - 0.1 ? p.slips : p.hit && p.does === "down" && p.hit !== this.rush9 ? p.hit : null;
     if (!what) return;
     this.rush9 = what;
     const by = sim.byId.get(what.by), foe = by && this.rigs.get(by.id);
     if (!by || !foe) return;
+    // (He had thrown himself at him: he comes down on his chest and slides, and gets up when the rules let him come again.)
+    if (what === p.slips && LUNGES.test(foe.doing)) return void (this.slider = { who: by.id, at: 0 });
     if (what === p.slips) return void foe.show(whiffOf(foe.about(by), this.when(sim, foe), p.slips.clean), { flip: turn(foe.heading, Math.atan2(q.x - by.x, q.y - by.y)) < 0, in: 0.08, out: 0.25 });
     // (Hit as he threw it, his arm has come through by now, and the two of them go down like any other two: from in front, straight over.)
     const going = Math.hypot(q.vx, q.vy) > 1.5 ? Math.atan2(q.vx, q.vy) : r.heading, from = turn(going, Math.atan2(by.x - q.x, by.y - q.y));
@@ -5462,7 +5484,7 @@ export class Stage {
         const aims = !!o.aim && sim.phase === "live" && e === sim.qb;
         // (Free football has a quarterback of its own rules: passer.ts.)
         const thrower = (sim as { passer?: Passer | null }).passer;
-        if (thrower?.who === e.id && sim.free) this.rushed(sim, rig, e, thrower), this.passing.step(rig, thrower, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), 0, Math.hypot(e.vx, e.vy) > 2, e.vx, this.heatOn(sim).near);
+        if (thrower?.who === e.id && sim.free) this.rushed(sim, rig, e, thrower), this.passing.step(rig, this.slipped8(sim, thrower, e), sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), 0, Math.hypot(e.vx, e.vy) > 2, e.vx, this.heatOn(sim).near);
         else if (this.threw1?.passer.who === e.id) this.passing.step(rig, this.threw1.passer, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), this.threw1.way < 0 ? Math.PI : 0, Math.hypot(e.vx, e.vy) > 2), (this.wasPasser = e.id);
         else if (this.wasPasser === e.id) this.passing.rest(rig), (this.wasPasser = null);
         else if (e === sim.qb) (this.step9 = dt), this.pocket(sim, rig, aims);
@@ -5972,6 +5994,8 @@ export class Stage {
 
   dispose() {
     this.dropUnder();
+    // (While the men are still in the scene: let-go.ts.)
+    letSceneGo(this.renderer, this.scene);
     for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();
     this.ribbons.dispose();
     this.scene.traverse((o) => {

@@ -422,11 +422,11 @@ function lies(sport: Sport, id: string): boolean {
   ath.finish(new Drive(), dt, true);
   return ath.bones[0]!.position.y < 0.3 * H;
 }
-/** Moves that are meant to be hardly anything: a passer turning his head to look a man off. */
-const SLIGHT = new Set(["qbLookL", "qbLookR"]);
+/** Moves that are meant to be hardly anything: a passer turning his head to look a man off; somebody just standing there and listening. */
+const SLIGHT = new Set(["qbLookL", "qbLookR", "tl_easy", "tl_hips"]);
 /** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
  *  they must still be themselves. */
-const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
+const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"], tl_sit: ["tl_down"], tl_down: ["tl_sit"] };
 /** The pieces of one dive (dv the dive, dg he lies there, du up again) begin and end in each other's pose; and several dives may end in one pose he lies in. */
 const piece = (id: string) => /^d[vguq]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];

@@ -18,6 +18,8 @@ export interface TwoPicture {
   word: TwoWord | null;
   /** The two who have just walked in, each with his name, and the line about them; null: nothing. */
   them?: { men: readonly { x: number; y: number; n: string }[]; does: string } | null;
+  /** The man who comes for the one who throws: nothing stands over him. */
+  rusher?: { x: number; y: number } | null;
 }
 export interface TwoWordsHandle {
   frame(p: TwoPicture | null, at: At): void;
@@ -38,7 +40,9 @@ export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
   useImperativeHandle(ref, () => ({
     frame(p, at) {
       if ((p?.word ?? null) !== last.current) setWord((last.current = p?.word ?? null));
-      put(you.current, p?.you ? at(p.me.x, p.me.y, 2.5) : null);
+      // (Not over the man who comes for him: from straight ahead he would be behind it.)
+      const r9 = p?.rusher, hides = !!p && !!r9 && Math.hypot(r9.x - p.me.x, r9.y - p.me.y) < 6.2;
+      put(you.current, p?.you && !hides ? at(p.me.x, p.me.y, 2.5) : null);
       const r = ring.current, a = p?.open ? at(p.me.x - 1.25, p.me.y, 0.03) : null, b = p?.open ? at(p.me.x + 1.25, p.me.y, 0.03) : null;
       if (r) {
         r.style.visibility = a?.[3] && b?.[3] ? "visible" : "hidden";
@@ -54,7 +58,8 @@ export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
       names.forEach((el, i) => put(el.current, t ? at(t.men[i]!.x, t.men[i]!.y, 2.6) : null));
       if (!p) return;
       const w = p.word;
-      if (w) put(bubble.current, w === "away" ? at(p.passer.x, p.passer.y, 2.7) : at(p.me.x, p.me.y, 3.9));
+      // (To the one who throws it is said beyond the field's middle, where nobody stands; "Step aside!" at his feet.)
+      if (w) put(bubble.current, w === "away" ? at(p.passer.x, p.passer.y, 2.7) : w === "throws" ? at(p.passer.x, p.passer.y + 25, 0) : w === "step" ? at(p.me.x, p.me.y - 2.2, 0) : at(p.me.x, p.me.y, 3.9));
       if (w === "away" && p.way) pushTo(push.current, p.way[0] - p.me.x, p.way[1] - p.me.y);
     },
   }));

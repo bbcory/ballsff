@@ -180,3 +180,25 @@ describe("nobody is put out by somebody else", () => {
     expect(me.x).toBeLessThanOrEqual(CT.w - 1);
   });
 });
+
+describe("after a dunk over somebody", () => {
+  it("another man fetches the ball, so that he can lie there for a moment", () => {
+    let over = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = new ParkGame(three(seed, { ahead: true }));
+      const thumb = new ParkThumb(g, makeRng(seed + 1), "average", true);
+      let at = 0;
+      for (let k = 0; k < 60 * 240 && !g.over; k++) {
+        thumb.press();
+        g.step();
+        for (; at < g.sim.events.length; at++) {
+          const ev = g.sim.events[at]!;
+          if (ev.k !== "make" || ev.call !== "over" || !g.sim.park!.check) continue;
+          over++;
+          expect(g.sim.park!.check.gets).not.toBe(ev.under);
+        }
+      }
+    }
+    expect(over).toBeGreaterThan(2);
+  }, 20000);
+});

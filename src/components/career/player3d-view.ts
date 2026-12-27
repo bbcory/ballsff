@@ -4,6 +4,7 @@
  * it's on screen, thrown away when it isn't.
  */
 import * as THREE from "three";
+import { letGo } from "@/components/rebuild/gameday/let-go";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
@@ -391,6 +392,7 @@ export class PlayerView {
   dispose() {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    letGo(this.r, this.scene);
     this.drop();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

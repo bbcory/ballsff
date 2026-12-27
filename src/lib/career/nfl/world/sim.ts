@@ -10,12 +10,12 @@
  * is scaled for the level (college games run more plays than pro games; high school quarters are 12
  * minutes). The ranges it lands in are checked in sim.test.ts against real college and pro seasons.
  */
-import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
+import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
-import { simGame } from "@/lib/rebuild/sim";
+import { Game, simGame } from "@/lib/rebuild/sim";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
-import { elsewhere, keptAt, roleLift } from "../engine/me";
+import { elsewhere, keptAt, roleLift, satDown, seriesOf } from "../engine/me";
 import { simBadgeXp } from "../engine/badges";
 import { simGrowth } from "../engine/growth";
 import { footballBox } from "../../box";
@@ -328,7 +328,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const usLine = elsewhere(asDrawn, meLifted) ? keptAt(lineupFrom(autoDepth(rest), rest), meLifted, first ? 0 : 1) : asDrawn;
   const themLine = lineupFrom(autoDepth(them), them);
   const [home, away] = ask.home ? [usLine, themLine] : [themLine, usLine];
-  const res = simGame(home, away, rng, { neutral: false });
+  const res = seriesOf(us) ? withSeries(home, away, rng, ask.home ? 0 : 1, OFFENSE.has(me.p), us, (r) => lineupFrom(depthFor(r, meLifted, first), r)) : simGame(home, away, rng, { neutral: false });
   const ours = ask.home ? res.hs : res.as;
   const theirs = ask.home ? res.as : res.hs;
   const won = ours > theirs;
@@ -364,6 +364,26 @@ export function simCareerGame(ask: GameAsk): GameResult {
     ...(goals ? { goals } : {}),
     box: simBox(res, ask.home ? 0 : 1, us, them, meLifted, stats as Record<string, number>),
   };
+}
+
+/**
+ * One man of his team starts and is taken out after his first series (the new story's friend, `Player.series`: engine/me.ts). The same game: the
+ * line-up changes when his unit comes on the field the next time.
+ */
+function withSeries(home: Lineup, away: Lineup, rng: Rng, side: 0 | 1, offense: boolean, us: Player[], line: (roster: Player[]) => Lineup) {
+  const after = line(satDown(us)), n = seriesOf(us);
+  let was: 0 | 1 | null = null, out = 0;
+  const game: Game = new Game(home, away, rng, {
+    neutral: false,
+    ask: (q) => {
+      if ((q.kind === "off" || q.kind === "def") && q.off !== was) {
+        was = q.off;
+        if ((q.off === side) === offense && ++out > n) game.L[side] = after;
+      }
+      return null;
+    },
+  });
+  return game.run();
 }
 
 /**

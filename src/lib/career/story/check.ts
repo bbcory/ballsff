@@ -3,8 +3,8 @@ import { ROLES, type Cond, type Scene } from "./types";
 
 const PLAIN = new Set(["first", "last", "name", "nick", "num", "town", "team", "season", "opp", "score", "ovr", ...ROLES]);
 const LAST_ONLY = /\{(opp|score|s:[a-z]+)\}/;
-const BANNED = /\b(bet on|betting|casino|gambl\w*|jackpot|parlay|odds|wager\w*|ESPN|Nike|Adidas|Jordan Brand|Under Armour|Gatorade|Instagram|Twitter|TikTok)\b/i;
-const STOCK = /\b(the grind|hard work pays off|believe in yourself|trust the process|leave it all on the (field|floor|court)|110 percent|next level|sky'?s the limit|dream come true|prove (them|everyone|the doubters) wrong|haters|built different|a testament to|not just .{1,40}, but)\b/i;
+export const BANNED = /\b(bet on|betting|casino|gambl\w*|jackpot|parlay|odds|wager\w*|ESPN|Nike|Adidas|Jordan Brand|Under Armour|Gatorade|Instagram|Twitter|TikTok)\b/i;
+export const STOCK = /\b(the grind|hard work pays off|believe in yourself|trust the process|leave it all on the (field|floor|court)|110 percent|next level|sky'?s the limit|dream come true|prove (them|everyone|the doubters) wrong|haters|built different|a testament to|not just .{1,40}, but)\b/i;
 
 /** Lines that are meant to come back, said by someone else years later. */
 const CALLBACK = /^(Leave him on read|Say nothing|Sit there till March\.)$/;

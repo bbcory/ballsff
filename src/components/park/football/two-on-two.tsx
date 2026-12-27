@@ -10,11 +10,11 @@ import { footballTeam } from "@/lib/park/football/teams";
 import { pairOf, type Pair } from "@/lib/park/football/two/pairs";
 import { tougherOn } from "@/lib/park/football/two/tougher";
 import { isNewTo, taught, throwWord } from "@/lib/park/football/two/sides";
-import type { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
 import { countWeek, weekWord } from "@/lib/park/football/two/week";
+import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
@@ -79,7 +79,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
         const pre = s.phase === "pre";
         if (c.of !== s || c.pre !== pre) (c.of = s), (c.pre = pre), (c.since = c.now);
         setFlying(s.flying);
-        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over && !youThrow ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
+        const mine = s.wr === s.me, over = !!d.over, he = (seen as unknown) instanceof YouThrow ? (seen as unknown as YouThrow) : null, word = first.on && !over && !youThrow ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
         const due = first.on && !over && (mine || (!s.carry && !s.flying)) ? firstWord(s, first.ball) : null;
         const own = learns.on && !over ? throwWord({ pre, canThrow: (s as unknown as YouThrow).canThrow, rushing: !!(s as unknown as YouThrow).rushTells }) : null;
         setBall(own ?? due);
@@ -93,7 +93,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
         // (Who has just walked in: their names over them until the first snap, and what they do.)
         const pair = tougherOn() && pre && d.down === 1 ? pairOf(stands.current) : null;
         const them = pair ? { men: [s.cb1, s.cb2].map((m, i) => ({ x: m.x, y: m.y, n: menOf(pair)[i]! })), does: pair.does } : null;
-        words.current?.frame({ them, me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
+        words.current?.frame({ them, me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy && !he, word, rusher: he && he.gone0 ? he.rushMan : null }, project);
       },
       dances: () => pickNow(picking.current),
       ended: (seen) => {

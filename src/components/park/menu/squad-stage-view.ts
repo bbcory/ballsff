@@ -1,6 +1,7 @@
 /** What draws the squad (squad-stage.tsx). Loaded only when a squad is shown. Colors here are light and paint, not app theme. */
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
+import { letGo } from "@/components/rebuild/gameday/let-go";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearForGame, loadPrints, loadStreet, piecesOf, withPaint } from "@/components/park/clothes/wear";
@@ -262,6 +263,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       dead = true;
       cancelAnimationFrame(raf);
       watch.disconnect();
+      letGo(r, scene);
       up.forEach((_, i) => drop(i));
       for (const u of keep) u.man.dispose();
       floor.geometry.dispose();

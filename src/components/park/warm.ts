@@ -122,7 +122,7 @@ export function warmPark(): void {
     // The game first: that is what he came for.
     () => import("@/components/rebuild/athlete/athlete").then((m) => m.loadAthletes("nba")),
     () => import("@/components/rebuild/athlete/hero").then((m) => m.loadHero(2)),
-    () => import("@/lib/rebuild/nba/store").then((m) => m.loadNbaPack()),
+    // (Not the league's players file: a Park game brings its own men and never reads it. Career fetches it itself.)
     () => import("@/components/rebuild/nba/gameday/court3d"),
     () => import("@/components/park/courts/park-scene"),
     // Then the closet: the code, the player made finely, what hangs in it.
