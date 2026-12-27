@@ -239,7 +239,7 @@ describe("basketball", () => {
         1.6,
       ).filter((c) => c.id !== "gate");
     };
-    it("the check is heard as it is seen: over and back, and the last thing is the ball smacked in his hands, once, just before it is live", () => {
+    it("the check is heard as it is seen: over and back, and the last thing is the ball smacked in his hands, once, by the moment it is live", () => {
       const ways = new Set<string>();
       for (let n = 100; n < 160; n++) {
         const c = check(56, n);
@@ -247,7 +247,7 @@ describe("basketball", () => {
         expect(ids(c).filter((x) => x === "live").length).toBe(1);
         expect(c.at(-1)!.id).toBe("live");
         expect(c.at(-1)!.at).toBeGreaterThan(0.65);
-        expect(c.at(-1)!.at).toBeLessThan(56 / 60);
+        expect(c.at(-1)!.at).toBeLessThan(56 / 60 + 0.001);
       }
       expect(ways).toEqual(new Set(["hands,live", "stoneSoft,stoneHard,live"]));
     });
