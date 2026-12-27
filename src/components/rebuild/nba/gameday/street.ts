@@ -113,12 +113,15 @@ export class Check {
   private rate = 0;
   /**
    * He has tapped, and it is live in so many steps: whoever has it, the man up top ends with it in his hands and both of them down in their stance.
-   * Not given yet, it stays with him; at the other man's, it comes straight back. From here on the clips go on from `f`, over what is left.
+   * Not given yet, it stays with him; at the other man's, it comes straight back; on its way there, it turns round where it is. From here on the clips go on from `f`, over what is left.
    */
   hurry(steps: number) {
     if (this.rate) return;
     const c = this.times, home = Math.min(c.has, 30);
-    this.f = this.f < c.give || this.f >= c.has ? Math.max(this.f, home) : Math.max(this.f, c.back);
+    if (this.f >= c.give && this.f < c.got) {
+      this.f = c.back + (1 - (this.f - c.give) / (c.got - c.give)) * (c.has - c.back);
+      this.from = null;
+    } else this.f = this.f < c.give || this.f >= c.has ? Math.max(this.f, home) : Math.max(this.f, c.back);
     this.rate = (CHECK_LONG - this.f) / Math.max(1, steps);
   }
   on(dt: number) {
