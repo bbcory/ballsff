@@ -25,8 +25,8 @@ export const TIERS: readonly Tier[] = [
   { pixels: 1.1, edges: 0, shadow: 0, soft: 1, every: 1, glow: 0, blur: false, grass: false },
 ];
 
-// (Not "bb-field-look": what was kept there had been judged by the loading, and turned good phones down.)
-const KEY = "bb-field-look2";
+// (A new name, Dec 27, 2026: under the old one good phones were kept as slow ones, for how long they had loaded.)
+const KEY = "bb-field-look-2";
 const KEEP = 14 * 86400_000;
 /** The level this phone settled on last time (kept two weeks), so it doesn't stutter its way down again every game. */
 export function savedTier(now = Date.now()): number {
@@ -66,6 +66,14 @@ export class Pace {
   private mark = SLOW;
   private gap = false;
   constructor(public level = 0) {}
+  /** It is still loading: how slow that is says nothing about how it will play. Counts from the start again afterwards. */
+  skip() {
+    this.last = -1;
+    this.slow = 0;
+    this.gap = false;
+    if (this.from < 0) this.avg = 16;
+    this.wait = Math.max(this.wait, SETTLE);
+  }
   tick(now: number): number | null {
     let dt = now - this.last;
     const first = this.last < 0;

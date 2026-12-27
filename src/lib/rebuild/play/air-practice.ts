@@ -129,6 +129,8 @@ const routeFor = (rng: Rng, kind: Throw) => {
 const BEATEN = 0.9;
 /** The beat after a play (seconds). */
 export const BEAT = 1.1;
+/** After a great catch he has run with and been brought down: shorter. */
+export const BEAT_RUN = 0.8;
 /** Seconds the turn at the end of the field takes. */
 export const TURN = 2.8;
 /** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
@@ -292,21 +294,31 @@ export class AirPractice extends PlaySim {
   /** (Never where somebody runs with it: after a catch his thumb is his at once. With two phones never: a tap on one would set the two apart.) */
   protected get shows() {
     const e = this.end;
-    return this.feel !== "A" && !!e && !this.carry && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
+    // (A great catch he ran with has its beat once he is brought down; over the line he has his dance.)
+    const great = !!e && (e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over);
+    return this.feel !== "A" && !!e && (!this.carry || (great && this.carry.over === "tackled")) && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
   }
   /** It is on now. */
+  private get beat9() {
+    return this.carry ? BEAT_RUN : BEAT;
+  }
   get beating() {
-    return this.settled >= 0 && !this.skipped && this.t - this.settled < BEAT;
+    return this.settled >= 0 && !this.skipped && this.t - this.settled < this.beat9;
   }
   /** Who shows it and who takes it: the man with the ball's end of it, and the corner nearest to him if one was in it. */
   get beatPair(): { won: string | null; lost: string | null } {
+    // (Settled once: one of them walking off must not change who it is about.)
+    return this.pair9 ?? this.pairNow;
+  }
+  private pair9: { won: string | null; lost: string | null } | null = null;
+  private get pairNow(): { won: string | null; lost: string | null } {
     const e = this.end, m = this.wr;
     const d = (c: Man) => Math.hypot(c.x - m.x, c.y - m.y), cb = [...this.corners].sort((a, b) => d(a) - d(b))[0];
-    const corner = cb && d(cb) < 5 ? cb.id : null, his = e?.kind === "caught" || e?.kind === "saved";
+    const corner = cb && d(cb) < 12 ? cb.id : null, his = e?.kind === "caught" || e?.kind === "saved";
     return his ? { won: m.id, lost: corner } : { won: corner, lost: m.id };
   }
   get ready() {
-    return this.allUp && (!this.shows || this.skipped || (this.settled >= 0 && this.t - this.settled >= BEAT));
+    return this.allUp && (!this.shows || this.skipped || (this.settled >= 0 && this.t - this.settled >= this.beat9));
   }
   /** The play is over and everybody in it is on his feet. */
   protected get allUp(): boolean {
@@ -323,7 +335,7 @@ export class AirPractice extends PlaySim {
     [this.kind, this.mode, this.level] = [kind, o.mode ?? this.mode, o.level ?? this.level];
     if (this.cb && this.mode !== "corner") this.beaten = { who: this.cb, until: this.endAt + BEATEN, back: -this.way };
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
-    [this.settled, this.skipped] = [-1, false];
+    [this.settled, this.skipped, this.pair9] = [-1, false, null];
     this.past = [];
     for (const x of [m, ...this.corners]) delete x.rush;
     [this.both, this.leans, this.lunged] = [null, null, 0];
@@ -486,7 +498,7 @@ export class AirPractice extends PlaySim {
     const w = this.free, n0 = w.events.length;
     this.t += dt;
     this.tick++;
-    if (this.settled < 0 && this.shows && this.allUp) this.settled = this.t;
+    if (this.settled < 0 && this.shows && this.allUp) (this.settled = this.t), (this.pair9 = this.pairNow);
     // The picture turns round only while he is on his feet, and nothing is thrown before it stands.
     if (this.t - dt <= this.turnAt && this.t > this.turnAt && (this.me.leap || this.me.down > 0)) (this.turnAt = this.t), (this.throwAt0 += dt);
     const k = Math.max(0, Math.min(1, (this.t - this.turnAt) / TURN));
@@ -533,6 +545,8 @@ export class AirPractice extends PlaySim {
     // (Brought down, or over the line: they stand where they are.)
     if (this.carry?.over === "tackled" || this.carry?.over === "touchdown") for (const x of [this.hasIt, this.carry.over === "tackled" ? this.afterHim : null]) if (x) [x.stick, x.vx, x.vy] = [[0, 0], 0, 0];
     const stands = this.carry?.over === "tackled" && this.afterHim ? [this.hasIt, this.afterHim].map((x) => [x, x.x, x.y] as const) : [];
+    // (For the beat the two of them stand where they are: they are showing it.)
+    if (this.beating && this.pair9) for (const m of w.men) if (m.id === this.pair9.won || m.id === this.pair9.lost) [m.stick, m.vx, m.vy] = [[0, 0], 0, 0];
     stepAir(w, dt);
     // (And nothing nudges the two of them apart.)
     for (const [x, x0, y0] of stands) [x.x, x.y, x.vx, x.vy] = [x0, y0, 0, 0];
@@ -554,7 +568,7 @@ export class AirPractice extends PlaySim {
       this.end = { kind: by ? (by.side === "d" ? "picked" : this.bobbled ? "saved" : "caught") : swat ? "knocked" : this.bobbled ? "dropped" : "missed", bobbled: this.bobbled, ...this.howTimed() };
       if (this.feel !== "A" && this.me.side === "o" && this.wr === this.me && this.hidden && (this.end.kind === "picked" || this.end.kind === "knocked")) this.end.front = true;
       this.endAt = this.t;
-      [this.settled, this.skipped] = [-1, false];
+      [this.settled, this.skipped, this.pair9] = [-1, false, null];
       if (by && this.runsWith(by)) this.carry = { x: by.x, y: by.y, at: this.t, yards: 0, over: null, overAt: 0 };
     }
   }

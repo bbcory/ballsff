@@ -14,6 +14,14 @@ const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
 };
 
 describe("the picture levels", () => {
+  it("how slow it is while it loads doesn't count, and a slow phone still comes down after it", () => {
+    const p = new Pace();
+    let now = 0;
+    for (let i = 0; i < 200; i++) (now += 90), p.skip(), expect(p.level).toBe(0);
+    for (let i = 0; i < 1200; i++) (now += 16.7), expect(p.tick(now)).toBeNull();
+    for (let i = 0; i < 400; i++) (now += 30), p.tick(now);
+    expect(p.level).toBeGreaterThan(0);
+  });
   it("a fast phone keeps everything", () => {
     expect(run(() => 16.7, 60).seen).toEqual([]);
     expect(run(() => 8.4, 30).seen).toEqual([]);

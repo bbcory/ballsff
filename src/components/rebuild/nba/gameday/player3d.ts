@@ -3399,7 +3399,7 @@ export class Rig {
       // (Only a move that really broke him puts him on the floor. Off balance for any other reason, he stays on his feet.)
       const broke = Math.abs(n - this.beaten.n) < 20 ? this.beaten.by : 0;
       const falls = e.stun >= DOWN && broke >= 12;
-      const lost = !!cx.park && !falls && here("x_lost", "nba");
+      const lost = !!cx.park && !falls && !(wild && arcadeMoves()) && here("x_lost", "nba");
       const m = lost ? this.pick("lost", id, n) : arcadeMoves() ? this.pick(wild ? "lunge" : e.stun < DOWN && bad ? (broke >= 24 ? "shook" : broke >= 12 ? "nearly" : "lunge") : broke >= 24 ? "ankles" : bad && broke >= 12 ? "fallen" : bad ? "lunge" : "beaten", id, n) : bad ? "x_slip" : "x_back";
       ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: lost ? 0.15 : 0.12, out: 0.22, top: lost ? false : !bad, mirror: way(cx.ball) < 0 });
     }

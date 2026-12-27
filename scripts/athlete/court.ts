@@ -14,7 +14,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 if (q.get("dpr")) Object.defineProperty(window, "devicePixelRatio", { value: num("dpr", 1), configurable: true });
-for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade"]) localStorage.removeItem(k);
+for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade2"]) localStorage.removeItem(k);
 setNewPicture(q.get("look") !== "classic");
 const ready = (courtMod as { arcadeReady?: () => Promise<unknown> }).arcadeReady;
 await Promise.all([loadAthletes("nba"), ready?.()]);

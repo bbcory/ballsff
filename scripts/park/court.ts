@@ -20,7 +20,7 @@ if (q.get("dpr"))
   Object.defineProperty(window, "devicePixelRatio", { value: num("dpr", 1), configurable: true });
 // (was=3: a phone remembered as slow, the way the game itself remembers it, so the court takes its steps down before
 // its first picture. slow-phone.ts asks for this.)
-for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade"])
+for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade2"])
   if (q.get("was")) localStorage.setItem(k, JSON.stringify({ q: num("was", 3), at: Date.now() }));
   else localStorage.removeItem(k);
 // (arcade=0: the classic look on the arena, for comparing; the Park itself is arcade only.)

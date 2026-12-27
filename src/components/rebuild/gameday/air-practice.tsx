@@ -55,7 +55,8 @@ function keptFeel(): Feel {
 export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
-  if (!b || s.free.held || !(s.flying || s.end)) return void (tail.length = 0);
+  // (The play is over: no light, no ring, the ball lies where it lies.)
+  if (!b || s.free.held || !(s.flying || s.end) || s.beating || (s.end && b.z < 0.45)) return void (tail.length = 0);
   // (Thrown away: nobody is to run for it.)
   const away = s instanceof TwoOnTwo && s.thrownAway;
   // Its shadow on the ground under it, and the way it still has to go: where it is over the field can be seen without looking up.
@@ -263,10 +264,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   /** He is the quarterback and still has it: two buttons to throw in place of JUMP and DIVE. The numbers on his men's backs, and who of them is open. */
   const [throwing, setThrowing] = useState<{ left: string; right: string; openL: boolean; openR: boolean } | null>(null);
   const held = useRef<{ side: "left" | "right"; at: number } | null>(null);
+  /** The last finger that came down: a tap or not (the beat after a play). */
+  const finger = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
   const aims = (side: "left" | "right") => (e: React.PointerEvent) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const s = sim.current;
+    if (s?.beating) return void s.press("jump");
     if (!(s instanceof YouThrow) || !s.canThrow) return;
     held.current = { side, at: performance.now() };
     s.holds = s.man(side).id;
@@ -433,7 +437,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.beating && beatOf !== s.end) {
           beatOf = s.end;
           const p = s.beatPair;
-          stage.beat(p.won, p.lost);
+          stage.beat(p.won, p.lost, !!p.won && s.free.held === p.won);
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
@@ -577,8 +581,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         style={{ touchAction: "none" }}
         onPointerDownCapture={(e) => {
           unlockGameSound();
-          // (Any tap goes on from the beat after a play, and is nothing else: no button under it takes it for a jump or a throw.)
-          if (sim.current?.beating) (sim.current.press("jump"), e.stopPropagation());
+          finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+        }}
+        // (A new tap goes on from the beat after a play. A thumb that lies on the stick, or moves it, is not one. The buttons press for themselves.)
+        onPointerUpCapture={(e) => {
+          const t = finger.current;
+          if (t?.id === e.pointerId && sim.current?.beating && performance.now() - t.at < 300 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) sim.current.press("jump");
         }}
         onPointerDown={(e) => {
           if (done) return;

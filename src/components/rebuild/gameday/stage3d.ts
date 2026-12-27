@@ -2690,12 +2690,12 @@ export class Stage {
     else delete m.defines?.["BLADES"];
     m.needsUpdate = true;
   }
-  private shades: boolean | null = null;
   /** Shadows the way this level wants them. */
   private shade() {
     const [t, s] = [this.tier, this.sun.shadow];
-    // (With or without shadows is another paint for everybody, seconds of building: as it began it stays, and turned down later they are only not seen.)
-    this.sun.castShadow = this.shades ??= t.shadow > 0;
+    // (Once the paints are built the light goes on casting, only nothing can be seen of it: without it every paint on the field would have to be built
+    // again, and the picture stood still for seconds on just the phone that was too slow already.)
+    this.sun.castShadow = t.shadow > 0 || (this.ready && this.sun.castShadow);
     s.intensity = t.shadow > 0 ? 1 : 0;
     s.radius = t.soft;
     if (s.mapSize.x !== t.shadow && t.shadow) {
@@ -2703,7 +2703,7 @@ export class Stage {
       s.map?.dispose();
       s.map = null;
     }
-    this.renderer.shadowMap.needsUpdate = true;
+    if (t.shadow) this.renderer.shadowMap.needsUpdate = true;
   }
 
   private lastKit: Kit | null = null;
@@ -3277,8 +3277,8 @@ export class Stage {
    *  (No fireworks as in a game: the next ball is up before they would be.) */
   /** TWO ON TWO and ONE ON ONE, the ball is over: who won it shows it, who lost it takes it (arcade). Never the same one twice running. */
   private beats = { won: "", lost: "" };
-  beat(won: string | null, lost: string | null) {
-    for (const [who, list, k] of [[won, ["gsPoint", "gsClap", "clFlex", "clPump", "clRoar"], "won"], [lost, ["frArms", "idHips", "idKnees", "ctDrop2"], "lost"]] as const) {
+  beat(won: string | null, lost: string | null, /** The winner has the ball in his hand. */ holds = false) {
+    for (const [who, list, k] of [[won, holds ? ["clArms", "gsPoint", "clPump"] : ["clArms", "clRoar", "clFlex", "clHammer", "gsPoint"], "won"], [lost, ["idKnees", "frArms", "ctDrop2", "idHips"], "lost"]] as const) {
       const r = who ? this.rigs.get(who) : undefined;
       if (!r) continue;
       // (Only a drawing that is there by now; asking for one brings it for the next time.)
@@ -3377,6 +3377,8 @@ export class Stage {
     if (this.catchesHere && (w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
+    // (The beat after a play: its drawings have to be there by the first one.)
+    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
@@ -5297,11 +5299,13 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
-    // (Only once he sees it: while it loads every picture is slow, on every phone. Judged by those it lost its shadows, built all the paint again without them, and kept that for two weeks.)
-    if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.up && !this.blank && this.pace.tick(performance.now()) !== null) {
+    // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
+    if (this.ahead && arcadeFootball() && (this.painting || !this.up || this.blank || this.toMake.length)) this.pace.skip();
+    else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
       this.shade();
-      for (const m of this.turfs) this.blades(m);
+      // (The same for the grass: a stage whose paints are built keeps it until next time.)
+      if (!this.ready) for (const m of this.turfs) this.blades(m);
       this.resize(this.w, this.h, this.dpr);
     }
 

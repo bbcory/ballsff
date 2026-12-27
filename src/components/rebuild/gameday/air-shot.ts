@@ -53,6 +53,19 @@ function theirs(s: TwoOnTwo): CamWant {
   const pull = (me.x - m.x) * 0.28, most = RUNS.off, off = Math.max(-most, Math.min(most, pull));
   return { fx: m.x + off, fy: Math.min(m.y, m.y * 0.8 + me.y * 0.2), back: 12 + wide, height: 6.8 + wide * 0.3, ahead: 6, speed: 7, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
+/**
+ * The beat after a play: the camera goes over to the two of them, who won it and who lost it, far enough back for both (no turn: it keeps the side it looks
+ * from, and glides as it always does).
+ */
+function beatShot(s: AirPractice, base: CamWant): CamWant {
+  if (!s.beating) return base;
+  const p = s.beatPair, w = p.won ? s.byId.get(p.won) : undefined, l = p.lost ? s.byId.get(p.lost) : undefined, a = w ?? l, b = l ?? w;
+  if (!a || !b) return base;
+  const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), back = Math.max(5, Math.min(30, 3.2 + dx * 1.3 + dy * 0.5));
+  // (The nearer of the two to the camera, whichever way it looks.)
+  const fy = Math.cos(base.orbit ?? 0) >= 0 ? Math.min(a.y, b.y) : Math.max(a.y, b.y);
+  return { ...base, fx: (a.x + b.x) / 2, fy, back, height: 2.7 + back * 0.18, ahead: dy / 2 + 1.5, lookUp: 0, speed: 4, pan: 1 };
+}
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
   if (s instanceof YouCover) return facing(s);
@@ -119,9 +132,9 @@ export class AirCam {
     return { ...want, back, orbit: (want.orbit ?? 0) + side * most * u, round: 30 };
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
-    const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
+    const base = beatShot(s, airShot(s)), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
     // (The look from the side is a receiver's. Who covers in TWO ON TWO keeps the passer before him, also in the air: swung round, he himself was out of the picture.)
-    let want = s instanceof YouCover ? base : leapShot(s, base);
+    let want = s instanceof YouCover || s.beating ? base : leapShot(s, base);
     if (look) {
       // (It is where he is, at once; only what the ball asks for on top comes at the pace it always had. Trailing him, he slips about in the picture as if on ice.)
       // (Taken over a corner who goes down for it: for a moment the camera waits between the two, a little farther off, so that he is seen falling away.)
