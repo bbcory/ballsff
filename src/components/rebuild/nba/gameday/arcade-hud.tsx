@@ -133,7 +133,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         // (Park, new to defending: one thing at a time, teach.ts. The button lights all the same. Looked up twice a second until he knows.)
         const lane = me.side === 1 && c.what === "lane";
         if (lane && !!sim.park && !told.current.yes && performance.now() - told.current.at > 500) told.current = { yes: defends(readLearned()), at: performance.now() };
-        const say = lane && (!sim.park || told.current.yes) ? (c.steal === 2 ? park ? "STEAL THE PASS" : "JUMP THE PASS" : "PASS COMING") : "";
+        const say = lane && (!sim.park || told.current.yes) ? (c.steal === 2 ? "STEAL THE PASS" : "PASS COMING") : "";
         if (h.textContent !== say) h.textContent = say;
         if (park) h.style.color = c.steal === 2 ? "" : "var(--foreground)";
         h.style.opacity = say ? "1" : "0";
