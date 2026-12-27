@@ -24,7 +24,9 @@ export type Caster =
   | { crown: [number, number]; h: number; r: number }
   | { line: [number, number, number, number]; h: number; a: number };
 
-const feet = (c: C2) => c.setTransform(1024 / AREA.w, 0, 0, 1024 / AREA.d, -AREA.x0 * (1024 / AREA.w), -AREA.z0 * (1024 / AREA.d));
+const feet = (c: C2, n = 1024) => c.setTransform(n / AREA.w, 0, 0, n / AREA.d, -AREA.x0 * (n / AREA.w), -AREA.z0 * (n / AREA.d));
+/** Light and shadow are soft: half as fine as the paint is enough, and a quarter of the memory. */
+const SOFT = 512;
 
 function hull(pts: [number, number][]): [number, number][] {
   const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -63,7 +65,23 @@ export interface GroundPlan {
   end: number;
 }
 
-function painting(p: GroundPlan): Atlas {
+/** As `Atlas.solid`, a band at a time: color, and the second sheet in the fourth channel. */
+async function sheetOf(a: Atlas, keep: Keep, aniso: number, rest: () => Promise<void> | void): Promise<THREE.DataTexture> {
+  const [w, h, band] = [a.w, a.h, 128];
+  const out = new Uint8Array(w * h * 4);
+  const [c, g] = [a.cv.getContext("2d")!, a.gv.getContext("2d")!];
+  for (let y = 0; y < h; y += band) {
+    await rest();
+    const [p, q] = [c.getImageData(0, y, w, band).data, g.getImageData(0, y, w, band).data];
+    for (let i = 0; i < q.length; i += 4) p[i + 3] = q[i]!;
+    out.set(p, y * w * 4);
+  }
+  const t = keep(new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.UnsignedByteType));
+  Object.assign(t, { flipY: false, colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
+  return t;
+}
+async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promise<Atlas> {
+  await rest();
   const a = new Atlas(1024, 1024);
   a.slot(1024, 1024, (c, g) => {
     const r = roll(7);
@@ -117,6 +135,7 @@ function painting(p: GroundPlan): Atlas {
     c.restore();
     g.restore();
   });
+  await rest();
   return a;
 }
 
@@ -150,12 +169,12 @@ export function courtOn(c: C2, k: Slab, field: string, lane: string, r: () => nu
 
 /** The ground's light: lamp pools in color, and how deep in shadow each spot is by day in the fourth channel. */
 function lighting(p: GroundPlan): Atlas {
-  const a = new Atlas(1024, 1024);
-  a.slot(1024, 1024, (c, g) => {
+  const a = new Atlas(SOFT, SOFT);
+  a.slot(SOFT, SOFT, (c, g) => {
     c.save();
     g.save();
-    feet(c);
-    feet(g);
+    feet(c, SOFT);
+    feet(g, SOFT);
     c.fillStyle = "#000";
     c.fillRect(AREA.x0, AREA.z0, AREA.w, AREA.d);
     c.globalCompositeOperation = "lighter";
@@ -187,7 +206,7 @@ function lighting(p: GroundPlan): Atlas {
     const [dx, dz] = [-p.sun.x / p.sun.y, -p.sun.z / p.sun.y];
     g.fillStyle = "#000";
     g.fillRect(AREA.x0, AREA.z0, AREA.w, AREA.d);
-    g.filter = "blur(2.5px)";
+    g.filter = "blur(1.25px)";
     const fill = (pts: [number, number][], alpha: number) => {
       const h2 = hull(pts);
       if (h2.length < 3) return;
@@ -241,7 +260,7 @@ export interface GroundLight {
 }
 
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number): THREE.Mesh {
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void): Promise<THREE.Mesh> {
   const pos: number[] = [];
   const side: number[] = [];
   const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
@@ -262,7 +281,9 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
-  const [paint, light] = [painting(p).solid(keep, aniso), lighting(p).solid(keep, 1)];
+  // (The two heaviest pieces of a street, so each is done in steps.)
+  const paint = await sheetOf(await painting(p, rest), keep, aniso, rest);
+  const light = await sheetOf(lighting(p), keep, 1, rest);
   // (Light and the stuff it lies on are numbers, not colors.)
   light.colorSpace = THREE.NoColorSpace;
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
