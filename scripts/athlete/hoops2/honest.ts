@@ -65,7 +65,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     steps++;
     const n = sim.n, B = court.ball.position.clone(), rigs = court.rigs;
     if (sim.phase === "dead" || court.snap || fresh.some((e: Any) => /^(foul|ft|period|sub|clock|final|trip)$/.test(e.k))) quiet = 12; else quiet = Math.max(0, quiet - 1);
-    const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
+    const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" && !court.away ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
     if (draw && steps % GAP3 === 0) {
@@ -87,7 +87,11 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     else if (flight.length) {
       const f = flight.splice(0), k = 12, i = f.length - 1 - k; let bow = 0, at = 0;
       if (quiet === 0 && n - glass > 4) {
-        if (i >= 2) { const [a, b, c] = [f[i - 2]!, f[i - 1]!, f[i]!], go = c.clone().addScaledVector(c.clone().sub(b), k).addScaledVector(c.clone().addScaledVector(b, -2).add(a), (k * (k + 1)) / 2), d = f.at(-1)!.distanceTo(go); count("flown"); if (d > 3) note("a pass turns at the end", n, s.holder, `${d.toFixed(1)} ft of ${f.length} steps`); }
+        // (One off the floor turns there, as it should. From there to the hands it is looked at like any other; that is short, so from as far back as
+        //  there is, and with as much less allowed.)
+        const low = f.reduce((m, p, j) => (p.y < f[m]!.y ? j : m), 0);
+        if (f[low]!.y < 0.7) { const g = f.slice(low + 1), K = Math.min(12, g.length - 3), I = g.length - 1 - K; if (K >= 4) { const [a, b, c] = [g[I - 2]!, g[I - 1]!, g[I]!], go = c.clone().addScaledVector(c.clone().sub(b), K).addScaledVector(c.clone().addScaledVector(b, -2).add(a), (K * (K + 1)) / 2), d = g.at(-1)!.distanceTo(go); count("off the floor"); if (d > (3 * K) / 12) note("a pass turns at the end", n, s.holder, `${d.toFixed(1)} ft of ${K} steps, off the floor`); } }
+        else if (i >= 2) { const [a, b, c] = [f[i - 2]!, f[i - 1]!, f[i]!], go = c.clone().addScaledVector(c.clone().sub(b), k).addScaledVector(c.clone().addScaledVector(b, -2).add(a), (k * (k + 1)) / 2), d = f.at(-1)!.distanceTo(go); count("flown"); if (d > 3) note("a pass turns at the end", n, s.holder, `${d.toFixed(1)} ft of ${f.length} steps`); }
         for (let j = k; j < f.length; j++) { const [a, m, c] = [f[j - k]!, f[j - k / 2]!, f[j]!], [x, z] = [c.x - a.x, c.z - a.z], l = Math.hypot(x, z); const d = l > 2 ? Math.abs((m.x - a.x) * z - (m.z - a.z) * x) / l : 0; if (d > bow) [bow, at] = [d, j]; }
         if (bow > 0.6) note("a pass swerves", n, s.holder, `${bow.toFixed(2)} ft at step ${at} of ${f.length}`);
       }
