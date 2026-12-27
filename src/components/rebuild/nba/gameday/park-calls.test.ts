@@ -4,7 +4,7 @@ import { ParkGame } from "@/lib/park/game/game";
 import { testSquad } from "@/lib/park/game/teams";
 import { ParkThumb } from "@/lib/park/game/thumbs";
 import type { Ev } from "@/lib/rebuild/nba/play/sim";
-import { parkCall, type Whose } from "./park-calls";
+import { mateCall, parkCall, type Whose } from "./park-calls";
 
 const who: Whose = { me: 0, ours: true, solo: false, team: 0, name: (i) => `MAN${i}` };
 const says = (ev: object, w: Partial<Whose> = {}) => parkCall({ n: 1, ...ev } as Ev, { ...who, ...w })?.text ?? null;
@@ -23,6 +23,11 @@ describe("Park's big words: whose is it?", () => {
     expect([says({ k: "down", by: 0, e: 4, how: "ankles" }), says({ k: "down", by: 4, e: 0, how: "ankles" })]).toEqual(["BROKE MAN4'S ANKLES", "HE DROPPED YOU"]);
     expect([says({ k: "make", e: 0, call: "over", under: 4 }), says({ k: "make", e: 4, call: "over", under: 0 })]).toEqual(["POSTERIZED MAN4", "HE DUNKED ON YOU"]);
     expect([says({ k: "dive", e: 0, ok: true }), says({ k: "dive", e: 0, ok: false })]).toEqual(["YOU GOT IT", "YOU MISSED THE BALL"]);
+  });
+  it("a teammate's is said over him, nobody else's and never his own", () => {
+    const over = (ev: object) => mateCall({ n: 1, ...ev } as Ev, who, (i) => (i < 3 ? 0 : 1));
+    expect([over({ k: "steal", by: 2, e: 4, how: "strip" }), over({ k: "make", e: 1, kind: "dunk" }), over({ k: "block", by: 1, e: 5 })]).toEqual([{ who: 2, text: "Steal" }, { who: 1, text: "Dunk" }, { who: 1, text: "Block" }]);
+    for (const ev of [{ k: "steal", by: 0, e: 4 }, { k: "steal", by: 4, e: 2 }, { k: "make", e: 4, kind: "dunk" }, { k: "make", e: 1, kind: "jumper" }, { k: "dive", e: 1, ok: false }]) expect(over(ev)).toBeNull();
   });
   it("writes Pops' ankles, not Pops's", () => {
     expect(says({ k: "down", by: 0, e: 4, how: "ankles" }, { name: () => "POPS" })).toBe("BROKE POPS' ANKLES");
