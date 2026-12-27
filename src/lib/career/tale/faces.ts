@@ -42,7 +42,7 @@ interface Head {
   shape?: Record<string, number>;
   marks?: Record<string, number>;
 }
-const born = (h: Head): CareerLook => ({
+export const born = (h: Head): CareerLook => ({
   skin: h.skin,
   head: h.head,
   face: h.face,
@@ -57,7 +57,7 @@ const born = (h: Head): CareerLook => ({
   tattoos: {},
 });
 
-const wear = (top: [Outfit["top"], string, string], low: [Outfit["low"], string, string], shoe: [NonNullable<Outfit["shoes"]>, string, string, string], hat: [Outfit["hat"], string, string], more: Partial<Outfit> = {}): Outfit => ({
+export const wear = (top: [Outfit["top"], string, string], low: [Outfit["low"], string, string], shoe: [NonNullable<Outfit["shoes"]>, string, string, string], hat: [Outfit["hat"], string, string], more: Partial<Outfit> = {}): Outfit => ({
   top: top[0], topA: top[1], topB: top[2], topP: "plain", low: low[0], lowA: low[1], lowB: low[2], shoes: shoe[0], shoe: shoe[1], shoeB: shoe[2], sole: shoe[3], hat: hat[0], hatA: hat[1], hatB: hat[2], ...more,
 });
 
@@ -144,8 +144,8 @@ const JUNIE: TaleFace = {
 };
 
 // ── Ms. Reyes: Manny's mother, in the stands with a sign. ──
-const HERS_SHAPE = { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 };
-const HERS_FACE: Record<string, number> = { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 };
+export const HERS_SHAPE = { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 };
+export const HERS_FACE: Record<string, number> = { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 };
 const REYES: TaleFace = {
   id: "reyes", name: "Ms. Reyes", ht: 65, wt: 140, num: "",
   look: born({
