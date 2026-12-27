@@ -43,9 +43,9 @@ export function TownScreen({ onBack }: { onBack: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] bg-background text-foreground">
       {told ? (
-        <iframe onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The town" name={TOWN_FRAME} src={TOWN_PAGE} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
+        <iframe onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={TOWN_PAGE} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
-        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The town didn't load. Go back and try again." : "Loading"}</p>
+        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading"}</p>
       )}
       <button
         type="button"

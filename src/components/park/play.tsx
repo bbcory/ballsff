@@ -381,6 +381,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           }
         }
         doors={[
+          // (The City, walked: the town with its shops, courts and field. First, or nobody finds it (Cory, Dec 27). Only with the arcade look, and behind its own switch: lib/park/town.ts.)
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
           {
             name: "Five on five",
             line: record[GYM]?.[0] ? `The Old Gym. ${wonThere(record[GYM][0])}` : "The Old Gym, winners stay on",
@@ -389,8 +391,6 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
           // (TWO ON TWO at the Cage with a mate he picks. Behind its own switch, off: lib/park/game/pairs.ts.)
           ...(pairsOn() ? [{ name: "Two on two", line: "At the Cage with a mate you pick, first to 11", onOpen: openPairs }] : []),
-          // (The town, walked: Coral Street and the basketball part. Only with the arcade look, and behind its own switch, off: lib/park/town.ts.)
-          ...(townOn(arcadeOn()) ? [{ name: "The town", line: "Walk Coral Street and the courts", onOpen: () => setTown(true) }] : []),
           // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
           ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}

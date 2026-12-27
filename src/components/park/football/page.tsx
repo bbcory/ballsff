@@ -22,6 +22,8 @@ import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { twoOn } from "@/lib/park/football/two/on";
+import { townOn } from "@/lib/park/town";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { billOf } from "@/components/park/menu/bill";
 import { lastScore } from "@/lib/park/last-score";
 import { today } from "@/lib/park/today";
@@ -29,6 +31,8 @@ import { invited } from "@/lib/park/net/invite";
 
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
+/** The City, walked (town-screen.tsx): the same one as from basketball's Park. Nothing of it is fetched before he opens it. */
+const TownScreen = lazy(() => import("@/components/park/town-screen").then((m) => ({ default: m.TownScreen })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
 /** (Not "corner": new readers thought of the corner of the field. And they asked how four throws make 22.) */
 const ONE_IS = `Catch four throws over one defender. Up to ${MOST.ball} points each.`;
@@ -38,6 +42,7 @@ const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, 
 export function FootballPark({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean; two?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
+  const [town, setTown] = useState(false);
   const [friend, setFriend] = useState<LotYou | null>(null);
   /** (With the friend: TWO ON TWO together, and not against each other.) */
   const [mates, setMates] = useState(false);
@@ -76,6 +81,12 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
     return (
       <Suspense fallback={null}>
         <LotFootball team={on.team} seed={on.seed} me={on.me} practice={on.practice} two={on.two} onLeave={done} />
+      </Suspense>
+    );
+  if (town)
+    return (
+      <Suspense fallback={null}>
+        <TownScreen onBack={() => setTown(false)} />
       </Suspense>
     );
   if (friend)
@@ -128,6 +139,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
           ...(twoOn() ? [{ name: "Warm up", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
           // (Park online's: TWO ON TWO with a friend, both receivers. Behind its own switch, off: lib/park/net/two-on.ts.)
           ...(twoOn() && twoFriendsOn() ? [{ name: "With a friend", line: "Two on two, same team, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),
