@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex"><title>Banner Bay</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#0d1320;overflow:hidden;touch-action:none}canvas{display:block}#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px system-ui,sans-serif;letter-spacing:.08em;color:#f3e6cc;animation:w 1.2s ease-in-out infinite alternate}@keyframes w{from{opacity:.45}to{opacity:1}}</style>
+<canvas id="c"></canvas><div id="wait">Loading Banner Bay</div>
+<script type="module">
+// The town, as Park's screen shows it (src/components/park/town-screen.tsx, lib/park/town.ts). This page holds no code of the town
+// itself: Park's screen says where it is, on its own window, and only inside that screen's frame does anything start. Opened by
+// itself, or inside somebody else's page, it stays an empty dark page. (Nothing is read from this page's address.)
+const wait = document.getElementById("wait");
+let code = null, told = null;
+try {
+  told = window.name === "bb-town" && window.parent !== window ? window.parent.BB_TOWN : null;
+  code = told && typeof told.code === "string" ? told.code : null;
+} catch (e) { /* somebody else's page around it: nothing */ }
+const own = (() => { try { return !!code && new URL(code, location.href).origin === location.origin; } catch (e) { return false; } })();
+if (!own) wait.remove();
+else import(code).then((m) => m.start()).then(() => told.ready && told.ready(), (e) => { wait.textContent = "The town didn't load"; wait.style.animation = "none"; told.failed && told.failed(String((e && e.message) || e)); });
+</script>

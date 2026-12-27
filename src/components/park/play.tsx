@@ -6,6 +6,8 @@ import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
+import { townOn } from "@/lib/park/town";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import {
   lazy,
   Suspense,
@@ -87,6 +89,8 @@ const Friends = lazy(async () => {
   };
 });
 
+/** The town, walked (town-screen.tsx). Behind its own switch, off: lib/park/town.ts. Nothing of it is fetched before he opens it. */
+const TownScreen = lazy(() => import("@/components/park/town-screen").then((m) => ({ default: m.TownScreen })));
 /** What he wears: his player stands there and tries it on. (Brings the 3D with it.) */
 const Closet = lazy(() =>
   import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })),
@@ -231,6 +235,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const next1 = line1 && oneMan(numberOf(line1));
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  /** The town (town-screen.tsx), behind its switch: open or not. */
+  const [town, setTown] = useState(false);
   /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
   const [pairs, setPairs] = useState<{ me: PPlayer } | null>(null);
   const openPairs = () => {
@@ -312,6 +318,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     );
   if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
   if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
+  if (town)
+    return (
+      <Suspense fallback={null}>
+        <TownScreen onBack={() => setTown(false)} />
+      </Suspense>
+    );
   if (friends)
     return (
       <Suspense fallback={null}>
@@ -376,6 +388,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
           // (TWO ON TWO at the Cage with a mate he picks. Behind its own switch, off: lib/park/game/pairs.ts.)
           ...(pairsOn() ? [{ name: "Two on two", line: "At the Cage with a mate you pick, first to 11", onOpen: openPairs }] : []),
+          // (The town, walked: Coral Street and the basketball part. Only with the arcade look, and behind its own switch, off: lib/park/town.ts.)
+          ...(townOn(arcadeOn()) ? [{ name: "The town", line: "Walk Coral Street and the courts", onOpen: () => setTown(true) }] : []),
           // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
           ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}
