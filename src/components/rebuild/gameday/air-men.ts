@@ -93,7 +93,11 @@ const EARLY = 0.42;
 
 /** Which jump: by how fast he was going when he pressed, and that way against the way he faces (+ = to his right). Two of a kind take turns. */
 export function jumpFor(speed: number, off: number, nth: number, /** Where the ball will be, as he faces (heights). */ at: { ahead: number; right: number } | null = null, was = ""): { id: string; flip: boolean } {
-  if (speed < 1.8) return { id: nth % 2 ? "auUp2" : "auUp", flip: (nth >> 1) % 2 === 1 };
+  if (speed < 1.8) {
+    const up = nth % 2 ? "auUp2" : "auUp";
+    // (Never the one he has just made.)
+    return { id: up === was ? (up === "auUp" ? "auUp2" : "auUp") : up, flip: (nth >> 1) % 2 === 1 };
+  }
   const a = Math.abs(off);
   if (a > 2.2) return { id: "auBack", flip: nth % 2 === 1 };
   // (Drawn to his left.)
