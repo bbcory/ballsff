@@ -307,7 +307,7 @@ describe("two players who choose differently", () => {
 describe("the pack", () => {
   it("has one id per scene, answers short enough to press, and only people it hands over", () => {
     expect(new Set(PACK.moments.map((m) => m.id)).size).toBe(PACK.moments.length);
-    const known = new Set([...PACK.people(make("WR", 1)).map((p) => p.id), "you", "narrator", "Dad", "Your coach", "The reporter"]);
+    const known = new Set([...PACK.people(make("WR", 1)).map((p) => p.id), "you", "narrator", "parent", "Dad", "Your coach", "The reporter"]);
     for (const m of PACK.moments) {
       for (const c of m.choices ?? []) expect(c.t.length, `${m.id} ${c.t}`).toBeLessThan(90);
       for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) expect(known.has(l.who), `${m.id}: ${l.who}`).toBe(true);
