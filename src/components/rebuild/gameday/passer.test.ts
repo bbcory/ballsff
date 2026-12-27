@@ -55,6 +55,15 @@ describe("the quarterback of free football", () => {
     expect(th).toHaveLength(1);
     expect(8 / 30 / th[0]![2]!).toBeCloseTo(0.7 - th[0]![0], 2);
   });
+  it("waits with his arm back while the ball is late, and it comes through once it goes", () => {
+    const throws = { at: 0.5, to: "b", high: false }, us: number[] = [];
+    const r = { doing: "", watch: null, toBall: null, tall: 2.9, pocket: null, show: (id: string) => ((r.doing = id), true), quit: () => ((r.doing = ""), void 0), frame: (f: number) => (us.push(f), false) } as unknown as PasserRig, show = new PasserShow();
+    for (let i = 0; i < 90; i++) { const t = i / 60, went = t >= 1; show.step(r, { who: "q", does: went ? "threw" : "winds", since: went ? 1 : 0, looks: "b", looksSince: 0, throws, fakes: null, begs: false, open: [] }, t, 1 / 60, { x: 0, y: 0 }, (id) => at[id], him, 1); }
+    const still = us.filter((u) => u === us[0]).length;
+    expect(still).toBeGreaterThan(28);
+    expect(us.at(-1)!).toBeGreaterThan(us[0]! * 2);
+    expect(r.doing).toBe("");
+  });
   it("pumps once for a fake, holds his arms out while nobody is open, and lets go of both", () => {
     const fakes = { at: 0.5, to: "a" };
     expect(played((t) => (t > 0.1 && t < 0.6 ? { fakes } : {}), 1).shown.filter(([, id]) => id.startsWith("qbPump"))).toHaveLength(1);

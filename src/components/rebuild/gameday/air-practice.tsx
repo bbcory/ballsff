@@ -23,6 +23,7 @@ import { AirCam } from "./air-shot";
 import { CatchCam, keepView, keptView, nextView, seesOf, VIEW_NAME, type CatchView } from "./catch-cam";
 import { CatchHits, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
+import type { RunMove } from "./audio/foot";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
@@ -384,14 +385,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (heard.of !== s) heard = { of: s, n: 0 };
       const words = s.free.events.slice(heard.n);
       heard.n = s.free.events.length;
-      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, paused: held });
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, move: (s as { move?: RunMove | null }).move, hips: (id) => st.hipsOf(id), paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) {
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
         if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
-        // (Gold at his feet: he is open, the passer sees him.)
-        if (now2 instanceof TwoOnTwo && now2.seesMe) closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), true);
         // (Over the JUMP button: 24 from the edges, 116 across.)
         const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
         if (!lunger) lunge = null;

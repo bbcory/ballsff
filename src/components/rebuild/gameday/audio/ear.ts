@@ -65,6 +65,9 @@ const GAP = {
   plant: 0.28,
   lunge: 0.35,
   slip: 0.35,
+  // (What a shot was worth as it left his hand: one word for it, never two.)
+  shot: 0.3,
+  out: 2,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -92,6 +95,15 @@ const FAMILY: Record<SoundId, Family> = {
   fenceRise: "crowd",
   fenceHands: "fence",
   pickedOff: "steal",
+  gold: "shot",
+  shiver: "small",
+  contest: "shot",
+  out: "out",
+  live: "hands",
+  stiff: "hit",
+  downGrass: "down",
+  downStone: "down",
+  breath: "crowd",
   swish: "hoop",
   rimNet: "hoop",
   rim: "hoop",
@@ -340,6 +352,19 @@ export class Ear {
     this.crowdTill = this.now + late + 1.2;
     this.crowdRank = 0;
     this.say("shout", vol, HERE, late);
+  }
+
+  /** All of them, but softly: only while nobody is saying anything, and anything bigger talks over it. */
+  protected murmurs(id: SoundId, vol: number, late: number, long: number): boolean {
+    if (this.venue === "empty" || this.now + late < this.crowdTill) return false;
+    this.crowdTill = this.now + late + long;
+    this.crowdRank = -1;
+    return this.say(id, vol, HERE, late);
+  }
+
+  /** What was let through this very moment, by so much louder or softer. */
+  protected by(id: SoundId, k: number) {
+    for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.vol *= k;
   }
 
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */

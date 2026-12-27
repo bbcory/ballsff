@@ -102,40 +102,6 @@ def flat(m, arms):
     return m
 
 
-@move
-def auDive():
-    # off one foot and over: in a sixth of a second he is laid out flat in the air, everything from his fingers to his toes one long line, legs trailing
-    n = FLY
-    m = Man(n, 0.0)
-    m.steps([("p", -9, n + 9), ("n", -9, n + 9)])
-    m.trunk([(0, 0.43), (2, 0.40), (5, 0.33), (9, 0.24), (15, 0.19), (n - 1, 0.125)], [(0, 0.55), (2, 0.80), (5, 1.22), (9, 1.45), (16, 1.50), (n - 1, 1.52)], back=[(0, 0.05), (5, -0.12), (12, -0.22), (n - 1, -0.16)])
-    m.set_foot("p", [(0, (0.08, 0.06, 0.10)), (2.5, (0.08, 0.10, -0.10)), (6, (0.08, 0.17, -0.34)), (10, (0.09, 0.22, -0.46)), (16, (0.09, 0.20, -0.49)), (n - 1, (0.09, 0.11, -0.49))], [(0, 0.2), (4, 1.0), (9, 1.5), (n - 1, 1.5)])
-    m.set_foot("n", [(0, (-0.08, 0.085, -0.12)), (2.5, (-0.08, 0.10, -0.26)), (6, (-0.09, 0.12, -0.42)), (10, (-0.10, 0.27, -0.46)), (16, (-0.10, 0.26, -0.47)), (n - 1, (-0.10, 0.12, -0.49))], [(0, 0.6), (4, 1.3), (9, 1.6), (n - 1, 1.5)])
-    m.legs(0.15)
-    flat(m, [(0, (0.22, 0.62, 0.10)), (4, (0.17, 0.90, 0.30)), (8, (0.10, 1.10, 0.20)), (n - 1, (0.10, 1.11, 0.20))])
-    m.look([(0, (0, 0.9, 2.5)), (8, (0, 0.5, 2.5)), (n - 1, (0, 0.3, 2.5))], 0.8)
-    C.calm(m, most=0.085, turn=0.055)
-    return m.out()
-
-
-@move
-def ldChest():
-    # down on his chest, a little skid, lies there with his arms out; then hands under him and up
-    n = 21
-    m = Man(n, 0.0)
-    m.steps([("p", -9, n + 9), ("n", -9, n + 9)])
-    m.trunk([(0, 0.125), (3, 0.10), (6, 0.108), (10, 0.10), (n - 1, 0.10)], [(0, 1.52), (4, 1.50), (n - 1, 1.5)], back=[(0, -0.16), (4, -0.06), (8, -0.14), (n - 1, 0.0)])
-    m.set_foot("p", [(0, (0.09, 0.11, -0.49)), (4, (0.10, 0.17, -0.47)), (9, (0.10, 0.06, -0.49)), (n - 1, (0.09, 0.06, -0.48))], [(0, 1.5), (n - 1, 1.4)])
-    m.set_foot("n", [(0, (-0.10, 0.12, -0.49)), (4, (-0.11, 0.22, -0.45)), (10, (-0.10, 0.06, -0.49)), (n - 1, (-0.08, 0.06, -0.50))], [(0, 1.5), (n - 1, 1.4)])
-    m.legs(0.15)
-    flat(m, [(0, (0.10, 1.11, 0.19)), (3, (0.11, 1.10, 0.13)), (8, (0.13, 1.06, 0.12)), (14, (0.16, 1.00, 0.10)), (n - 1, (0.18, 0.90, 0.09))])
-    m.look([(0, (0, 0.3, 2.5)), (n - 1, (0, 0.5, 3))], 0.8)
-    m = rises(m, n - 1, False)[0]
-    C.elbows(m)
-    C.calm(m, most=0.085, turn=0.055)
-    return m.out()
-
-
 # ── coming down. Each begins the moment he touches the grass (frame DOWN_ of a jump), so the game can put any of them behind any jump ──────────────────────
 TOUCH = dict(h=(0, 0.44, 0), t=(0.24, 0, 0), b=(0.14, 0, 0), eye=(0, 0.8, 3), **WIDE)
 
@@ -183,4 +149,4 @@ def auRun2():
     return air("auRun2", ((KNEE[0], *HANG[1:]), (HANG[0], *KNEE[1:])), 2.5, take=("p",), trunk=(-0.10, 0, 0), chest=(-0.22, 0, -0.08), land=(("n", 0.05, 0.08), ("p", 0.05, 0.05)), eye=(0, 1.9, 1.2), **RUN)
 
 
-INFO = dict(auUp2=("ctJump", "Jump: long and straight"), auRun2=("ctJump", "Jump: out of a run, one knee up"), auHang=("ctJump", "Jump: out of a run, legs long behind"), auTurn=("ctJump", "Jump: out of a run, turned to the ball"), auLean=("ctJump", "Jump: out of a run, over to the side"), ldTrip=("miss1", "Down: catches his foot, saves it"), ldBack=("ctDive", "Down: on his back and up again"), auDive=("ctJump", "Dive: laid out in the air"), ldChest=("miss1", "Down: on his chest and up again"), auUp=("ctJump", "Jump: straight up"), auRun=("ctJump", "Jump: out of a run"), auSide=("ctJump", "Jump: to the side"), auBack=("ctBack", "Jump: backwards"))
+INFO = dict(auUp2=("ctJump", "Jump: long and straight"), auRun2=("ctJump", "Jump: out of a run, one knee up"), auHang=("ctJump", "Jump: out of a run, legs long behind"), auTurn=("ctJump", "Jump: out of a run, turned to the ball"), auLean=("ctJump", "Jump: out of a run, over to the side"), ldTrip=("miss1", "Down: catches his foot, saves it"), ldBack=("ctDive", "Down: on his back and up again"), auUp=("ctJump", "Jump: straight up"), auRun=("ctJump", "Jump: out of a run"), auSide=("ctJump", "Jump: to the side"), auBack=("ctBack", "Jump: backwards"))

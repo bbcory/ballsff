@@ -13,11 +13,13 @@ import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
 import { keptTwo } from "@/lib/park/football/two/kept";
+import { MOST } from "@/lib/park/football/one/go";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { twoOn } from "@/lib/park/football/two/on";
 import { billOf } from "@/components/park/menu/bill";
 import { lastScore } from "@/lib/park/last-score";
 import { today } from "@/lib/park/today";
@@ -26,6 +28,8 @@ import { invited } from "@/lib/park/net/invite";
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
+/** (Not "corner": new readers thought of the corner of the field. And they asked how four throws make 22.) */
+const ONE_IS = `Catch four throws over one defender. Up to ${MOST.ball} points each.`;
 const TWO_IS = "Get away from your man and he throws it to you. Four tries to get it all the way.";
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
@@ -98,7 +102,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
         who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
         // (TWO ON TWO is the mode, with a real quarterback; ONE ON ONE with the man who only throws is the warm-up for it. Cory, Dec 26.)
-        feature={{
+        // (Its switch off: ONE ON ONE's own card, and no door to the other. lib/park/football/two/on.ts.)
+        feature={twoOn() ? {
           name: "Two on two",
           line: TWO_IS,
           short: TWO_IS,
@@ -106,9 +111,17 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           ...(two.row ? { best: two.row, under: "In a row" } : { best: two.best, under: "Best in a row" }),
           unit: (two.row || two.best) === 1 ? "touchdown" : "touchdowns",
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })),
+        } : {
+          name: "One on one",
+          line: ONE_IS,
+          unit: "points",
+          ...(man && !man.beaten
+            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four throws over one defender. ${man.man.n} is only here today.` }
+            : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : ONE_IS }),
+          onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[
-          { name: "Warm up", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
+          ...(twoOn() ? [{ name: "Warm up", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
