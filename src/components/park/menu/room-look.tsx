@@ -304,8 +304,9 @@ function Waiting({ room }: { room: RoomView }) {
             </button>
           )}
           {open && (
-            <div className="text-center landscape:flex landscape:items-center landscape:justify-between landscape:gap-3">
-              <div className="min-w-0">
+            <div className="text-center landscape:flex landscape:items-center landscape:flex-wrap landscape:justify-center landscape:gap-x-3 landscape:gap-y-1.5">
+              {/* (On a small phone held sideways the two don't fit in one row: the button lay over the code. It goes under it there.) */}
+              <div>
                 <p className="text-[15px] text-muted-foreground">{room.host ? "Friends join with this code" : "You can still bring somebody"}</p>
                 <p className={`pl-[0.22em] font-display leading-none tracking-[0.22em] ${versus ? "text-5xl" : "text-7xl landscape:text-5xl"}`} aria-label={`Code ${room.code.split("").join(" ")}`}>
                   {room.code}
