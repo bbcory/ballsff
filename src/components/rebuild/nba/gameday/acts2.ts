@@ -342,7 +342,7 @@ export function fallAt(t: number, T: number, n: number, m: number): number {
 /** The man it was done to. */
 export const lostTo = (how: string): string => (how === "reject" ? "v_back" : how === "pin" ? "v_pinned" : "v_strip");
 /** Held stances, that the game's clock runs. */
-export const HELD = new Set<string>([...POOLS.up, ...POOLS.box]);
+export const HELD = new Set<string>([...POOLS.up, ...POOLS.box, "h_face"]);
 
 /** Who a move has beaten. Mostly the man guarding him; but the defense may have switched in the same step, and then it is the one who has lost his
  *  feet over it, not the one who has just taken over. (`stun` runs down by one in the step it is given.) */

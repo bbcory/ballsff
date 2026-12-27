@@ -32,6 +32,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
+import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
 import { BIG, bigLean } from "./big";
 import { leanOver } from "./over";
@@ -84,6 +85,8 @@ export interface RigCtx {
   incoming: number;
   /** He guards the man with the ball. */
   onBall: boolean;
+  /** That man is going up with a jump shot, right in front of him. */
+  face?: boolean;
   /** What is on its way to him was thrown up for him to finish. */
   lob?: boolean;
   /** Where a pass that is on its way to him is going to be caught. */
@@ -3351,9 +3354,10 @@ export class Rig {
     // A wall, or into the lane: thrown at a spot the game has named.
     if ((b?.k === "wall" || b?.k === "lane") && b.at && b.t < 0.05 && !cx.has && arcadeMoves()) {
       const a = way(b.at);
-      const m = b.k === "wall" ? { id: "x_wall", mirror: a < 0 } : laneOf(a);
+      const chest = b.st === "chest" && !!cx.park && here("x_chest", "nba");
+      const m = chest ? { id: "x_chest", mirror: !this.righty } : b.k === "wall" ? { id: "x_wall", mirror: a < 0 } : laneOf(a);
       // (There as the game gets him there: a dash is so many steps, and the clip arrives at its frame 6.)
-      const T = b.k === "wall" ? 23 / 30 : clamp(((e.dash?.[2] ?? 9) / 60) * (19 / 6), 0.5, 1.1);
+      const T = chest ? 0.62 : b.k === "wall" ? 23 / 30 : clamp(((e.dash?.[2] ?? 9) / 60) * (19 / 6), 0.5, 1.1);
       ath.play(ready<Move>(m.id, "nba"), T, { in: 0.05, out: 0.2, mirror: m.mirror });
       this.wasStun = Math.max(this.wasStun, e.stun, 40);
     }
@@ -3361,15 +3365,22 @@ export class Rig {
     // Run into, and still in front of him; or by him: his hips open that way and he runs. (His legs go on doing what they do: he is on the move either way.)
     if ((b?.k === "bump" || b?.k === "open") && b.at && b.t < 0.05 && !/^x_(bump|brush|brace|open)/.test(on ?? "") && !cx.has && e.stun <= 0 && e.jump <= 0 && arcadeMoves()) {
       if (b.k === "bump") {
-        const m = b.st === "hard" ? "x_brace" : b.st === "left" || b.st === "right" ? "x_brush" : "x_bump";
+        const m = b.st === "hard" ? "x_brace" : b.st === "left" || b.st === "right" ? (cx.park && here("x_ride", "nba") ? "x_ride" : "x_brush") : "x_bump";
         ath.play(ready<Move>(m, "nba"), (infoOf(ready<Move>(m, "nba")).n - 1) / 30, { in: 0.05, out: 0.16, top: true, mirror: b.st === "right" });
       }
+      else if (cx.park && here("x_past", "nba")) ath.play(ready<Move>("x_past", "nba"), 23 / 30, { in: 0.07, out: 0.2, top: true, mirror: way(b.at) < 0 });
       else ath.play(ready<Move>("x_open", "nba"), 17 / 30, { in: 0.06, out: 0.16, top: true, mirror: way(b.at) < 0 });
     }
 
+    // (It is over once he goes after him again: arms down, and his own legs.)
+    if (ath.playing === ("x_chest" as string) && ath.through > 0.3 && this.going > 5) ath.quit(0.16);
+    // (Out at the man with the ball as fast as he can, and there he has to stop.)
+    if (arcadeMoves() && cx.park && this.comesOut.step(cx.onBall && Math.hypot(cx.ball.x - cx.rim.x, cx.ball.z - cx.rim.z) > 13 && !cx.dead && e.stun <= 0 && e.jump <= 0 && !cx.habit?.tall, this.going, Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z), dt) && (!on || HELD.has(on)) && here("x_close", "nba"))
+      ath.play(ready<Move>("x_close", "nba"), 20 / 30, { in: 0.08, out: 0.2, top: true, mirror: !this.righty });
+
     // Beaten by the move.
     // (Already off balance: he goes on being it, unless this one puts him down.)
-    const still = arcadeMoves() && !!on?.startsWith("x_") && ath.through < 0.6 && !(Math.abs(n - this.beaten.n) < 20 && this.beaten.by >= 24);
+    const still = arcadeMoves() && !!on?.startsWith("x_") && !/^x_(close|ride)$/.test(on) && ath.through < 0.6 && !(Math.abs(n - this.beaten.n) < 20 && this.beaten.by >= 24);
     if (e.stun > 7 && e.stun > this.wasStun && cx.guard && e.jump <= 0 && !still) {
       const bad = e.stun >= 18;
       const wild = b?.k === "reach" && b.st === "miss" && b.t < 0.1;
@@ -3509,9 +3520,10 @@ export class Rig {
 
     // Held stances: hands up in front of a shooter, and a body on somebody when a shot goes up.
     const box = !cx.has && !cx.dead && cx.ballState === "shot" && e.stun <= 0 && this.toLocal(cx.rim, _bp1).length() < 17 && this.going < 6;
-    const kind = e.hands > 0 && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
+    const face = !!cx.face && !!cx.park && arcadeMoves() && e.stun <= 0 && e.jump <= 0 && here("h_face", "nba");
+    const kind = (e.hands > 0 || face) && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
     if (kind) {
-      if (kind !== this.holds[0] || !on || !HELD.has(on)) this.holds = [kind, arcadeMoves() ? this.pick(kind === "h_up" ? "up" : "box", id, n) : kind];
+      if (kind !== this.holds[0] || !on || !HELD.has(on)) this.holds = [kind, kind === "h_up" && cx.park && (face || cx.onBall) && here("h_face", "nba") ? "h_face" : arcadeMoves() ? this.pick(kind === "h_up" ? "up" : "box", id, n) : kind];
       const hold = this.holds[1] as Move;
       if (on !== hold) ath.play(hold, 1, { hold: true, in: 0.18, top: true });
       ath.seek((cx.clock / (infoOf(hold).n / 30)) % 1);
@@ -3593,6 +3605,7 @@ export class Rig {
     return e.mv > 0 ? false : null;
   }
   private going = 0;
+  private readonly comesOut = new ComesOut();
   private toldK = 0;
   private wasOff = false;
   private readonly keen = new Keen();
@@ -3635,7 +3648,7 @@ export class Rig {
     if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
       const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
       const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
-      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: cx.park && cx.onBall && here("sl_stay", "nba") ? "sl_stay" : this.stood && v > 1 && this.stood.slide !== "sl_stay" ? this.stood.slide : slideOf(e.pl.id) };
     }
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }
