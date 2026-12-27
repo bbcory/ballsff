@@ -52,15 +52,22 @@ const sheetVariants = cva(
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /**
+   * For panels you go through several times in a row (moving players): up in a tenth of a second, gone the moment it
+   * closes, no blur behind it. While a panel slides away the screen under it ignores taps, so the ordinary half-second
+   * in and third of a second out made every move feel late (Dec 27, 2026).
+   */
+  quick?: boolean;
+}
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", quick = false, className, children, ...props }, ref) => (
   <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content ref={ref} data-bb-sheet={side} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetOverlay className={quick ? "!backdrop-blur-none data-[state=open]:duration-100 data-[state=closed]:animate-none!" : undefined} />
+    <SheetPrimitive.Content ref={ref} data-bb-sheet={side} className={cn(sheetVariants({ side }), quick && "data-[state=open]:duration-100 data-[state=closed]:animate-none!", className)} {...props}>
       {side === "bottom" ? <span aria-hidden className="bb-grab mx-auto -mt-2 mb-1 block h-1.5 w-11 rounded-full" /> : null}
       <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />

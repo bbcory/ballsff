@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { copyFits, isPersistable, recoverFromSavedCopy, restore, shapeVersion, unconfirmedCount, usableEntries, PERSIST_KEY, PERSIST_VERSION, SHAPE_VERSIONS, type Blob } from "../src/lib/persist-cache";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { copyFits, isPersistable, recoverFromSavedCopy, restore, shapeVersion, startPersisting, FLUSH_GAP_MS, unconfirmedCount, usableEntries, PERSIST_KEY, PERSIST_VERSION, SHAPE_VERSIONS, type Blob } from "../src/lib/persist-cache";
 import { QueryClient } from "@tanstack/react-query";
 
 describe("screen cache", () => {
@@ -83,5 +83,45 @@ describe("a screen that crashes on a saved copy", () => {
     const qc = new QueryClient();
     qc.setQueryData(["engine", "standings", "L9"], { rows: [] });
     expect(recoverFromSavedCopy(qc)).toBe(false);
+  });
+});
+
+describe("saving screens doesn't get in the way of taps", () => {
+  const store = new Map<string, string>();
+  let writes = 0;
+  beforeEach(() => {
+    store.clear(); writes = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { writes++; store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelectorAll: () => [] });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const saved = () => JSON.parse(store.get(PERSIST_KEY) ?? "null") as Blob;
+
+  it("a screen refreshing every 6 seconds is written at most every 15, newest data last, other screens kept", () => {
+    const qc = new QueryClient();
+    const stop = startPersisting(qc, "u1");
+    qc.setQueryData(["engine", "standings", "L1"], { a: 'quote " and \\ slash' });
+    for (let i = 0; i < 10; i++) { qc.setQueryData(["engine", "teamweek", "L1", "t", 16], { i }); vi.advanceTimersByTime(6_000); }
+    expect(writes).toBeLessThanOrEqual(1 + Math.ceil(60_000 / FLUSH_GAP_MS));
+    stop();
+    const rows = Object.values(saved().entries).map((e) => e.data);
+    expect(rows).toContainEqual({ i: 9 });
+    expect(rows).toContainEqual({ a: 'quote " and \\ slash' });
+    expect(saved()).toMatchObject({ v: PERSIST_VERSION, owner: "u1" });
+    expect(usableEntries(saved(), "u1", Date.now())).toHaveLength(2);
+  });
+
+  it("copies cleared in between stay cleared, and an oversized screen is not saved", () => {
+    const qc = new QueryClient();
+    const stop = startPersisting(qc, "u1");
+    qc.setQueryData(["engine", "standings", "L1"], { a: 1 });
+    vi.advanceTimersByTime(2_000);
+    store.delete(PERSIST_KEY);
+    qc.setQueryData(["engine", "standings", "L2"], { b: 2 });
+    qc.setQueryData(["engine", "schedule", "L2"], { big: "x".repeat(400_000) });
+    vi.advanceTimersByTime(20_000);
+    expect(Object.values(saved().entries).map((e) => e.data)).toEqual([{ b: 2 }]);
+    stop();
   });
 });

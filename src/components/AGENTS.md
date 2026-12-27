@@ -196,3 +196,8 @@
 
 ### Career: his guys (Dec 25, 2026)
 - `career/guys.tsx` `GuysCard`: the list (Season → Team, Legacy), a guy's page with his story, and "Pick a teammate". It only draws what `kit.world.guys` returns and sends `guy:star` / `guy:drop` through `career-app.tsx` `guyAct`. No sport-specific code in it.
+
+### Lineup editing is instant (Dec 27, 2026)
+- `SheetContent quick`: up in 0.1 s, gone at once, no blur. Use it for any panel people go through several times in a row. An ordinary sheet's slide out blocks taps on the screen under it for a third of a second.
+- My Team saves (`routes/_league/roster.tsx`) always show as saved the moment Save is tapped; the `quickSaves` switch no longer covers lineups. Saves go to the server one at a time (`scope`), only the newest save for a team and week touches the screen, and `base` holds the last lineup the server is known to have, which a refused save returns to. Don't bring back a "Saving…" wait.
+- Time it with `scripts/lineup-speed` (the real screen, a made-up team, a fake server): `bunx vite --config scripts/lineup-speed/vite.config.ts --port 5198 --host 127.0.0.1`, then `python3 scripts/lineup-speed/time.py LABEL` and `check.py`. Built and at 4x slowed CPU: options up in about 0.2 s (was 0.65), next tap possible 0.1 s after a move (was 0.36).
