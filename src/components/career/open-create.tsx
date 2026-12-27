@@ -15,6 +15,7 @@ import { Page } from "@/components/rebuild/app/frame";
 import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
+import { useArcade } from "./arcade-place";
 import { LookEditor, randomLook } from "./look-editor";
 import { NameStep, newWho, numberFor } from "./name-step";
 import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
@@ -143,12 +144,13 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     if (his) setSwap({ as, then });
     else then();
   };
+  const arcade = useArcade();
   const start = () => {
     haptic("medium");
     try {
       const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
       const made: Build = { ...build, pie: { ...build.pie!, ...(main ? { main } : {}), ...(also ? { also } : {}) } };
-      const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now());
+      const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now(), !!arcade);
       // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
       // (What he was so far is let go by whoever keeps him, once he is kept: tab.tsx.)

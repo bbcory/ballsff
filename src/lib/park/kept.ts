@@ -91,6 +91,35 @@ export function whoIsYou(s: Store | null, sport: keyof typeof YOU = "nba"): numb
   return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
 }
 
+/** The two places that have a very first game of their own: three on three, and one on one at the Cage. */
+export type FirstPlace = "three" | "one";
+const FIRSTS = "bb-park-first-basket";
+const firsts = (s: Store | null): Partial<Record<FirstPlace, "open" | "done">> => {
+  const v = read(s, FIRSTS);
+  return v && typeof v === "object" ? (v as Partial<Record<FirstPlace, "open" | "done">>) : {};
+};
+/**
+ * Is his first basket here still to come, in the first game he ever plays here? Then the gold on his shot bar is wide (game/rules.ts `wide`).
+ * `fresh`: nobody has played here on this phone yet. It is written down as begun, so that a first game the phone cut off is still the first.
+ */
+export function firstBasket(s: Store | null, place: FirstPlace, fresh: boolean): boolean {
+  const v = firsts(s);
+  if (v[place]) return v[place] === "open";
+  if (!fresh) return false;
+  write(s, FIRSTS, { ...v, [place]: "open" });
+  return true;
+}
+/** He has made it, or that first game is over: never again. */
+export function firstDone(s: Store | null, place: FirstPlace) {
+  const v = firsts(s);
+  if (v[place] === "open") write(s, FIRSTS, { ...v, [place]: "done" });
+}
+/** The button in Park's corner: how the man on the ball guards. A as it always was, B he slides with him and cuts him off (play/ahead.ts). */
+export type Guard = "A" | "B";
+const GUARD = "bb-park-guard";
+export const keptGuard = (s: Store | null): Guard => (read(s, GUARD) === "B" ? "B" : "A");
+export const keepGuard = (s: Store | null, g: Guard) => write(s, GUARD, g);
+
 export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);
 export const dropCutOff = (s: Store | null) => write(s, GAME, null);
 /** The game that was cut off, if there is one that can still be played. Anything odd in the store is no game. */

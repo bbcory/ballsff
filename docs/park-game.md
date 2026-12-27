@@ -13,7 +13,7 @@ Working notes for whoever carries it on: `docs/park-game-notes.md`.
 - **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes a little over three minutes.
 - **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his place,
   one of the team that was scored on takes the ball out of the net and throws it up top, the man up top and his defender
-  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Three seconds at
+  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Under two seconds as a rule, three seconds at
   the most; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
 - **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
   (on the dribble or with a pass) before that team can shoot. The line lights up until it has. An offensive rebound can go
@@ -31,6 +31,29 @@ Why these, where there was a choice:
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
   twos a three is worth double. It is a setting (`ones`).
 
+## Cory's court rules (Dec 26, 2026)
+
+`ParkRules.court`, on at the Cage and in three on three against the computer's teams; not in the Old Gym, and not in games with friends (`old: true`).
+Where something further down says otherwise for those two, this goes.
+
+- **Gold is in** (`gold.ts`, all the numbers). What is let go in the gold goes in, unless it is really blocked. Its size, in whole steps of a sixtieth of a
+  second, is the shooter's rating and the distance: a 74 has 3 from three, 5 from the middle, 6 close in; twelve points are about one step. The green edge
+  beside it is good 65 of 100 times with nobody on him and 28 with somebody all over him; outside both it is a miss.
+- **A man on him makes it smaller** while he holds the ball (`bothered`): by standing there, by how near and how long he is, and most by a jump at the right
+  moment. The same for everybody: the computer's men let go with a hand of their own (`handOf`) against the same gold.
+- **A check after every score**, ball to whoever was scored on, live and cleared: nothing is taken back. Only what is won in play (a defensive rebound, a
+  steal, a loose ball) goes back past the arc. It takes about 2 s, 0.93 of it the exchange (`QUICK`), and the computer's man
+  stands a fifth of a second before he goes; a tap has it live a sixth of a second later.
+- **Over the line is dead**: a loose ball that comes down beyond it, or a person who walks over it with the ball. (Nobody is put out by somebody
+  else's body: without his own thumb he stops at the line.) The other side's, up top. Nothing plays off
+  the fence any more. The computer's men stay inside.
+
+`scripts/gameday/court.ts` counts it, `OLD=1` the rules of before.
+- **On the ball** (`onball.ts`, Dec 26): a person's man slides along with the man he guards while the thumb goes that way (a
+  quarter of a second late is enough), and gets a step ahead of him if it stays there. Crossed over while he slides he loses a
+  step and never falls; turn the thumb with him and he pushes off. In front of a drive in time he stops it ("SHUT HIM DOWN").
+  A jump on time says "On time" as it is pressed and the other man's bar gets a push. A resting or wrong thumb gets nothing.
+
 ## What only the park has
 Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's
 really cool". So these, and no more until Cory asks:
@@ -46,6 +69,18 @@ really cool". So these, and no more until Cory asks:
 - **The answer:** a blocked shot at the rim flies flat into the fence, and one man of each team races for it.
 
 Both teams play by all of it.
+
+**A or B, by the score** (`play/ahead.ts`, kept on the phone, not in the Old Gym or with friends). A is how it always was. In B, for
+both teams: the man on the ball goes where you are going and holds his ground by the rim; what a move does to him is what his feet
+were doing (no dice); a man who is beaten gives way, he is no wall; a dunk needs an open lane, else it is a lay-up; BEAT HIM is said
+when you are past him.
+
+### The very first basket
+
+In the first game somebody ever plays on this phone, once in three on three and once at the Cage, the gold on the shot bar is wide (`WIDE`, a sixth of a
+second either way) until he has made a basket. What is let go in it goes in; outside it a shot is what it always is. Then never again. The doors ask
+`firstBasket` (kept.ts) and pass `wide`; games with others never do. Let go an eighth of a second late, give or take, the first shot goes in 78 of 100
+times in place of 27 to 34 (`scripts/gameday/first-shot.ts`).
 
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
@@ -65,21 +100,57 @@ you. They
 - take the open shot when you find them;
 - guard their own men, and never reach or jump for you. If you get beaten, that basket usually counts.
 
+### His part in a game
+
+`scripts/gameday/part.ts`, 300 games each against all eight teams, in A and in B. A teammate who has just won the ball back gives it to the person at
+once if he is free, wherever he stands, and the person brings it out himself. Before that the teammate brought it out for him.
+
+| | average, A | average, B | good, A | good, B |
+|---|---|---|---|---|
+| Longest wait in a game, s | 17.0, now 15.6 | 18.1, now 16.3 | 17.2, now 15.9 | 17.9, now 16.2 |
+| One game in ten has one over, s | 24, now 21 | 25, now 21 | 23, now 20 | 25, now 20 |
+| He has the ball in all, s | 26, now 32 | 29, now 36 | 28, now 34 | 32, now 38 |
+| His share of his team's points | 79, now 78% | 77, now 75% | 79, now 75% | 78, now 75% |
+| Wins in 100 | 63, now 63 | 64, now 62 | 81, now 80 | 84, now 82 |
+
+More than half of the longest wait is the other team's own trip (9 s of 16). Nobody lost a game he had no part in: the average and the good thumb never
+had it five times or less, and never scored two points or fewer in a loss.
+
+### What reading them is worth
+
+`scripts/gameday/reads.ts`, 250 games each, the average thumb with the ball and five different thumbs without it (A / B):
+
+| On defense he | stops a game | a trip of theirs is worth | wins in 100 |
+|---|---|---|---|
+| stands in front, no buttons | 5.2 / 5.8 | 1.36 / 1.31 | 49 / 50 |
+| reads about half | 6.5 / 7.6 | 1.19 / 1.12 | 70 / 66 |
+| reads well (a quarter of a second, nine of ten) | 7.8 / 8.6 | 1.04 / 1.01 | 82 / 77 |
+| presses for everything | 4.1 / 4.9 | 1.48 / 1.40 | 36 / 41 |
+
+So reading is worth 2.6 to 2.8 stops a game, and mashing costs one. But it hardly ever ended in a steal of his own (0.4 a game): what he got for being
+right was mostly a finger on the ball, about six times a game, and they kept it. Hence:
+
+**Two fingers** (`parkSecond`). The second finger he gets on the ball in the same trip, both on gold, is his ball. No dice; it is over with the trip; the
+first is said (`one` on the `tip` event, park-calls.ts has the words) and heard. A thumb that reads well then has 1.3 to 1.7 steals of his own a game, 0.6 stops more, and wins 84 to 87 of 100
+in place of 78 to 82. An ordinary one has 0.5 to 0.7 steals and wins the same; one that presses for everything gets nothing (36, 35, 42 and 40, as
+before). Not at the Cage: a good thumb would beat the third to the sixth man 5 to 12 more times in 100.
+
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
 
 | | Team | Good at | Beaten by |
 |---|---|---|---|
 | 1 | Sunday Shift | Going after every miss | Nobody helps: beat your man and the lane is empty |
-| 2 | Rim Rattlers | Quick, above the rim: drives and dunks | None of them can shoot: stay off them, wall up the lane |
-| 3 | Deep End | All three shoot it | Small and soft inside: drive them, take their misses |
-| 4 | Quick Hands | Taking the ball: in your shirt all game | They gamble: a fake sends them flying, a cut goes behind them |
+| 2 | Deep End | All three shoot it | Small and soft inside: drive them, take their misses |
+| 3 | Quick Hands | Taking the ball: in your shirt all game | They gamble: a fake sends them flying, a cut goes behind them |
+| 4 | Rim Rattlers | Quick, above the rim: drives and dunks | None of them can shoot: stay off them, wall up the lane |
 | 5 | The Lighthouse | The biggest man in the park, at the rim at both ends | He can't leave the paint: shoot over them or pull him out |
 | 6 | Screen Door | The pick and roll | The third man can't hurt you: help off him |
 | 7 | Night Watch | Defense: they help, get back, and don't bite | One man does all their scoring: take him away |
 | 8 | The Regulars | No holes, and they change what isn't working | Late and close it is always the same man with the ball |
 
-All names are made up.
+All names are made up. The order is counted (Dec 27, `scripts/gameday/team-order.ts`): an ordinary thumb wins 85, 63, 59, 53, 51, 48, 49 and 46
+of 100, 1,200 games each. The Rattlers were second until then; nobody was made stronger or weaker for it (`mind` keeps what they are).
 
 ### How they get harder
 A team is three men and a way of thinking (`Brain`). What the men can do (shooting, legs, size, hands) is one budget for every
@@ -142,6 +213,59 @@ onto another phone that takes the game over; the play itself starts again with a
 Underneath, the full-court game knows one person a team. So one seat at a time gets its full one-player controls (the man on
 the ball, or guarding it, or whoever pressed last); the other seats' men are steered from their sticks. That works and is
 tested, but a second and third person have never been played by hand. People on both teams are being built by Park online.
+
+## One on one at the Cage
+
+`one.ts` (who comes, the row) and `stand.ts` (how he guards, and the one thing he does). Him against one man, first to 7, ones and twos, no win
+by two. Win and the next man comes; lose and the row is over. Walking out is a loss (`afterOne(row, null)`). The row and the best row are only
+worked out here; nothing is saved yet.
+
+- **Nothing is checked** (`ParkRules.run`). Whoever was scored on has the ball about a third of a second after the basket, and takes it back past the
+  arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
+- **Who scores does not keep it** (`run: "winner"` would). Counted that way, the average thumb had the ball three times or less in 51 of its 55 losses
+  to Hammer and scored nothing in 31; this way in none, and nothing in 2 of 43. A loss he had no part in is no reason to go again.
+- **A miss that rolls away is for whoever is there first** (`openBall`, more than 12 feet from the rim). No dice and nobody's side; he runs, he doesn't
+  slide. The computer's man needs 0.7 s to see it, a person's man starts by himself only after 0.9 s, and both run to where it is going. From about the same distance he gets it 25 of 100
+  times if he never moves, 29 late (0.6 s), 46 ordinarily (0.35 s) and 51 at once (`scripts/gameday/first-to-it.ts`). Before, it made no difference.
+- **After four minutes of play the next basket wins**, whoever makes it and however the score stood (`ONE.last`; the event `sudden` says so once). It takes
+  him to 7, so the winner always has more. What was played before a cut-off counts (`ParkSave.ago`).
+- **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
+  last is what he takes away next (no dice), and he stands that way before it is live, so it can be seen.
+- **A dunk is for a man who has left the other one standing** (`leftStanding`): from no more than 8.5 feet, with him down, frozen or 5 feet away.
+  On fire, a throw off the glass to himself still goes.
+- **Each of the 24 men always does one thing** (`Habit`), every time, and each has an answer:
+  - goes left / goes right: he stands with it for nine tenths of a second first, in that hand. Stand on that side and he is stopped. Stopped twice,
+    he throws up a bad one.
+  - never drives / shoots at once / always stops for the short one: be right up on him and little is left of the shot.
+  - only wants the rim: stay off him out there and wait for him; he is stopped.
+  - holds it until the clock is low: be right up on him as he goes; he is stopped.
+  - shades one side: go the other way and he is on the wrong foot.
+  - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first, whatever he does then: stay down.
+- With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
+
+**Each of the 24 is known by one thing**, seen from the game's camera (`one-looks.ts`: hair, beard and build, with the list of who has what;
+`clothes/one-outfits.ts`: clothes). Only in one on one; looks only. Nothing on them is ever the player's color. They keep their team's color on top unless
+it is his. The two teams whose second color is a blue or next to one have another beside it (orchid, teal) against somebody in blue: before that, nine men
+came in the same orange. All 24 in a picture: `scripts/park/cage-men-shot.ts`.
+
+Counted with the scripted good thumb and the test squad's first man, 150 games a man, give or take 8 (`scripts/gameday/row.ts`):
+
+| Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Wins in 100 | 96 | 97 | 98 | 76 | 67 | 73 | 59 | 66 | 65 | 61 | 70 | 49 |
+
+| Man | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Wins in 100 | 44 | 43 | 43 | 41 | 41 | 35 | 38 | 37 | 33 | 25 | 9 | 8 |
+
+The average thumb: 83, 87, 69, 46, 36, 59, 35, 46 against the first eight. Without a second chance about half of a good thumb's rows are over by the
+fifth man, about half of an average one's by the third. A game is 1.0 to 2.0 minutes with the good thumb. Dunks are at most 17 in 100 baskets
+for it, 24 for the average one against the first eight.
+
+**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does). The men who always go one way, 200 games each, average thumb: Jet 46
+to 66, Slip 40 to 66, Lantern 34 to 71, Lefty 42 to 64; good thumb: 76 to 88, 65 to 80, 61 to 84, 70 to 79. The others, average thumb, counted when who
+scored still kept the ball and with somewhat other points: Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
+Within chance: Net, Owl, Rain, Knock. Not counted: stands off, up on you, goes up at fakes, reaches, shows it first (the script has no answer to them).
 
 ## Not done yet
 - The second and third seat have only ever been pressed by tests.

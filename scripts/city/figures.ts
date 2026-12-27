@@ -23,10 +23,13 @@ const STEPS: Record<string, (typeof POSES)[string]> = {
   walk: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.14, right: { elbow: [1.08, 3.72, 0.42], hand: [0.86, 3.2, 1.05], raise: 1 }, left: { elbow: [1.1, 3.72, -0.5], hand: [1.02, 2.86, -0.62], raise: 1 } },
   carry: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: -0.06, right: { elbow: [1.08, 3.66, 0.3], hand: [0.5, 3.42, 1.1], raise: 1 } },
 };
+// (Both hands on the bar of what he wheels along.)
+STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.12, right: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 }, left: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
   walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
   carry: STEPS["carry"]!,
+  push: STEPS["push"]!,
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
@@ -266,6 +269,11 @@ export class CityFigures {
     this.at[i]?.set(x, z, turn, Math.max(0, phase));
     const b = this.body[i];
     if (b) b.w = phase < 0 ? 0 : how;
+  }
+  /** How high he stands (feet): on a pavement or beside it. */
+  lift(i: number, y: number) {
+    const b = this.body[i];
+    if (b) b.z = y;
   }
   tick(_t: number, _loud: number, _hush: number) {}
 }

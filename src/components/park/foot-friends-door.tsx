@@ -16,12 +16,13 @@ export const FootFriendsDoor = lazy(async () => {
     import("@/lib/auth"),
   ]);
   return {
-    default: function FootFriendsOpen({ me, onClose }: { me?: LotYou | undefined; onClose: () => void }) {
+    default: function FootFriendsOpen({ me, onClose, two }: { me?: LotYou | undefined; onClose: () => void; /** TWO ON TWO together (lib/park/net/two-on.ts). */ two?: boolean | undefined }) {
       const { profile } = useAuth();
       return (
         <FootFriends
           me={me}
           onClose={onClose}
+          two={two}
           makeWire={supabaseWire}
           name={profile?.display_name || profile?.username || "Player"}
         />

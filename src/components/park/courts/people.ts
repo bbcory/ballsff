@@ -18,8 +18,8 @@ export interface Person {
   legs: THREE.Color;
   /** How lively he is, 0 to 1. */
   k: number;
-  /** 0 on his feet, 1 sitting, 2 at the fence with his hands on it. */
-  pose: 0 | 1 | 2;
+  /** 0 on his feet, 1 sitting, 2 at the fence with his hands on it, 3 on his feet with a phone held up over the heads in front (the Cage). */
+  pose: 0 | 1 | 2 | 3;
   size: number;
   /** Further back than the first row: a plainer figure will do. */
   far?: boolean;
@@ -109,6 +109,16 @@ const POSES: Record<string, Pose> = {
     foot: [0.74, 1.72, 1.62],
     lean: -0.2,
     right: { elbow: [1.08, 3.72, 0.34], hand: [0.62, 3.3, 1.08], raise: 1 },
+  },
+  // A phone held up over the heads in front, the other hand in a pocket.
+  up: {
+    drop: 0,
+    knee: [0.42, 1.62, 0.05],
+    foot: [0.5, 0.2, 0],
+    lean: 0.05,
+    right: { elbow: [1.02, 5.55, 0.42], hand: [0.72, 6.6, 0.72], raise: 0.1 },
+    left: { elbow: [1.12, 3.72, -0.12], hand: [0.72, 3.25, 0.5], raise: 1 },
+    phone: true,
   },
   // Hands on a low rail.
   rail: {
@@ -279,8 +289,9 @@ function shape(pose: Pose, head: Head, fine: boolean, beach = false): THREE.Buff
         s,
         a.raise,
       );
+      // (Held up over a crowd it is seen from the far end of the court: its light is drawn bigger.)
       put(
-        new THREE.CircleGeometry(0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24),
+        new THREE.CircleGeometry(pose === POSES["up"] ? 0.2 : 0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24),
         6,
         s,
         a.raise,
@@ -383,7 +394,7 @@ function shape(pose: Pose, head: Head, fine: boolean, beach = false): THREE.Buff
 }
 
 /** Near the court, then (the last two) further back. */
-const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 }[] = [
+const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 | 3 }[] = [
   { pose: "fence", head: "hood", fine: true, for: 2 },
   { pose: "fence", head: "big", fine: true, for: 2 },
   { pose: "fold", head: "cap", fine: true, for: 0 },
@@ -394,6 +405,8 @@ const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
   { pose: "sitB", head: "short", fine: false, for: 1 },
+  // (Only for whoever is asked to hold a phone up: a plain figure, he stands behind the first row.)
+  { pose: "up", head: "cap", fine: false, for: 3 },
 ];
 /** The same for a place in the sun. */
 const BEACH: typeof STREET = [
@@ -417,6 +430,8 @@ export class People {
     loud: { value: 0 },
     hush: { value: 0 },
     climb: { value: 0 },
+    /** x, 0 to 1: the keen ones at the fence stay up on it; y: only those this far from the middle across (the Cage: its side fences). */
+    hang: { value: new THREE.Vector2(0, 0) },
     /** Nobody standing nearer the ends than this is drawn (see `between`). */
     cut: { value: new THREE.Vector2(-1e9, 1e9) },
   };
@@ -449,7 +464,7 @@ export class People {
           ? asked.length
             ? asked
             : sits
-          : every.filter(([c]) => (far ? !c.fine : c.for === p.pose));
+          : every.filter(([c]) => (p.pose === 3 ? c.for === 3 : far ? !c.fine && c.for !== 3 : c.for === p.pose));
       hands[fit[Math.floor(rnd() * fit.length)]![1]]!.push(p);
     }
     hands.forEach((h, ci) => {
@@ -516,14 +531,14 @@ export class People {
         mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
       },
       vertexShader: `
-      uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach; uniform vec2 cut;
+      uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec2 hang; uniform vec4 key; uniform float reach; uniform vec2 cut;
       attribute float aPart; attribute vec2 aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec3 aLegs; attribute vec4 aMood;
       varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vLit;
       void main() {
         vec3 p = position; vec3 n = normal;
         float ph = aMood.y * 6.2832;
         float sit = step(0.5, aMood.z) * step(aMood.z, 1.5);
-        float grip = step(1.5, aMood.z);
+        float grip = step(1.5, aMood.z) * step(aMood.z, 2.5);
         float up = clamp(aMood.x * loud * 1.4, 0.0, 1.0) * (1.0 - hush);
         float beat = abs(sin(t * (2.4 + loud * 3.8) + ph));
         if (aArm.x != 0.0) {
@@ -543,7 +558,7 @@ export class People {
         p.z += high * 0.02 * sin(t * 0.8 + ph * 2.0);
         p.y += beat * (0.04 * aMood.x + up * (0.7 - sit * 0.3)) * step(0.5, position.y) + sit * up * 0.7;
         // The fence gives a foot: the keen ones pull themselves up it.
-        p.y += grip * climb * step(0.45, aMood.w) * (1.2 + aMood.y * 1.6);
+        p.y += grip * max(climb, hang.x * step(hang.y, abs(instanceMatrix[3].x))) * step(0.45, aMood.w) * (1.2 + aMood.y * 1.6);
         vec4 w = modelMatrix * (instanceMatrix * vec4(p, 1.0));
         vW = w.xyz;
         vN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * n));

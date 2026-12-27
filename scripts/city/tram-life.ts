@@ -1,0 +1,47 @@
+/** City · the tram's door and whoever gets on and off, drawn (ride.ts has them as numbers). Two draws for the door, one for the people. */
+import * as THREE from "three";
+import { at, col, type Keep, type PeopleLight } from "@/components/park/courts/kit";
+import { type Hours, Twin } from "./corner-kit";
+import { CityFigures, strideOf } from "./figures";
+import { FIGURES, type FigureLook } from "./people";
+import { DOOR, doorAt, riderAt, RIDERS } from "./ride";
+
+const like = (id: string, o: Partial<FigureLook>): FigureLook => ({ ...FIGURES.find((f) => f.id === id)!, ...o });
+const LOOKS: readonly FigureLook[] = [
+  like("student", { id: "ride-a", shirt: "#4a6f9e", legs: "#20242c" }), like("grandpa", { id: "ride-b", shirt: "#69704a" }), like("teen", { id: "ride-c", shirt: "#f0b84a", legs: "#27324f" }),
+  like("fisher", { id: "ride-d", shirt: "#8fd0cc" }), like("sunhat", { id: "ride-e", shirt: "#e8735a" }), like("runner", { id: "ride-f", shirt: "#f4f4f0", legs: "#a5533c" }),
+];
+export function tramLife(o: { group: THREE.Group; tram: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight }) {
+  const { x, z, wide } = DOOR, h = 7.4, y = 1.25 + h / 2;
+  const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+  const slab = (T: Twin, w: number, tall: number, px: number, py: number, pz: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, d = 0.06) => T.add(new THREE.BoxGeometry(w, tall, d), c, at(px, py, pz), more);
+  // What one sees through it: the lit inside, a rail, the far window.
+  const inside = new Twin(o.hours), leaf = new Twin(o.hours);
+  slab(inside, wide, h, x, y, z + 0.05, col("#6d5a45"), { glow: c3(1.5, 1.15, 0.65) });
+  slab(inside, wide * 0.8, 2.6, x, 7.0, z + 0.09, col("#bfe0e6"), { glow: c3(0.35, 0.42, 0.6) });
+  slab(inside, 0.12, h, x - 0.5, y, z + 0.13, col("#f0b84a"), { glow: c3(1.8, 1.3, 0.5) });
+  slab(inside, wide, 0.25, x, 1.35, z + 0.16, col("#f0b84a"), {}, 0.2);
+  const half = wide / 2;
+  slab(leaf, half, h, 0, 0, 0, col("#1f8f95")), slab(leaf, half - 0.5, 4.2, 0, 1.1, 0.03, col("#27384a"), { glow: c3(1.9, 1.5, 0.95) });
+  const open = inside.mesh(o.keep, o.n), left = leaf.mesh(o.keep, o.n), right = new THREE.Mesh(left.geometry, left.material);
+  right.frustumCulled = false;
+  o.tram.add(open, left, right);
+  const figs = new CityFigures(LOOKS.map((look) => ({ look, x: 0, z: 900, turn: 0, pose: "walk" as const })), o.light, o.keep, o.night, true);
+  o.group.add(figs.group);
+  const steps = LOOKS.map(strideOf);
+  return {
+    tick(t: number) {
+      const k = doorAt(t), e = k * k * (3 - 2 * k);
+      open.visible = k > 0;
+      left.position.set(x - half / 2 - e * (half - 0.15), y, z + 0.2);
+      right.position.set(x + half / 2 + e * (half - 0.15), y, z + 0.2);
+      LOOKS.forEach((_, i) => {
+        const p = riderAt(i, t);
+        if (!p) return figs.walker(i, 0, 900, 0, -1);
+        figs.walker(i, p.x, p.z, p.turn, p.gone / (steps[i]! * (RIDERS[i]!.runs ? 1.5 : 1)), p.how);
+        figs.lift(i, p.y);
+      });
+    },
+    movers: (t: number): [number, number][] => RIDERS.flatMap((_, i) => { const p = riderAt(i, t); return p && p.z > DOOR.z ? [[p.x, p.z] as [number, number]] : []; }),
+  };
+}

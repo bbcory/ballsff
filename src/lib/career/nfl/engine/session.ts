@@ -685,6 +685,8 @@ export class CareerSession {
     const wear = Math.round(clamp(hits * 0.07 + (stats["snaps"] ?? 0) * 0.008, 0, 10) * 10) / 10;
     const [us, them] = this.score;
     const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
+    const asked = this.reports.flatMap((r) => (r.hand === undefined ? [] : [r.hand]));
+    if (asked.length) out.hand = { v: asked.reduce((n, x) => n + x, 0) / asked.length, n: asked.length };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
     // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
     const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));

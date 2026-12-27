@@ -11,11 +11,14 @@ import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
-import { farShore, type FarLook } from "./corner-far";
+import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { LID } from "./life";
+import { streetLife } from "./street-life";
+import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
 export const MOON: V3 = [0.06, 0.125, -0.99];
@@ -813,6 +816,21 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     }
   }
   // Across the bay: the lighthouse, the next town, and whichever of the big things is being tried.
+  // The ferry across the bay (built where it crosses; it only slides along) and the buoy's red lamp, which blinks.
+  const ferryT = own(() => {
+    const [z, y] = [FERRY.z, seaY(FERRY.z)];
+    slab(-78, 78, y - 2, y + 14, z - 17, z + 17, col("#f6efe2"));
+    slab(-78, 78, y - 2, y + 3, z - 17.5, z + 17.5, col("#27324f"));
+    slab(-60, 56, y + 14, y + 27, z - 14, z + 14, col("#f6efe2"));
+    slab(-34, 30, y + 27, y + 37, z - 11, z + 11, col("#f3e6cc"));
+    slab(-64, 60, y + 27, y + 28.5, z - 15, z + 15, col("#1f8f95"));
+    for (const fx of [-12, 12]) tube(fx, z, y + 37, y + 54, 4.6, 4.2, col("#e8735a"));
+    // (Two rows of windows down its side, yellow after dark.)
+    for (let i = 0; i < 15; i++) slab(-56 + i * 7.6, -51 + i * 7.6, y + 17.5, y + 23, z + 14, z + 14.4, col("#9fd3e6"), { glow: c3(7, 5.2, 2.2) });
+    for (let i = 0; i < 16; i++) slab(-72 + i * 9.2, -66.5 + i * 9.2, y + 6, y + 10.5, z + 17, z + 17.4, col("#9fd3e6"), { glow: c3(6, 4.5, 1.9) });
+    slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
+  });
+  const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
   const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   // Downtown: the tower, and lower blocks round it and behind the cream one.
   const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
@@ -1040,11 +1058,15 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     ),
   );
   const [wallTex, cutTex] = [sheet.solid(keep, o.aniso), holes.cut(keep, o.aniso)];
+  // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
+  const life = streetLife({ group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   group.add(T.mesh(keep, u.n), F.mesh(wallTex, "solid", keep, u), C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // Smoke off the grill by day and night; the lamps' glow and the light in the air after dark.
   const smoke: Parameters<typeof dots>[0] = [];
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: night ? c3(0.3, 0.24, 0.2) : c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: night ? c3(0.5, 0.36, 0.22) : c3(1.3, 1.2, 1.1), rise: 4 });
+  // (Out of the lid in the road, after dark.)
+  if (night) for (let i = 0; i < 26; i++) smoke.push({ at: [LID.x + 0.9 * Math.sin(i * 2.4), 0.2, LID.z + 0.9 * Math.cos(i * 2.4)], size: 4 + (i % 4), kind: 1, c: c3(0.6, 0.55, 0.52), rise: 7 + (i % 5) * 1.6 });
   group.add(dots(smoke, keep, u.t, false));
   const neon = neonT.mesh(keep, u.n);
   const leaf = new THREE.Group();
@@ -1052,7 +1074,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const leafMesh = doorT.mesh(keep, u.n);
   leafMesh.position.set(-HINGE[0], 0, -HINGE[2]);
   leaf.add(leafMesh);
-  group.add(neon, leaf, gulls);
+  const ferry = ferryT.mesh(keep, u.n);
+  const buoy = buoyT.mesh(keep, u.n);
+  group.add(neon, leaf, gulls, ferry, buoy);
   // The tram: its body, its lamps, and the dark it throws on the road (long toward us by day, under it at night).
   const tram = new THREE.Group();
   tram.add(tramT.mesh(keep, u.n), tramF.mesh(wallTex, "solid", keep, u));
@@ -1073,6 +1097,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     tram.add(dark);
   }
   group.add(tram);
+  // Its door, and whoever gets on and off (tram-life.ts).
+  const riders = o.live ? tramLife({ group, tram, hours: H, keep, night, n: u.n, light: lit(night ? nearest(-14, -72) : 0) }) : null;
   /** Where the tram is at a moment (feet along the lane from its stop), or null while it is away: 50 seconds a round, 8 of them standing. */
   const tramAt = (t: number): number | null => {
     const p = ((t % 50) + 50) % 50;
@@ -1102,12 +1128,15 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   return {
     group,
     lights: [key, fill, back],
-    walkers: (t) =>
-      goers.map((w): [number, number] => {
+    walkers: (t) => [
+      ...goers.map((w): [number, number] => {
         const m = (w.off + w.pace * t) % (2 * w.far);
         const along = m < w.far ? m : 2 * w.far - m;
         return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
       }),
+      ...life.movers(t),
+      ...(riders?.movers(t) ?? []),
+    ],
     tick(t) {
       u.t.value = t;
       for (const w of goers) {
@@ -1129,6 +1158,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
         }
       }
       sweep.rotation.y = t * 0.5;
+      // The ferry: ninety seconds from shore to shore and back. The buoy: red, one second in three (by day its lamp is just a red ball).
+      ferry.position.x = ferryAt(t).x;
+      buoy.visible = !night || buoyOn(t);
       // The neon: three short drop-outs every seven seconds.
       const nb = ((t % 7) + 7) % 7;
       neon.visible = !((nb > 5 && nb < 5.07) || (nb > 5.2 && nb < 5.3) || (nb > 5.5 && nb < 5.85));
@@ -1147,6 +1179,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
+      life.tick(t);
+      riders?.tick(t);
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },
@@ -1166,7 +1200,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood: [...life.sits, ...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 
@@ -1181,5 +1215,7 @@ export function shadowOf(x: number, z: number, night: boolean, keep: Keep, y = 0
   // (The sheet runs toward -z; turned so that is the way the shadow falls.)
   if (!night) mesh.rotation.y = Math.atan2(s.x, s.z);
   mesh.renderOrder = -1;
+  // (All of them are drawn as one: fewer.ts.)
+  mesh.userData["shade"] = true;
   return mesh;
 }

@@ -108,6 +108,7 @@ export class ParkSet {
       shine: o.shine,
       keep: this.keep,
       scene,
+      row: parkCourt()?.row ?? 0,
     });
     this.arena = m.spot;
     this.hoops = m.hoops;

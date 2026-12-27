@@ -51,7 +51,7 @@ describe("the corner in a run of balls", () => {
   it("costs a good thumb about what he should at each level: 90, 75, 60 of 100 caught", () => {
     const caught = (level: number) => {
       let n = 0, got = 0, ended: unknown = null;
-      for (const seed of [1, 2]) run(60, seed, 0, THUMBS.good, level, undefined, (s) => {
+      for (const seed of [1, 2, 3, 4]) run(60, seed, 0, THUMBS.good, level, undefined, (s) => {
         if (!s.end || s.end === ended) return;
         ended = s.end;
         if (!THROWS[s.kind].past) n++, (got += s.end.kind === "caught" || s.end.kind === "saved" ? 1 : 0);

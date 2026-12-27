@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GOLD } from "@/lib/park/gold-gloves";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { READY_FITS } from "@/components/park/clothes/ready-fits";
 import { PIECES, type Outfit, outfitText, piecesOf, readOutfit } from "@/components/park/clothes/wear";
@@ -12,11 +13,15 @@ const dyes = (k: (typeof KINDS)[number]) => [...k.colors, ...k.things.flatMap((t
 const now = (o: Outfit, id: string) => KINDS.find((k) => k.id === id)!.things.filter((t) => t.when?.(o) ?? true).map((t) => ({ ...t, items: t.items.filter((i) => i.when?.(o) ?? true) }));
 describe("the closet", () => {
   it("only holds things that can be worn, kept and sent", () => {
-    for (const i of all) {
+    // (As it ships, and with what is switched off for now switched on.)
+    for (const on of [false, true]) for (const i of all) {
+      GOLD.on = on;
+      if (i.deed && !on) continue;
       const o = { ...start, ...i.put } as Outfit;
       expect(readOutfit(outfitText(o)), i.label).toEqual(o);
       expect(wearing(o, i)).toBe(true);
     }
+    GOLD.on = false;
     for (const k of KINDS) for (const c of dyes(k)) for (const s of SWATCHES) expect(readOutfit(outfitText({ ...start, [c.of]: s.hex }))?.[c.of]).toBe(s.hex);
   });
   it("has every piece there is", () => {

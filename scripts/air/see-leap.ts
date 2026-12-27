@@ -20,9 +20,11 @@ export function watch(mode: AirMode, kind: Throw, seed: number, shot: (s: AirPra
     const w = shot(s), k = c.set ? 1 / 60 : 9, side = w.flip ? -1 : 1;
     c.set = true;
     [c.fx, c.fy, c.back, c.height, c.ahead, c.look, c.orbit] = [ease(c.fx, w.fx, k * w.speed), ease(c.fy, w.fy, k * w.speed), ease(c.back, w.back, k * 2.6), ease(c.height, w.height, k * 2.6), ease(c.ahead, w.ahead, k * 2.6), ease(c.look, w.lookUp ?? 0, k * 3), ease(c.orbit, w.orbit ?? 0, k * ((w as { round?: number }).round ?? 2.2))];
+    // (The first picture is no swing.)
+    if (k === 9) was = c.orbit;
     const b = s.free.ball;
     if (!b) return;
-    const eye: V = [c.fx + Math.sin(c.orbit) * c.back, c.height, -(c.fy - side * Math.cos(c.orbit) * c.back)], to: V = [c.fx, c.look, -(c.fy + side * c.ahead)];
+    const eye: V = [c.fx + Math.sin(c.orbit) * c.back, c.height, -(c.fy - side * Math.cos(c.orbit) * c.back)], to: V = w.round ? [c.fx - Math.sin(c.orbit) * c.ahead, c.look, -(c.fy + Math.cos(c.orbit) * c.ahead)] : [c.fx, c.look, -(c.fy + side * c.ahead)];
     const f = unit(sub(to, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), t = Math.tan((vf * rad) / 2);
     const put = (x: number, y: number, z: number) => { const d = sub([x, z, -y], eye), deep = dot(d, f); return { deep, x: W / 2 + (dot(d, r) / deep / (t * aspect)) * (W / 2), y: H / 2 - (dot(d, u) / deep / t) * (H / 2), size: H / 2 / t / deep }; };
     const p = put(b.x, b.y, b.z), m = put(s.me.x, s.me.y, s.me.up + s.me.tall / 2);

@@ -84,7 +84,9 @@ describe("a jump", () => {
     expect(at(high, 0.5)).toBeGreaterThan(1.08);
     expect(at(high, 0.5)).toBeLessThan(1.22);
     expect(at(high, 0.1)).toBeGreaterThan(1);
-    expect(at(ahead, 0.1)).toBeGreaterThan(-0.1);
+    // (One in three he takes over his head, a little behind it: brought.ts.)
+    expect(at(ahead, 0.1)).toBeGreaterThan(-0.15);
+    expect(at(ahead, 0.5)).toBeGreaterThan(0.05);
   });
 });
 describe("brought at the last moment", () => {

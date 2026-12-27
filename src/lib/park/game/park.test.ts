@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { isThree } from "@/lib/rebuild/nba/play/court";
+import { CT, isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { AIR, CHECK, PARK, QUICK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
 import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
@@ -120,13 +120,14 @@ describe("three on three at one basket", () => {
     expect(makes).toBeGreaterThan(8);
     // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
     expect(checks).toBeGreaterThanOrEqual(makes + 1);
-    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
-    // Never longer than three seconds, and nobody jumps across the floor during the walk.
-    expect(longest).toBeLessThanOrEqual(181);
+    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul" || e.k === "line").length);
+    // Never longer than three seconds (a third more after a dunk), and nobody jumps across the floor during the walk.
+    expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment);
     expect(moved).toBeLessThan(1);
     expect(far).toBeLessThan(8);
   });
 
+  // (New rules, Dec 26: a tap used to skip the walk only and left the whole exchange; now it is live at once.)
   it("skips the walk when somebody taps, and hears nothing else during a check", () => {
     const g = live(new ParkGame(setup(5, "deep", [0])));
     // Up to the first basket, then into its check.
@@ -142,10 +143,10 @@ describe("three on three at one basket", () => {
       g.pass(0);
       g.step();
     }
-    // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
+    // Nothing he pressed did anything, and it was live a sixth of a second later.
     expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
-    expect(len).toBeGreaterThanOrEqual(72);
-    expect(len).toBeLessThan(80);
+    expect(len).toBeGreaterThanOrEqual(QUICK.tap);
+    expect(len).toBeLessThan(20);
     expect(g.cleared).toBe(true);
   });
 
@@ -223,7 +224,7 @@ describe("three on three at one basket", () => {
     expect(g.checking).toBe(true);
     expect(g.sim.events.some((e) => e.k === "check" && e.e === h.i && e.by === h.man)).toBe(true);
     live(g);
-    expect(g.sim.n).toBe(72);
+    expect(g.sim.n).toBe(CHECK.give);
     expect(g.cleared).toBe(true);
     expect(g.sim.handler()).toBe(h);
   });
@@ -415,6 +416,9 @@ describe("the scoreboard", () => {
     expect(parkBoard(g.sim)).toBe("POINT");
     g.sim.score[0] = g.sim.score[1] = 10;
     expect(parkBoard(g.sim)).toBe("21");
+    // Once the next basket wins it for anybody, it says so (under NEXT), until the game is over.
+    g.sim.park!.sudden = true;
+    expect(parkBoard(g.sim)).toBe("WINS");
   });
 });
 
@@ -445,7 +449,7 @@ describe("only on fire", () => {
   it("sends a man who is broken down sliding, for a second and a half at the most", () => {
     let slides = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const g = new ParkGame(setup(seed, "rattlers", [0]));
+      const g = new ParkGame({ ...setup(seed, "rattlers", [0]), old: true });
       const t = new ParkThumb(g, makeRng(seed), "good");
       // (On fire all game, so that there is something to see in six games.)
       let seen = 0;
@@ -559,7 +563,8 @@ describe("the computer's teams", () => {
     expect(ids.size).toBe(24);
     for (const t of PARK_TEAMS) expect(t.strength && t.weakness && t.shooting && t.players.length === 3).toBeTruthy();
     // They let go of a shot no better than the test player we call good (bot.ts PERSON.sharp.aim), and better as they climb.
-    const touch = PARK_TEAMS.map((t) => t.brain.touch ?? 99);
+    // (By what they were made at: the Rattlers rush their shots like a second team and are fourth all the same, for their legs.)
+    const touch = [...PARK_TEAMS].sort((a, b) => (a.mind ?? a.level) - (b.mind ?? b.level)).map((t) => t.brain.touch ?? 99);
     expect(Math.min(...touch)).toBeGreaterThanOrEqual(2.2);
     for (let k = 1; k < touch.length; k++) expect(touch[k]!).toBeLessThanOrEqual(touch[k - 1]!);
   });
@@ -569,5 +574,142 @@ describe("the computer's teams", () => {
     const sum = PARK_TEAMS.map((t) => t.players.reduce((s, p) => s + Object.entries(p.a).reduce((x, [k, v]) => x + (k === "iq" ? 0 : v), 0), 0));
     const mid = sum.reduce((x, y) => x + y, 0) / sum.length;
     for (const s of sum) expect(Math.abs(s - mid) / mid).toBeLessThan(0.06);
+  });
+});
+
+describe("his legs in the park", () => {
+  it("turning right round takes him about a fifth of a second, and he faces the new way by then", () => {
+    const g = live(new ParkGame(setup(5, "deep", [0], { first: 0 })));
+    const me = g.manOf(0)!;
+    const alone = () => g.sim.ents.forEach((e) => e !== me && Object.assign(e, { x: 2, y: 44, vx: 0, vy: 0, cd: 99 }));
+    for (let k = 0; k < 600 && !(g.has(0) && g.cleared && g.sim.phase === "live"); k++) g.step();
+    Object.assign(me, { x: 14, y: 36, vx: 0, vy: 0, cd: 0, mv: 0 });
+    g.stick(0, 1, 0);
+    for (let k = 0; k < 40; k++) (alone(), g.step());
+    const top = me.vx;
+    g.stick(0, -1, 0);
+    let n = 0;
+    while (n < 60 && !(me.vx < -top * 0.95 && Math.abs(Math.atan2(Math.sin(me.dir - Math.PI), Math.cos(me.dir - Math.PI))) < 0.15)) (alone(), g.step(), n++);
+    expect(n).toBeGreaterThan(6);
+    expect(n).toBeLessThanOrEqual(14);
+  });
+  it("B: a turn to the side is as quick as one right round, a slight one is as before, and A is as it was", () => {
+    // Steps until he has less than a tenth of his old way left in him, and how far he slid on it.
+    const turn = (ahead: boolean, deg: number) => {
+      const g = live(new ParkGame({ ...setup(5, "deep", [0], { first: 0 }), ahead }));
+      const me = g.manOf(0)!;
+      const alone = () => g.sim.ents.forEach((e) => e !== me && Object.assign(e, { x: 2, y: 44, vx: 0, vy: 0, cd: 99 }));
+      for (let k = 0; k < 600 && !(g.has(0) && g.cleared && g.sim.phase === "live"); k++) g.step();
+      Object.assign(me, { x: 14, y: 30, vx: 0, vy: 0, cd: 0, mv: 0 });
+      g.stick(0, 1, 0);
+      for (let k = 0; k < 40; k++) (alone(), g.step());
+      const a = (deg * Math.PI) / 180;
+      const [ux, uy] = [Math.cos(a), Math.sin(a)];
+      g.stick(0, ux, uy);
+      let n = 0;
+      while (n < 60 && Math.abs(me.vx * -uy + me.vy * ux) > 1.5) (alone(), g.step(), n++);
+      return n;
+    };
+    const [a90, b90, a40, b40] = [turn(false, 90), turn(true, 90), turn(false, 40), turn(true, 40)];
+    expect(b90).toBeLessThan(a90 * 0.75);
+    expect(b40).toBe(a40);
+  });
+});
+
+describe("after a dunk", () => {
+  // (New rules: 1.1 s was the dunk's own time when a check took three seconds; it has 0.8 s of a quicker one.)
+  it("the exchange begins no sooner than 0.8 s after it, he stays where he came down till then, and a tap skips it", () => {
+    let seen = 0;
+    for (let seed = 1; seed < 12 && seen < 4; seed++) {
+      const g = live(new ParkGame(setup(seed, "deep", [0], { first: 0 })));
+      let at = 0;
+      let dunk = -1;
+      for (let k = 0; k < 60 * 120 && !g.over; k++) {
+        g.step();
+        for (; at < g.sim.events.length; at++) {
+          const ev = g.sim.events[at]!;
+          if (ev.k === "make") dunk = ev.kind === "dunk" ? ev.n : -1;
+          if (ev.k === "check" && dunk >= 0) {
+            expect(ev.n - dunk).toBeGreaterThanOrEqual(QUICK.dunk - 1);
+            expect(ev.n - dunk).toBeLessThanOrEqual(CHECK.walk + CHECK.dunk - CHECK.moment + CHECK.more + 2);
+            seen++;
+            dunk = -1;
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("a teammate who has won the ball back", () => {
+  it("gives it to the person at once when he is free, inside the arc too, and never to a man who is covered", () => {
+    let [won, given, inside] = [0, 0, 0];
+    for (let seed = 1; seed <= 24; seed++) {
+      const g = live(new ParkGame(setup(seed, "deep", [0])));
+      const s = g.sim;
+      let at = 0;
+      let since = -1;
+      for (let k = 0; k < 60 * 90 && !g.over; k++) {
+        const me = g.manOf(0)!;
+        const free = s.openness(me);
+        const back = !g.cleared && !g.checking && s.phase === "live" && s.offTeam === 0;
+        const h = s.handler();
+        if (back && h && h.team === 0 && h !== me) {
+          if (since < 0) (since = s.n), won++;
+        } else if (!back) since = -1;
+        g.step();
+        for (; at < s.events.length; at++) {
+          const e = s.events[at]!;
+          if (e.k !== "pass" || !back || since < 0 || e.to !== me.i || s.ents[e.e]!.team !== 0) continue;
+          given++;
+          expect(free).toBeGreaterThan(-0.25);
+          if (Math.hypot(me.x - CT.rimX, me.y - CT.rimY) < 20) inside++;
+          since = -1;
+        }
+      }
+    }
+    expect(won).toBeGreaterThan(5);
+    expect(given / won).toBeGreaterThan(0.4);
+    expect(inside).toBeGreaterThan(0);
+  });
+});
+
+describe("two fingers on the ball", () => {
+  const game = (seed: number, skill: "good" | "masher") => {
+    const g = live(new ParkGame(setup(seed * 7, "deep", [0])));
+    const t = new ParkThumb(g, makeRng(seed + 1), skill);
+    const c = { first: 0, second: 0, steals: 0, late: 0 };
+    let at = g.sim.events.length;
+    let mine = false;
+    for (let k = 0; k < 60 * 60 * 5 && !g.over; k++) {
+      // (A new trip of theirs: what he had is gone.)
+      if (g.checking || g.sim.offTeam === 0) mine = false;
+      t.press();
+      g.step();
+      for (; at < g.sim.events.length; at++) {
+        const e = g.sim.events[at]!;
+        if (e.k === "tip" && g.sim.ents[e.by]!.team === 0) {
+          // (Every finger that leaves them the ball is a first one: there is never a second.)
+          expect(e.one).toBe(true);
+          if (mine) c.late++;
+          mine = true;
+          c.first++;
+        }
+        if (e.k === "steal" && g.sim.ents[e.by]!.team === 0) (c.steals++, mine && c.second++), (mine = false);
+      }
+    }
+    return c;
+  };
+  it("the second in one trip is his ball, and it is over with the trip", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "good"));
+    const sum = (k: "first" | "second" | "late") => all.reduce((a, c) => a + c[k], 0);
+    expect(sum("first")).toBeGreaterThan(15);
+    expect(sum("second")).toBeGreaterThan(2);
+    expect(sum("late")).toBe(0);
+  });
+  it("is nothing for a thumb that presses all the time", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "masher"));
+    expect(all.reduce((a, c) => a + c.second, 0)).toBeLessThanOrEqual(1);
   });
 });

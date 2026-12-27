@@ -31,6 +31,18 @@ describe("Park's page", () => {
     expect(html).not.toContain("Next up");
     expect(html).not.toContain("The Cage");
   });
+  it("has a game with a score to beat right after Play, and says the score instead of explaining it", () => {
+    const one = { name: "One on one", line: "Catch it over him.", short: "Four balls.", unit: "points", best: 0, onOpen: no };
+    const at = order(page(FOOTBALL_TEAMS, { feature: one }), ">Play<", "One on one", "Try it", "him</i>");
+    expect(at.every((v) => v >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    const played = page(FOOTBALL_TEAMS, { feature: { ...one, best: 22, prize: { name: "Gold gloves", at: 30 } } });
+    expect(played).toContain("Your best: 22");
+    expect(played).toContain("Beat it");
+    expect(played).toContain("Gold gloves at 30");
+    expect(played).toContain(">points<");
+    expect(page(FOOTBALL_TEAMS, { feature: { ...one, best: 31, prize: { name: "Gold gloves", at: 30 } } })).not.toContain("at 30<");
+  });
   it("stays short: what has to be read is under 190 words", () => {
     for (const teams of [PARK_TEAMS, FOOTBALL_TEAMS]) expect(words(page(teams))).toBeLessThan(190);
   });
@@ -39,5 +51,11 @@ describe("Park's page", () => {
     expect(nextUp(PARK_TEAMS, a, { [a]: [1, 0] })).toEqual({ id: b, why: "Next up" });
     expect(nextUp(PARK_TEAMS, a, { [a]: [0, 1] }).id).toBe(a);
     expect(nextUp(PARK_TEAMS, "nobody", {})).toEqual({ id: a, why: "Start with" });
+  });
+  it("has the open bill before the advice, and how many of the eight he has beaten, for whoever can't see the dots", () => {
+    const html = page(FOOTBALL_TEAMS, { next: { why: "Next up", name: FOOTBALL_TEAMS[1]!.name, line: "Get ahead early.", bill: "They beat you 26 to 22.", button: "Play", onPlay: no }, record: { [FOOTBALL_TEAMS[0]!.id]: [1, 0] } });
+    expect(html.indexOf("They beat you 26 to 22.")).toBeGreaterThan(0);
+    expect(html.indexOf("They beat you 26 to 22.")).toBeLessThan(html.indexOf("Get ahead early."));
+    expect(html).toContain('aria-label="1 of 8 beaten"');
   });
 });
