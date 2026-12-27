@@ -136,6 +136,30 @@ def lyWheel():
     return [apart(a, 0.26, [(0, 0), (8, 0), (19, 1)]), reach(apart(b, 0.20, [(0, 0), (8, 0), (20, 1)]), [(0, 0), (1, 0), (6, 1), (37, 1)])]
 
 
+# ── two men, and from in front (five on five and TWO ON TWO) ────────────────────────────────────────────────────────────────────────────────────────────
+@one("tkGang1", "Two men: one round his waist from behind, the other into his ribs from the far side; he drags them two steps, and all three go down going on", hit=True)
+def lyTwo():
+    n = 38
+    a = limbs(runner(n, [(0, 2.8), (6, 2.0), (13, 1.6), (n - 1, 1.4)], [(0, 0.2), (6, 0.42), (13, 0.68)], [(0, 0.52), (6, 0.47), (13, 0.42)]), "long", [(0, 0), (12, 0), (20, 1), (n - 1, 1)])
+    ball_out(a, 13, 20)
+    flung(a, 13, 23, 0.03, ((0.96, 0, -0.28), 0.80), (0.10, 1.75), low=0.15, snap=1.2)
+    b = comer(n, [(0, 3.0), (6, 2.1), (13, 1.6), (18, 0.6), (23, 0)], (0.13, -0.36), -0.03, [(0, 0.47), (7, 0.38), (16, 0.20)], [(0, 0.42), (7, 0.80), (16, 1.36)], arms="waist", shape="waist", at=(4, 11), up=0.04)
+    c = comer(n, [(0, 2.9), (6, 2.0), (14, 1.6), (20, 0.7), (25, 0)], (-0.36, -0.10), 0.16, [(0, 0.49), (8, 0.48), (19, 0.22)], [(0, 0.32), (8, 0.56), (19, 1.34)], at=(9, 17), up=0.05)
+    men = fight([a, b, c], [PIN(n, 21, 2), PIN(n, 14, 3), PIN(n, 15, 3)], [LAID] * 3, grips=[(1, "handp", 0, "hips", 0.13, 3, 14), (1, "handn", 0, "hips", 0.13, 3, 14), (2, "handp", 0, "chest", 0.14, 4, 15)], size=[1, 1.05, 1.0], ground_mu=0.42)
+    return [apart(men[0], 0.26, [(0, 0), (12, 0), (23, 1)]), clear(apart(men[1], 0.22, [(0, 0), (12, 0), (22, 1)]), 8, 14), clear(apart(men[2], 0.22, [(0, 0), (12, 0), (23, 1)]), 8, 14)]
+
+
+@one("tkFront3", "From in front at his shins: the man throws himself low, takes both feet away, and he flies over him full length, the ball out", hit=True)
+def lyScoop():
+    n = 38
+    a = limbs(runner(n, [(0, 2.9), (4, 2.4), (n - 1, 1.9)], [(0, 0.2), (4, 0.45)], [(0, 0.52), (4, 0.50)]), "long", [(0, 0), (4, 0.1), (13, 1), (n - 1, 1)])
+    ball_out(a, 6, 14)
+    flung(a, 4, 18, 0.13, ((0.99, 0, 0.10), 1.08), (-0.05, 2.7), low=0.15, snap=1.25)
+    b = comer(n, [(0, 2.4), (4, 1.4), (9, 0.4), (13, 0)], (0.04, 0.66), PI2, [(0, 0.34), (4, 0.24), (9, 0.145)], [(0, 1.00), (4, 1.32), (9, 1.50)], arms="low", shape="long", at=(1, 8))
+    a, b = fight([a, b], [PIN(n, 17, 2), PIN(n, 10, 3)], [LAID, LAID], grips=[(1, "handp", 0, "footn", 0.09, 3, 7)], size=[1, 1.1], ground_mu=0.45)
+    return [apart(a, 0.24, [(0, 0), (6, 0), (17, 1)]), apart(b, 0.22, [(0, 0), (4, 0), (12, 1)])]
+
+
 # ── the lunge that a cut has answered: he comes out of it on his own, the way he was going, and is on his feet again as the rules let him run ────────────────
 RUN = dict(e="io", h=(0, 0.50, 0.02), t=(0.42, 0, 0), b=(0.12, 0, 0), l=(0.21, 0.70, 0.20), r=(0.22, 0.66, -0.10), lf=(-0.2, 0.6, 0.7), rf=(0, -0.5, 0.7), lp=(-0.9, 0, 0), rp=(-0.9, 0, 0), le=(0.6, -0.6, -0.6), re=(0.6, -0.3, -0.8), eye=(0, 0.8, 4))
 OUT = dict(e="io", h=(0, 0.44, -0.20), t=(1.16, 0, 0), b=(0.02, 0, 0), l=(0.19, 1.09, 0.18), r=(0.17, 1.10, 0.16), lf=(-0.15, 0.55, 0.82), rf=(-0.15, 0.55, 0.82), lp=(-0.9, 0, 0.2), rp=(-0.9, 0, 0.2), le=(0.7, -0.6, -0.2), re=(0.7, -0.6, -0.2), eye=(0, 0.6, 3))

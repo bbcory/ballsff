@@ -27,8 +27,8 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, gangDown, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, OUT_OF_THE_AIR, shortOf, SLIDES, UP_FROM } from "./run-after";
-import { RunOne, STRUT, struts } from "./run-one";
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, shortOf, SLIDES, UP_FROM } from "./run-after";
+import { moveLook, RunOne, STRUT, struts } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
@@ -657,7 +657,7 @@ export class Rig {
   }
   /** The made move he is in (scripts/athlete/football), if any, and the ground it is drawn on when it has its own: a spot
    *  and a heading both men in a tackle share. */
-  private own: { id: string; ground: { x: number; z: number; face: number } | null; flip: boolean } | null = null;
+  private own: { id: string; ground: { x: number; z: number; face: number } | null; flip: boolean; /** The ground slides back under him: this far in all (scene), at this speed of the move, begun so long ago. */ tow?: { x: number; z: number; speed: number; t: number } } | null = null;
   /** The last one of each kind he showed, and how many moves he has made this down. */
   readonly last: Record<string, string> = {};
   nth = 0;
@@ -734,13 +734,13 @@ export class Rig {
   /** The hand he is going to get on a pass: which, and how long into the move it meets the ball (seconds). */
   swing: { id: string; flip: boolean; at: number; air: object } | null = null;
   /** Starts a made move. False if he can't show it (the plain old bodies). */
-  show(id: string, o: { /** Athlete.keeps */ keeps?: boolean; flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number; /** So long it takes in all (seconds). */ secs?: number } = {}): boolean {
+  show(id: string, o: { /** Athlete.keeps */ keeps?: boolean; tow?: { x: number; z: number; speed: number }; flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number; /** So long it takes in all (seconds). */ secs?: number } = {}): boolean {
     if (!this.ath || !isFootballMove(id)) return false;
     // (Its pack may still be on its way: then what it is like. Settled once, here.)
     if (arcadeFootball()) id = ready(id, "nfl");
     this.act = null;
     this.amble = false;
-    this.own = { id, ground: o.ground ? { x: o.ground.x - HALF, z: -o.ground.y, face: o.ground.face } : null, flip: !!o.flip };
+    this.own = { id, ground: o.ground ? { x: o.ground.x - HALF, z: -o.ground.y, face: o.ground.face } : null, flip: !!o.flip, ...(o.tow ? { tow: { ...o.tow, t: 0 } } : {}) };
     this.ath.keeps = !!o.keeps;
     this.ath.play(id as FootballMove, o.secs ?? (lengthOf(id as FootballMove) * (1 - (o.from ?? 0))) / (o.speed ?? 1), { mirror: !!o.flip, in: o.in ?? 0.07, out: o.out ?? 0.2, hold: !!o.hold, far: o.far ?? 1, top: !!o.top, ...(o.from ? { from: o.from } : {}) });
     this.taking = null;
@@ -911,7 +911,7 @@ export class Rig {
     if (r.t >= r.secs) this.room = null;
   }
   /** Where he is on the grass, whatever shape he is in: the middle of his hips and feet (the game's yards). */
-  middle(): { x: number; y: number } | null {
+  stoodOn(): { x: number; y: number } | null {
     if (!this.ath) return null;
     let [x, y] = [0, 0];
     for (const i of [0, BI.footp, BI.footn]) (x += this.ath.bones[i]!.getWorldPosition(_b1).x / 3), (y -= _b1.z / 3);
@@ -919,7 +919,7 @@ export class Rig {
   }
   /** Where he will be standing once he is up: off his back over his feet, off his belly over his hips. */
   standsUpAt(flat: boolean): { x: number; y: number } | null {
-    const h = this.hipsAt(), m = this.middle();
+    const h = this.hipsAt(), m = this.stoodOn();
     return !h || !m || flat ? h : { x: (m.x * 3 - h.x) / 2, y: (m.y * 3 - h.y) / 2 };
   }
   getsUp(...how: Parameters<Rig["rise"]>) {
@@ -1051,6 +1051,11 @@ export class Rig {
     // In a move with its own ground he is drawn there; what he was doing is carried over into it (`from`).
     if (this.own && this.ath && this.ath.playing !== this.own.id) this.own = this.taking = null;
     if (this.room) this.makingRoom(dt);
+    if (this.own?.tow && this.own.ground) {
+      const w = this.own.tow, was = onHisWay(w.t * 30 * w.speed), k = onHisWay((w.t += dt) * 30 * w.speed) - was;
+      this.own.ground.x += w.x * k;
+      this.own.ground.z += w.z * k;
+    }
     const gr = this.own?.ground;
     this.from = null;
     if (gr && this.ath) {
@@ -2899,6 +2904,21 @@ export class Stage {
   private lot(sim: PlaySim): boolean {
     return !sim.free && arcadeFootball() && !!parkField() && has("lyDrag", "nfl");
   }
+  /** Five on five at the Lot: his jukes, spins and hurdles are the ones of ONE ON ONE (run-one.ts), never the same twice running. */
+  private lotMoves = 0;
+  private moves(sim: PlaySim, kind: "juke" | "spin" | "hurdle", car: Ent, run: Rig): boolean {
+    const to = kind === "juke" ? (sim.mirrorAct ? 0 : ((sim as unknown as { jukeDir?: number }).jukeDir ?? 0)) || Math.sign(car.vx) || 1 : Math.sign(car.vx) || 1, way = to * Math.cos(run.heading) < 0 ? -1 : 1;
+    const near = Math.min(99, ...sim.ents.filter((x) => x.side !== car.side && x.stun <= 0 && x.pose !== "down").map((x) => Math.hypot(x.x - car.x, x.y - car.y)));
+    const look = moveLook({ kind, way, speed: Math.hypot(car.vx, car.vy), won: near < 2.5 ? true : null }, near, this.lotMoves++, run.last["one"]);
+    if (!look) return false;
+    run.last["one"] = look.id;
+    return run.show(look.id, { in: 0.06, out: 0.14, secs: look.secs, from: look.from });
+  }
+  /** What the ground slides back under a tackle that goes only a share of its way (run-after.ts `lotDown`). */
+  private towed(t: { id: string; speed: number; share: number }, face: number, tall: number) {
+    const back = (1 - t.share) * goesOn(t.id) * tall;
+    return back > 0.05 ? { x: -Math.sin(face) * back, z: Math.cos(face) * back, speed: t.speed } : undefined;
+  }
   events(sim: PlaySim, events: string[]) {
     if (events.length && !sim.free && parkField()) void want("nfl-lay");
     for (const ev of events) {
@@ -3017,7 +3037,7 @@ export class Stage {
     if (!him || !foe) return false;
     const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing) || (has("lyWrap", "nfl") && "stands")), side = (r: Rig) => turn(him.heading, Math.atan2(r.spot[0] - x, r.spot[1] - y));
     // (TWO ON TWO: the other corner has him too, from the other side.)
-    const other = air || over ? undefined : others.map((id) => this.rigs.get(id)).find((r): r is Rig => !!r && r !== foe && !/^(ly|tk|ls|ov(Slide|Pound)|up|ad)/.test(r.doing) && Math.hypot(r.spot[0] - x, r.spot[1] - y) < HELPS && side(r) * (from || 1) < 0), both = other && has("tkGang3", "nfl") ? gangDown(from, this.lastDown) : null;
+    const other = air || over ? undefined : others.map((id) => this.rigs.get(id)).find((r): r is Rig => !!r && r !== foe && !/^(ly|tk|ls|ov(Slide|Pound)|up|ad)/.test(r.doing) && Math.hypot(r.spot[0] - x, r.spot[1] - y) < HELPS && side(r) * (from || 1) < 0), both = other && has("tkGang3", "nfl") ? gangDown(from, this.lastDown, has("lyTwo", "nfl")) : null;
     const first = both ?? bringDown(from, this.lastDown, this.tackles++, over, laid);
     // (Lying over the goal line without a touchdown would look like robbery.)
     const stopped = over || air || !has("tkSling", "nfl") ? null : shortOf(first.id, from, left, him.tall, this.tackles, this.lastDown);
@@ -3215,7 +3235,7 @@ export class Stage {
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
       else if (m && /^(tk|ly)/.test(r.doing) && w.t - this.fellAt > LIES + (/[bc]$/.test(r.doing) ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
-        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle|Ride))$/.test(r.doing);
+        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle|Ride|Two|Scoop))$/.test(r.doing);
         this.offHim(r, e, true, belly || r.lies().face ? 1.6 : 2.4, belly);
       }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
@@ -4481,6 +4501,7 @@ export class Stage {
       r.before = { kind: /^stiff/.test(id) ? "stiff" : kind, at: sim.t };
       return (r.last[kind] = id);
     };
+    if (ev === "hurdle" && run && car && this.lot(sim) && !this.overhead(sim)) return this.moves(sim, ev, car, run);
     if (ev === "hurdle") return !!run && run.show(this.overhead(sim) ? "hurdle4" : more(ev, "hurdle", run), { flip: run.ballArm === 0 });
     if (ev === "stiff") return !!run && run.show(more(ev, "stiff2", run), { flip: run.ballArm === 0 });
     if (ev === "wrap") {
@@ -4550,6 +4571,7 @@ export class Stage {
         const a = turn(run.heading, Math.atan2(f.x - car.x, f.y - car.y));
         side = Math.abs(a) > 0.7 && a > 0 === (run.ballArm === 0);
       }
+      if ((ev === "juke" || ev === "spin") && this.lot(sim)) return this.moves(sim, ev, car, run);
       const own = set(car.id, ev === "truck" ? "power" : ev);
       const goal = 100 - sim.o.los - car.y < 4;
       const id = more(ev, ballMove(ev, run.about(car), when(run), run.last[ev], own, { side, goal }), run, own, goal);
@@ -4759,17 +4781,18 @@ export class Stage {
       // (At the Lot what has just been seen isn't seen again: the big hit or the pile of a moment ago is a tackle by one man now.)
       const said = this.lot(sim) && first === this.lastDown ? tackleMove({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", load, close, heavier: (by.p.wt || 210) - (it.p.wt || 210), help: false, more: false }, foe.about(by), when(foe) + when(him), first, set(by.id, "tackle")) : first;
       // (At the Lot never the same twice running, whoever it is; and at full speed the ones that go on the way he ran: run-after.ts.)
-      const lot = this.lot(sim) && ev !== "sack" ? lotDown({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), lines: [this.toGo - it.y, 100 - sim.o.los - it.y], left: cx, right: FIELD_W - cx, aside: Math.sin(going), said }, this.lastDown, this.tackles) : null, id = lot?.id ?? said;
+      const lot = this.lot(sim) && ev !== "sack" ? lotDown({ from, runner: Math.hypot(it.vx, it.vy), tall: him.tall, lines: [this.toGo - it.y, 100 - sim.o.los - it.y], help: !!help, hard: this.hard === sim, said }, this.lastDown, this.tackles) : null;
+      const kept = lot ? keepIn(lot, cx, going, him.tall, FIELD_W) : null, id = kept?.t.id ?? said, tow = kept ? this.towed(kept.t, kept.face, him.tall) : undefined;
       if (lot) this.tackles++;
       this.lastDown = him.last["down"] = foe.last["tackle"] = id;
       // Made with the tackler coming from the runner's left.
-      const o = { flip: from > 0, hold: true, in: 0.1, ...(lot ? { speed: lot.speed } : {}), keeps: this.lot(sim), ground: { x: cx, y: cy, face: going } };
+      const o = { flip: from > 0, hold: true, in: 0.1, ...(lot ? { speed: lot.speed } : {}), keeps: this.lot(sim), ground: { x: cx, y: cy, face: kept?.face ?? going }, ...(tow ? { tow } : {}) };
       him.show(id, o);
       // (Arcade: the further the game has a tackler from where the move starts him, the longer he takes to get into it. Nobody is snapped there.)
       const into = (f: Ent) => (arcadeFootball() ? { in: clamp(0.1 + 0.1 * Math.abs(Math.hypot(f.x - it.x, f.y - it.y) - 1.3), 0.12, 0.28) } : {});
       foe.show(`${id}b`, { ...o, ...into(by), far: him.tall / foe.tall });
       this.laid.add(by.id);
-      const two = help && id.startsWith("tkGang") ? this.rigs.get(help.id) : undefined;
+      const two = help && /^(tkGang|lyTwo)/.test(id) ? this.rigs.get(help.id) : undefined;
       const three = more && id === "tkGang2" ? this.rigs.get(more.id) : undefined;
       if (three && more) {
         three.show("tkGang2d", { ...o, ...into(more), far: him.tall / three.tall });
@@ -5609,7 +5632,7 @@ export class Stage {
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
-      const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.middle() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
+      const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.stoodOn() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
       // (He gets up and runs on from where he is seen: the ring goes with him, it doesn't jump over to where the rules have him.)
       const by = this.ringBy, to = r ? [r.x - mine.x - mx, r.y - mine.y - my] : own1 && sim.free && Math.hypot(...by) > 0.05 ? [own1.spot[0] - mine.x - mx, own1.spot[1] - mine.y - my] : [0, 0], q = this.ringOf === mine.id && Math.hypot(to[0]! - by[0], to[1]! - by[1]) < 6 ? 1 - Math.exp(-Math.min(o.wall ?? 1 / 60, 0.1) * 12) : 1;
       this.ringOf = mine.id;

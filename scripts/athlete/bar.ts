@@ -203,8 +203,8 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
     // (The corner of nfl-lay is laid out in his dive already when he has the man: he comes into it from there, as in the game.)
-    if (f === before - 17 && /^(ly(?!Wrap|Ride|Wheel)[A-Z]\w*b|ls[A-Z]\w*|lnShed)$/.test(id)) ath.play("ovLunge" as never, 34 / 30 / 0.95, { mirror: o.mirror });
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : /^(ly(?!Wrap|Ride|Wheel)[A-Z]\w*b|ls[A-Z]\w*|lnShed)$/.test(id) ? { in: 0.12 } : {}) });
+    if (f === before - 17 && /^(ly(?!Wrap|Ride|Wheel|Two|Scoop)[A-Z]\w*b|ls[A-Z]\w*|lnShed)$/.test(id)) ath.play("ovLunge" as never, 34 / 30 / 0.95, { mirror: o.mirror });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : /^(ly(?!Wrap|Ride|Wheel|Two|Scoop)[A-Z]\w*b|ls[A-Z]\w*|lnShed)$/.test(id) ? { in: 0.12 } : {}) });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
