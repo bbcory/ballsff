@@ -5,7 +5,7 @@ import { dice, type SoundId } from "./bodies";
 import { Ear } from "./ear";
 import { FootEar } from "./foot";
 import { HoopEar } from "./hoops";
-import { everySound, SWITCHES } from "./switches";
+import { everySound, STEPS, SWITCHES } from "./switches";
 
 const ON = [
   "catchTwo",
@@ -39,11 +39,21 @@ describe("what ships: the few sounds everybody knows", () => {
       ear.say(id, 0.4);
       for (const c of ear.take()) {
         expect(ON, id).toContain(c.id);
-        expect([c.rate, c.vol], id).toEqual([1, 0.4]);
+        expect(c.rate, id).toBe(1);
+        expect(STEPS[c.id]!, id).toContain(c.vol);
         heard.set(c.id, (heard.get(c.id) ?? 0) + 1);
       }
     }
     expect(heard.size).toBe(ON.length);
+  });
+  it("loud in steps by the cause: a soft dribble and a hard one, and nothing between", () => {
+    const vols = new Set<number>();
+    for (let v = 0.05; v <= 0.6; v += 0.01) {
+      const ear = new Ear("arena", dice(3));
+      ear.say("woodHard", v);
+      for (const c of ear.take()) vols.add(c.vol);
+    }
+    expect([...vols]).toEqual([...STEPS.woodHard!]);
   });
   it("no crowd, no voices, no notes: not from the street's people either", () => {
     for (const venue of ["cage", "lot", "arena", "stadium", "gym"] as const) {

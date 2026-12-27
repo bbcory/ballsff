@@ -7,6 +7,8 @@ export type Cut = readonly [from: number, long: number];
 export interface Tape {
   file: string;
   cuts: Partial<Record<SoundId, readonly Cut[]>>;
+  /** Against the others (1, or not there = as the game says it). */
+  loud?: Partial<Record<SoundId, number>>;
 }
 /** Empty until Cory has said yes to the recordings: then nothing is fetched at all. */
 export const TAPES: Partial<Record<Sport, Tape>> = {};

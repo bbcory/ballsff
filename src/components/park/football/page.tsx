@@ -2,6 +2,7 @@
  * Football's Park page: the way into five on five at the Lot, from Gameday's football page (behind the same arcade switch as basketball's,
  * components/park/play.tsx). It reads what the phone remembers, opens a game against the team he taps, and takes him back here after it.
  */
+import { readyTapes } from "@/components/rebuild/gameday/audio/play";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/gameday/parts";
 import { useParkClothes } from "@/components/park/clothes/in-game";
@@ -51,6 +52,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   useParkClothes();
   // (While he chooses, the game's own code is fetched ahead.)
   useEffect(() => void game().catch(() => undefined), []);
+  // (The recordings, before a game is opened.)
+  useEffect(() => void (arcadeOn() && readyTapes()), []);
   // (And the Lot and the men's paint are made ahead on the stage the game will take: park/warm.ts. Stopped at his tap.)
   const ahead = useRef<() => void>(() => undefined);
   useEffect(() => {

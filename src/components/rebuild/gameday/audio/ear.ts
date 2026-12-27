@@ -9,7 +9,7 @@
  */
 import type { Rand, SoundId } from "./bodies";
 import { takesOf } from "./clips";
-import { heardAs } from "./switches";
+import { heardAs, stepOf } from "./switches";
 
 /** Where a thing is in the picture: −1 left … 1 right, and how near it is beside his own man (1 = as near as him). */
 export interface Where {
@@ -311,7 +311,7 @@ export class Ear {
       id,
       take,
       // (No two heights or loudnesses by chance: the same cause, the same sound.)
-      vol: v,
+      vol: stepOf(id, v),
       pan: clamp(where.pan, -1, 1) * 0.75,
       rate: 1,
       at,
