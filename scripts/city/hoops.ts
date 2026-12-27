@@ -20,7 +20,7 @@ import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
-import { across, leaves, MEET, saysWay, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, town } from "./town";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -227,6 +227,41 @@ async function other(id: Id, rest: () => Promise<void>, pieces: [string, number]
   pieces.push(["first picture", Math.round(performance.now() - d0)]);
   next = s;
 }
+/** What stands beside Coral Street, while he is there or in the football part: one of the two, never both. */
+let beside: "hoops" | "field" = "hoops";
+if (town.on) {
+  town.there.hoops = () => beside === "hoops" && !building;
+  town.there.field = () => beside === "field" && !building;
+  town.beside = async (part) => {
+    if (part === "coral" || building || beside === part || town.at !== "coral" || nextId !== "coral" || !town.field) return;
+    building = "street";
+    const t = performance.now();
+    let since = t, worst = 0;
+    const rest = async () => {
+      if (performance.now() - since < 5) return;
+      worst = Math.max(worst, performance.now() - since);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      since = performance.now();
+    };
+    if (part === "field") {
+      now.gone();
+      await town.field.build(rest);
+    } else {
+      town.field.gone();
+      const s = await stand("street", rest);
+      await rest();
+      await r.compileAsync(s.scene, cam);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      s.place.tick(num("t", 40));
+      seen(s);
+      now = s;
+    }
+    if (town.at === "coral") town.draw?.();
+    beside = part;
+    building = null;
+    (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([part, Math.round(performance.now() - t), Math.round(worst)]);
+  };
+}
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await r.compileAsync(now.scene, cam);
@@ -260,7 +295,7 @@ const count = () => {
 };
 if (!town.on) count();
 /** What the graphics chip holds right now. */
-(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [now.id, nextId] : [now.id], building });
+(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [beside === "field" ? "field" : now.id, nextId] : [now.id], building });
 if (!town.on) document.title = "done";
 if (LIVE) {
   let last = performance.now();
@@ -428,8 +463,8 @@ if (LIVE) {
       const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
       const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
       pushing = p.much > 0;
-      if (p.much <= 0) bend = 0;
-      else if (!bend) pushed = Math.atan2(p.y, p.x);
+      bend = bent(bend, pushed, pushing ? Math.atan2(p.y, p.x) : null);
+      if (pushing && !bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
       const want = turning ? 0 : paceOf(p.much);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
@@ -457,7 +492,7 @@ if (LIVE) {
       if (Ht > W) c.to[1] = -3;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
-      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.z, me.heading, true) : "";
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
       if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
       // (Which street is the nearest from here.)
       const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));

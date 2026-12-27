@@ -25,7 +25,9 @@ export type Caster =
   | { crown: [number, number]; h: number; r: number }
   | { line: [number, number, number, number]; h: number; a: number };
 
-const feet = (c: C2) => c.setTransform(1024 / AREA.w, 0, 0, 1024 / AREA.d, -AREA.x0 * (1024 / AREA.w), -AREA.z0 * (1024 / AREA.d));
+/** Another piece of town: what its painting covers, and who paints it (corner-ground.ts lights and draws it all the same). */
+export type Area = { readonly x0: number; readonly z0: number; readonly w: number; readonly d: number };
+const feet = (c: C2, A: Area = AREA) => c.setTransform(1024 / A.w, 0, 0, 1024 / A.d, -A.x0 * (1024 / A.w), -A.z0 * (1024 / A.d));
 
 function hull(pts: [number, number][]): [number, number][] {
   const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -382,15 +384,15 @@ function painting(p: GroundPlan): Atlas {
 }
 
 /** The ground's light: lamp pools in color, and how deep in shadow each spot is by day in the fourth channel. */
-function lighting(p: GroundPlan): Atlas {
+function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A: Area = AREA): Atlas {
   const a = new Atlas(1024, 1024);
   a.slot(1024, 1024, (c, g) => {
     c.save();
     g.save();
-    feet(c);
-    feet(g);
+    feet(c, A);
+    feet(g, A);
     c.fillStyle = "#000";
-    c.fillRect(AREA.x0, AREA.z0, AREA.w, AREA.d);
+    c.fillRect(A.x0, A.z0, A.w, A.d);
     c.globalCompositeOperation = "lighter";
     const pool = (x: number, z: number, rx: number, rz: number, col: THREE.Color, k: number) => {
       c.save();
@@ -419,7 +421,7 @@ function lighting(p: GroundPlan): Atlas {
     // Shadows: every caster laid along the ground away from the sun.
     const [dx, dz] = [-p.sun.x / p.sun.y, -p.sun.z / p.sun.y];
     g.fillStyle = "#000";
-    g.fillRect(AREA.x0, AREA.z0, AREA.w, AREA.d);
+    g.fillRect(A.x0, A.z0, A.w, A.d);
     g.filter = "blur(2.5px)";
     const fill = (pts: [number, number][], alpha: number) => {
       const h2 = hull(pts);
@@ -474,7 +476,8 @@ export interface GroundLight {
 }
 
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined): Promise<THREE.Mesh> {
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab }): Promise<THREE.Mesh> {
+  const A = of?.area ?? AREA;
   const pos: number[] = [];
   const side: number[] = [];
   const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
@@ -484,8 +487,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
     }
   };
   const flat = (s: Slab, y: number) => quad([s.x0, y, s.z1], [s.x1, y, s.z1], [s.x1, y, s.z0], [s.x0, y, s.z0], 1);
-  flat({ x0: -700, x1: 700, z0: -214, z1: 80 }, 0);
-  for (const s of [...p.walks, p.boards]) {
+  flat(of?.all ?? { x0: -700, x1: 700, z0: -214, z1: 80 }, 0);
+  for (const s of of ? p.walks : [...p.walks, p.boards]) {
     flat(s, 0.5);
     quad([s.x0, 0, s.z1], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x0, 0.5, s.z1], 0.82);
     quad([s.x0, 0, s.z0], [s.x1, 0, s.z0], [s.x1, 0.5, s.z0], [s.x0, 0.5, s.z0], 0.6);
@@ -496,11 +499,11 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
   // (Painted and sent to the graphics chip a piece at a time, as the other streets' is.)
-  const a = painting(p);
+  const a = of?.paint ?? painting(p);
   await rest();
   const paint = await sheetOf(a, keep, aniso, rest);
   await rest();
-  const b = lighting(p);
+  const b = lighting(p, A);
   await rest();
   const light = await sheetOf(b, keep, 1, rest);
   // (Light and the stuff it lies on are numbers, not colors.)
@@ -523,7 +526,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         hazeNight: { value: l.hazeNight },
         thick: { value: l.thick },
         clear: { value: l.clear },
-        area: { value: new THREE.Vector4(AREA.x0, AREA.z0, AREA.w, AREA.d) },
+        area: { value: new THREE.Vector4(A.x0, A.z0, A.w, A.d) },
       },
       vertexShader: `attribute float aSide; varying vec3 vW; varying float vSide;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
