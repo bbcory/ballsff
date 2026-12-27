@@ -60,8 +60,8 @@ def lySide():
     n = 38
     # (He slides on out of the arms: getting up he would stand in the man under him.)
     a = limbs(runner(n, [(0, 2.9), (3, 2.4), (n - 1, 2.0)], [(0, 0.2), (4, 0.30)], [(0, 0.52), (4, 0.50)]), "split", [(0, 0), (3, 0.3), (9, 0.6), (18, 0.55), (n - 1, 0.55)])
-    flung(a, 3, 14, 0.07, ((0.62, 0, 0.78), 1.40), (-0.95, 2.1), low=0.15, snap=1.3)
-    b = diver(n, [(0, 3.1), (4, 2.5), (12, 1.7), (17, 0.4), (21, 0)], (0.42, -0.36), -0.62, hit=3)
+    flung(a, 3, 14, 0.07, ((0.62, 0, 0.78), 1.40), (-0.95, 2.3), low=0.15, snap=1.3)
+    b = diver(n, [(0, 3.1), (4, 2.5), (11, 1.6), (15, 0.3), (18, 0)], (0.42, -0.36), -0.62, hit=3)
     a, b = fight([a, b], [PIN(n, 15, 2), PIN(n, 12, 3)], [LAID, LAID], grips=[(1, "handp", 0, "thighp", 0.12, 4, 13), (1, "handn", 0, "thighn", 0.13, 5, 13)], size=[1, 1.15], ground_mu=0.42)
     return [reach(apart(a, 0.35, [(0, 0), (8, 0), (18, 0.8), (37, 1)]), ((0, 0), (12, 0), (22, 1)), at=(0.36, 0.84, 0.14), sides="p", up=(0.5, 0.7, 0.4)), clear(apart(b, 0.20, [(0, 0), (4, 0), (9, 0.6), (22, 1)]), 2, 8)]
 
@@ -70,9 +70,9 @@ def lySide():
 def lyBig():
     n = 38
     a = limbs(runner(n, [(0, 2.8), (3, 2.2), (n - 1, 2.0)], [(0, 0.2), (3, 0.05)], [(0, 0.52)]), "sit", [(0, 0), (2, 0.1), (7, 0.7), (16, 0.3), (n - 1, 0.1)])
-    flung(a, 2, 16, 0.20, ((0.18, 0, 0.98), 1.50), (-1.75, 1.35), low=0.15, snap=1.5)
-    b = diver(n, [(0, 3.4), (3, 3.0), (15, 2.3), (23, 0.8), (30, 0)], (0.46, -0.24), -0.95, hit=2, high=((0, 0.50), (6, 0.54), (17, 0.26)), over=((0, 1.05), (6, 0.95), (17, 1.35)), lo=0.76)
-    a, b = fight([a, b], [PIN(n, 16, 2), PIN(n, 15, 2)], [LAID, LAID], grips=[(1, "handp", 0, "chest", 0.15, 4, 16)], size=[1, 1.35], ground_mu=0.38)
+    flung(a, 2, 16, 0.20, ((0.18, 0, 0.98), 1.50), (-1.75, 1.75), low=0.15, snap=1.5)
+    b = diver(n, [(0, 3.4), (3, 3.0), (12, 2.2), (17, 0.7), (22, 0)], (0.46, -0.24), -0.95, hit=2, high=((0, 0.50), (6, 0.54), (17, 0.26)), over=((0, 1.05), (6, 0.95), (17, 1.35)), lo=0.76)
+    a, b = fight([a, b], [PIN(n, 16, 2), PIN(n, 15, 2)], [LAID, LAID], grips=[(1, "handp", 0, "chest", 0.15, 4, 12)], size=[1, 1.35], ground_mu=0.38)
     return [apart(a, 0.26, [(0, 0), (6, 0), (17, 1)]), clear(apart(b, 0.24, [(0, 0), (7, 0), (14, 1)]), 7, 14)]
 
 
@@ -99,6 +99,40 @@ def lyAnkle():
     b = diver(n, [(0, 3.0), (5, 2.5), (13, 1.9), (18, 0.7), (24, 0)], (0.17, -0.66), -0.05, hit=1, high=((0, 0.44), (5, 0.24), (9, 0.145)), over=((0, 1.14), (5, 1.40), (9, 1.50)), shape="long", close=0.10, lo=1.02)
     a, b = fight([a, b], [PIN(n, 23, 3), PIN(n, 15, 3)], [[(0, 0.4), (24, 0.12), (33, 0.02), (37, 0.006)], LAID], grips=[(1, "handn", 0, "footp", 0.08, 3, 15)], size=[1, 1.0], ground_mu=0.42)
     return [apart(a, 0.22, [(0, 0), (12, 0), (24, 1)]), apart(b, 0.20, [(0, 0), (5, 0), (15, 1)])]
+
+
+# ── on his feet: he has run him down without a dive (nearly every second tackle) ──────────────────────────────────────────────────────────────────────────
+# (As fast as the two of them run, and they go down going on. In all of them the corner ends up BEHIND or beside the man: he gets up first, and his feet must have grass.)
+@one("tkSide1", "Run down from the side: arms round his waist, two steps leaning on each other, and they tip over together and slide", hit=True)
+def lyWrap():
+    n = 38
+    a = limbs(runner(n, [(0, 2.9), (6, 2.3), (12, 2.0), (n - 1, 1.7)], [(0, 0.2), (6, 0.34), (12, 0.50)], [(0, 0.52), (6, 0.48), (12, 0.43)]), "split", [(0, 0), (11, 0.1), (18, 0.55), (n - 1, 0.5)])
+    flung(a, 11, 20, 0.04, ((0.55, 0, 0.84), 1.30), (-0.70, 2.0), low=0.15, snap=1.2)
+    b = comer(n, [(0, 3.0), (6, 2.4), (12, 2.0), (17, 0.8), (22, 0)], (0.29, -0.18), -0.11, [(0, 0.48), (8, 0.42), (18, 0.18)], [(0, 0.40), (8, 0.68), (18, 1.38)], arms="waist", shape="waist", at=(9, 16))
+    a, b = fight([a, b], [PIN(n, 18, 2), PIN(n, 13, 3)], [LAID, LAID], grips=[(1, "handp", 0, "hips", 0.13, 3, 15), (1, "handn", 0, "hips", 0.13, 3, 15)], size=[1, 1.1], ground_mu=0.42)
+    return [apart(a, 0.30, [(0, 0), (12, 0), (22, 1)]), clear(apart(b, 0.20, [(0, 0), (12, 0), (22, 1)]), 14, 20)]
+
+
+@one("tkBack3", "Run down from behind: up on his back, arms round his shoulders; he carries him three steps, his legs give, and the man slides off beside him", hit=True)
+def lyRide():
+    n = 38
+    v = [(0, 2.9), (6, 2.2), (14, 1.8), (22, 1.3), (n - 1, 1.0)]
+    a = limbs(runner(n, v, [(0, 0.2), (5, 0.48), (12, 0.80), (20, 1.02)], [(0, 0.52), (6, 0.46), (14, 0.41)]), "long", [(0, 0), (15, 0), (23, 1), (n - 1, 1)])
+    ball_out(a, 14, 21)
+    flung(a, 16, 25, 0.03, (X, 0.52), (-0.15, 1.7), low=0.15, snap=1.2)
+    b = comer(n, [(0, 3.0), (6, 2.3), (14, 1.8), (20, 0.9), (26, 0)], (0.08, -0.32), 0.10, [(0, 0.50), (6, 0.60), (14, 0.52), (24, 0.17)], [(0, 0.28), (6, 0.52), (14, 0.85), (24, 1.42)], tip=[(0, 0), (14, 0), (24, 0.25)], shape="wrap", at=(3, 9), up=0.04)
+    a, b = fight([a, b], [PIN(n, 23, 3), PIN(n, 16, 3)], [[(0, 0.45), (22, 0.12), (33, 0.02), (37, 0.006)]] * 2, grips=[(1, "handp", 0, "chest", 0.14, 3, 17), (1, "handn", 0, "chest", 0.14, 3, 17)], size=[1, 1.0], ground_mu=0.45)
+    return [apart(a, 0.24, [(0, 0), (14, 0), (25, 1)]), clear(apart(b, 0.22, [(0, 0), (12, 0), (24, 1)]), 17, 23)]
+
+
+@one("tkSwing", "Run down from the side: caught round the chest at full speed, the two of them wheel half round each other and land one behind the other", hit=True)
+def lyWheel():
+    n = 38
+    a = swung(limbs(runner(n, [(0, 2.9), (5, 2.2), (n - 1, 1.8)]), "split", [(0, 0), (5, 0.2), (11, 0.5), (19, 0.2), (n - 1, 0.2)]), [(0, 0), (3, 0), (18, 1.7), (n - 1, 1.7)])
+    flung(a, 7, 19, 0.07, ((-0.45, 0, 0.89), 1.40), (-0.60, 1.95), snap=1.1)
+    b = comer(n, [(0, 3.0), (5, 2.3), (12, 1.6), (19, 0.6), (24, 0)], (0.30, -0.08), -0.16, [(0, 0.48), (8, 0.45), (19, 0.17)], [(0, 0.34), (8, 0.20), (19, -0.80)], turn=[(0, 0), (8, 0.6), (19, 1.4)], tip=[(0, 0), (8, 0), (19, 0.35)], shape="sit", at=(8, 17), up=0.04)
+    a, b = fight([a, b], [PIN(n, 19, 2), PIN(n, 17, 3)], [LAID, LAID], grips=[(1, "handp", 0, "chest", 0.14, 3, 13), (1, "handn", 0, "chest", 0.14, 3, 13)], size=[1, 1.2], ground_mu=0.42)
+    return [apart(a, 0.26, [(0, 0), (8, 0), (19, 1)]), reach(apart(b, 0.20, [(0, 0), (8, 0), (20, 1)]), [(0, 0), (12, 0), (17, 1), (24, 1), (31, 0)])]
 
 
 # ── the lunge that a cut has answered: he comes out of it on his own, the way he was going, and is on his feet again as the rules let him run ────────────────

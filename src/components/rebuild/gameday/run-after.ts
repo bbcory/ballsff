@@ -16,6 +16,12 @@ export const LAID = {
   side: [{ id: "lyBig", speed: 1.1 }, { id: "lySide", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
   front: SHORT.front,
 } as const;
+/** On his feet, both at full speed (pack nfl-lay): nearly every second tackle. The two older ones of each side that still fit stay in between. */
+export const RUN_DOWN = {
+  behind: [{ id: "lyRide", speed: 1.1 }, { id: "tkBack1", speed: 1.35 }, { id: "lyWrap", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }],
+  side: [{ id: "lyWrap", speed: 1.1 }, { id: "lyWheel", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide3", speed: 1.15 }],
+  front: SHORT.front,
+} as const;
 /** Out of the LOW lunge, at his ankles. */
 export const LOW = { behind: [{ id: "lyAnkle", speed: 1.1 }, { id: "lyDrag", speed: 1.1 }], side: [{ id: "lyAnkle", speed: 1.1 }, { id: "lySide", speed: 1.1 }], front: SHORT.front } as const;
 /** He jumped over nobody but into a man who stood: taken out of the air (pack nfl-tackles). */
@@ -36,9 +42,9 @@ export function beatenBy(n: number, last: string | undefined, move = ""): string
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
 /** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */
-export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" = false): { id: string; speed: number; flip: boolean } {
+export function bringDown(from: number, last: string | undefined, n = 0, over = false, laid: boolean | "low" | "stands" = false): { id: string; speed: number; flip: boolean } {
   if (over) return { ...(Math.abs(from) < 0.8 ? OVER.front : OVER.else), flip: from > 0 };
-  const list = (laid === "low" ? LOW : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
+  const list = (laid === "low" ? LOW : laid === "stands" ? RUN_DOWN : laid ? LAID : SHORT)[Math.abs(from) > 2.2 ? "behind" : Math.abs(from) < 0.8 ? "front" : "side"], k = n % list.length, one = list[k]!.id !== last ? list[k]! : list[(k + 1) % list.length]!;
   // (Drawn with the tackler coming from the runner's left.)
   return { ...one, flip: from > 0 };
 }

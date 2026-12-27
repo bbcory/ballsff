@@ -2962,7 +2962,7 @@ export class Stage {
   private broughtDown(runner: string, tackler: string, now: number, over = false, air = false): boolean {
     const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
     if (!him || !foe) return false;
-    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing)), t = air ? { ...OUT_OF_THE_AIR, flip: false } : bringDown(from, him.last["down"], this.tackles++, over, laid);
+    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), laid = has("lyDrag", "nfl") && (foe.doing === "lnLow" ? "low" : LUNGES.test(foe.doing) || (has("lyWrap", "nfl") && "stands")), t = air ? { ...OUT_OF_THE_AIR, flip: false } : bringDown(from, him.last["down"], this.tackles++, over, laid);
     him.last["down"] = foe.last["tackle"] = t.id;
     this.fellAt = now;
     const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
@@ -3103,7 +3103,7 @@ export class Stage {
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
       else if (m && /^(tk|ly)/.test(r.doing) && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
-        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle))$/.test(r.doing);
+        const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle|Ride))$/.test(r.doing);
         r.getsUp(true, e, belly || r.lies().face ? 1.6 : 2.4, undefined, false, belly);
       }
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
