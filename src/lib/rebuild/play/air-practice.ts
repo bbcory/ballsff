@@ -527,13 +527,13 @@ export class AirPractice extends PlaySim {
     }
   }
   /** When this ball was meant to be there (the clock of free football). */
-  private due = 0;
+  private meantAt = 0;
   /** When he jumped for this ball, and when it was nearest to him. */
   private times() {
     const m = this.me, b = this.free.ball;
     if (this.end || !this.flying || !b || b.loose) return;
     if (m.leap && this.jumped?.at !== m.leap.at) this.jumped = { at: m.leap.at, kind: m.leap.kind };
-    this.due = b.aim.t;
+    this.meantAt = b.aim.t;
     const far = Math.hypot(b.x - m.x, b.y - m.y);
     if (far < this.passes.far) this.passes = { far, t: this.free.t };
   }
@@ -543,7 +543,7 @@ export class AirPractice extends PlaySim {
     const perfect = his && w.events.slice(this.n0).some((e) => e.startsWith(`hands:${m.id}:`) && e.endsWith(":2"));
     if (this.jumped === null) return { timed: null, perfect: false, off: 0, over };
     // (B and C: against the moment it was due. A corner who got to it before that doesn't make a good jump a late one.)
-    const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.due ? this.due : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
+    const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.meantAt ? this.meantAt : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
     return { timed: perfect ? "perfect" : Math.abs(off) <= TIMED.good ? "good" : off > 0 ? "early" : "late", perfect, off, over };
   }
   /** Who has it and runs, who is after him, and which way his end zone is. (Cover-one.ts has it the other way round after an interception.) */
