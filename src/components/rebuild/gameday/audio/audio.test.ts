@@ -267,6 +267,23 @@ describe("basketball", () => {
       expect(sum(0, 0.08)).toBeGreaterThan(sum(0.08, 0.2) * 50);
     });
   });
+  it("rim and board are heard as hard as they shake in the picture, the board when the ball is on it there, and rattle only after a hard one", () => {
+    const hit = (h: { rim: number; board: number }, ev?: object) => {
+      const ear = new HoopEar("cage", () => 0.5);
+      ear.struck({ rim: 0, board: 0 });
+      if (ev) ear.events(sim({ park: {} }), [{ n: 100, ...ev } as Ev]);
+      ear.struck(h);
+      return ear.take();
+    };
+    const miss = { k: "miss", e: 0, air: false, kind: "jumper" };
+    const [soft, hard] = [hit({ rim: 0.35, board: 0 }, miss), hit({ rim: 1.8, board: 0 }, miss)];
+    expect(ids(soft)).toEqual(["rim"]);
+    expect(ids(hard)).toEqual(["rim", "shiver"]);
+    expect(hard[0]!.vol).toBeGreaterThan(soft[0]!.vol * 1.6);
+    expect(ids(hit({ rim: 0, board: 0 }, { k: "glass", e: 0, to: 1, hit: 12 }))).toEqual([]);
+    expect(ids(hit({ rim: 0, board: 0.5 }))).toEqual(["glass"]);
+    expect(ids(hit({ rim: 0, board: 1 }))).toEqual(["glass", "shiver"]);
+  });
   it("the ball sounds like what it lands on and how hard; his own is louder than another's", () => {
     const one = (v: number, venue: "arena" | "cage", me: number, o = {}) => {
       const ear = new HoopEar(venue, () => 0.5);

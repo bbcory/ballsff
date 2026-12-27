@@ -96,6 +96,7 @@ const FAMILY: Record<SoundId, Family> = {
   fenceHands: "fence",
   pickedOff: "steal",
   gold: "shot",
+  shiver: "small",
   contest: "shot",
   out: "out",
   live: "hands",
@@ -359,6 +360,11 @@ export class Ear {
     this.crowdTill = this.now + late + long;
     this.crowdRank = -1;
     return this.say(id, vol, HERE, late);
+  }
+
+  /** What was let through this very moment, by so much louder or softer. */
+  protected by(id: SoundId, k: number) {
+    for (const c of this.out) if (c.id === id && Math.abs(c.at - this.now) < 0.02) c.vol *= k;
   }
 
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */

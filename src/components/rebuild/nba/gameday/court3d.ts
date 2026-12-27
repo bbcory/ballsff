@@ -979,6 +979,14 @@ export class Court3D {
     return this.rigs[i]?.feet ?? -1;
   }
 
+  /** What has been hit in the picture since last asked, and how hard (for the sound: heard when it shakes, and by as much). */
+  private hit = { rim: 0, board: 0 };
+  hits(): { rim: number; board: number } {
+    const h = this.hit;
+    this.hit = { rim: 0, board: 0 };
+    return h;
+  }
+
   /** Floor, walls, lights and the hoop. */
   private build(kit: CourtKit) {
     const { main } = paints(kit);
@@ -1872,7 +1880,7 @@ export class Court3D {
   /** The board is hit, that fast (feet a second): it answers by as much, and the rim on it a little. */
   private knock(at: THREE.Vector3, fast: number) {
     this.boardT = 0;
-    this.boardK = hardness(fast);
+    this.hit.board = this.boardK = hardness(fast);
     if (this.rimT > 0.3) (this.rimT = 0.12), (this.rimK = this.boardK * 0.5);
     this.fx.spawn("star", at.x, at.y, at.z, 0xffffff, 0.6, 2.6, 0.2, 0.7);
   }
@@ -1935,6 +1943,7 @@ export class Court3D {
         this.rimT = 0;
         // (As hard as it comes: a floater hardly, a dunk off the back of it with the board as well.)
         this.rimK = ev.kind === "dunk" ? 1.8 : clamp(this.going.length() / 28, 0.35, 1.4);
+        this.hit.rim = this.rimK;
         if (arcadeMoves()) (this.boardT = 0), (this.boardK = this.rimK * 0.35);
         this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xffc37a, 0.5, 2.1, 0.22, 0.8);
       } else if (ev.k === "block") this.fx.spawn("star", this.ball.position.x, this.ball.position.y, this.ball.position.z, 0xff6a4a, 1.2, 6.5, 0.4, 1);

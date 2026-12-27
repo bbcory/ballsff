@@ -113,6 +113,17 @@ export class HoopEar extends Ear {
     )
       this.say("contest", 0.26, this.at(e));
   }
+  /** The picture says what is hit in it. */
+  private shown = false;
+  /** Rim and board as they are hit in the picture: as hard as they shake there, and heard to shake only when they really do. */
+  struck(h: { rim: number; board: number }) {
+    this.shown = true;
+    const hoop = this.see(25, 5.25);
+    if (h.rim > 0) this.by("rim", 0.45 + 0.55 * Math.min(1.5, h.rim));
+    if (h.board > 0) this.say("glass", 0.14 + 0.28 * Math.min(1.3, h.board), hoop);
+    if (h.board > 0.8 || h.rim > 1.2)
+      this.say("shiver", 0.2 * Math.min(1.3, Math.max(h.board, h.rim * 0.7)), hoop);
+  }
   /** The last ball each let go, and the last man each put on the floor. */
   private let = new Map<number, number>();
   private put = new Map<number, number>();
@@ -259,8 +270,10 @@ export class HoopEar extends Ear {
       this.made = s.n;
       if (ev.k === "ft" || !ev.air) this.say("rim", 0.42, hoop);
       if (ev.k === "miss" && people && close && ours(ev.e)) this.crowd("ooh", 0.8);
-    } else if (ev.k === "glass") this.say("glass", 0.4, hoop, ev.hit / 60);
-    else if (ev.k === "block") {
+    } else if (ev.k === "glass") {
+      // (The picture says when it is there, and how hard: `struck`.)
+      if (!this.shown) this.say("glass", 0.4, hoop, ev.hit / 60);
+    } else if (ev.k === "block") {
       this.say("hands", 0.5, this.at(s.ents[ev.by]));
       if (people && ours(ev.by)) this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
     } else if (ev.k === "steal") {

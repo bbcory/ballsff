@@ -1002,6 +1002,15 @@ export const MAKERS = {
     blow(o, r, 0.001, 131, 0.18, 0.8);
     slap(o, r, 0.001, 14, 620, 0.4);
   }),
+  /** Hit hard, the board in its frame goes on shaking for a moment: a bolt with some play, as often as it swings in the picture (off-board.ts), less each time. */
+  shiver: whole(0.5, (o, r) => {
+    for (let i = 0, t = 0.078; i < 5; i++, t += near(r, 0.0785, 0.05)) {
+      const a = 0.62 ** i;
+      board(o, r, t, a * 0.7);
+      for (const f of [1093, 1618] as const) ring(o, t, near(r, f, 0.02), 0.07, 0.2 * a, 0.001);
+      slap(o, r, t, 6, near(r, 2500, 0.15), 0.6 * a);
+    }
+  }),
   // ── the run after a catch ──
   /** Held off: the heel of a hand into the front of his pads, and it stays there. */
   stiff: whole(0.2, (o, r) => {
@@ -1343,6 +1352,7 @@ export type SoundId = keyof typeof MAKERS;
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
   gold: 4,
+  shiver: 3,
   contest: 4,
   out: 3,
   live: 4,

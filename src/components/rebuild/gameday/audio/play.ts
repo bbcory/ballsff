@@ -47,6 +47,7 @@ const FENCE: readonly SoundId[] = [
   "gold",
   "contest",
   "live",
+  "shiver",
   "out",
   "shout",
   "wild",
@@ -261,12 +262,21 @@ export class HoopHearing extends Hearing<HoopEar> {
     s: HoopSim,
     me: number,
     dt: number,
-    o: { seen?: Seen | undefined; w: number; bounces: number; feet: number; paused: boolean },
+    o: {
+      seen?: Seen | undefined;
+      w: number;
+      bounces: number;
+      feet: number;
+      /** What was hit in the picture since the last frame, and how hard (1: as a jumper that comes off the rim). */
+      hits?: { rim: number; board: number } | undefined;
+      paused: boolean;
+    },
   ) {
     this.begin();
     const m = s.ents[me];
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 6, [m.x, m.y]);
     if (o.bounces > 0) this.ear.bounce(s, me);
+    if (o.hits) this.ear.struck(o.hits);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
     this.send(o.paused);
   }

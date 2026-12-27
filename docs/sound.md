@@ -57,6 +57,8 @@ second after. `bun scripts/sound/steals.ts <wav>`.
 - `out`: one voice by the fence. The check: as the picture shows it (`street.ts` CHECKS: the bounce, or the other's hands), and `live`, the ball smacked in his hands, last. Tapped away or
   one on one there is only `live`, the moment it goes.
 
+- Rim and board: `court3d.hits()` says what is hit in the picture and how hard; `HoopEar.struck()` makes it as loud, and `shiver` only when it shakes hard. A dunk that goes in has its own rattle (`jam`).
+
 ## Football's run after a catch
 `FootEar.after()`: the ground is heard when the picture has a man's hips on it (`stage.hipsOf`), so any tackle that is drawn later is in step by itself. The hit is harder head on and has no
 pads in it by the ankle. `stiff` and the hurdle come from the rules' `sim.move`, where there is one. `breath`: they draw one when somebody is left standing, at most every 4 seconds.

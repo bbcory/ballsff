@@ -87,6 +87,10 @@ if (what === "games") {
     if (at(0)) (sim.park.check = {}), say({ k: "check", e: 0, by: 1, T: 10 });
     if (at(10 / 60)) sim.park.check = null;
   });
+  const miss = { k: "miss", e: 0, air: false, kind: "jumper" };
+  go("off the rim, softly", 1.6, (_, at) => at(0) && (say(miss), ear.struck({ rim: 0.4, board: 0 })));
+  go("a dunk off the back of the rim", 1.8, (_, at) => at(0) && (say(miss), ear.struck({ rim: 1.8, board: 0 })));
+  go("off the board, hard", 1.8, (_, at) => at(0) && ear.struck({ rim: 0, board: 1 }));
   writeFileSync(out, wav(mixdown(reel, Math.ceil(clock), make, "cage")));
 } else {
   const ear = new FootEar("lot", dice(5));
