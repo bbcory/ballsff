@@ -154,6 +154,38 @@ const until = async (what: string, expression: string, secs: number) => {
 };
 
 /** Football's ONE ON ONE for two: two pretend phones with the computer's thumbs play the eight balls; pictures of a ball in the air, the swap, the second half and the end, and what each phone counted. */
+/** TWO ON TWO for two friends (?two=1), the computer's thumbs on both phones: one drive, photographed, and what both phones say of it. */
+async function twoMates() {
+  await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
+  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&two=1&auto=1&ms=${MS}&lost=${LOST}` });
+  await Bun.sleep(1500);
+  await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__mates;
+    window.seen = { again: 0, undone: 0, wrong: 0, downs: new Set(), cut: 0, his: 0, behind: 0 };
+    window.look = () => { const [a, b] = [T(0) && T(0).ball, T(1) && T(1).ball]; if (a && b && a.part === 'host' && b.part === 'copy' && a.key === b.key && !a.end) seen.behind = Math.max(seen.behind, a.rows.length - b.done);
+      for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.downs.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.downs.add(b); seen.again += b.part === 'host' ? b.replays : 0; seen.undone += b.part === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.unseen ? 1 : 0; seen.his += b.part === 'host' && b.wr === b.pal ? 1 : 0; } }
+      return JSON.stringify([0, 1].map((k) => T(k) ? { drive: T(k).drive, part: T(k).ball && T(k).ball.part, down: T(k).ball && T(k).ball.key, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done, me: T(k).ball && T(k).ball.me.id } : null)); };
+    true`);
+  if (!(await until("both phones on a down", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.part !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("two-never"));
+  const t0 = Date.now(), took = new Set<string>();
+  const once = async (name: string, when: string) => {
+    if (took.has(name) || !(await js(when))) return;
+    took.add(name);
+    await shot(name);
+    console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  };
+  for (let i = 0; i < 900 && !(await js("[0,1].every((k) => !!T(k).drive.over)")); i++) {
+    await js("look()");
+    await once("two-1-before-the-throw", "[0,1].every((k) => T(k).ball.phase === 'live' && T(k).ball.gone0 && T(k).ball.t > 1)");
+    await once("two-2-ball-in-the-air", "[0,1].every((k) => T(k).ball.flying)");
+    await once("two-3-after-the-catch", "[0,1].every((k) => T(k).ball.carry && !T(k).ball.carry.over)");
+    await once("two-4-second-down", "[0,1].every((k) => T(k).ball.key >= 2 && T(k).ball.phase === 'live' && T(k).ball.t > 1)");
+    await Bun.sleep(100);
+  }
+  await Bun.sleep(1500);
+  await shot("two-5-drive-over");
+  console.log(`over after ${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  console.log("counted:", await js("JSON.stringify({ playedAgain: seen.again, endsChanged: seen.undone, comparisonsOff: seen.wrong, neverSeenToTheEnd: seen.cut, downsSeen: seen.downs.size, toTheFriendsMan: seen.his, mostStepsBehind: seen.behind, same: JSON.stringify(T(0).drive) === JSON.stringify(T(1).drive) })"));
+}
 async function oneTwo() {
   await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&one=1&auto=1&ms=${MS}&lost=${LOST}${VERSUS ? `&back=${VERSUS}` : ""}` });
@@ -813,6 +845,7 @@ else if (WHICH === "footback")
     "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
   );
 else if (WHICH === "one") await oneTwo();
+else if (WHICH === "two") await twoMates();
 else if (WHICH === "nocard") await noCard();
 else if (WHICH === "way") await wayIn();
 else if (WHICH === "hop") await hop();

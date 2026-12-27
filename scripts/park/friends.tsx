@@ -21,7 +21,7 @@ import { TWO, type TwoDuel } from "@/lib/park/net/one-two";
 import { TwoOne } from "@/components/park/friends-one";
 import { TwoMates } from "@/components/park/friends-two";
 import type { MateDrive } from "@/lib/park/net/two-mates";
-import { hand } from "./two-mates";
+import { hand } from "./two-mates-thumbs";
 import { useEffect } from "react";
 import { newThumb, thumbs } from "./one-two-thumbs";
 

@@ -8,6 +8,7 @@ import { PretendLine } from "@/lib/park/net/line";
 import { MateDown, MateDrive } from "@/lib/park/net/two-mates";
 import type { Drive } from "@/lib/park/football/two/drive";
 import { L, play } from "../air/feel";
+import { hand } from "./two-mates-thumbs";
 
 interface Phone {
   seat: 0 | 1;
@@ -42,23 +43,6 @@ export interface MatesRun {
   /** Steps in which the friend's stick was not at rest, on the first phone; downs that went to the friend's man. */
   steered: number;
   his: number;
-}
-/** One phone's thumb for one picture. (The test page's computer thumbs use it too.) */
-export function hand(p: { of: MateDown | null; leg: number; up: boolean }, s: MateDown) {
-  if (p.of !== s) [p.of, p.leg, p.up] = [s, 0, false];
-  const m = s.me, b = s.free.ball;
-  if (s.phase !== "live") return;
-  if (s.carry && !s.carry.over && s.wr === m) return s.thumb(m.x < 3 ? 0.3 : m.x > 50 ? -0.3 : 0, 1);
-  if (s.flying && b && s.wr === m) {
-    const left = b.aim.t - s.free.t, dx = b.aim.x - m.x, dy = b.aim.y - 0.3 - m.y, d = Math.hypot(dx, dy), go = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
-    if (!m.leap) s.thumb(d < 0.12 ? 0 : (dx / d) * go, d < 0.12 ? 0 : (dy / d) * go);
-    if (!p.up && left <= 0.27 && b.aim.z > m.tall * 0.86) (p.up = true), s.press("jump");
-    return;
-  }
-  if (s.end || !s.gone0) return s.thumb(0, s.end ? 0 : 0.4);
-  const way = s.ways.you, to = way[Math.min(p.leg + 1, way.length - 1)]!, d = Math.hypot(to[0] - m.x, to[1] - m.y);
-  if (p.leg < way.length - 1 && d < 1) p.leg++;
-  s.thumb(p.leg < way.length - 1 ? (to[0] - m.x) / (d || 1) : 0, p.leg < way.length - 1 ? (to[1] - m.y) / (d || 1) : 0.25);
 }
 export function playMates(o: { seed: number; ms: number; lost: number; most?: number; each?: (phones: Phone[], now: number) => void }): MatesRun {
   setParkField("lot");
