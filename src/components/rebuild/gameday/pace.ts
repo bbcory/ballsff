@@ -25,7 +25,8 @@ export const TIERS: readonly Tier[] = [
   { pixels: 1.1, edges: 0, shadow: 0, soft: 1, every: 1, glow: 0, blur: false, grass: false },
 ];
 
-const KEY = "bb-field-look";
+// (A new name, Dec 27, 2026: under the old one good phones were kept as slow ones, for how long they had loaded.)
+const KEY = "bb-field-look-2";
 const KEEP = 14 * 86400_000;
 /** The level this phone settled on last time (kept two weeks), so it doesn't stutter its way down again every game. */
 export function savedTier(now = Date.now()): number {

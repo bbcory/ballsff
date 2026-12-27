@@ -1276,7 +1276,7 @@ export class Court3D {
 
   /** Each picture remembers what this phone could carry on its own. */
   private qKey() {
-    return this.arc ? `${QUALITY_KEY}-arcade` : this.rich ? `${QUALITY_KEY}-new` : QUALITY_KEY;
+    return this.arc ? `${QUALITY_KEY}-arcade2` : this.rich ? `${QUALITY_KEY}-new` : QUALITY_KEY;
   }
 
   private sizeRefl() {
@@ -3220,7 +3220,8 @@ export class Court3D {
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
     // The first seconds are spent building things; don't judge the phone on those.
-    if ((this.warm += dt) < 3) return;
+    // (Arcade: longer, and a single long stop is something being built, not a slow phone: a new iPhone was given the plain picture for it, for two weeks.)
+    if ((this.warm += dt) < (this.arc ? 7 : 3) || (this.arc && dt > 0.2)) return;
     // Under about 45 frames a second the stick starts to feel heavy, so that is the bar, not 30.
     if (dt > 0.022) this.slow += dt;
     else this.slow = Math.max(0, this.slow - dt * 0.5);
