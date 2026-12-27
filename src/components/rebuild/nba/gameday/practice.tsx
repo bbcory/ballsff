@@ -1374,7 +1374,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         </div>
 
         {toShoot && !final && (
-          <div data-clock-rule="" className="pointer-events-none absolute top-[64px] rounded-lg bg-background/80 px-2.5 py-1.5 text-[13px] font-bold leading-none" style={{ left: "calc(var(--side-l, 0px) + 112px)" }}>
+          <div data-clock-rule="" className="pointer-events-none absolute top-[64px] rounded-lg bg-background/80 px-2.5 py-1.5 text-[13px] font-bold leading-none" style={{ left: `calc(var(--side-l, 0px) + ${clean ? 112 : 84}px)` }}>
             {toShoot}
           </div>
         )}
