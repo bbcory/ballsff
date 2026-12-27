@@ -55,7 +55,7 @@ export interface MateWord {
   dk?: true;
 }
 /** How long the other phone is not heard before it is taken to be gone for good (ms), and how often a goodbye is said. */
-export const MATES = { gone: 20_000, byes: 3 };
+export const MATES = { gone: 20_000, byes: 3, never: 60_000 };
 const q = (v: number) => Math.round(v * 100) / 100;
 const NO_END: AirEnd = { kind: "missed", bobbled: false, timed: null, perfect: false, off: 0, over: false };
 const driveOf = (s: MateSpec): Drive => ({ down: s.down, toGo: s.toGo, over: null, tds: s.tds, n: s.n });
@@ -303,6 +303,8 @@ export interface MatesView {
   runs: boolean;
   /** The friend has left for good: this phone plays on with the computer as the second receiver. */
   alone: boolean;
+  /** Not one word from the friend's phone for a long while: this person may go on without them. */
+  never: boolean;
 }
 
 /** The whole game on one phone: the drive, who runs which down, what is said to the other phone and what is made of its words. */
@@ -330,6 +332,12 @@ export class MateDrive {
   /** The friend has left for good (he said so, or was not heard for MATES.gone): this phone runs every down itself from here on. */
   alone = false;
   private since: number | null = null;
+  /** Since when this phone has been waiting for a first word. */
+  private asking: number | null = null;
+  /** This phone's person stops waiting for a friend who never came: the computer is the second receiver. */
+  carryOn() {
+    this.left();
+  }
   /** This phone's person leaves the game: said a few times, the line may lose one. After it this phone says nothing more. */
   bye() {
     if (this.alone) return;
@@ -361,7 +369,7 @@ export class MateDrive {
     return this.met && !this.far.waits(this.now());
   }
   view(): MatesView {
-    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone };
+    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone, never: !this.alone && this.heard < 0 && this.asking !== null && this.now() - this.asking >= MATES.never };
   }
   private build(spec: MateSpec, o: { off: Lineup; def: Lineup; play: Play }): MateDown {
     const role = spec.k < 0 ? "idle" : this.alone || this.seat === 0 ? "host" : "copy", inb = this.inbox;
@@ -442,8 +450,10 @@ export class MateDrive {
   }
   /** Call it often (the screen does): a message every TWO.every. */
   tick() {
-    // (Heard once and then not for a long while: he is gone. Nobody is waited for who never came.)
+    // (Heard once and then not for a long while: they are gone. Who never came is waited for until this person says.)
     const t = this.now();
+    if (this.away || this.heard >= 0) this.asking = null;
+    else this.asking ??= t;
     if (this.met || this.heard < 0 || this.away) this.since = null;
     else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) this.left();
     if (t - this.last >= NET.every) this.send();

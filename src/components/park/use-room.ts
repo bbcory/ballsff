@@ -21,6 +21,7 @@ import {
   ParkRoom,
   ROOM,
   shownNames,
+  type Ended,
   type Go,
   type Member,
   type RoomState,
@@ -161,13 +162,19 @@ export interface ParkRoomView {
    * The game is over (or this person left it for good): back to the room. With a result, the card after the game shows.
    * `makerGone`: the game saw the maker's phone go, so the room is handed on without waiting for the silence.
    */
-  done(result?: {
-    won: boolean;
-    score: [number, number];
-    makerGone: boolean;
-    /** Each game seat's numbers (points, rebounds, assists, steals, blocks, threes), or null when they can't be trusted. */
-    stats: (number[] | null)[] | null;
-  }): void;
+  done(
+    result?: {
+      won: boolean;
+      score: [number, number];
+      makerGone: boolean;
+      /** Each game seat's numbers (points, rebounds, assists, steals, blocks, threes), or null when they can't be trusted. */
+      stats: (number[] | null)[] | null;
+    },
+    /** The game it was, when the room has already put it away (kept-game.tsx). */
+    of?: Go,
+  ): void;
+  /** How the last finished game ended, as the maker's phone had it. */
+  ended: Ended | null;
   leave(): void;
 }
 
@@ -493,11 +500,15 @@ export function useParkRoom({
         if (mode === "gym" ? s.versus : s.foe !== GYM_ROOM) return;
         r.pick(mode === "gym" ? GYM_ROOM : lastTeam.current);
       }),
-    done: (result) => {
-      if (st?.go) setPlayed(st.go.seed);
+    ended: st?.ended ?? null,
+    done: (result, of) => {
+      const g = of ?? st?.go;
+      if (g) setPlayed(g.seed);
       if (result) lastWon.current = result.won;
       setWant("");
-      const g = st?.go;
+      const ids = g
+        ? [...g.ids, ...(g.away ? [...Array(ROOM.seats - g.ids.length).fill(""), ...g.away] : [])]
+        : [];
       const myTeam = g?.away?.includes(me.id) ? 1 : 0;
       setAfter(
         result && g
@@ -517,7 +528,7 @@ export function useParkRoom({
                     }
                   : null,
               people: result.stats
-                ? seatIds.flatMap((id, k) => {
+                ? ids.flatMap((id, k) => {
                     const s = result.stats![k];
                     return id && s && s.length === 6
                       ? [
@@ -534,7 +545,9 @@ export function useParkRoom({
             }
           : null,
       );
-      act((r) => r.again(result?.makerGone === true));
+      // (The maker's phone says how it ended, for a friend who wasn't there to see it. His team is the first.)
+      const end = leader && result && g ? { seed: g.seed, score: result.score, stats: result.stats } : undefined;
+      act((r) => r.again(result?.makerGone === true, end));
     },
     leave,
   };

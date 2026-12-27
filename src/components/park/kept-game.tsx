@@ -1,0 +1,73 @@
+/**
+ * Park with a friend, on the phone that did not make the room: the game is kept here when the room puts it away, until
+ * this person has seen how it ended. The maker finished it while this phone was away: the end card. The maker left it
+ * in the middle: the score, and who left (in place of the game's screen just vanishing into the room).
+ */
+import { useEffect, useRef, useState } from "react";
+import type { ParkRoomView } from "./use-room";
+
+type Game = NonNullable<ParkRoomView["game"]>;
+
+export function useKeptGame(room: ParkRoomView) {
+  const [kept, setKept] = useState<Game | null>(null);
+  const now = room.game;
+  const out = room.at === "door";
+  if (!room.host && now && kept?.go.seed !== now.go.seed) setKept(now);
+  if (kept && (out || room.host)) setKept(null);
+  const game = now ?? (out || room.host ? null : kept);
+  /** The room has put away the game this phone is still in. */
+  const putAway = !now && !!game;
+  /** The game as this phone's screen last had it: the two teams' points, the maker's first, and whether it was over. */
+  const seen = useRef({ seed: -1, score: [0, 0] as [number, number], over: false });
+  const tally = (score: readonly number[], over: boolean) => {
+    if (game) seen.current = { seed: game.go.seed, score: [score[0] ?? 0, score[1] ?? 0], over };
+  };
+  const done: ParkRoomView["done"] = (result) => {
+    setKept(null);
+    room.done(result, game?.go);
+  };
+  const mine = !!game && !!game.go.away?.includes(game.me.id) ? 1 : 0;
+  const end = putAway && room.ended?.seed === game!.go.seed ? room.ended : null;
+  useEffect(() => {
+    if (!end) return;
+    done({
+      won: end.score[mine]! > end.score[1 - mine]!,
+      score: [end.score[mine]!, end.score[1 - mine]!],
+      makerGone: false,
+      stats: end.stats,
+    });
+    // (Once for that game: `done` lets go of it.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [end?.seed]);
+  const s = seen.current.seed === game?.go.seed ? seen.current : null;
+  /** Show this in place of the game: who left, and the score as it stood. */
+  const left =
+    putAway && !end && !s?.over
+      ? {
+          who: game!.names[0] || "Your friend",
+          score: [s?.score[mine] ?? 0, s?.score[1 - mine] ?? 0] as [number, number],
+          back: () => done(),
+        }
+      : null;
+  return { game, left, done, tally };
+}
+
+export function LeftGame({ who, score, back }: { who: string; score: [number, number]; back: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+      <p role="status" className="text-xl font-bold">
+        {who} left the game
+      </p>
+      <p className="text-4xl font-black tabular-nums">
+        {score[0]} - {score[1]}
+      </p>
+      <button
+        type="button"
+        onClick={back}
+        className="min-h-14 w-full max-w-xs rounded-2xl bg-primary px-6 text-base font-bold text-primary-foreground"
+      >
+        Back
+      </button>
+    </div>
+  );
+}
