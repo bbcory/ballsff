@@ -49,6 +49,11 @@ describe("the receiver's three cameras", () => {
     expect(n / 60).toBeGreaterThanOrEqual(0.35);
     expect(n / 60).toBeLessThanOrEqual(0.5);
     expect(n / 60).toBeCloseTo(TURN.secs, 1);
+    // (Running back down the field, the inside is the other way round.)
+    const back = new CatchCam("ball"), b = sees({ heading: Math.PI });
+    back.shot(b, behind(b), 1 / 60, true);
+    const w = back.shot({ ...b, ball: BALL }, behind(b), 0.2);
+    expect(Math.sin(w.orbit!) * (b.me.x > b.mid ? -1 : 1)).toBeGreaterThan(0);
     // Slow at both ends, fastest in the middle.
     expect(steps[0]!).toBeLessThan(steps[13]! / 3);
     expect(steps[n - 1]!).toBeLessThan(steps[13]! / 3);
@@ -76,9 +81,23 @@ describe("the thumb under a picture that turns", () => {
     expect(cam.thumb(0.2, 0.9)).toEqual([0.2, 0.9]);
     for (let i = 0; i < 90; i++) {
       cam.shot(s, behind(s), 1 / 60);
-      // (A thumb is never quite still.)
-      expect(cam.thumb(0.2 + (i % 3) * 0.02, 0.9)).toEqual([0.2 + (i % 3) * 0.02, 0.9]);
+      expect(cam.thumb(0.2, 0.9)).toEqual([0.2, 0.9]);
     }
+  });
+  it("a thumb that is never quite still stays within a hair of the same way on the field", () => {
+    const cam = thrown(), s = sees({ ball: BALL });
+    cam.thumb(0.2, 0.9);
+    for (let i = 0; i < 90; i++) {
+      cam.shot(s, behind(s), 1 / 60);
+      const [x, y] = cam.thumb(0.2 + (i % 3) * 0.02, 0.9);
+      expect(Math.abs(Math.atan2(x, y) - Math.atan2(0.2, 0.9))).toBeLessThan(0.05);
+    }
+  });
+  it("the picture has come round and the thumb is put down on its first move a quarter turn away: that is a clear change (it was missed before)", () => {
+    const cam = thrown(), s = sees({ ball: BALL });
+    cam.thumb(0, 1);
+    run(cam, s, 0.6);
+    expect(cam.thumb(-1, -0.2)).toEqual([1, 0.2]);
   });
   it("means what the picture shows once he lets go", () => {
     const cam = thrown(), s = sees({ ball: BALL });
@@ -94,8 +113,11 @@ describe("the thumb under a picture that turns", () => {
     const cam = thrown(), s = sees({ ball: BALL });
     cam.thumb(0, 1);
     run(cam, s, 0.6);
-    // Forty degrees round: still the old meaning.
-    expect(cam.thumb(Math.sin(0.7), Math.cos(0.7))).toEqual([Math.sin(0.7), Math.cos(0.7)]);
+    // Forty degrees round to the picture's right: where it was still means up the field, and he bears to the PICTURE's right, which from in front of
+    // him is the field's left.
+    const [x, y] = cam.thumb(Math.sin(0.7), Math.cos(0.7));
+    expect(x).toBeCloseTo(-Math.sin(0.7), 9);
+    expect(y).toBeCloseTo(Math.cos(0.7), 9);
     // A quarter turn and more: the new one.
     expect(cam.thumb(1, -0.2)).toEqual([-1, 0.2]);
     expect(cam.thumb(0, 1)).toEqual([-0, -1]);

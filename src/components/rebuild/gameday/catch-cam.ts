@@ -10,7 +10,7 @@
  * `seesOf` (an AirPractice); TWO ON TWO fills a CatchSees of its own.
  *
  * The thumb: when the view comes round, a direction he is already pushing goes on meaning the same way on the FIELD until he lets go or clearly
- * changes it; from then on it means what the picture shows. The turn is on a clock of its own (`TURN.secs`), eased at both ends, round the inside of
+ * changes it; from then on it means what the picture shows. A small move of it meanwhile takes him the way the thumb moved in the picture he sees. The turn is on a clock of its own (`TURN.secs`), eased at both ends, round the inside of
  * the field, and the camera never rolls.
  */
 import type { CamWant } from "./stage3d";
@@ -22,7 +22,7 @@ export const VIEW_NAME: Readonly<Record<CatchView, string>> = { behind: "behind"
 export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.indexOf(v) + 1) % CATCH_VIEWS.length]!;
 
 /** How long the turn takes (seconds), and how far a thumb that is down must move round before it counts as a new direction (radians). */
-export const TURN = { secs: 0.45, change: (60 * Math.PI) / 180, still: 0.1 } as const;
+export const TURN = { secs: 0.45, change: Math.PI / 2, still: 0.1 } as const;
 /**
  * The view from in front of him. `back`: how far the camera stands from the point it follows at least; `beyond`: how far past the spot where the ball is
  * to be met it stays, so that the spot is never behind it or under the picture's lower edge; `toSpot`: how much of the way from him to that spot the
@@ -80,9 +80,9 @@ export class CatchCam {
   private side: 1 | -1 = 1;
   /** Where the picture is going: false behind him, true in front of him. */
   private front = false;
-  /** What the thumb means: false as from behind him, true as from in front. And the direction it had when the picture began to turn under it. */
-  private means = false;
-  private held: [number, number] | null = null;
+  /** What the thumb means: the direction it had in the picture (radians) when it was last put down or clearly changed, and which picture that was. */
+  private meant: { thumb: number; front: boolean } | null = null;
+  private last = 0;
   private down = false;
   constructor(view: CatchView = "behind") {
     this.view = view;
@@ -98,11 +98,13 @@ export class CatchCam {
   shot(s: CatchSees, behind: CamWant, dt: number, cut = false): CamWant {
     const front = faces(this.view, s);
     // (Round the inside of the field, and back the same way: decided as a turn begins.)
-    if (this.u === 0 || cut) this.side = s.me.x > s.mid ? -1 : 1;
+    // (Running back down the field the picture looks the other way, and so does "inside".)
+    if (this.u === 0 || cut) this.side = (s.me.x > s.mid ? -1 : 1) * (Math.cos(s.heading) < 0 ? -1 : 1) > 0 ? 1 : -1;
     this.front = front;
     this.u = cut ? (front ? 1 : 0) : Math.max(0, Math.min(1, this.u + ((front ? 1 : -1) * dt) / TURN.secs));
     // (No thumb on the screen: the next one means what the picture shows.)
-    if (cut || !this.down) (this.means = front), (this.held = null);
+    if (!this.down) this.meant = null;
+    else if (cut) this.meant = { thumb: this.last, front };
     const e = this.round;
     if (e === 0) return behind;
     const f = frontShot(s), o = behind.orbit ?? -s.heading;
@@ -126,18 +128,23 @@ export class CatchCam {
   }
   /**
    * The thumb as it is on the picture (right, up; any length) → as the game takes it from behind him (right, up). While the picture turns under a
-   * thumb that is down, it keeps the meaning it had; let go, or moved clearly round, it means what the picture shows (or will show: a turn is short).
+   * thumb that is down, it keeps the meaning it had, and a small move of it goes the way it went in the picture; let go, or moved more than a quarter
+   * turn round, it means what the picture shows (or will show: a turn is short). Call it when the thumb moves; a thumb that stays needs no call.
    */
   thumb(right: number, up: number): [number, number] {
     const len = Math.hypot(right, up);
     this.down = len >= TURN.still;
-    if (!this.down) (this.means = this.front), (this.held = null);
-    else if (this.means !== this.front) {
-      if (!this.held) this.held = [right / len, up / len];
-      const cos = (this.held[0] * right + this.held[1] * up) / len;
-      if (cos < Math.cos(TURN.change)) (this.means = this.front), (this.held = null);
-    } else this.held = null;
-    return this.means ? [-right, -up] : [right, up];
+    if (!this.down) return (this.meant = null), [right, up];
+    const a = (this.last = Math.atan2(up, right)), wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+    // (Its direction when the picture began to turn is the one it had when it was last put down or changed: not the first move after the turn.)
+    if (!this.meant || Math.abs(wrap(a - this.meant.thumb)) > TURN.change) this.meant = { thumb: a, front: this.front };
+    const q = this.meant, moved = wrap(a - q.thumb);
+    // The picture it was meant in is the one he sees, or it hasn't moved since: the thumb itself, to the last digit.
+    if (q.front === this.front || moved === 0) return q.front ? [-right, -up] : [right, up];
+    // The picture has come round under it. Where it was still means what it meant; what it has moved since is seen from the other side, so it counts
+    // the other way round, and he goes the way the thumb went in the picture. (At a quarter turn both meanings are the same: nothing jumps there.)
+    const b = q.thumb + (q.front ? Math.PI : 0) - moved;
+    return [Math.cos(b) * len, Math.sin(b) * len];
   }
 }
 
