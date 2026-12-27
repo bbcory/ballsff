@@ -17,6 +17,7 @@ import { CALL_LASTS, RING_TIGHT, botRun, botStep, cpuCarry, PlaySim, type Ent, t
 import type { ArcadeStart } from "@/lib/rebuild/play/arcade";
 import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
+import { Hands } from "./hands";
 
 export type Job = "qb" | "skill" | "def";
 export const jobOf = (pos: FootballPos): Job => (pos === "QB" ? "qb" : pos === "RB" || pos === "WR" || pos === "TE" ? "skill" : "def");
@@ -75,6 +76,8 @@ export interface DownReport {
   ear: number;
   /** His badges that mattered on this down, by perk key (badges.ts turns them into badge ids). */
   perks: string[];
+  /** Arcade: how he answered what was asked of him, 0…1 (hands.ts). Missing: nothing was. */
+  hand?: number;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -127,6 +130,7 @@ export class CareerDown {
   private jumped = 0;
   private burnt = false;
   private zoneRing = -1;
+  private hands: Hands | null = null;
 
   constructor(s: DownSetup) {
     this.s = s;
@@ -140,6 +144,7 @@ export class CareerDown {
       if (this.job === "def") this.sim.control(me.id);
       this.sim.own(me.id);
     }
+    if (s.arcade) this.hands = new Hands(this.sim, me, this.job, !!s.help);
     this.said = this.taskText();
   }
 
@@ -221,7 +226,9 @@ export class CareerDown {
     const n0 = sim.events.length;
     if (phase === "live" && this.manAtSnap === null) this.manAtSnap = me.man ?? "";
     sim.step();
-    this.watch(phase, [...pressed, ...sim.events.slice(n0)]);
+    const seen = [...pressed, ...sim.events.slice(n0)];
+    this.watch(phase, seen);
+    this.hands?.watch(seen);
   }
 
   /** The ball has just left his hand (the person's throw lands between steps, the computer's inside one): note how things stood. */
@@ -588,7 +595,8 @@ export class CareerDown {
     else if (score >= 1) this.bump("good");
     if (!line) line = r.note || (r.kind === "run" || r.kind === "pass" ? `${r.yards} yards.` : "Play over.");
     const ear = this.job !== "skill" ? 0 : (extra["tgt"] && r.kind === "pass" ? 3 + (r.td ? 3 : 0) : 0) - (extra["drop"] ? 6 : 0) - this.badCalls * 2.5 + (this.calledOpen && this.badCalls === 0 ? 1 : 0) + (this.flat ? 1.5 : 0);
-    return { ear, result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
+    const hand = this.hands?.done() ?? null;
+    return { ...(hand === null ? {} : { hand }), ear, result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
   }
 }
 
