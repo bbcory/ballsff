@@ -115,12 +115,16 @@ export class HoopEar extends Ear {
         this.say("contest", 0.22, this.at(e));
     } else if (
       !ev.gold &&
+      // (Heard already, as his hand went up.)
+      this.now - this.handed > 1.5 &&
       (ev.con ?? 0) >= CONTESTED &&
       e?.man === this.mine &&
       (s.ents[this.mine]?.jump ?? 0) > 0
     )
       this.say("contest", 0.26, this.at(e));
   }
+  /** When his own hand last went up on time. */
+  private handed = -9;
   /** The picture says what is hit in it. */
   private shown = false;
   /** Rim and board as they are hit in the picture: as hard as they shake there, and heard to shake only when they really do. */
@@ -254,6 +258,14 @@ export class HoopEar extends Ear {
         return;
       }
       const b = this.goes(ev, hoop);
+      // (Dunked on in the park: the picture lays him on the floor though the rules have him on his feet (the same question as falls.ts `downToo`).)
+      const under =
+        ev.kind === "dunk" && s.park?.rules?.court && ev.over !== undefined
+          ? s.ents[ev.over]
+          : undefined;
+      const check = s.park?.check;
+      if (under && !under.down && check && check.top !== under.i && check.gets !== under.i)
+        this.say(this.fall, 0.38, this.at(under), TO_FLOOR);
       this.nearly(s, ev);
       if (!people) return;
       if (b === "over") this.goWild(0.14);
@@ -306,7 +318,21 @@ export class HoopEar extends Ear {
       if (this.stone) this.say("out", 0.3, undefined, 0.04);
       else this.whistle(0.06);
     } else if (ev.k === "check") this.check(s, ev);
-    else if (ev.k === "down") {
+    else if (ev.k === "hand") {
+      // ("On time": said on the screen as he presses, and heard then.)
+      if (ev.by === this.mine) {
+        this.handed = this.now;
+        this.say("contest", 0.24, this.at(s.ents[ev.e]));
+      }
+    } else if (ev.k === "wall") {
+      // (SHUT HIM DOWN: his chest, and the other one's shoes as he has to stop.)
+      this.say("chest", 0.42, this.at(s.ents[ev.by]));
+      this.say("shoe", 0.14, this.at(s.ents[ev.e]), 0.09);
+      if (this.stone && ev.by === this.mine && this.now - this.shouted > SHOUT) {
+        this.shouted = this.now;
+        this.oneOf(0.3, 0.35);
+      }
+    } else if (ev.k === "down") {
       if (ev.how !== "stumble" && ev.how !== "spun") this.put.set(ev.by, ev.n);
       if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
       else {

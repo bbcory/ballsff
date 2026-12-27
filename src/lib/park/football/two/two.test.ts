@@ -4,6 +4,10 @@ import { L, play } from "../../../../../scripts/air/feel";
 import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
 import { TWO } from "@/lib/rebuild/play/two-on-two";
+import { footballCrew } from "../brain/men";
+import { lineupOf } from "../down";
+import { footballTeam } from "../teams";
+import { pairOf, PAIRS } from "./pairs";
 import { TOUGHER } from "./tougher";
 import { DRIVE, driveAfter, levelOf, newDrive, twoOnTwo, type DownSeen } from "./drive";
 
@@ -31,17 +35,28 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
     expect(newDrive(t).row).toBe(4);
     expect(newDrive(driveAfter({ ...d, down: 4 }, seen({ end: { kind: "missed" } }))).row).toBe(0);
   });
-  it("is off as it ships: nobody stands anywhere else. On: closer with each one, the first drive as it always was", () => {
+  it("is off as it ships: nobody stands anywhere else. On: five pairs in one order, each its team's two, the first as it always was, the last one stays", () => {
     expect(TOUGHER.on).toBe(false);
     setParkField("lot");
-    const off = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row), "B").cb1.y, plain = off(0);
+    const at = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row), "B"), plain = at(0).cb1.y;
     try {
-      expect(off(6)).toBe(plain);
+      expect(at(3).cb1.y).toBe(plain);
       TOUGHER.on = true;
-      expect(off(0)).toBe(plain);
-      expect(off(1)).toBeLessThan(plain);
-      expect(off(4)).toBeLessThan(off(1));
-      expect(off(9)).toBe(off(4));
+      for (const [row, p] of PAIRS.entries()) {
+        expect(pairOf(row)).toBe(p);
+        const crew = footballCrew(footballTeam(p.team), 5), s = twoOnTwo({ off: L[0]!, def: lineupOf(crew), play, rng: makeRng(5) }, newDrive(null, row), "B");
+        expect([s.cb1.id, s.cb2.id]).toEqual([...p.men]);
+        // (They walk in: far up the field at first, and at their places before the snap.)
+        expect(s.cb1.y).toBeGreaterThan(10);
+        for (let i = 0; i < s.breath * 60; i++) s.step();
+        expect(s.cb1.y).toBeCloseTo(p.how.starts, 5);
+        s.snap();
+        expect(s.cb2.y).toBeCloseTo(p.how.starts, 5);
+      }
+      expect(pairOf(0).how.starts).toBe(plain);
+      expect(pairOf(9)).toBe(PAIRS[4]);
+      // (The next try of the same drive: they are there.)
+      expect(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, { ...newDrive(null, 1), down: 2 }, "B").cb1.y).toBe(PAIRS[1]!.how.starts);
     } finally {
       TOUGHER.on = false;
       setParkField(null);

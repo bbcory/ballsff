@@ -57,6 +57,8 @@ export interface TradeHubData {
   teams: { id: string; name: string; abbr: string; ownerUserId?: string | null }[];
   /** Teams that can be in a trade right now: null = all, [] = none (deadline passed), else only these, with each other. */
   tradeable?: string[] | null;
+  /** Newer values or a newer "who can trade" are being built: ask again in a few seconds. */
+  refreshing?: boolean;
   players: HubPlayer[];
   picks: HubPick[];
   wants: HubWant[];

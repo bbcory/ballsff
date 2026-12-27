@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Man } from "./football-moves";
-import { OnePasser, type OneRules, type Passer, type PasserRig, PasserShow, BEGS, lotPasser } from "./passer";
+import { armFor, BEGS, lotPasser, OnePasser, type OneRules, type Passer, type PasserRig, PasserShow } from "./passer";
 
 const him = { id: "q", seed: 7, H: 1.9, wt: 215, agi: 70 } as unknown as Man;
 const at = { a: { x: -10, y: 15 }, b: { x: 10, y: 15 } } as Record<string, { x: number; y: number }>;
@@ -80,5 +80,37 @@ describe("five on five at the Lot", () => {
     const late = { ...q, t: BEGS.from + 0.1 };
     expect(lotPasser(late).begs).toBe(true);
     for (const no of [{ best: 2 }, { near: 2 }, { speed: 4 }]) expect(lotPasser({ ...late, ...no }).begs).toBe(false);
+  });
+});
+describe("the quarterback somebody plays", () => {
+  const says = (o: Partial<Passer>): Passer => ({ who: "q", does: "stands", since: 0, looks: null, looksSince: 0, throws: null, fakes: null, begs: false, open: [], ...o });
+  const rig = () => {
+    const did: string[] = [], r = { doing: "", watch: null as number | null, toBall: null, tall: 2.9, pocket: null, spot: [0, 0], show: (id: string, o: { flip?: boolean }) => ((r.doing = id), did.push(id + (o.flip ? "/" : "")), true), quit: () => void (r.doing = ""), frame: () => false };
+    return { r: r as unknown as PasserRig & { watch: number | null }, did };
+  };
+  it("throws hard or high, on the run to either side, and hit from in front or from the side: another arm each", () => {
+    const t = (high: boolean) => ({ throws: { at: 1, to: "a", high } });
+    const all = [armFor(t(false), 0, null), armFor(t(true), 0, null), armFor(t(false), 6, null), armFor(t(false), -6, null), armFor({ ...t(false), hit: { at: 0, by: "a" } }, 0, 0.2)];
+    // (Without the files each stands for the nearest one there is: at least the arm on the run is another one than the arm that stands.)
+    expect(all.every(Boolean)).toBe(true);
+    expect(all[2]).not.toBe(all[0]);
+    expect(all[2]).not.toBe(all[3]);
+  });
+  it("turns to where the thumb points when it points at nobody", () => {
+    const { r } = rig(), show = new PasserShow();
+    for (let i = 0; i < 60; i++) show.step(r, says({ aims: 0.8 }), i / 60, 1 / 60, { x: 26, y: -8 }, () => undefined, him, 1);
+    const right = r.watch!;
+    for (let i = 60; i < 120; i++) show.step(r, says({ aims: -0.8 }), i / 60, 1 / 60, { x: 26, y: -8 }, () => undefined, him, 1);
+    expect(right - r.watch!).toBeGreaterThan(1.2);
+  });
+  it("slips a man once for each time it is said, with the ball in his hands, and then throws as ever", () => {
+    const { r, did } = rig(), show = new PasserShow(), slips = { at: 0.2, by: "b", way: 1 as const, clean: true }, throws = { at: 1, to: "a", high: false };
+    for (let i = 0; i < 80; i++) { const t = i / 60; show.step(r, says(t < 0.2 ? {} : t < 0.65 ? { slips } : { does: t < 1 ? "winds" : "threw", since: t < 1 ? 0.65 : 1, throws, slips }), t, 1 / 60, { x: 26, y: -8 }, (id) => at[id], him, 1); }
+    expect(did).toHaveLength(2);
+  });
+  it("hit in the middle of his throw goes on with it as one who is hit, once", () => {
+    const { r, did } = rig(), show = new PasserShow(), throws = { at: 0.4, to: "a", high: false }, hit = { at: 0.3, by: "b" };
+    for (let i = 0; i < 50; i++) { const t = i / 60; show.step(r, says({ does: t < 0.4 ? "winds" : "threw", since: t < 0.4 ? 0 : 0.4, throws, hit: t < 0.3 ? null : hit }), t, 1 / 60, { x: 10, y: 10 }, (id) => at[id], him, 1); }
+    expect(did).toHaveLength(2);
   });
 });

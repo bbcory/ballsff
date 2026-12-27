@@ -4,6 +4,8 @@
  */
 import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
+import { cageTwoOn } from "@/lib/park/net/cage-two";
+import { pairsOn } from "@/lib/park/game/pairs";
 import {
   lazy,
   Suspense,
@@ -17,6 +19,7 @@ import {
 } from "react";
 import { Sheet } from "@/components/gameday/parts";
 import { CageOne } from "@/components/park/cage-one";
+import { CagePairs } from "@/components/park/cage-pairs";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
@@ -69,10 +72,11 @@ const Friends = lazy(async () => {
     import("@/lib/auth"),
   ]);
   return {
-    default: function FriendsDoor({ onClose }: { onClose: () => void }) {
+    default: function FriendsDoor({ onClose, one }: { onClose: () => void; /** ONE ON ONE at the Cage against a friend (lib/park/net/cage-two.ts). */ one?: boolean }) {
       const { profile } = useAuth();
       return (
         <ParkFriends
+          one={one}
           onClose={onClose}
           makeWire={supabaseWire}
           name={profile?.display_name || profile?.username || "Player"}
@@ -117,7 +121,7 @@ const OVER =
   '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
 /** The rules of the court, at the end of the page. */
 const RULES =
-  "You and two teammates. First to 21, win by two. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
+  "You and two teammates. First to 21, win by two. Twelve seconds to shoot. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
 /** The same in a line, before his first game, and what the gym is. */
 const FIRST = "You and two teammates. First to 21, win by two.";
 const GYM_LINE = "Five on five, the whole floor. Win and your five stay on.";
@@ -152,9 +156,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  /** (With the friend: ONE ON ONE at the Cage against each other, and not Park with friends.) */
+  const [versusOne, setVersusOne] = useState(false);
   // (Park online's: opened from a friend's invitation, straight to that room.)
   useEffect(() => {
-    if (invited()?.game === "hoops") setFriends(true);
+    const i = invited();
+    if (i?.game === "hoops" && (!i.one || cageTwoOn())) (setVersusOne(!!i.one), setFriends(true));
   }, []);
   /** The man in the closet, while it is open. */
   const [closet, setCloset] = useState<Me | null>(null);
@@ -178,6 +185,18 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const next1 = line1 && oneMan(line1.won.length + 1);
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
+  const [pairs, setPairs] = useState<{ me: PPlayer } | null>(null);
+  const openPairs = () => {
+    if (opens.current) return;
+    opens.current = true;
+    void parkSquadFor(you)
+      .catch(() => parkSquadFor(null))
+      .then((squad) => {
+        opens.current = false;
+        setPairs({ me: squad[0]! });
+      });
+  };
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
@@ -232,10 +251,11 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
       />
     );
   if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
+  if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
   if (friends)
     return (
       <Suspense fallback={null}>
-        <Friends onClose={() => setFriends(false)} />
+        <Friends one={versusOne} onClose={() => (setFriends(false), setVersusOne(false))} />
       </Suspense>
     );
   if (closet)
@@ -294,6 +314,10 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
             onOpen: () => play(GYM),
           },
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
+          // (TWO ON TWO at the Cage with a mate he picks. Behind its own switch, off: lib/park/game/pairs.ts.)
+          ...(pairsOn() ? [{ name: "Two on two", line: "At the Cage with a mate you pick, first to 11", onOpen: openPairs }] : []),
+          // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
+          ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}
         teams={PARK_TEAMS}
         record={record}

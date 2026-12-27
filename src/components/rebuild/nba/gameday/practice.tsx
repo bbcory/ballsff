@@ -359,14 +359,18 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The court that has been shown (a new one, after the phone took the old one's graphics away, is built again first). */
   const shownCourt = useRef<object | null>(null);
 
+  /** A game that comes from outside (the park, a career, two phones) brings its own men and colors. */
+  const brought = !!online;
   useEffect(() => {
+    // (The league's file, two thirds of a megabyte, is not fetched for it; and without it such a game still starts.)
+    if (brought) return;
     let live = true;
     loadNbaPack().then(
       (p) => live && setPack(p),
       () => live && setFailed(true),
     );
     return () => void (live = false);
-  }, []);
+  }, [brought]);
 
   const apart = !!(online?.aside ?? online?.cut);
   const benches = !!online?.waiting;
@@ -1319,7 +1323,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         </div>
 
         {/* Over the shooter: his name, and the call on his last release. (Not before the court is there: it would stand in the corner, over Pause.) */}
-        {who && up && !no3d && (
+        {(who || brought) && up && !no3d && (
           <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap" style={{ transform: "translate(-999px,-999px)" }}>
             {call && GRADE_WORD[call.grade] && !(arcade && (call.grade === "perfect" || call.grade === "good")) && (
               <div key={call.id} className={`nbp-pop font-display text-3xl leading-none drop-shadow ${GRADE_CLASS[call.grade]}`}>
@@ -1327,7 +1331,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               </div>
             )}
             {/* (Park: it steps aside while a big word is said, they lay across each other. His ring stays. Higher up the word would cover the hoop as the ball falls.) */}
-            <div key={online?.sim.park && word ? `away${word.id}` : "you"} className={`nbp-you ${online?.sim.park && word ? "nbp-away" : ""}`} data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
+            <div key={online?.sim.park && word ? `away${word.id}` : "you"} className={`nbp-you ${online?.sim.park && word ? "nbp-away" : ""}`} data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || (who ? surname(who.pl.n) : "")}</div>
             <div ref={meter} className={`nbp-meter ${online?.sim.park ? "!h-[150px]" : ""}`} style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
               <div ref={meterWas} className="nbp-meter-was" style={{ opacity: 0 }} />

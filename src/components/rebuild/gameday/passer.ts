@@ -7,7 +7,7 @@ import { RELEASE } from "../athlete/football-set";
 import { ready } from "../athlete/packs";
 import type { Man } from "./football-moves";
 import type { ToBall } from "./in-the-air";
-import { dropOf, holdOf, snapOf, type Pocket } from "./quarterback";
+import { dodgeOf, dropOf, holdOf, pocketOf, snapOf, type Pocket } from "./quarterback";
 
 /** What the rules say of him. */
 export interface Passer {
@@ -25,6 +25,12 @@ export interface Passer {
   begs: boolean;
   /** Receivers who are open just now: a hand goes up. */
   open: readonly string[];
+  /** Somebody plays him, and his thumb points at nobody: that way he looks (radians, as `dir`). */
+  aims?: number | null;
+  /** He slips a rusher: `way` = the side of the field he goes to (1 = greater x). */
+  slips?: { at: number; by: string; way: -1 | 1; clean: boolean } | null;
+  /** Hit by this one: as he throws, or with the ball still his (then he is down with it). */
+  hit?: { at: number; by: string } | null;
 }
 /** Of the stage's Rig, what is used here. */
 export interface PasserRig {
@@ -35,7 +41,9 @@ export interface PasserRig {
   /** How tall he is (yards). */
   tall: number;
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null;
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; speed?: number; hold?: boolean; top?: boolean; from?: number }): boolean;
+  /** Where he is drawn (map). */
+  spot?: readonly number[];
+  show(id: string, o: { ground?: { x: number; y: number; face: number } | null; flip?: boolean; in?: number; out?: number; speed?: number; hold?: boolean; top?: boolean; from?: number }): boolean;
   quit(out?: number): void;
   /** The move he is in at this frame of it (thirty a second). */
   frame?(f: number): boolean;
@@ -57,7 +65,20 @@ const HALF = FIELD_W / 2;
 const THROUGH = 0.4;
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Sideways faster than this he throws on the run (yards a second). */
+const RUNS = 3;
+/** The arm for this throw: hit as it goes, on the run to either side, high, or hard. `across` = to his right. */
+export function armFor(q: Pick<Passer, "throws" | "hit">, across: number, /** Where the one who hits him comes from, from the way he faces (radians). */ from: number | null): string {
+  if (q.hit) return ready(from !== null && Math.abs(from) > 0.9 ? "thHitSide" : "thHit", "nfl");
+  if (Math.abs(across) > RUNS) return ready(across > 0 ? (q.throws?.high ? "thRunR" : "thRunFlick") : q.throws?.high ? "thRunL" : "thRunWhip", "nfl");
+  return ready(q.throws?.high ? "thLob" : "thBullet", "nfl");
+}
 export class PasserShow {
+  private slipped: object | null = null;
+  /** Hit as he throws: from this frame of it on since then. */
+  private felled: { at: number; first: number } | null = null;
+  private struck: object | null = null;
+  private lastSlip: string | undefined;
   private did = "";
   private of: object | null = null;
   private arm = "";
@@ -65,8 +86,28 @@ export class PasserShow {
   private late = false;
   private way: number | null = null;
   /** Once a picture, before he is drawn. `at` = where a man is, `me` = where he is himself (map); `ahead` = the way the attack goes (radians, 0 = up the field). */
-  step(r: PasserRig, q: Passer, t: number, dt: number, me: { x: number; y: number }, at: (id: string) => { x: number; y: number } | undefined, m: Man, down: number, ahead = 0, /** His legs are running under it. */ moves = false) {
-    r.pocket ??= { at: "easy", hold: holdOf(m, down, "easy"), ways: dropOf(m, down, "easy") };
+  step(r: PasserRig, q: Passer, t: number, dt: number, me: { x: number; y: number }, at: (id: string) => { x: number; y: number } | undefined, m: Man, down: number, ahead = 0, /** His legs are running under it. */ moves = false, /** How fast he goes to his right (yards a second), and the nearest of theirs who is free to get to him (yards). */ across = 0, near = 9) {
+    const heat = pocketOf(near, r.pocket?.at);
+    if (r.pocket?.at !== heat) r.pocket = { at: heat, hold: holdOf(m, down, heat), ways: dropOf(m, down, heat) };
+    const by = q.hit ? at(q.hit.by) : undefined, from = by ? turned(Math.atan2(by.x - me.x, by.y - me.y) - (this.way ?? ahead)) : null;
+    // A man slipped: whatever else he was doing, this is what one sees.
+    if (q.slips && q.slips !== this.slipped) {
+      this.slipped = q.slips;
+      const d = dodgeOf(m, down + q.slips.at, this.lastSlip, q.slips.way * Math.cos(ahead) < 0);
+      this.lastSlip = d.id;
+      r.show(d.id, { flip: d.flip, in: 0.04, out: 0.2, top: moves });
+    }
+    // Hit as it goes: his arm is on its way already, the rest of him is not his own any more.
+    if (q.hit && q.throws && q.hit !== this.struck && (q.does === "winds" || q.does === "threw") && r.doing.startsWith("th")) {
+      this.struck = q.hit;
+      this.arm = armFor(q, across, from);
+      this.of = q.throws;
+      this.late = false;
+      r.show(this.arm, { flip: (from ?? 0) < 0 && this.arm === "thHitSide", in: 0.06, out: 0.25, hold: true, ground: r.spot ? { x: r.spot[0]!, y: r.spot[1]!, face: this.way ?? ahead } : null });
+      this.felled = { at: t, first: Math.max(0, RELEASE - (q.throws.at - t) * 30) };
+    }
+    if (this.felled && r.doing !== this.arm) this.felled = null;
+    if (this.felled) r.frame?.(this.felled.first + (t - this.felled.at) * 30);
     if (q.does !== this.did) {
       if (q.does === "snap") r.show(snapOf(m, down), { in: 0.08, out: 0.2 });
       if (/^(clArms|qbPump)/.test(r.doing) && q.does !== "stands") r.quit(0.12);
@@ -75,7 +116,7 @@ export class PasserShow {
       this.of = null;
     }
     // Where his shoulders go: to the man he throws to, else to the one he looks at, else straight ahead. (Running he is a runner: his legs say it.)
-    const man = q.throws?.to ?? q.fakes?.to ?? q.looks, p = man ? at(man) : undefined;
+    const man = q.throws?.to ?? q.fakes?.to ?? q.looks, p = man ? at(man) : q.aims != null ? { x: me.x + Math.sin(q.aims) * 20, y: me.y + Math.cos(q.aims) * 20 } : undefined;
     if (q.does !== "runs" && q.does !== "down") {
       const to = p ? turned(Math.atan2(p.x - me.x, p.y - me.y) - ahead) : 0, want = ahead + (q.throws ? to : p ? SQUARE + Math.max(-MOST, Math.min(MOST, to * MORE)) : 0), off = turned(want - (this.way ??= ahead));
       this.way = turned(this.way + Math.sign(off) * Math.min(Math.abs(off), ROUND * dt, Math.abs(off) * EAGER * dt + 0.002));
@@ -88,7 +129,7 @@ export class PasserShow {
     if (q.throws && q.throws !== this.of && q.does === "threw" && t - q.since < 0.05 && !r.doing.startsWith("th")) {
       this.of = q.throws;
       this.late = true;
-      this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
+      this.arm = armFor(q, across, from);
       r.show(this.arm, { in: 0.05, top: moves, hold: true, out: 0.25 });
     }
     // (The ball goes later than was settled: he waits with his arm back, it never comes through empty.)
@@ -99,13 +140,13 @@ export class PasserShow {
       this.of = q.throws;
       this.late = false;
       const left = Math.max(0.1, q.throws.at - t);
-      this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
+      this.arm = armFor(q, across, from);
       r.show(this.arm, { in: 0.07, top: moves, hold: true, out: 0.25, speed: RELEASE / 30 / left });
     } else if (q.fakes && q.fakes !== this.of && q.does === "stands") {
       this.of = q.fakes;
       r.show(ready("qbPumpBig", "nfl"), { in: 0.06, out: 0.2, speed: PUMPED / 30 / Math.max(0.1, q.fakes.at - t) });
     }
-    if (q.does === "threw" && t - q.since > THROUGH && r.doing.startsWith("th")) r.quit(0.25);
+    if (q.does === "threw" && t - q.since > THROUGH && r.doing.startsWith("th") && !this.felled) r.quit(0.25);
     if (q.begs && q.does === "stands" && !r.doing) r.show("clArms", { in: 0.16, out: 0.24, top: true, hold: true });
     else if (!q.begs && r.doing === "clArms") r.quit(0.2);
   }
@@ -113,6 +154,7 @@ export class PasserShow {
   rest(r: PasserRig) {
     if (/^(clArms|qbPump|th)/.test(r.doing)) r.quit(0.2);
     [r.watch, r.toBall, r.pocket, this.way, this.of, this.did] = [null, null, null, null, null, ""];
+    this.felled = null;
   }
 }
 

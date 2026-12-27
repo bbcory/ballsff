@@ -30,8 +30,10 @@ export const SLEEVES: Named[] = KINDS.flatMap((g) => [{ v: `s-${g.k}-0`, label: 
 export const HALVES: Named[] = KINDS.flatMap((g) => [{ v: `u-${g.k}-0`, label: `${g.label}, top` }, { v: `l-${g.k}-0`, label: `${g.label}, bottom` }]);
 export const SMALLS: Named[] = KINDS.map((g) => ({ v: `m-${g.k}-5`, label: g.label }));
 export const SINGLES = FLASH_GROUPS.map((g) => ({ k: g.k, label: g.label, list: g.list.map((x) => ({ v: `x-${x.v}`, label: x.label })) }));
-/** Every pick that is drawn on him for its picture, in the order of that sheet. */
-export const WORN: Named[] = [...SLEEVES, ...HALVES, ...SMALLS, ...PATTERNS];
+/** The same sleeves with scales behind the drawings. */
+export const BACKED: Named[] = KINDS.map((g) => ({ v: `s-${g.k}-2`, label: `${g.label}, scales` }));
+/** Every pick that is drawn on him for its picture, in the order of that sheet. (New ones go at the end.) */
+export const WORN: Named[] = [...SLEEVES, ...HALVES, ...SMALLS, ...PATTERNS, ...BACKED];
 export const ALL_INKS: Named[] = [...WORN, ...SINGLES.flatMap((g) => g.list)];
 
 const hash = (s: string) => {

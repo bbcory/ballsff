@@ -32,6 +32,13 @@ const HOOP_ARCADE: [string, string][] = [
   ["Heat", "Blocks, steals, dunks, threes and stops fill the bar under your score. Fill it and your whole team is on fire for 15 seconds. When you're behind, it fills faster. A steal or a block puts out most of theirs."],
 ];
 
+/** Arcade: the right thumb swipes (the start; buttons are a setting), and the plays are behind a button. What these rows say instead. */
+const HOOP_ARCADE_ROWS: Record<string, string> = {
+  Pass: "Tap the man you want and the ball goes to him. Tap the floor and the man with the white ring gets it. A green ring means he's open. You become whoever catches it.",
+  "Beat your man": "Swipe anywhere on the right half: up attacks the basket, sideways is a crossover, down is a step back. You get a burst of speed out of it. Go against the way he's leaning. Mash it and you lose the ball. (Prefer buttons? They're in Controls.)",
+  Calls: "Tap Plays or Defense at the top left to run a play for you, or change your defense.",
+};
+
 const ParkPlay = lazy(() => import("@/components/park/play").then((m) => ({ default: m.ParkPlay })));
 const FootballPark = lazy(() => import("@/components/park/football/page").then((m) => ({ default: m.FootballPark })));
 
@@ -48,7 +55,7 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
     return (
       <Sheet title="How to play" onClose={onClose}>
         <dl className="grid gap-3">
-          {(arcadeOn() ? HOOP_HOW.flatMap((row) => (row[0] === "Defense" ? HOOP_ARCADE : [row])) : HOOP_HOW).map(([t, x]) => (
+          {(arcadeOn() ? HOOP_HOW.flatMap((row): [string, string][] => (row[0] === "Defense" ? HOOP_ARCADE : [[row[0], HOOP_ARCADE_ROWS[row[0]] ?? row[1]]])) : HOOP_HOW).map(([t, x]) => (
             <div key={t}>
               <dt className="font-display text-xl leading-tight">{t}</dt>
               <dd className="text-[15px] leading-snug">{x}</dd>

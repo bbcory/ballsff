@@ -266,7 +266,8 @@ export type Ev =
   | { k: "dive"; n: number; e: number; ok: boolean; dx: number; dy: number }
   /** `plays`: `by` was set and `e` ran him over: the other team's ball. */
   | { k: "charge"; n: number; e: number; by: number }
-  | { k: "reach"; n: number; e: number; ok: boolean; timed: boolean }
+  /** (`early`: begun on a friend's phone before the game has said what comes of it. park/net/early.ts) */
+  | { k: "reach"; n: number; e: number; ok: boolean; timed: boolean; early?: boolean }
   | { k: "reb"; n: number; e: number; off: boolean }
   /** Career: play has stopped with the ball dead (stops.ts). */
   | { k: "stop"; n: number; why: StopWhy; team?: 0 | 1 }
@@ -1252,6 +1253,23 @@ export class HoopSim {
   }
 
   /** A dribble move. Timed against the way his defender is leaning it freezes him; mashed, it gets the ball lost. */
+  /** Which move a press without a name is: by where the stick points (sx, sy) and what he just did. */
+  moveBy(e: Ent, sx: number, sy: number): MoveKind {
+    const d = this.ents[e.man];
+    const near = d ? Math.hypot(d.x - e.x, d.y - e.y) : 99;
+    const rd = rimDist(e.x, e.y) || 1;
+    const m = Math.hypot(sx, sy);
+    const last = e.since2 < 75 ? MOVES[e.mk] : undefined;
+    const sp0 = Math.hypot(e.vx, e.vy);
+    if (m <= 0.25) return last === "hesi" || last === "between" ? "between" : "hesi";
+    const fwd = (sx * ((CT.rimX - e.x) / rd) + sy * ((CT.rimY - e.y) / rd)) / m;
+    return fwd < -0.5
+      ? "back"
+      : fwd > 0.72
+        ? near < 4.2 && last !== "spin" && this.human[e.side] ? "spin" : last === "burst" || sp0 > 9 ? "inout" : "burst"
+        : last === "cross" ? "between" : last === "between" || sp0 > 8 ? "behind" : "cross";
+  }
+
   doMove(e: Ent, sx: number, sy: number, ask?: MoveKind, lr = 0) {
     const b = this.ball;
     // Arcade, against a person: a move can turn into another part way through. That is the fake.
@@ -1275,18 +1293,8 @@ export class HoopSim {
     const top = topOf(e.pl, true);
     // Which move: the one asked for, or where the stick points against the way to the rim, and what he just did (a
     // second tap strings another move on; nobody throws the same one twice in a row).
-    const fwd = dir ? (sx * ux + sy * uy) / m : 0;
     const last = e.since2 < 75 ? MOVES[e.mk] : undefined;
-    const sp0 = Math.hypot(e.vx, e.vy);
-    const kind: MoveKind =
-      ask ??
-      (!dir
-        ? last === "hesi" || last === "between" ? "between" : "hesi"
-        : fwd < -0.5
-          ? "back"
-          : fwd > 0.72
-            ? near < 4.2 && last !== "spin" && this.human[e.side] ? "spin" : last === "burst" || sp0 > 9 ? "inout" : "burst"
-            : last === "cross" ? "between" : last === "between" || sp0 > 8 ? "behind" : "cross");
+    const kind: MoveKind = ask ?? this.moveBy(e, sx, sy);
     // A good handle strings different moves together; the same one again has to wait.
     const chain = this.human[e.side] && e.cd > 0 && (e.cd <= 30 || turn) && kind !== last && e.combo < 3;
     if (turn && !chain) return;

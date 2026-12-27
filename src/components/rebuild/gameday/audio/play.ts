@@ -48,6 +48,7 @@ const FENCE: readonly SoundId[] = [
   "gold",
   "contest",
   "live",
+  "chest",
   "shiver",
   "out",
   "shout",
@@ -159,7 +160,10 @@ let engine: Engine = () => null;
 let mix: Mix | null = null;
 let venue: Venue = "arena";
 /** sound.ts hands over its audio engine (one for the whole app). */
-export const giveEngine = (e: Engine) => void (engine = e);
+export const giveEngine = (e: Engine) => void ((engine = e), (given = true));
+let given = false;
+/** The app's engine, for what isn't a game (rooms.ts): null with the Sound setting off. `undefined`: no app here, a page on its own. */
+export const appEngine = (): AudioContext | null | undefined => (given ? engine() : undefined);
 function desk(): Mix | null {
   const c = engine();
   if (!c) return null;

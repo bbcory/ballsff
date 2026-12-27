@@ -3,6 +3,7 @@ import { parkField } from "@/lib/park/field";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
+import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { leapShot } from "./air-leap";
 import { feelOf, LOOKS } from "./feel";
 import type { CamWant } from "./stage3d";
@@ -25,6 +26,11 @@ function behindHim(s: TwoOnTwo): CamWant {
   const q = s.qb, m = s.me, deep = Math.max(0, Math.min(PASSING.most, m.y * PASSING.follow));
   return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 0.6, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
+/** He covers: from behind him, at the passer, who is to be read. Whoever has got past him comes toward us: it goes back with that one. */
+function facing(s: YouCover): CamWant {
+  const m = s.me, r = s.end ? s.wr : s.his, past = Math.max(0, Math.min(11, Math.max(r.y, s.his.y) - m.y - 1)), b = s.flying ? s.free.ball : null;
+  return { fx: m.x * 0.72 + s.qb.x * 0.28, fy: m.y, back: 9.5 + past, height: 6.2 + past * 0.18, ahead: 9, speed: 7, orbit: Math.PI, round: 2.2, flip: false, lift: 0, pan: 1, lookUp: b ? Math.min(4, 0.5 + Math.max(0, b.z - 3) * 0.5) : 0 };
+}
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {
   const m = s.forWhom, me = s.me, wide = Math.min(6, Math.hypot(m.x - me.x, m.y - me.y) * 0.2);
@@ -32,6 +38,7 @@ function theirs(s: TwoOnTwo): CamWant {
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
+  if (s instanceof YouCover) return facing(s);
   // (Until the ball is gone: the arm comes through in the last tenth of his wind-up.)
   if (s instanceof TwoOnTwo && (s.gone0 || s.thrownAway)) return behindHim(s);
   if (s instanceof TwoOnTwo && s.forWhom !== s.me) return theirs(s);
