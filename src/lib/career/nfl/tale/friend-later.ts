@@ -96,7 +96,7 @@ export const FRIEND_LATER: Moment[] = [
       ),
       ...first("why",
         echo("friend.took-credit", mom("HE TOLD ME WHAT YOU SAID TO THAT COACH. I AM NOT ANGRY. I AM TELLING YOU I KNOW")),
-        echo("friend.made-it-yours", mom("HE TOLD ME WHAT YOU SAID ON THE BENCH THAT NIGHT. HE SAID YOU WERE RIGHT. I SAID THAT IS NOT THE POINT OF A FRIEND")),
+        echo("friend.made-it-yours", mom("HE TOLD ME WHAT YOU SAID ON THE BENCH THAT NIGHT. HE SAID YOU WERE RIGHT. I SAID SO WHAT")),
         echo("friend.new-kid", mom((n) => `WHO IS ${names(n).tre.first.toUpperCase()}. HE SAYS ${names(n).tre.first.toUpperCase()} IS FAST. HE SAYS IT TO THE DOG`)),
         echo("friend.went", mom("THERE IS A CONE IN MY YARD. ONE CONE. I AM NOT ALLOWED TO MOVE IT")),
       ),
@@ -313,7 +313,7 @@ export const FRIEND_LATER: Moment[] = [
         do: [...nearer(2), mark("friend.said-it")],
       },
       { id: "everyone", t: "I had good teammates everywhere.", lines: [him("good answer. that's the professional answer", { if: talks }), see("She closes the notebook.", { if: silent })], do: [...nearer(-1)] },
-      { id: "backwards", t: "I used to say I made people look good. It was the other way round.", if: has("friend.took-credit"), lines: [see("She asks who you mean. You tell her. It takes a while, and she lets it."), him("i'm fine. there's something in my eye. it's an interview", { if: talks })], do: [...nearer(4), mark("friend.other-way-round")] },
+      { id: "backwards", t: "I used to say I made people look good. It was the other way round.", if: has("friend.took-credit"), lines: [see("She asks who you mean. You tell her. It takes a while, and she lets it."), him("i'm fine. i'm in the yard. i'm telling the neighbor", { if: talks })], do: [...nearer(4), mark("friend.other-way-round")] },
     ],
   },
 
