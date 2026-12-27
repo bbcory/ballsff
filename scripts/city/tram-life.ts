@@ -11,7 +11,7 @@ const LOOKS: readonly FigureLook[] = [
   like("student", { id: "ride-a", shirt: "#4a6f9e", legs: "#20242c" }), like("grandpa", { id: "ride-b", shirt: "#69704a" }), like("teen", { id: "ride-c", shirt: "#f0b84a", legs: "#27324f" }),
   like("fisher", { id: "ride-d", shirt: "#8fd0cc" }), like("sunhat", { id: "ride-e", shirt: "#e8735a" }), like("runner", { id: "ride-f", shirt: "#f4f4f0", legs: "#a5533c" }),
 ];
-export function tramLife(o: { group: THREE.Group; tram: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight }) {
+export async function tramLife(o: { rest?: () => Promise<void> | void; group: THREE.Group; tram: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight }) {
   const { x, z, wide } = DOOR, h = 7.4, y = 1.25 + h / 2;
   const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
   const slab = (T: Twin, w: number, tall: number, px: number, py: number, pz: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, d = 0.06) => T.add(new THREE.BoxGeometry(w, tall, d), c, at(px, py, pz), more);
@@ -26,7 +26,7 @@ export function tramLife(o: { group: THREE.Group; tram: THREE.Group; hours: Hour
   const open = inside.mesh(o.keep, o.n), left = leaf.mesh(o.keep, o.n), right = new THREE.Mesh(left.geometry, left.material);
   right.frustumCulled = false;
   o.tram.add(open, left, right);
-  const figs = new CityFigures(LOOKS.map((look) => ({ look, x: 0, z: 900, turn: 0, pose: "walk" as const })), o.light, o.keep, o.night, true);
+  const figs = await CityFigures.of(LOOKS.map((look) => ({ look, x: 0, z: 900, turn: 0, pose: "walk" as const })), o.light, o.keep, o.night, true, o.rest ?? (() => undefined));
   o.group.add(figs.group);
   const steps = LOOKS.map(strideOf);
   return {

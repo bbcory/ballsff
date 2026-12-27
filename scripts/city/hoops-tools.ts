@@ -5,13 +5,12 @@
  */
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
-import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
-import { cuts, walls } from "./corner-paint";
+import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
-import { signs } from "./hoops-paint";
+import { sheets, textures } from "./hoops-sheets";
 
 export const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 export const SUN: V3 = [0.42, 0.29, -0.86];
@@ -28,10 +27,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const F = new Faces(H);
   const C = new Faces(H);
   const X = new Faces(H);
-  const sheet = new Atlas(2048, 2048);
-  const L = walls(sheet);
-  const holes = new Atlas(1024, 512);
-  const K = cuts(holes);
+  const { sheet, L, holes, K, own, M } = sheets();
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
@@ -218,8 +214,6 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   };
   /** Hoops' own pictures (hoops-paint.ts), on a sheet of their own. */
   const G = new Faces(H);
-  const own = new Atlas(2048, 1280);
-  const M = signs(own);
   /** A tall pole with a white lamp that looks at (tx, tz): a court's own light. */
   const flood = (x: number, z: number, h: number, tx: number, tz: number, wide = 17) => {
     tube(x, z, 0, h, 0.36, 0.22, steel);
@@ -259,7 +253,7 @@ export interface View {
 }
 
 /** People, the dark under them, the ground, the sky and the glow: the end of every place. */
-export function finishPlace(k: Tools, o: {
+export async function finishPlace(k: Tools, o: {
   keep: Keep;
   aniso: number;
   live: boolean;
@@ -279,7 +273,8 @@ export function finishPlace(k: Tools, o: {
   spots: Place["spots"];
   looks: Place["looks"];
   cam: Place["cam"];
-}): Place & { u: { n: { value: number }; t: { value: number } } } {
+  rest: () => Promise<void> | void;
+}): Promise<Place & { u: { n: { value: number }; t: { value: number } } }> {
   const { night, lamps, casters, halos, beams } = k;
   const { keep } = o;
   const group = new THREE.Group();
@@ -307,7 +302,10 @@ export function finishPlace(k: Tools, o: {
   });
   for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
   const goers: { figs: CityFigures; i: number; spot: number; at: Spot; far: number; pace: number; stride: number; off: number }[] = [];
-  for (const [i, list] of by(spots, (q) => [q.x, q.z])) {
+  // (One at a time: built all at once they were a stutter for whoever walks meanwhile.)
+  const few = <A,>(m: Map<number, A[]>, n: number) => [...m].flatMap(([i, list]) => Array.from({ length: Math.ceil(list.length / n) }, (_, j) => [i, list.slice(j * n, j * n + n)] as const));
+  for (const [i, list] of few(by(spots, (q) => [q.x, q.z]), o.live ? 1 : 99)) {
+    await o.rest();
     const figs = new CityFigures(list, lit(i), keep, night, o.live);
     group.add(figs.group);
     if (o.live)
@@ -319,8 +317,9 @@ export function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(o.folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(o.folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
   for (const [p] of crowds) group.add(p.group);
+  await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
   const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...o.folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
@@ -340,12 +339,14 @@ export function finishPlace(k: Tools, o: {
   group.add(dark);
 
   const moon = new THREE.Vector3(...MOON).normalize();
+  await o.rest();
   group.add(
-    ground(
+    await ground(
       { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
       { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
+      o.rest,
     ),
     sky(
       night
@@ -362,8 +363,12 @@ export function finishPlace(k: Tools, o: {
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + k.rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
     }
   }
-  const [wallTex, cutTex, ownTex] = [k.sheet.solid(keep, o.aniso), k.holes.cut(keep, o.aniso), k.own.solid(keep, o.aniso)];
-  group.add(k.T.mesh(keep, u.n), k.F.mesh(wallTex, "solid", keep, u), k.G.mesh(ownTex, "solid", keep, u), k.C.mesh(cutTex, "cut", keep, u), k.X.mesh(cutTex, "blend", keep, u));
+  await o.rest();
+  const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
+  for (const make of [() => k.T.mesh(keep, u.n), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u)]) {
+    group.add(make());
+    await o.rest();
+  }
   if (halos.length) group.add(dots(halos, keep, u.t));
   if (beams.length) group.add(cones(beams, keep, u.t, 0.2));
   for (const m of o.more ?? []) group.add(m);

@@ -17,7 +17,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
-import { corner, shadowOf } from "./corner-scene";
+import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
@@ -28,7 +28,7 @@ import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shov
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
-import { across, bent, leaves, MEET, saysWay, town, wayTo } from "./town";
+import { across, bent, heads, leaves, MEET, saysWay, town, wayTo } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -92,9 +92,14 @@ interface Stand {
   others: Post[];
   walkers(t: number): Post[];
   gone(): void;
+  /** Its shaders worked out and drawn once with all of it, before anybody comes. (What is on the screen has to be drawn again after.) */
+  ready(): Promise<void>;
 }
 
-async function stand(night: boolean): Promise<Stand> {
+/** The player, in one town: the same one whichever street stands, so he is made once and never goes with a street. */
+let kept: Stand["you"];
+let shared: CornerOf["shared"];
+async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand> {
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
   /** What moves of the full people when the corner is live: each is told the moment and how long since the last picture. */
@@ -107,7 +112,12 @@ async function stand(night: boolean): Promise<Stand> {
   const rovers: THREE.Object3D[] = [];
   const roverOf: Record<string, THREE.Object3D> = {};
   const t0 = performance.now();
-  const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
+  if (town.on && !shared) {
+    const m = await import("./hoops-sheets");
+    const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
+    shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
+  }
+  const place = await corner({ ...(rest ? { rest } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   Object.assign(stats, place.counts);
   /** Everything of the street: not drawn while he is in a shop. */
@@ -130,7 +140,8 @@ async function stand(night: boolean): Promise<Stand> {
   };
 
   // The player in front: a plain arcade man in street clothes, standing as he stands in the closet.
-  if (q.get("man") !== "0")
+  if (town.on && kept) you = kept;
+  else if (q.get("man") !== "0")
     try {
       await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
       const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
@@ -149,12 +160,13 @@ async function stand(night: boolean): Promise<Stand> {
         return [a, m] as const;
       };
       let [ath, man] = dressed();
-      keep({ dispose: () => man.dispose() });
+      const his = town.on ? <T,>(o: T) => o : keep;
+      his({ dispose: () => man.dispose() });
       const [x, y, z, turn] = place.spots["you"]!;
       ath.root.position.set(x, y, z);
       ath.root.rotation.y = turn;
       ath.root.updateMatrixWorld(true);
-      const dark = shadowOf(x, z, night, keep);
+      const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
       if (walking) {
         let [clock, pace, first] = [0, 0, true];
@@ -189,6 +201,7 @@ async function stand(night: boolean): Promise<Stand> {
             [ath, man, first] = [a, m, true];
           },
         };
+        if (town.on) kept = you;
       } else both("you", ath.root, dark);
       stats["man"] = "there";
     } catch (e) {
@@ -210,6 +223,7 @@ async function stand(night: boolean): Promise<Stand> {
       for (const p of [...FULL, ...NEAR]) {
         const spot = where[p.id];
         if (!spot) continue;
+        await rest?.();
         // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
         // Live, Dad and Mrs. Pell walk a long loop (two straights and two wide turns, so Biscuit has room); the others breathe and glance.
         const goes = LIVE && !!STEP[p.id];
@@ -261,6 +275,7 @@ async function stand(night: boolean): Promise<Stand> {
     }
 
   // DRIP SHOP's room, well off the street: drawn only while he is in it, the street only while he is not.
+  await rest?.();
   const room = walking ? dripRoom(night, keep) : null;
   if (room) {
     room.position.set(...ROOM_AT);
@@ -271,8 +286,9 @@ async function stand(night: boolean): Promise<Stand> {
       const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
       const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
       await loadStreet(1, piecesOf(fit)).then(loadPrints);
-      const { skirt: _s, earrings: _e, from: _f, ...rest } = like as typeof like & { skirt?: unknown; earrings?: unknown };
-      const mika = alive({ ...rest, id: "city-mika", name: "Mika", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
+      const { skirt: _s, earrings: _e, from: _f, ...plain } = like as typeof like & { skirt?: unknown; earrings?: unknown };
+      await rest?.();
+      const mika = alive({ ...plain, id: "city-mika", name: "Mika", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
       keep({ dispose: mika.gone });
       mika.ath.root.position.set(6.3, 0, -16.7);
       mika.ath.root.rotation.y = 0;
@@ -289,7 +305,7 @@ async function stand(night: boolean): Promise<Stand> {
   // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
   const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-  const picture = Picture.can(r) ? keep(new Picture(4, finish(grade))) : null;
+  const picture = town.picture ?? (Picture.can(r) ? (town.on ? new Picture(4, finish(grade)) : keep(new Picture(4, finish(grade)))) : null);
   stats["glow"] = !!picture;
   Object.assign(town, { picture, scene });
   const frame = () => {
@@ -361,7 +377,21 @@ async function stand(night: boolean): Promise<Stand> {
     ],
     walkers: (t) => [...rovers.map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
-      for (const o of trash) o.dispose();
+      // (In one town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+      for (const o of trash) if (!town.on || !(o as { isMaterial?: boolean }).isMaterial) o.dispose();
+    },
+    async ready() {
+      // (One thing after the other: all at once is a wait of its own.)
+      for (const o of [...place.group.children, ...street.children.filter((o) => o !== place.group), ...(room?.children ?? [])]) {
+        await r.compileAsync(o, cam, scene);
+        await rest?.();
+      }
+      looking(cam);
+      place.tick(num("t", 40));
+      const culled: THREE.Object3D[] = [];
+      scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
+      draw();
+      for (const o of culled) o.frustumCulled = true;
     },
   };
 }
@@ -487,7 +517,9 @@ if (LIVE) {
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
     now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
-    const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2]) : "";
+    const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
+    const to = town.on ? heads(me.x, me.z, me.heading) : null;
+    if (to && went > 0.5) void town.beside?.(to);
     if (town.on && leaves("coral", me.z)) town.cross(wayTo("coral", me.x), me.x, pushed);
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
@@ -627,6 +659,13 @@ if (LIVE) {
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
+    town.coral = {
+      async build(rest) {
+        now = await stand(now.night, rest);
+        await now.ready();
+      },
+      gone: () => (hush(), now.gone()),
+    };
     town.come.coral = (x, pushed) => {
       now.you?.into(now.scene);
       Object.assign(me, { x: across(x), z: MEET.coral.into, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), by: pushed ?? 0, back: CAM.back, way: "" });

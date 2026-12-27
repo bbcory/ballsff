@@ -9,6 +9,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { CageOne } from "@/components/park/cage-one";
 import { ParkDoor, upAtShore } from "@/components/park/play";
 import { parkSquadFor } from "@/lib/park/game/squad";
+import { setParkNight } from "@/lib/park/court";
 import { oneMan } from "@/lib/park/game/one";
 import { phone } from "@/lib/park/kept";
 import { keptOne } from "@/lib/park/one-kept";
@@ -26,15 +27,16 @@ export type DoorId = "cage" | "gym" | "shore";
 /** What is said of it as he stands there. */
 export const doorSays = (id: DoorId): string =>
   id === "cage" ? `THE CAGE · one on one against ${nextMan().player.n}` : id === "gym" ? "THE OLD GYM · five on five, winner stays" : `THE SHORE · three on three against ${upAtShore().name}`;
-/** Opens the game; `done` when he has come out. */
-export function openGame(id: DoorId, done: () => void) {
+/** Opens the game; `done` when he has come out. By night in town it is night at the Shore too. */
+export function openGame(id: DoorId, night: boolean, done: () => void) {
+  setParkNight(night);
   const over = document.createElement("div");
   over.style.cssText = "position:fixed;inset:0;z-index:30;background:#0b0d14";
   document.body.append(over);
   const root = createRoot(over);
   const out = () => {
     // (Not in the middle of its own last picture.)
-    setTimeout(() => (root.unmount(), over.remove(), done()), 0);
+    setTimeout(() => (root.unmount(), setParkNight(false), over.remove(), done()), 0);
   };
   void parkSquadFor(null).then((squad) => {
     const page = () => (

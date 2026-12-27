@@ -15,10 +15,10 @@ export const sub = (uv: UV, u0: number, u1: number, v0 = 0, v1 = 1): UV => [uv[0
 export const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const paleBulb = c3(0.95, 0.9, 0.78);
 
-export function streetKit(H: Hours, night: boolean, rnd: () => number) {
+export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The sheet of things with holes, painted already (hoops-sheets.ts). */ had?: { holes: Atlas; K: ReturnType<typeof cuts> }) {
   const [T, F, C, X] = [new Twin(H), new Faces(H), new Faces(H), new Faces(H)];
-  const holes = new Atlas(1024, 512);
-  const K = cuts(holes);
+  const holes = had?.holes ?? new Atlas(1024, 512);
+  const K = had?.K ?? cuts(holes);
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
@@ -118,8 +118,8 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number) {
     casters.push({ line: [a[0], a[2], b[0], b[2]], h: tall, a: 0.2 });
   };
   /** Everything of it as meshes: solid shapes, walls with their pictures, things with holes, wire, the halos and the beams. */
-  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false): THREE.Object3D[] => {
-    const cut = holes.cut(keep, aniso);
+  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture): THREE.Object3D[] => {
+    const cut = up ?? holes.cut(keep, aniso);
     return [T.mesh(keep, u.n), F.mesh(walls, "solid", keep, u), C.mesh(cut, "cut", keep, u), X.mesh(cut, "blend", keep, u), ...(halos.length ? [dots(halos, keep, u.t)] : []), ...(beams.length && !lite ? [cones(beams, keep, u.t, 0.2)] : [])];
   };
   return { T, F, C, X, K, casters, halos, beams, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };

@@ -15,7 +15,7 @@ export { TallCamera, TILT } from "@/components/rebuild/nba/gameday/arcade-camera
 export type PlaceId = "cage" | "shore" | "gym";
 export const PLACES: Record<
   PlaceId,
-  { name: string; line: string; load: () => Promise<{ make(ctx: PlaceCtx): Made; FINISH: string }> }
+  { name: string; line: string; load: () => Promise<{ make(ctx: PlaceCtx): Made; FINISH: string; FINISH_NIGHT?: string }> }
 > = {
   cage: {
     name: "The Cage",
@@ -36,7 +36,7 @@ export const PLACES: Record<
 
 let id: PlaceId = "cage";
 let lite = false;
-let made: { make(ctx: PlaceCtx): Made; FINISH: string } | null = null;
+let made: { make(ctx: PlaceCtx): Made; FINISH: string; FINISH_NIGHT?: string } | null = null;
 /** The last pass for the chosen place (court3d.ts asks for it under the arena's name). */
 export let ARCADE_FINISH = finish({
   cool: "-0.01, -0.008, 0.035",
@@ -56,7 +56,7 @@ export function choose(place: PlaceId, light = false) {
 export async function ready(): Promise<void> {
   const [m] = await Promise.all([PLACES[id].load(), letters()]);
   made = m;
-  ARCADE_FINISH = m.FINISH;
+  ARCADE_FINISH = (parkCourt()?.night && m.FINISH_NIGHT) || m.FINISH;
 }
 
 const EMBER = new THREE.Color("#ffb070");
@@ -109,6 +109,7 @@ export class ParkSet {
       keep: this.keep,
       scene,
       row: parkCourt()?.row ?? 0,
+      night: !!parkCourt()?.night,
     });
     this.arena = m.spot;
     this.hoops = m.hoops;

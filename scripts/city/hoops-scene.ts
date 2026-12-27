@@ -23,6 +23,8 @@ export interface PlaceOptions {
   keep: Keep;
   aniso: number;
   live: boolean;
+  /** Called between the pieces of the work: whoever builds it while somebody walks lets the page breathe there. */
+  rest?: () => Promise<void> | void;
 }
 const who = (x: number, y: number, z: number, turn: number, shirt: string, legs: string, pose: 0 | 1 | 2, size: number, more: Partial<Person & { play: boolean }> = {}) => ({ x, y, z, turn, shirt: col(shirt), legs: col(legs), k: 0.35, pose, size, ...more });
 /** A worn middle line and a crossing or two. */
@@ -35,8 +37,9 @@ const crossing = (c: CanvasRenderingContext2D, z: number) => {
   for (let x = -12.4; x < 13; x += 3.6) c.fillRect(x, z, 1.9, 8);
 };
 
-export function street(o: PlaceOptions): Place {
+export async function street(o: PlaceOptions): Promise<Place> {
   const { night, keep } = o;
+  const rest = o.rest ?? (() => undefined);
   const [cx0, cx1, cz0, cz1] = [27, 81, -112, -46];
   const lamps: Lamp[] = [
     { at: [-13, 12.4, 6], c: WARM.clone().multiplyScalar(1.2), r: 15 },
@@ -60,6 +63,7 @@ export function street(o: PlaceOptions): Place {
 
   // ── the gate ──
   const gz = -14;
+  await rest();
   for (const s of [-1, 1]) {
     box(s * 17 - 2.1, s * 17 + 2.1, 0.5, 3.2, gz - 2.1, gz + 2.1, STONE);
     for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) tube(s * 17 + dx, gz + dz, 3.2, 21, 0.24, 0.2, iron);
@@ -72,6 +76,7 @@ export function street(o: PlaceOptions): Place {
     casters.push({ pole: [s * 17, gz], h: 21, r: 1.2 });
   }
   const crown = (u: number, up: number): V3 => [-18 + 36 * u, 20.4 + up + Math.sin(Math.PI * u) * 4.2, gz];
+  await rest();
   for (let i = 0; i < 12; i++) {
     for (const dz of [-1, 1]) {
       const [a, b] = [crown(i / 12, 0), crown((i + 1) / 12, 0)];
@@ -83,11 +88,14 @@ export function street(o: PlaceOptions): Place {
     }
     if (i % 2 === 0) ball(crown((i + 0.5) / 12, 3.5)[0], crown((i + 0.5) / 12, 3.5)[1], gz, 0.3, k.paleBulb, { glow: k.bulb, dayGlow: k.paleBulb }, 0);
   }
+  await rest();
   G.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   if (night) halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
   // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
   const [ry, rr2] = [10, 0.95];
+  await rest();
   k.T.add(new THREE.TorusGeometry(rr2, 0.09, 6, 18).rotateX(R), col("#e8532a"), new THREE.Matrix4().makeTranslation(0, ry, gz));
+  await rest();
   for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) bar([dx * rr2, ry, gz + dz * rr2], [dx * 2.6, 23.2, gz + dz], 0.045, col("#c9cdd2"));
   C.wall([-rr2, ry - 1.7, gz], [rr2, ry - 1.7, gz], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
   C.wall([0, ry - 1.7, gz + rr2], [0, ry - 1.7, gz - rr2], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
@@ -102,20 +110,30 @@ export function street(o: PlaceOptions): Place {
     ledge([a[0], 0, a[2]], [b[0], 0, b[2]], 13.1, 13.7, 0, 0.6, STONE);
     ledge([a[0], 0, a[2]], [b[0], 0, b[2]], 13.5 + floors * tall, 14.9 + floors * tall, 0, 0.9, STONE);
   };
+  await rest();
   flat([-24, 0, 40], [-24, 0, -24], 10.5, L.coralPlain, L.coralBay, 0.5, 3, 6);
   block({ x0: -70, x1: -24, y0: 0, y1: 46, z0: -24, z1: 40 });
+  await rest();
   G.wall([-23.8, 0.5, 10], [-23.8, 0.5, -3], 9, M.shutter, { cell: 4 });
+  await rest();
   for (const [i, z] of [-7, -10.2, -13.4, -16.6].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.7], 4, L.posters[i % 6]!, { cell: 9 });
+  await rest();
   for (let i = 0; i < 6; i++) if (i % 2) ledge([-24, 0, 40 - i * 10.6], [-24, 0, 40 - i * 10.6 - 7.4], 24, 24.4, 0, 2.4, col("#5a4a42"));
   // Today's boss team, as big as a house. A lamp on a short arm over each of them would be too much: three in the ground do it.
   F.wall([-24, 0, -30], [-24, 0, -31], 30, L.brickPlain, { cell: 6 });
+  await rest();
   F.wall([-70, 0, -30], [-24, 0, -30], 34, L.brickPlain, { cell: 6 });
+  await rest();
   G.wall([-24, 3, -31], [-24, 3, -97], 26, M.boss, { cell: 3 });
+  await rest();
   F.wall([-24, 0.5, -31], [-24, 0.5, -97], 2.5, k.sub(L.brickPlain, 0, 1, 0, 0.3), { cell: 4 });
+  await rest();
   F.wall([-24, 29, -31], [-24, 29, -97], 5, k.sub(L.brickPlain, 0, 1, 0, 0.4), { cell: 5 });
   ledge([-24, 0, -30], [-24, 0, -97], 34, 35, 0, 0.8, STONE);
+  await rest();
   F.wall([-24, 0, -97], [-70, 0, -97], 34, L.brickPlain, { cell: 6 });
   block({ x0: -70, x1: -24, y0: 0, y1: 35, z0: -97, z1: -30 });
+  await rest();
   for (const z of [-40, -58, -76]) {
     slab(-19.7, -18.3, 0.5, 1.2, z - 0.8, z + 0.8, col("#2b2f36"));
     slab(-19.6, -18.4, 1.2, 1.26, z - 0.7, z + 0.7, k.paleBulb, { glow: c3(7, 5, 2.4), dayGlow: c3(0.6, 0.58, 0.5) });
@@ -130,66 +148,96 @@ export function street(o: PlaceOptions): Place {
 
   // Gym Street turns off here; on its far corner the next house, cream, with a corner shop's cloth.
   flat([-24, 0, -132], [-24, 0, -200], 11, L.creamBay[0]!, L.creamBay, 0.4, 2, 5);
+  await rest();
   F.wall([-70, 0.5, -132], [-24, 0.5, -132], 13, L.creamBay[0]!, { cell: 5 });
+  await rest();
   flats([-70, 0, -132], [-24, 0, -132], 13.5, 2, 11, 4, L.creamBay, 0.4);
+  await rest();
   k.awning([-24, 12.4, -134], [-24, 12.4, -160], [5.5, 0, 0], 2.6, L.awnTeal);
   block({ x0: -70, x1: -24, y0: 0, y1: 36, z0: -200, z1: -132 });
   tube(-15.6, -127, 0.5, 11, 0.14, 0.14, col("#8a9096"));
+  await rest();
   G.wall([-19.8, 9.5, -126.8], [-15.6, 9.5, -126.8], 1.1, M.streetA, { cell: 9, glow: c3(0.3, 0.3, 0.3) });
+  await rest();
   G.wall([-15.5, 10.7, -122.8], [-15.5, 10.7, -127], 1.1, M.streetB, { cell: 9 });
 
   // ── the right side: a house, the place where one waits, the Cage ──
   F.wall([30, 0, -8], [30, 0, 40], 13.5, L.brickPlain, { cell: 4 });
+  await rest();
   flats([30, 0, -8], [30, 0, 40], 13.5, 2, 10.5, 4, L.brickBay, 0.5);
+  await rest();
   F.wall([70, 0, -8], [30, 0, -8], 36, L.brickPlain, { cell: 6 });
   ledge([30, 0, -8], [30, 0, 40], 34.5, 36, 0, 0.9, STONE);
   block({ x0: 30, x1: 70, y0: 0, y1: 36, z0: -8, z1: 40 });
   // "Got next?": a bench, its board, a water tap, a bin.
   slab(38.4, 46.8, 1.9, 2.2, -39, -37.2, col("#b5794a"));
   slab(38.4, 46.8, 2.7, 4, -39.3, -39.05, col("#b5794a"));
+  await rest();
   for (const x of [39.2, 46]) slab(x - 0.2, x + 0.2, 0.5, 4, -39.2, -37.4, col("#2b2f36"));
+  await rest();
   G.wall([40.2, 5.4, -39.4], [45, 5.4, -39.4], 2.9, M.next, { cell: 9 });
+  await rest();
   for (const x of [40.4, 44.8]) tube(x, -39.6, 0.5, 8.2, 0.09, 0.09, col("#2b2f36"));
   tube(18.2, -30, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
   // The Cage: high wire, white poles, the letters lit over its front, the boss's board by the gate.
   const T18 = 18;
+  await rest();
   fence([cx0, 0.5, cz1], [cx1, 0.5, cz1], T18);
+  await rest();
   fence([cx0, 0.5, -86], [cx0, 0.5, cz1], T18);
+  await rest();
   fence([cx0, 0.5, cz0], [cx0, 0.5, -94], T18);
+  await rest();
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0], T18);
   // (The gate stands open into the street.)
   bar([cx0, 0.5, -94], [cx0, 12, -94], 0.2, k.steel);
   bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
   bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
+  await rest();
   fence([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
+  await rest();
   G.wall([cx0 + 1, 12.6, cz1 + 0.5], [cx0 + 21, 12.6, cz1 + 0.5], 5.4, M.cage, { cell: 6, tint: c3(1.8, 1.7, 1.6), glow: c3(5.4, 1.7, 0.9) });
   box(cx0 + 0.8, cx0 + 21.2, 12.4, 18.2, cz1 - 0.1, cz1 + 0.4, col("#14161f"));
   if (night) halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
+  await rest();
   G.wall([cx0 - 0.25, 4, -83], [cx0 - 0.25, 4, -71], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
+  await rest();
   G.wall([cx0 + 2, 3.6, cz1 + 0.3], [cx0 + 12, 3.6, cz1 + 0.3], 5, M.cageBoard, { cell: 6, glow: c3(1.3, 1.2, 1.1) });
   // (The court keeper's bucket, upside down.)
   tube(24.6, -98, 0.5, 1.95, 0.95, 0.75, col("#8b98a0"));
+  await rest();
   hoop((cx0 + cx1) / 2, cz0 + 5, 1);
+  await rest();
   hoop((cx0 + cx1) / 2, cz1 - 5, -1);
   // (At night the light stands in it like water: seen from the Square, it is the one white thing in the part.)
   if (night) for (const [x, z, sz] of [[40, -62, 46], [66, -70, 46], [48, -96, 46], [30, -74, 30]] as const) halos.push({ at: [x, 11, z], size: sz, kind: 0, c: c3(0.2, 0.24, 0.32) });
+  await rest();
   for (const [x, z] of [[cx0 + 1, cz1 - 1], [cx0 + 1, cz0 + 1], [cx1 - 1, cz1 - 1], [cx1 - 1, cz0 + 1]] as const) flood(x, z, 38, (cx0 + cx1) / 2, (cz0 + cz1) / 2, 19);
   // Behind it the back of a street: brick, stairs, a tank.
   F.wall([84, 0, -126], [84, 0, -40], 40, L.brickPlain, { cell: 7 });
+  await rest();
   flats([83.9, 0, -124], [83.9, 0, -44], 14, 2, 11, 6, L.brickBay, 0.6);
+  await rest();
   F.wall([84, 0, -40], [150, 0, -40], 40, L.brickPlain, { cell: 8 });
   block({ x0: 84, x1: 150, y0: 0, y1: 40, z0: -126, z1: -40 });
   tube(98, -76, 43, 51, 4, 4, col("#8a5a44"));
+  await rest();
   k.T.add(new THREE.ConeGeometry(4.4, 2.6, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(98, 52.3, -76));
   // Further on: the lot nobody has built on, with its sign; the tram's stop with old arena seats.
   fence([26, 0.5, -186], [26, 0.5, -126], 6);
+  await rest();
   fence([26, 0.5, -126], [80, 0.5, -126], 6);
+  await rest();
   G.wall([28, 5, -125.4], [40, 5, -125.4], 9, M.asks, { cell: 9, glow: c3(1.2, 1.1, 0.9) });
+  await rest();
   for (const x of [29, 39]) tube(x, -125.8, 0.3, 14.4, 0.16, 0.16, k.steel);
   const sx = 16;
+  await rest();
   for (const [x, z] of [[sx, -140], [sx + 5, -140], [sx, -156], [sx + 5, -156]] as const) tube(x, z, 0.5, 10, 0.14, 0.14, col("#1f8f95"));
   box(sx - 1, sx + 6, 10, 10.6, -157, -139, col("#1f8f95"));
+  await rest();
   G.wall([sx - 1, 10.7, -138.9], [sx + 6, 10.7, -138.9], 2.2, M.tramHoops, { cell: 9, glow: c3(2, 2, 2) });
+  await rest();
   for (let i = 0; i < 5; i++) {
     slab(sx + 3, sx + 4.8, 1.7, 2.1, -142.6 - i * 2.6, -140.6 - i * 2.6, col("#b3261e"));
     slab(sx + 4.6, sx + 4.9, 2.1, 4.2, -142.6 - i * 2.6, -140.6 - i * 2.6, col("#b3261e"));
@@ -208,30 +256,51 @@ export function street(o: PlaceOptions): Place {
     F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
     F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
   };
+  await rest();
   far(-90, -40, -230, 44, 0);
+  await rest();
   far(-60, -26, -300, 58, 1);
+  await rest();
   far(-24, 6, -420, 40, 0);
+  await rest();
   far(28, 70, -240, 34, 1);
+  await rest();
   far(-170, -90, -520, 96, 0, 70);
+  await rest();
   far(-60, 0, -700, 70, 1, 70);
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -10, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+  await rest();
   hill(-700, -2600, 1100, 230, 400, "#34605a");
+  await rest();
   hill(900, -2900, 1500, 330, 400, "#2a4f4a");
+  await rest();
   hill(100, -3300, 900, 180, 300, "#3a625c");
 
   // ── the street's own things ──
   post(-15, 6, 1);
+  await rest();
   post(15, -34, -1);
+  await rest();
   post(-15, -84, 1);
+  await rest();
   post(15, -166, -1);
+  await rest();
   palm(16.5, -58, 27, [1, 2]);
+  await rest();
   palm(-15.5, -106, 31, [2, 1]);
+  await rest();
   palm(16.5, -112, 28, [-1, 2]);
+  await rest();
   palm(-15.5, -146, 30, [1, -2]);
+  await rest();
   palm(16.5, -196, 29, [-1, 2]);
+  await rest();
   slung([-24, 18, -46], [27, 17, -52], 3, 18);
+  await rest();
   slung([-24, 19, -80], [27, 17, -84], 3, 18, true);
+  await rest();
   slung([-24, 18, -140], [18, 15, -136], 3, 16);
+  await rest();
   slung([-24, 17, 20], [30, 18, 14], 3, 18);
 
   // ── who is about ──
@@ -271,10 +340,11 @@ export function street(o: PlaceOptions): Place {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
-  return finishPlace(k, {
+  return await finishPlace(k, {
     keep,
     aniso: o.aniso,
     live: o.live,
+    rest,
     figures,
     folk,
     walks,
@@ -325,8 +395,9 @@ export function street(o: PlaceOptions): Place {
   });
 }
 
-export function gym(o: PlaceOptions): Place {
+export async function gym(o: PlaceOptions): Promise<Place> {
   const { night, keep } = o;
+  const rest = o.rest ?? (() => undefined);
   const lamps: Lamp[] = [
     { at: [-13, 12.4, 4], c: WARM.clone().multiplyScalar(1.1), r: 15 },
     { at: [13, 12.4, -92], c: WARM.clone(), r: 15 },
@@ -347,21 +418,32 @@ export function gym(o: PlaceOptions): Place {
   // ── the right side: the Old Gym ──
   // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
   F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4 });
+  await rest();
   flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5);
+  await rest();
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
   const [g0, g1] = [-104, 2];
   const wall = (z0: number, z1: number) => G.wall([28, 0.5, z0], [28, 0.5, z1], 33, M.gymWall, { cell: 4, glow: c3(2.4, 1.7, 0.85) });
+  await rest();
   wall(g0, -80);
+  await rest();
   wall(-80, -56);
+  await rest();
   wall(-32, -8);
+  await rest();
   F.wall([28, 0.5, -8], [28, 0.5, g1], 33, L.brickPlain, { cell: 4 });
   // The middle stands out a foot and a half and goes higher, to a point.
   const [d0, d1] = [-56, -32];
+  await rest();
   F.wall([26.4, 0.5, d0], [26.4, 0.5, d1], 38, L.brickPlain, { cell: 4 });
+  await rest();
   F.wall([28, 0.5, d0], [26.4, 0.5, d0], 38, L.brickPlain, { cell: 5 });
+  await rest();
   F.wall([26.4, 0.5, d1], [28, 0.5, d1], 38, L.brickPlain, { cell: 5 });
+  await rest();
   G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05) });
+  await rest();
   for (const z of [-52.2, -35.8]) box(25.4, 26.5, 3, 17, z - 0.7, z + 0.7, STONE);
   box(25.2, 26.6, 16.4, 18, -53.4, -34.6, STONE);
   // (Both leaves thrown right back against the wall, each with its long bar.)
@@ -369,18 +451,23 @@ export function gym(o: PlaceOptions): Place {
     box(25.5, 25.9, 3, 15.6, Math.min(z, z + s * 7), Math.max(z, z + s * 7), col("#24506a"));
     slab(25.3, 25.5, 8.4, 9, Math.min(z + s, z + s * 6), Math.max(z + s, z + s * 6), col("#c9cdd2"));
   }
+  await rest();
   G.wall([26.1, 20, -55.4], [26.1, 20, -32.6], 4.2, M.gymName, { cell: 6, tint: c3(1.5, 1.4, 1.3), glow: c3(1.6, 1.2, 0.7) });
   ledge([28, 0, g0], [28, 0, g1], 33.4, 35, 0, 1, STONE);
   box(25.6, 29, 38.4, 40, d0 - 0.6, d1 + 0.6, STONE);
+  await rest();
   for (let i = 0; i < 5; i++) slab(26.4 - (i + 1) * 1.3, 26.4, 0.5, 3 - i * 0.5, -54, -34, i % 2 ? STONE : col("#d9cdb8"));
+  await rest();
   for (const z of [-54.6, -33.4]) {
     bar([20.4, 3.4, z], [25.8, 6, z], 0.12, col("#2b2f36"));
     tube(20.4, z, 0.5, 3.5, 0.12, 0.12, col("#2b2f36"));
   }
+  await rest();
   F.wall([72, 0, g0], [28, 0, g0], 34, L.brickPlain, { cell: 8 });
   block({ x0: 26.4, x1: 80, y0: 0, y1: 35, z0: g0, z1: g1 });
   // What is by the door: the stool, the chalk board, bikes against the wall, a lamp over the arch.
   tube(25.4, -20.6, 0.5, 2.9, 0.75, 0.6, wood);
+  await rest();
   G.wall([22.6, 0.9, -18.4], [26.4, 0.9, -18.4], 5, M.winner, { cell: 9 });
   bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
   ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
@@ -391,42 +478,60 @@ export function gym(o: PlaceOptions): Place {
   // A low house after it, then nothing but sand.
   F.wall([28, 0.5, -132], [28, 0.5, -110], 14, L.coralPlain, { cell: 5 });
   ledge([28, 0, -132], [28, 0, -110], 14.4, 15.4, 0, 0.8, STONE);
+  await rest();
   F.wall([60, 0, -132], [28, 0, -132], 14.5, L.coralPlain, { cell: 6 });
+  await rest();
   F.wall([28, 0.5, -110], [60, 0.5, -110], 14, L.coralPlain, { cell: 6 });
   block({ x0: 28, x1: 60, y0: 0, y1: 15, z0: -132, z1: -110 });
 
   // ── the left side: brick, Shootaround, flats down to the beach ──
   F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, L.brickPlain, { cell: 4 });
+  await rest();
   flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, L.brickBay, 0.5);
   ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.7, 0, 0.6, STONE);
   ledge([-24, 0, 40], [-24, 0, -20], 34.5, 36, 0, 0.9, STONE);
+  await rest();
   F.wall([-24, 0, -20], [-60, 0, -20], 36, L.brickPlain, { cell: 6 });
   block({ x0: -60, x1: -24, y0: 0, y1: 36, z0: -20, z1: 40 });
+  await rest();
   for (const [i, z] of [14, 10.6, 7.2, -2, -5.4].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.8], 4.1, L.posters[(i + 2) % 6]!, { cell: 9 });
   // Shootaround: low, one wide door rolled up, the floor and the lit basket behind it.
   const [s0, s1] = [-24, -66];
+  await rest();
   k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 2.6 }], { cell: 4, cheek: col("#5d6a72") });
+  await rest();
   G.wall([-26.4, 1, s0 - 8.6], [-26.4, 1, s0 - 33.4], 11, M.shoot, { cell: 5, glow: c3(1.9, 1.85, 1.6) });
   box(-26.2, -23.4, 11.9, 13.4, s0 - 33.8, s0 - 8.2, col("#8b98a0"));
+  await rest();
   G.wall([-23.6, 13.9, s0 - 8], [-23.6, 13.9, s0 - 34], 3, M.shootName, { cell: 6, glow: c3(1.5, 2.1, 2.1) });
+  await rest();
   G.wall([-23.6, 5, s0 - 4], [-23.6, 5, s0 - 7.2], 2.1, M.drying, { cell: 9, tint: c3(1.1, 1.1, 1.1) });
   ledge([-24, 0, s0], [-24, 0, s1], 17.4, 18.6, 0, 0.8, STONE);
   block({ x0: -60, x1: -24, y0: 0, y1: 18.5, z0: s1, z1: s0 });
+  await rest();
   F.wall([-24, 0.5, -70], [-24, 0.5, -132], 13, L.coralPlain, { cell: 4 });
+  await rest();
   flats([-24, 0, -70], [-24, 0, -132], 13.5, 2, 10.5, 6, L.coralBay, 0.55);
+  await rest();
   F.wall([-60, 0, -70], [-24, 0, -70], 34, L.coralPlain, { cell: 6 });
   ledge([-24, 0, -70], [-24, 0, -132], 34.5, 36, 0, 0.9, STONE);
+  await rest();
   k.awning([-24, 12.2, -84], [-24, 12.2, -110], [5.4, 0, 0], 2.6, L.awnCoral);
+  await rest();
   F.wall([-24, 0, -132], [-60, 0, -132], 34, L.coralPlain, { cell: 6 });
   block({ x0: -60, x1: -24, y0: 0, y1: 36, z0: -132, z1: -70 });
 
   // ── the end: boards, the Shore's court on the sand, the bay ──
   const [mx, rz] = [16, -196];
+  await rest();
   hoop(mx, rz, 1);
+  await rest();
   hoop(mx, -152, -1);
+  await rest();
   for (const [x, z] of [[-14, -199], [44, -199]] as const) flood(x, z, 26, mx, -174, 17);
   // The rail is the stand.
   for (let x = -70; x <= 86; x += 6) if (x < -6 || x > 6) tube(x, -143, 0.5, 4, 0.13, 0.13, col("#f3e6cc"));
+  await rest();
   for (const [a, b] of [[-70, -8], [8, 86]] as const) {
     bar([a, 4, -143], [b, 4, -143], 0.13, col("#f3e6cc"));
     bar([a, 2.3, -143], [b, 2.3, -143], 0.07, col("#f3e6cc"));
@@ -435,31 +540,48 @@ export function gym(o: PlaceOptions): Place {
   for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]] as const) bar([-12 + dx * 1.4, 0, -186 + dz * 1.4], [-12 + dx, 8, -186 + dz], 0.16, col("#f4f4f0"));
   slab(-13.6, -10.4, 8, 8.4, -187.6, -184.4, col("#e8735a"));
   slab(-13.6, -10.4, 8.4, 11, -187.8, -187.4, col("#e8735a"));
+  await rest();
   slung([-24, 16, -136], [28, 14, -138], 3.4, 20);
+  await rest();
   slung([-14, 24, -199], [44, 24, -199], 4, 20);
   const boats: [number, number, number][] = [[-30, -640, 26], [60, -900, 22], [-90, -1300, 20], [200, -560, 28]];
+  await rest();
   for (const [x, z, s] of boats)
     if (!night) C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
     else halos.push({ at: [x, seaY(z) + 9, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
   if (!night) ([[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [-14, 38, -230, 2.2]] as const).forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), sway: [0.25, 0.25] }));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - 3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
+  await rest();
   hill(1300, -2900, 1500, 200, 400, "#2a4f4a");
+  await rest();
   hill(-1900, -3100, 1400, 230, 400, "#2a4f4a");
+  await rest();
   hill(-300, -3600, 800, 120, 300, "#3a625c");
+  await rest();
   farShore({ night, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
 
   // ── the street's own things ──
   post(-15, 4, 1);
+  await rest();
   post(15, -92, -1);
+  await rest();
   post(-15, -118, 1);
+  await rest();
   palm(16.5, -76, 28, [1, 2]);
+  await rest();
   palm(-15.5, -74, 31, [2, 1]);
+  await rest();
   palm(16.5, -116, 27, [-1, -2]);
+  await rest();
   for (const [x, z] of [[-40, -150], [-58, -170], [58, -150], [72, -176], [-34, -190]] as const) palm(x, z, 25 + (Math.abs(x) % 7), [((Math.abs(x) * 3) % 5) - 2, 1], false);
+  await rest();
   slung([-24, 18, -22], [28, 20, -26], 3, 18);
+  await rest();
   slung([-24, 16.5, -62], [28, 20, -64], 3, 18, true);
+  await rest();
   slung([-24, 18, -100], [28, 18, -98], 3, 18);
   tube(15.6, 10, 0.5, 11, 0.14, 0.14, col("#8a9096"));
+  await rest();
   G.wall([11.4, 9.5, 10.2], [15.6, 9.5, 10.2], 1.1, M.streetB, { cell: 9, glow: c3(0.3, 0.3, 0.3) });
 
   // ── who is about ──
@@ -481,10 +603,11 @@ export function gym(o: PlaceOptions): Place {
     { x0: -72, x1: -24, z0: -146, z1: -134 },
     { x0: 28, x1: 88, z0: -146, z1: -134 },
   ];
-  const p = finishPlace(k, {
+  const p = await finishPlace(k, {
     keep,
     aniso: o.aniso,
     live: o.live,
+    rest,
     figures: [
       ["hooper", 6.4, -22, Math.PI - 0.3, 0, "walk"],
       ["twin-a", -19, -100, 0.2, 0.5],

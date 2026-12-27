@@ -27,12 +27,20 @@ export interface Town {
   /** One picture of it, and its new size. */
   draw?: () => void;
   size?: (w: number, h: number) => void;
+  /** Coral Street as one of at most two streets that stand: built again piece by piece, `rest` between them, and let go. (hoops.ts says when.) */
+  coral?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
+  /** The football part, the same way. (Only its own first piece of the page is there before somebody walks toward it.) */
+  field?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
+  /** Beside Coral Street stands Hoops Street or the football part: the one he walks toward (hoops.ts builds it, and lets the other go). */
+  beside?: (part: Part) => Promise<void>;
+  /** Whether a part stands just now. (Not asked for: it does.) */
+  there: Partial<Record<Part, () => boolean>>;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
   come: Partial<Record<Part, (x: number, push: number | null) => void>>;
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }
-export const town: Town = { on: false, at: "coral", come: {}, cross: () => undefined };
+export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined };
 
 /** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
 export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 }, field: { out: 38, into: 30 } } as const;
@@ -47,6 +55,8 @@ export const leaves = (part: Part, z: number): boolean => z > MEET[part].out;
  * lifted, or clearly turned from how it was pushed then (`by`); from there on it means what the screen shows. `now`: how it is pushed (null: not).
  */
 export const bent = (bend: number, by: number, now: number | null): number => (now === null || Math.cos(now - by) < 0.75 ? 0 : bend);
+/** Near the top of Coral Street, walking up, on that side of it: which part has to stand by the time he is there. Null: whatever stands is right. */
+export const heads = (x: number, z: number, heading: number): Part | null => (z > -12 && Math.cos(heading) > 0.5 && Math.abs(x) > 1 ? wayTo("coral", x) : null);
 /** What the sign says near the end of the street, to somebody who faces it. */
 export const saysWay = (part: Part, x: number, z: number, heading: number, there: (p: Part) => boolean): string => {
   if (z < MEET[part].out - SAYS_FROM - 0.6 || leaves(part, z) || Math.cos(heading) <= 0.5) return "";

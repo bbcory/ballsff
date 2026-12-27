@@ -60,7 +60,7 @@ export interface StreetLife {
   /** Who sits there. */
   sits: [number, number][];
 }
-export function streetLife(o: { group: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight; still: Twin; soft: (x: number, z: number) => THREE.Mesh }): StreetLife {
+export async function streetLife(o: { rest?: () => Promise<void> | void; group: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight; still: Twin; soft: (x: number, z: number) => THREE.Mesh }): Promise<StreetLife> {
   const { group, keep, night, n } = o;
   const [steel, wood, wood2, red, dark, gold] = ["#c9cdd2", "#b98a55", "#9a6f42", "#c8423a", "#20242c", "#f0b84a"].map((c) => col(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const box = (T: Twin, w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color) => T.add(new THREE.BoxGeometry(w, h, d), c, at(x, y, z));
@@ -88,7 +88,7 @@ export function streetLife(o: { group: THREE.Group; hours: Hours; keep: Keep; ni
     { look: KIDS[0]!, x: px - size * 0.56, y: 0, z: pz + 0.6, turn: Math.PI / 2 + 0.2, pose: "sitG" },
     { look: KIDS[1]!, x: px + size * 0.5, y: 0, z: pz - 1.8, turn: -Math.PI / 2 + 0.5, pose: "sitG" },
   ];
-  const figs = new CityFigures(spots, o.light, keep, night, true);
+  const figs = await CityFigures.of(spots, o.light, keep, night, true, o.rest ?? (() => undefined));
   group.add(figs.group);
   spots.slice(1).forEach((s, i) => (figs.walker(i + 1, s.x, s.z, s.turn, -1), group.add(o.soft(s.x, s.z))));
   const u = { map: { value: chalk(keep) }, k: { value: 0 }, much: { value: 1 } };

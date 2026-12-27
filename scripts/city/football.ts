@@ -32,13 +32,13 @@ r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
 const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 
-/** The street at one hour. */
-async function stand(night: boolean) {
+/** The street at one hour. `rest`: built between the pictures of another street, a piece at a time. */
+async function stand(night: boolean, rest?: () => Promise<void>) {
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
   const scene = new THREE.Scene();
   const t0 = performance.now();
-  const part: Part = fieldStreet({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1" });
+  const part: Part = await fieldStreet({ night, keep, ...(rest ? { rest } : {}), town: town.on, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1" });
   const built = Math.round(performance.now() - t0);
   scene.add(part.group, ...part.lights);
   scene.environment = env;
@@ -71,13 +71,15 @@ async function stand(night: boolean) {
       if (picture) picture.render(r, scene, cam);
       else r.render(scene, cam);
     },
-    gone: () => trash.forEach((o) => o.dispose()),
+    // (In the town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+    gone: () => trash.forEach((o) => (town.on && (o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())),
   };
 }
-let now = await stand(q.get("hour") === "night");
+/** (In the town it is built once somebody walks toward it: town.field, below.) */
+let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await stand(q.get("hour") === "night");
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
-const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
+const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
 const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 const keys = new Set<string>();
 const round = { side: 0 };
@@ -97,7 +99,7 @@ const go = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bott
 go.innerHTML = `Go in<br><span style="font:600 12px system-ui,sans-serif;opacity:.8">The Lot · five on five</span>`;
 const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:14px;background:rgba(14,24,44,.66);color:#fff") as HTMLButtonElement;
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
-label();
+if (!town.on) label();
 if (town.on) hour.style.display = "none";
 const sign = make("div", "position:fixed;z-index:8;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
@@ -173,18 +175,27 @@ const loop = (at: number) => {
   if (last) gaps.push(at - last), gaps.length > 600 && gaps.shift();
   last = at;
 };
-now.part.tick(was);
 if (town.on) {
-  // (Drawn whole before anybody sees it, as Hoops Street: what a first picture costs is paid here. Then it is Coral Street's picture again.)
-  const c = camFor(me.x, groundAt(me.x, me.z), me.z, me.yaw, me.back), culled: THREE.Object3D[] = [];
-  now.cam.position.set(...c.from);
-  now.cam.lookAt(...c.to);
-  now.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
-  if (town.at === "coral") town.you?.()?.into(now.scene);
-  for (let i = 0; i < 3; i++) now.draw();
-  r.getContext().finish();
-  for (const o of culled) o.frustumCulled = true;
-  if (town.at === "coral" && town.scene) town.you?.()?.into(town.scene), town.draw?.();
+  town.field = {
+    async build(rest) {
+      now = await stand(q.get("hour") === "night", rest);
+      await rest();
+      await r.compileAsync(now.scene, now.cam);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      seen();
+    },
+    gone: () => now.gone(),
+  };
+  /** Drawn whole before anybody sees it, as Hoops Street: what a first picture costs is paid here. (hoops.ts draws Coral Street again after it.) */
+  const seen = () => {
+    const c = camFor(0, 0, MEET.field.into, Math.PI, CAM.back), culled: THREE.Object3D[] = [];
+    now.part.tick(clock());
+    now.cam.position.set(...c.from);
+    now.cam.lookAt(...c.to);
+    now.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
+    now.draw();
+    for (const o of culled) o.frustumCulled = true;
+  };
   town.come.field = (x, push2) => {
     fits();
     if (Number.isFinite(x)) Object.assign(me, { x: across(x), z: MEET.field.into, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
@@ -196,6 +207,7 @@ if (town.on) {
     Object.assign(window, { WALK: me });
   };
 } else {
+  now.part.tick(was);
   stride(0, was);
   for (let i = 0; i < 40; i++) now.man?.step(1 / 60, 0);
   now.draw();
@@ -264,6 +276,7 @@ requestAnimationFrame(loop);
 Object.assign(window as unknown as Record<string, unknown>, {
   ...(town.on ? {} : { WALK: me }),
   [town.on ? "STATS_FIELD" : "STATS"]: () => {
+    if (!now) return { said };
     const s = [...gaps].sort((a, b) => a - b);
     return { said, hour: now.night ? "night" : "day", builtMs: now.built, draws: r.info.render.calls, triangles: r.info.render.triangles, ...now.part.counts, apart: [s[s.length >> 1], s[Math.floor(s.length * 0.95)]].map((x) => +(x ?? 0).toFixed(1)) };
   },

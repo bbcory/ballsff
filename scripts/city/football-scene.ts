@@ -8,6 +8,8 @@ import * as THREE from "three";
 import { at, chunk, col, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground, sea } from "./corner-ground";
+import { sheetOf } from "./hoops-ground";
+import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
@@ -30,8 +32,11 @@ export interface Part {
   counts: Record<string, number>;
 }
 
-export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean }): Part {
+/** `rest`: built a piece at a time, and waited for between the pieces. `town`: the pictures every street shares are taken from there (hoops-sheets.ts). */
+export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; rest?: () => Promise<void> | void; town?: boolean }): Promise<Part> {
   const { night, keep } = o;
+  const rest = o.rest ?? (() => undefined);
+  const [had, up] = o.town ? [sheets(), textures(o.aniso)] : [null, null];
   const group = new THREE.Group();
   const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
   const rnd = roll(1310);
@@ -59,14 +64,18 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
   const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.035, 0.05, 0.1) };
   const FAR = { thick: 0.0004, clear: 220 };
   const H = new Hours({ sun: F_SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: F_MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
-  const S = streetKit(H, night, rnd);
+  await rest();
+  const S = streetKit(H, night, rnd, had ?? undefined);
   const { box, slab, tube, bar, ball, block } = S;
-  const sheet = new Atlas(2048, 2048);
-  const L = walls(sheet);
+  const sheet = had?.sheet ?? new Atlas(2048, 2048);
+  const L = had?.L ?? walls(sheet);
   const signs = new Atlas(2048, 1536);
+  await rest();
   const W = fieldSigns(signs);
+  await rest();
   const G = new Faces(H);
 
+  await rest();
   // ── the gate: two uprights and the bar across, the street's name under it ──
   const YELLOW = col("#f2b832");
   for (const s of [-1, 1]) {
@@ -85,6 +94,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
   // The kid's tee by the left post: there by night too.
   tube(-6.5, 12, 0, 0.35, 0.5, 0.3, col("#e8735a"), {}, 8);
 
+  await rest();
   // ── the left: houses, then the cars' lot, then houses ──
   const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number) => {
     for (let f = 0; f < floors; f++)
@@ -137,9 +147,11 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     S.C.wall([CARS_AT.x0 - 4 - rnd() * 3, y, z - s], [CARS_AT.x0 - 4 - rnd() * 3, y, z + s], s * 1.35, S.K.bush, { cell: 9, tint: c3(0.75 + rnd() * 0.3, 0.9, 0.7), sway: [0.05, 0.05] });
   }
 
+  await rest();
   // ── the cars, backs open to the middle ──
   const glass = col("#2a3a4c");
   for (const [i, c] of CARS.entries()) {
+    await rest();
     const P = S.put(c.x, 0.5, c.z, c.turn);
     const paint = col(c.color), dark = paint.clone().multiplyScalar(0.72);
     const [w, l] = [CAR.wide, CAR.long];
@@ -201,6 +213,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     S.slung([-26.4, 15, -34], [-26.4, 15, -94], 2.2, 15, true);
   }
 
+  await rest();
   // ── the right: the long wall with the runner on it, then the Lot ──
   {
     const x = 24.2;
@@ -263,6 +276,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     for (let i = 0; i < 6; i++) S.F.wall([A.x1 + 40, 0, A.z0 + 34 + i * 40], [A.x1 + 40, 0, A.z0 + 74 + i * 40], 26 + (i % 3) * 7, L.farBlock[i % L.farBlock.length]!, { cell: 20, glow: c3(1.9, 1.5, 0.9) });
   }
 
+  await rest();
   // ── what stands on the pavements ──
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
@@ -274,6 +288,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
   for (const [z, y] of [[-14, 22], [-122, 21], [-158, 22]] as const) S.slung([-24, y, z], [24.4, y - 5, z + 3], 3.4, 13);
   S.slung([-24, 24, -44 + 13], [24.4, 16.2, -36], 3, 14, true);
 
+  await rest();
   // ── the end of the street: the tram's stop under an old scoreboard, the garage with its ramp, the stadium far off ──
   {
     const z = -258;
@@ -325,6 +340,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     for (let i = 0; i < 6; i++) S.T.add(new THREE.SphereGeometry(1, 14, 7).scale(260 + rnd() * 140, 70 + rnd() * 70, 60), col("#7f9a86"), at(-1200 + i * 250, -8, -1250 - rnd() * 120));
   }
 
+  await rest();
   // ── Ramp Street: the garage near by, the sheds behind the Lot, the rail, the sand and the sea ──
   {
     const { x0, x1, z1: g1 } = RAMP.garage, iron = col("#4a5160"), [w0, w1] = RAMP.walk;
@@ -397,6 +413,7 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     for (let i = 0; i < 8; i++) S.T.add(new THREE.SphereGeometry(1, 12, 6).scale(70, 50 + rnd() * 60, 240 + rnd() * 160), col("#7f9a9a"), at(2100 + rnd() * 160, 60, -1300 + i * 300));
   }
 
+  await rest();
   // ── the people ──
   const spots: Spot[] = [];
   const who = (id: string) => FIGURES.find((f) => f.id === id)!;
@@ -475,7 +492,8 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
   }
   for (const [i, list] of sets) {
-    const figs = new CityFigures(list, lit(i), keep, night, true);
+    await rest();
+    const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     group.add(figs.group);
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -508,9 +526,12 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
     group.add(dark);
   }
 
+  await rest();
   // ── together ──
+  const paint = fieldGround();
+  await rest();
   group.add(
-    ground(
+    await ground(
       {
         walks: [
           { x0: -FIELD_ST.walk, x1: -FIELD_ST.road, z0: RAMP.road[0], z1: 80 },
@@ -528,7 +549,8 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
       { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
-      { area: FIELD_AREA, paint: fieldGround(), all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 } },
+      rest,
+      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 } },
     ),
     sky(
       night
@@ -536,8 +558,8 @@ export function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite
         : { low: c3(1.12, 0.92, 0.72), mid: c3(0.42, 0.64, 1.0), high: c3(0.1, 0.32, 0.88), orb: F_SUN, orbC: c3(3.0, 2.2, 1.3), orbSize: 0.0011, stars: 0, band: 0.12 },
       keep,
     ),
-    ...S.meshes(keep, u, sheet.solid(keep, o.aniso), o.aniso, o.lite),
-    G.mesh(signs.solid(keep, o.aniso), "solid", keep, u),
+    ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts),
+    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();

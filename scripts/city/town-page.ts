@@ -15,8 +15,10 @@ town.cross = (to: Part, x, push) => {
   if (crossing || !come) return;
   crossing = true;
   dark.style.opacity = "1";
-  setTimeout(() => {
+  setTimeout(async () => {
     const from = town.at;
+    // (Not standing yet, for somebody who ran: it stays dark until it does.)
+    while (town.there[to]?.() === false) (void town.beside?.(to), await new Promise((ok) => setTimeout(ok, 30)));
     town.at = to;
     come(comesOut(from, to, x), push);
     dark.style.opacity = "0";
@@ -35,16 +37,18 @@ document.title = "walk";
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
-await import("./hoops");
+const parts = [import("./hoops"), import("./football")];
+await parts[0];
 times["hoops"] = Math.round(performance.now() - t0);
 if (straight && !field) {
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
   dark.style.opacity = "0";
 }
-await import("./football");
+await parts[1];
 times["all"] = Math.round(performance.now() - t0);
 if (field) {
+  await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
   dark.style.opacity = "0";

@@ -1,0 +1,22 @@
+/**
+ * City · the pictures every street shares: the first corner's walls and signs, its sheet of things with holes (palms, wire, nets), and Hoops' own signs.
+ * Painted once and sent to the graphics chip once, however many streets stand; a street that is let go leaves them alone. What is a street's own is
+ * its ground. (Before, each street had all of it to itself: 51 MB.) Another street takes them the same way: `sheets()`, then `textures(aniso)`.
+ */
+import type * as THREE from "three";
+import { Atlas } from "./corner-kit";
+import { cuts, walls } from "./corner-paint";
+import { signs } from "./hoops-paint";
+
+const forever = <T extends { dispose(): void }>(o: T): T => o;
+const make = () => {
+  const [sheet, holes, own] = [new Atlas(2048, 2048), new Atlas(1024, 512), new Atlas(2048, 1280)];
+  return { sheet, holes, own, L: walls(sheet), K: cuts(holes), M: signs(own) };
+};
+let all: ReturnType<typeof make> | null = null;
+let up: { walls: THREE.Texture; cuts: THREE.Texture; own: THREE.Texture } | null = null;
+export const sheets = () => (all ??= make());
+export const textures = (aniso: number) => {
+  const { sheet, holes, own } = sheets();
+  return (up ??= { walls: sheet.solid(forever, aniso), cuts: holes.cut(forever, aniso), own: own.solid(forever, aniso) });
+};
