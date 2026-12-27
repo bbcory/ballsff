@@ -322,7 +322,7 @@ if (LIVE) {
       show(false);
       enter.style.display = sign.style.display = "none";
       const boss = BOSS.name;
-      openGame(at.id, () => {
+      openGame(at.id, night, () => {
         // (He has beaten that one: another team is on the wall now. The street is built anew behind the last picture.)
         if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at" && k !== "place").concat([["at", "cage"]]))}`);
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
