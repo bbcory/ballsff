@@ -143,6 +143,9 @@ export class SeatScene {
     me.t.does("towel");
     coach.ath.root.position.set(2.2 * H, 0, 0.3 * H);
     this.size();
+    // (Its paints are worked out on the side: at once, with the first picture, everything would stand still for as long as that takes, the way on to the game too.)
+    await this.r.compileAsync(scene, this.cam);
+    await rest();
     // (Everything drawn once before it is seen.)
     this.step(1 / 60);
     void us;
