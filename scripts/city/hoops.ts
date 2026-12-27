@@ -19,7 +19,7 @@ import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { cageBoss, doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
-import { across, leaves, MEET, saysWay, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, town } from "./town";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -340,8 +340,8 @@ if (LIVE) {
       const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
       const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
       pushing = p.much > 0;
-      if (p.much <= 0) bend = 0;
-      else if (!bend) pushed = Math.atan2(p.y, p.x);
+      bend = bent(bend, pushed, pushing ? Math.atan2(p.y, p.x) : null);
+      if (pushing && !bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
       const want = turning ? 0 : paceOf(p.much);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
@@ -370,7 +370,7 @@ if (LIVE) {
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
       for (const { door, gold } of rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
-      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.z, me.heading, true) : "";
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
       if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
       const at = map.door(me.x, me.z);
       if (at !== here) {

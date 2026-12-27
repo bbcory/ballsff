@@ -28,7 +28,7 @@ import { CAM, camAt, camBack, camTurn, doorAt, goes, groundY, paceOf, push, shov
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
-import { across, leaves, MEET, saysWay, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, town, wayTo } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -439,7 +439,7 @@ if (LIVE) {
   };
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks; the thumb, from where it came down; the keys held. */
-  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false };
+  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false };
   const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   const keys = new Set<string>();
   const round = { side: 0 };
@@ -456,8 +456,8 @@ if (LIVE) {
     if (me.wait && p.much === 0) me.wait = false;
     // (Come round from the other part of town with the thumb held: it carries him straight on until it is lifted.)
     const pushed = p.much > 0 ? Math.atan2(p.y, p.x) : null;
-    if (pushed === null) me.bend = 0;
-    else if (me.bend) [p.x, p.y] = [p.x * Math.cos(me.bend) - p.y * Math.sin(me.bend), p.x * Math.sin(me.bend) + p.y * Math.cos(me.bend)];
+    me.bend = bent(me.bend, me.by, pushed);
+    if (me.bend) [p.x, p.y] = [p.x * Math.cos(me.bend) - p.y * Math.sin(me.bend), p.x * Math.sin(me.bend) + p.y * Math.cos(me.bend)];
     const want = me.wait ? 0 : paceOf(p.much);
     if (me.shop) return within(u, p, want, dt);
     let went = 0;
@@ -487,8 +487,8 @@ if (LIVE) {
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
     now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
-    const on = town.on && !door ? saysWay("coral", me.z, me.heading, !!town.come.hoops) : "";
-    if (town.on && leaves("coral", me.z)) town.cross("hoops", me.x, pushed);
+    const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2]) : "";
+    if (town.on && leaves("coral", me.z)) town.cross(wayTo("coral", me.x), me.x, pushed);
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
       sign.textContent = door ? (door === "DRIP SHOP" ? "DRIP SHOP · walk in" : `${door} · opens soon`) : on;
@@ -629,7 +629,7 @@ if (LIVE) {
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.come.coral = (x, pushed) => {
       now.you?.into(now.scene);
-      Object.assign(me, { x: across(x), z: MEET.coral.into, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), back: CAM.back, way: "" });
+      Object.assign(me, { x: across(x), z: MEET.coral.into, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), by: pushed ?? 0, back: CAM.back, way: "" });
       (window as unknown as { WALK: unknown }).WALK = me;
       show(thumb.id >= 0);
       was = hour();

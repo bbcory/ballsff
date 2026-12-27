@@ -1,5 +1,6 @@
 // City · the football part: you walk in through the goal posts, down Field Street, in among the cars and up to the Lot; its gate opens the real
-// five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it.
+// five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
+// (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
@@ -8,6 +9,7 @@ import { faces } from "./corner-paint";
 import { atRing, backFor, camFor, FIELD_GROUND, groundAt, lineAt, yawAt } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
+import { across, bent, leaves, MEET, saysWay, town } from "./town";
 import { BODY, CAM, free, goes, paceOf, push, turnTo, walk, type Post } from "./walk-map";
 
 const q = new URLSearchParams(location.search);
@@ -21,12 +23,14 @@ try {
 }
 const said: string[] = [];
 const cv = document.getElementById("c") as HTMLCanvasElement;
-const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
-r.setPixelRatio(num("pr", Math.min(2, devicePixelRatio || 1)));
-r.setSize(W, Ht);
+const r = town.r ?? new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
+if (!town.on) {
+  r.setPixelRatio(num("pr", Math.min(2, devicePixelRatio || 1)));
+  r.setSize(W, Ht);
+}
 r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 
 /** The street at one hour. */
 async function stand(night: boolean) {
@@ -39,22 +43,24 @@ async function stand(night: boolean) {
   scene.add(part.group, ...part.lights);
   scene.environment = env;
   scene.environmentIntensity = night ? 0.12 : 0.3;
-  let man: You | null = null;
-  try {
-    man = await makeYou(night, keep);
-    scene.add(man.root, man.dark);
+  let man: Pick<You, "put" | "step"> | null = null;
+  if (town.on) man = { put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
+  else try {
+    const you = await makeYou(night, keep);
+    scene.add(you.root, you.dark);
+    man = you;
   } catch (e) {
     said.push("you: " + String((e as Error)?.stack ?? e).slice(0, 400));
   }
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
   const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.008", edge: "0.62, 0.52, 0.5", edgeK: 0.22, sat: 1.12, punch: 0.16 };
-  const picture = Picture.can(r) ? keep(new Picture(4, finish(grade))) : null;
+  const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? keep(new Picture(4, finish(grade))) : null;
   const frame = () => {
-    r.setSize(W, Ht);
+    if (!town.on) r.setSize(W, Ht);
     cam.fov = num("fov", W > Ht ? 38 : 62);
     cam.aspect = W / Ht;
     cam.updateProjectionMatrix();
-    picture?.resize(r);
+    if (!town.on) picture?.resize(r);
   };
   frame();
   return {
@@ -69,11 +75,14 @@ async function stand(night: boolean) {
   };
 }
 let now = await stand(q.get("hour") === "night");
-const from = q.get("at")?.split(",").map(Number);
+const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
+/** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
 const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 const keys = new Set<string>();
 const round = { side: 0 };
+/** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
+const held = { bend: 0, by: 0, on: false };
 
 const make = (tag: string, css: string) => {
   const e = document.createElement(tag);
@@ -89,6 +98,8 @@ go.innerHTML = `Go in<br><span style="font:600 12px system-ui,sans-serif;opacity
 const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:14px;background:rgba(14,24,44,.66);color:#fff") as HTMLButtonElement;
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 label();
+if (town.on) hour.style.display = "none";
+const sign = make("div", "position:fixed;z-index:8;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
 dim.textContent = "Opening the Lot";
 
@@ -97,6 +108,10 @@ function stride(dt: number, t: number) {
   const key = { x: +(keys.has("ArrowRight") || keys.has("d")) - +(keys.has("ArrowLeft") || keys.has("a")), y: +(keys.has("ArrowUp") || keys.has("w")) - +(keys.has("ArrowDown") || keys.has("s")) };
   const len = Math.hypot(key.x, key.y);
   const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : len ? { x: key.x / len, y: key.y / len, much: keys.has("Shift") ? 1 : 0.7 } : { x: 0, y: 0, much: 0 };
+  held.on = p.much > 0;
+  held.bend = bent(held.bend, held.by, held.on ? Math.atan2(p.y, p.x) : null);
+  if (held.on && !held.bend) held.by = Math.atan2(p.y, p.x);
+  if (held.bend) [p.x, p.y] = [p.x * Math.cos(held.bend) - p.y * Math.sin(held.bend), p.x * Math.sin(held.bend) + p.y * Math.cos(held.bend)];
   const want = paceOf(p.much);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
   const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers];
@@ -126,6 +141,11 @@ function stride(dt: number, t: number) {
   if (Ht > W) c.to[1] = -3;
   now.cam.position.set(...c.from);
   now.cam.lookAt(...c.to);
+  if (town.on) {
+    const says = saysWay("field", me.x, me.z, me.heading, () => true);
+    if (sign.textContent !== says) (sign.textContent = says), (sign.style.display = says ? "block" : "none");
+    if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
+  }
   const at = atRing(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
 }
@@ -135,9 +155,16 @@ const clock = () => num("t", 40) + (performance.now() - start) / 1000;
 let was = clock();
 const gaps: number[] = [];
 let last = 0;
+/** The town's picture has another size now (the phone was turned). */
+const size = new THREE.Vector2();
+const fits = () => {
+  r.getSize(size);
+  if (size.x !== W || size.y !== Ht) ([W, Ht] = [size.x, size.y]), now.frame();
+};
 const loop = (at: number) => {
   requestAnimationFrame(loop);
-  if (me.away) return void ((last = 0), (was = clock()));
+  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()));
+  if (town.on) fits();
   const t = clock(), dt = Math.min(0.1, Math.max(0, t - was));
   was = t;
   now.part.tick(t);
@@ -147,12 +174,35 @@ const loop = (at: number) => {
   last = at;
 };
 now.part.tick(was);
-stride(0, was);
-for (let i = 0; i < 40; i++) now.man?.step(1 / 60, 0);
-now.draw();
+if (town.on) {
+  // (Drawn whole before anybody sees it, as Hoops Street: what a first picture costs is paid here. Then it is Coral Street's picture again.)
+  const c = camFor(me.x, groundAt(me.x, me.z), me.z, me.yaw, me.back), culled: THREE.Object3D[] = [];
+  now.cam.position.set(...c.from);
+  now.cam.lookAt(...c.to);
+  now.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
+  if (town.at === "coral") town.you?.()?.into(now.scene);
+  for (let i = 0; i < 3; i++) now.draw();
+  r.getContext().finish();
+  for (const o of culled) o.frustumCulled = true;
+  if (town.at === "coral" && town.scene) town.you?.()?.into(town.scene), town.draw?.();
+  town.come.field = (x, push2) => {
+    fits();
+    if (Number.isFinite(x)) Object.assign(me, { x: across(x), z: MEET.field.into, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    held.bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
+    held.by = push2 ?? 0;
+    town.you?.()?.into(now.scene);
+    show(thumb.id >= 0);
+    was = clock();
+    Object.assign(window, { WALK: me });
+  };
+} else {
+  stride(0, was);
+  for (let i = 0; i < 40; i++) now.man?.step(1 / 60, 0);
+  now.draw();
+}
 
 cv.style.touchAction = "none";
-const show = (on: boolean) => (ring.style.display = knob.style.display = on ? "block" : "none");
+const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "field") ? "block" : "none");
 const place = () => {
   const k = Math.min(1, 56 / (Math.hypot(thumb.dx, thumb.dy) || 1));
   [knob.style.left, knob.style.top] = [`${thumb.x0 + thumb.dx * k}px`, `${thumb.y0 + thumb.dy * k}px`];
@@ -174,7 +224,7 @@ addEventListener("keydown", (e) => keys.add(name(e)));
 addEventListener("keyup", (e) => keys.delete(name(e)));
 addEventListener("blur", () => keys.clear());
 addEventListener("resize", () => {
-  if (q.has("w") || innerWidth < 50) return;
+  if (town.on || q.has("w") || innerWidth < 50) return;
   [W, Ht] = [innerWidth, innerHeight];
   now.frame();
 });
@@ -212,10 +262,10 @@ hour.onclick = async () => {
 };
 requestAnimationFrame(loop);
 Object.assign(window as unknown as Record<string, unknown>, {
-  WALK: me,
-  STATS: () => {
+  ...(town.on ? {} : { WALK: me }),
+  [town.on ? "STATS_FIELD" : "STATS"]: () => {
     const s = [...gaps].sort((a, b) => a - b);
     return { said, hour: now.night ? "night" : "day", builtMs: now.built, draws: r.info.render.calls, triangles: r.info.render.triangles, ...now.part.counts, apart: [s[s.length >> 1], s[Math.floor(s.length * 0.95)]].map((x) => +(x ?? 0).toFixed(1)) };
   },
 });
-document.title = "done";
+if (!town.on) document.title = "done";

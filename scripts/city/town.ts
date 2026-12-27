@@ -1,12 +1,12 @@
 /**
- * City · one town: Coral Street (corner.ts) and the basketball part (hoops.ts) in one page, walked from one into the other with nothing loaded on the way.
+ * City · one town: Coral Street (corner.ts), the basketball part (hoops.ts) and the football part (football.ts) in one page, walked from one into the other with nothing loaded on the way.
  * One picture maker, one player: he keeps on what he put on at DRIP SHOP. Coral Street is there first and can be walked at once; the other two streets are
- * built behind it. Where the streets meet is here, pure and tested (town.test.ts); the page is town-page.ts.
+ * built behind it, then the football part. Where the streets meet is here, pure and tested (town.test.ts); the page is town-page.ts.
  */
 import type * as THREE from "three";
 import type { Picture } from "@/components/rebuild/nba/gameday/picture";
 
-export type Part = "coral" | "hoops";
+export type Part = "coral" | "hoops" | "field";
 /** He himself, whichever street he is in. */
 export interface Walker {
   put(x: number, y: number, z: number, heading: number): void;
@@ -14,7 +14,7 @@ export interface Walker {
   into(s: THREE.Scene): void;
 }
 export interface Town {
-  /** Both parts are in this page (else each is a page of its own, as before). */
+  /** All parts are in this page (else each is a page of its own, as before). */
   on: boolean;
   at: Part;
   /** Coral Street's, used by both. */
@@ -34,13 +34,27 @@ export interface Town {
 }
 export const town: Town = { on: false, at: "coral", come: {}, cross: () => undefined };
 
-/** Both streets end at their top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
-export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 } } as const;
+/** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
+export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 }, field: { out: 38, into: 30 } } as const;
 /** How far up a street the sign says where it goes on. */
-const SAYS_FROM = 21;
+const SAYS_FROM = 7;
+/** The top of Coral Street is where the town parts: basketball on the west side, football on the east. (The camera there keeps looking at the sea: west is the right of the screen.) The other two only lead back. */
+export const wayTo = (part: Part, x: number): Part => (part !== "coral" ? "coral" : x >= 0 ? "hoops" : "field");
+const NAMES: Record<Part, string> = { coral: "CORAL STREET", hoops: "HOOPS STREET", field: "FOOTBALL" };
 export const leaves = (part: Part, z: number): boolean => z > MEET[part].out;
+/**
+ * The thumb held through a crossing carries him straight on, whichever way the new street lies on the screen (`bend`: how far the push is turned): until it is
+ * lifted, or clearly turned from how it was pushed then (`by`); from there on it means what the screen shows. `now`: how it is pushed (null: not).
+ */
+export const bent = (bend: number, by: number, now: number | null): number => (now === null || Math.cos(now - by) < 0.75 ? 0 : bend);
 /** What the sign says near the end of the street, to somebody who faces it. */
-export const saysWay = (part: Part, z: number, heading: number, there: boolean): string =>
-  z > SAYS_FROM && !leaves(part, z) && Math.cos(heading) > 0.5 ? `${part === "coral" ? "HOOPS STREET" : "CORAL STREET"} · ${there ? "straight on" : "one moment"}` : "";
+export const saysWay = (part: Part, x: number, z: number, heading: number, there: (p: Part) => boolean): string => {
+  if (z < MEET[part].out - SAYS_FROM - 0.6 || leaves(part, z) || Math.cos(heading) <= 0.5) return "";
+  const to = wayTo(part, x), on = `${NAMES[to]} · ${there(to) ? "straight on" : "one moment"}`;
+  // (There the other way is said too, on its own side.)
+  return part !== "coral" ? on : to === "hoops" ? `← ${NAMES.field}   |   ${on}` : `${on}   |   ${NAMES.hoops} →`;
+};
 /** Where across the street he comes out: as far over as he was, off the pavements' lamps and signs. */
 export const across = (x: number): number => Math.max(-11, Math.min(11, x));
+/** The same from one part into another: back on Coral Street he is on the side he came from, so that turning round leads back there. */
+export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.min(-3, across(x)) : Math.max(3, across(x)));
