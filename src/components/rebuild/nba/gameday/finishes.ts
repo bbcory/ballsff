@@ -173,6 +173,7 @@ const LAID = (
     ["l_drop", (p, s) => when(small(p), 1.5, 0.8) * when(s.fast, 0.3, 1)],
     ["l_runner", (p, s) => when(small(p), 1.6, when(big(p), 0.4, 1)) * when(s.quick, 0.5, 1)],
     ["l_duck", (p, s) => when(big(p), 0.4, 1.4) * when(s.fast, 0.7, 1)],
+    ["l_sling", (p, s) => when(big(p), 0.4, 1.4) * when(s.wide > 20, 1.4, 1)],
     ["l_blind", (p, s) => when(s.wide > 30, 2, 0.4) * when(big(p), 0.4, 1)],
     ["l_rock", (p, s) => when(p.a.hnd >= 68 && !big(p), 1.4, 0.3) * when(s.fast, 1.5, 0.8) * when(s.quick, 0.4, 1)],
     ["l_inside", () => 1.2, true],
@@ -257,7 +258,7 @@ const MOREFORMS = (
 const own = (...ids: string[]) => ids as Move[];
 /** What an arcade man does instead of his form when he is on the move: never what he did the last time. */
 const FANCY = {
-  back: own("j_step", "j_apart", "j_away", "j_sidestep"),
+  back: own("j_step", "j_apart", "j_away", "j_sidestep", "j_vsit"),
   spin: own("j_turn", "j_spinaway", "j_fade", "j_fadeup", "j_oneleg", "j_onelegl", "j_onelegr", "j_left", "j_right"),
   move: own("j_pull", "j_left", "j_right", "j_lean", "j_double", "j_apart", "j_into", "j_hang", "j_under", "j_sidestep", "j_onelegl", "j_onelegr"),
   far: own("j_logo", "j_heave2"),

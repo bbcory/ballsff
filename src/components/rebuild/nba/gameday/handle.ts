@@ -24,7 +24,7 @@ const MOVES: Record<Exclude<MoveKind, "spin">, readonly string[]> = {
   between: ["m_between", "m_tweenlow", "m_tweentall", "m_tweentwo", "m_tweencross", "m_knee"],
   behind: ["m_behind", "m_behindlow", "m_btbcross", "m_wrapwide", "m_behindtween", "m_behindslide"],
   inout: ["m_inout", "m_inoutlow", "m_half", "m_inout2", "m_inoutwide"],
-  hesi: ["m_hesi", "m_stutter", "m_lookoff", "m_hop", "m_hang", "m_rocker", "m_shimmy", "m_sky"],
+  hesi: ["m_hesi", "m_stutter", "m_lookoff", "m_hop", "m_hang", "m_rocker", "m_shimmy", "m_sky", "m_rattle"],
   back: ["m_back", "m_snatch", "m_backtween", "m_hopback", "m_retreat", "m_sidestep"],
   burst: ["m_push", "m_jab", "m_dip", "m_throwby"],
 };
