@@ -156,6 +156,10 @@ export class TwoOnTwo extends AirPractice {
   get forWhom(): Man {
     return this.gone < 0 ? (this.passer.throws?.to === this.mate.id ? this.mate : this.me) : this.wr;
   }
+  /** The passer would throw to him now: as HE sees it, so that what is shown of it never lies. */
+  get seesMe() {
+    return this.gone0 && this.passer.open.includes(this.me.id);
+  }
   /** Any man of theirs runs on with it. */
   protected override runsWith(by: Man) {
     if (by.side !== "o" || this.feel === "A") return false;
@@ -287,7 +291,7 @@ export class TwoOnTwo extends AirPractice {
       const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
       const q = this.move;
       if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && (this.stands = this.t + Z.loses);
-      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x, Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
+      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {
       // (A press that came a moment too early is kept, as for the others.)
@@ -346,6 +350,12 @@ export class TwoOnTwo extends AirPractice {
   /** Gets between the man with the ball and whoever is nearest to him. (The person does that himself.) */
   private helps(m: Man) {
     if (m === this.me) return;
+    // (While it is in the air he keeps away from where it comes down, up the field of it.)
+    const b = this.free.ball;
+    if (!this.end && b) {
+      const side = m.x < b.aim.x ? -1 : 1;
+      return void (m.stick = toward(m, Math.max(2, Math.min(FIELD_W - 2, b.aim.x + side * 5)), Math.min(this.goal + 3, b.aim.y + 6)));
+    }
     const h = this.wr, c = [this.cb1, this.cb2].filter((x) => x.down <= 0).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)).find((x) => x === this.cb2) ?? this.cb2;
     m.stick = this.end && !this.carry ? [0, 0] : this.carry?.over ? [0, 0] : toward(m, c.x + (h.x - c.x) * 0.3, c.y + (h.y - c.y) * 0.3 + 0.8);
   }

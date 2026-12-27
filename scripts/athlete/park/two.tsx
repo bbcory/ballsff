@@ -1,4 +1,4 @@
-// TWO ON TWO on its real screen at the Lot: park/two.html (he plays) or park/two.html?go=1 (a script plays him; `window.go.stop` = "set" | "drop" | "winds" | "air" | "touch" | "runs" | "low" | "over him" | "juke" | "over" | "none" holds the
+// TWO ON TWO on its real screen at the Lot: park/two.html (he plays) or park/two.html?go=1 (a script plays him; `window.go.stop` = "set" | "drop" | "open" | "winds" | "air" | "touch" | "runs" | "low" | "over him" | "juke" | "over" | "none" holds the
 // picture there, `window.go.for` = "me" | "mate" waits for a ball to that one; `window.log` what happened). Never shipped.
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -18,7 +18,7 @@ if (q.get("go")) TwoOnTwo.prototype.step = function (this: TwoOnTwo) {
   else if (!this.end && this.gone0) { const y = this.ways.you, p = y[Math.min(leg + 1, y.length - 1)]!, d = Math.hypot(p[0] - m.x, p[1] - m.y) || 1; if (leg < y.length - 1) { if (d < 1) leg++; this.thumb((p[0] - m.x) / d, (p[1] - m.y) / d); } else { if (this.t > till) (till = this.t + 0.8), (wild = [m.x < 6 ? 1 : m.x > 47 ? -1 : this.cb1.x > m.x ? -1 : 1, m.y > 10 ? -0.5 : 0.3]); this.thumb(...wild); } }
   else this.thumb(0, this.flying ? 0.5 : 0);
   step0.call(this);
-  stop("set", this.t < 0.06); stop("drop", this.t > 1); stop("winds", this.passer.does === "winds" && this.t - this.passer.since > 0.35); if (this.wr !== m && this.flying && b) stop("air", b.aim.t - this.free.t < 0.5);
+  stop("set", this.t < 0.06); stop("drop", this.t > 1); stop("open", this.seesMe); stop("winds", this.passer.does === "winds" && this.t - this.passer.since > 0.35); if (this.wr !== m && this.flying && b) stop("air", b.aim.t - this.free.t < 0.5);
   if (this.end && !told) (told = true), w.log.push(`to ${this.wr === m ? "me" : "mate"} ${this.end.kind} y ${this.wr.y.toFixed(0)}`), stop("touch", true);
   if (this.carry?.over && !w.log.at(-1)?.startsWith("ran")) w.log.push(`ran ${this.carry.over} ${this.carry.yards.toFixed(0)}`);
   stop("runs", this.wr !== m && !!this.carry && this.carry.yards > 3); stop("over", !!this.carry?.over && this.t - this.carry.overAt > 0.6);

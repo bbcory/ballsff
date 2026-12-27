@@ -387,6 +387,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
         if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
+        // (Gold at his feet: he is open, the passer sees him.)
+        if (now2 instanceof TwoOnTwo && now2.seesMe) closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), true);
         // (Over the JUMP button: 24 from the edges, 116 across.)
         const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
         if (!lunger) lunge = null;
