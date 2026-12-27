@@ -45,7 +45,7 @@ for (const way of ways.split(",")) {
     P.shaderSource = function (s, t) { src.set(s, t); return ss.call(this, s, t); }; P.attachShader = function (p, s) { (of.get(p) ?? of.set(p, []).get(p)).push(src.get(s) ?? ""); return at.call(this, p, s); };
     P.linkProgram = function (p) { const e = this.getExtension("KHR_parallel_shader_compile"), l = { at: performance.now(), took: -1, long: (of.get(p) ?? []).join("").length, name: ((of.get(p) ?? []).join("").match(/#define SHADER_NAME (.*)/) ?? [])[1] ?? "", hint: ((of.get(p) ?? [])[1] ?? "").split("\\n").filter((x) => /^uniform|^\\s*uniform/.test(x)).slice(-4).join(" ").slice(0, 150) }; LINKS.push(l); link.call(this, p); const w = () => { if (this.getProgramParameter(p, e.COMPLETION_STATUS_KHR)) l.took = performance.now() - l.at; else setTimeout(w, 10); }; setTimeout(w, 5); }; })();` });
   if (profile && profile !== "shaders") await call("Profiler.enable"), await call("Profiler.setSamplingInterval", { interval: 1000 }), await call("Profiler.start");
-  await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}` });
+  await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}${process.env["Q"] ?? ""}` });
   const until = async (test: string, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(test)) return Date.now() - t; await Bun.sleep(25); } return -1; };
   await until("!!MARK.walk", 180000);
   // The first step: from the thumb down to him having moved.
@@ -83,13 +83,14 @@ for (const way of ways.split(",")) {
   console.log(`  opening: ${(JSON.parse(await js("JSON.stringify(TOWN.town.steps)")) as [string, number][]).map(([k, v]) => `${(v / 1000).toFixed(1)} ${k}`).join(" | ")}`);
   await js("GAPS.length = 0");
   await to(0, -40, 9000); await rate("Coral Street");
-  await to(0, 60, 25000, "TOWN.town.at === 'hoops'"); await rate("over to Hoops Street");
+  await to(7, 60, 25000, "TOWN.town.at === 'hoops'");
+  if ((await js("TOWN.town.at")) !== "hoops") throw new Error("not in Hoops Street: the door cannot be measured"); await rate("over to Hoops Street");
   await to(8, -60, 25000); await to(21.6, -88, 12000); await rate("Hoops Street to the Cage"); await shot("cage");
   const t2 = await js("performance.now()");
   await js("[...document.querySelectorAll('button')].find((b) => b.textContent === 'Go in' && b.style.display !== 'none')?.click()");
   // (The court says that it loads, and stops saying it: whichever way the screen is laid over the page.)
   const loads = "[...document.querySelectorAll('div')].some((e) => !e.childElementCount && /Loading the court/.test(e.textContent))";
-  await until(loads, 8000);
+  if ((await until(loads, 20000)) < 0) throw new Error("the Cage did not open: " + (await js("document.querySelectorAll('.rebuild.gmd').length")));
   await until(`!(${loads})`, 90000);
   const open = Math.round((await js("performance.now()")) - t2);
   await Bun.sleep(3000); await shot("game");
