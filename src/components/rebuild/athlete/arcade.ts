@@ -1070,7 +1070,7 @@ float tat( int k, float u, float v ) {
   if ( k == 17 ) { float y = v * 24.0; float n = mod( floor( y ), 3.0 ), f = fract( y ); if ( abs( f - 0.5 ) > 0.40 ) return 0.0; if ( n == 0.0 ) return 0.95; if ( n == 1.0 ) return ai( ( f - 0.5 ) - 1.6 * ( abs( fract( u * 7.0 ) - 0.5 ) - 0.25 ) ); return ai( length( vec2( ( fract( u * 6.0 ) - 0.5 ) * 1.1, f - 0.5 ) ) - 0.30 ); }
   float m = sin( w * 6.283 / 6.0 * 2.0 + sin( r * 0.9 ) * 1.6 ) + sin( r * 1.3 + w ); return ai( abs( m ) - 0.42 );
 }
-uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0;
+uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0; float inkNear = 0.0;
 /** One drawing of the sheet: p from -0.5 to 0.5, h how tall it is on him. x: its ink, y: 1 where the background keeps off. */
 vec2 flash( int i, vec2 p, float h ) {
   if ( abs( p.x ) > 0.49 || abs( p.y ) > 0.49 ) return vec2( 0.0 );
@@ -1106,11 +1106,12 @@ vec2 piece( int n, vec4 A, vec4 B, float u, float v, float wide, bool down, int 
 /** u round him (0..1), v along, wide: how far it is round him there. Up is where the drawings point. */
 float inkOf( int n, float u, float v, float wide, bool down ) {
   vec4 A = inkA[ n ], B = inkB[ n ]; int k = int( A.x );
-  if ( k == 1 ) return v < B.x || v > B.y ? 0.0 : tat( int( A.w ), u, v );
-  if ( k == 3 ) { if ( A.y == 3.0 ) u += 0.5; if ( A.y == 5.0 ) u -= 0.13; vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; return flash( int( A.w ), p, B.w ).x; }
+  if ( k == 1 ) { if ( v < B.x || v > B.y ) return 0.0; inkNear = 1.0; return tat( int( A.w ), u, v ); }
+  if ( k == 3 ) { if ( A.y == 3.0 ) u += 0.5; if ( A.y == 5.0 ) u -= 0.13; vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; vec2 one = flash( int( A.w ), p, B.w ); inkNear = one.y; return one.x; }
   // (Bare skin until the sheet of drawings is there: shading alone is only a smudge.)
   if ( v < B.x || v > B.y || textureSize( flashT, 0 ).x < 2 ) return 0.0;
-  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) return f.x;
+  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) { inkNear = f.y; return f.x; }
+  inkNear = 1.0;
   // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
   vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
   float end = min( v - B.x, B.y - v ) - 0.003 - 0.0025 * sin( u * 25.13 + A.y ) - 0.0015 * sin( u * 43.98 );
@@ -1169,7 +1170,11 @@ if ( kind == 0 ) {
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
   }
-  { float ink = inkAt( vR.xyz ); col = mix( col, col * 0.012 + vec3( 0.007, 0.008, 0.011 ), ink ); isSkin *= 1.0 - 0.85 * ink; }
+  { float ink = inkAt( vR.xyz );
+    // On dark skin black ink all but vanishes: there the skin round a drawing is lifted a little and the ink is a deeper black, more the darker he is. Light skin: as it was.
+    float deep = 1.0 - smoothstep( 0.022, 0.13, dot( toneC, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+    col = mix( col, col * 1.6 + vec3( 0.062, 0.040, 0.030 ), deep * inkNear );
+    col = mix( col, mix( col * 0.012 + vec3( 0.007, 0.008, 0.011 ), vec3( 0.0015, 0.002, 0.004 ), deep ), ink ); isSkin *= 1.0 - 0.85 * ink; }
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
