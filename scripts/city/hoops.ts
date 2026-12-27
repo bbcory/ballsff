@@ -18,6 +18,7 @@ import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
+import type { warmCage } from "./hoops-warm";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town } from "./town";
@@ -385,6 +386,20 @@ if (LIVE) {
       }, 150);
     };
     let here: (typeof now.street.doors)[number] | null = null;
+    /** The Cage's court, being made ready as he comes near (hoops-warm.ts). */
+    let court: ReturnType<typeof warmCage> | null = null;
+    let warming = false;
+    const warm = (far: number) => {
+      if (far < 45 && q.get("warm") !== "0" && !court && !warming && !inside) {
+        warming = true;
+        void import("./hoops-warm").then((m) => {
+          if (warming && !inside) court = m.warmCage(night);
+        });
+      } else if (far > 75 && warming) {
+        court?.stop();
+        [court, warming] = [null, false];
+      }
+    };
     // Coral Street, past the top of this one: out there, and in again from there.
     let way = "";
     const leave = () => {
@@ -438,6 +453,7 @@ if (LIVE) {
       const at = here;
       if (inside || !at) return;
       inside = true;
+      court?.taken();
       thumb.id = -1;
       keys.clear();
       show(false);
@@ -510,6 +526,8 @@ if (LIVE) {
       const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
       if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
       else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
+      const cage = now.street.doors.find((d) => d.id === "cage");
+      if (cage) warm(Math.hypot(me.x - cage.x, me.z - cage.z));
       for (const { door, gold } of now.rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
       const at = map.door(me.x, me.z);
       if (at !== here) {
