@@ -1697,7 +1697,9 @@ export class Court3D {
     const hit = b.state === "shot" && blockBy >= 0;
     // (Rolled away from everybody it is simply given to one of them, from half a court away sometimes: then it is thrown back to him, not gone and there.)
     const back = arcadeMoves() && holder >= 0 && this.whose === "loose" && this.shown.distanceTo(at) > 7;
-    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > (back ? 60 : 24);
+    // (Until it is there, not only as it sets off.)
+    const coming = back || (this.tossed > 0 && this.slipT < 1 && holder >= 0 && this.whose === `${holder}`);
+    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > (coming ? 60 : 24);
     if (lost) {
       this.slipT = 1;
       this.slip.set(0, 0, 0);
@@ -1717,6 +1719,7 @@ export class Court3D {
         this.slipT = 1;
       }
       this.tossed = back ? Math.min(3.5, this.slip.length() * 0.14) : 0;
+      if (back) this.slip.copy(this.shown).sub(at);
       // (A pass is there when it is there.)
       if (b.state === "pass") this.slipD = Math.min(this.slipD, Math.max(0.05, ((b.pT - b.pt) / 60) * 0.7), b.pt <= 1 ? Math.max(0.04, this.slip.length() / 40) : 1);
     }
@@ -1829,7 +1832,10 @@ export class Court3D {
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
       if (ck.k === "check" && this.park(sim) && !sim.park?.rules.run && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
         this.checked = checkOf(ck.n, this.checked);
-        this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, this.ball.position.toArray() as [number, number, number]);
+        // (The clock ran out: the game puts the two up top there and then, as in a cut. The ball goes with them, it doesn't race after them across the court.)
+        const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
+        const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
+        this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, cut ? null : (this.ball.position.toArray() as [number, number, number]));
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
