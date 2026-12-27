@@ -147,7 +147,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     return m;
   };
   let follow: ((far: number, how: number) => void) | null = null;
-  let hang: typeof follow = null;
+  let hang: ((far: number, how: number) => void) | null = null;
   const alone = new Set<THREE.Object3D>();
   if (p.holds === "ball" || p.holds === "pass") {
     const r = 0.39;

@@ -4,7 +4,8 @@
  */
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { POSES, shape } from "virtual:crowd";
+// (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
+import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import type { FigureLook, FigurePose } from "./people";
 
@@ -43,7 +44,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;
-  const g = shape(pose, known ? head : "short", true, bare || !!l.shorts);
+  const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
   const sh = 4.72 - pose.drop;
   const [hy, hz] = [sh + 1.02, pose.lean + 0.06];

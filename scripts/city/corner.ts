@@ -232,7 +232,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
         // Live, Dad and Mrs. Pell walk a long loop (two straights and two wide turns, so Biscuit has room); the others breathe and glance.
         const goes = LIVE && !!STEP[p.id];
-        const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, step: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
+        const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, walks: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
         keep({ dispose: one.gone });
         const [x, y, z, turn] = spot;
         one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
