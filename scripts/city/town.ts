@@ -54,12 +54,14 @@ export interface Town {
   /** When what was ready while it opened (ms since the page was asked for): window.TOWN.steps, town-speed.ts prints it. */
   steps: [string, number][];
   mark(what: string): void;
+  /** Seconds of paint worked out beside the picture so far (the phone report). */
+  paint: number;
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }
 /** He is in a room or a game, which has its own way out in that corner: Park's Back arrow (town-screen.tsx, watching the page) stands aside. */
 export const within = (on: boolean): void => void (document.documentElement.dataset["within"] = on ? "1" : "");
-export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined, steps: [], mark: (what) => void (town.on && town.steps.push([what, Math.round(performance.now())])) };
+export const town: Town = { on: false, at: "coral", paint: 0, there: {}, come: {}, cross: () => undefined, steps: [], mark: (what) => void (town.on && town.steps.push([what, Math.round(performance.now())])) };
 
 /** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
 export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 }, field: { out: 38, into: 30 } } as const;
@@ -93,8 +95,10 @@ export const comesOut = (from: Part, to: Part, x: number): number => (to !== "co
  * they are others, and all of them were worked out a second time in the first picture (court3d.ts `built` knows it from the game's courts).
  */
 export async function shadersOf(r: THREE.WebGLRenderer, into: THREE.WebGLRenderTarget | null, what: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene): Promise<void> {
+  const began = performance.now();
   r.setRenderTarget(into);
   const built = r.compileAsync(what, cam, scene);
   r.setRenderTarget(null);
   await built;
+  town.paint += (performance.now() - began) / 1000;
 }
