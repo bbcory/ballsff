@@ -26,6 +26,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballCrew } from "@/lib/park/football/brain/men";
 import { today } from "@/lib/park/today";
 import { lineupOf } from "@/lib/park/football/down";
+import { TwoOnTwo } from "./two-on-two";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
@@ -132,7 +133,7 @@ function front(sim: PlaySim, drive: LotDrive): PlaySim {
   return made;
 }
 
-export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, practice }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined; /** Catch practice instead of a game: him, a ball machine, then a corner. */ practice?: boolean | undefined }) {
+export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, practice, two }: { /** With `practice`: TWO ON TWO, one drive with a quarterback, in place of ONE ON ONE. */ two?: boolean | undefined; /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined; /** Catch practice instead of a game: him, a ball machine, then a corner. */ practice?: boolean | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
   useMemo(() => setParkField("lot", !!lite), [lite]);
@@ -157,7 +158,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
     return () => (window.clearTimeout(late), void (on = false));
   }, [dressed]);
   // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
-  if (practice) return dressed ? <Practice seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
+  if (practice) return dressed ? <Practice two={two} seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
@@ -201,7 +202,7 @@ const ALONE = 6;
  * Catch practice: Football gameplay's ball in the air (rebuild/play/air.ts and its screen: JUMP, DIVE, the tail, the ring) at the Lot, with
  * him as his own man in his street clothes. One run of balls, his place kept from ball to ball; catches in a row and his best.
  */
-function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined; onLeave: () => void }) {
+function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed: number; me?: LotYou | undefined; onLeave: () => void }) {
   // (Today's man, where he is switched on, is the corner: his team comes in place of the Lot's own. Read once, when the practice opens.)
   const man = useMemo(() => today()?.man ?? null, []);
   const foe = man?.team.id ?? "night";
@@ -209,13 +210,13 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
   // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again, and the next go's figure is made in them.)
   const [dress, setDress] = useState(0);
   const [worn, setWorn] = useState(0);
-  useDressed(() => footballOutfits(foe, [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), `${seed}:${dress}`);
+  useDressed(() => footballOutfits(foe, (two ? [game.me, ...game.mates] : [game.me]).map((x) => ({ id: x.id })), myOutfit(), game.me.id), `${seed}:${dress}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return [lineupOf([thrower, snapper, game.me, a, b]), cornerIs(footballCrew(game.team, 5), man?.id, true), cornerIs(footballCrew(game.team, 5), man?.id, false)];
   }, [game, man]);
-  const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
+  const them = { ...(two ? { name: game.team.name, nick: game.team.name, ab: "LOT" } : { name: "Practice", nick: "Practice", ab: "PRA" }), c: game.team.c, c2: game.team.c2 };
   const kept = (n: number) => {
     try {
       if (n > bestKept()) localStorage.setItem(BEST, String(n));
@@ -231,6 +232,7 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
     const [a, b, c, d] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
+  if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1), onWorn: () => setWorn((n) => n + 1) };

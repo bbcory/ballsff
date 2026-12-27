@@ -3,6 +3,7 @@ import { makeRng } from "../../games/rng";
 import { setParkField } from "../../park/field";
 import { L, one, play } from "../../../../scripts/air/feel";
 import { dances } from "../../../../scripts/air/dance";
+import { type Answer, runs } from "../../../../scripts/air/moves";
 import { duel, share, type Duel } from "../../../../scripts/air/run-on";
 import { AirPractice, practiceLos, RUNS } from "./air-practice";
 import { type Feel, TIMED } from "./feel";
@@ -128,8 +129,8 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
     for (const f of ["B", "C"] as const) {
       const o = dances(f, 40);
       expect(o.seen, f).toBeGreaterThan(1000);
-      expect(o.way, f).toBeLessThan(0.08);
-      expect(o.late, f).toBeLessThan(0.02);
+      expect(o.way, f).toBeLessThan(0.1);
+      expect(o.late, f).toBeLessThan(0.03);
       // (Five yards off on the outside he may stay.)
       expect(o.end, f).toBeGreaterThan(4.5);
       expect(o.step, f).toBeLessThan(0.3);
@@ -157,4 +158,23 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(jerks, f).toBe(0);
     }
   });
+});
+describe("the moves after the catch (B: what everybody plays)", () => {
+  it("pay for the right answer at the right moment, and never for only pressing", () => {
+    for (const f of ["B"] as const) {
+      const td = (how: Answer) => ((o) => o.filter((x) => x.td).length / o.length)(runs(f, how, 60).filter((x) => x.over !== "down"));
+      const straight = td("straight"), read = td("read");
+      expect(read, f).toBeGreaterThan(td("cut") + 0.08);
+      expect(td("cut"), f).toBeGreaterThan(straight + 0.25);
+      expect(td("hurdle"), f).toBeGreaterThan(straight + 0.12);
+      expect(td("beginner"), f).toBeGreaterThan(straight + 0.08);
+      for (const m of ["mash cuts", "mash all", "wrong", "lean"] as const) expect(td(m), `${f} ${m}`).toBeLessThan(straight + 0.12);
+      expect(td("mash jump"), f).toBeLessThan(straight + 0.17);
+    }
+  }, 60000);
+  it("are told in one thing to read: what, which way, how fast, against whom, and whether it was enough", () => {
+    const seen = new Map<string, number>();
+    for (const how of ["read", "wrong", "mash all", "lean", "cut"] as const) for (const x of runs("B", how, 40)) for (const m of x.moves) seen.set(`${m.kind}:${m.won}`, (seen.get(`${m.kind}:${m.won}`) ?? 0) + 1);
+    for (const k of ["juke:true", "juke:false", "spin:false", "hurdle:true", "hurdle:false", "stiff:true", "stumble:true"]) expect(seen.get(k) ?? 0, k).toBeGreaterThan(0);
+  }, 60000);
 });

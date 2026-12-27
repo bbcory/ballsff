@@ -1,0 +1,393 @@
+/**
+ * TWO ON TWO at the Lot (BB Players/FREE-FOOTBALL.md, Cory's words at its end): a real quarterback, two receivers, two corners. One down of it.
+ *
+ *  GETTING OPEN earns the ball. He takes the snap, drops back, looks at one man and then at the other, and throws to whoever has shaken his corner. The person is one of the two;
+ *  he may leave the way that was drawn for him from the first step. Nobody rushes, but he won't hold it for ever.
+ *  THE BALL and THE RUN are the practice's (air.ts, air-practice.ts), whoever it goes to: the man it is for and his corner play it. The other one can get in the way of whoever
+ *  is after the man with the ball.
+ *
+ * Later the person can be somebody else here: `me` is only the man on the thumb, and what the quarterback does is all in `passer`.
+ */
+import type { Rng } from "@/lib/games/rng";
+import { LEAP, legs, leap, setFeel, throwBall, topOf, type Man } from "./air";
+import { AirPractice, COVER, faces, manOf, RUNS, TALL, toward } from "./air-practice";
+import { FIELD_W, type Play } from "./design";
+import type { Feel } from "./feel";
+import type { Ent, PlayOptions } from "./sim";
+
+/** What the quarterback is doing: read by the pictures (the times in it are agreed with them). */
+export interface Passer {
+  who: string;
+  does: "waits" | "snap" | "drop" | "stands" | "winds" | "threw" | "runs" | "down";
+  /** `sim.t` as that began. */
+  since: number;
+  /** The man he has his eyes on, since when. */
+  looks: string | null;
+  looksSince: number;
+  /** Set 0.45 s before the ball leaves his hand (`at`). Then it happens. */
+  throws: { at: number; to: string; high: boolean } | null;
+  fakes: { at: number; to: string } | null;
+  /** Nobody is open: his arms out. */
+  begs: boolean;
+  /** The receivers who are open just now. */
+  open: readonly string[];
+}
+export const TWO = {
+  snap: 0.27, drop: 0.9, from: -5, to: -9, winds: 0.45,
+  /** So long he looks at one man at least and at most before he goes to the other; his head needs `turns` to get there. */
+  looks: [0.55, 0.8], turns: 0.25,
+  /** The first throw may be on its way so long after the snap; with nobody open he gets rid of it at this time. */
+  first: 1.35, late: 3.6,
+  /** He sees what was so long ago (seconds). */
+  sees: 0.15,
+  /** Open for at least so long, not just as his corner blinked. */
+  holds: 0.22,
+  /** Open: so many yards between him and his corner, as they will be in a moment. Less than `tight`: covered. Later in the down he takes a little less. */
+  open: 2.7, tight: 1.9, /** At the end of his patience he puts it up for a man with at least so much: a jump ball. */ last: 0.7, settles: 0.35,
+  /** A ball's way: so many yards a second, and so long in the air at least and at most. */
+  pace: 19, air: [0.75, 1.9],
+  /** How far off his throws are (yards, and more for every yard). */
+  wild: [0.22, 0.018],
+  /** A corner whom the other receiver is in the way of: this near. */
+  blocks: 1.55,
+  /** And for no longer than this in one run (seconds). */
+  blocked: 0.7,
+  /** The corners (level 0 and 1): how late they see what their man does, how much of his running they read ahead, how fast they are beside him; and where they stay: so far up the field of him, so far inside. */
+  corner: { late: [0.3, 0.18], read: [0.9, 1], runs: [0.97, 1.02], over: 1.3, inside: 0.5 },
+  /** The corner the ball wasn't for is the last man: he falls back so far behind where it comes down, and then comes at him from the front. A hard cut this near to him leaves him standing for so long. */
+  last2: { deep: 6, ahead: 2.5, cut: 3.4, loses: 0.6 },
+  /** Behind the line or beside it nobody throws to him: so much less open. */
+  short: { y: 3, less: 1.6 },
+  /** Farther than this from the passer it has to be clearer, so much for every yard. */
+  far: { from: 14, less: 0.09 },
+  /** After the break they know him: from here on (seconds) they see it so much sooner. */
+  knows: { from: 2, times: 0.4 },
+  /** The mate's corner is a little slower to see it: his way is one he has run before. */
+  mates: 1.6,
+  /** Nor to one who isn't going anywhere (a share of his full speed), unless he is standing free and looks back. */
+  idle: { under: 0.45, less: 0.9 },
+} as const;
+
+/** Where a receiver runs: yards to his own side line (minus: to the middle) and up the field from where he lined up. */
+export type Way = readonly (readonly [number, number])[];
+/** Two ways that make room for each other: the person's, and his mate's on the other side. */
+export const WAYS: readonly { you: Way; mate: Way }[] = [
+  { you: [[0, 7], [-9, 11], [-15, 14]], mate: [[0, 12], [2, 30]] },
+  { you: [[0, 11], [7, 12]], mate: [[0, 9], [-6, 20], [-8, 30]] },
+  { you: [[0, 10], [-7, 22], [-9, 32]], mate: [[0, 9], [6, 10]] },
+  { you: [[0, 12], [1, 9]], mate: [[0, 13], [1, 30]] },
+  { you: [[0, 13], [2, 32]], mate: [[0, 6], [-12, 8]] },
+  { you: [[0, 4], [-14, 7]], mate: [[0, 10], [5, 22], [6, 30]] },
+];
+interface Seen { t: number; x: number; y: number; vx: number; vy: number }
+
+export class TwoOnTwo extends AirPractice {
+  readonly mate: Man;
+  readonly cb1: Man;
+  readonly cb2: Man;
+  readonly passer: Passer;
+  /** The ways of this down, on the field. The person's is only a suggestion. */
+  readonly ways: { you: [number, number][]; mate: [number, number][] };
+  /** Seconds the men stand there before the snap (the screen waits so long). */
+  breath = 0.8;
+  /** He throws it where nobody is. */
+  thrownAway = false;
+  /** As he made up his mind: how far each man was from his corner (yards, as he saw it). For the counting. */
+  chose: { to: string; you: number; mate: number } | null = null;
+  private readonly legsOf: [Man, Man];
+  private mateLeg = 0;
+  private film: { you: number; mate: number }[] = [];
+  private paste: Seen[] = [];
+  private readonly first: "you" | "mate";
+  private lookFor = 0;
+  private mateCuts = -9;
+  private mateTo = 1;
+  /** Until when the last man stands there, beaten by a cut; and the move it was. */
+  private stands = -9;
+  private sawMove: unknown = null;
+  private mateLeaps = Infinity;
+  private readonly held2: Record<string, number> = {};
+  private answered = 0;
+
+  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
+    super(o, "covered", "short", side, level, { left: 0, right: FIELD_W, far });
+    const rng = this.o.rng!, me = this.me, cb = this.cb!, W = WAYS[((way % WAYS.length) + WAYS.length) % WAYS.length]!;
+    const of = (role: string, s: "o" | "d", but: string[]) => this.everybody.find((e) => e.side === s && e.role === role && !but.includes(e.id)) ?? this.everybody.find((e) => e.side === s && !but.includes(e.id) && /^(WR|SLOT|TE|RB|CB|NB|S|FS|SS)/.test(e.role)) ?? this.everybody.find((e) => e.side === s && !but.includes(e.id))!;
+    const mateE = of("WR2", "o", [this.qb.id, me.id]), cbE = of("CB2", "d", [cb.id]);
+    this.mate = manOf(mateE);
+    this.cb1 = cb;
+    this.cb2 = manOf(cbE);
+    this.cb2.plain = true;
+    this.legsOf = [this.mate, this.cb2];
+    this.corners.length = 0;
+    this.corners.push(this.cb1, this.cb2);
+    Object.assign(this.cb2, { edge: cb.edge, hands: cb.hands, fights: cb.fights });
+    const put = (e: Ent, m: Man | null, x: number, y: number, dir: number) => {
+      Object.assign(e, { x, y, sx: x, sy: y, dir, vx: 0, vy: 0, pose: "set" });
+      if (m) Object.assign(m, { x, y, dir, vx: 0, vy: 0 });
+    };
+    const mid = FIELD_W / 2, x1 = mid + side * 11.5, x2 = mid - side * 11.5;
+    put(this.qb, null, mid, TWO.from, 0);
+    put(this.byId.get(me.id)!, me, x1, 0, 0), put(this.byId.get(cb.id)!, cb, x1 - side * 0.6, 3.6, Math.PI);
+    put(mateE, this.mate, x2, 0, 0), put(cbE, this.cb2, x2 + side * 0.6, 3.6, Math.PI);
+    const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[] }, all = [this.qb, this.byId.get(me.id)!, mateE, this.byId.get(cb.id)!, cbE];
+    self.ents = all;
+    self.skill = self.targets = [all[1]!, mateE];
+    this.byId = new Map(all.map((e) => [e.id, e]));
+    this.free.men = [me, cb];
+    // (Near the end zone the ways are shorter, and never past its end.)
+    const deep = this.goal + 7, k = Math.min(1, Math.max(0.45, deep / 30)), on = (w: Way, x: number, s: number): [number, number][] => [[x, 0], ...w.map(([a, b]) => [Math.max(2, Math.min(FIELD_W - 2, x + a * s)), Math.min(deep, b * k)] as [number, number])];
+    this.ways = { you: on(W.you, x1, side), mate: on(W.mate, x2, -side) };
+    this.first = rng.next() < 0.5 ? "you" : "mate";
+    this.throwAt0 = Infinity;
+    this.passer = { who: this.qb.id, does: "waits", since: 0, looks: null, looksSince: 0, throws: null, fakes: null, begs: false, open: [] };
+  }
+  override get feel(): Feel {
+    return this.free.feel ?? "A";
+  }
+  override set feel(f: Feel) {
+    setFeel(this.free, [this.me, this.mate, ...this.corners], f);
+  }
+  /** He still has it (or it isn't snapped yet). */
+  get gone0() {
+    return this.gone < 0;
+  }
+  /** Whom the ball is for, from his wind-up on. */
+  get forWhom(): Man {
+    return this.gone < 0 ? (this.passer.throws?.to === this.mate.id ? this.mate : this.me) : this.wr;
+  }
+  /** The passer would throw to him now: as HE sees it, so that what is shown of it never lies. */
+  get seesMe() {
+    return this.gone0 && this.passer.open.includes(this.me.id);
+  }
+  /** Any man of theirs runs on with it. */
+  protected override runsWith(by: Man) {
+    if (by.side !== "o" || this.feel === "A") return false;
+    if (by !== this.wr) this.takes2(by);
+    return true;
+  }
+  /** Whose ball it is from now on: he, and the corner nearest to him. */
+  private takes2(m: Man) {
+    const was = this.past, c = m === this.me ? this.cb1 : this.cb2;
+    if (m === this.wr) return;
+    this.past = this.paste;
+    this.paste = was;
+    this.wr = m;
+    this.cb = c;
+    this.free.men = [m, c];
+    [this.legsOf[0], this.legsOf[1]] = m === this.me ? [this.mate, this.cb2] : [this.me, this.cb1];
+  }
+  /** How open a man is, as it will be in a moment: yards from his corner; less if that one is between him and the passer, or where he is going. */
+  freeBy(m: Man): number {
+    const c = m === this.me ? this.cb1 : this.cb2, s = 0.35, dx = c.x + c.vx * s - m.x - m.vx * s, dy = c.y + c.vy * s - m.y - m.vy * s, now = Math.hypot(c.x - m.x, c.y - m.y), v = Math.hypot(m.vx, m.vy);
+    const ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : c.y - m.y < 0 ? 0.6 : 0;
+    const low = (m.y < TWO.short.y ? TWO.short.less : 0) + (v < TWO.idle.under * m.top ? TWO.idle.less : 0) + Math.max(0, m.y - this.qb.y - TWO.far.from) * TWO.far.less;
+    return -low + Math.min(now + 0.6, now * 0.4 + Math.hypot(dx, dy) * 0.6) - Math.max(0, Math.min(1.2, ahead * 0.5));
+  }
+  private quarterback(dt: number) {
+    const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
+    this.film.push({ you: this.freeBy(this.me), mate: this.freeBy(this.mate) });
+    const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
+    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, need = TWO.open - Math.max(0, t - 2.4) * TWO.settles;
+    p.open = [...(saw.you > TWO.open ? [this.me.id] : []), ...(saw.mate > TWO.open ? [this.mate.id] : [])];
+    // His feet: three steps back, then he stands and shuffles.
+    const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
+    if (this.gone < 0) {
+      [e.vx, e.vy, e.y] = [0, vy, back];
+      const at = p.looks === this.mate.id ? this.mate : this.me;
+      if (p.looks) e.dir = faces(e.dir, Math.atan2(at.x - e.x, at.y - e.y), dt * 0.6);
+      e.pose = u > 0 && u < 1 ? "run" : "set";
+    } else {
+      [e.vx, e.vy] = [0, 0];
+      if (t - this.gone > 0.55) e.pose = "set";
+      return void does("threw");
+    }
+    if (t < TWO.snap) return void does("snap");
+    if (!p.throws) does(u < 1 ? "drop" : "stands");
+    if (t > TWO.snap + 0.2) look(p.looks ?? (this.first === "you" ? this.me.id : this.mate.id));
+    if (p.throws) {
+      does("winds");
+      if (t >= p.throws.at - 1e-6) this.toss();
+      return;
+    }
+    if (!p.looks) return;
+    const you = p.looks === this.me.id, his = you ? saw.you : saw.mate, other = you ? saw.mate : saw.you, since = t - p.looksSince;
+    p.begs = t > 3 && Math.max(his, other) < need;
+    const goes = (to: Man) => {
+      p.throws = { at: t + TWO.winds, to: to.id, high: this.highFor(to) };
+      p.begs = false;
+      this.chose = { to: to.id, you: saw.you, mate: saw.mate };
+      does("winds");
+    };
+    if (since >= TWO.turns && t + TWO.winds >= TWO.first && u >= 0.75) {
+      // (Both open: whoever is more so, if that is clear; he has the other one in the corner of his eye.)
+      if (his > need && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.me : this.mate);
+      if (t > TWO.late) {
+        // Nobody: to the one who has at least a chance, or away with it.
+        const best = saw.you >= saw.mate ? this.me : this.mate, g = Math.max(saw.you, saw.mate);
+        if (g > TWO.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
+        // (To the side he is looking at.)
+        this.thrownAway = true;
+        return goes(you ? this.me : this.mate);
+      }
+    }
+    if (since > this.lookFor) look(you ? this.mate.id : this.me.id);
+  }
+  /** Over his corner, so that he has to go up for it? */
+  private highFor(m: Man) {
+    if (this.freeBy(m) < TWO.open) return true;
+    const c = m === this.me ? this.cb1 : this.cb2, v = Math.hypot(m.vx, m.vy), ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
+    return this.freeBy(m) < TWO.open + 0.9 || ahead > 0.5 || m.y - this.qb.y > 26;
+  }
+  protected override toss() {
+    const p = this.passer, w = this.free, m = p.throws!.to === this.mate.id ? this.mate : this.me, e = this.qb, rng = this.o.rng!, from = { x: e.x + 0.3, y: e.y + 0.2, z: TALL * 0.95 };
+    this.takes2(m);
+    this.gone = this.t;
+    e.pose = "throw";
+    this.events.push("throw:touch");
+    if (this.thrownAway) {
+      const out = m.x > FIELD_W / 2 ? FIELD_W + 4 : -4;
+      return void throwBall(w, from, { x: out, y: m.y + 4, z: 0.2 }, 1.5);
+    }
+    const c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
+    // Where he will be if he runs on as he does now; a man who stands or comes back gets it where he is.
+    let air = 1, x = m.x, y = m.y;
+    for (let i = 0; i < 4; i++) {
+      air = Math.max(TWO.air[0], Math.min(TWO.air[1], Math.hypot(x - e.x, y - e.y) / TWO.pace + (high ? 0.42 : 0.12)));
+      const k = air * (moving > 2 ? 0.94 : 0.25);
+      [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
+    }
+    void top;
+    const off = TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y), away = c.x > x ? -1 : 1;
+    const to = {
+      x: Math.max(1.8, Math.min(FIELD_W - 1.8, x + rng.normal() * off + away * 0.3)),
+      y: Math.max(w.near + 2, Math.min(this.room.far - 1.5, y + rng.normal() * off)),
+      z: m.tall * (high ? topOf(m) + COVER.reach : 0.7),
+    };
+    throwBall(w, from, to, air);
+    w.ball!.needs = high ? "jump" : "feet";
+  }
+  /** Everybody the base doesn't move: the quarterback, and the pair the ball isn't for. */
+  protected override others(dt: number) {
+    const w = this.free, [r, c] = this.legsOf, b = w.ball;
+    this.paste.push({ t: this.t, x: r.x, y: r.y, vx: r.vx, vy: r.vy });
+    if (this.paste.length > 90) this.paste.shift();
+    this.quarterback(dt);
+    // (He may have thrown just now: then the two pairs have changed places.)
+    const [r1, c1] = this.legsOf;
+    if (this.gone < 0) this.mateWay();
+    else if (!this.end) {
+      // The ball is in the air. The mate plays his own; or he runs to where he can help.
+      if (this.wr === this.mate) this.mateGets();
+      else this.helps(r1);
+    } else {
+      if (this.wr === this.mate) this.mateRuns();
+      else this.helps(r1);
+    }
+    if (this.gone < 0) this.pair(r1, c1);
+    else {
+      const m = this.wr, spot = b && !this.end ? b.aim : { x: m.x + m.vx * 0.5, y: m.y + m.vy * 0.5 }, near = Math.hypot(spot.x - c1.x, spot.y - c1.y), runs = !!this.carry && !this.carry.over;
+      // (Theirs who isn't on him: there, but not into the ball. After the catch he is after him too.)
+      const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
+      const q = this.move;
+      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && (this.stands = this.t + Z.loses);
+      c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + Z.deep), 0.95) : [0, 0]) : [0, 0];
+    }
+    for (const m of [r1, c1]) {
+      // (A press that came a moment too early is kept, as for the others.)
+      if (m.wants && w.t - m.wants.at > LEAP.keeps) m.wants = null;
+      if (!w.men.includes(m)) legs(w, m, dt);
+      if (m.wants && !w.men.includes(m) && leap(w, m, m.wants.kind)) m.wants = null;
+    }
+    // A ball that pops up is anybody's: whoever of them is near is in it.
+    if (b?.loose && !w.held && !w.dead) for (const m of [r1, c1]) if (!w.men.includes(m) && Math.hypot(b.x - m.x, b.y - m.y) < 4) (w.men = [...w.men, m]), (w.stale = true);
+    this.inTheWay();
+  }
+  /** The other pair's corner. */
+  private pair(r: Man, c: Man) {
+    c.stick = this.shadows(r, c, this.paste);
+  }
+  protected override covers(m: Man) {
+    if (this.end || this.gone >= 0) return super.covers(m);
+    m.stick = this.shadows(this.wr, m, this.past);
+  }
+  /** Where his man is, as he saw it a moment ago and reads it on; a little up the field of him and inside. A hard cut gets away from him, running on doesn't. */
+  private shadows(r: Man, c: Man, past: readonly Seen[]): [number, number] {
+    const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? TWO.knows.times : 1) * (r === this.mate ? TWO.mates : 1), was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);
+    const x = was.x + was.vx * on + (r.x < FIELD_W / 2 ? 1 : -1) * K.inside, y = was.y + was.vy * on + K.over, k = mix(K.runs);
+    const dx = x + was.vx * 0.12 - c.x, dy = y + was.vy * 0.12 - c.y, d = Math.hypot(dx, dy);
+    // (Never up to a man who hasn't started.)
+    if (this.t < 0.5 && dy < 0) return [0, was.vy > 2 ? 0.3 : 0];
+    return d < 0.15 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 0.9), (dy / d) * k * Math.min(1, d / 0.9)];
+  }
+  /** The mate on his way; at its end he works away from his man and back toward the passer. */
+  private mateWay() {
+    const m = this.mate, way = this.ways.mate, to = way[Math.min(this.mateLeg + 1, way.length - 1)]!, d = Math.hypot(to[0] - m.x, to[1] - m.y), k = 0.88 + 0.12 * this.level;
+    if (this.mateLeg < way.length - 1) {
+      if (d < 0.9) this.mateLeg++;
+      m.stick = [((to[0] - m.x) / (d || 1)) * k, ((to[1] - m.y) / (d || 1)) * k];
+      return;
+    }
+    const c = this.cb2, away = m.x < 5 ? 1 : m.x > FIELD_W - 5 ? -1 : c.x > m.x ? -1 : 1;
+    // (Never over to the person's side.)
+    const over = (m.x - FIELD_W / 2) * (this.me.x - FIELD_W / 2) > 0 && Math.abs(m.x - this.me.x) < 9;
+    m.stick = [(over ? Math.sign(m.x - this.me.x) || 1 : away) * 0.75 * k, m.y > 9 ? -0.45 * k : 0.1];
+  }
+  private mateGets() {
+    const m = this.mate;
+    if (this.t - this.gone > 0.2) this.plays(m, 0);
+  }
+  /** He has it: for the end zone, and a cut when the corner lunges, if he sees it in time. */
+  private mateRuns() {
+    const m = this.mate, w = this.free, c = this.cb!;
+    if (!this.carry || this.carry.over) return void (m.stick = [0, 0]);
+    const n = w.events.filter((e) => e.startsWith(`lunge:${c.id}`)).length;
+    if (n > this.answered) (this.answered = n), this.o.rng!.next() < 0.1 + 0.2 * this.level && (this.low ? (this.mateLeaps = this.t + 0.28) : 1) && !this.low && ((this.mateCuts = this.t + 0.28), (this.mateTo = m.x < 8 ? 1 : m.x > FIELD_W - 8 ? -1 : c.x > m.x ? -1 : 1));
+    const cuts = this.t >= this.mateCuts && this.t < this.mateCuts + 0.24, edge = m.x < 3 ? 0.35 : m.x > FIELD_W - 3 ? -0.35 : 0;
+    if (this.t >= this.mateLeaps) (this.mateLeaps = Infinity), this.hurdles(m);
+    m.stick = cuts ? [this.mateTo, 0.2] : [edge, 1];
+  }
+  /** Gets between the man with the ball and whoever is nearest to him. (The person does that himself.) */
+  private helps(m: Man) {
+    if (m === this.me) return;
+    // (While it is in the air he keeps away from where it comes down, up the field of it.)
+    const b = this.free.ball;
+    if (!this.end && b) {
+      const side = m.x < b.aim.x ? -1 : 1;
+      return void (m.stick = toward(m, Math.max(2, Math.min(FIELD_W - 2, b.aim.x + side * 5)), Math.min(this.goal + 3, b.aim.y + 6)));
+    }
+    const h = this.wr, c = [this.cb1, this.cb2].filter((x) => x.down <= 0).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)).find((x) => x === this.cb2) ?? this.cb2;
+    m.stick = this.end && !this.carry ? [0, 0] : this.carry?.over ? [0, 0] : toward(m, c.x + (h.x - c.x) * 0.3, c.y + (h.y - c.y) * 0.3 + 0.8);
+  }
+  /** Whoever is after the man with the ball and has the other receiver in his way doesn't get past him at full speed. */
+  private inTheWay() {
+    if (!this.carry || this.carry.over) return;
+    const h = this.wr, o = h === this.me ? this.mate : this.me;
+    if (o.down > 0 || o.leap) return;
+    for (const c of this.corners) {
+      const d = Math.hypot(c.x - o.x, c.y - o.y), to = Math.hypot(h.x - c.x, h.y - c.y) || 1, front = ((o.x - c.x) * (h.x - c.x) + (o.y - c.y) * (h.y - c.y)) / to;
+      if (d < TWO.blocks && front > -0.2 && (this.held2[c.id] = (this.held2[c.id] ?? 0) + 1 / 60) < TWO.blocked) c.slow = Math.max(c.slow, 0.12);
+    }
+  }
+  override get ready() {
+    if (this.end && this.end.kind !== "picked" && !this.carry) return this.t - this.endAt > 0.9 && super.ready;
+    return super.ready && !this.mate.leap;
+  }
+  override step(dt = 1 / 60) {
+    super.step(dt);
+    for (const m of [this.me, this.mate, ...this.corners]) {
+      const e = this.byId.get(m.id)!;
+      Object.assign(e, { x: m.x, y: m.y, vx: m.vx, vy: m.vy, dir: m.dir, pose: m.down > 0 ? "down" : Math.hypot(m.vx, m.vy) > 0.8 ? "run" : "set" });
+    }
+    if (this.gone < 0 && this.phase !== "pre") Object.assign(this.ball, { x: this.qb.x + 0.2, y: this.qb.y + 0.3, z: TALL * 0.55, held: this.t < TWO.snap ? null : this.qb.id });
+    const k = this.t / TWO.snap;
+    if (this.gone < 0 && k < 1) Object.assign(this.ball, { x: FIELD_W / 2, y: (TWO.from + 0.3) * k, z: 0.4 + (TALL * 0.55 - 0.4) * k, held: null });
+    // The second one who is after him brings him down as well.
+    const c = this.carry, m = this.wr, d = this.legsOf[1];
+    if (c && !c.over && !m.leap && m.down <= 0 && this.t - c.at > 0.6 && !d.leap && d.down <= 0 && d.slow <= 0 && this.t >= this.stands && !(m.leap as unknown) && Math.hypot(d.x - m.x, d.y - m.y) < RUNS.grab) {
+      [c.over, c.overAt] = ["tackled", this.t];
+      for (const e of [`tackle:${m.id}:${d.id}`, `ran:${m.id}:tackled`]) this.free.events.push(e), this.events.push(`air:${e}`);
+      for (const x of [m, d]) [x.stick, x.vx, x.vy] = [[0, 0], 0, 0];
+    }
+  }
+}

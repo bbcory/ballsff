@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { type Asked, BROUGHT, chooseCatch, fits } from "./catch-choice";
+import { type Asked, BROUGHT, chooseCatch, fits, ASIDE, goesOn } from "./catch-choice";
 import { HANDS_AT } from "./hands-at";
 
 const ball = (o: Partial<Asked> & { at?: [number, number, number] } = {}): Asked => {
@@ -18,6 +18,15 @@ function thrown(n: number): Asked[] {
 }
 
 describe("which catch for which ball", () => {
+  it("has one for a ball that comes down his spine as he runs away from it, a step aside; and goes on with it when it is settled anew", () => {
+    const c = { n: 1, stance: "run", way: "away", side: "middle", at3: { ahead: -0.07, right: 0, high: 0.76 }, hands: "both", ends: "caught", foe: null } as unknown as Parameters<typeof chooseCatch>[0];
+    expect(chooseCatch(c, [])).toBeNull();
+    const one = chooseCatch(c, [], ASIDE)!;
+    expect(Math.hypot(one.left.ahead, one.left.right)).toBeLessThanOrEqual(ASIDE);
+    const anew = goesOn({ ...c, n: 2, at3: { ahead: -0.03, right: -0.03, high: 0.74 } }, one);
+    expect([anew?.id, anew?.flip]).toEqual([one.id, one.flip]);
+    expect(goesOn({ ...c, at3: { ahead: 0.3, right: 0, high: 0.05 } }, one)).toBeNull();
+  });
   it("has its hands where the ball is, within what a body can be brought", () => {
     for (const c of thrown(300)) {
       const x = chooseCatch(c, []);

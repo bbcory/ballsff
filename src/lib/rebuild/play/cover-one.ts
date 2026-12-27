@@ -97,7 +97,7 @@ export class CoverOne extends AirPractice {
   protected override get afterHim(): Man {
     return this.hasIt === this.me ? this.wr : this.me;
   }
-  protected override get goesFor(): 1 | -1 {
+  override get goesFor(): 1 | -1 {
     return this.hasIt === this.me ? (-this.way as 1 | -1) : this.way;
   }
   protected override runsWith(by: Man) {

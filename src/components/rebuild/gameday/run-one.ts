@@ -1,91 +1,77 @@
 /**
- * ONE ON ONE, after the catch (feels B and C): what a hard turn of his looks like. The rules only know that he goes another way now; this says
- * which of the runner's moves it is, by how far round he turns, how fast he is going and whether he has just lost his man with it. They are the
- * big game's own (packs nfl-jukes, nfl-jukes2), picked for what a phone shows of them from behind him. Pure.
+ * After the catch (ONE ON ONE and TWO ON TWO, feels B and C): what a runner's move looks like. The rules say that he makes one, which way, how sharp,
+ * how fast and against whom (`sim.move`, lib/rebuild/play/air-practice.ts); this says which of the drawn ones it is. They are the big game's own
+ * (packs nfl-jukes, nfl-jukes2), picked for what a phone shows of them from behind him. Pure.
  */
-export interface Turned {
-  /** To his left (-) or right (+), radians: from the way he was going to the way he goes. */
-  by: number;
-  /** Yards a second, before it. */
-  speed: number;
-  /** It has just lost him his man. */
-  beat: boolean;
-}
-/** Without the side (…L, …R). `secs`: how long it takes here: he is out of it before his next cut. */
+import type { RunMove } from "@/lib/rebuild/play/air-practice";
+
+/** Without the side (…L, …R; a hurdle has none). `secs`: how long it takes here: he is out of it before his next cut. `from`: how far into it he begins. */
 interface Move {
   id: string;
   secs: number;
+  from?: number;
 }
-export const TURNS: Record<"beat" | "sharp" | "round" | "small", readonly Move[]> = {
-  // A leg thrown out as far as it goes, and gone the other way.
-  beat: [{ id: "juke1", secs: 0.55 }, { id: "juke8", secs: 0.6 }, { id: "juke2", secs: 0.58 }],
-  sharp: [{ id: "juke1", secs: 0.5 }, { id: "juke13", secs: 0.62 }, { id: "juke3", secs: 0.55 }],
-  // Nearly back where he came from: he spins out of it.
-  round: [{ id: "spin2", secs: 0.68 }, { id: "spin5", secs: 0.78 }],
-  small: [{ id: "juke3", secs: 0.5 }, { id: "juke7", secs: 0.6 }],
+export const LOOKS: Record<"beat" | "fast" | "middle" | "small" | "spin" | "hurdle", readonly Move[]> = {
+  // A leg thrown out as far as it goes, right down, and gone the other way.
+  beat: [{ id: "juke1", secs: 0.55 }, { id: "juke2", secs: 0.6 }, { id: "juke8", secs: 0.62 }],
+  fast: [{ id: "juke1", secs: 0.5 }, { id: "juke13", secs: 0.62 }, { id: "juke2", secs: 0.58 }],
+  middle: [{ id: "juke3", secs: 0.55 }, { id: "juke13", secs: 0.62 }, { id: "juke1", secs: 0.55 }],
+  // Nobody there: a hard step and on, or every correction of a thumb would be a circus.
+  // (Not juke7: for a moment the ball is seen beside his helmet.)
+  small: [{ id: "juke11", secs: 0.6 }, { id: "juke4", secs: 0.52 }],
+  spin: [{ id: "spin2", secs: 0.68 }, { id: "spin5", secs: 0.78 }],
+  // (He is off the ground at once: his jump has begun as the rules say so.)
+  hurdle: [{ id: "hurdle4", secs: 0.68, from: 0.17 }, { id: "hurdle", secs: 0.66, from: 0.15 }, { id: "hurdle2", secs: 0.66, from: 0.17 }],
 };
-export const HARD = {
-  /** A turn is at least this much (radians), within so long (seconds), and not at a walk (yards a second). */
-  from: 0.62,
-  /** ...and he has begun it (radians), or slowed down for it by a quarter. */
-  begun: 0.2,
-  within: 0.16,
-  speed: 3.5,
-  sharp: 1.0,
-  round: 2.3,
-  /** From one to the next at least (seconds). */
-  rests: 0.42,
+export const RUN_ONE = {
+  /** The big ones only with somebody this near (yards). */
+  near: 5,
+  /** Yards a second: from here on the fast ones. Below the first, the small ones. */
+  slow: 6.5,
+  fast: 8.5,
+  /** So long after one there is no other (seconds), unless he really turns back: the other way, by so much (radians). */
+  rests: 0.5,
+  back: 1.4,
 } as const;
 
-/** Which move, and never the one before it. `n`: how many he has made. */
-export function turnMove(t: Turned, n: number, last: string | undefined): { id: string; secs: number } {
-  const a = Math.abs(t.by), list = TURNS[a > HARD.round ? "round" : t.beat ? "beat" : a > HARD.sharp ? "sharp" : "small"];
-  const k = n % list.length, one = last?.startsWith(list[k]!.id) ? list[(k + 1) % list.length]! : list[k]!;
-  return { id: `${one.id}${t.by < 0 ? "L" : "R"}`, secs: one.secs };
+/** Home free: knees high the last yards into the end zone. `left`: yards to the goal line; `was`: he is at it already (it takes less to go on than to begin). */
+export const struts = (left: number, near: number, speed: number, was: boolean): boolean => left > -1 && left < 12 && near > (was ? 4 : 6) && speed > 4;
+export const STRUT: Readonly<Record<string, string>> = { goRun: "rnHighStep", goSprint: "rnHighStep", goFull: "rnHighStep" };
+
+/** Which one, and never the one before it. `near`: yards to the nearest man against him. `n`: how many he has made. */
+export function moveLook(m: Pick<RunMove, "kind" | "way" | "speed" | "won">, near: number, n: number, last: string | undefined): Required<Move> | null {
+  // (Seen from behind, the stiff arms there are now are hidden by himself.)
+  if (m.kind === "stiff") return null;
+  const list = m.kind !== "juke" ? LOOKS[m.kind] : LOOKS[m.won ? "beat" : near > RUN_ONE.near || m.speed < RUN_ONE.slow ? "small" : m.speed < RUN_ONE.fast ? "middle" : "fast"];
+  const k = n % list.length, name = last?.replace(/[LR]$/, ""), one = name === list[k]!.id ? list[(k + 1) % list.length]! : list[k]!;
+  return { id: m.kind === "hurdle" ? one.id : `${one.id}${m.way < 0 ? "L" : "R"}`, secs: one.secs, from: one.from ?? 0 };
 }
 
-/** The runner of one go: sees him go, and says when he has turned. */
+/** The runs of one go: each move of the rules is one picture, begun once. */
 export class RunOne {
-  private past: { t: number; vx: number; vy: number }[] = [];
   private n = 0;
-  private at = -9;
-  private lost = -9;
+  private seen: number | null = null;
+  private shown: { at: number; way: -1 | 1 } | null = null;
   last: string | undefined;
   /** The move that has just lost him his man: which one, to which side of the way he was going (-1 his left, 1 his right), and when. For the man who misses. */
   won: { id: string; side: -1 | 1; at: number } | null = null;
-  /** His cut has lost the corner (the rules' word, air:cut). */
-  beat(t: number) {
-    this.lost = t;
-  }
-  /**
-   * Every picture he runs with it: how he goes, and where he wants to (his thumb, any length). As soon as he has begun to turn, what he wants says
-   * how far it will be: waiting for it would be half a step late. Null: he only runs.
-   */
-  step(t: number, vx: number, vy: number, to: readonly [number, number]): { id: string; secs: number } | null {
-    // (Every ball has a clock of its own.)
-    if (this.past.length && t < this.past[this.past.length - 1]!.t) this.past = [];
-    if (t < this.at) this.at = this.lost = -9;
-    this.past.push({ t, vx, vy });
-    while (this.past.length > 1 && t - this.past[0]!.t > HARD.within) this.past.shift();
-    const old = this.past[0]!, was = Math.hypot(old.vx, old.vy), is = Math.hypot(vx, vy);
-    if ((t - this.at < HARD.rests && t - this.lost > 0.1) || was < HARD.speed || is < 0.8) return null;
-    // (x is to the right looking up the field.)
-    const round = (x: number, y: number) => Math.atan2(x * old.vy - y * old.vx, x * old.vx + y * old.vy), begun = round(vx, vy);
-    // (When the rules say it has lost him his man, it begins in that very picture: the two of them are seen together.)
-    const beat = t - this.lost < 0.1;
-    if (Math.hypot(to[0], to[1]) < 0.3 || (!beat && Math.abs(begun) < HARD.begun && is > was * 0.75)) return null;
-    const by = round(to[0], to[1]);
-    // (Braking to go back he has not turned at all yet: his thumb alone says which way round.)
-    if (Math.abs(by) < HARD.from || (Math.abs(begun) >= HARD.begun && begun * by < 0 && Math.abs(by) < HARD.round)) return null;
-    this.at = t;
-    this.past = [];
-    const m = turnMove({ by, speed: was, beat }, this.n++, this.last);
-    this.last = m.id;
-    if (beat) this.won = { id: m.id, side: by < 0 ? -1 : 1, at: t };
-    return m;
-  }
-  /** Not running with it. */
-  rest() {
-    this.past = [];
+  /** Every picture. What to begin now, or null. */
+  step(m: RunMove | null, near: number): (Required<Move> & { kind: RunMove["kind"] }) | null {
+    if (!m) return (this.seen = this.shown = this.won = null);
+    // (The same one, decided meanwhile: it goes on as it is.)
+    if (m.at === this.seen) {
+      if (m.won && this.last && this.shown?.at === m.at && !this.won) this.won = { id: this.last, side: m.way, at: m.at };
+      return null;
+    }
+    this.seen = m.at;
+    const s = this.shown, soon = !!s && m.at - s.at < RUN_ONE.rests && m.at >= s.at;
+    if (soon && m.kind !== "hurdle" && !(m.way !== s!.way && m.turn >= RUN_ONE.back) && !m.won) return null;
+    const look = moveLook(m, near, this.n, this.last);
+    if (!look) return null;
+    this.n++;
+    this.last = look.id;
+    this.shown = { at: m.at, way: m.way };
+    this.won = m.won ? { id: look.id, side: m.way, at: m.at } : null;
+    return { ...look, kind: m.kind };
   }
 }

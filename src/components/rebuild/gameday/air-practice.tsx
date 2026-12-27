@@ -9,6 +9,7 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
+import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -19,6 +20,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
+import { CatchCam, keepView, keptView, nextView, seesOf, VIEW_NAME, type CatchView } from "./catch-cam";
 import { CatchHits, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
@@ -44,7 +46,7 @@ function keptFeel(): Feel {
 }
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
-function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
+export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
   if (!b || s.free.held || !(s.flying || s.end)) return void (tail.length = 0);
@@ -124,6 +126,31 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   c.stroke();
 }
 
+/** What the receiver's cameras go by. (TWO ON TWO: only a ball that is for him; and with one for his mate the picture is behind that one.) */
+const sees = (s: AirPractice) => (s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
+
+/** TWO ON TWO: the way that was drawn for him, faint, until the ball is thrown. He needn't take it. */
+function suggested(c: CanvasRenderingContext2D, st: Stage, s: TwoOnTwo) {
+  const way = s.ways.you;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.globalAlpha = s.phase === "pre" ? 0.6 : 0.32;
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = 4;
+  c.setLineDash([3, 11]);
+  c.beginPath();
+  let open = false;
+  for (let i = 1; i < way.length; i++) for (let k = 0; k <= 8; k++) {
+    const [a, b] = [way[i - 1]!, way[i]!], p = st.project(a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8, 0.03);
+    if (!p[3]) continue;
+    open ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
+    open = true;
+  }
+  c.stroke();
+  c.setLineDash([]);
+  c.globalAlpha = 1;
+}
+
 /**
  * `flow` (Park's catch practice): one run of balls instead of three modes. He keeps his place on the field from ball to ball and his feet
  * are his own between them; after `alone` balls the corner is there by himself; the count is catches in a row and his best.
@@ -140,6 +167,8 @@ export interface AirFlow {
 export interface OneHooks {
   /** The ball that comes next; null: none yet, the go is over. It is asked again in every picture until there is one. */
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** He covers: which way his man breaks. */ breaks?: Break | undefined } | null;
+  /** It makes its downs itself (TWO ON TWO: lib/park/football/two/drive.ts); null: not yet. In place of `next`. */
+  makes?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number]; rng: ReturnType<typeof makeRng> }, feel: Feel): AirPractice | null;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; mode?: string; ran?: { td?: boolean; yards?: number } | null | undefined; ready?: boolean | undefined }): void;
   /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
@@ -159,7 +188,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const jumpAt = useRef<HTMLButtonElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
   // (ONE ON ONE has a run after the catch, and that is only in B and C: there he never plays in A, and the button goes between those two.)
-  const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one && chose === "A" ? "B" : chose;
+  const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one?.makes ? "B" : one && chose === "A" ? "B" : chose;
   const props = useRef({ off, def, kit, mode, flow, room, balls, feel, one, done, board });
   props.current = { off, def, kit, mode, flow, room, balls, feel, one, done, board };
   const nextFeel = () => {
@@ -178,13 +207,23 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
+  // Where the camera stands for the receiver (catch-cam.ts), one of three; the choice stays on this phone. Arcade off: behind him, as always.
+  const [view, setView] = useState<CatchView>(() => (arcadeOn() ? keptView() : "behind"));
+  const [turn] = useState(() => new CatchCam(view));
+  const nextCam = () => {
+    const v = nextView(view);
+    setView(v);
+    turn.view = v;
+    keepView(v);
+  };
   // (The go is over: a thumb that is still down has let go.)
   useEffect(() => {
     if (!done) return;
     thumb.current = null;
     setKnob([0, 0]);
+    turn.thumb(0, 0);
     sim.current?.thumb(0, 0);
-  }, [done]);
+  }, [done, turn]);
   const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true), goEnds = useRef(true);
@@ -201,7 +240,18 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current, asked = one ? one.next() : null;
+    const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current;
+    if (one?.makes) {
+      const s = one.makes({ off, def, play: ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, rng: makeRng(freshSeed()) }, props.current.feel);
+      if (!s) return;
+      n.current++;
+      setSays(null);
+      sim.current = s;
+      if (was) s.takes(was);
+      cut.current = true;
+      return;
+    }
+    const asked = one ? one.next() : null;
     // (The go is over: the next touchdown is the first again.)
     if (one && !asked && was) return void (goEnds.current = true);
     const k = n.current++;
@@ -268,7 +318,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         acc += go;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
-        if (s.phase === "pre" && ((wait += dt) > 0.25 || (props.current.flow && n.current > 1))) s.snap();
+        if (s.phase === "pre" && ((wait += dt) > (s instanceof TwoOnTwo ? s.breath : 0.25) || (props.current.flow && n.current > 1))) s.snap();
         for (; acc >= 1 / 60; acc -= 1 / 60) {
           const k = keys.current, x = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0), y = (k.has("w") ? 1 : 0) - (k.has("s") ? 1 : 0);
           if (k.size) turned(s, x / (Math.hypot(x, y) || 1), -y / (Math.hypot(x, y) || 1));
@@ -314,7 +364,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
       if (goEnds.current && props.current.one) (goEnds.current = false), stage.newGo();
-      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
+      stage.aim(turn.shot(sees(now2), eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       // (What happens in the run after a catch is told to the stage in words, as a down tells it: the lunge, the cut, the tackle, over the line. In A there is no such run.)
       if (told2.of !== now2) told2 = { of: now2, n: 0 };
@@ -339,12 +389,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (o && c) {
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
+        if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
+        // (Gold at his feet: he is open, the passer sees him.)
+        if (now2 instanceof TwoOnTwo && now2.seesMe) closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), true);
         // (Over the JUMP button: 24 from the edges, 116 across.)
         const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
         if (!lunger) lunge = null;
         else {
           if (lunge === null) [lunge, lunges, runs] = [now2.t, runs === now2.carry ? lunges + 1 : 1, now2.carry];
-          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!, now2.lowLunge);
         }
         if (now2 instanceof CoverOne && !now2.end && now2.phase !== "pre") closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), now2.close);
         if (tight) hits.draw(c, w, h, stage.ballAt(), [jumpAt.current ? jumpAt.current.offsetLeft + 58 : w - 82, h - 158]);
@@ -362,7 +415,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     };
     const upKey = (e: KeyboardEvent) => {
       keys.current.delete(e.key.toLowerCase());
-      if (!keys.current.size && !thumb.current) sim.current?.thumb(0, 0);
+      if (!keys.current.size && !thumb.current) turn.thumb(0, 0), sim.current?.thumb(0, 0);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", upKey);
@@ -374,10 +427,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears, eye, hits]);
+  }, [next, ears, eye, hits, turn]);
 
-  /** The thumb, as it is on the picture: to the right, and up. */
-  const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
+  /** The thumb, as it is on the picture: to the right, and up. (A view that has come round under it: catch-cam.ts says what it means.) */
+  const turned = (s: AirPractice, x: number, y: number) => s.thumb(...turn.thumb(x, -y));
   const steer = (e: React.PointerEvent) => {
     const t = thumb.current;
     if (!t || t.id !== e.pointerId) return;
@@ -389,13 +442,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (d > rim) [t.x, t.y, x, y] = [px - (x / d) * rim, py - (y / d) * rim, (x / d) * rim, (y / d) * rim];
     setKnob([x, y]);
     const len = pushed(feel, Math.hypot(x, y));
-    if (sim.current) len === 0 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
+    if (sim.current) len === 0 ? (turn.thumb(0, 0), sim.current.thumb(0, 0)) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
     setKnob([0, 0]);
+    turn.thumb(0, 0);
     sim.current?.thumb(0, 0);
   };
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
@@ -460,10 +514,19 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           </>
           )}
           <div className="flex gap-2">
-            {arcadeOn() && (
+            {arcadeOn() && !one?.makes && (
               <button type="button" aria-label={`You run: ${RUNS_LIKE[feel]}. Tap for the next one`} onClick={nextFeel} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
                 <span>
                   <span className="text-foreground/70">You run:</span> {RUNS_LIKE[feel]}
+                </span>
+                <Repeat className="h-4 w-4 text-primary" aria-hidden />
+              </button>
+            )}
+            {/* (Beside "You run", never on another button. Only where he is the receiver.) */}
+            {arcadeOn() && mode !== "corner" && (
+              <button type="button" aria-label={`Camera: ${VIEW_NAME[view]}. Tap for the next one`} onClick={nextCam} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
+                <span>
+                  <span className="text-foreground/70">Camera:</span> {VIEW_NAME[view]}
                 </span>
                 <Repeat className="h-4 w-4 text-primary" aria-hidden />
               </button>
