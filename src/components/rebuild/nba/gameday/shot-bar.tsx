@@ -77,10 +77,14 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
     },
   }));
   return (
-    <div ref={box} data-foe-bar="" className="nbp-meter !left-0 !top-0" style={{ opacity: 0 }} aria-hidden>
-      <div ref={was} className="nbp-meter-was" />
-      <div ref={gold} className="nbp-meter-best" />
-      <div ref={fill} className="nbp-meter-fill" />
+    <div ref={box} data-foe-bar="" className="pointer-events-none absolute left-0 top-0 h-[132px] w-6" style={{ opacity: 0, transition: "opacity .12s" }} aria-hidden>
+      {/* (Two of two people new to it weren't sure whose bar that was: it looks like his own. As YOU stands over him, HIM stands over this.) */}
+      <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-background/90 px-1.5 py-1 text-[12px] font-extrabold leading-none text-foreground">HIM</span>
+      <div className="nbp-meter !left-0 !top-0">
+        <div ref={was} className="nbp-meter-was" />
+        <div ref={gold} className="nbp-meter-best" />
+        <div ref={fill} className="nbp-meter-fill" />
+      </div>
     </div>
   );
 });
