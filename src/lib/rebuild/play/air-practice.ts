@@ -9,7 +9,7 @@
  */
 import type { Rng } from "@/lib/games/rng";
 import { type Feel, LEGS, TIMED } from "./feel";
-import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, setFeel, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { ballIn, BODY, fallsTo, inFrontOf, leap, legs, newAir, LEAP, newMan, press, setFeel, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
@@ -61,6 +61,8 @@ export interface AirEnd {
   off: number;
   /** Taken with a man of the other side up there or right at it with him. */
   over: boolean;
+  /** Lost, and his timing was good: the corner was clearly in front of him, and in time himself. */
+  front?: boolean;
 }
 /** He has caught it and runs on under the thumb (B and C, feel.ts): from where, how many yards since, and how it ended. Null: he is still running. */
 export interface AirRun {
@@ -522,12 +524,17 @@ export class AirPractice extends PlaySim {
       const by = w.held ? w.men.find((m) => m.id === w.held)! : null;
       const swat = w.events.slice(this.n0).some((e) => e.endsWith(":swat"));
       this.end = { kind: by ? (by.side === "d" ? "picked" : this.bobbled ? "saved" : "caught") : swat ? "knocked" : this.bobbled ? "dropped" : "missed", bobbled: this.bobbled, ...this.howTimed() };
+      if (this.feel !== "A" && this.me.side === "o" && this.wr === this.me && this.hidden && (this.end.kind === "picked" || this.end.kind === "knocked")) this.end.front = true;
       this.endAt = this.t;
       if (by && this.runsWith(by)) this.carry = { x: by.x, y: by.y, at: this.t, yards: 0, over: null, overAt: 0 };
     }
   }
   /** When this ball was meant to be there (the clock of free football). */
   private meantAt = 0;
+  /** And whether it was one to go up for. */
+  private wantsUp = false;
+  /** The corner stood between him and the ball, as it got there. */
+  private hidden = false;
   /** When he jumped for this ball, and when it was nearest to him. */
   private times() {
     const m = this.me, b = this.free.ball;
@@ -535,6 +542,8 @@ export class AirPractice extends PlaySim {
     if (m.leap && this.jumped?.at !== m.leap.at) this.jumped = { at: m.leap.at, kind: m.leap.kind };
     if (m.asked) this.jumped = { at: m.asked.at, kind: m.leap?.kind ?? m.asked.kind };
     this.meantAt = b.aim.t;
+    this.hidden = !!inFrontOf(this.free, m);
+    this.wantsUp = b.aim.z > m.tall * BODY.chest.over;
     const far = Math.hypot(b.x - m.x, b.y - m.y);
     if (far < this.passes.far) this.passes = { far, t: this.free.t };
   }
@@ -542,7 +551,8 @@ export class AirPractice extends PlaySim {
     const m = this.me, w = this.free, his = w.held === m.id, foe = w.men.find((x) => x.side !== m.side), over = his && !!foe && (this.feel === "A" ? Math.hypot(foe.x - m.x, foe.y - m.y) < 1.8 && (foe.up > 0.2 || !!foe.contact?.foe?.hands) : w.over === foe.id);
     // (In B and C the rules have said it with the touch.)
     const perfect = his && w.events.slice(this.n0).some((e) => e.startsWith(`hands:${m.id}:`) && e.endsWith(":2"));
-    if (this.jumped === null) return { timed: null, perfect: false, off: 0, over };
+    // (B and C: he was there, it was over his head, and he hadn't gone up when somebody else had it: that was too late, whatever he pressed after it.)
+    if (this.jumped === null) return this.feel !== "A" && !his && m.side === "o" && this.wr === m && this.wantsUp && this.passes.far < 2.2 ? { timed: "late", perfect: false, off: -0.25, over } : { timed: null, perfect: false, off: 0, over };
     // (B and C: against the moment it was due. A corner who got to it before that doesn't make a good jump a late one.)
     const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.meantAt ? this.meantAt : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
     return { timed: perfect ? "perfect" : Math.abs(off) <= TIMED.good ? "good" : off > 0 ? "early" : "late", perfect, off, over };

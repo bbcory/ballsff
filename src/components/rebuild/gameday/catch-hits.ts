@@ -57,8 +57,8 @@ export function closeRing(c: CanvasRenderingContext2D, at: readonly [number, num
 }
 
 /** The ball wasn't his: his own timing if it was that, else who won it, else that he never got there. One of the three, always the same words (Cory, Dec 27). */
-export const lostWord = (e: Pick<AirEnd, "timed" | "kind">): string | null =>
-  e.kind === "caught" || e.kind === "saved" ? null : e.timed === "early" ? "TOO EARLY" : e.timed === "late" ? "TOO LATE" : e.kind === "picked" ? "PICKED OFF" : e.kind === "knocked" ? "KNOCKED AWAY" : "OUT OF REACH";
+export const lostWord = (e: Pick<AirEnd, "timed" | "kind" | "front">): string | null =>
+  e.kind === "caught" || e.kind === "saved" ? null : e.timed === "early" ? "TOO EARLY" : e.timed === "late" ? "TOO LATE" : e.front ? "HE WAS IN FRONT" : e.kind === "picked" ? "PICKED OFF" : e.kind === "knocked" ? "KNOCKED AWAY" : "OUT OF REACH";
 
 export class CatchHits {
   private t = 99;
