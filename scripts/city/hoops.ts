@@ -392,19 +392,30 @@ if (LIVE) {
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
     town.there.coral = () => nextId === "coral" && !building;
-    // (While he is in a room of Coral Street's this part is the second street: its shapes and pictures leave the graphics chip, and go back after.)
-    let gone = false;
+    // (While he is in a room of Coral Street's, the part beside it is the second one: its shapes and pictures leave the graphics chip, and go back after.)
+    let gone: typeof beside | null = null;
     if (town.on) {
       town.aside = () => {
-        if (gone || town.at !== "coral" || building) return;
-        gone = true;
-        now.gone();
+        if (gone || town.at !== "coral" || building || nextId !== "coral") return;
+        gone = beside;
+        if (gone === "field") town.field?.gone();
+        else now.gone();
       };
       town.back = () => {
-        if (!gone) return;
-        gone = false;
-        seen(now);
-        town.draw?.();
+        const was = gone;
+        if (!was) return;
+        gone = null;
+        if (was === "hoops") {
+          seen(now);
+          town.draw?.();
+          return;
+        }
+        // (The football part is built again piece by piece while he stands outside the door.)
+        building = "street";
+        void town.field?.build(breath()).then(() => {
+          building = null;
+          town.draw?.();
+        });
       };
     }
     if (town.on)
