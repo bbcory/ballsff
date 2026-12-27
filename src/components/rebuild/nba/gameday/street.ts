@@ -40,13 +40,21 @@ export const CHECKS: Readonly<Record<string, Pass>> = {
   bounce: { give: 8, got: 15, back: 28, has: 35, how: "bounce" },
   firm: { give: 9, got: 11, back: 30, has: 32, how: "hand" },
   word: { give: 8, got: 14, back: 31, has: 36, how: "toss", hip: [15, 27] },
+  flip: { give: 8, got: 14, back: 28, has: 35, how: "toss", hip: [17, 29] },
+  // (Never leaves his hands: the other one only puts a hand on it.)
+  nod: { give: 99, got: 99, back: 99, has: 99, how: "hand" },
 };
 /** Frames in each clip, and how far apart the two stand (heights, hips to hips). */
 export const CHECK_LONG = 42;
 export const CHECK_GAP = 0.8;
-/** Which one, by the step it began on: never the one before. */
-export function checkOf(n: number, last: string): string {
-  const l = Object.keys(CHECKS).filter((x) => x !== last);
+/** With fewer steps than this for it, only the ones with little in them: the others would flicker by. */
+export const CHECK_CALM = 56;
+/**
+ * Which one, by the step it began on: never the one before. `T`: how many steps there are for it. `leads`: the man guarding is ahead (behind his
+ * back is for somebody who can afford it).
+ */
+export function checkOf(n: number, last: string, T = 84, leads = true): string {
+  const l = Object.keys(CHECKS).filter((x) => x !== last && (leads || x !== "flip") && (T >= CHECK_CALM || x === "nod" || x === "firm" || x === "bounce"));
   return l[Math.floor(roll("check", n) * l.length)]!;
 }
 type V3 = readonly [number, number, number];
@@ -72,7 +80,7 @@ export class Check {
   /** `at`: where the ball is as they begin (he may be in the middle of a bounce). */
   constructor(readonly a: number, readonly b: number, readonly id: string, readonly T: number, private readonly at: V3 | null = null) {}
   get over() {
-    return this.f >= CHECK_LONG;
+    return this.f >= CHECK_LONG - 1e-6;
   }
   /** Handed over with their hands further apart than that takes: so many frames sooner and later, or it would be gone and there. */
   private more = 0;
@@ -101,8 +109,23 @@ export class Check {
     const at = (a: number, b: number) => ease((this.f - a + 5) / 4) * (1 - ease((this.f - b - 1) / 4));
     return Math.max(at(c.give, c.got), at(c.back, c.has));
   }
+  /** Frames a step. */
+  private rate = 0;
+  /**
+   * He has tapped, and it is live in so many steps: whoever has it, the man up top ends with it in his hands and both of them down in their stance.
+   * Not given yet, it stays with him; at the other man's, it comes straight back; on its way there, it turns round where it is. From here on the clips go on from `f`, over what is left.
+   */
+  hurry(steps: number) {
+    if (this.rate) return;
+    const c = this.times, home = c.has > CHECK_LONG ? 30 : c.has;
+    if (this.f >= c.give && this.f < c.got) {
+      this.f = c.back + (1 - (this.f - c.give) / (c.got - c.give)) * (c.has - c.back);
+      this.from = null;
+    } else this.f = this.f < c.give || this.f >= c.has ? Math.max(this.f, home) : Math.max(this.f, c.back);
+    this.rate = (CHECK_LONG - this.f) / Math.max(1, steps);
+  }
   on(dt: number) {
-    this.f = Math.min(CHECK_LONG, this.f + (dt * 60 * CHECK_LONG) / this.T);
+    this.f = Math.min(CHECK_LONG, this.f + dt * 60 * (this.rate || CHECK_LONG / this.T));
   }
   /** The ball's middle: on the palms of the man who has it, and between the two of them straight to where the other's hands are. `a`, `b`:
    *  where a ball would lie in each man's left and right hand. */
