@@ -895,6 +895,7 @@ export function PlayField({
         o3.anims = cb.current.career?.anims ?? NO_ANIMS;
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
         o3.looks = cb.current.career?.looks ?? NO_LOOKS;
+        o3.career = !!cb.current.career;
       }
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
