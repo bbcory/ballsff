@@ -19,6 +19,9 @@ import { ParkFriends } from "@/components/park/friends";
 import { localWire } from "@/lib/park/net/local-wire";
 import { TWO, type TwoDuel } from "@/lib/park/net/one-two";
 import { TwoOne } from "@/components/park/friends-one";
+import { TwoMates } from "@/components/park/friends-two";
+import type { MateDrive } from "@/lib/park/net/two-mates";
+import { hand } from "./two-mates";
 import { useEffect } from "react";
 import { newThumb, thumbs } from "./one-two-thumbs";
 
@@ -71,7 +74,7 @@ function testCard(name: string): unknown {
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("one") ? "&one=1" : ""}${q.get("auto") ? "&auto=1" : ""}${q.get("back") ? `&back=${q.get("back")}` : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("one") ? "&one=1" : ""}${q.get("two") ? "&two=1" : ""}${q.get("auto") ? "&auto=1" : ""}${q.get("back") ? `&back=${q.get("back")}` : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -117,8 +120,24 @@ function One() {
 const keep = (d: TwoDuel) => void ((window as unknown as { __two?: TwoDuel }).__two = d);
 if (q.get("back")) TWO.back = Number(q.get("back"));
 
+// ?two=1: football's TWO ON TWO for two friends (both receivers, the computer throws; Cory's phone runs the downs, Sam is the friend).
+// auto=1: the computer's thumbs on both phones. For scripts: `__mates` is the game on this phone.
+function Mates() {
+  useEffect(() => {
+    if (q.get("auto") !== "1") return;
+    const st = { of: null, leg: 0, up: false };
+    const id = setInterval(() => {
+      const b = (window as unknown as { __mates?: MateDrive }).__mates?.ball;
+      if (b) hand(st, b);
+    }, 16);
+    return () => clearInterval(id);
+  }, []);
+  return <TwoMates seat={q.get("name") === "Sam" ? 1 : 0} wire={oneWire} channel="two-mates-test" onLeave={() => location.reload()} onGame={(g) => void ((window as unknown as { __mates?: MateDrive }).__mates = g)} />;
+}
+
 function Page() {
   if (q.get("one") === "1") return <One />;
+  if (q.get("two") === "1") return <Mates />;
   // ?foot=1: football Park for two.
   if (q.get("foot") === "1")
     return (
