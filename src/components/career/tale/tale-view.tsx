@@ -33,7 +33,7 @@ export function TaleView(p: TaleProps) {
   const { scene } = p;
   if (scene.tale.kind === "phone" || scene.tale.kind === "headline") {
     const short = scene.tale.brief && scene.beats.length > 2 ? { ...scene, beats: scene.beats.slice(-2) } : scene;
-    return <StoryView scene={short} me={p.save.player} colors={p.colors} more={p.more} onDone={p.onDone} onSkipAll={p.onLater} />;
+    return <StoryView scene={short} save={p.save} me={p.save.player} colors={p.colors} more={p.more} onDone={p.onDone} onSkipAll={p.onLater} />;
   }
   return createPortal(
     <div className="rebuild gmd cr-story" role="dialog" aria-modal="true" aria-label={scene.title ?? (scene.name || "Story")} data-no-pull data-no-swipe-back>

@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "lucide-react";
 import { toast } from "sonner";
-import type { CareerPlayer } from "@/lib/career/contract";
+import type { CareerPlayer, CareerSave } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
 import { unlockGameSound } from "@/components/rebuild/gameday/sound";
 import { sceneSound } from "@/components/rebuild/gameday/audio/rooms";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
+import { modelOf, someone, useStills } from "./tale/people";
 
 const initials = (n: string) => n.replace(/^Coach /, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
 /** A steady color for each person's circle. */
@@ -33,7 +34,7 @@ function linesOf(p: Played, pick: string | null): Line[] {
 const SUITED = new Set(["locker", "field", "gym", "tunnel", "training", "press"]);
 const HANDLES = ["benchwarmer", "sect104_", "keepitreal", "fridaynights", "thefilmguy", "rowzee", "bigmike", "lateshift"];
 
-export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scene: Played; me: CareerPlayer; colors: { c: string; c2: string; word: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
+export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: { scene: Played; save: CareerSave; me: CareerPlayer; colors: { c: string; c2: string; word: string }; onDone: (pick?: string) => void; /** Reads everything waiting without showing it. */ onSkipAll: () => void; /** How many are waiting after this one. */ more: number }) {
   const [shown, setShown] = useState(1);
   const [pick, setPick] = useState<string | null>(null);
   const arcade = useArcade();
@@ -61,6 +62,11 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
     return () => window.clearTimeout(t);
   }, [phone, all, shown, lines]);
   useEffect(() => void end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [shown, pick]);
+  // (Arcade: whoever he is talking with stands there with him, a still picture as in the new story. Only where he is in the picture himself.)
+  const other = arcade && !phone && !paper && scene.kind !== "call" && scene.place && SUITED.has(scene.place) && scene.place !== "press" ? scene.beats.find((b) => b.who !== "me" && b.who !== "narrator") : undefined;
+  const them = other ? modelOf(someone(save, other.who, other.name, colors.c), me, colors) : null;
+  const pics = useStills(them ? [them] : []);
+  const theirs = them ? pics[them.id] : undefined;
 
   const tap = () => {
     if (!all) return paper ? setShown(lines.length) : setShown((n) => n + 1);
@@ -198,7 +204,8 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
             <i />
           </div>
         )}
-        {place && SUITED.has(place) && <Figure player={me} colors={colors} className="cr-stage-fig" />}
+        {theirs && <img className="cr-stage-them" src={theirs} alt="" draggable={false} />}
+        {place && SUITED.has(place) && <Figure player={me} colors={colors} className={theirs ? "cr-stage-fig cr-stage-fig-two" : "cr-stage-fig"} />}
         {place === "press" && (
           <div className="cr-stage-desk" aria-hidden style={{ "--tc": colors.c } as React.CSSProperties}>
             <i />

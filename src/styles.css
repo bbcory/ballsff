@@ -4723,6 +4723,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-answers button:active { transform: scale(.98); background: color-mix(in oklab, var(--primary) 34%, var(--background)); }
 .cr-stage { --l1: oklch(.66 .09 75); --l2: oklch(.34 .05 60); position: relative; display: flex; width: 100%; max-width: 36rem; margin: 0 auto; flex-direction: column; align-items: stretch; padding: calc(.7rem + var(--safe-top, 0px)) 1.1rem calc(1.3rem + var(--safe-bottom, 0px)); overflow: hidden; isolation: isolate; }
 .cr-stage-fig { position: absolute !important; z-index: -1; inset: 12% 0 20%; -webkit-mask-image: linear-gradient(#000 52%, transparent 86%); mask-image: linear-gradient(#000 52%, transparent 86%); pointer-events: none; }
+.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: 10% -24% 21% 28%; }
+.cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: auto; bottom: 21%; left: -28%; width: 110%; height: 56%; max-width: none; object-fit: contain; object-position: bottom; pointer-events: none; }
 .cr-stage > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.6rem; font-size: .875rem; font-weight: 600; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .cr-stage > header > span { display: flex; align-items: center; gap: .45rem; }
 .cr-stage > .cr-face { margin: auto; box-shadow: 0 0 0 1.1rem color-mix(in oklab, var(--foreground) 6%, transparent), 0 0 0 2.4rem color-mix(in oklab, var(--foreground) 3%, transparent), 0 24px 50px rgb(0 0 0 / .5); }
@@ -4957,6 +4959,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye) .cr-draft-card { justify-content: flex-start; padding-top: calc(35dvh - 3.4rem - var(--safe-top, 0px)); }
 :is(.cr-stage, .cr-draft)[data-arcade] .rx-round { background: color-mix(in oklab, var(--background) 80%, transparent); }
 .cr-draft[data-arcade] .cr-draft-fig { inset: 0 -12% 30%; } .cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye)::after { inset: 34% 0 0; }
+/* (Dark before the stage's front edge: it ran across a two-line name's card, over the position.) */
+.cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye)::after { background: linear-gradient(transparent, var(--background) 28%); }
 .cr-draft[data-arcade] .cr-draft-top { color: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top b { flex: none; margin-right: auto; padding: .35rem .8rem; border-radius: .8rem; color: var(--background); background: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top span { color: inherit; font-weight: 600; }
 .cr-draft[data-arcade] :is(.cr-draft-card h2, .cr-sign-text h2, .cr-bye-text h1) { text-shadow: .16rem .18rem 0 rgb(0 0 0 / .55); }
 .cr-hero[data-arcade] > .cr-ap { z-index: -1; } .cr-hero[data-arcade]::before { display: none; }

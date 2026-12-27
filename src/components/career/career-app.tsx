@@ -590,6 +590,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <StoryView
           key={`${scene.id}${scene.at}`}
           scene={scene}
+          save={save}
           me={p}
           colors={colors}
           more={waiting.length - 1}

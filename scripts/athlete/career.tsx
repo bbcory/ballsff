@@ -70,7 +70,7 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
   }, [kit, save, me]);
   if (go === "home" || go === "player" || go === "season") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
   if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
-  if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
+  if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} save={save} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
   if (go === "draft") {
     const hit = q.get("hit");
     const names = ["Marcus Bell", "Theo Grant", "Dre Whitlock", "Omar Diallo", "Cal Reyes"];
