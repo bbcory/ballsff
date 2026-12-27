@@ -10,18 +10,32 @@ const live = new Map<THREE.Texture, HTMLCanvasElement>();
 /** Being made anew by paintBack: not thrown away. */
 let remaking: THREE.Texture | null = null;
 
+/** Canvases being packed just now, and those whose picture is on the chip already, waiting for that. */
+const packing = new WeakSet<HTMLCanvasElement>();
+const spent = new WeakSet<HTMLCanvasElement>();
+
+/** The copy costs its time (the call itself, up to a tenth of a second for a court's floor): taken as the picture is painted, never in play. */
+function pack(cv: HTMLCanvasElement): void {
+  if (!cv.width || saved.has(cv) || packing.has(cv)) return;
+  packing.add(cv);
+  cv.toBlob((b) => {
+    packing.delete(cv);
+    if (!b) return;
+    saved.set(cv, b);
+    if (spent.has(cv)) cv.width = cv.height = 0;
+  });
+}
+
 export function glassOnly<T extends THREE.Texture>(t: T): T {
+  pack(t.image as HTMLCanvasElement);
   t.onUpdate = () => {
     const cv = t.image as HTMLCanvasElement;
     if (!cv.width) return;
     live.set(t, cv);
     if (saved.has(cv)) return void (cv.width = cv.height = 0);
     // (Emptied only once the copy is there: no moment when the picture is nowhere. No copy to be had: the canvas stays.)
-    cv.toBlob((b) => {
-      if (!b) return;
-      saved.set(cv, b);
-      cv.width = cv.height = 0;
-    });
+    spent.add(cv);
+    pack(cv);
   };
   // (Thrown away for good: its canvas too, which may have just been filled again.)
   t.addEventListener("dispose", () => {
@@ -31,6 +45,15 @@ export function glassOnly<T extends THREE.Texture>(t: T): T {
     if (cv) cv.width = cv.height = 0;
   });
   return t;
+}
+
+/** A painted picture painted over again (the Lot's ground in the home side's colors): the new canvas goes in, the old one is let go. */
+export function repainted(t: THREE.Texture, cv: HTMLCanvasElement): void {
+  const was = t.image as HTMLCanvasElement;
+  t.image = cv;
+  was.width = was.height = 0;
+  pack(cv);
+  t.needsUpdate = true;
 }
 
 /** On "webglcontextlost": every one of them back on its canvas, ready for when the graphics come back. */
