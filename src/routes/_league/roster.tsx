@@ -1,6 +1,5 @@
 import { notPlaying } from "@/lib/injury-status";
 import { retrySafeSave, saveRetryDelay } from "@/lib/save-retry";
-import { speedOn } from "@/lib/speed-switches";
 import { useTapTiming } from "@/lib/perf-client";
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
@@ -372,29 +371,34 @@ function MyTeamPage() {
   }, [data]);
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
-  // A commissioner going team to team never waits on a save; everyone else follows the speed switch.
-  const quickSaves = speedOn("quickSaves") || (isCommish && commishEdit);
-  type LineupSave = { key: string; teamId: string; week: number; name: string; override: boolean; slots: Record<string, string | null> };
+  // Nobody waits on a lineup save (Dec 27, 2026, Cory: "needs to be instant"; it used to follow the quickSaves switch).
+  type LineupSave = { key: string; seq: number; teamId: string; week: number; name: string; override: boolean; slots: Record<string, string | null> };
+  // Saves can overlap now. They reach the server one at a time, in the order tapped (`scope`), and only the newest one
+  // for a team and week speaks for the screen. `base` is the last lineup the server is known to have: what a refused
+  // save goes back to, even when an earlier one was still on its way.
+  const seqs = useRef<Record<string, number>>({});
+  const base = useRef<Record<string, { slots: Record<string, string | null> | null; copy: unknown }>>({});
   const viewNow = useRef(viewKey);
   viewNow.current = viewKey;
   const save = useMutation({
     meta: { speedLabel: "Lineup save" },
+    scope: { id: `lineup:${activeLeagueId ?? ""}` },
     // A save that never reached the server (signal dropped) is sent again by itself, twice at most.
     // Safe to repeat: it writes the whole lineup. A save the server refused is never retried.
     retry: retrySafeSave,
     retryDelay: saveRetryDelay,
-    // Quick saves (speed switch): the lineup counts as saved the moment Save is tapped, so the bar
+    // The lineup counts as saved the moment Save is tapped, so the bar
     // goes away at once. If the server then says no, onError puts the unsaved changes back.
     onMutate: (sent: LineupSave) => {
       const before = lastOriginal.current;
-      if (!quickSaves) return { before, quick: false, copyKey: null, copy: undefined };
       // The phone's own copy of that team shows the new lineup too, so flipping away and back does as well.
       const copyKey = ["engine", "teamweek", activeLeagueId, sent.teamId, sent.week];
       const copy = qc.getQueryData<NonNullable<typeof data>>(copyKey);
+      base.current[sent.key] ??= { slots: before?.key === sent.key ? before.slots : null, copy };
       if (copy) qc.setQueryData(copyKey, seatLineup(copy as never, sent.slots));
       lastOriginal.current = { key: sent.key, slots: sent.slots };
       setSaved(sent.key, { slots: sent.slots, until: Date.now() + 60_000 });
-      return { before, quick: true, copyKey, copy };
+      return { copyKey };
     },
     // Everything the save needs travels with it. It used to read the screen when it ran, so a retry after
     // flipping to the next team would have sent the wrong team's lineup.
@@ -411,6 +415,13 @@ function MyTeamPage() {
       return sent;
     },
     onSuccess: (sent) => {
+      // A newer save is right behind this one: it will do the talking.
+      if (seqs.current[sent.key] !== sent.seq) {
+        const was = base.current[sent.key]?.copy;
+        base.current[sent.key] = { slots: sent.slots, copy: was ? seatLineup(was as never, sent.slots) : was };
+        return;
+      }
+      delete base.current[sent.key];
       logAction("Lineup saved", { week: sent.week });
       haptic("success"); toast.success(sent.key === viewNow.current ? "Lineup saved." : `${sent.name}: lineup saved.`);
       // Saved: what was sent is now the lineup, whatever copy of the team arrives next.
@@ -419,9 +430,13 @@ function MyTeamPage() {
       void invalidateLineup(qc, activeLeagueId);
     },
     onError: (e: Error, sent, ctx) => {
-      if (ctx?.quick) {
+      // A newer save, holding the whole lineup, is right behind this one: its answer is the one that counts.
+      if (seqs.current[sent.key] !== sent.seq) return;
+      const back = base.current[sent.key];
+      delete base.current[sent.key];
+      if (ctx) {
         setSaved(sent.key, null);
-        if (ctx.copyKey && ctx.copy) qc.setQueryData(ctx.copyKey, ctx.copy);
+        if (back?.copy) qc.setQueryData(ctx.copyKey, back.copy);
         haptic("warning");
         // Already on another team: that team's changes are gone from the screen, so say whose it was.
         if (sent.key !== viewNow.current) {
@@ -431,14 +446,14 @@ function MyTeamPage() {
         }
         // Roll back: the screen compares against the lineup from before the tap again, so every
         // move made is still there and shows as unsaved.
-        if (ctx.before && ctx.before.key === sent.key) lastOriginal.current = ctx.before;
+        if (back?.slots) lastOriginal.current = { key: sent.key, slots: back.slots };
         toast.error(`${e.message || "Your lineup didn't save."} Your changes are still here: tap Save to try again.`, { duration: 8000 });
         return;
       }
       toast.error(e.message || "Your lineup didn't save. Try again.");
     },
   });
-  /** Save what's on screen. `next` runs straight away when saves are quick, otherwise once the server says yes. */
+  /** Save what's on screen, then do `next` straight away. */
   function saveNow(next?: () => void) {
     if (!teamId || !week) return;
     const byId = new Map(roster.map((p) => [p.id, p]));
@@ -449,9 +464,11 @@ function MyTeamPage() {
       lineupStatus: data?.status,
       pastWeek: isPastWeek(week),
     });
-    const sent: LineupSave = { key: viewKey, teamId, week, name: data?.team?.name ?? "That team", override: isCommish && (override || auto), slots: { ...draft } };
-    save.mutate(sent, next && !quickSaves ? { onSuccess: next } : undefined);
-    if (next && quickSaves) next();
+    const seq = (seqs.current[viewKey] ?? 0) + 1;
+    seqs.current[viewKey] = seq;
+    const sent: LineupSave = { key: viewKey, seq, teamId, week, name: data?.team?.name ?? "That team", override: isCommish && (override || auto), slots: { ...draft } };
+    save.mutate(sent);
+    next?.();
   }
 
   const fillWeekFn = useServerFn(startActiveHoopsWeekFn);
@@ -548,7 +565,7 @@ function MyTeamPage() {
   // Don't lose an unsaved lineup to a stray tab tap.
   useBlocker({
     shouldBlockFn: async () => {
-      if (!dirtyNow || (save.isPending && !quickSaves)) return false;
+      if (!dirtyNow) return false;
       const leave = await askConfirm({
         title: "Leave without saving?",
         description: "Your lineup changes haven't been saved.",
@@ -739,8 +756,8 @@ function MyTeamPage() {
             <p className="truncate text-[13px] font-bold">{teamName}</p>
           </div>
           {dirty ? (
-            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" disabled={save.isPending && !quickSaves} onClick={() => saveNow(() => void step(1, true))}>
-              {save.isPending && !quickSaves ? "Saving…" : <>Save & next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></>}
+            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" onClick={() => saveNow(() => void step(1, true))}>
+              Save & next <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
             </Button>
           ) : (
             <Button size="sm" className="h-9 shrink-0 px-3 text-xs" onClick={() => void step(1)}>Next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>
@@ -991,7 +1008,7 @@ function MyTeamPage() {
             } : null}
             picks={fullPicks}
             dirty={dirty && !viewOnly}
-            saving={save.isPending && !quickSaves}
+            saving={false}
             onSave={() => saveNow()}
           />
           {bench.length > 0 && (
@@ -1079,7 +1096,7 @@ function MyTeamPage() {
           <div className="flex items-center gap-2 rounded-2xl border border-primary/50 bg-card/95 p-2 shadow-[var(--shadow-glow)] backdrop-blur">
             <span className="flex-1 pl-1 text-xs"><b>{changedSlots.size}</b> unsaved change{changedSlots.size === 1 ? "" : "s"}</span>
             <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => setDraft(original)}>Undo</Button>
-            <Button className="h-9 px-5 text-xs" onClick={() => saveNow()} disabled={save.isPending && !quickSaves}>{save.isPending && !quickSaves ? "Saving…" : "Save lineup"}</Button>
+            <Button className="h-9 px-5 text-xs" onClick={() => saveNow()}>Save lineup</Button>
           </div>
         </div>
       )}

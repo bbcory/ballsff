@@ -484,3 +484,6 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 - `trade-block.server.ts` `getTradeHub` never waits on a value build. Values come from `lab_cache` `trade-values:v1:<league>` (just the numbers, about 20 KB) at any age; `buildSavedBoard` (admin-trade-lab.server) writes them every time a league's board is built, so the list and the grades share values. Old or missing values are rebuilt after the reply and the hub returns `refreshing: true`, which makes `tradeHubQuery` ask again. Who may trade is saved too (`tradeable:v1:<league>`); sending an offer still checks it exactly (`assertTradesOpen`).
 - Heavy rebuilds a reply doesn't need go through `runAfterReply` (background.server), never `runInBackground`: started before the reply they share its one thread and its connections and slow it down. `durable()` and `sharedCopy` both use it. A test that mocks background.server must export both.
 - `["engine","trade-hub"]` is saved on the phone (persist-cache): no offers are in it. `["engine","trades"]` stays unsaved.
+
+### Saving screens to the phone (Dec 27, 2026)
+- `persist-cache.ts` writes at most every 15 s (`FLUSH_GAP_MS`) and when the app is put away, and only turns changed screens into text. It used to re-read and rewrite up to 3 MB 1.5 s after every refresh, which stalled taps during games.

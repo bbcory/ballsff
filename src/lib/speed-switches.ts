@@ -32,8 +32,8 @@ export const SPEED_SWITCHES = {
     blurb: "Once the screen you are on has finished loading, quietly fetches the data for the other bottom tabs (Home, Scores, My Team, Trades, Players), so the first tap on each shows at once. Skipped on very slow connections and when the phone asks to save data. Off = a tab's data loads when you tap it, as before.",
   },
   quickSaves: {
-    title: "Speed: saves show at once (lineup, add player, chat)",
-    blurb: "A lineup save, an added player and a sent chat message show as done the moment you tap, then confirm with the server. If the server says no, the change is put back with a message. Off = the screen waits for the server first, as before.",
+    title: "Speed: saves show at once (add player, chat)",
+    blurb: "An added player and a sent chat message show as done the moment you tap, then confirm with the server. If the server says no, the change is put back with a message. Off = the screen waits for the server first, as before.",
   },
   fastLive: {
     title: "Speed: faster live updates during games",
