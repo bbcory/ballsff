@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TAKES } from "./bodies";
 import {
@@ -47,11 +48,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("nothing is on the list yet, so nothing is fetched", () => {
+it("both sports have their tape, small, and every file is there", () => {
+  for (const t of Object.values(TAPES))
+    expect(statSync(`public${t.file}`).size).toBeLessThan(1.5 * 1024 * 1024);
+  expect(Object.keys(TAPES).sort()).toEqual(["foot", "hoops"]);
+});
+it("a sport with nothing on the list has nothing fetched", () => {
   const f = vi.fn();
   vi.stubGlobal("fetch", f);
   fetchTape("foot", ctx, 0, {});
-  expect(Object.keys(TAPES)).toEqual([]);
   expect(f).not.toHaveBeenCalled();
 });
 it("waits until the game is up, asks once, then the recordings take over and only for what is on the tape", async () => {

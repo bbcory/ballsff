@@ -45,3 +45,10 @@ export function letGo(
   for (const x of more) if (can(x)) all.add(x);
   for (const x of all) x.dispose();
 }
+
+/** A court's or a man's own flat canvas, emptied as it is thrown away: Safari holds a dropped canvas's memory long after, and every game
+ *  made dozens. Only for one that nobody else draws from. */
+export function emptied(o: unknown): void {
+  const image = (o as { image?: unknown } | null)?.image;
+  if (typeof HTMLCanvasElement !== "undefined" && image instanceof HTMLCanvasElement) image.width = image.height = 1;
+}

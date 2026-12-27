@@ -6,6 +6,7 @@ import type { CareerSave } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { Page } from "@/components/rebuild/app/frame";
 import { askConfirm } from "@/components/confirm-host";
+import { small } from "@/components/rebuild/gameday/small";
 
 export type GuyAct = (todo: "guy:star" | "guy:drop", option: string) => void;
 
@@ -39,7 +40,7 @@ export function GuysCard({ kit, save, onAct }: { kit: Kit; save: CareerSave; onA
                   <b className="flex items-center gap-1.5">
                     <span className="truncate">{g.name}</span>
                     {g.mine && <Star className="h-3.5 w-3.5 shrink-0 fill-current text-primary" aria-label="You picked him" />}
-                    {g.kind === "rival" && <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] font-semibold text-muted-foreground">Rival</span>}
+                    {g.kind === "rival" && <span className={`shrink-0 rounded-full border border-border px-1.5 ${small("text-[11px]")} font-semibold text-muted-foreground`}>Rival</span>}
                   </b>
                   <span className="block truncate text-[13px] text-muted-foreground">{whereOf(g)}</span>
                   {g.line && !g.done && <span className="block text-[13px] leading-snug text-muted-foreground">{g.line}</span>}

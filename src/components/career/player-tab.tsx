@@ -25,6 +25,7 @@ import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
 import { gearFor } from "@/lib/career/gear-open";
+import "@/components/rebuild/gameday/small";
 
 /** Park's closet, with him in it (arcade look only, like Park). */
 const ClosetOf = lazy(() => import("@/components/park/menu/closet-of").then((m) => ({ default: m.ClosetOf })));

@@ -92,32 +92,34 @@ export interface ChoiceDef {
   /** Shown only when he has this many followers. */
   minFans?: number;
   fact?: string;
+  /** Other ways of saying what came of it: all are heard before one comes back. */
+  also?: string[];
 }
 
 /** The weekly choice off the field (PLAN.md: class, film, weights, media, rest, a sponsor shoot). */
 export const WEEK_CHOICES: Record<"hs" | "college" | "pro", ChoiceDef[]> = {
   hs: [
-    { id: "film", label: "Film with coach", note: "Coach trusts you more.", hc: 5 },
-    { id: "reps", label: "Extra reps after practice", note: "A training point. A little more wear.", points: 1, wear: 2 },
-    { id: "camp", label: "Weekend camp", note: "College coaches see you up close.", wear: 1, fans: 120 },
-    { id: "post", label: "Post a highlight", note: "More people find you.", fans: 300 },
-    { id: "rest", label: "Rest", note: "Wear comes down.", wear: -6 },
+    { id: "film", label: "Film with coach", note: "Coach trusts you more.", also: ["Coach saw you in the film room. It counts.", "You had an answer when coach asked. He noticed.", "Coach left the projector on for you. He doesn't do that for everybody."], hc: 5 },
+    { id: "reps", label: "Extra reps after practice", note: "A training point. A little more wear.", also: ["You stayed late. A training point, and your legs know it.", "Fifty more after the whistle. One training point, a little wear.", "The lights went off on you. A training point, a bit sore."], points: 1, wear: 2 },
+    { id: "camp", label: "Weekend camp", note: "College coaches see you up close.", also: ["A man with a clipboard wrote your number down.", "You ran in front of people who hand out scholarships.", "Two days of drills, and a few coaches learned your name."], wear: 1, fans: 120 },
+    { id: "post", label: "Post a highlight", note: "More people find you.", also: ["The clip is going round school.", "Strangers are watching your best play twice.", "Your cousin shared it. So did people who aren't your cousin."], fans: 300 },
+    { id: "rest", label: "Rest", note: "Wear comes down.", also: ["A quiet week. Your legs came back.", "You slept in. The soreness is going.", "Ice, a couch, an early night. Less wear."], wear: -6 },
   ],
   college: [
-    { id: "class", label: "Go to every class", note: "The head coach notices.", hc: 4 },
-    { id: "film", label: "Film with your position coach", note: "Position coach trusts you more. A training point.", pos: 5, points: 1 },
-    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", points: 1, wear: 3 },
-    { id: "media", label: "Talk to the media", note: "More followers. Coaches like it less.", fans: 900, hc: -1, fact: "media" },
-    { id: "rest", label: "Rest", note: "Wear comes down.", wear: -7 },
-    { id: "shoot", label: "Sponsor shoot", note: "Followers go up. Takes a day of work.", fans: 2500, hc: -2, minFans: 8000, fact: "sponsor" },
+    { id: "class", label: "Go to every class", note: "The head coach notices.", also: ["Front row all week. Word got to the head coach.", "The academic adviser sent the head coach a good report.", "Not one class missed. The head coach brought it up."], hc: 4 },
+    { id: "film", label: "Film with your position coach", note: "Position coach trusts you more. A training point.", also: ["Your position coach stopped the tape to agree with you. A training point.", "An hour with your position coach. He trusts you more, and you picked up a training point.", "You saw it before he said it. More trust, one training point."], pos: 5, points: 1 },
+    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", also: ["A new best on the bar. A training point, heavier legs.", "The strength coach stayed for your last set. One training point, more wear.", "You'll feel that on the stairs. A training point."], points: 1, wear: 3 },
+    { id: "media", label: "Talk to the media", note: "More followers. Coaches like it less.", also: ["You gave them a quote. More people follow you, your coaches are less pleased.", "The clip got around. New followers, a few looks from the staff.", "You talked. Fans liked it more than the coaches did."], fans: 900, hc: -1, fact: "media" },
+    { id: "rest", label: "Rest", note: "Wear comes down.", also: ["You took the week easy. Less wear.", "Cold tub and sleep. Your legs came back.", "Nothing extra this week, and your body thanks you."], wear: -7 },
+    { id: "shoot", label: "Sponsor shoot", note: "Followers go up. Takes a day of work.", also: ["A day under hot lights. More followers, and the coaches noticed the day.", "The ad is up. People found you.", "You said one line eleven ways. The followers came anyway."], fans: 2500, hc: -2, minFans: 8000, fact: "sponsor" },
   ],
   pro: [
-    { id: "film", label: "Extra film study", note: "Coaches trust you more. A training point.", hc: 3, pos: 3, points: 1 },
-    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", points: 1, wear: 3 },
-    { id: "community", label: "Community event", note: "More followers. The locker room notices.", fans: 4000, hc: 1 },
-    { id: "media", label: "Go on a talk show", note: "A lot more followers. Coaches like it less.", fans: 12000, hc: -2, fact: "media" },
-    { id: "rest", label: "Rest and treatment", note: "Wear comes down a lot.", wear: -9 },
-    { id: "shoot", label: "Sponsor shoot", note: "Followers go up. Takes a day of work.", fans: 15000, hc: -1, minFans: 40000, fact: "sponsor" },
+    { id: "film", label: "Extra film study", note: "Coaches trust you more. A training point.", also: ["You had their tendencies cold. The staff trusts you more. A training point.", "Late in the film room again. More trust, one training point.", "You asked the question the coaches were about to. A training point."], hc: 3, pos: 3, points: 1 },
+    { id: "weights", label: "Extra lifting", note: "A training point. More wear.", also: ["Plates on the bar, a training point, some soreness.", "Heavy week. One training point, more wear.", "You earned a training point and a slow walk to the car."], points: 1, wear: 3 },
+    { id: "community", label: "Community event", note: "More followers. The locker room notices.", also: ["You signed until the marker died. New followers, and your teammates heard.", "A long afternoon with good people. Followers up, the locker room liked it.", "A kid wore your number. The room heard about it."], fans: 4000, hc: 1 },
+    { id: "media", label: "Go on a talk show", note: "A lot more followers. Coaches like it less.", also: ["The segment went everywhere. So did the staff's eyebrows.", "You were funny on air. A lot of new followers, less patience upstairs.", "Millions heard you. Your coaches would rather they hadn't."], fans: 12000, hc: -2, fact: "media" },
+    { id: "rest", label: "Rest and treatment", note: "Wear comes down a lot.", also: ["A full week on the table. Your body feels new.", "Treatment twice a day. A lot less wear.", "You did nothing, properly. Much fresher."], wear: -9 },
+    { id: "shoot", label: "Sponsor shoot", note: "Followers go up. Takes a day of work.", also: ["The billboard is up by the highway. A lot more people know you.", "One long shoot, a big jump in followers.", "They had you hold the bottle all afternoon. It worked."], fans: 15000, hc: -1, minFans: 40000, fact: "sponsor" },
   ],
 };
 
@@ -177,6 +179,14 @@ export function setPerson(cast: Person[], p: Person) {
 
 export const personOf = (cast: Person[], role: string) => cast.find((x) => x.role === role);
 
+/** The next of several ways to say one thing. Every one is heard before any comes back. */
+export function turn(w: NflWorld, id: string, lines: string[]): string {
+  const said = (w.said ??= {});
+  const n = said[id] ?? 0;
+  said[id] = n + 1;
+  return lines[n % lines.length]!;
+}
+
 /** Apply a choice's effect to coaches and followers. Returns the fact and the player changes. */
 export function applyChoice(w: NflWorld, c: ChoiceDef, coaches: { hc?: { trust: number }; pos?: { trust: number } }, p: CareerPlayer): { facts: Fact[]; player: { points?: number; wear?: number }; note: string } {
   if (coaches.hc && c.hc) coaches.hc.trust = clamp(coaches.hc.trust + c.hc, 0, 100);
@@ -192,7 +202,7 @@ export function applyChoice(w: NflWorld, c: ChoiceDef, coaches: { hc?: { trust: 
   // Training points are handed to the core as a change (Step.player.points is added); wear as the new level.
   if (c.points) player.points = c.points;
   if (c.wear) player.wear = clamp(p.wear + c.wear, 0, 100);
-  return { facts, player, note: c.note };
+  return { facts, player, note: turn(w, `week:${w.stage}:${c.id}`, [c.note, ...(c.also ?? [])]) };
 }
 
 export { FIRST, LAST };

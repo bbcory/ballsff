@@ -62,6 +62,7 @@ function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
     const c = cv.getContext("2d", { willReadFrequently: true })!;
     c.drawImage(im, 0, 0);
     const px = c.getImageData(0, 0, w, im.height).data;
+    cv.width = cv.height = 0;
     const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
     const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
     const from = which ? (NEW_AT / FLASH_COLS) * cell * w : 0;
@@ -1317,6 +1318,20 @@ function skinTone(hex: string): THREE.Color {
  * drawings, one or many; "foot": football's clothes.
  */
 const worn = new Set<string>();
+/** What a man of this look has tattooed where, as he will be made. */
+export const inkOfLook = (ap: HeroSpec["ap"], seed: number): Record<string, string> => ap.hero?.ink ?? inkFor(ap.tattoos, seed);
+/**
+ * Who can come in, said before anybody is built: a substitute with ink arriving after the paint was built would be a second build in the middle of play.
+ * Returns what the paint now keeps.
+ */
+export function sayWorn(inks: readonly Record<string, string>[], football = false): string[] {
+  for (const ink of inks) for (const p of INK_AT) {
+    const [kind] = inkSpec(ink[p], p);
+    if (kind) worn.add(kind === 1 ? "old" : "sleeve");
+  }
+  if (football) for (const w of ["foot", "old", "sleeve"]) worn.add(w);
+  return [...worn].sort();
+}
 /** The paint without what nobody has on. Every cut leaves the same picture for whoever is here. */
 function cutPaint(glsl: string, paint: string): [string, string] {
   const ink = worn.has("old") || worn.has("sleeve");
@@ -1327,13 +1342,20 @@ function cutPaint(glsl: string, paint: string): [string, string] {
   if (!worn.has("foot")) paint = paint.replace(/kind == (\d+)/g, (m, n) => ([K.fshirt, K.fpants, K.helmet, K.cage].some((f) => f === Number(n)) ? "false" : m));
   return [glsl, paint];
 }
+/**
+ * The material's own "map" is only there so that the surface has its coordinates: the paint reads the lettering by another name. It must not be the
+ * lettering itself, or the shadow pass asks for that first, before it can be drawn again.
+ */
+const unread = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+unread.colorSpace = THREE.SRGBColorSpace;
+unread.needsUpdate = true;
 function bodyMat(
   l: Paint,
   kitPic: THREE.Texture,
   shell: THREE.Texture | null,
 ): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
-    map: kitPic,
+    map: unread,
     color: "#ffffff",
     roughness: 0.6,
     metalness: 0,
@@ -1459,9 +1481,29 @@ const alike = (a: string, b: string) => {
   const [p, q] = [tint(a), tint(b)];
   return Math.hypot(p.r - q.r, p.g - q.g, p.b - q.b) < 0.32;
 };
-/** The front and back of his shirt, side by side. */
-function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
+/**
+ * The front and back of his shirt, side by side. Safari holds a canvas' memory until its size is nothing, so it is emptied once it is on the graphics
+ * chip. Should it be needed there again (another surface, the phone took the graphics away, he was put away and brought back) it is drawn again first:
+ * `again`, asked before every picture of him.
+ */
+function letters(k: Kit, size: number, fb?: FootballKit): { pic: THREE.CanvasTexture; again(r: THREE.WebGLRenderer): void } {
   const cv = document.createElement("canvas");
+  const pic = new THREE.CanvasTexture(cv);
+  pic.colorSpace = THREE.SRGBColorSpace;
+  pic.anisotropy = 4;
+  pic.onUpdate = () => void (cv.width = cv.height = 0);
+  const draw = () => void paintLetters(cv, k, size, fb);
+  draw();
+  return {
+    pic,
+    again(r) {
+      if (cv.width || (r.properties.get(pic) as { __webglTexture?: unknown }).__webglTexture) return;
+      draw();
+      pic.needsUpdate = true;
+    },
+  };
+}
+function paintLetters(cv: HTMLCanvasElement, k: Kit, size: number, fb?: FootballKit): void {
   cv.width = size * 2;
   cv.height = size;
   const c = cv.getContext("2d")!;
@@ -1500,10 +1542,6 @@ function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   put(k.num, 256, k.word ? 300 : fb ? 262 : 250, k.word ? 176 : fb ? 270 : 230, fb ? 250 : 200, 10);
   if (k.name) put(k.name, 768, fb ? 92 : 124, fb ? 62 : 58, fb ? 330 : 290, 0);
   put(k.num, 768, fb ? 262 : 272, fb ? 290 : 250, fb ? 290 : 250, 11);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 /** The team's paint on a helmet: one picture shared by everybody who wears it. */
@@ -1788,9 +1826,11 @@ export function makeArcade(
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
-  const pic = own?.print
-    ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [1024, 512, 256][level]!)
-    : letters(l.kit, l.bust || own ? 32 : [1024, 512, 256][level]!, fb);
+  // (Up close too: 1024 wide is more than a phone shows of a chest, and twice that was 19 MB a man, ten times over on a floor.)
+  const lettering = own?.print
+    ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [512, 512, 256][level]!)
+    : letters(l.kit, l.bust || own ? 32 : [512, 512, 256][level]!, fb);
+  const pic = lettering.pic;
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
   const lids = clamp(
     1 +
@@ -1816,7 +1856,7 @@ export function makeArcade(
       brow: look.brow,
       eye: look.eye,
       marks: look.marks,
-      ink: l.ap.hero?.ink ?? inkFor(l.ap.tattoos, l.seed),
+      ink: inkOfLook(l.ap, l.seed),
       kit: l.kit,
       street: own?.paint,
     },
@@ -1832,7 +1872,8 @@ export function makeArcade(
   // He blinks, and glances about a little: only a number the paint reads.
   if (level < 2 && !(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL) {
     const off = (l.seed % 997) / 97;
-    mesh.onBeforeRender = () => {
+    mesh.onBeforeRender = (r) => {
+      lettering.again(r);
       const t = performance.now() / 1000 + off;
       const n = Math.floor(t / 3.4);
       const at = (Math.imul(n + l.seed, 2654435761) >>> 20) / 4096;
@@ -1845,6 +1886,7 @@ export function makeArcade(
       gaze.y += (h(2) * 0.0024 - gaze.y) * e;
     };
   }
+  else mesh.onBeforeRender = (r) => lettering.again(r);
   return {
     meshes: [mesh],
     dispose() {

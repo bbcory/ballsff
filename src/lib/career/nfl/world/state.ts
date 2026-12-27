@@ -191,6 +191,8 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** Where each rotating line is up to (run.ts turn). */
+  said?: Record<string, number>;
   v: number;
   /** The new story (tale/): his friend and his rival in this world. Missing = a career without it. */
   tale?: TaleWorld;

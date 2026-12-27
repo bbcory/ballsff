@@ -26,20 +26,31 @@ export class FloorTouch {
       return null;
     }
     const down = was - y;
-    if (y > UP) this.armed = true;
+    // (Up again: a new bounce. The last bit of the old fall is not this one's.)
+    if (y > UP && !this.armed) {
+      this.armed = true;
+      this.fall = 0;
+    }
     let hit: number | null = null;
     if (this.armed) {
       // Still falling, and the floor is nearer this picture than the next one.
       if (down > 0 && y <= down * 0.5 + 0.03) hit = down;
       // (Or it was never seen down there: it has turned, or suddenly falls much slower, so the touch was between the two pictures.)
-      else if (this.fall > 0.02 && down < this.fall * 0.5 && this.low < NEAR + this.fall * 0.5) hit = this.fall;
+      // (Turned inside 7 inches: seen as a touch. Higher, only if down and up again is no more than a picture of travel: else it turned in the air.)
+      else if (
+        this.fall > 0.02 &&
+        down < this.fall * 0.5 &&
+        this.low < NEAR + this.fall * 0.5 &&
+        (this.low < NEAR || this.low + Math.max(0, y) <= this.fall * 1.2 + 0.2)
+      )
+        hit = this.fall;
       if (hit !== null) {
         this.armed = false;
         this.fall = 0;
         return hit;
       }
     }
-    if (down > 0) (this.fall = down), (this.low = y);
+    if (down > 0) ((this.fall = down), (this.low = y));
     else if (down < 0) this.fall = 0;
     return hit;
   }

@@ -51,12 +51,14 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     const w = waitForHim<Stage>({
       open: async () => {
         const { openStage } = await import("./squad-stage-view");
-        const s = await openStage(0);
-        s.canvas.className = "block h-full w-full";
-        place.replaceChildren(s.canvas);
-        return s;
+        return openStage(0);
       },
       got: (s) => {
+        // (Put up here and not as it opens: a first try that comes in after its retry is not the one to show.)
+        if (s) {
+          s.canvas.className = "block h-full w-full";
+          place.replaceChildren(s.canvas);
+        }
         setStage(s);
         if (s) void loadStreet(0).catch(() => undefined);
       },
@@ -400,7 +402,7 @@ function Tile({ label, on, onPick, shape, yours = false, says = true, children }
   return (
     <button type="button" aria-pressed={on} aria-label={label} onClick={onPick} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl ${on ? "bg-surface-2 ring-[3px] ring-inset ring-foreground" : yours ? "bg-surface-2" : "bg-surface"}`}>
       <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
-      {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{label}</span>}
+      {says && <span className="line-clamp-2 w-full px-0.5 pb-1.5 text-center text-[12px] font-bold leading-tight tracking-[-0.01em]">{label}</span>}
     </button>
   );
 }

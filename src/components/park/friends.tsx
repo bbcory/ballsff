@@ -32,6 +32,7 @@ import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
 import { useParkRoom, type ParkRoomView, type ParkWire } from "./use-room";
+import { LeftGame, useKeptGame } from "./kept-game";
 import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { sfx } from "@/components/rebuild/gameday/sound";
@@ -135,7 +136,9 @@ export function ParkFriends({
   // Leaving a game that is still going is not final: his friends play on, and he can go back in.
   const [out, setOut] = useState(-1);
   const [again, setAgain] = useState(0);
-  const g = room.game;
+  const kept = useKeptGame(room);
+  const g = kept.game;
+  if (kept.left) return <LeftGame {...kept.left} />;
   if (g && out === g.go.seed)
     return (
       <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
@@ -155,7 +158,7 @@ export function ParkFriends({
           type="button"
           onClick={() => {
             setOut(-1);
-            room.done();
+            kept.done();
           }}
           className="min-h-12 w-full max-w-xs rounded-2xl border border-border px-6 text-sm font-semibold"
         >
@@ -173,7 +176,8 @@ export function ParkFriends({
         to={to}
         testEasy={testEasy || testGym}
         onLeave={() => setOut(g.go.seed)}
-        onDone={room.done}
+        onDone={kept.done}
+        onScore={kept.tally}
       />
     );
   // A code typed here that belongs to a football room (two people at the Lot): that game has its own screen.
@@ -257,6 +261,7 @@ function FriendsGame({
   one,
   onLeave,
   onDone,
+  onScore,
 }: {
   /** ONE ON ONE at the Cage against a friend: the two of them, nobody else. */
   one?: boolean | undefined;
@@ -275,6 +280,8 @@ function FriendsGame({
   /** Leave game, while it is still going. */
   onLeave: () => void;
   onDone: ParkRoomView["done"];
+  /** The score and whether it is over, as they change (kept-game.tsx). */
+  onScore?: (score: readonly number[], over: boolean) => void;
 }) {
   // What the card after the game needs: who won, as this phone's team sees it, and whether the maker's phone was gone.
   const result = () => {
@@ -518,6 +525,7 @@ function FriendsGame({
           copy={copy}
           seat={seat}
           names={names}
+          {...(onScore ? { onScore } : {})}
           onDone={() => onDone(result())}
         />
       ),
@@ -540,12 +548,14 @@ function FriendsHud({
   seat,
   names,
   onDone,
+  onScore,
 }: {
   phone: ParkPhone;
   copy: SquadCopy;
   seat: number;
   names: string[];
   onDone: () => void;
+  onScore?: (score: readonly number[], over: boolean) => void;
 }) {
   const words = useMemo(() => new ParkWords(seat, names), [seat, names]);
   const [line, setLine] = useState("");
@@ -569,6 +579,7 @@ function FriendsHud({
       const s = phone.state();
       setLine(words.say(s, performance.now()));
       setOver(s.over);
+      onScore?.(s.score, s.over);
       tick((v) => v + 1);
     }, 150);
     return () => window.clearInterval(id);

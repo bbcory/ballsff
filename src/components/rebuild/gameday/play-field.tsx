@@ -38,6 +38,8 @@ import type { CamWant, HeadLook, Stage } from "./stage3d";
 import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
+import { small } from "@/components/rebuild/gameday/small";
+import { readFor } from "@/components/rebuild/gameday/read-time";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -390,7 +392,8 @@ export function PlayField({
   const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
   useEffect(() => {
     if (!ko) return;
-    const t = setTimeout(() => setKo(null), 850);
+    // ("HE FLATTENED YOU" needs longer than one word does.)
+    const t = setTimeout(() => setKo(null), arcadeOn() ? Math.max(850, readFor(ko.text) * 1000) : 850);
     return () => clearTimeout(t);
   }, [ko]);
   useEffect(() => {
@@ -1363,12 +1366,12 @@ export function PlayField({
             {coach === "pass" ? (
               <>
                 Put a thumb down anywhere, <b>pull back</b> and let go to throw.
-                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">The stick moves your quarterback.</span>
+                <span className={`mt-0.5 block ${small("text-[11px]")} font-normal text-muted-foreground`}>The stick moves your quarterback.</span>
               </>
             ) : (
               <>
                 Steer with the stick.
-                <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{arc ? "Match the shape over the tackler: ▲ hurdle, ■ juke, ● power. Press just before he gets there." : "Juke just before a tackler gets there. Spin when he's on you. Truck to run through him."}</span>
+                <span className={`mt-0.5 block ${small("text-[11px]")} font-normal text-muted-foreground`}>{arc ? "Match the shape over the tackler: ▲ hurdle, ■ juke, ● power. Press just before he gets there." : "Juke just before a tackler gets there. Spin when he's on you. Truck to run through him."}</span>
               </>
             )}
           </span>
@@ -1398,7 +1401,7 @@ export function PlayField({
           {replaying ? "■ Stop replay" : "▶ Replay"}
         </button>
       )}
-      {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
+      {replaying && <div className={`pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 ${small("text-[10px]")} font-black uppercase tracking-widest text-destructive-foreground`}>Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
@@ -1424,11 +1427,11 @@ export function PlayField({
             <div className="flex flex-col items-end gap-2">
               <span className="pointer-events-none jp-chip">{D_HINT[dAct]}</span>
               <div className="flex items-end gap-1.5 pr-1">
-                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px] ${career ? "hidden" : ""}`}>
+                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] ${small("text-[9px]")} ${career ? "hidden" : ""}`}>
                   SWITCH
                 </button>
                 {dAct === "hit" && (
-                  <button type="button" onPointerDown={() => simRef.current?.strip()} className={`${round} h-[54px] w-[54px] border-2 border-primary/80 bg-background/75 text-[11px] text-primary`}>
+                  <button type="button" onPointerDown={() => simRef.current?.strip()} className={`${round} h-[54px] w-[54px] border-2 border-primary/80 bg-background/75 ${small("text-[11px]")} text-primary`}>
                     STRIP
                   </button>
                 )}
@@ -1459,7 +1462,7 @@ export function PlayField({
             <button type="button" onPointerDown={() => simRef.current?.grab()} className={`${round} relative h-[92px] w-[92px] flex-col bg-primary text-primary-foreground`}>
               <span ref={catchRing} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
               <span className="text-xl">CATCH</span>
-              <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-80">{airOpen ? "tap late: in stride" : "tap late: win it"}</span>
+              <span className={`mt-1 font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider opacity-80`}>{airOpen ? "tap late: in stride" : "tap late: win it"}</span>
             </button>
           </div>
         ) : career?.job === "skill" && (phase === "live" || phase === "run") && !mineNow ? (
@@ -1473,18 +1476,18 @@ export function PlayField({
             <div className={`flex items-end gap-2.5 ${throws ? "mb-[88px] portrait:mb-[172px]" : ""}`}>
               {arc && arcNow.dodge && <DodgeButton sim={() => simRef.current} />}
               {/* (Arcade: never more than two things under this thumb. LOCK aim is in the settings, THROW AWAY comes when it's time.) */}
-              {(!arc || (arcNow.away && !arcNow.dodge)) && <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
+              {(!arc || (arcNow.away && !arcNow.dodge)) && <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 ${small("text-[10px]")} text-foreground/80`}>
                 THROW
                 <br />
                 AWAY
               </button>}
               {!arc && <button type="button" aria-pressed={isFree} onClick={() => setFree(!isFree)} className={`${round} h-16 w-16 flex-col ${isFree ? "bg-foreground text-background" : `${glass} text-foreground/80`}`}>
                 <span className="text-sm">{isFree ? "FREE" : "LOCK"}</span>
-                <span className="font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">aim</span>
+                <span className={`font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider opacity-70`}>aim</span>
               </button>}
               {!throws && <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
                 <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>
-                <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>
+                <span className={`mt-1 font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider opacity-70`}>tap to switch</span>
               </button>}
             </div>
           </div>
@@ -1492,7 +1495,7 @@ export function PlayField({
           <div className="flex items-end justify-between">
             {pad}
             <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 178, height: 156 }}>
-              <button type="button" onPointerDown={() => simRef.current?.truck()} className={`${round} ${glass} col-start-2 row-start-1 h-[50px] w-[50px] text-[10px]`}>
+              <button type="button" onPointerDown={() => simRef.current?.truck()} className={`${round} ${glass} col-start-2 row-start-1 h-[50px] w-[50px] ${small("text-[10px]")}`}>
                 TRUCK
               </button>
               <button type="button" onPointerDown={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke left">
@@ -1503,10 +1506,10 @@ export function PlayField({
                 <span className="text-xs">JUKE</span>
                 <ChevronRight className="h-4 w-4" />
               </button>
-              <button type="button" onPointerDown={() => simRef.current?.spin()} className={`${round} col-start-2 row-start-2 h-[54px] w-[54px] border-2 border-primary/80 bg-background/70 text-[11px] text-primary`}>
+              <button type="button" onPointerDown={() => simRef.current?.spin()} className={`${round} col-start-2 row-start-2 h-[54px] w-[54px] border-2 border-primary/80 bg-background/70 ${small("text-[11px]")} text-primary`}>
                 SPIN
               </button>
-              <button type="button" onClick={() => simRef.current?.plunge()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] text-[10px]`}>
+              <button type="button" onClick={() => simRef.current?.plunge()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] ${small("text-[10px]")}`}>
                 {simRef.current?.scramble ? "SLIDE" : "DIVE"}
               </button>
             </div>

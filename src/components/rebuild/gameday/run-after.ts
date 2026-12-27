@@ -56,6 +56,20 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
   return { ...one, flip: from > 0 };
 }
 
+/**
+ * How a man gets up after a tackle in free football (arcade): on his belly or off his back, after a hard one slowly and shaking it off, after a big gain with a bit of swagger,
+ * else quickly, the two that fit in turn. Never the one the man before him got up with. `secs`: no longer than it has always taken (the next ball comes when it comes).
+ */
+export type GetUp = { id: "upQuick" | "upFront" | "clFlat" | "upBack" | "koUpSlow" | "koUpPop"; secs: number };
+/** The falls that hurt. */
+export const HARD = /^(tk(Hit|Toss|Drive|FlipOver|Haul|Side2)|lyBig)/;
+export function getUp(belly: boolean, hard: boolean, swagger: boolean, last: string | undefined, n: number): GetUp {
+  const most = belly ? 0.65 : 0.76;
+  const trip: GetUp[] = belly ? [{ id: "upQuick", secs: 0.55 }, { id: "upFront", secs: 0.65 }] : [{ id: "upBack", secs: 0.68 }, { id: "koUpPop", secs: 0.62 }];
+  const first: GetUp = hard ? { id: belly ? "upFront" : "koUpSlow", secs: most } : swagger ? { id: belly ? "clFlat" : "koUpPop", secs: most } : trip[n % 2]!;
+  return first.id !== last ? first : trip.find((x) => x.id !== last)!;
+}
+
 /** Two men have him at once, one from each side: `c` is the second one (runner, tackler …b, helper …c). */
 export const gangDown = (from: number, last: string | undefined, fresh = false): { id: string; speed: number; flip: boolean } | null => {
   const id = fresh && last !== "lyTwo" && Math.abs(from) >= 0.8 ? "lyTwo" : Math.abs(from) > 2.2 ? "tkGang3" : "tkGang1";

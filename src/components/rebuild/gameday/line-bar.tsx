@@ -13,6 +13,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { LOOK_NOTE, LOOK_SHORT } from "./call-sheet";
 import { defJob, lastOf } from "./calls";
 import { LookArt, PlayArt, RouteGlyph } from "./play-art";
+import "@/components/rebuild/gameday/small";
 
 /** What can be changed at the line. */
 export type LineTool = "audible" | "flip" | "motion" | "hot" | "protect";

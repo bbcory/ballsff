@@ -17,6 +17,7 @@ import { MateDrive, type MatesView } from "@/lib/park/net/two-mates";
 import type { Wire } from "@/lib/park/net/types";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { FriendWait } from "./kept-game";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 /** Both phones must line up the very same men, or they would not play the same down: the Lot's own, never a phone's own player. */
@@ -99,17 +100,11 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
           {view.alone && !d.over && !flying && (
             <div className="absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] flex justify-center">
               <span role="status" className="rounded-full bg-background/75 px-3 py-1 text-[12px] font-bold text-foreground/80">
-                Your friend left. The computer plays their receiver.
+                The computer plays your friend's receiver.
               </span>
             </div>
           )}
-          {view.waiting && !d.over && (
-            <div className="absolute inset-x-0 top-1/3 flex justify-center">
-              <span role="status" className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">
-                Waiting for your friend
-              </span>
-            </div>
-          )}
+          {view.waiting && !d.over && <FriendWait never={view.never} passed={view.passed} carryOn={() => game.carryOn()} leave={onLeave} />}
           {d.over && (
             <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/65 animate-in fade-in duration-200">
               <p role="status" className={`font-display text-7xl leading-none ${d.over === "touchdown" ? "text-primary" : "text-foreground"}`}>

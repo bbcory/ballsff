@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -45,7 +46,8 @@ import type { TallCamera } from "./arcade-camera";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
+import { hash, Rig, inkOfMan, type Bit, type RigCtx, type TeamLook } from "./player3d";
+import { sayWorn } from "@/components/rebuild/athlete/arcade";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
 /** How long a friend's call for the ball is shown on the others' screens, in steps (two seconds). */
@@ -1366,6 +1368,10 @@ export class Court3D {
     // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
     const first = !this.rigs.length || this.rigs.length !== sim.ents.length;
     if (first) {
+      // (Both teams with their benches, before anybody is built: the paint is built once, for whoever can come in.)
+      if (arcadeOn()) sayWorn([...sim.rosters.flat(), ...sim.ents.map((e) => e.pl)].map(inkOfMan));
+      this.coming.forEach((c) => c?.rig.dispose());
+      this.coming = [];
       for (const r of this.rigs) {
         this.scene.remove(r.root, r.blob);
         r.dispose();
@@ -1376,21 +1382,44 @@ export class Court3D {
     sim.ents.forEach((e, i) => {
       const old = this.rigs[i];
       if (old && this.rigFor[i] === key[i]) return;
-      if (old) {
-        this.scene.remove(old.root, old.blob);
-        old.dispose();
-      }
+      this.coming[i]?.rig.dispose();
+      this.coming[i] = undefined;
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
       rig.did = this.did;
       rig.heard = this.finishes.twoPhones || !arcadeMoves() ? null : this.heard;
-      this.scene.add(rig.root, rig.blob);
-      this.rigs[i] = rig;
       // (A gesture after every three of his: feel.ts.)
       rig.proud = true;
       // (A dunk lands: a short hang, the floor hits him, and he makes something of it. Arcade's moves only, feels A and B.)
       rig.quick = true;
+      const enter = () => {
+        const was = this.rigs[i];
+        if (was) {
+          this.scene.remove(was.root, was.blob);
+          was.dispose();
+        }
+        this.scene.add(rig.root, rig.blob);
+        this.rigs[i] = rig;
+      };
+      // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
+      if (!old || !arcadeOn()) return enter();
+      const come = (this.coming[i] = { rig });
+      this.ready(rig.root, () => {
+        if (this.coming[i] !== come) return;
+        this.coming[i] = undefined;
+        enter();
+      });
     });
     this.rigFor = key;
+  }
+  /** Whoever is being got ready to come in, by his place on the floor. */
+  private coming: ({ rig: Rig } | undefined)[] = [];
+  /** `then`, once everything it takes to draw this is built (built here if it has not been), off the frame. */
+  private ready(what: THREE.Object3D, then: () => void) {
+    const r = this.renderer;
+    r.setRenderTarget(this.picture?.target ?? null);
+    const built = r.compileAsync(what, this.cam, this.scene);
+    r.setRenderTarget(null);
+    void Promise.race([built, new Promise((ok) => setTimeout(ok, 45000))]).then(then, then);
   }
 
   /** Arcade: where the ball was drawn last and how it was going, whose it was, and how far it still is from where it should be. */
@@ -2031,12 +2060,13 @@ export class Court3D {
         const [was, now] = [this.rigs[ck.e]!.root.position, sim.ents[ck.e]!];
         const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
         this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, cut ? null : (this.ball.position.toArray() as [number, number, number]));
-        for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
+        // (Whoever is still coming down from his basket lands first: he takes it up from there, `checks`.)
+        for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
         // (Tapped on the way up there: no time for anything but the nod, and down.)
         if ((ck.T ?? 84) < CHECK_SHORT) {
           const c = this.check;
           c.hurry(ck.T!);
-          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+          for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.08, secs: ck.T! / 60 / (1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
         }
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
@@ -2164,7 +2194,7 @@ export class Court3D {
         this.tapped = true;
         const left = Math.max(4, LIVE_AFTER - Math.max(0, stopped.t - (stopped.tapped ?? stopped.t)));
         c.hurry(left);
-        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
       }
       c.on(dt);
       if (c.over || !(stopped || sim.phase === "dead")) {
@@ -2178,7 +2208,7 @@ export class Court3D {
         // (Put on his spot at the last moment, a man loses what he had begun: he takes it up from where they are.)
         for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
           const id = `k_${c.id}_${x}`;
-          if (!this.rigs[i]!.in(id)) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
+          if (!this.rigs[i]!.in(id) && !this.rigs[i]!.aloft) this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: 0.1, secs: c.T / 60, from: c.f / CHECK_LONG });
         }
     }
     // (With the ball he looks at the basket whatever he does. Not here: he walks up there like anybody, and turns round over the last steps.)
@@ -2207,7 +2237,7 @@ export class Court3D {
     if (!stopped) return;
     const [ra, rb] = [this.rigs[w.a]!, this.rigs[w.b]!].map((r, h) => [this.wx(sim.ents[h ? w.b : w.a]!.x) + r.aside.x, this.wz(sim.ents[h ? w.b : w.a]!.y) + r.aside.z]) as [number[], number[]];
     const yaw = Math.atan2(rb[0]! - ra[0]!, rb[1]! - ra[1]!);
-    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) [this.rigs[w.a]!.facing, this.rigs[w.b]!.facing] = [yaw, yaw + Math.PI];
+    if ((w.k > 0.5 && [w.a, w.b].every((i, h) => Math.hypot(this.wx(sim.ents[i]!.x) - w.at[h]![0], this.wz(sim.ents[i]!.y) - w.at[h]![1]) < TURNS_AT)) || c) for (const [i, a] of [[w.a, yaw], [w.b, yaw + Math.PI]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.facing = a;
     if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
         const r = this.rigs[i]!;
         r.grips = this.check ? c.who === x : null;
@@ -2554,6 +2584,12 @@ export class Court3D {
       const e = Object.assign(Object.create(sim.ents[0]!) as Ent, { i: 99, pl: g.pl, team: g.team, vx: 0, vy: 0, z: 0, act: "idle", shot: null, stun: 0, mv: 0, jump: 0, hands: 0, cut: 0, caught: 999, since: 999, hot: false });
       r = this.guestRig = { key, rig: new Rig(e, this.looks[g.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy()), e, move: "" };
       this.scene.add(r.rig.root, r.rig.blob);
+      // (Out of sight until his paint is there.)
+      if (arcadeOn()) {
+        const rig = r.rig;
+        rig.root.visible = rig.blob.visible = false;
+        this.ready(rig.root, () => void (rig.root.visible = rig.blob.visible = true));
+      }
     }
     const flip = this.flip;
     const s = flip ? -1 : 1;
@@ -3364,8 +3400,10 @@ export class Court3D {
     letGo(this.renderer, this.scene, this.blobGeo);
     this.guestRig?.rig.dispose();
     this.guestRig = null;
+    this.coming.forEach((c) => c?.rig.dispose());
+    this.coming = [];
     for (const r of this.rigs) r.dispose();
-    for (const d of this.disposables) d.dispose();
+    for (const d of this.disposables) (d.dispose(), emptied(d));
     this.picture?.dispose();
     this.flames?.dispose();
     this.blobGeo.dispose();

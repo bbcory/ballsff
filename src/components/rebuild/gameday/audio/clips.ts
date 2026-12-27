@@ -5,6 +5,8 @@
  * Once it is here, that sport makes no made sound any more: what is not on its tape is silent.
  */
 import { TAKES, type SoundId } from "./bodies";
+import { BEDS } from "./beds";
+import type { Venue } from "./ear";
 import { TAPES, type Cut, type Sport, type Tape } from "./tapes";
 
 export { TAPES, type Cut, type Sport, type Tape };
@@ -18,6 +20,24 @@ const louder = new Map<SoundId, number>();
 /** The files themselves, fetched before there is a sound engine (in a menu). */
 const bytes = new Map<Sport, Promise<ArrayBuffer>>();
 export const loudOf = (id: SoundId) => louder.get(id) ?? 1;
+const beds = new Map<string, AudioBuffer | null>();
+/** A place's bed: null until it is here, asked for the first time it is wanted. Any trouble and the place is simply quiet. */
+export function bedSound(venue: Venue, ctx: AudioContext, list = BEDS): AudioBuffer | null {
+  const bed = list[venue];
+  if (!bed) return null;
+  if (!beds.has(bed.file)) {
+    beds.set(bed.file, null);
+    void fetch(bed.file)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then(
+        (data) =>
+          new Promise<AudioBuffer>((ok, no) => void ctx.decodeAudioData(data, ok, no)?.catch(no)),
+      )
+      .then((b) => beds.set(bed.file, b))
+      .catch(() => undefined);
+  }
+  return beds.get(bed.file) ?? null;
+}
 /** The file, once. */
 function file(sport: Sport, tape: Tape) {
   let b = bytes.get(sport);
@@ -103,4 +123,10 @@ async function bring(sport: Sport, tape: Tape, ctx: AudioContext) {
 }
 /** For the tests. */
 export const tapeState = (s: Sport) => asked.get(s) ?? "never asked";
-export const forgetTapes = () => (real.clear(), asked.clear(), louder.clear(), bytes.clear());
+export const forgetTapes = () => (
+  real.clear(),
+  asked.clear(),
+  louder.clear(),
+  bytes.clear(),
+  beds.clear()
+);

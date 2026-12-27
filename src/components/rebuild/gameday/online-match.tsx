@@ -24,6 +24,8 @@ import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, applyTryKick, arcadeOf, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, TRY_AT, tryOptions, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
 import { acceptInput, applySnapshot, hostView, lateBy, makeMirror, pingFor, pingSnap, snapshotOf, STICK_EVERY, stickOut, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
+import { FIRST_DOWN, FirstDown, saysDark } from "@/lib/rebuild/play/first-down";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { Team } from "@/lib/rebuild/types";
 
 import { kitFor, kitForDefense } from "./draw";
@@ -245,6 +247,8 @@ export function OnlineMatch({
           calls.current[1] = c;
           if (calls.current[0] || (c.one && cur.poss === 1)) resolve();
         }
+      } else if (type === "dark") {
+        firstDown.heard(Date.now());
       } else if (type === "ping") {
         // The other phone is a down ahead: the message that said so was lost. Ask where the match is.
         const at = pingSnap(payload);
@@ -340,6 +344,8 @@ export function OnlineMatch({
   // can tap on a dark screen, and the other phone must not snap a down he can't see. He sees it locked; it is entered
   // (host) or sent (guest) when the field is up, 20 seconds at the most. With the classic look it is up at once.
   const up = useRef(false);
+  /** Before the very first down the one who runs the match waits for a field that is still loading, a minute at the most (play/first-down.ts). */
+  const [firstDown] = useState(() => new FirstDown());
   const held = useRef<CallMsg | null>(null);
   const enter = (c: CallMsg) => {
     if (host) {
@@ -361,9 +367,10 @@ export function OnlineMatch({
     if (c && c.n === mRef.current.snap && !mRef.current.over) enterRef.current(c);
   }).current;
   useEffect(() => {
-    const t = setTimeout(nowUp, 20000);
-    return () => clearTimeout(t);
-  }, [nowUp]);
+    const first = mRef.current.snap === 0, t0 = Date.now(), t = setTimeout(nowUp, first && arcadeOn() ? FIRST_DOWN.most : 20000);
+    const say = setInterval(() => saysDark({ arcade: arcadeOn(), up: up.current, snap: mRef.current.snap, since: Date.now() - t0 }) && transport.send("dark", { seat }), FIRST_DOWN.says);
+    return () => (clearTimeout(t), clearInterval(say));
+  }, [nowUp, transport, seat]);
   const lockIn = (kick?: KickInput | null, with_: { play?: Play; look?: DefLook; fourth?: FourthChoice; one?: true } = {}) => {
     if (locked) return;
     const go4 = with_.fourth ?? fourth;
@@ -397,7 +404,7 @@ export function OnlineMatch({
       // (Out of time after a touchdown: take the one.)
       if (s <= 0) lockRef.current(null, { one: true });
       // The host doesn't wait forever on a phone that went quiet.
-      if (host && s <= -4 && calls.current[0]) resolve();
+      if (host && firstDown.goesOn({ left: s, called: !!calls.current[0], snap: mRef.current.snap }, Date.now())) resolve();
     }, 500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

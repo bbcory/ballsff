@@ -17,7 +17,7 @@ import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
 import { coachAt, roleAt } from "./hs";
 import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
-import { choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, roleOn, side, train, trust, type Role } from "./week";
+import { choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, roleOn, side, train, trust, turn, type Role } from "./week";
 
 export const NON_WEEKS = 6;
 export const WEEKS = 15;
@@ -316,7 +316,7 @@ function nextWeek(w: HoopsWorld, p: CareerPlayer, log: Log) {
   }
   c.tr.hc += (50 - c.tr.hc) * 0.02;
   log.wear = clamp(Math.round(((log.wear ?? p.wear) - 6) * 10) / 10, 0, 100);
-  if (c.acad >= 20 && c.acad < 32) log.note("You're falling behind in class. Two more weeks like this and you sit.");
+  if (c.acad >= 20 && c.acad < 32) log.note(turn(w, "behind", ["You're falling behind in class. Two more weeks like this and you sit.", "Your adviser emailed. The grades are slipping toward a seat on the bench.", "A paper is late and a test went badly. Catch up, or you sit.", "The academic office has your name on a list. Get to class."]));
   if (c.wk > WEEKS) startConfTournament(w, log);
 }
 
@@ -394,7 +394,12 @@ export function sitOut(w: HoopsWorld, p: CareerPlayer, i: number, log: Log) {
   const ask = collegeAsk(w, p, i, "sim");
   const { box, at } = boxOf({ ...ask, role: { starter: false, share: 0 }, us: { ...ask.us, roster: (ask.us.roster as PPlayer[]).filter((x) => x.id !== mePlayer(p).id) } });
   const score: [number, number] = at === 0 ? [box.hs, box.as] : [box.as, box.hs];
-  log.note(`${score[0] > score[1] ? "They won" : "They lost"} without you, ${score[0]}-${score[1]}.`);
+  const line = `${score[0]}-${score[1]}`;
+  log.note(
+    score[0] > score[1]
+      ? turn(w, "sat-won", [`They won without you, ${line}.`, `A ${line} win, and you watched it.`, `The team got it done, ${line}. You weren't in it.`, `${line}, a win. Your jersey stayed dry.`])
+      : turn(w, "sat-lost", [`They lost without you, ${line}.`, `A ${line} loss, and nothing you could do from there.`, `The team came up short, ${line}. You watched all of it.`, `${line}, a loss. They could have used you.`]),
+  );
   collegePlayed(w, p, i, { mode: "sim", won: score[0] > score[1], score, stats: {}, grade: 50, plays: 0, growth: [], badgeXp: {}, fired: {}, wear: 0, moments: [] }, log, { sat: true });
 }
 

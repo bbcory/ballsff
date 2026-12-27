@@ -9,6 +9,7 @@ import type { CSSProperties } from "react";
 import type { Slice } from "@/lib/career/contract";
 import { haptic } from "@/lib/haptics";
 import { GLYPHS } from "./glyphs";
+import "@/components/rebuild/gameday/small";
 
 /** Badge shapes on a 48 by 48 grid, one for each slice in order; the last is for body edges. */
 const FRAMES = [

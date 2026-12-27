@@ -263,7 +263,9 @@ export class WalkOff {
         // (Next to each other they don't take it the same way.)
         d.gait = (men.slice(0, i).filter((o) => !o.won).length + (roll("lost", men[0]!.id) < 0.5 ? 0 : 1)) % 2 ? "gutted" : "hands";
       }
-      if (!m.free && this.t < MOST && this.stacked < 0) to = null;
+      // (Still coming down from the basket that won it: he lands as he is, and only then turns to the others.)
+      const lands = !m.free && this.t < MOST && this.stacked < 0;
+      if (lands) to = null;
       const [dx, dz] = to ? [to[0] - x, to[1] - z] : [0, 0];
       const far = Math.hypot(dx, dz);
       const v = to ? Math.min(pace, far * 3.2) : 0;
@@ -282,7 +284,8 @@ export class WalkOff {
       d.vz += az * k;
       d.x += d.vx * dt;
       d.z += d.vz * dt;
-      if (m.won && !done && far < 2.2) d.yaw = Math.atan2(mx - x, mz - z);
+      if (lands) d.yaw = null;
+      else if (m.won && !done && far < 2.2) d.yaw = Math.atan2(mx - x, mz - z);
       else if (Math.hypot(d.vx, d.vz) > 0.8) d.yaw = Math.atan2(d.vx, d.vz);
       if (m.won && (far > 0.35 || (!m.free && this.stacked < 0))) ready = false;
     });

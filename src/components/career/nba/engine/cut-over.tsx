@@ -8,6 +8,8 @@ import { haptic } from "@/lib/haptics";
 import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { CUT } from "@/components/rebuild/nba/gameday/bench-show";
+import { readFor } from "@/components/rebuild/gameday/read-time";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export interface CutWords {
   k: "out" | "in" | "timeout" | "break";
@@ -40,7 +42,9 @@ export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: bool
       if (!isPaused() && seen.current !== null) t += Math.min(0.1, Math.max(0, (now - was) / 1000));
       was = now;
       say.current(t);
-      if (t >= (seen.current ? CUT[cut.k] : Math.min(2, CUT[cut.k]))) return over();
+      // (Never gone before it can be read; a tap still skips it.)
+      const stands = seen.current ? CUT[cut.k] : Math.min(2, CUT[cut.k]);
+      if (t >= (arcadeOn() ? Math.max(stands, readFor(`${cut.title} ${cut.text}`)) : stands)) return over();
       id = requestAnimationFrame(go);
     };
     id = requestAnimationFrame(go);

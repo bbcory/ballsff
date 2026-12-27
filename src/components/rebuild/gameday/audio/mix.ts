@@ -7,13 +7,15 @@
  * Sounds are made a few thousandths of a second at a time after a game is up (bodies.ts), never in the way of a frame, and
  * kept for as long as the app is open. A recording, once there is one, takes a made sound's place (clips.ts).
  */
+import { levelOf, LOUDNESS } from "./level";
 import { SWITCHES } from "./switches";
 import { making, RATE, TAKES, type SoundId } from "./bodies";
-import { clip, loudOf, tapeState } from "./clips";
+import { bedSound, clip, loudOf, tapeState } from "./clips";
 import type { Sport } from "./tapes";
 import type { Cue, Venue } from "./ear";
 import { familyOf } from "./ear";
 import { echo, ROOM } from "./room";
+import { BED, BEDS } from "./beds";
 
 /** Voices at once. */
 const MOST = 14;
@@ -117,7 +119,9 @@ export class Mix {
     stop.release.value = 0.08;
     this.dry.connect(low);
     this.wet.connect(low);
-    low.connect(squeeze).connect(stop).connect(c.destination);
+    const out = c.createGain();
+    out.gain.value = LOUDNESS;
+    low.connect(squeeze).connect(stop).connect(out).connect(c.destination);
   }
 
   /** The room they are in now. */
@@ -182,12 +186,13 @@ export class Mix {
       src.buffer = b;
       src.playbackRate.value = c.rate;
       const gain = this.ctx.createGain();
-      const vol = c.vol * loudOf(c.id);
+      const vol = c.vol * loudOf(c.id) * levelOf(c.id);
       gain.gain.value = vol;
       // (In the middle of it: no click.)
       if (c.from)
         (gain.gain.setValueAtTime(0, at), gain.gain.linearRampToValueAtTime(vol, at + 0.12));
       if (ROARS.has(c.id)) this.roared = at;
+      if (c.id === "whistle" || c.id === "horn") this.standBack(at);
       let out: AudioNode = src.connect(gain);
       if (c.pan && familyOf(c.id) !== "crowd" && this.ctx.createStereoPanner) {
         const p = this.ctx.createStereoPanner();
@@ -227,32 +232,47 @@ export class Mix {
   }
 
   /**
-   * The people's murmur, from a recording only: the made one was no better than silence by any number to be had (docs/sound.md),
-   * so until then it is quiet between plays, and the crowd is heard when it has something to say.
-   * How stirred they are, 0 to 1, or −1 for nobody (a pause, the end).
+   * The place's quiet (beds.ts), from a recording only: the made one was no better than silence by any number to be had (docs/sound.md).
+   * It comes in with the court, goes out at a pause and the end (`stir` −1) and rises a little with the game (`stir` 0 to 1).
    */
   murmur(stir: number) {
-    const v = this.venue && SWITCHES.murmur ? ROOM[this.venue].murmur : 0;
-    const to = stir < 0 ? 0 : v * (0.55 + 1.45 * stir);
+    const to = stir < 0 || !this.venue ? 0 : BED[this.venue] * (0.85 + 0.3 * stir);
     if (!this.bed) {
-      const b = to > 0 ? clip("murmur", 0) : null;
-      if (!b) return;
+      // (After the game's own sounds: they are needed first.)
+      if (to <= 0 || !this.venue || (this.sport && tapeState(this.sport) === "waiting")) return;
+      const place = BEDS[this.venue];
+      const b = place && bedSound(this.venue, this.ctx);
+      if (!place || !b) return;
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      // Two of them round at different places and speeds: it never comes round the same.
+      // Two of them at different places and speeds: it never comes round the same.
       const src = [0, 1].map((k) => {
         const s = this.ctx.createBufferSource();
         s.buffer = b;
         s.loop = true;
+        s.loopStart = place.from;
+        s.loopEnd = place.from + place.long;
         s.playbackRate.value = k ? 0.93 : 1.04;
         s.connect(gain);
-        s.start(0, k * b.duration * 0.47);
+        s.start(0, place.from + k * place.long * 0.47);
         return s;
       });
-      gain.connect(this.dry);
+      // (Round the echo and the squeeze: it was recorded in its own room, and must not rise and fall under every hit.)
+      const out = this.ctx.createGain();
+      out.gain.value = LOUDNESS;
+      gain.connect(out).connect(this.ctx.destination);
       this.bed = { gain, src };
     }
+    if (this.ctx.currentTime < this.under) return;
     this.bed.gain.gain.setTargetAtTime(to, this.ctx.currentTime, stir < 0 ? 0.15 : 0.9);
+  }
+  /** Until when the bed stands back for a whistle. */
+  private under = 0;
+  private standBack(at: number) {
+    if (!this.bed) return;
+    const g = this.bed.gain.gain;
+    g.setTargetAtTime(BED[this.venue!] * 0.45, at, 0.05);
+    this.under = at + 0.9;
   }
 
   /** Everything stops, softly: the screen is left, or the sound is turned off. */

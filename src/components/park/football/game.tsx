@@ -51,6 +51,7 @@ import type { LotYou } from "@/lib/park/football/you";
 import type { CamWant } from "@/components/rebuild/gameday/stage3d";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
+import { small } from "@/components/rebuild/gameday/small";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 type Stage = "call" | "play" | "after" | "try" | "over";
@@ -457,7 +458,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       <span className="text-muted-foreground">
         {door.pair ? (drive?.them?.trim().slice(0, 12) || "THEM") : them.ab} {score[1]}
       </span>
-      {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
+      {stage !== "over" && <span className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
@@ -638,7 +639,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         <div data-lot-throw className="pointer-events-none absolute inset-x-0 top-[88px] z-20 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
             {buttons ? LOT_SAYS.tap : LOT_SAYS.throw}
-            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{LOT_SAYS.stick}</span>
+            <span className={`mt-0.5 block ${small("text-[11px]")} font-normal text-muted-foreground`}>{LOT_SAYS.stick}</span>
           </span>
         </div>
       )}

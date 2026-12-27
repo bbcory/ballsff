@@ -28,7 +28,8 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { type Held, ring, spread } from "./ring";
+import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -882,7 +883,7 @@ export class Rig {
     return !!this.ath && this.ath.bones[0]!.getWorldPosition(_b1).y > 0.36 * this.tall;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false, /** On his belly, whatever it looks like. */ belly = false) {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false, /** On his belly, whatever it looks like. */ belly = false, /** Which drawing, and in how long (run-after.ts getUp). */ as?: GetUp) {
     if (!this.ath) return;
     const { face: down, x, y, heading } = this.lies(), face = down || belly;
     const heap = this.doing.startsWith("lbPile");
@@ -893,7 +894,7 @@ export class Rig {
     this.risen = true;
     this.fall = 0;
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
-    this.show(after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : belly ? 0.18 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(as ? as.id : after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ...(as ? { secs: as.secs } : {}), ground: { x, y, face: heading }, in: heap ? 0.24 : belly ? 0.18 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Free football: getting up he is where he lay, and by the rules he may be on his way already. He goes on from where he is seen, and makes up the rest running. */
   private behind: { x: number; y: number } | null = null;
@@ -3332,7 +3333,44 @@ export class Stage {
   /** The two of that tackle: who had the ball, who has him. */
   private fell: [string, string] = ["", ""];
   private tackles = 0;
+  private ups = 0;
+  private lastUp: string | undefined;
+  /** The down the last picture was of (standing apart after a tackle must not be carried into the next one). */
+  private apartOf: PlaySim | null = null;
   private lastSide: string | undefined;
+  private ring9: { of: unknown; cx: number; cy: number; held: Held } | null = null;
+  /** He has been brought down in free football (arcade): the others stay out of a ring round the two (ring.ts), and turn to them from its edge. */
+  private apart(sim: PlaySim, dt: number): Map<string, [number, number]> | null {
+    const carry = sim.free ? (sim as { carry?: { over?: unknown } | null }).carry : null;
+    if (!arcadeFootball() || carry?.over !== "tackled") {
+      this.ring9 = null;
+      // (A dead ball, free football: the two who went for it end on one spot.)
+      const free = sim.free;
+      if (!arcadeFootball() || !free || !(sim as { end?: unknown }).end || carry) return null;
+      // (The man under the thumb is kept beside the others, not among them.)
+      const me = (sim as unknown as { me?: (typeof free.men)[number] }).me, all = me && !free.men.some((m) => m.id === me.id) ? [me, ...free.men] : free.men;
+      const up = all.filter((m) => !m.leap && m.down <= 0 && this.rigs.has(m.id));
+      return spread(up.map((m) => ({ id: m.id, x: m.x + this.rigs.get(m.id)!.owes[0], y: m.y + this.rigs.get(m.id)!.owes[1] })));
+    }
+    const two = sim.ents.filter((e) => this.fell.includes(e.id));
+    if (two.length < 2) return null;
+    // (Where it happened: the middle of the two, held from then on.)
+    if (this.ring9?.of !== carry) this.ring9 = { of: carry, cx: (two[0]!.x + two[1]!.x) / 2, cy: (two[0]!.y + two[1]!.y) / 2, held: new Map() };
+    // (The fall carries them on: the ring goes with the two while both are down, and stays there.)
+    if (two.every((e) => /^(tk|ly)/.test(this.rigs.get(e.id)?.doing ?? ""))) {
+      const h = two.map((e) => this.rigs.get(e.id)!.hipsAt());
+      if (h[0] && h[1]) (this.ring9.cx = (h[0].x + h[1].x) / 2), (this.ring9.cy = (h[0].y + h[1].y) / 2);
+    }
+    const { cx, cy, held } = this.ring9;
+    const men = sim.ents.filter((e) => !this.fell.includes(e.id) && this.rigs.has(e.id)).map((e) => ({ id: e.id, x: e.x + this.rigs.get(e.id)!.owes[0], y: e.y + this.rigs.get(e.id)!.owes[1] }));
+    const by = ring(held, cx, cy, men, dt);
+    for (const m of men) if (held.has(m.id)) this.rigs.get(m.id)!.watch = Math.atan2(cx - m.x - by.get(m.id)![0], cy - m.y - by.get(m.id)![1]);
+    return by;
+  }
+  /** Only the runner gets up: the one who brought him down stays where the fall left him until the cut. */
+  private staysDown(id: string): boolean {
+    return arcadeFootball() && this.fell[1] === id && (this.sim as unknown as { carry?: { over?: unknown } | null } | null)?.carry?.over === "tackled";
+  }
   /** How far his ring is from where the rules have him just now, and whose it is. */
   private ringBy: [number, number] = [0, 0];
   private ringOf = "";
@@ -3354,7 +3392,14 @@ export class Stage {
     const has_ = /[bc]$/.test(r.doing), other = this.rigs.get(this.fell[has_ ? 0 : 1]), flat = belly || r.lies().face, a = r.standsUpAt(flat), b = other?.chest(_b2.clone());
     // (The big hit from in front: he is on his feet still, bent over him, and only straightens up.)
     if (r.doing === "tkHitb") return r.goOn(e);
-    r.getsUp(quick, e, speed, undefined, false, belly);
+    // (Arcade, free football: more than the two ways there were, by how he went down and what he gained.)
+    let as: GetUp | undefined;
+    if (arcadeFootball() && this.sim?.free) {
+      const fell = r.doing, runner = !has_, carry = (this.sim as unknown as { carry?: { yards: number } | null }).carry;
+      const g = getUp(flat, runner && HARD.test(fell), runner && !HARD.test(fell) && (carry?.yards ?? 0) >= 8, this.lastUp, this.ups++);
+      if (has(g.id, "nfl")) (as = g), (this.lastUp = g.id);
+    }
+    r.getsUp(quick, e, speed, undefined, false, belly, as);
     if (a && b) r.makesRoom(a.x - (b.x + HALF), a.y + b.z, ELBOW_ROOM.yards, ELBOW_ROOM.secs);
   }
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
@@ -3366,6 +3411,7 @@ export class Stage {
       if (/^up(Quick|Back)$/.test(r.doing) && (r.fades() || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
       if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.getsUp(true, e, 2.8);
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
+      else if (this.staysDown(e.id)) return;
       else if (m && /^(tk|ly)/.test(r.doing) && w.t - this.fellAt > LIES + (/[bc]$/.test(r.doing) ? AFTER_HIM : 0)) {
         // (Off his back it takes longer.)
         const belly = /^(tk(Trip|Back1|Over|Fwd)|ly(Drag|Ankle|Ride|Two|Scoop))$/.test(r.doing);
@@ -3397,7 +3443,7 @@ export class Stage {
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
     // (The beat after a play: its drawings have to be there by the first one.)
     if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
-    if (sim.free && arcadeFootball()) void want("nfl-tackles");
+    if (sim.free && arcadeFootball()) void want("nfl-tackles"), void want("nfl-knockouts"), void want("nfl-stars");
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
@@ -5447,6 +5493,7 @@ export class Stage {
     const party = !!sim.result?.td;
     const partySide = sim.result?.defTd ? "d" : "o";
     const star = coming && coming.left <= CATCH_LEAD ? coming.to : sim.ents.find((e) => sim.ball.held === e.id && this.rigs.get(e.id)?.grab && e.pose === "catch");
+    const apart9 = this.apart(sim, dt);
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
@@ -5550,7 +5597,11 @@ export class Stage {
         if (at) ox = outOfTheWay(e.x - at.x, e.y - at.y, (this.clears ||= e.x >= at.x ? 1 : -1));
         else if (this.clears) ox = rig.off;
       } else if (e === sim.qb) this.clears = 0;
-      rig.nudge(ox, oy, dt);
+      const far9 = apart9?.get(e.id);
+      if (far9) (ox += far9[0]), (oy += far9[1]);
+      // (A new down: everybody is where it starts, nothing left over from the last one.)
+      // (Out of the ring he is drawn where it says, at once: eased, one who runs at it would be a yard inside before he stopped.)
+      rig.nudge(ox, oy, this.apartOf === sim || !arcadeFootball() ? (this.ring9 && far9 && (far9[0] || far9[1]) ? dt * 4 : dt) : 1);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
@@ -5568,6 +5619,7 @@ export class Stage {
       }
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
+    this.apartOf = sim;
 
     // Ball.
     const b = sim.ball;

@@ -86,6 +86,26 @@ export interface Go {
    */
   run?: number[];
 }
+/** How a finished game ended, as the maker's phone says it, for a phone that was away at the end. */
+export interface Ended {
+  /** The game it was (Go's `seed`). */
+  seed: number;
+  /** The maker's team first. */
+  score: [number, number];
+  /** Each game seat's numbers, or null when they can't be trusted. */
+  stats: (number[] | null)[] | null;
+}
+function cleanEnded(v: unknown): Ended | null {
+  if (!v || typeof v !== "object") return null;
+  const { seed, score, stats } = v as Record<string, unknown>;
+  const num = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 2 ** 32;
+  if (!num(seed) || !Array.isArray(score) || score.length !== 2 || !score.every(num)) return null;
+  const rows =
+    Array.isArray(stats) && stats.length <= ROOM.seats * 2 && stats.every((r) => r === null || (Array.isArray(r) && r.length === 6 && r.every(num)))
+      ? (stats as (number[] | null)[])
+      : null;
+  return { seed, score: [score[0]!, score[1]!], stats: rows };
+}
 export interface RoomState {
   code: string;
   /** "looking": no word from the room yet. "in": in it. The rest are why not. */
@@ -101,6 +121,8 @@ export interface RoomState {
   go: Go | null;
   /** The last game this phone knew of in this room (still there after it is over, for whoever starts the next). */
   last: Go | null;
+  /** The last game played to its end here, as the maker's phone had it. */
+  ended: Ended | null;
 }
 
 /** A new code. `pick` gives numbers from 0 up to (not including) 1. */
@@ -202,6 +224,7 @@ export class ParkRoom {
   private foe: string;
   private go: Go | null = null;
   private lastGo: Go | null = null;
+  private ended: Ended | null = null;
   private versus = false;
   private lateSaid = -1e9;
   /** A game has been played in this room and this phone is back from it. */
@@ -266,6 +289,7 @@ export class ParkRoom {
           }
         : null,
       last: this.lastGo ? { ...this.lastGo, ids: [...this.lastGo.ids] } : null,
+      ended: this.ended,
     };
   }
 
@@ -474,6 +498,7 @@ export class ParkRoom {
       ...(this.versus ? { p: 1 } : {}),
       ...(this.took ? { t: this.took } : {}),
       ...(this.go ? { go: this.go } : {}),
+      ...(this.ended ? { e: this.ended } : {}),
     });
   }
   /** How many people the room holds: one squad, or two. */
@@ -564,13 +589,14 @@ export class ParkRoom {
    * The game is over and this phone is back in the room. On the leader's phone the room is open again and he can start
    * another; on the others it shows the room and waits for him (their `go` stays the game just played until he does).
    */
-  again(leaderGone = false) {
+  again(leaderGone = false, ended?: Ended) {
     this.back = true;
     this.said = -1e9;
     // Everybody says again whether he is in for the next one.
     this.me.ready = false;
     if (this.leader) {
       if (!this.go) return;
+      if (ended && ended.seed === this.go.seed) this.ended = ended;
       this.go = null;
       this.played = true;
       this.members = this.members.filter((m) => !this.left.has(m.id));
@@ -789,6 +815,8 @@ export class ParkRoom {
     if (go?.seed !== this.go?.seed) this.back = !go;
     this.go = go;
     if (go) this.lastGo = go;
+    const ended = cleanEnded(m["e"]);
+    if (ended) this.ended = ended;
   }
 }
 

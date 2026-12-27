@@ -3442,6 +3442,9 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @keyframes nbp-away { 0%, 82% { opacity: 0; } 100% { opacity: 1; } }
 .nbp-away { animation: nbp-away 1.5s linear both; }
 @media (prefers-reduced-motion: reduce) { .nbp-pop { animation: none; } }
+/* (Arcade: without the movement they still go when their time is up, or they would stand over the next play.) */
+@keyframes nbp-still { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-arcade-text] .nbp-pop { animation: nbp-still 1.5s linear both; } }
 .nbp-who { width: 50px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--foreground) 70%, transparent); transition: opacity .1s; }
 .nbp-who[data-in="1"] { background: color-mix(in oklab, var(--foreground) 45%, transparent); }
 /* (Right by the thumb it is about: over SHOOT, beside STEAL, under SCREEN.) */
@@ -4068,7 +4071,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-ping { position: relative; z-index: 2; display: flex; width: 100%; align-items: center; gap: .75rem; padding: .6rem .8rem .6rem .65rem; border-radius: 1.35rem; text-align: left; background: color-mix(in oklab, var(--foreground) 12%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 12px 28px -12px rgb(0 0 0 / .8); animation: cr-ping .5s cubic-bezier(.2, 1.3, .35, 1) .25s backwards; transition: transform .15s; }
 @keyframes cr-ping { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 .cr-ping:active { transform: scale(.98); }
-.cr-ping b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; font-weight: 700; }
+.cr-ping b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .9375rem; line-height: 1.2; font-weight: 700; }
 .cr-ping b + span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8438rem; color: var(--muted-foreground); }
 .cr-ping > i { display: flex; min-width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; border-radius: 99px; font-size: .8125rem; font-style: normal; font-weight: 700; background: var(--primary); color: var(--primary-foreground); }
 .cr-next { position: relative; z-index: 2; padding-top: .9rem; }
@@ -4192,7 +4195,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 /* The attribute board: overall, points, and every rating with its minimum and maximum. */
 .cr-board { flex: none; margin: -.5rem -.25rem .65rem; padding: .8rem .95rem .7rem; border-radius: 1.5rem; background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--primary) 15%, transparent), transparent 62%), color-mix(in oklab, var(--foreground) 6%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent); }
 .cr-board-who h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 6.6vw, 1.75rem); font-weight: 400; line-height: .92; text-wrap: balance; }
-.cr-board-who p { margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7813rem; color: var(--muted-foreground); }
+.cr-board-who p { display: -webkit-box; margin-top: .2rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; font-size: .7813rem; color: var(--muted-foreground); }
 .cr-board-nums { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: .9rem; margin-top: .7rem; }
 .cr-board-ovr b, .cr-board-pts b { display: block; font-family: var(--font-display); font-size: 2.7rem; font-weight: 400; line-height: .78; font-variant-numeric: tabular-nums; }
 .cr-board-ovr span, .cr-board-pts span { display: block; margin-top: .4rem; font-size: .7188rem; line-height: 1.1; color: var(--muted-foreground); }
@@ -4301,7 +4304,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-mk-styles button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--c); }
 .cr-mk-styles .cr-pie { width: 3.1rem; }
 .cr-mk-styles b { display: block; margin-top: .45rem; font-size: .9375rem; line-height: 1.15; }
-.cr-mk-styles span { display: -webkit-box; overflow: hidden; margin-top: .2rem; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: .8125rem; line-height: 1.25; color: var(--muted-foreground); }
+.cr-mk-styles span { display: -webkit-box; overflow: hidden; margin-top: .2rem; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: .8125rem; line-height: 1.25; color: var(--muted-foreground); }
 .cr-mk-tabs { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
 .cr-mk-tabs button { min-height: 2.75rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
 .cr-mk-tabs button[aria-selected="true"] { background: var(--foreground); color: var(--background); }
@@ -5100,3 +5103,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-stage-btn { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; justify-self: end; padding: 0 .85rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 8%, transparent); font-size: .8125rem; font-weight: 650; }
 .cr-figure[data-before] canvas { opacity: 0; animation: none; }
 @media (orientation: portrait) { .cr-mk[data-at="done"] .cr-mk-who h2 span { display: block; } }
+
+/* Arcade: the words a player reads in the career, a game or Park are never under 12 points (components/rebuild/gameday/small.ts). */
+:root[data-arcade-text] :is(.cr-meter-text small, .cr-call small, .cr-call[data-brief] em, .cr-box header, .cr-stats dt, .cr-grade dt, .cr-tiles span, .cr-tiles small, .cr-badges small, .cr-board-ovr span, .cr-board-pts span, .cr-board-meter small) { font-size: .75rem; }
+:root[data-arcade-text] :is(.jp-card-why, .jp-tag, .jp-seen, .jp-now-sub, .jp-tool, .jp-who span, .jp-hotmen span, .jp-looks .jp-card-name) { font-size: .75rem; }

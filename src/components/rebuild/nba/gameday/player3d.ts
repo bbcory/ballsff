@@ -8,10 +8,12 @@
  *
  * Player space: +z is the way he faces, +y is up, the origin is the floor between his feet. Lengths are feet.
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { arcadeAppearance } from "./arcade-looks";
+import { inkOfLook } from "@/components/rebuild/athlete/arcade";
 import { appearanceOf, knownLook, type Appearance, type Sides } from "@/lib/rebuild/nba/play/appearance";
 import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
@@ -1038,6 +1040,8 @@ const LOOP_FLIP = [6, 12];
 
 /** How quickly a turn may get going (radians a second, a second). */
 const TURN_UP = 180;
+/** The tattoos he will have when he is made (the court says everybody's before it builds anybody: arcade.ts sayWorn). */
+export const inkOfMan = (pl: Ent["pl"]): Record<string, string> => inkOfLook(arcadeAppearance(appearanceOf(pl), pl.id), hash(pl.id));
 export class Rig {
   readonly root = new THREE.Group();
   /** The new man: made again when his photo says more about him. */
@@ -1431,6 +1435,8 @@ export class Rig {
       };
       mesh.visible = false;
       if (this.hair) this.hair.visible = false;
+      // (The old body is never shown again, so neither is its picture: Safari holds a canvas until its size is nothing.)
+      if (arcadeOn()) cv.width = cv.height = 0;
     }
 
     this.blob = new THREE.Mesh(blobGeo, shadowMat);
@@ -2888,8 +2894,12 @@ export class Rig {
     }
     // (Arcade: up again before he had finished the last one, it is a new one. And his own miss back in his hands is a rebound, not the end of a dunk.)
     if (arcadeMoves()) {
-      if (s && s !== this.shotOf) this.now = null;
+      // (The game puts a copy of itself in its place, at the last whistle and time and again online: the same shot, going on from where it was, is no new one.)
+      const same = !!s && !!this.shotOf && s !== this.shotOf && s.kind === this.shotKind && Math.abs(s.t - this.shotT) <= 12 && s.t > 2;
+      if (same && this.wentUp === this.shotOf) this.wentUp = s;
+      if (s && s !== this.shotOf && !same) this.now = null;
       this.shotOf = s ?? null;
+      [this.shotT, this.shotKind] = s ? [s.t, s.kind] : [-1, ""];
     }
     if (s && !this.lost) {
       if (!this.now) {
@@ -2904,7 +2914,14 @@ export class Rig {
       const rise = Math.max(1, s.ideal - lift);
       // (Steps are taken a little quicker than they were made, so all of them are seen.)
       const from = Math.max(m0, m1 - (s.foot ? lift * 0.78 : lift / 2));
+      // (Let go and shown already, and something else had him since, a nod at the check: that shot is behind him. It went off a second time, on the spot.)
+      if (arcadeMoves() && on !== id && s.rel >= 0 && this.wentUp === s) {
+        this.lost = true;
+        this.now = null;
+        return this.doing(ath, e, cx, dt);
+      }
       if (on !== id) {
+        this.wentUp = s;
         ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
         this.shotF = from;
       }
@@ -2938,6 +2955,10 @@ export class Rig {
   private riseL = false;
   /** The shot he is in, as the game has it. */
   private shotOf: unknown = null;
+  private shotT = -1;
+  private shotKind = "";
+  /** The shot whose move has been begun. */
+  private wentUp: unknown = null;
   private diveL = false;
   private swatU = 0;
   /** Arcade rules: the jump the game has told him about, a shot that was taken from him, and a look he owes somebody for it. */
@@ -4048,6 +4069,8 @@ export class Rig {
     // (Into a wind-up from a hand down at the floor, or out of one into the move: the arm swings there, it doesn't snap.)
     this.softT = Math.max(0, this.softT - dt);
     const w = 20 - 9 * smooth(this.softT / 0.12);
+    // (Straight up again out of a rebound or a high catch, or into the steps: his arms come from where they are. Long over before he lets go.)
+    const up = arcadeMoves() && ((!!s && s.kind === "layup" && s.rel < 0 && s.t < 16) || /^c_(snag|high)/.test(ath.playing ?? ""));
     if (ball) {
       ath.flow(dt, snap, undefined, w);
       this.ballPos.sub(this.kept);
@@ -4077,6 +4100,7 @@ export class Rig {
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
       ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3], w);
+      ath.unwhip(up && !snap, dt);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
       // And lies on the nearer palm, whatever is still between them.
@@ -4090,10 +4114,13 @@ export class Rig {
       this.ballPos.addScaledVector(this.stick, smooth(this.ballK));
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
-    } else if (!ball) ath.flow(dt, snap);
+    } else if (!ball) (ath.flow(dt, snap), ath.unwhip(up && !snap, dt));
+    else ath.unwhip(false, dt);
     this.keepOff(ath, cx);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
     this.watch(ath, e, cx, dt, snap);
+    if (snap) ath.followHead(false, 0);
+    else ath.followHead(arcadeMoves() && !!s && s.kind === "layup", dt);
   }
   private watchK = 0;
   /** A ball up at the board that is about to be his: he watches it all the way into his hands. (A head that only turns with the rest of him stops forty
@@ -4476,6 +4503,10 @@ export class Rig {
     if (this.part && this.ath?.playing === this.part.id) this.ath.quit(0.16);
     this.part = null;
   }
+  /** His feet are off the floor (arcade): nothing that wants them on it begins now. */
+  get aloft() {
+    return arcadeMoves() && this.up > 0.12;
+  }
   /** His arms are where they belong at once, not on their way there. */
   settle() {
     this.fresh = true;
@@ -4502,7 +4533,7 @@ export class Rig {
   dispose() {
     this.gone = true;
     (this.mesh.skeleton as THREE.Skeleton).dispose();
-    for (const o of this.own) o.dispose();
+    for (const o of this.own) (o.dispose(), emptied(o));
     if (this.hair) {
       this.hair.geometry.dispose();
       (this.hair.material as THREE.Material).dispose();

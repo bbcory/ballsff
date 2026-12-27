@@ -21,7 +21,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -1051,7 +1051,7 @@ export class PlaySim {
       if (held || how === "side") p -= CARRY.arms(own);
       // The first man to get to him on this run.
       p -= this.met ? CARRY.next(own) : CARRY.first(own);
-      if (end.kind === "pass") p += SHADOWED.after(own) - CARRY.loose(own);
+      if (end.kind === "pass") p += SHADOWED.after(own) + star(own) * STAR.after - CARRY.loose(own);
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Settings, X } from "lucide-react";
 import type { Team } from "@/lib/rebuild/types";
 import { readableOn } from "../kit";
+import { small } from "@/components/rebuild/gameday/small";
 
 const ordWord = (d: number) => (d === 1 ? "1ST" : d === 2 ? "2ND" : d === 3 ? "3RD" : "4TH");
 const spotWord = (yl: number) => (yl === 50 ? "50" : yl < 50 ? `OWN ${yl}` : `OPP ${100 - yl}`);
@@ -77,10 +78,10 @@ export function ScoreBug({
         <TeamBlock team={away} score={score[1]} />
         <div className="flex w-[84px] shrink-0 items-center justify-center gap-1.5 leading-none">
           {center ? (
-            <span className="px-1 text-center text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">{center}</span>
+            <span className={`px-1 text-center ${small("text-[10px]")} font-bold uppercase leading-tight tracking-wide text-muted-foreground`}>{center}</span>
           ) : (
             <>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{q >= 5 ? "OT" : `Q${q}`}</span>
+              <span className={`${small("text-[10px]")} font-bold uppercase tracking-wider text-muted-foreground`}>{q >= 5 ? "OT" : `Q${q}`}</span>
               <span className="font-display text-base tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
             </>
           )}
@@ -102,9 +103,9 @@ export function ScoreBug({
             {ordWord(down)} &amp; {togo}
           </span>
         ) : (
-          note && <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none ${GLASS}`}>{note}</span>
+          note && <span className={`rounded-md px-2 py-1 ${small("text-[11px]")} font-semibold leading-none ${GLASS}`}>{note}</span>
         )}
-        {yl != null && <span className={`px-2 py-1.5 text-[11px] font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
+        {yl != null && <span className={`px-2 py-1.5 ${small("text-[11px]")} font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
         <span className="flex-1" />
         {timeouts != null && (
           <span className={`flex items-center gap-1 px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
@@ -130,11 +131,11 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
           {me?.ab}
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2 leading-none">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Practice</span>
+          <span className={`${small("text-[10px]")} font-bold uppercase tracking-wider text-muted-foreground`}>Practice</span>
           <span className="font-display text-base">{spotWord(yl)}</span>
         </div>
         <button type="button" onClick={onFoe} className="flex w-[72px] shrink-0 items-center justify-center gap-1 leading-none" style={{ background: fg, color: readableOn(fg) }}>
-          <span className="text-[9px] font-bold uppercase opacity-80">vs</span>
+          <span className={`${small("text-[9px]")} font-bold uppercase opacity-80`}>vs</span>
           <span className="font-display text-base">{them?.ab}</span>
         </button>
         {onSettings && (
@@ -149,7 +150,7 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
       <PauseReach onClick={askLeave} />
       {!bare && (
         <div className="mt-1 flex">
-          <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
+          <span className={`rounded-md px-2 py-1 ${small("text-[11px]")} font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
         </div>
       )}
     </div>

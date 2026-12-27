@@ -6,12 +6,13 @@ import type { ReactNode, Ref } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { ArcadeNow } from "./arcade-hud";
 import { CareerPad } from "./career-pad";
+import { small } from "@/components/rebuild/gameday/small";
 
 const round = "pointer-events-auto flex flex-col items-center justify-center rounded-full font-display leading-none active:scale-90 transition-transform duration-75";
 const main = `${round} bg-primary text-primary-foreground`;
 const second = `${round} border-2 border-primary/80 bg-background/80 text-primary`;
 const glass = `${round} jp-glass text-foreground/90`;
-const Sub = ({ children }: { children: ReactNode }) => <span className="mt-0.5 max-w-[64px] text-center font-sans text-[9px] font-bold uppercase leading-[1.1] tracking-wide opacity-85">{children}</span>;
+const Sub = ({ children }: { children: ReactNode }) => <span className={`mt-0.5 max-w-[64px] text-center font-sans ${small("text-[9px]")} font-bold uppercase leading-[1.1] tracking-wide opacity-85`}>{children}</span>;
 const Mark = ({ children }: { children: string }) => <span aria-hidden className="mb-0.5 text-[13px] leading-none">{children}</span>;
 
 /** What the right thumb does, for the first few runs. */
@@ -30,7 +31,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
     if (s) f(s);
   };
   const swap = one ? null : (
-    <button type="button" onPointerDown={press((s) => s.switchDef())} className={`${now.swap ? `${main} shadow-[0_0_16px_var(--primary)]` : glass} h-[54px] w-[54px] text-[10px]`}>
+    <button type="button" onPointerDown={press((s) => s.switchDef())} className={`${now.swap ? `${main} shadow-[0_0_16px_var(--primary)]` : glass} h-[54px] w-[54px] ${small("text-[10px]")}`}>
       SWITCH
       {now.swap && <Sub>closer</Sub>}
     </button>

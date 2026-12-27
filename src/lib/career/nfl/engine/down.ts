@@ -19,6 +19,11 @@ import type { Ability } from "@/lib/rebuild/play/stars";
 import type { FootballPos, GrowthEvent } from "../../contract";
 import { Hands } from "./hands";
 
+/** "Jr." is not a name to call him by: the word before it is. */
+const surnameOf = (n: string) => n.replace(/ (Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(" ").slice(-1)[0] ?? "";
+/** "1 yard", "-2 yards". */
+const yds = (n: number) => `${n} ${Math.abs(n) === 1 ? "yard" : "yards"}`;
+
 export type Job = "qb" | "skill" | "def";
 export const jobOf = (pos: FootballPos): Job => (pos === "QB" ? "qb" : pos === "RB" || pos === "WR" || pos === "TE" ? "skill" : "def");
 
@@ -38,6 +43,8 @@ export interface DownSetup {
   chem: number;
   /** How well fed he is already today, 1 = his fair share of the throws (session.ts `fed`). */
   fed?: number | undefined;
+  /** Past so many times his fair share, a raised arm alone doesn't bring the ball (session.ts `most`). */
+  most?: number | undefined;
   /** Plays his side has already called, newest first (the defense remembers). */
   seen?: readonly string[] | undefined;
   /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
@@ -160,7 +167,7 @@ export class CareerDown {
   private taskText(): string {
     const { sim, me } = this;
     const play = sim.o.play;
-    if (this.job === "qb") return play.kind === "run" ? (play.run?.carrier === "QB" ? "Your run. Follow your blocks." : "Run play. If the end crashes down, keep it.") : play.read ? `First read: ${sim.ents.find((e) => e.role === play.read)?.p.n.split(" ").slice(-1)[0] ?? "your first man"}.` : "Find the open man.";
+    if (this.job === "qb") return play.kind === "run" ? (play.run?.carrier === "QB" ? "Your run. Follow your blocks." : "Run play. If the end crashes down, keep it.") : play.read ? `First read: ${surnameOf(sim.ents.find((e) => e.role === play.read)?.p.n ?? "") || "your first man"}.` : "Find the open man.";
     if (this.job === "skill") {
       const route = (sim.routes as Record<string, { name: string } | undefined>)[me.role];
       if (play.kind === "run") return play.run?.carrier === me.role ? (this.sim.gap ? "The ball is yours. One man is waiting in the hole." : "The ball is yours. Follow your blocks.") : "Run play. Get to your man and throw the block.";
@@ -169,10 +176,10 @@ export class CareerDown {
       return "Stay in and pick up the rusher who comes free.";
     }
     const man = me.man ? sim.byId.get(me.man) : undefined;
-    if (sim.oo?.guard && man) return `${man.p.n.split(" ").slice(-1)[0]} is yours, all the way.`;
+    if (sim.oo?.guard && man) return `${surnameOf(man.p.n)} is yours, all the way.`;
     if (me.role.startsWith("DL")) return "Beat your blocker.";
     if (sim.rushes(me)) return "You're blitzing. Get to the quarterback.";
-    if (man) return `Man coverage on ${man.p.n.split(" ").slice(-1)[0]}.`;
+    if (man) return `Man coverage on ${surnameOf(man.p.n)}.`;
     const z = sim.zoneOf(me);
     return z ? (z[2] ? "Deep zone. Keep everything in front of you." : "Short zone. Break on the throw.") : "Help over the top.";
   }
@@ -216,7 +223,7 @@ export class CareerDown {
     // (Receiver against corner, he the corner: the passer looks at the man he has, and tries him.)
     else if (this.job === "def" && sim.oo?.guard && sim.phase === "live") cpuQuarterback(sim, sim.byId.get(sim.oo.me)!, 70);
     else if (this.job === "def") botStep(sim);
-    else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);
+    else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0, this.s.most);
     else if (sim.phase === "run" && !this.mine) {
       if (sim.o.play.kind !== "pass") botStep(sim);
       else botRun(sim);
@@ -322,7 +329,7 @@ export class CareerDown {
     let line = "";
     let hits = 0;
     const play = sim.o.play;
-    const last = (id: string | undefined) => (id ? (sim.byId.get(id)?.p.n.split(" ").slice(-1)[0] ?? "") : "");
+    const last = (id: string | undefined) => (id ? surnameOf(sim.byId.get(id)?.p.n ?? "") : "");
     // Everybody ran and thought on every snap.
     grow("phy", 0.12);
     grow("men", 0.08);
@@ -378,7 +385,7 @@ export class CareerDown {
         line = r.yards >= 5 ? `Took off for ${r.yards}.` : "Scrambled.";
         if (this.read) {
           score = clamp(score + this.read * 0.4, -1, 2.8);
-          line = this.read > 0 ? `Right read. You kept it for ${r.yards}.` : `The end was waiting for you. ${r.yards} yards.`;
+          line = this.read > 0 ? `Right read. You kept it for ${r.yards}.` : `The end was waiting for you. ${yds(r.yards)}.`;
           if (this.read > 0) (grow("men", 0.5), this.bump("qb.read"));
         }
         grow("run", clamp(r.yards / 8, 0, 1.2));
@@ -416,7 +423,7 @@ export class CareerDown {
           // Hit in the backfield before he could do anything: that one is on the blocking.
           const stuffed = gain <= 0 && sim.t < 1.9 && this.brokeFree === 0;
           score = stuffed ? 0 : clamp((gain - 3.5) / 4.5, -0.8, 2.2) + this.brokeFree * 0.4 + (r.td ? 1 : 0);
-          line = stuffed ? "Met in the backfield. Nowhere to go." : gain >= 10 ? `Broke it for ${gain}.` : gain >= 4 ? `${gain} yards. Good run.` : gain > 0 ? `${gain} yards.` : "Stopped for no gain.";
+          line = stuffed ? "Met in the backfield. Nowhere to go." : gain >= 10 ? `Broke it for ${gain}.` : gain >= 4 ? `${yds(gain)}. Good run.` : gain > 0 ? `${yds(gain)}.` : "Stopped for no gain.";
           grow("run", clamp(0.3 + gain / 8, 0.2, 1.8) + this.brokeFree * 0.3);
           if (this.brokeFree) grow("phy", 0.3 * this.brokeFree);
           if (this.brokeFree) this.bump("run.broken", this.brokeFree);
@@ -593,7 +600,7 @@ export class CareerDown {
     if (extra["touch"] || (r.target === me.id && r.kind === "pass")) this.bump("touch");
     if (score >= 2) this.bump("great");
     else if (score >= 1) this.bump("good");
-    if (!line) line = r.note || (r.kind === "run" || r.kind === "pass" ? `${r.yards} yards.` : "Play over.");
+    if (!line) line = r.note || (r.kind === "run" || r.kind === "pass" ? `${yds(r.yards)}.` : "Play over.");
     const ear = this.job !== "skill" ? 0 : (extra["tgt"] && r.kind === "pass" ? 3 + (r.td ? 3 : 0) : 0) - (extra["drop"] ? 6 : 0) - this.badCalls * 2.5 + (this.calledOpen && this.badCalls === 0 ? 1 : 0) + (this.flat ? 1.5 : 0);
     const hand = this.hands?.done() ?? null;
     return { ...(hand === null ? {} : { hand }), ear, result: r, score: Math.round(clamp(score, -3, 3) * 100) / 100, line, growth, feats: this.feats, extra, hits, perks: this.perksFired };
@@ -628,7 +635,7 @@ export function duelWon(sim: PlaySim): boolean {
  * open and calling, he's getting it. Covered and calling, the quarterback looks, sees it, and moves on.
  * Never uses the down's dice.
  */
-export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
+export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, most = 99) {
   const play = sim.o.play;
   if (play.kind !== "pass") return botStep(sim);
   const quick = play.cat === "short";
@@ -670,7 +677,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   // He asked for it. With a window he gets it (a tight one gets a beat to open up first). Blanketed, the quarterback
   // holds the ball for him a moment, and one who trusts him gives him a chance at it anyway.
   // (A back or a tight end is open underneath on nearly every snap: once he has had plenty he waits his turn.)
-  const plenty = two || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
+  const plenty = two || (sim.o.rated === me.id && fed > most) || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
   if (since < CALL_LASTS && i >= 0 && !plenty && sim.pressure < 0.8) {
     const p = sim.open[me.id] ?? 0;
     // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.

@@ -4,6 +4,7 @@
  *   import { roomSound } from "@/components/rebuild/gameday/audio/rooms";  roomSound("tear")
  */
 import { dice, RATE } from "./bodies";
+import { LOUDNESS } from "./level";
 import { appEngine } from "./play";
 import * as M from "./room-makers";
 
@@ -69,7 +70,7 @@ export function roomSound(what: Room, pan = 0) {
   const src = c.createBufferSource(),
     g = c.createGain();
   src.buffer = buffer(c, what, take);
-  g.gain.value = SOUNDS[what].vol;
+  g.gain.value = SOUNDS[what].vol * LOUDNESS;
   const p = c.createStereoPanner ? c.createStereoPanner() : null;
   if (p) ((p.pan.value = pan), src.connect(g).connect(p).connect(c.destination));
   else src.connect(g).connect(c.destination);
@@ -87,7 +88,7 @@ export function gymHum(): () => void {
     g = c.createGain();
   [src.buffer, src.loop] = [b, true];
   g.gain.value = 0;
-  g.gain.setTargetAtTime(0.06, c.currentTime, 0.6);
+  g.gain.setTargetAtTime(0.06 * LOUDNESS, c.currentTime, 0.6);
   src.connect(g).connect(c.destination);
   src.start();
   return () => {

@@ -3,6 +3,7 @@
  * is told what happened (the same calls the arena takes) and never reads the game. Each place is its own file, brought
  * in only when it is chosen (park-scene.ts).
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import type { ArcadeKit, Colors, Keep } from "./kit";
 import type { FloorShine } from "./ground";
@@ -118,6 +119,6 @@ export abstract class Spot {
   thin(_part: number) {}
 
   dispose() {
-    for (const o of this.trash) o.dispose();
+    for (const o of this.trash) (o.dispose(), emptied(o));
   }
 }

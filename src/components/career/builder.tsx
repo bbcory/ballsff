@@ -9,6 +9,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { Slide } from "./bits";
+import "@/components/rebuild/gameday/small";
 
 export function BodySliders({ table: t, build: b, sport, onChange }: { table: BuilderTable; build: Build; sport: "nfl" | "nba"; onChange: (b: Build) => void }) {
   const [wl, wh] = t.weight(b.body.ht);

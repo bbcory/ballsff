@@ -25,7 +25,7 @@ import type { Player, StatLine } from "@/lib/rebuild/types";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
-import { RATED } from "@/lib/rebuild/play/rated";
+import { RATED, STAR, star } from "@/lib/rebuild/play/rated";
 import { keenOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
@@ -182,6 +182,8 @@ export class CareerSession {
   private rng: Rng;
   private lastOff: 0 | 1 | null = null;
   private drive = 0;
+  /** The drive his last pass play was in, whether a ball came to him in it, and how many before it went by without one. */
+  private fedIn = { drive: 0, got: false, without: 0 };
   private inDrive = true;
   private unitDrives = 0;
   private played = false;
@@ -333,8 +335,8 @@ export class CareerSession {
   private moment(q: Question): boolean {
     if (this.left > 0) {
       this.left--;
-      // (A line about the down was about the first snap: it read "Third and 10" over a 2nd and 2.)
-      if (/^(Third and|New set)/.test(this.why)) this.why = "";
+      // (The line was about the first snap: it read "Third and 10" over a 2nd and 2, "Red zone" from midfield.)
+      this.why = "";
       return true;
     }
     if (this.used >= this.budget) return false;
@@ -347,8 +349,8 @@ export class CareerSession {
     const offWord = this.job !== "def";
     let why = "";
     if (!this.opened) why = offWord ? "Opening drive. Set the tone." : "First series. Set the tone.";
-    else if (q.q >= 4 && Math.abs(margin) <= 8 && q.clock <= 300) why = margin * mine >= 0 ? (offWord ? "Late and close. Put it away." : "Late and close. Get a stop.") : offWord ? "Late and behind. You need points." : "Late. Get the ball back.";
-    else if ((q.q === 2 || q.q >= 4) && q.clock <= 120) why = offWord ? "Two-minute drill." : "Two minutes left. Hold them.";
+    else if (q.q >= 4 && Math.abs(margin) <= 8 && q.clock <= 300) why = margin === 0 && offWord ? "Tied late. Go and win it." : margin * mine >= 0 ? (offWord ? "Late and close. Put it away." : "Late and close. Get a stop.") : offWord ? "Late and behind. You need points." : "Late. Get the ball back.";
+    else if ((q.q === 2 || q.q >= 4) && q.clock <= 120) why = q.q >= 4 && margin > 8 ? (offWord ? "Run the clock out." : "Two minutes. Keep them off the board.") : offWord ? "Two-minute drill." : "Two minutes left. Hold them.";
     else if (q.down === 3 && q.togo >= 2 && q.togo <= 10) why = offWord ? `Third and ${q.togo}. Move the chains.` : `Third and ${q.togo}. Get off the field.`;
     else if (q.yl >= 80 && q.down <= 2) why = offWord ? "Red zone. Finish the drive." : "Backed up in the red zone. Hold them to three.";
     else if (owed && q.down === 1) why = offWord ? "New set of downs." : "They have it. Make a play.";
@@ -396,7 +398,7 @@ export class CareerSession {
       for (let i = 0; i < 40 && !(run ? play.kind === "run" && play.run?.carrier === slot : play.kind !== "run" && (play.kind === "screen" || !!play.routes[slot])); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
       return play;
     }
-    if (!slot || this.rng.next() > feature) return play;
+    if (!slot || (this.rng.next() > feature && !this.forgotten)) return play;
     // (Arcade career: a receiver who has had his share already isn't fed screens and first reads on top of it. Another play, if this one was his.)
     if (this.arcade && this.pos !== "RB" && RATED.has(this.pos) && this.fed() > 1.1) {
       for (let i = 0; i < 4 && (play.read === slot || play.run?.carrier === slot); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
@@ -494,7 +496,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -507,7 +509,27 @@ export class CareerSession {
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
     // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
     const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
-    return thrown < 5 ? 0 : his / thrown / due;
+    return thrown < 5 || this.forgotten ? 0 : his / thrown / due;
+  }
+
+  /** Arcade career: nobody forgets the best receiver there is. A while without a ball, and the next play is drawn up for him and the passer looks at him first. */
+  private get forgotten(): boolean {
+    if (!this.arcade || this.job !== "skill" || !RATED.has(this.pos) || !star(this.me)) return false;
+    // (Two drives without one: he is not to wait through a third.)
+    const f = this.fedIn;
+    if (f.drive === this.drive ? !f.got && f.without >= 2 : !f.got && f.without >= 1) return true;
+    const last = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").slice(-STAR.dry);
+    return last.length >= STAR.dry && !last.some((r) => r.extra["tgt"]);
+  }
+
+  /**
+   * Arcade career, one of the best receivers: how many times his fair share he can have by asking for it. The more of his cuts he makes on time
+   * today, the more: it is earned with the thumb, and it ends near the best season anybody ever had. Nobody else has such a limit.
+   */
+  private get most(): number | undefined {
+    if (!this.arcade || this.job !== "skill" || !RATED.has(this.pos) || !star(this.me)) return undefined;
+    const passes = this.reports.filter((r) => r.result.kind !== "run"), cuts = passes.filter((r) => (r.feats["rec.cut"] ?? 0) > 0).length;
+    return clamp(STAR.most + ((cuts + STAR.cuts * 5) / (passes.length + 5) - STAR.cuts) * STAR.thumb, STAR.least, STAR.top) + (1 - star(this.me)) * STAR.fade;
   }
 
   /** How much the quarterback trusts him right now, 0…100: their chemistry, moved by what he does with his chances today. */
@@ -557,6 +579,10 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    if (r.kind !== "run") {
+      const f = this.fedIn, ball = !!report.extra["tgt"];
+      this.fedIn = f.drive === this.drive ? { ...f, got: f.got || ball } : { drive: this.drive, got: ball, without: f.drive && !f.got ? f.without + 1 : 0 };
+    }
     const his = r.target === this.me.id;
     this.rota?.did({ drive: this.drive, carried: his && (r.kind === "run" || r.kind === "pass") ? r.yards - (r.kind === "pass" ? r.air : 0) : 0, lost: his && r.kind === "fum" });
     if (this.arcade) this.arcade = bookHeat(this.ball, r.heat, this.arcade);
@@ -619,7 +645,7 @@ export class CareerSession {
     const out: string[] = [];
     let run: { o: 0 | 1; n: number; y: number } | null = null;
     const flush = (end: string) => {
-      if (run && run.n > 0) out.push(`${run.o === this.side ? this.ask.us.ab : this.ask.them.ab}: ${run.n} ${run.n === 1 ? "play" : "plays"}, ${run.y} yards. ${end}`);
+      if (run && run.n > 0) out.push(`${run.o === this.side ? this.ask.us.ab : this.ask.them.ab}: ${run.n} ${run.n === 1 ? "play" : "plays"}, ${run.y} ${Math.abs(run.y) === 1 ? "yard" : "yards"}. ${end}`);
       run = null;
     };
     for (const p of plays) {

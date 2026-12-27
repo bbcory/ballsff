@@ -25,6 +25,8 @@ import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/pref
 import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
+import { small } from "@/components/rebuild/gameday/small";
+import { readFor, saidTwice, standing } from "@/components/rebuild/gameday/read-time";
 
 const STEP = 1 / 60;
 const Q = ["first", "second", "third", "fourth"];
@@ -115,6 +117,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 
   /** The opening tip (arcade): its words are read while the floor stands ready, then the night begins by itself. */
   const goNow = useRef<(() => void) | null>(null);
+  const said = useRef(new Map<string, number>());
   const read = useRef(0);
   /** What there is to say before the tip, and whether the scene before it has said it already: then the game goes straight on, without a card. */
   const tipWords = useRef("");
@@ -221,12 +224,20 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
-          setNote(notes[notes.length - 1]!);
+          // (The same small word twice a game at most: the grade counts it either way.)
+          const last = notes[notes.length - 1]!;
+          if (saidTwice(said.current, last.t)) setNote(last);
         }
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, stage, n, kits]);
+
+  // (Arcade: one box at a time, at the top beside the scoreboard, never across the floor. The newest has it.)
+  const [newest, setNewest] = useState<"note" | "word" | "badge">("word");
+  useEffect(() => void (note && setNewest("note")), [note?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (word && setNewest("word")), [word?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (badge && !badge.sig && setNewest("badge")), [badge?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!game || !stage) return <div className="fixed inset-0 z-50 bg-background" />;
   const [us, them] = game.score;
@@ -254,7 +265,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
   const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
   tipWords.current = tip ? tipText : "";
-  if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
+  if (tip && !goNow.current) read.current = Math.min(12, readFor(tipText)) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
   goNow.current = tip ? go : null;
   const checkIn = () => {
     go();
@@ -309,23 +320,27 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     ) : stage === "final" && result ? (
       <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(withWatched(ask, game.eng, result))} />
     ) : null;
+  const top = arcadeOn();
+  const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
+  const at = (was: string) => `pointer-events-none absolute inset-x-0 ${top ? "top-[10px] flex justify-center text-center [text-wrap:balance]" : was}`;
+  const fit = top ? { maxWidth: "min(240px, calc(100% - 500px))", lineHeight: 1.2 } : undefined;
   const hud = stage === "play" && shown && (
     <>
-      {note && (
-        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
-          <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
+      {note && free("note") && (
+        <div key={`note${note.n}`} className={at("top-[58px] text-center")}>
+          <span style={{ ...standing(note.t), ...fit }} className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
         </div>
       )}
-      {game.leaving && (
-        <div className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
-          <span className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
+      {game.leaving && free("word") && (
+        <div className={at("top-[58px] text-center")}>
+          <span style={fit} className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
         </div>
       )}
-      {word && game.leaving === null && (
-        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
-          <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
+      {word && game.leaving === null && free("word") && (
+        <div key={`word${word.n}`} className={at("top-[118px] text-center")}>
+          <span style={{ ...standing(word.text), ...fit }} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
       {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
@@ -334,15 +349,15 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
         </div>
       )}
-      {badge && !(badge.sig && own) && (
-        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
+      {badge && !(badge.sig && own) && free("badge") && (
+        <div key={`badge${badge.n}`} className={at("top-[88px] flex justify-center")}>
+          <span style={{ ...standing(badge.name), ...fit }} className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
           {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} />}
-          {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
+          {heat.keyed && <div className={`rounded-md bg-background/80 px-1.5 py-1 ${small("text-[10px]")} font-bold text-warning`}>They're keying on you. Find the open man.</div>}
         </div>
       )}
       <button
@@ -350,7 +365,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         // (With swipes it is a thumb held still: thumb.ts.)
         hidden={!offense || (arcadeOn() && readHoopPrefs().moves === "swipe")}
         onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
-        className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+        className={`absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 ${small("text-[11px]")} font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background`}
         style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
       >
         GET A SCREEN
@@ -429,13 +444,13 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
       <div className="max-h-full w-[min(540px,96%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-semibold text-muted-foreground">{result.won ? "Win" : "Loss"} · Final</div>
+            <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{result.won ? "Win" : "Loss"} · Final</div>
             <div className="font-display text-4xl leading-none tabular-nums">
               {us} {result.score[0]} <span className="text-muted-foreground">· {them} {result.score[1]}</span>
             </div>
           </div>
           <div className="text-center">
-            <div className="text-[11px] font-semibold text-muted-foreground">Your grade</div>
+            <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>Your grade</div>
             <div className="font-display text-5xl leading-none text-primary">{result.plays ? letter(result.grade) : "–"}</div>
           </div>
         </div>
@@ -450,11 +465,11 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
           ].map(([k, v]) => (
             <div key={k as string} className="border border-border py-1.5">
               <div className="font-display text-2xl leading-none tabular-nums">{Math.round(Number(v ?? 0))}</div>
-              <div className="text-[10px] font-semibold text-muted-foreground">{k}</div>
+              <div className={`${small("text-[10px]")} font-semibold text-muted-foreground`}>{k}</div>
             </div>
           ))}
         </div>
-        <div className="mt-1.5 text-center text-[11px] text-muted-foreground">
+        <div className={`mt-1.5 text-center ${small("text-[11px]")} text-muted-foreground`}>
           {s["fgm"]}/{s["fga"]} shots · {s["tpm"]}/{s["tpa"]} threes · {s["ftm"]}/{s["fta"]} free throws · {s["tov"]} {s["tov"] === 1 ? "turnover" : "turnovers"} · {s["pf"]} {s["pf"] === 1 ? "foul" : "fouls"} · of {level} minutes
         </div>
         {(good.length > 0 || bad.length > 0) && (

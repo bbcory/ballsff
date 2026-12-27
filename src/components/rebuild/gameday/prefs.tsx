@@ -8,6 +8,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
+import { small } from "@/components/rebuild/gameday/small";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 /** Camera angle, like the camera menu in a console football game. */
@@ -107,7 +108,7 @@ export function MovesPicker({ value, onChange }: { value: Moves; onChange: (m: M
     <div className="mt-2">
       <div className="mb-1 text-xs font-semibold text-muted-foreground">With the ball</div>
       <Pills label="With the ball" value={value} options={MOVES} onPick={onChange} />
-      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{MOVES.find((o) => o.v === value)?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{MOVES.find((o) => o.v === value)?.note}</p>
     </div>
   );
 }
@@ -117,7 +118,7 @@ export function SidesPicker({ value, onChange }: { value: Sides; onChange: (s: S
   return (
     <div>
       <Pills label="Which side you play" value={value} options={SIDES} onPick={onChange} />
-      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{cur?.note}</p>
     </div>
   );
 }
@@ -180,7 +181,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
   const toggle = (label: string, value: boolean, set: (v: boolean) => void) => (
     <button type="button" onClick={() => set(!value)} className="flex h-10 items-center justify-between rounded-xl border border-border bg-surface px-3 text-sm font-semibold">
       {label}
-      <span className={`rounded-full px-2 py-0.5 text-[11px] ${value ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>{value ? "On" : "Off"}</span>
+      <span className={`rounded-full px-2 py-0.5 ${small("text-[11px]")} ${value ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>{value ? "On" : "Off"}</span>
     </button>
   );
   return (
@@ -199,7 +200,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{LEVELS.find((o) => o.v === (prefs.level ?? "pro"))?.note} Applies from the next snap.</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{LEVELS.find((o) => o.v === (prefs.level ?? "pro"))?.note} Applies from the next snap.</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Camera</div>
       <div className="mt-1 grid grid-cols-4 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {CAM_OPTIONS.map((o) => (
@@ -208,7 +209,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{CAM_OPTIONS.find((o) => o.v === (prefs.cam ?? "standard"))?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{CAM_OPTIONS.find((o) => o.v === (prefs.cam ?? "standard"))?.note}</p>
       {arcade && (
         <>
           <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => update({ moves })} />
@@ -223,7 +224,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{cur?.note}</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Franchise games: you play (from your next game)</div>
       <div className="mt-1">
         <SidesPicker value={prefs.sides} onChange={(v) => update({ sides: v })} />
@@ -238,12 +239,12 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           <div className="mt-2 text-xs font-semibold text-muted-foreground">Stars on the field</div>
           <div className="mt-1 flex flex-wrap gap-1">
             {stars.slice(0, 12).map((x) => (
-              <button key={x.id} type="button" onClick={() => setStar(x.id)} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${x.id === shown.id ? "bg-primary text-primary-foreground" : x.mine ? "bg-secondary" : "border border-border text-muted-foreground"}`}>
+              <button key={x.id} type="button" onClick={() => setStar(x.id)} className={`rounded-full px-2 py-1 ${small("text-[11px]")} font-semibold ${x.id === shown.id ? "bg-primary text-primary-foreground" : x.mine ? "bg-secondary" : "border border-border text-muted-foreground"}`}>
                 {x.name}
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+          <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>
             <span className="font-semibold text-foreground">
               {shown.name} · {ABILITY[shown.ab].name}.
             </span>{" "}

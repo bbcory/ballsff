@@ -4,6 +4,7 @@ import { boxSummary, boxTables } from "@/lib/career/box";
 import type { BoxLine, BoxScore, CareerSport, MateLine, Squad } from "@/lib/career/contract";
 import { Page } from "@/components/rebuild/app/frame";
 import { Pills } from "@/components/rebuild/app/stage";
+import "@/components/rebuild/gameday/small";
 
 const WIDE = new Set(["C/A", "FG", "XP", "3PT"]);
 /** Columns that only ever hold a small number get less room, so a name fits beside seven of them on a phone. */

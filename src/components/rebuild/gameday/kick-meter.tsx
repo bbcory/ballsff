@@ -14,6 +14,7 @@ import { isSideways } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Stage } from "./stage3d";
 import { sfx, unlockGameSound } from "./sound";
+import { small } from "@/components/rebuild/gameday/small";
 
 /** Who is kicking it. */
 const KickerName = ({ p }: { p: { n: string; j?: string | undefined } | undefined }) =>
@@ -199,20 +200,20 @@ export function KickMeter({
         {scene?.who && kind !== "onside" && <KickerName p={kind === "fg" ? scene.who.off.K : scene.who.off.P} />}
         <p className="text-xs text-muted-foreground">{step === "aim" ? "Tap when the needle is in the middle." : kind === "onside" ? "Now tap while the bar is inside the band." : kind === "fg" ? "Now tap when the bar is past the line." : "Now tap when the bar is full."}</p>
 
-        <div className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Aim</div>
+        <div className={`mt-4 ${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>Aim</div>
         <div className="relative mt-1 h-8 overflow-hidden rounded-lg border border-border bg-surface-2">
           <div className="absolute inset-y-0 bg-success/40" style={{ left: `${50 - win * 50}%`, width: `${win * 100}%` }} />
           <div className="absolute inset-y-0 left-1/2 w-px bg-foreground/40" />
           <div ref={needle} className="absolute inset-y-0 -ml-[2px] w-1 rounded bg-foreground" style={{ left: "50%" }} />
         </div>
 
-        <div className="mt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Power</div>
+        <div className={`mt-3 ${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>Power</div>
         <div className={`relative mt-1 h-8 overflow-hidden rounded-lg border border-border bg-surface-2 ${step === "aim" ? "opacity-40" : ""}`}>
           <div ref={bar} className="absolute inset-y-0 left-0 bg-primary" style={{ width: "0%" }} />
           {kind === "fg" && <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${need * 100}%` }} />}
           {kind === "onside" && <div className="absolute inset-y-0 bg-success/40" style={{ left: `${ONSIDE.lo * 100}%`, width: `${(ONSIDE.hi - ONSIDE.lo) * 100}%` }} />}
         </div>
-        {kind === "fg" && <p className="mt-1 text-[11px] text-muted-foreground">{need >= 1 ? "This is at the very edge of his range: it needs a full bar." : "Anything past the line has the distance."}</p>}
+        {kind === "fg" && <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>{need >= 1 ? "This is at the very edge of his range: it needs a full bar." : "Anything past the line has the distance."}</p>}
 
         <button type="button" onPointerDown={tap} disabled={step === "done"} className="mt-4 h-14 w-full rounded-xl bg-primary font-display text-xl text-primary-foreground disabled:opacity-60">
           {step === "aim" ? "Set aim" : step === "power" ? "Kick" : "Away it goes"}

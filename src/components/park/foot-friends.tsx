@@ -14,6 +14,7 @@ import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
 import { Page, plain, TwoRoom, type RoomSays } from "@/components/park/two-room";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
+import { LeftGame, useKeptGame } from "@/components/park/kept-game";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
 import { FOOT_RULES, type FootRules } from "@/lib/park/football/rules";
@@ -125,7 +126,8 @@ export function FootFriends({
     const t = window.setTimeout(() => setWrong(true), 2500);
     return () => window.clearTimeout(t);
   }, [other]);
-  const g = room.game;
+  const kept = useKeptGame(room);
+  const g = kept.game;
   // TWO ON TWO together stays on this phone's screen until this phone's own person leaves it: the friend leaving (which ends
   // the room's game) must not take it away, he plays on with the computer (friends-two.tsx).
   const [mates, setMates] = useState<NonNullable<typeof g> | null>(null);
@@ -146,13 +148,14 @@ export function FootFriends({
           onLeave={() => {
             leftMates.current = mates.go.seed;
             setMates(null);
-            room.done();
+            kept.done();
           }}
         />
       </Suspense>
     );
   // (One frame before the effect above has it.)
   if (seed && seed !== leftMates.current) return null;
+  if (kept.left && foot && !together && !two && !cage) return <LeftGame {...kept.left} />;
   if (g && foot && !together && !two && !cage)
     return (
       <FootGameOn
@@ -167,7 +170,8 @@ export function FootFriends({
         rejoin={false}
         wire={g.wire}
         {...(to ? { to } : {})}
-        onDone={room.done}
+        onDone={kept.done}
+        onScore={kept.tally}
       />
     );
   if (wrong)
@@ -204,6 +208,7 @@ function FootGameOn({
   wire,
   to,
   onDone,
+  onScore,
 }: {
   code: string;
   seed: number;
@@ -218,6 +223,8 @@ function FootGameOn({
   wire: Wire;
   to?: number;
   onDone: ParkRoomView["done"];
+  /** The score and whether it is over, as they change (kept-game.tsx). */
+  onScore?: (score: readonly number[], over: boolean) => void;
 }) {
   const phone = useMemo(() => {
     const rules: FootRules = { ...FOOT_RULES, ...(to ? { to } : {}) };
@@ -317,6 +324,7 @@ function FootGameOn({
       const s = phone.state();
       // The one line about the other phone: the field draws it in its own frame (football/game.tsx, drive.note).
       // (Kept here too only so that this screen is drawn again when the words change.)
+      onScore?.(s.score, s.over);
       const say = s.over ? "" : words.say(s, performance.now()) || (lit.here && lit.far.waits(performance.now()) ? `The field is still loading for ${names[1 - k]!.trim().slice(0, 14) || "your friend"}.` : "");
       drive.note = say;
       setLine(say);

@@ -3,6 +3,7 @@
  * (nba/gameday/arcade-scene.ts: same names, same calls), so court3d.ts can be handed this instead and the game on it is
  * today's. Pick the place first (`choose`), then `ready()` brings in that place's file and no other.
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { colorsOf, finish, letters, softDot, type ArcadeKit, type Colors, type Keep } from "./kit";
 import { parkCourt } from "@/lib/park/court";
@@ -174,7 +175,7 @@ export class ParkSet {
 
   dispose() {
     this.arena.dispose();
-    for (const t of this.trash) t.dispose();
+    for (const t of this.trash) (t.dispose(), emptied(t));
   }
 }
 /** (The name court3d.ts knows it by.) */

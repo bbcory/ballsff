@@ -9,6 +9,7 @@ import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
 import { haptic } from "@/lib/haptics";
+import "@/components/rebuild/gameday/small";
 
 const sizeNeed = (b: BadgeDef["tiers"][number]["body"]) => [b?.minHt ? `${feet(b.minHt)} or taller` : "", b?.maxHt ? `${feet(b.maxHt)} or shorter` : "", b?.minWt ? `${b.minWt} lb or more` : "", b?.maxWt ? `${b.maxWt} lb or less` : "", b?.minArm ? `reach of ${b.minArm} in` : ""].filter(Boolean);
 

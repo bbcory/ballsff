@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { small } from "@/components/rebuild/gameday/small";
 
 const dot = (cx: number, cy: number, fill: string, r = 7) => <circle cx={cx} cy={cy} r={r} className={fill} />;
 
@@ -124,7 +125,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>
       <div className={`w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border${arcade ? " max-h-[100dvh] overflow-y-auto" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          <div className={`${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
             How to play · {i + 1} of {CARDS.length}
           </div>
           <button type="button" onClick={onClose} className="text-sm font-semibold text-muted-foreground">

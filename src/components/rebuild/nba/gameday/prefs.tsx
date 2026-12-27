@@ -9,6 +9,7 @@ import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { newPicture, setNewPicture } from "./look";
 import { startOver } from "./teach";
 import { SwipePicture } from "./thumb-help";
+import { small } from "@/components/rebuild/gameday/small";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
 export const CAMS: { v: CamAngle; label: string }[] = [
@@ -84,7 +85,7 @@ export function useHoopPrefs(): [HoopPrefs, (next: Partial<HoopPrefs>) => void] 
 function Pick<T extends string | number>({ title, value, options, onPick }: { title: string; value: T; options: { v: T; label: string }[]; onPick: (v: T) => void }) {
   return (
     <div className="mt-3">
-      <div className="text-[11px] font-semibold text-muted-foreground">{title}</div>
+      <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{title}</div>
       <div className="mt-1 flex gap-1.5">
         {options.map((o) => (
           <button key={String(o.v)} type="button" onClick={() => onPick(o.v)} className={`h-11 min-w-0 flex-1 px-1 text-xs font-semibold ${value === o.v ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
@@ -107,7 +108,7 @@ export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs;
       {!set && (
         <>
           <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
-          <p className="mt-1 text-[11px] text-muted-foreground">{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
+          <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
         </>
       )}
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
@@ -120,11 +121,11 @@ export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs;
           setPic(v === "new");
         }}
       />
-      <p className="mt-1 text-[11px] text-muted-foreground">New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
+      <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
       {arcade && <Pick title="Right thumb" value={prefs.moves} options={[{ v: "swipe", label: "Swipes" }, { v: "buttons", label: "Buttons" }]} onPick={(moves) => update({ moves })} />}
-      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">{arcade ? "How to play" : "Dribble moves"}</div>
+      <div className={`mt-3 ${small("text-[11px]")} font-semibold text-muted-foreground`}>{arcade ? "How to play" : "Dribble moves"}</div>
       {arcade && prefs.moves === "swipe" ? (
         <>
           <SwipePicture />

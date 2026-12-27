@@ -31,6 +31,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { TILES as OLD_TILES } from "./look-tiles";
 import { ARCADE_TILES } from "./look-tiles-arcade";
 import type { Shot } from "./player3d-view";
+import "@/components/rebuild/gameday/small";
 
 const ARCADE = arcadeOn();
 const TILES = ARCADE ? ARCADE_TILES : OLD_TILES;

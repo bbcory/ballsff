@@ -577,7 +577,6 @@ export class CareerGame {
     this.sat = null;
     this.satPlain = false;
     this.word = null;
-    this.toldBall = false;
     this.warm = null;
     this.scene = null;
     this.leaving = null;

@@ -23,7 +23,7 @@ import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
-import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf } from "./run";
+import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
 import { cast } from "../../tale/cast";
 import { FRIEND, beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
 import type { Names } from "../tale/names";
@@ -179,7 +179,7 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
       if (me) me.tr = clamp((me.tr ?? 60) + r.trust, 0, 100);
     }
     if (input?.show && w.stage === "college" && w.col) collegeCast(w);
-    notes.push(`${def?.name ?? "Practice"}: ${score}. ${r.points ? `${r.points} training point${r.points === 1 ? "" : "s"}.` : "Nothing earned this time."}`);
+    notes.push(`${def?.name ?? "Practice"}: ${score}. ${r.points ? `${r.points} training point${r.points === 1 ? "" : "s"}.` : turn(w, "drill-none", ["Nothing earned this time.", "Not enough for a training point.", "Short of a point today.", "No point for that one."])}`);
     if (score >= 90) facts.push({ k: "drill.best", v: drill[3] as string, t: `Best rep of the day in ${def?.name ?? "practice"}` });
     return step(w, facts, notes, player);
   }

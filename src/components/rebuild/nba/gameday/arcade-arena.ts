@@ -5,6 +5,7 @@
  * Scenery only: it never reads the game. The whole shell is one painted draw, every lamp another; the crowd is a few
  * instanced draws that move on the graphics chip. Feet: X across (0 = middle), Y up, Z along the floor (0 to 94).
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { BOARD_X, BOARD_Z } from "./arcade-floor";
 import { lightUp, RING, ROOM, type Room, type Style } from "./arcade-light";
@@ -1672,6 +1673,6 @@ export class ArcadeArena {
   }
 
   dispose() {
-    for (const o of this.trash) o.dispose();
+    for (const o of this.trash) (o.dispose(), emptied(o));
   }
 }

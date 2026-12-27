@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, gangDown, goesOn, keepIn, onHisWay, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, outOfTheWay, SHORT_OF, shortOf, toSide } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, gangDown, goesOn, keepIn, onHisWay, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, outOfTheWay, SHORT_OF, shortOf, toSide , getUp } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -134,5 +134,20 @@ describe("after the catch", () => {
     }
     for (const id of [...MORE.second, ...MORE.third, MORE.all]) expect(cheer.like).toHaveProperty(id);
     expect(new Set(Array.from({ length: 40 }, (_, i) => danceOf(i))).size).toBe(DANCES.length);
+  });
+});
+
+describe("getting up after a tackle", () => {
+  it("has a way for each case, never the man before's again, and never slower than it was", () => {
+    let last: string | undefined;
+    const seen: Record<string, number> = {};
+    for (let n = 0; n < 120; n++) {
+      const belly = n % 2 === 0, hard = n % 5 === 0, swagger = n % 3 === 0;
+      const g = getUp(belly, hard, swagger, last, Math.floor(n / 2) + Math.floor(n / 7));
+      expect(g.id).not.toBe(last);
+      expect(g.secs).toBeLessThanOrEqual(belly ? 0.65 : 0.76);
+      (last = g.id), (seen[g.id] = (seen[g.id] ?? 0) + 1);
+    }
+    expect(Object.keys(seen).length).toBe(6);
   });
 });
