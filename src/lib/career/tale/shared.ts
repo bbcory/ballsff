@@ -31,6 +31,14 @@ const close = (id: string, by: number): TaleEffect => ({ close: id, by });
 const respect = (id: string, by: number): TaleEffect => ({ respect: id, by });
 const did = (k: string): TaleEffect => ({ mark: k });
 const m = (thread: string, id: string, x: Omit<Moment, "id" | "thread">): Moment => ({ id: `all.${thread}.${id}`, thread: `all.${thread}`, ...x });
+/**
+ * A sport whose own story has a reporter and a kid of its own in high school (basketball: Dale Pruitt and Junie). There the two reporters and the
+ * kid by the fence stay quiet in high school and are met in college instead, so nobody has two of each at once.
+ */
+const OWN_IN_HS: Partial<Record<CareerSave["sport"], true>> = { nba: true };
+/** Where these two threads begin: in high school, or in college for a sport with its own. */
+const met: Test = (n) => (n.stage === "hs") !== !!OWN_IN_HS[n.save.sport];
+const MEET: Moment["stage"] = ["hs", "college"];
 
 // ---------------------------------------------------------------- 1. the parent
 
@@ -249,10 +257,10 @@ const PROMISE: Moment[] = [
 const OTHER = "Dale Crispin";
 const PRESS: Moment[] = [
   m("press", "the-light", {
-    kind: "talk", when: "after-game", stage: ["hs"], place: "tunnel", if: games(2),
+    kind: "talk", when: "after-game", stage: MEET, place: "tunnel", if: all(games(2), met),
     lines: [
       l("narrator", "Two people are waiting by the door. One has a notebook. The other has a light on a stick, and it's already on."),
-      l("writer", (n) => `${writer(n)}. I cover high schools. I've been here since your bus pulled in, so take your time.`),
+      l("writer", (n) => `${writer(n)}. I cover ${n.stage === "hs" ? "high schools" : "this league"}. I've been here since your bus pulled in, so take your time.`),
       l("other", `${OTHER}. I've got ninety seconds and forty thousand people who've never heard of you. Give them something.`),
       ...one("game",
         ["writer", "You looked over at your coach after nearly every play. I'd like to know what for.", won],
@@ -345,7 +353,7 @@ const PRESS: Moment[] = [
 
 const KID: Moment[] = [
   m("kid", "marker", {
-    kind: "talk", when: "after-game", stage: ["hs"], place: "tunnel", if: games(3),
+    kind: "talk", when: "after-game", stage: MEET, place: "tunnel", if: all(games(3), met),
     lines: [
       l("narrator", "There's a kid by the exit, eight or so, in a jersey down to his knees. He's got a marker and nothing to write on."),
       l("kid", "I'm going to play your position. I already told my school."),

@@ -5,7 +5,7 @@
  */
 import type { Moment, Test } from "../../tale/types";
 import {
-  act, after, age, all, any, b, calm, close, coach, coachTrust, DAD, drafted, first, has, hall, mark, myClub, myRec, near, not, note, pick, proYears, say, seasonWord, seasons, since, starting, summer, TAY, talking,
+  act, after, age, all, any, atMost, b, calm, close, coach, coachTrust, DAD, drafted, first, has, hall, mark, myClub, myRec, near, not, note, pick, proYears, say, seasonWord, seasons, since, starting, summer, TAY, talking,
   tays, W, week, year,
 } from "./read";
 
@@ -259,11 +259,13 @@ const ends: Moment[] = [
     act("A street two over from the yard. You have the address on a piece of paper because you were ashamed to ask for it."),
     act("There is a hoop over the garage. No net. The paint on the driveway is worn away in one spot, the spot Tay always missed from."),
     act("You have been standing at the door for a minute. Inside, somebody is telling a joke, and somebody is laughing."),
-    act("You remember a kitchen with the light off.", mark("left-the-kitchen")),
-    act("You remember that you were going to call on a Tuesday, and that it was Thursday.", mark("call-you-tomorrow")),
-    act("You remember an exclamation mark.", mark("exclamation-mark")),
-    act("You remember the twelfth.", mark("missed-the-twelfth")),
-    act("You remember saying \"you'll be great there\", and a letter being folded.", mark("said-youll-be-great")),
+    // (At most two, the heaviest first: the letter, the day you weren't there, the kitchen, then the small ones.)
+    ...atMost(2,
+      act("You remember saying \"you'll be great there\", and a letter being folded.", mark("said-youll-be-great")),
+      act("You remember the twelfth.", mark("missed-the-twelfth")),
+      act("You remember a kitchen with the light off.", mark("left-the-kitchen")),
+      act("You remember that you were going to call on a Tuesday, and that it was Thursday.", mark("call-you-tomorrow")),
+      act("You remember an exclamation mark.", mark("exclamation-mark"))),
     act("You knock."),
     tays("it's open. it's always open. who is it"),
   ]),

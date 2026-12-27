@@ -118,6 +118,9 @@ export const bell = (t: Words, m: More | Test = {}) => say(BELL, t, m);
 export const tays = (t: Words, m: More | Test = {}) => say(TAY, t, m);
 /** Only the first of these that is true is said. */
 export const first = (group: string, ...xs: TaleLine[]): TaleLine[] => xs.map((x) => ({ ...x, group }));
+/** Of these, in this order, no more than `k` are said: an ending looks back at two things, not at five. */
+export const atMost = (k: number, ...xs: TaleLine[]): TaleLine[] =>
+  xs.map((x, i) => ({ ...x, if: (n) => (x.if?.(n) ?? true) && xs.slice(0, i).filter((y) => y.if?.(n) ?? true).length < k }));
 export const pick = (id: string, t: string, lines: TaleLine[], fx: TaleEffect[] = [], when?: Test): TaleChoice => ({ id, t, ...(when ? { if: when } : {}), ...(lines.length ? { lines } : {}), ...(fx.length ? { do: fx } : {}) });
 export const near = (by: number, who = BELL): TaleEffect => ({ close: who, by });
 export const rate = (by: number, who = BELL): TaleEffect => ({ respect: who, by });

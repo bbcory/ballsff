@@ -4,7 +4,7 @@
  */
 import type { Moment, Test } from "../../tale/types";
 import {
-  act, after, age, all, any, askedFor, B, b, bell, better, calm, close, coach, door, drafted, fans, first, full, has, hall, hisClub, hisCollege, hisCollegeAvg, hisPick, hisRec, isIn, kneed, lucky, mark, metBefore, metNow,
+  act, after, age, all, any, askedFor, atMost, B, b, bell, better, calm, close, coach, door, drafted, fans, first, full, has, hall, hisClub, hisCollege, hisCollegeAvg, hisPick, hisRec, isIn, kneed, lucky, mark, metBefore, metNow,
   moved, myClub, myCollege, myRec, near, nextIsHim, not, note, onClub, orSilent, pick, proYears, PRUITT, quiet, rate, respect, say, seasonWord, seasons, silent, since, starting, summer, talking, tays, together, week, year,
 } from "./read";
 import { said } from "./five";
@@ -161,12 +161,12 @@ const knee: Moment = {
   ],
   choices: [
     pick("go", "Go. You'll miss a day of practice.", [
-      act((n) => `A gym with the lights half on. ${B(n)} is in a folding chair under the basket, brace out straight. There is one ball. He has been rolling after it.`),
+      act((n) => `A gym with the lights half on. ${B(n)} is on a bench under the basket, brace out straight. There is one ball. He has been rolling after it.`),
       ...first("chair",
         bell("You're late. Last time it was the ankle and you were here in a day.", mark("showed-up")),
         bell("If you're here to say it got easier, it did. For everybody.", mark("said-easier")),
         bell("I'm not going to cry. I did that already. It was Tuesday.", silent),
-        bell("I've made two hundred and six from this chair. I'm counting the ones that roll back.")),
+        bell("I've made two hundred and six from this bench. I'm counting the ones that roll back.")),
       act("You get the rebound. You pass. He shoots. Neither of you says anything until two hundred and fifty."),
     ], [near(3), rate(1), coach(-2), note("went-to-the-chair"), quiet(false)]),
     pick("call", "Call him. Every Sunday, at seven.", [act("The first one he doesn't pick up. The second one he picks up and says nothing, and you hear a ball. The third one he says: \"It's six where I am.\"")], [near(2), note("called-sundays"), quiet(false)]),
@@ -352,7 +352,7 @@ const ends: Moment[] = [
     act((n) => `${B(n)} is at the far basket, getting his own rebounds.`),
     ...first("say",
       bell("I had your locker next to mine and I still never beat you to the gym. I'm starting today. You're late.", mark("same-side")),
-      bell("You pulled up a chair for me once. I brought two. You're late.", mark("went-to-the-chair")),
+      bell("You sat down on a bench with me once. I kept you the other end of this one. You're late.", mark("went-to-the-chair")),
       bell("You asked me once how it really was. Nobody else did. It was bad. Also, you're late.", mark("asked-really")),
       bell("There's carpet on this one now. By the door. You're late.", mark("halfway-gym")),
       bell("You're late."),
@@ -377,11 +377,13 @@ const ends: Moment[] = [
     act((n) => `They ask you, at the end, who was the toughest. You say ${full(n)}. You say it into eleven microphones.`),
     act("That night you write it to him too, so he has it from you."),
     act("You look under it before you go to sleep. Delivered."),
-    act("You think about a corkboard, and a pin that could have been empty.", all(mark("piled-on"), not(mark("said-sorry")))),
-    act("You think about a page nine, and who it was for.", mark("page-nine")),
-    act("You think about a road map with a pencil dot on it, and a year when you were pretty busy.", mark("too-busy")),
-    act("You think about a tunnel, and one word, and how you left it at one.", mark("said-his-name")),
-    act("You think about a folding chair, and a day when you had a game tomorrow.", mark("said-nothing")),
+    // (At most two, the heaviest first: his knee, what was in the paper, the year you were busy, then the small ones.)
+    ...atMost(2,
+      act("You think about a bench under a basket, and a day when you had a game tomorrow.", mark("said-nothing")),
+      act("You think about a corkboard, and a pin that could have been empty.", all(mark("piled-on"), not(mark("said-sorry")))),
+      act("You think about a road map with a pencil dot on it, and a year when you were pretty busy.", mark("too-busy")),
+      act("You think about a page nine, and who it was for.", mark("page-nine")),
+      act("You think about a tunnel, and one word, and how you left it at one.", mark("said-his-name"))),
     tays((n) => `${b(n)} asked me how you're doing. i said ask him yourself. he said he's asking me`),
   ]),
 ];
