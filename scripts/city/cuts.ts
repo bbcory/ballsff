@@ -1,0 +1,312 @@
+/**
+ * City · FRESH CUTS inside (city/three-insides.md, job 5): you in the middle chair, the camera looking at your face in the wide mirror with the back
+ * of your head near; eight cuts and four beards, one tap, the barber steps in, the cape snaps, a second of clippers, and it is on your head. Drag
+ * to spin the chair. A trial page, nothing in the app: bun scripts/city/corner-serve.ts, then /cuts.html. ?still=1: no waiting (for pictures).
+ * The mirror is not drawn twice: everything in the room is built a second time behind the glass, turned round.
+ */
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { loadFull, person } from "./full";
+import { type FullPerson, wear } from "./people";
+
+const still = new URLSearchParams(location.search).has("still");
+(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
+await loadFull();
+
+const [CORAL, CREAM, TEAL, INK, WHITE, WOOD, NAVY] = ["#e8735a", "#f3e6cc", "#1f8f95", "#20242c", "#f4f4f0", "#8a5a3c", "#27324f"];
+const me = { hair: "curls", beard: "none" };
+const you = (): FullPerson => ({
+  id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
+  look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
+  day: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]), night: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]),
+  pose: "b_sit", pack: "nba-offball", holds: null,
+});
+const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
+  const day = wear(["polo", top, CREAM], ["track", low, CREAM], ["runner", WHITE, TEAL, WHITE], ["none", top, CREAM]);
+  return { id, name: id, age: 40, doing: "", story: "", size, look: { skin, hero: { head, face, frame: "soft", hair: { style: hair[0], color: hair[1] }, beard: { style: beard[0], color: beard[1] } } }, day, night: day, pose, ...(pose === "b_sit" ? { pack: "nba-offball" as const } : {}), holds: null, head: big };
+};
+// The barber; the old man in the far chair who is never getting a cut; the kid who waits.
+const BARBER = others("barber", 0.95, "#c78d63", "j", ["slick", "#15110f"], ["mustache", "#15110f"], { smile: 0.4 }, WHITE, INK, "i_tall");
+const OLD = others("old", 0.93, "#603a26", "r", ["shaved", "#c9c6c0"], ["beard", "#d9d6d0"], { age: 1, lids: 0.6 }, "#69704a", "#5d6673", "b_sit");
+const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
+
+const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
+const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat(color, more));
+  m.position.set(...at);
+  m.castShadow = m.receiveShadow = true;
+  to.add(m);
+  return m;
+};
+const rod = (to: THREE.Object3D, r: number, h: number, at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat(color, more));
+  m.position.set(...at);
+  m.castShadow = true;
+  to.add(m);
+  return m;
+};
+const paint = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => {
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  draw(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+const Z = 2.3;
+/** Everything that is in the room. Called twice: the room, and the room in the glass. */
+function room() {
+  const g = new THREE.Group();
+  // Checkered floor.
+  const tiles = paint(128, 128, (x) => { x.fillStyle = CREAM; x.fillRect(0, 0, 128, 128); x.fillStyle = "#3a2a26"; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64); });
+  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+  tiles.repeat.set(11, 5);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.6 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.z = 6;
+  floor.receiveShadow = true;
+  g.add(floor);
+  // The wall across from the mirror (seen in it): a window on the street, the pole turning in it, the door.
+  box(g, [26, 12, 0.3], [0, 6, 12], "#c9785c");
+  const street = paint(512, 256, (x) => {
+    const sky = x.createLinearGradient(0, 0, 0, 150); sky.addColorStop(0, "#8fd0cc"); sky.addColorStop(1, "#f6e2c0"); x.fillStyle = sky; x.fillRect(0, 0, 512, 256);
+    for (const [px, w, h, c] of [[20, 90, 120, "#e8735a"], [120, 70, 90, "#f3e6cc"], [200, 110, 140, "#a5533c"], [330, 80, 100, "#1f8f95"], [420, 80, 130, "#d8c39a"]] as const) { x.fillStyle = c; x.fillRect(px, 190 - h, w, h); x.fillStyle = "#20242c55"; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) x.fillRect(px + 12 + i * (w / 3.4), 200 - h + j * 26, 10, 14); }
+    x.fillStyle = "#6d6a66"; x.fillRect(0, 190, 512, 66); x.fillStyle = "#d8d2c4"; x.fillRect(0, 190, 512, 8);
+  });
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshBasicMaterial({ map: street }));
+  win.position.set(-3, 5.6, 11.8);
+  win.rotation.y = Math.PI;
+  g.add(win);
+  for (const dx of [-4, -1.3, 1.3, 4]) box(g, [0.16, 4.3, 0.2], [-3 + dx, 5.6, 11.75], WOOD);
+  for (const dy of [-2, 2]) box(g, [8.2, 0.18, 0.2], [-3, 5.6 + dy, 11.75], WOOD);
+  box(g, [3, 7.4, 0.2], [5.5, 3.7, 11.8], TEAL);
+  box(g, [2.4, 3.4, 0.1], [5.5, 5.2, 11.68], "#cfe8ea");
+  const stripes = paint(64, 128, (x) => { x.fillStyle = WHITE; x.fillRect(0, 0, 64, 128); for (let i = -2; i < 6; i++) { x.fillStyle = i % 2 ? "#c0392b" : "#24508f"; x.beginPath(); x.moveTo(0, i * 32); x.lineTo(64, i * 32 + 32); x.lineTo(64, i * 32 + 48); x.lineTo(0, i * 32 + 16); x.fill(); } });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.4, 20), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.4 }));
+  pole.position.set(1.8, 5.6, 11.4);
+  g.add(pole);
+  for (const y of [4.3, 6.9]) rod(g, 0.42, 0.2, [1.8, y, 11.4], "#c9c6c0", { metalness: 0.6, roughness: 0.3 });
+  // A radio on a shelf, and his posters.
+  box(g, [2.2, 0.15, 0.7], [-9, 4.2, 11.5], WOOD);
+  box(g, [1.5, 0.8, 0.5], [-9, 4.7, 11.5], NAVY);
+  for (const x of [-0.35, 0.35]) rod(g, 0.22, 0.05, [-9 + x, 4.7, 11.22], CREAM).rotation.x = Math.PI / 2;
+  // Three chairs; yours is the middle one and turns.
+  const chair = (x: number) => {
+    const c = new THREE.Group();
+    c.position.set(x, 0, Z);
+    rod(c, 0.75, 0.16, [0, 0.08, 0], "#9aa0a8", { metalness: 0.7, roughness: 0.3 });
+    rod(c, 0.2, 1.5, [0, 0.8, 0], "#9aa0a8", { metalness: 0.7, roughness: 0.3 });
+    g.add(c);
+    return c;
+  };
+  const seats = [chair(-5.2), chair(0), chair(5.2)];
+  // The waiting bench, by the wall.
+  box(g, [4.2, 0.3, 1.2], [8.6, 1.5, 9.6], WOOD);
+  for (const x of [6.8, 10.4]) box(g, [0.2, 1.5, 1], [x, 0.75, 9.6], INK);
+  return { g, pole, seats };
+}
+const seatFor = (c: THREE.Group, y: number) => {
+  box(c, [1.7, 0.35, 1.6], [0, y - 0.18, 0], "#a5533c", { roughness: 0.5 });
+  box(c, [1.5, 1.2, 0.3], [0, y + 0.45, -0.85], "#a5533c", { roughness: 0.5 });
+  for (const x of [-0.92, 0.92]) box(c, [0.18, 0.18, 1.5], [x, y + 0.75, 0], WOOD);
+};
+
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
+r.shadowMap.enabled = true;
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#7a4438");
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const sun = new THREE.DirectionalLight("#fff0d6", 2.2);
+sun.position.set(5, 12, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -6 });
+sun.shadow.normalBias = 0.03;
+scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
+const real = room(), glass = room();
+glass.g.scale.z = -1;
+scene.add(real.g, glass.g);
+// The mirror's own things: its frame, the counter under it with the jar of blue water and its combs, and the wall round it. In the room only.
+const wall = "#d98a6c";
+box(scene, [26, 4, 0.2], [0, 10.6, 0], wall);
+for (const x of [-11.5, 11.5]) box(scene, [3, 6, 0.2], [x, 5.6, 0], wall);
+box(scene, [26, 2.4, 0.2], [0, 1.2, 0], wall);
+for (const y of [2.5, 8.6]) box(scene, [20.2, 0.22, 0.3], [0, y, 0.05], WOOD);
+for (const x of [-10, -3.4, 3.4, 10]) box(scene, [0.18, 6.1, 0.3], [x, 5.55, 0.05], WOOD);
+box(scene, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
+rod(scene, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
+for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(scene, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
+rod(scene, 0.14, 0.5, [1.7, 2.68, 0.5], WHITE);
+rod(scene, 0.12, 0.42, [2.05, 2.64, 0.45], CORAL);
+const pane = new THREE.Mesh(new THREE.PlaneGeometry(20, 6), new THREE.MeshBasicMaterial({ color: "#cfe8ea", transparent: true, opacity: 0.07, depthWrite: false }));
+pane.position.set(0, 5.55, 0.01);
+scene.add(pane);
+
+/** Somebody in the room and in the glass at once. */
+function both(p: FullPerson, x: number, z: number, turn: number, y = 0) {
+  const two = [real, glass].map((room) => {
+    const o = person(p, false, false, 1);
+    o.ath.root.position.set(x, y, z);
+    o.ath.root.rotation.y = turn;
+    room.g.add(o.ath.root);
+    return o;
+  });
+  return { two, seat: two[0]!.seat, gone: () => two.forEach((o) => (o.ath.root.removeFromParent(), o.gone())), at: (nx: number, nz: number, t: number) => two.forEach((o) => (o.ath.root.position.set(nx, y, nz), (o.ath.root.rotation.y = t))) };
+}
+let spin = 0, want = 0;
+let self = both(you(), 0, Z, Math.PI);
+const seatY = self.seat ?? 2.1;
+for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY));
+const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75);
+both(OLD, -5.2, Z, Math.PI);
+both(KID, 8.4, 9.6, Math.PI * 1.15, -0.1);
+// The cape, his clippers, and what falls on the floor.
+const capes = [real, glass].map((room) => {
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.55, 2.3, 28, 1, true), mat(CREAM, { side: THREE.DoubleSide, roughness: 0.55 }));
+  c.position.set(0, seatY + 0.85, Z - 0.1);
+  c.visible = false;
+  room.g.add(c);
+  return c;
+});
+const tools = [real, glass].map((room) => {
+  const t = box(room.g, [0.16, 0.42, 0.14], [1, 5, Z], INK, { roughness: 0.3 });
+  t.visible = false;
+  return t;
+});
+const flecks: THREE.Mesh[] = [];
+const sweep = () => {
+  for (let i = 0; i < 26; i++) {
+    const [a, d] = [Math.random() * 6.28, 0.7 + Math.random() * 1.1];
+    for (const room of [real, glass]) flecks.push(box(room.g, [0.12, 0.02, 0.05], [Math.cos(a) * d, 0.02, Z + Math.sin(a) * d], "#1d1512"));
+  }
+  while (flecks.length > 104) flecks.shift()!.removeFromParent();
+};
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+const head = new THREE.Vector3();
+const size = () => {
+  const [w, h] = [innerWidth, innerHeight];
+  r.setSize(w, h, false);
+  camera.aspect = w / h;
+  self.two[0]!.ath.root.updateMatrixWorld(true);
+  self.two[0]!.ath.headAnchor.getWorldPosition(head);
+  const wide = w > h;
+  camera.fov = wide ? 24 : 40;
+  camera.position.set(wide ? 3.3 : 2.6, head.y + 1.3, Z + (wide ? 6.6 : 7.4));
+  camera.lookAt(wide ? 0.1 : 0.2, head.y - (wide ? 0.55 : 1.5), -Z);
+  camera.updateProjectionMatrix();
+};
+
+const say = document.getElementById("say")!;
+const speak = (t: string) => { say.textContent = t; say.style.opacity = t ? "1" : "0"; };
+speak(SAYS.sit[Math.floor(Math.random() * SAYS.sit.length)]!);
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
+let busy = false, said = 0, cutting = -1;
+const walked = { x: -2.3 };
+const stand = (to: number) => new Promise<void>((ok) => {
+  const from = walked.x, t0 = performance.now(), for_ = still ? 1 : 260;
+  const go = () => {
+    const u = Math.min(1, (performance.now() - t0) / for_);
+    walked.x = from + (to - from) * u * u * (3 - 2 * u);
+    barber.at(walked.x, Z + 0.1, Math.PI * (walked.x > -1.6 ? 0.6 : 0.75));
+    u < 1 ? requestAnimationFrame(go) : ok();
+  };
+  go();
+});
+async function put(kind: "hair" | "beard", id: string) {
+  if (busy || me[kind] === id) return;
+  busy = true;
+  me[kind] = id;
+  press();
+  speak("");
+  await stand(-1.3);
+  for (const c of capes) c.visible = true;
+  cutting = performance.now();
+  await wait(1000);
+  cutting = -1;
+  self.gone();
+  self = both(you(), 0, Z, Math.PI + spin);
+  if (kind === "hair") sweep();
+  await wait(150);
+  for (const c of capes) c.visible = false;
+  await stand(-2.3);
+  speak(SAYS.done[said++ % SAYS.done.length]!);
+  busy = false;
+}
+
+// The poster: a head for each cut, taken once from the man himself.
+const faces = (() => {
+  const shot = new THREE.Scene();
+  shot.environment = scene.environment;
+  const lamp = new THREE.DirectionalLight("#fff0d6", 1.8);
+  lamp.position.set(2, 6, 8);
+  shot.add(new THREE.HemisphereLight("#ffffff", "#8a6a5a", 1.6), lamp);
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
+  const side = 112;
+  r.setPixelRatio(1);
+  r.setSize(side, side, false);
+  const was = me.hair;
+  const out = CUTS.map((c) => {
+    me.hair = c.id;
+    const o = person(you(), false, false, 1);
+    shot.add(o.ath.root);
+    o.ath.root.updateMatrixWorld(true);
+    const at = o.ath.headAnchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.75, 0));
+    cam.position.set(at.x + 0.85, at.y + 0.15, at.z + 3.1);
+    cam.lookAt(at);
+    r.setClearColor("#f3e6cc", 1);
+    r.render(shot, cam);
+    const url = r.domElement.toDataURL("image/png");
+    shot.remove(o.ath.root);
+    o.gone();
+    return url;
+  });
+  me.hair = was;
+  r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  return out;
+})();
+const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
+  const el = document.getElementById(id)!;
+  for (const [i, c] of list.entries()) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset["kind"] = kind;
+    b.dataset["id"] = c.id;
+    b.innerHTML = art ? `<img alt="" src="${art[i]}"><span>${c.name}</span>` : c.name;
+    b.addEventListener("click", () => void put(kind, c.id));
+    el.append(b);
+  }
+};
+const press = () => document.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String(me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
+row("cuts", CUTS, "hair", faces);
+row("beards", CHIN, "beard");
+press();
+document.getElementById("out")!.addEventListener("click", () => history.back());
+
+let drag: number | null = null;
+r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));
+addEventListener("pointerup", () => (drag = null));
+addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); });
+addEventListener("resize", size);
+size();
+let last = performance.now();
+const frame = (now: number) => {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  spin += (want - spin) * Math.min(1, dt * 10);
+  self.at(0, Z, Math.PI + spin);
+  for (const room of [real, glass]) (room.pole.rotation.y += dt * 1.6, (room.seats[1]!.rotation.y = Math.PI + spin));
+  for (const c of capes) c.rotation.y = spin;
+  for (const t of tools) {
+    t.visible = cutting >= 0;
+    if (cutting >= 0) t.position.set(-0.55 + Math.sin(now / 90) * 0.18, head.y + 0.25 + Math.sin(now / 37) * 0.04 + Math.sin(now / 210) * 0.25, Z + Math.cos(now / 160) * 0.2);
+  }
+  r.render(scene, camera);
+  if (!still) requestAnimationFrame(frame);
+};
+frame(last);
+// (For pictures: put something on him, spin him, and draw.)
+Object.assign(window, { cuts: { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) }, READY: true });
