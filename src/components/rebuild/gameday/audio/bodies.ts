@@ -1035,6 +1035,17 @@ export const MAKERS = {
       slap(o, r, t, 6, near(r, 2500, 0.15), 0.6 * a);
     }
   }),
+  /** A drive run into a man who is there: chest on chest, dull and short, and the air out of one of them. */
+  chest: whole(0.24, (o, r) => {
+    for (const [f, gone, a] of [
+      [196, 0.07, 0.7],
+      [298, 0.06, 0.85],
+      [452, 0.04, 0.45],
+    ] as const)
+      ring(o, 0.001, near(r, f, 0.09), gone, near(r, a, 0.2), 0.004, 0.08);
+    slap(o, r, 0.001, 16, near(r, 850, 0.12), 0.45);
+    rush(o, r, 0.012, near(r, 0.12, 0.15), 1300, 700, 0.8, 0.16, 0.12, 2);
+  }),
   // ── the run after a catch ──
   /** Held off: the heel of a hand into the front of his pads, and it stays there. */
   stiff: whole(0.2, (o, r) => {
@@ -1376,6 +1387,7 @@ export type SoundId = keyof typeof MAKERS;
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
   gold: 4,
+  chest: 4,
   hike: 5,
   throwHard: 4,
   throwSoft: 4,
