@@ -22,7 +22,7 @@ type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
-export function TwoOnTwo({ off, def, kit, who, onWho, onRow, onLeave }: { /** His touchdowns in a row have changed: who covers him next goes by it. */ onRow?: (row: number) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, row = 0, onRow, onLeave }: { /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
   const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
@@ -51,7 +51,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onRow, onLeave }: { /** Hi
       next: () => null,
       makes: (o, feel) => {
         const d = at.current.drive;
-        if (d.over) return null;
+        if (d.over || stands.current !== wanted.current) return null;
         const s = twoOnTwo(o, d, feel);
         s.arm = throwsNow.current;
         // (Before the very first snap there is a sentence to read.)
@@ -93,7 +93,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onRow, onLeave }: { /** Hi
           const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
           first.on = false;
           words.current?.frame(null, project0);
-          rows.current?.(now.row);
+          rows.current?.((wanted.current = now.row), false);
           setClosed({ row: now.row, was: was.row, best: was.best });
         }
       },
@@ -103,7 +103,11 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onRow, onLeave }: { /** Hi
   const closing = useRef(false);
   const rows = useRef(onRow);
   rows.current = onRow;
+  /** The next down waits until those are there who belong to it. */
+  const stands = useRef(row), wanted = useRef(row);
+  stands.current = row;
   const again = useCallback(() => {
+    rows.current?.(wanted.current, true);
     at.current.drive = newDrive(at.current.drive);
     setDrive(at.current.drive);
     setTried(null);
