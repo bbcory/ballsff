@@ -9,6 +9,7 @@ import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/fo
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
 import { countWeek, weekWord } from "@/lib/park/football/two/week";
+import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
@@ -69,7 +70,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
         const pre = s.phase === "pre";
         if (c.of !== s || c.pre !== pre) (c.of = s), (c.pre = pre), (c.since = c.now);
         setFlying(s.flying);
-        const mine = s.wr === s.me, over = !!d.over, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0 }, d.down, first.told, c.now) : null;
+        const mine = s.wr === s.me, over = !!d.over, he = (seen as unknown) instanceof YouThrow ? (seen as unknown as YouThrow) : null, word = first.on && !over ? twoWord({ pre, t: c.now - c.since, seesMe: s.seesMe, thrown: !s.gone0, throws: !!he, rushed: !!he?.rushTells }, d.down, first.told, c.now) : null;
         const due = first.on && !over && (mine || (!s.carry && !s.flying)) ? firstWord(s, first.ball) : null;
         setBall(due);
         const aim = s.free.ball?.aim;
@@ -79,7 +80,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, row = 0,
           pushTo(push.current, aim.x - s.me.x, aim.y - s.me.y);
         }
         const busy = s.flying || !!s.carry || !!s.end || over;
-        words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy, word }, project);
+        words.current?.frame({ me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy && !he, word, rusher: he && he.gone0 ? he.rushMan : null }, project);
       },
       dances: () => pickNow(picking.current),
       ended: (seen) => {
