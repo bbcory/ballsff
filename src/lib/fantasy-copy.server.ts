@@ -13,7 +13,7 @@
  * directly, as before.
  */
 import { copyKey, decideCopy, storable, type CopyKind, type StoredCopy } from "./fantasy-copy";
-import { runInBackground } from "./background.server";
+import { runAfterReply, runInBackground } from "./background.server";
 import { recordPerf } from "./perf.server";
 
 export interface CopySpec<T> {
@@ -186,7 +186,7 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
     if (decision === "stale") {
       // Show it now; build the new one after the reply. A server that can't work
       // after replying builds now instead, so the copy never goes stale for good.
-      if (runInBackground(() => rebuildCopy(spec, { fromRead: false }))) refreshing = true;
+      if (runAfterReply(() => rebuildCopy(spec, { fromRead: false }))) refreshing = true;
       else {
         const tb = Date.now();
         const data = await rebuildCopy(spec, { fromRead: true });
@@ -198,13 +198,15 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
     return { ...(state.copy.data as object), refreshing } as T & { refreshing: boolean };
   }
   const tb = Date.now();
-  const job = rebuildCopy(spec, { fromRead: true, want: state.version });
+  const start = () => rebuildCopy(spec, { fromRead: true, want: state.version });
   // A saved copy from before the league changed (or an old one): never make the person wait on the
   // rebuild (Dec 18, 2026: these waits ran 30-110 s during games). Answer with the saved copy marked
   // refreshing and keep building after the reply; the league signal pushes the new one to open screens,
   // and they re-ask every 3 s as a backup (engine-queries copyPoll).
   if (state.copy && state.copy.data != null) {
-    const kept = runInBackground(() => job);
+    // Dec 26, 2026: the rebuild starts just after the reply. Started before it, it slowed this very answer
+    // (median 1.5 s held against 0.4 s for the same read with no rebuild).
+    const kept = runAfterReply(start);
     // Dec 21, 2026: the 2 s head start almost never paid off. From Dec 18 to 21, 661 reads waited it out and 7
     // builds made it in time (builds take 10 s and more), and a busy build held the timer up, so the wait was
     // ~4 s. With somewhere to keep building, answer with the saved copy at once; the new one arrives through the
@@ -214,6 +216,7 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
       recordPerf({ source: "server", screen: spec.screen, path: "held", ms: Date.now() - t0, leagueId: spec.leagueId });
       return { ...(state.copy.data as object), refreshing: true } as T & { refreshing: boolean };
     }
+    const job = start();
     const quick = await Promise.race([
       job.then((d) => ({ d }), () => null),
       new Promise<null>((r) => setTimeout(() => r(null), MISS_HEAD_START_NO_BG_MS)),
@@ -222,13 +225,9 @@ export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing
       recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
       return { ...(quick.d as object), refreshing: false } as T & { refreshing: boolean };
     }
-    if (kept) {
-      touchRead(key, state.copy.readAt);
-      recordPerf({ source: "server", screen: spec.screen, path: "held", ms: Date.now() - t0, leagueId: spec.leagueId });
-      return { ...(state.copy.data as object), refreshing: true } as T & { refreshing: boolean };
-    }
   }
-  const data = await job;
+  // (One build per key at a time: this joins the one above if it is still going.)
+  const data = await start();
   recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
   return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
 }

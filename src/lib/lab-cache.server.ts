@@ -36,6 +36,11 @@ export async function durableFeed<T>(key: string, freshMs: number, staleMs: numb
   return (await durable(key, freshMs, staleMs, build, false)).value;
 }
 
+/** durableFeed that also says whether an older copy was served while a new one builds. */
+export async function durableFeedMeta<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<{ value: T; rebuilding: boolean }> {
+  return durable(key, freshMs, staleMs, build, false);
+}
+
 async function durable<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>, checkSource: boolean): Promise<{ value: T; rebuilding: boolean }> {
   const run = () => {
     const cur = inflight.get(key) as Promise<T> | undefined;
@@ -72,8 +77,13 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
         // The rebuild must outlive this response. A bare promise is dropped by the worker once
         // the reply is sent, which left old copies in place until they aged out and the next
         // visitor waited for the whole build. waitUntil keeps it alive.
-        const { runInBackground } = await import("./background.server");
-        if (!runInBackground(() => run())) void run().catch(() => null);
+        // It starts just after the reply, never beside it (background.server runAfterReply).
+        const { runAfterReply } = await import("./background.server");
+        const again = async () => {
+          const now = memory.get(key);
+          if (!now || Date.now() - now.builtAt >= freshMs) await run();
+        };
+        if (!runAfterReply(again)) void run().catch(() => null);
         return { value: data.payload as T, rebuilding: true };
       }
     }

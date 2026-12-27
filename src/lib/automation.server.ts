@@ -42,7 +42,7 @@ const WARM_OLDER_THAN_MS = 3 * 3600_000;
 /** Rebuild each active league's trade value board when its saved copy is 3+ hours old. */
 export async function warmValueBoards() {
   const started = Date.now();
-  const { valueBoardKey, buildLabBoard } = await import("./admin-trade-lab.server");
+  const { valueBoardKey, buildSavedBoard } = await import("./admin-trade-lab.server");
   const { labCacheBuiltAt, primeLab } = await import("./lab-cache.server");
   const leagues = await activeNflLeagues();
   let warmed = 0, fresh = 0, failed = 0, left = 0;
@@ -51,7 +51,7 @@ export async function warmValueBoards() {
     const key = await valueBoardKey(l.id);
     const at = await labCacheBuiltAt(key);
     if (at && Date.now() - at < WARM_OLDER_THAN_MS) { fresh++; continue; }
-    try { await primeLab(key, () => buildLabBoard(l.id)); warmed++; } catch (e) { failed++; console.error("[value-board-warm]", l.id, e); }
+    try { await primeLab(key, () => buildSavedBoard(l.id)); warmed++; } catch (e) { failed++; console.error("[value-board-warm]", l.id, e); }
   }
   return { leagues: leagues.length, warmed, fresh, failed, left };
 }

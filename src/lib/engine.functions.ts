@@ -1067,7 +1067,7 @@ export const leagueTradeDeadline = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const w = await (await tx()).tradeWindow(data.leagueId);
-    return { deadlineWeek: w.deadlineWeek, open: w.open, closesAt: w.closesAt, now: Date.now() };
+    return { deadlineWeek: w.deadlineWeek, open: w.open, closesAt: w.closesAt, eliminatedOpen: w.eliminatedOpen, now: Date.now() };
   });
 
 export const leagueTrades = createServerFn({ method: "POST" })
