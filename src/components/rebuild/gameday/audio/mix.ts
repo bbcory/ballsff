@@ -43,7 +43,11 @@ export function prepare(ids: readonly SoundId[]) {
     setTimeout(pump, 400);
   }
 }
+let held = false;
+/** While a court is being built nothing is made: that time is the loading's. (The line waits; nothing is lost.) */
+export const holdMaking = (on: boolean) => void (held = on);
 function pump() {
+  if (held) return void setTimeout(pump, 120);
   const t0 = performance.now();
   try {
     while (performance.now() - t0 < SLICE) {

@@ -1255,7 +1255,8 @@ else if ( kind == ${K.fshirt} ) {
 else if ( kind == ${KIND.shoe} ) {
   float x = ax - 0.113; float y = vR.y, z = vR.z; float s = y - 0.0375 - 0.010 * smoothstep( 0.10, 0.15, z );
   col = shoeC; float side = step( 0.016, abs( x ) );
-  col = mix( col, accentC, aa( abs( ( y - 0.066 ) - ( z - 0.012 ) * -0.62 ) - 0.0105 - 0.05 * max( 0.0, 0.03 - z ) ) * side * step( y, 0.108 ) );
+  // Ours: three drops that grow toward the toe.
+  col = mix( col, accentC, aa( min( min( length( vec2( z + 0.002, y - 0.074 ) ) - 0.0062, length( vec2( z - 0.022, y - 0.064 ) ) - 0.0084 ), length( vec2( z - 0.052, y - 0.058 ) ) - 0.0108 ) ) * side );
   col = mix( col, accentC, aa( - ( z - 0.112 ) - 0.25 * ( y - 0.05 ) ) ); col = mix( col, accentC, aa( z + 0.040 ) * step( 0.05, y ) );
   float lace = step( abs( x ), 0.0165 ) * step( 0.066, y ) * step( z, 0.098 ) * step( 0.022, z );
   col = mix( col, mix( shoeC * 0.55, soleC, aa( abs( fract( z * 82.0 ) - 0.5 ) - 0.27 ) ), lace );

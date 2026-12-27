@@ -21,6 +21,8 @@ export const YOURS = {
   high: { pace: 20, more: 0.5, air: [0.95, 2] },
   /** On the run his throw is so many times as far off at full speed; hit as he throws, so many times. */
   running: 2.2, hit: 4,
+  /** So long after it has left his hand the picture stays with him (seconds). */
+  sees2: 0.18,
   /** The mate's corner sees his way as soon as the other one does. */
   sees: 0.9,
   /** The rusher: where he waits, after how long he comes, how fast (a share of his own full speed), how late he sees where he goes. */
@@ -70,6 +72,10 @@ export class YouThrow extends TwoOnTwo {
   }
   override set feel(f: Feel) {
     setFeel(this.free, [this.one, this.mate, ...this.corners, this.you, this.rushMan], f);
+  }
+  /** The ball has only just left his hand: the picture is still his. */
+  get justThrew() {
+    return this.gone >= 0 && !this.kept && this.t - this.gone < YOURS.sees2;
   }
   /** Which of his two men stands on that side now (as the buttons lie). */
   man(side: "left" | "right"): Man {

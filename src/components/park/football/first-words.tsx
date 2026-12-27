@@ -7,12 +7,13 @@ import { ArrowUp } from "lucide-react";
 import type { RefObject } from "react";
 import type { FirstWord } from "@/lib/park/football/one/first";
 import type { CoverWord } from "@/lib/park/football/one/first-cover";
+import type { SideWord } from "@/lib/park/football/two/sides";
 
 /** Every word there is, on either side of the ball. */
-export type Word = FirstWord | CoverWord;
+export type Word = FirstWord | CoverWord | SideWord;
 
-const TEXT: Record<Word, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run", stay: "Stay with him", back: "Caught! Run", stop: "Get him" };
-const AT: Record<Word, string> = { stay: "bottom-[152px] left-[var(--al,1.5rem)]", back: "bottom-[152px] left-[var(--al,1.5rem)]", stop: "bottom-[152px] left-[var(--al,1.5rem)]", run: "left-0 top-0", jump: "bottom-[152px] right-[var(--ar,1.5rem)]", take: "bottom-[152px] left-[var(--al,1.5rem)]" };
+const TEXT: Record<Word, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run", stay: "Stay with him", back: "Caught! Run", stop: "Get him", move: "Move", pass: "Throw: tap hard, hold high", aside: "Step aside!", on: "Stay on him", eyes: "Watch his eyes" };
+const AT: Record<Word, string> = { move: "bottom-[152px] left-[var(--al,1.5rem)]", aside: "bottom-[152px] left-[var(--al,1.5rem)]", on: "bottom-[152px] left-[var(--al,1.5rem)]", eyes: "bottom-[152px] left-[var(--al,1.5rem)]", pass: "bottom-[152px] right-[var(--ar,1.5rem)]", stay: "bottom-[152px] left-[var(--al,1.5rem)]", back: "bottom-[152px] left-[var(--al,1.5rem)]", stop: "bottom-[152px] left-[var(--al,1.5rem)]", run: "left-0 top-0", jump: "bottom-[152px] right-[var(--ar,1.5rem)]", take: "bottom-[152px] left-[var(--al,1.5rem)]" };
 /** Room for it at the edges of the picture (pixels): beside it, over it, under it. */
 const EDGE = { side: 84, top: 170, foot: 24 };
 /** As tall as he is on the picture, about. */
@@ -39,7 +40,7 @@ export function FirstWords({ word, spot, push }: { /** Turned to where his thumb
         // (A sign on a pole: right over the spot it hid the man who stands beside it.)
         <i className="mx-auto block w-1 rounded-b-full bg-foreground" style={{ height: POLE }} aria-hidden />
       ) : (
-        <i className={`absolute -bottom-1.5 h-4 w-4 rotate-45 bg-foreground ${word === "jump" ? "right-10" : "left-10"}`} aria-hidden />
+        <i className={`absolute -bottom-1.5 h-4 w-4 rotate-45 bg-foreground ${word === "jump" || word === "pass" ? "right-10" : "left-10"}`} aria-hidden />
       )}
     </div>
     </>

@@ -1,5 +1,5 @@
-/** TWO ON TWO, he is the quarterback himself. Off: nobody can choose it. Turning it on is this one line; Cory plays it first. */
-export const YOU_THROW = { on: false };
+/** TWO ON TWO, he is the quarterback himself. On since batch 23; turning it off is this one line. */
+export const YOU_THROW = { on: true };
 /** (Pages on this PC can look at it early with ?qb=me; that is not in the app people get.) */
 const early = (): boolean => import.meta.env?.DEV === true && typeof window !== "undefined" && window.location.search.includes("qb=me");
 export const youThrowOn = (): boolean => YOU_THROW.on || early();

@@ -3,6 +3,7 @@ import { parkField } from "@/lib/park/field";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
+import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { leapShot } from "./air-leap";
 import { feelOf, LOOKS } from "./feel";
@@ -41,6 +42,8 @@ export function airShot(s: AirPractice): CamWant {
   if (s instanceof YouCover) return facing(s);
   // (Until the ball is gone: the arm comes through in the last tenth of his wind-up.)
   if (s instanceof TwoOnTwo && (s.gone0 || s.thrownAway)) return behindHim(s);
+  // (It was he himself who threw: a moment more, or he never sees his own throw.)
+  if (s instanceof YouThrow && s.justThrew) return behindHim(s);
   if (s instanceof TwoOnTwo && s.forWhom !== s.me) return theirs(s);
   const m = s.me, w = s.free, b = w.ball, up = b && s.flying ? b : null;
   const flip = s.mode === "corner";
@@ -85,6 +88,8 @@ export class AirCam {
   /** Tight feels: what the shot wants besides being where he is (yards), as far as it has come. */
   private aside: [number, number] = [0, 0];
   private room = 0;
+  /** Whose place that is counted from, and where he was: in the same down it can become another man (he throws, and is the one it goes to). */
+  private from: { s: AirPractice; id: string; x: number; y: number } | null = null;
   shot(s: AirPractice, dt: number, cut = false, /** A new line-up comes after this one, with a cut: the camera needn't find its way back. */ fresh = false): CamWant {
     const want = this.follow(s, dt, cut);
     this.scored = cut || !fresh || (s instanceof TwoOnTwo && s.forWhom !== s.me) || s.carry?.over !== "touchdown" || (s.mode === "corner" && s.free.held !== s.me.id) ? 0 : Math.min(1, this.scored + dt / SCORED.in);
@@ -109,6 +114,9 @@ export class AirCam {
       this.room = cut ? 0 : this.room + ((chased ? AFTER.back : past) - this.room) * (1 - Math.exp(-AFTER.pace * dt));
       want = { ...want, back: want.back + this.room };
       const m = s.me, to = [want.fx - m.x, want.fy - m.y] as const, k = cut ? 1 : 1 - Math.exp(-base.speed * dt);
+      // (Then it goes over from where it is, it doesn't jump.)
+      if (this.from?.s === s && this.from.id !== m.id) this.aside = [this.aside[0] + this.from.x - m.x, this.aside[1] + this.from.y - m.y];
+      this.from = { s, id: m.id, x: m.x, y: m.y };
       this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];
       want = { ...want, fx: m.x + this.aside[0], fy: m.y + this.aside[1], speed: look.follow, orbit: want.orbit === undefined ? undefined : (base.orbit ?? 0) + (want.orbit - (base.orbit ?? 0)) * look.swing } as CamWant;
     }

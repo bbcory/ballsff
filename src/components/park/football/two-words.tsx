@@ -16,6 +16,10 @@ export interface TwoPicture {
   you: boolean;
   open: boolean;
   word: TwoWord | null;
+  /** The two who have just walked in, each with his name, and the line about them; null: nothing. */
+  them?: { men: readonly { x: number; y: number; n: string }[]; does: string } | null;
+  /** The man who comes for the one who throws: nothing stands over him. */
+  rusher?: { x: number; y: number } | null;
 }
 export interface TwoWordsHandle {
   frame(p: TwoPicture | null, at: At): void;
@@ -30,12 +34,15 @@ const put = (el: HTMLElement | null, p: readonly [number, number, number, boolea
   el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${how}`;
 };
 export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
-  const you = useRef<HTMLDivElement>(null), ring = useRef<HTMLElement>(null), bubble = useRef<HTMLDivElement>(null), push = useRef<HTMLDivElement>(null), last = useRef<TwoWord | null>(null);
+  const you = useRef<HTMLDivElement>(null), ring = useRef<HTMLElement>(null), bubble = useRef<HTMLDivElement>(null), push = useRef<HTMLDivElement>(null), last = useRef<TwoWord | null>(null), names = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)], line = useRef<HTMLDivElement>(null), was = useRef("");
   const [word, setWord] = useState<TwoWord | null>(null);
+  const [them, setThem] = useState<{ names: readonly string[]; does: string } | null>(null);
   useImperativeHandle(ref, () => ({
     frame(p, at) {
       if ((p?.word ?? null) !== last.current) setWord((last.current = p?.word ?? null));
-      put(you.current, p?.you ? at(p.me.x, p.me.y, 2.5) : null);
+      // (Not over the man who comes for him: from straight ahead he would be behind it.)
+      const r9 = p?.rusher, hides = !!p && !!r9 && Math.hypot(r9.x - p.me.x, r9.y - p.me.y) < 6.2;
+      put(you.current, p?.you && !hides ? at(p.me.x, p.me.y, 2.5) : null);
       const r = ring.current, a = p?.open ? at(p.me.x - 1.25, p.me.y, 0.03) : null, b = p?.open ? at(p.me.x + 1.25, p.me.y, 0.03) : null;
       if (r) {
         r.style.visibility = a?.[3] && b?.[3] ? "visible" : "hidden";
@@ -46,9 +53,13 @@ export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
           r.style.transform = `translate(${((a[0] + b[0]) / 2).toFixed(1)}px, ${((a[1] + b[1]) / 2).toFixed(1)}px) translate(-50%, -50%)`;
         }
       }
+      const t = p?.them ?? null, key = t ? `${t.men.map((m) => m.n).join()}|${t.does}` : "";
+      if (key !== was.current) (was.current = key), setThem(t ? { names: t.men.map((m) => m.n), does: t.does } : null);
+      names.forEach((el, i) => put(el.current, t ? at(t.men[i]!.x, t.men[i]!.y, 2.6) : null));
       if (!p) return;
       const w = p.word;
-      if (w) put(bubble.current, w === "away" ? at(p.passer.x, p.passer.y, 2.7) : at(p.me.x, p.me.y, 3.9));
+      // (To the one who throws it is said beyond the field's middle, where nobody stands; "Step aside!" at his feet.)
+      if (w) put(bubble.current, w === "away" ? at(p.passer.x, p.passer.y, 2.7) : w === "throws" ? at(p.passer.x, p.passer.y + 25, 0) : w === "step" ? at(p.me.x, p.me.y - 2.2, 0) : at(p.me.x, p.me.y, 3.9));
       if (w === "away" && p.way) pushTo(push.current, p.way[0] - p.me.x, p.way[1] - p.me.y);
     },
   }));
@@ -61,6 +72,16 @@ export const TwoWords = forwardRef<TwoWordsHandle>(function TwoWords(_, ref) {
           <i className="absolute -left-5 -top-[78px] grid h-10 w-10 place-items-center rounded-full bg-foreground text-background">
             <ArrowUp className="h-7 w-7" strokeWidth={3.5} />
           </i>
+        </div>
+      )}
+      {them?.names.map((n, i) => (
+        <div key={n} ref={names[i]} className="invisible absolute left-0 top-0 whitespace-nowrap rounded-lg bg-background/85 px-2 py-1 font-display text-lg leading-none text-foreground">
+          {n}
+        </div>
+      ))}
+      {them && (
+        <div ref={line} role="status" className="absolute left-1/2 top-[4.5rem] -translate-x-1/2 whitespace-nowrap rounded-xl bg-background/85 px-3 py-1.5 text-[13px] font-bold leading-none text-foreground">
+          {them.does}
         </div>
       )}
       {word && (

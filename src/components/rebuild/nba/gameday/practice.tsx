@@ -17,6 +17,7 @@ import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
+import { holdMaking } from "@/components/rebuild/gameday/audio/mix";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { loadAthletes } from "../../athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
@@ -359,6 +360,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The court that has been shown (a new one, after the phone took the old one's graphics away, is built again first). */
   const shownCourt = useRef<object | null>(null);
 
+  // (The sounds are made once the court is up, not while it loads: audio/mix.ts.)
+  useEffect(() => {
+    holdMaking(!up && !no3d && !failed);
+    return () => holdMaking(false);
+  }, [up, no3d, failed]);
   /** A game that comes from outside (the park, a career, two phones) brings its own men and colors. */
   const brought = !!online;
   useEffect(() => {
