@@ -32,6 +32,8 @@ export interface PlaceCtx {
   shine: FloorShine;
   keep: Keep;
   scene: THREE.Scene;
+  /** ONE ON ONE at the Cage: how many he has won in a row as this game opens (lib/park/court.ts). Left out = none. */
+  row?: number;
 }
 
 export interface Lights {

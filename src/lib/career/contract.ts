@@ -205,6 +205,8 @@ export interface CareerPlayer {
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */
   part: Ratings;
+  /** How well he has been playing, 0…1 (career/form.ts, arcade). Missing on careers from before it (Dec 27, 2026). */
+  form?: number;
   /** Training points not placed yet. */
   points: number;
   /** Ceiling raises earned by feats and not placed yet. */
@@ -351,6 +353,17 @@ export interface GrowthTable {
   age(pos: CareerPos, age: number): { gain: number; fade: number };
   /** Which attributes are "the body" and fade first. */
   physical: string[];
+  /**
+   * One lesson a game (arcade): all a game teaches goes to one rating he used, this much of it, and not a little to twenty. (Less than all of
+   * it: a rating he uses lifts his overall more than the twenty small bits did.) Left out: this sport grows as it always has.
+   */
+  lesson?: number;
+  /**
+   * How he plays decides how fast he grows and how far (arcade: career/form.ts). `of`: what a lazy and a good thumb's games are worth at each position
+   * (`GameResult.hand`). `pace`: what a lazy and a good game teach, against an ordinary one. `shut`: so many points before every ceiling stay shut to a
+   * man in no form (`shutAt`: another number at a position). `weigh`: how much one game moves his form, by stage. `full`: this many plays are a whole game's say. Left out: it doesn't.
+   */
+  hand?: { of: Partial<Record<CareerPos, readonly [lazy: number, good: number]>>; pace: readonly [number, number]; shut: number; shutAt?: Partial<Record<CareerPos, number>>; weigh: Partial<Record<Stage, number>>; full: number };
 }
 
 export interface EngineKit {
@@ -496,6 +509,11 @@ export interface GameResult {
   badgeXp: Record<string, number>;
   /** Badge id → times it fired, for the list after the game. */
   fired: Record<string, number>;
+  /**
+   * Arcade, a game he played himself: how he answered what was asked of him, 0…1 on average, and over how many plays. Not what came of it, which is
+   * his ratings and luck too. Growing follows it (math.ts `growFrom`).
+   */
+  hand?: { v: number; n: number };
   /** Wear added, 0…10. */
   wear: number;
   injury?: { what: string; weeks: number };
@@ -618,7 +636,7 @@ export interface WorldKit<W = unknown> {
   create(input: { player: CareerPlayer; seed: number; year: number }): W;
   now(w: W, p: CareerPlayer): Now;
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
-  act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
+  act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number; /** The week's answers do what they say, in what he is shown (week.ts). */ show?: boolean }): Step<W>;
   /** The game a "game" todo stands for. */
   ask(w: W, p: CareerPlayer, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk;
   /** A game's result from ratings alone (mode "sim"). */
@@ -640,6 +658,10 @@ export interface WorldKit<W = unknown> {
   scenes?: Scene[];
   /** How good his staff is with each growth group (the keys of `GrowthTable.groups`): 1 = ordinary, about 0.8 to 1.3. */
   coaching?(w: W): Record<string, number>;
+  /** How far he is to his next training point, 0…1 (a sport that gives them in parts). */
+  toward?(w: W): number;
+  /** That much of a training point on top (0…1), and the whole ones it made. */
+  give?(w: W, part: number): { world: W; points: number };
   /** The story changed how a coach feels about him (−100…100 step, usually 3 to 8). Move that coach's trust by about a third of it. */
   nudge?(w: W, who: "coach" | "posCoach", by: number): W;
   /** What goes on the shelf card for this career. */

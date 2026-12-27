@@ -25,6 +25,8 @@ export class Board {
   private callT = 0;
   private pts: [number, number] = [0, 0];
   private key = "";
+  /** Seconds the left number still stands large, after it went up (only where a place asks for it). */
+  private up = 0;
 
   /** `at` = where each copy hangs: its bottom corners left to right as seen, and how tall it is. */
   constructor(
@@ -77,7 +79,7 @@ export class Board {
       c.fillStyle = g;
       c.fillRect(0, 0, 512, 56);
       word(c, k.title, 256, 28, 38, css(k.letter), { max: 420 });
-      word(c, String(this.pts[0]), 128, 108, 86, k.home, { max: 180, lean: 0 });
+      word(c, String(this.pts[0]), 128, 108, this.up > 0 ? 106 : 86, this.up > 0 ? "#fffaf0" : k.home, { max: this.up > 0 ? 220 : 180, lean: 0 });
       word(c, String(this.pts[1]), 384, 108, 86, k.away, { max: 180, lean: 0 });
       star(c, 256, 108, 20, css(k.star));
     }
@@ -98,9 +100,11 @@ export class Board {
     this.callT = 2.4;
     this.paint();
   }
-  setScore(home: number, away: number) {
+  /** `jump`: the left number stands large and pale for a moment when it has gone up. */
+  setScore(home: number, away: number, jump = false) {
     const key = `${home}|${away}`;
     if (key === this.key) return;
+    if (jump && this.key !== "" && home > this.pts[0]) this.up = 0.34;
     this.key = key;
     this.pts = [home, away];
     if (!this.call) this.paint();
@@ -111,6 +115,7 @@ export class Board {
       this.call = null;
       this.paint();
     }
+    if (this.up > 0 && (this.up -= dt) <= 0 && !this.call) this.paint();
     return Math.min(1, Math.max(0, this.callT));
   }
 }

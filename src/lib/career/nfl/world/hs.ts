@@ -97,7 +97,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   const fresh: string[] = [];
   // Schools that play FBS the fall he arrives.
   for (const s of schoolsIn(w.start + 1)) {
-    const v = interestOf(w.seed, s.ab, p.pos, w.start, hs.stars, (bump[s.ab] ?? 0) + (hs.visits.includes(s.ab) ? 12 : 0) + hs.run.grades.length * 1.5);
+    const v = interestOf(w.seed, s.ab, p.pos, w.start, hs.stars, (bump[s.ab] ?? 0) + (hs.visits.includes(s.ab) ? 12 : 0) + (hs.camps?.includes(s.ab) ? CAMP : 0) + hs.run.grades.length * 1.5);
     hs.interest[s.ab] = v;
     if (v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
@@ -110,6 +110,17 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
   for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });
   return fresh;
+}
+
+/** How much more a school wants him once its coaches have seen him at a camp. */
+const CAMP = 9;
+/** A weekend camp: the school nearest to an offer that hasn't made one sees him up close. It offers then and there, or it is close now. */
+export function campSeen(w: NflWorld, hs: HsState, p: CareerPlayer, facts: Fact[]): string | null {
+  const next = Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab) && !hs.camps?.includes(ab)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  if (!next) return null;
+  (hs.camps ??= []).push(next[0]);
+  const fresh = refreshInterest(w, hs, p, facts);
+  return `${school(next[0]).name} saw you up close${fresh.includes(next[0]) ? " and offered" : " and is watching you now"}.`;
 }
 
 /** Stars after a game: a big night moves the needle, a bad one pulls it back. */

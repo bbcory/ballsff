@@ -38,9 +38,17 @@ const CASES: Record<string, { play: string; id: string; do: Thumb }> = {
   leap: { play: "cross", id: "thLeap", do: (s, t) => { const d = front(s); return ((d < 2.5 && d > 1.3) || t > 4) && to(s, (m) => far(m, s.qb) > 9); } },
   peekR: { play: "flood", id: "thPeekR", do: (s, t) => t > 0.55 && to(s, (m) => m.x > s.qb.x + 3 && far(m, s.qb) < 12.5) },
   peekL: { play: "flood", id: "thPeekL", do: (s, t) => t > 0.8 && to(s, (m) => m.x < s.qb.x - 3 && far(m, s.qb) < 12.8) },
+  // (On fire, and he goes over the first man who stands before him. The word is said by hand 8 frames after the jump, if the rules don't.)
+  head: { play: "pitch", id: "pkOver", do: (s) => { s.lit.o = true; return false; } },
   pitch: { play: "pitch", id: "qbPitchLot", do: () => false }, pitchOld: { play: "pitch", id: "qbPitch", do: () => false },
 };
-let clock = 0;
+let clock = 0, sprung = -1, whom = "";
+function leap(s: Any, k: number) {
+  if (k === 0) (sprung = -1), (whom = ""); s.lit.o = true; const c = s.phase === "run" && !s.result ? s.carrier() : null; if (!c) return;
+  if (sprung < 0) { const f = s.ents.filter((e: Any) => e.side === "d" && e.pose !== "down" && e.stun <= 0 && !e.blk).map((e: Any) => [far(e, c), e]).sort((a: Any, b: Any) => a[0] - b[0])[0]; if (f && f[0] < 3.4 && (f[1].y - c.y) > 0.5 && c.pose !== "down") (sprung = k), (whom = f[1].id), s.events.push("hurdle"); }
+  const f = whom && s.byId.get(whom); if (f && k - sprung < 60) { f.stun = 1.3; f.vx = f.vy = 0; }
+  if (f && k === sprung + 16) s.events.push(`beat:hurdle:${c.id}:${whom}:2`);
+}
 /** (The game plays the ordinary pitch at the Lot. `pitch` films the Lot's own in its place, `pitchOld` the ordinary one.) */
 let swap = false;
 const aim = (c: Any, snap: boolean) => st.aim({ flip: false, lift: 0, speed: 6, orbit: 0, ...c }, g, snap);
@@ -62,7 +70,7 @@ function down(c: (typeof CASES)[string], seed: number, see: (s: Any, t: number, 
   const frame = () => { clock += g; mine(); st.events(s, s.events.splice(0)); aim(wide(s), t === 0); st.frame(s, kit, over(), g); };
   for (let k = 0; k < 50; k++) frame();
   s.snap();
-  for (let k = 0, over2 = 0; k < 700 && over2 < N("after", 200); k++) { if (s.result) over2++; if (!thrown && s.phase === "live") thrown = c.do(s, t); game.step(); frame(); t += g; if (see(s, t, over(), kit) === true) break; }
+  for (let k = 0, over2 = 0; k < 700 && over2 < N("after", 200); k++) { if (s.result) over2++; if (!thrown && s.phase === "live") thrown = c.do(s, t); if (c.id === "pkOver") leap(s, k); game.step(); frame(); t += g; if (see(s, t, over(), kit) === true) break; }
   dress.off();
 }
 for (const [name, c] of Object.entries(CASES)) {
@@ -71,14 +79,14 @@ for (const [name, c] of Object.entries(CASES)) {
   let hit = -1, filmed = 0; const came: string[] = [];
   for (let seed = N("seed", 1); seed < N("seed", 1) + N("tries", 14) && !filmed; seed++) { hit = -1;
     let id = ""; eye.render = () => undefined;
-    down(c, seed, (s) => { if (/^c[tl]/.test(c.id)) { const r = his(s, c.id); if (r) id = c.id; return !!r; } const r = st.rigs.get(s.qb.id); if (/^(th|qbPitch)/.test(r?.doing ?? "")) { id = r.doing; return true; } return s.phase === "run" && c.play !== "pitch"; });
+    down(c, seed, (s) => { if (/^(c[tl]|pk)/.test(c.id)) { const r = his(s, c.id); if (r) id = c.id; return !!r; } const r = st.rigs.get(s.qb.id); if (/^(th|qbPitch)/.test(r?.doing ?? "")) { id = r.doing; return true; } return s.phase === "run" && c.play !== "pitch"; });
     came.push(id || "-"); if (id === c.id) hit = seed;
     await new Promise((ok) => setTimeout(ok));
     if (hit < 0) continue;
   const cols = 10, sheet = Object.assign(document.createElement("canvas"), { width: cols * 190, height: 2 * 230 }), x = sheet.getContext("2d")!;
   const gaps: number[] = []; let man: Any = null, t0 = -1, n = 0, m = 0, left = -1, gap = 9; const every = N("every", c.id.startsWith("cl") ? 0.17 : c.id.startsWith("ct") ? 0.115 : 0.055);
   down(c, hit, (s, t, over, kit) => {
-    const r = /^c[tl]/.test(c.id) ? (man ??= his(s, c.id)) : st.rigs.get(s.qb.id); if (t0 < 0 && r && /^(th|qbPitch|c[tl]Lot)/.test(r.doing)) t0 = t;
+    const r = /^(c[tl]|pk)/.test(c.id) ? (man ??= his(s, c.id)) : st.rigs.get(s.qb.id); if (t0 < 0 && r && /^(th|qbPitch|c[tl]Lot|pkOver)/.test(r.doing)) t0 = t;
     if (t0 < 0) return;
     // (When it has left his hand, and how far from it it was the frame before.)
     const d = Math.min(...[0, 1].map((i) => r.ath.palm(i, v).distanceTo(st.ball.position)));

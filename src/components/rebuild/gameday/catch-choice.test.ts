@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { type Asked, BROUGHT, chooseCatch, fits } from "./catch-choice";
+import { type Asked, BROUGHT, chooseCatch, fits, ASIDE, goesOn, tightCatch } from "./catch-choice";
 import { HANDS_AT } from "./hands-at";
 
 const ball = (o: Partial<Asked> & { at?: [number, number, number] } = {}): Asked => {
@@ -18,6 +18,26 @@ function thrown(n: number): Asked[] {
 }
 
 describe("which catch for which ball", () => {
+  it("takes one both hands can have with both, when there is a man on him, and never has none where there is one", () => {
+    const one = /^(ctStab|ctRake|ctScoop1|ctPin|ctOneRun|ctFarOne)$/;
+    let had = 0, now = 0;
+    for (const c of thrown(400)) {
+      const at = { ...c, foe: { ...(c.foe ?? { id: "d", ahead: 0, right: 0.3, side: "right" as const, hands: false, up: false }), far: 1 } } as Asked, a = chooseCatch(at, []), b = tightCatch(at, []);
+      if (a) expect(b).not.toBeNull();
+      if (at.hands === "both") (had += a && one.test(a.id) ? 1 : 0), (now += b && one.test(b.id) ? 1 : 0);
+    }
+    expect(had).toBeGreaterThan(3);
+    expect(now).toBeLessThan(had / 2);
+  });
+  it("has one for a ball that comes down his spine as he runs away from it, a step aside; and goes on with it when it is settled anew", () => {
+    const c = { n: 1, stance: "run", way: "away", side: "middle", at3: { ahead: -0.07, right: 0, high: 0.76 }, hands: "both", ends: "caught", foe: null } as unknown as Parameters<typeof chooseCatch>[0];
+    expect(chooseCatch(c, [])).toBeNull();
+    const one = chooseCatch(c, [], ASIDE)!;
+    expect(Math.hypot(one.left.ahead, one.left.right)).toBeLessThanOrEqual(ASIDE);
+    const anew = goesOn({ ...c, n: 2, at3: { ahead: -0.03, right: -0.03, high: 0.74 } }, one);
+    expect([anew?.id, anew?.flip]).toEqual([one.id, one.flip]);
+    expect(goesOn({ ...c, at3: { ahead: 0.3, right: 0, high: 0.05 } }, one)).toBeNull();
+  });
   it("has its hands where the ball is, within what a body can be brought", () => {
     for (const c of thrown(300)) {
       const x = chooseCatch(c, []);

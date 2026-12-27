@@ -1,10 +1,10 @@
 /**
- * Arcade basketball: everything on the screen that explains the right thumb. The ring at the feet of the man a tap goes to, one lesson
+ * Arcade basketball: everything on the screen that explains the right thumb. The quiet ring at the feet of the man a tap goes to (the loud one is yours: court3d.ts), one lesson
  * with a moving thumb, the name of the move he just made, and the same swipes as one small picture. What to say when: teach.ts.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
-import { CALLED, glassTime, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
+import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal, sayOf } from "./teach";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -22,10 +22,10 @@ export interface ThumbHelpHandle {
 
 export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons and names (the ring is always there). */ teach: boolean }>(function ThumbHelp({ teach }, ref) {
   const ring = useRef<HTMLDivElement>(null);
-  const point = useRef<SVGSVGElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
+  const [park, setPark] = useState(false);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
   const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "" });
   // (Taken away, not only faded: with motion turned down there is no fade.)
@@ -41,10 +41,13 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   };
   useImperativeHandle(ref, () => ({
     did(k) {
-      learn(k);
       const q = st.current;
+      // (Walking and shooting are done all the time: written down once.)
+      if (STAYS.includes(k) && ((q.l ??= readLearned())[k] ?? 0) > 0) return;
+      learn(k);
       q.l = readLearned();
-      if (q.on === k) stop(performance.now(), 2500);
+      // (From walking to shooting there is no waiting: he stands there with the ball.)
+      if (q.on === k) (stop(performance.now(), STAYS.includes(k) ? 600 : 2500), STAYS.includes(k) && (q.trip = ""));
     },
     named(kind) {
       if (!teach || learn(`named_${kind}`) > TEACH.names) return;
@@ -68,12 +71,26 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         // (Not behind a card, a pause or the loading screen: the game has to be moving.)
         const going = q.n >= 0 && s.n > q.n;
         q.n = s.n;
-        if (teach && !going && q.on) stop(t, 1000);
+        // (A pause in the middle of it: what has to be said once is said again when it goes on.)
+        if (teach && !going && q.on) {
+          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take";
+          stop(t, again ? 300 : 1000);
+          if (again) q.trip = "";
+        }
         if (teach && going) {
           q.l ??= readLearned();
           // (One new line a possession, whatever came of it; and it goes when the ball does.)
           const trip = `${s.trips} ${s.offTeam}`;
-          if (q.on && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
+          const stays = !!q.on && STAYS.includes(q.on);
+          // (Said once means read once: it counts from when it has stood there long enough.)
+          if (q.on === "guard" && !q.l["guard"] && t > q.until - TEACH.showMs + 1200) (learn("guard"), (q.l = readLearned()));
+          // (And this one from when it has been gold while he had it before his eyes.)
+          if (q.on === "take" && !q.l["take"] && t > q.until - TEACH.showMs + 900 && goldSteal(s, me)) (learn("take"), (q.l = readLearned()));
+          // (Staying in front of him doesn't use up the turn: what to do there comes right after it.)
+          if (q.on === "guard" && t > q.until - TEACH.showMs + 2200) (stop(t, 0), (q.trip = ""));
+          else if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
+          // (SHOOT is only his while he has the ball; it is said again the next time. While he holds it stays: the bar is only there then.)
+          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null) !== "shoot") (stop(t, 300), (q.trip = ""));
           // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
           const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
           if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {
@@ -84,8 +101,9 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               q.until = t + TEACH.showMs;
               q.l[`saw_${k}`] = learn(`saw_${k}`);
               setNow(k);
+              setPark(!!s.park);
             }
-          } else if (q.on && (role === "def") !== ["stay", "steal", "block"].includes(q.on)) stop(t, 1500);
+          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take"].includes(q.on)) stop(t, 1500);
         }
       }
       const m = q.who >= 0 ? s.ents[q.who] : null;
@@ -94,12 +112,6 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         ring.current.style.opacity = p ? "1" : "0";
         ring.current.dataset["in"] = flying ? "1" : "";
         if (p) ring.current.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
-      }
-      // (An arrow over his head as well: his feet can be behind somebody.)
-      if (point.current) {
-        const h = m && floor ? floor.project(m.x, m.y, m.pl.ht / 12 + 1.1) : null;
-        point.current.style.opacity = h ? "1" : "0";
-        if (h) point.current.style.transform = `translate(${h[0].toFixed(1)}px, ${h[1].toFixed(1)}px) translate(-50%, -100%)`;
       }
       // The pass lesson is drawn on the man himself.
       if (spot.current) {
@@ -116,9 +128,6 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   return (
     <>
       <div ref={ring} data-who="" className="nbp-who pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden />
-      <svg ref={point} viewBox="0 0 26 18" className="pointer-events-none absolute left-0 top-0 h-[18px] w-[26px] opacity-0 drop-shadow" aria-hidden>
-        <path d="M2 2h22L13 16z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2.5" strokeLinejoin="round" />
-      </svg>
       <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
         {name && <span key={name.id} style={name.text === "Heavy legs" ? { animationDuration: "1.8s" } : undefined} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
       </div>
@@ -126,13 +135,14 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={{ right: "calc(var(--side-r, 0px) + 12px)" }}>
-          {now !== "pass" && (
+        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={LEFT.includes(now) ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
+          {/* (Not with STEAL either: the drawn thumb has a gold rim, and it was taken for the gold he is to wait for.) */}
+          {now !== "pass" && now !== "take" && (
             <span className="relative block h-[52px] w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
             </span>
           )}
-          <span className="rounded-lg bg-background/75 px-2 py-1.5 text-center text-[14px] font-bold leading-[1.15]">{LESSON[now].say}</span>
+          <span className="rounded-lg bg-background/75 px-2 py-1.5 text-center text-[14px] font-bold leading-[1.15]">{sayOf(now, park)}</span>
         </div>
       )}
     </>

@@ -544,7 +544,7 @@ function FriendsHud({
         {say}
         <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-[80] flex flex-col items-center gap-2">
           <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-[15px] font-bold">
-            {s[mine]! > s[1 - mine]! ? "You won" : "They won"} {s[mine]}-{s[1 - mine]}
+            {s[mine]! > s[1 - mine]! ? "You won" : "You lost"} {s[mine]}-{s[1 - mine]}
           </span>
           <button
             type="button"
@@ -580,9 +580,10 @@ function FriendsHud({
           </span>
         </div>
       )}
-      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && (
-        <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-          {sim.offTeam === mine ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
+      {/* (His own is said at the arc: practice.tsx.) */}
+      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && sim.offTeam !== mine && (
+        <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+          THEY HAVE TO TAKE IT BACK
         </div>
       )}
     </>

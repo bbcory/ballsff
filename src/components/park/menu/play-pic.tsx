@@ -104,7 +104,7 @@ export function PlayPicker({ plays, me, color, how, onPick }: {
   return (
     <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Pick a play">
       {plays.map((p) => (
-        <button key={p.id} type="button" onClick={() => onPick(p.id)} aria-label={how?.[p.id] ? `${p.name}. ${how[p.id]}` : p.name} className="relative h-[70px] min-w-0 overflow-hidden rounded-xl border border-foreground/40 bg-background/60 active:bg-background/80">
+        <button key={p.id} type="button" onClick={() => onPick(p.id)} aria-label={how?.[p.id] ? `${p.name}. ${how[p.id]}` : p.name} className="relative h-[92px] min-w-0 overflow-hidden rounded-xl border border-foreground/40 bg-background/60 active:bg-background/80">
           <PlayPic play={p} me={me(p)} color={color} className="h-full w-full" />
           <b className="absolute bottom-0.5 left-1.5 font-display text-[19px] font-normal leading-none" style={{ textShadow: "0 0 3px #000, 0 1px 2px #000" }}>
             {p.name}

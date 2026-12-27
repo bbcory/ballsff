@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { beatenMan, DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
+import { beatenMan, DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn, floorFree, overHim, parkPass, parkTake, showPass } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -148,5 +148,46 @@ describe("who a move has beaten", () => {
   it("is nobody else for a move that did nothing, or somebody far away", () => {
     expect(beatenMan(man(0, 0, 0, 0), 0, [man(0, 0, 0, 0), man(1, 1, 0, 6), man(2, 1, 0, 3)])).toBe(1);
     expect(beatenMan(man(0, 0, 0, 0), 26, [man(0, 0, 0, 0), man(1, 1, 0, 6), man(2, 1, 40, 30)])).toBe(1);
+  });
+});
+
+describe("passes in the park", () => {
+  const quiet = { fast: false, high: 0, press: 8, lane: 0 };
+  const many = (m: typeof quiet, hands = 80) => Array.from({ length: 1000 }, (_, i) => showPass(1.2, 15, hands, m, i / 1000)).filter(Boolean).length;
+  it("are plain in a plain moment, and nobody without the hands tries one for show", () => {
+    expect(many(quiet)).toBeLessThan(200);
+    expect(many({ ...quiet, fast: true, high: 1 }, 50)).toBe(0);
+    expect(parkPass(1.2, 15, 50, 0, quiet, "a", 1)).toBe("passPlain");
+  });
+  it("come for show on the run, and more when the side is on fire", () => {
+    expect(many({ ...quiet, fast: true })).toBeGreaterThan(many(quiet) * 2);
+    expect(many({ ...quiet, fast: true, high: 1 })).toBeGreaterThan(many({ ...quiet, fast: true }));
+  });
+  it("go off the floor between two men, and round the one who is up on him", () => {
+    expect(showPass(0.2, 14, 50, { ...quiet, lane: 2 }, 0.9)).toBe("passThread");
+    expect(showPass(1.2, 14, 80, { ...quiet, press: 3 }, 0.9)).toBe("passRound");
+  });
+  it("are never two for show running by one man", () => {
+    const m = { ...quiet, fast: true, high: 1 };
+    const after = (last: string) => Array.from({ length: 400 }, (_, n) => parkPass(1.2, 15, 85, 8, m, "a", n, last)).filter((p) => p.startsWith("passShow")).length;
+    expect(after("p_over")).toBeGreaterThan(200);
+    expect(after("p_behind")).toBe(0);
+  });
+  it("go off the floor only with nobody standing there, and over him if there is", () => {
+    const at = (x: number, y: number) => ({ x, y }) as never as Parameters<typeof floorFree>[1];
+    const [me, him] = [at(10, 10), at(10, 30)];
+    expect(floorFree([me, him, at(16, 20), at(10, 5)], me, him)).toBe(true);
+    expect(floorFree([me, him, at(11, 20)], me, him)).toBe(false);
+    expect([overHim("p_bounce"), overHim("p_bounce1"), overHim("p_wrap")]).toEqual(["p_over", "p_hook", "p_wrap"]);
+  });
+  it("are caught as the moment asks: off the floor, with a man on him, or wide open", () => {
+    const e = { pl: { p: "PG", ht: 74, wt: 190, a: {} } } as never;
+    const at = (press: number, floor = false, plain: Parameters<typeof parkTake>[0] = "take") => parkTake(plain, e, { ...quiet, press }, floor);
+    expect([at(3), at(12), at(7), at(12, true)]).toEqual(["takeTight", "takeOpen", "take", "takeFloor"]);
+    expect([at(3, true, "takeSide"), at(3, false, "takeUp")]).toEqual(["takeSide", "takeUp"]);
+  });
+  it("leave a man right beside him, behind him or a long way off to the passes made for that", () => {
+    const m = { fast: true, high: 1, press: 3, lane: 2 };
+    expect([showPass(1.2, 5, 90, m, 0), showPass(2, 14, 90, m, 0), showPass(0.1, 40, 90, m, 0)]).toEqual([null, null, null]);
   });
 });

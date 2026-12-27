@@ -450,6 +450,8 @@ void main() {
   vec3 q = vec3( position.x * 0.17, 0.0, position.z * 0.11 );
   q = vec3( q.x, q.z * sin( a ), q.z * cos( a ) ); q = vec3( q.x * cos( b ) + q.z * sin( b ), q.y, - q.x * sin( b ) + q.z * cos( b ) );
   vCol = iCol * mix( 0.62, 1.35, abs( cos( a ) ) );
+  // (Right in front of the lens a scrap would hide the man it is thrown for.)
+  on *= smoothstep( 2.0, 6.0, distance( p, cameraPosition ) );
   gl_Position = projectionMatrix * viewMatrix * vec4( p + q * on * ( 1.0 + 0.6 * fract( s * 5.0 ) ), 1.0 ); }`;
 const PUFF_VERT = `attribute vec4 iAt; attribute vec4 iVel; attribute vec4 iCol; attribute vec3 iLife; varying vec2 vP; varying vec4 vCol; varying float vKind; uniform float uTime;
 void main() {

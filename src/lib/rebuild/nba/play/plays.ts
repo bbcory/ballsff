@@ -104,6 +104,7 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
   d.z = 0;
   d.dash = null;
   d.react = -1;
+  if (how !== "stumble" && how !== "spun") sim.arc!.put = { by: by.i, e: d.i, n: sim.n };
   sim.events.push({ k: "down", n: sim.n, e: d.i, by: by.i, how, dx: ux / l, dy: uy / l, T });
 }
 

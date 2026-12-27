@@ -9,7 +9,8 @@ void makeRng;
 export function watch(mode: AirMode, kind: Throw, seed: number) {
   const c = { fx: 0, fy: 0, back: 0, height: 0, ahead: 0, look: 0, set: false }, seen: { left: number; x: number; y: number; ball: boolean; man: number; mx: number; my: number; strip: boolean }[] = [];
   one(mode, kind, seed, 0.35, 0.35, 0.5, (s: AirPractice) => {
-    const w = airShot(s), k = c.set ? 1 / 60 : 9, side = w.flip ? -1 : 1;
+    // (He covers: the camera looks back, which is what `side` -1 is here.)
+    const w = airShot(s), k = c.set ? 1 / 60 : 9, side = w.flip || Math.cos(w.orbit ?? 0) < 0 ? -1 : 1;
     c.set = true;
     [c.fx, c.fy, c.back, c.height, c.ahead, c.look] = [ease(c.fx, w.fx, k * w.speed), ease(c.fy, w.fy, k * w.speed), ease(c.back, w.back, k * 2.6), ease(c.height, w.height, k * 2.6), ease(c.ahead, w.ahead, k * 2.6), ease(c.look, w.lookUp ?? 0, k * 3)];
     const b = s.free.ball;

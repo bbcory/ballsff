@@ -10,6 +10,8 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { handUp } from "@/lib/park/game/onball";
+import { parkFirst, parkSecond } from "@/lib/park/game/rules";
 import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
@@ -40,6 +42,8 @@ export interface ArcadeRules {
   plays?: boolean;
   /** Chase-down blocks, lobs finished in the air, off the glass, dives (stunts.ts). */
   stunts?: boolean;
+  /** The man on the ball slides with him and cuts him off, and a dunk needs a lane (ahead.ts). Left out: nothing of it exists. */
+  ahead?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
 }
@@ -87,6 +91,9 @@ export const ARC = {
   /** The computer's defenders slide a little quicker than in the ordinary game: there is more to stay in front of. */
   slide: 1.04,
   fly: 1.14,
+  /** Park: the person's own man turning right round is this many times quicker about it, and faces the new way this fast (radians a step). */
+  round: 2.4,
+  face: 0.36,
   /** Seconds a team stays on fire, and what it is worth: make chance, speed, hands. */
   fire: 15,
   fireMake: 0.05,
@@ -193,6 +200,10 @@ export class Arc {
   setUp = -1;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
+  /** Who was put on the floor last, by whom, and when (not a stumble, nor one spun off who stays up). */
+  put = { by: -1, e: -1, n: -999 };
+  /** Whose last jump shot was perfect (call.ts). */
+  readonly rhythm = new Set<string>();
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
   stunt: Stunt | null = null;
   tipBy = -1;
@@ -486,8 +497,11 @@ export function arcReach(sim: HoopSim, d: Ent) {
     if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
     const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (taking(sim, d) === "def" ? 1.8 : 1) * (taking(sim, from) === "ply" ? 0 : 1) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
-    const ok = lane.light === 2 && roll < p * picker(sim, d);
-    const tip = !ok && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
+    const own = lane.light === 2 && roll < p * picker(sim, d);
+    const touch = !own && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
+    // (Park: the second finger he gets on it in one trip is his ball.)
+    const ok = own || (touch && parkSecond(sim, d));
+    const tip = touch && !ok;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
     if (tip) {
       // A finger on it: it gets there late and spoiled, and the clock has run.
@@ -538,15 +552,23 @@ export function arcReach(sim: HoopSim, d: Ent) {
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     return;
   }
+  // (One on one, the ball only just out of the net: his hand goes out and comes back, and that is all.)
+  if (sim.park?.free) {
+    d.stun = 5;
+    sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
+    return;
+  }
   const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + (taking(sim, d) === "def" ? FULL.def.hands : 0) + fire;
   const locked = (h.lock ?? 0) > (reading(sim) ? 6 : 14);
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   // (A move that caught him: his hand is late too.)
   const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
   const hands = picker(sim, d) * holdsOn(sim, h, d);
-  const ok = roll < p * safe * hands;
+  const own = roll < p * safe * hands;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
+  const touch = !own && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
+  const ok = own || (touch && parkSecond(sim, d));
+  const tip = touch && !ok;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.
@@ -599,7 +621,7 @@ function tipped(sim: HoopSim, d: Ent, h: Ent) {
     readRight(sim, h);
   }
   sim.arc!.wary[h.team] = Math.min(1, sim.arc!.wary[h.team] + 0.06);
-  sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
+  sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i, ...(parkFirst(sim, d) ? { one: true } : {}) });
 }
 
 /** He has thrown himself about: the man he was guarding is gone, and nobody else is there yet. */
@@ -647,6 +669,7 @@ export function arcContest(sim: HoopSim, d: Ent) {
   }
   if (seen?.what === "block" && seen.big === 2 && d.big === 2 && lateBlock(sim, d, seen)) return;
   const sh = c.what === "block" ? sim.ents[c.who]?.shot : null;
+  if (sh && d.big === 2) handUp(sim, d, sim.ents[c.who]);
   const wait = sh && d.big === 2 ? sh.ideal - sh.t - ARC.top : 0;
   if (wait > 0) d.load = wait;
   // (A press that was late getting here has him already on his way up.)
