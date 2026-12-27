@@ -27,6 +27,15 @@ export class Picture {
   /** false: the small passes are left out and nothing glows (the City on a slow phone). */
   glow = true;
 
+  /** A phone that can't keep up, in the middle of a game: no glow and no smoothed edges, but the same buffer. (Without it everything would be drawn
+   *  straight onto the screen, and for that every paint in the place is built again: seconds of a game that stands still.) */
+  light() {
+    this.glow = false;
+    if (!this.full.samples) return;
+    this.full.dispose();
+    this.full.samples = 0;
+  }
+
   /** Whether this phone can draw into a buffer that holds bright light. */
   static can(r: THREE.WebGLRenderer): boolean {
     return r.capabilities.isWebGL2 && (r.extensions.has("EXT_color_buffer_half_float") || r.extensions.has("EXT_color_buffer_float"));

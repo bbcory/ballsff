@@ -2,6 +2,8 @@
  * Football's picture levels, and the watch that turns them down on a phone that can't keep up. Pure (no three.js), so
  * it can be tested. 0 is everything; each step takes the most expensive thing nobody will miss next.
  */
+import { Beat } from "./beat";
+
 export interface Tier {
   /** Pixels per point, at most. */
   pixels: number;
@@ -53,10 +55,12 @@ const SETTLE = 900;
 
 /**
  * Watches the time between pictures. `tick(now)` gives back the new level when it changes. A phone in Low Power Mode is
- * held to 30 a second whatever it draws: if a lighter picture didn't make it any faster, the lighter picture is undone
- * and 30 becomes the mark to beat.
+ * held to 30 a second whatever it draws: that is told by how even it is (beat.ts). Where it can't be told, a lighter picture is
+ * tried; if it didn't make it any faster it is undone and 30 becomes the mark to beat.
  */
 export class Pace {
+  private readonly beat = new Beat();
+  private idle = -1;
   private last = -1;
   private avg = 16;
   private slow = 0;
@@ -67,7 +71,10 @@ export class Pace {
   private gap = false;
   constructor(public level = 0) {}
   /** It is still loading: how slow that is says nothing about how it will play. Counts from the start again afterwards. */
-  skip() {
+  skip(now = -1) {
+    // (Nothing is drawn meanwhile: that is how fast this phone goes by itself.)
+    if (now >= 0 && this.idle >= 0) this.beat.blank(now - this.idle);
+    this.idle = now;
     this.last = -1;
     this.slow = 0;
     this.gap = false;
@@ -78,6 +85,8 @@ export class Pace {
     let dt = now - this.last;
     const first = this.last < 0;
     this.last = now;
+    this.idle = -1;
+    if (!first) this.beat.drew(dt);
     // (A pause, a phone call, the first picture: not a slow phone. One long gap after another is.)
     const gap = dt > 250;
     const again = gap && this.gap;
@@ -89,7 +98,7 @@ export class Pace {
       this.avg += (Math.min(dt, 60) - this.avg) * 0.08;
       if (this.wait > 0) return null;
       // Judged: did the last step help?
-      if (this.from >= 0 && this.before > 30 && this.before < 36.5 && this.avg > this.before * 0.93 && this.avg < 36.5) {
+      if (this.from >= 0 && !this.beat.heavy && this.before > 30 && this.before < 36.5 && this.avg > this.before * 0.93 && this.avg < 36.5) {
         this.level = this.from;
         this.from = -1;
         this.mark = 39;
@@ -100,7 +109,8 @@ export class Pace {
       return null;
     }
     this.avg += (Math.min(dt, 60) - this.avg) * 0.05;
-    this.slow = this.avg > this.mark ? this.slow + dt : Math.max(0, this.slow - dt * 2);
+    // (Held at 30 by the phone itself, evenly: not slow, and nothing to try.)
+    this.slow = this.avg > (this.beat.held ? 39 : this.mark) ? this.slow + dt : Math.max(0, this.slow - dt * 2);
     if (this.slow < PATIENCE || this.level >= TIERS.length - 1) return null;
     this.before = this.avg;
     this.from = this.level;
