@@ -1631,6 +1631,27 @@ export class Athlete {
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
   }
+  /** His arms as they were last shown, each joint on the one before it. */
+  private readonly armsWere = [BI.armp, BI.forep, BI.handp, BI.armn, BI.foren, BI.handn].map((i) => [i, new THREE.Quaternion()] as const);
+  private armsKnown = false;
+  /**
+   * No arm swings round in one picture. Asked for a ball that was just over his head by a move that has his hands at his hips, an arm went past its own
+   * shoulder and came out on the other side of him. With `on` it turns at most so far a picture (radians) from where it was really seen. Call it every
+   * picture, once his arms are where they are to be shown: it has to know where they were.
+   */
+  unwhip(on: boolean, dt: number, most = 0.6) {
+    const far = most * Math.min(2, dt * 60);
+    for (const [i, was] of this.armsWere) {
+      const q = this.bones[i]!.quaternion;
+      if (on && this.armsKnown) {
+        const a = was.angleTo(q);
+        if (a > far) q.copy(_q.copy(was).slerp(q, far / a));
+      }
+      was.copy(q);
+    }
+    this.armsKnown = true;
+    if (on) this.root.updateWorldMatrix(true, true);
+  }
   private rootWas = new THREE.Matrix4();
   private hadGround = false;
   /** A move on ground of its own puts his middle somewhere else and turns it, while he himself has not moved. What `flows`
