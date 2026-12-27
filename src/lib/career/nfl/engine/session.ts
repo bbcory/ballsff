@@ -333,6 +333,8 @@ export class CareerSession {
   private moment(q: Question): boolean {
     if (this.left > 0) {
       this.left--;
+      // (A line about the down was about the first snap: it read "Third and 10" over a 2nd and 2.)
+      if (/^(Third and|New set)/.test(this.why)) this.why = "";
       return true;
     }
     if (this.used >= this.budget) return false;
