@@ -12,7 +12,7 @@ const C = (hex: string) => new THREE.Color(hex);
 const [WOOD, DARK, CREAM, NAVY, CORAL, TEAL, SUN] = ["#b5814c", "#7d5530", "#efe2c8", "#27324f", "#e8735a", "#1f8f95", "#f0b84a"];
 
 /** Shapes with their color and light in their corners, joined into one. */
-function maker(night: boolean) {
+export function maker(night: boolean) {
   const parts: THREE.BufferGeometry[] = [];
   const dark = night ? [0.34, 0.36, 0.52] : [1, 1, 1];
   const add = (g: THREE.BufferGeometry, color: string, m?: THREE.Matrix4, lit = false) => {

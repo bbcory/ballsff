@@ -27,6 +27,7 @@ import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
+import { hisRoom } from "./his-room";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
@@ -615,6 +616,7 @@ if (LIVE) {
     if (away) return;
     away = true;
     [thumb.id, me.wait, me.door, sign.style.opacity] = [-1, true, null, "0"];
+    ring.style.display = knob.style.display = "none";
     hush();
     dim.style.transition = "none";
     dim.style.opacity = "1";
@@ -645,6 +647,7 @@ if (LIVE) {
     try {
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(document.body, () => void back());
+      else if (room === "YOUR PLACE") void hisRoom(document.body, () => void back(), now.night).then(opened, failed);
       else if (room === "THE SHOE WALL") void shoeWallRoom(document.body, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
       else void freshCuts(document.body, (c) => void back(c), barber ?? {}).then(opened, failed);
     } catch (e) {
