@@ -2268,9 +2268,9 @@ export class Court3D {
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
-      if (this.rigs[ev.e]) this.rigs[ev.e]!.moment = to && this.park(sim) ? momentOf(sim.ents, sim.ents[ev.e]!, to, sim.n - this.wonAt, onFire(sim, sim.ents[ev.e]!.team), sim.ents[ev.e]!.team === 0 ? ((this.park(sim) as { rules?: { wins?: number } }).rules?.wins ?? 0) : 0) : null;
+      if (this.rigs[ev.e]) this.rigs[ev.e]!.moment = to && arcadeMoves() ? momentOf(sim.ents, sim.ents[ev.e]!, to, sim.n - this.wonAt, onFire(sim, sim.ents[ev.e]!.team), sim.ents[ev.e]!.team === 0 ? ((this.park(sim) as { rules?: { wins?: number } } | null)?.rules?.wins ?? 0) : 0) : null;
       const him = this.rigs[ev.to];
-      if (him) him.takes = to && this.park(sim) ? momentOf(sim.ents, to, sim.ents[ev.e]!, sim.n - this.wonAt, onFire(sim, to.team), 0) : null;
+      if (him) him.takes = to && arcadeMoves() ? momentOf(sim.ents, to, sim.ents[ev.e]!, sim.n - this.wonAt, onFire(sim, to.team), 0) : null;
       if (this.rigs[ev.e]) this.rigs[ev.e]!.mayBounce = !!to && floorFree(sim.ents, sim.ents[ev.e]!, to);
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "glass") {
