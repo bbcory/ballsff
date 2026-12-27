@@ -3037,6 +3037,11 @@ export class Rig {
   kneeAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[h ? BI.shinn : BI.shinp]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.28);
   }
+  /** A hand has the ball: it isn't on its way down to the floor or up from it. */
+  get carries(): boolean {
+    const g = this.ath?.holding();
+    return !!g && Math.max(g[0], g[1]) > 0.3;
+  }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {
@@ -4140,6 +4145,30 @@ export class Rig {
     }
     return 0.022 * w;
   }
+  /** How far too high the ball left his hand and how high that was, and how much of it may be left. */
+  private readonly offFrom = new THREE.Vector2();
+  private offLeft = 1;
+  /** The hand on its way to the ball, and how much. */
+  private meet: 0 | 1 = 0;
+  private meetK = 0;
+  /** His arms are a few pictures behind the move they are in. The hand the ball comes to next sets off for that spot in time, so that it is there when
+   *  the ball is, and it isn't the ball that has to come over to it. */
+  private meets(ath: Athlete, h: number, at: THREE.Vector3, dt: number) {
+    const next = h < 0 ? ath.nextHand(6, _bp3) : null;
+    if (next) {
+      this.meet = next.h;
+      this.meetK = Math.max(this.meetK, 1 - next.left / 6);
+      this.root.localToWorld(_bp3.multiplyScalar(this.H));
+    } else {
+      this.meetK = h === this.meet ? Math.max(0, this.meetK - dt / 0.16) : 0;
+      _bp3.copy(at);
+    }
+    if (this.meetK < 0.02) return;
+    // (His palm with the ball on it, not his wrist.)
+    const wrist = ath.bones[this.meet ? BI.handn : BI.handp]!.getWorldPosition(_bs2);
+    wrist.sub(ath.palm(this.meet, _bp2, _bn).addScaledVector(_bn, CT.ballR));
+    ath.stretch(this.meet, _bp3.add(wrist), smooth(this.meetK));
+  }
   /** The ball off a real dribbler's hand (athlete.ts keeps track of it), or where the move he is doing has it. */
   private realBall(ath: Athlete, dt: number) {
     const m = this.trick;
@@ -4150,11 +4179,21 @@ export class Rig {
         // Whoever's hand the move says it is in has it on his palm; in between it goes its own way, easing over to where he really is.
         const g = ath.holding();
         const h = g && g[1] > 0.5 ? 1 : g && g[0] > 0.5 ? 0 : -1;
+        this.meets(ath, h, at, dt);
         if (h >= 0) {
           this.inHand = h as 0 | 1;
+          this.offFrom.set(0, at.y);
+          this.offLeft = 1;
           const to = ath.palm(this.inHand, _bp2, _bn).addScaledVector(_bn, CT.ballR).sub(at);
           this.ballOff.lerp(to, this.heldK > 0 ? 1 : 1 - Math.exp(-dt * (this.ballOff.distanceTo(to) < 0.12 ? 90 : 32)));
-        } else this.ballOff.multiplyScalar(Math.exp(-dt * 7));
+          this.offFrom.x = this.ballOff.y;
+        } else {
+          this.ballOff.multiplyScalar(Math.exp(-dt * 7));
+          // (Let go of a bit too high or low, it is right by the time it is down: a dribble turns on the floor, not a foot above it.)
+          this.offLeft = Math.min(this.offLeft, clamp((at.y - CT.ballR) / Math.max(0.3, this.offFrom.y - CT.ballR), 0, 1));
+          const most = Math.abs(this.offFrom.x) * this.offLeft;
+          this.ballOff.y = clamp(this.ballOff.y, -most, most);
+        }
         at.add(this.ballOff);
         at.y = Math.max(at.y, CT.ballR);
         const low = at.y < CT.ballR + 0.18;
