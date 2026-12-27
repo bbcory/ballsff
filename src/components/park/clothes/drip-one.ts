@@ -26,7 +26,7 @@ export const DRIP_ONE: readonly DripPiece[] = [
   top("drip1-pool", "Pool Day hoodie", { top: "hoodie", topA: aqua, topB: foam, back: "drip", printC: foam }),
   top("drip1-tide", "Tide Line long sleeve", { top: "ltee", topA: navy, topB: aqua, topX: "split", front: "drip", printC: foam }),
   top("drip1-splash", "Splash tank", { top: "tank", topA: coral, topB: navy, front: "drip", printC: foam }),
-  top("drip1-harbor", "Harbor varsity jacket", { top: "jacket", topA: navy, topB: foam, front: "drip", back: "drip", printC: aqua }),
+  top("drip1-harbor", "Harbor varsity jacket", { top: "jacket", topA: navy, topB: foam, back: "drip", printC: aqua }),
   low("drip1-lane", "Lane joggers", { low: "joggers", lowA: navy, lowB: aqua, lowX: "twin" }),
   low("drip1-dock", "Dock cargos", { low: "cargo", lowA: sand, lowB: navy }),
   low("drip1-lap", "Lap shorts", { low: "shorts", lowA: aqua, lowB: foam, lowX: "band" }),
@@ -64,7 +64,7 @@ export const DRIP_KEEPER: { id: string; name: string; ht: number; wt: number; lo
     },
   },
   wear: {
-    top: "vest", topA: navy, topB: aqua, topP: "plain", front: "drip", printC: aqua, low: "joggers", lowA: navy, lowB: aqua, lowX: "twin",
+    top: "tee", topA: foam, topB: navy, topP: "plain", front: "drip", printC: aqua, low: "joggers", lowA: navy, lowB: aqua, lowX: "twin",
     hat: "none", hatA: navy, hatB: aqua, shoe: foam, shoeB: coral, sole: foam, shoes: "runner", glasses: "round", glassC: coral,
   },
 };
