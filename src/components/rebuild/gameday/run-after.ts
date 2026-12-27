@@ -55,8 +55,8 @@ export const gangDown = (from: number, last: string | undefined): { id: string; 
   const id = Math.abs(from) > 2.2 ? "tkGang3" : "tkGang1";
   return id === last ? null : { id, speed: 1.25, flip: from > 0 };
 };
-/** TWO ON TWO, the last man: a cut this near to him leaves him standing (the rules' own TWO.last2.cut); nearer than the second he has thrown himself at him (yards). */
-export const LAST = { near: 3.4, dives: 2.5 } as const;
+/** TWO ON TWO, the last man, beaten by a cut (`air:cut`): nearer than this he has thrown himself at him, else his feet cross (yards). */
+export const DIVES = 2.5;
 /** So near to the runner the other corner is in it too (yards). */
 export const HELPS = 2.4;
 
