@@ -11,15 +11,15 @@ export interface Bed {
   long: number;
 }
 /**
- * How high each place's bed stands, against its file. Set so that its quiet moments come out at −39 dBFS (the 20th percentile of 50 ms
- * RMS), which Cory picked by ear: "a little under soft". 0 makes a place silent.
+ * How high each place's bed stands, against its file. Set so that its quiet moments come out at −45 dBFS (the 20th percentile of 50 ms
+ * RMS), Cory, by ear: at −39 "still too loud". 0 makes a place silent.
  */
 export const BED: Record<Venue, number> = {
-  cage: 0.145,
-  lot: 0.145,
-  arena: 0.132,
-  gym: 0.132,
-  stadium: 0.135,
+  cage: 0.0725,
+  lot: 0.0725,
+  arena: 0.066,
+  gym: 0.066,
+  stadium: 0.0675,
   empty: 0,
   shore: 0,
 };

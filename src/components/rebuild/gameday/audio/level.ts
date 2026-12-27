@@ -5,4 +5,7 @@
 export const LOUDNESS = 0.8;
 /** The dribble a little under that again (2 dB): it is always there. */
 export const DRIBBLE = 0.8;
-export const levelOf = (id: string) => (id === "woodHard" || id === "stoneHard" ? DRIBBLE : 1);
+/** Football's catch and tackles well under the rest (8 dB): Cory, Dec 27, "just lower the sounds": stand-ins until the better recordings are in. */
+export const FOOT = 0.4;
+const QUIET: Record<string, number> = { woodHard: DRIBBLE, stoneHard: DRIBBLE, catchTwo: FOOT, pads: FOOT, padsHard: FOOT };
+export const levelOf = (id: string) => QUIET[id] ?? 1;

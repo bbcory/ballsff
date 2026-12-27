@@ -3,7 +3,7 @@
  * consistent or relistic". Everything else stays written and is off until there is a recording for it, or an ear has said yes.
  *
  * Basketball: the dribble (boards / asphalt), the net (cord / chain), the rim, the board, a shoe on a hard cut, the whistle and the buzzer.
- * Football: the catch (the snap is the same ball in the same hands), the hit (an ordinary one and a hard one), steps (very low), the whistle.
+ * Football: the whistle, and quietly (level.ts) the catch and both tackles until the better recordings are in. The steps are off.
  */
 import type { SoundId } from "./bodies";
 
@@ -98,7 +98,7 @@ export const SWITCHES: Record<SoundId, boolean> = {
   turf: false,
   fallStone: false,
   scuff: false,
-  cleat: true,
+  cleat: false,
   leather: false,
   ballTurf: false,
   kick: false,

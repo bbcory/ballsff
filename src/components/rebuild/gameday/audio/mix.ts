@@ -8,6 +8,7 @@
  * kept for as long as the app is open. A recording, once there is one, takes a made sound's place (clips.ts).
  */
 import { levelOf, LOUDNESS } from "./level";
+import { volumeOf } from "./volumes";
 import { SWITCHES } from "./switches";
 import { making, RATE, TAKES, type SoundId } from "./bodies";
 import { bedSound, clip, loudOf, tapeState } from "./clips";
@@ -93,7 +94,7 @@ export class Mix {
   get sinceRoar() {
     return this.ctx.currentTime - this.roared;
   }
-  private bed: { gain: GainNode; src: AudioBufferSourceNode[] } | null = null;
+  private bed: { gain: GainNode; src: AudioBufferSourceNode[]; out: GainNode } | null = null;
   private venue: Venue | null = null;
   constructor(readonly ctx: AudioContext) {
     const c = ctx;
@@ -119,10 +120,13 @@ export class Mix {
     stop.release.value = 0.08;
     this.dry.connect(low);
     this.wet.connect(low);
-    const out = c.createGain();
-    out.gain.value = LOUDNESS;
-    low.connect(squeeze).connect(stop).connect(out).connect(c.destination);
+    this.out = c.createGain();
+    this.out.gain.value = LOUDNESS * volumeOf("game");
+    low.connect(squeeze).connect(stop).connect(this.out).connect(c.destination);
   }
+
+  /** The last thing everything but the bed goes through: the app's own height, and his "Game" slider. */
+  private out!: GainNode;
 
   /** The room they are in now. */
   place(v: Venue) {
@@ -166,6 +170,7 @@ export class Mix {
 
   /** Plays what an ear let through. `ago` = the ear's own time now. */
   play(cues: readonly Cue[], ago: number) {
+    this.out.gain.value = LOUDNESS * volumeOf("game");
     const t = this.ctx.currentTime;
     this.live = this.live.filter((l) => l.end > t);
     // (scripts/sound/live.ts writes down what is heard; in the app nobody has put this there.)
@@ -261,8 +266,9 @@ export class Mix {
       const out = this.ctx.createGain();
       out.gain.value = LOUDNESS;
       gain.connect(out).connect(this.ctx.destination);
-      this.bed = { gain, src };
+      this.bed = { gain, src, out };
     }
+    this.bed.out.gain.value = LOUDNESS * volumeOf("bed");
     if (this.ctx.currentTime < this.under) return;
     this.bed.gain.gain.setTargetAtTime(to, this.ctx.currentTime, stir < 0 ? 0.15 : 0.9);
   }
