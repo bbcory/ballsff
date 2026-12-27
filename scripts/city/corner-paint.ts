@@ -119,6 +119,7 @@ export function sheen(c: C2, x: number, y: number, w: number, h: number, a = 0.5
 /** One window of a flat, two panes. `room`: 0 dark, 1 lit warm, 2 somebody in it, 3 a set left on (blue). */
 function window2(c: C2, g: C2, x: number, y: number, w: number, h: number, frame: string, room: 0 | 1 | 2 | 3, seed: number) {
   const r = roll(seed);
+  let side = -1;
   c.fillStyle = frame;
   c.fillRect(x - 3, y - 3, w + 6, h + 6);
   // The room behind: what is seen of it at night.
@@ -128,7 +129,10 @@ function window2(c: C2, g: C2, x: number, y: number, w: number, h: number, frame
   if (room === 1 || room === 2) {
     // A curtain to one side, a lamp shade, a shelf.
     c.fillStyle = "rgba(255,240,215,0.75)";
-    c.fillRect(x + (r() < 0.5 ? 0 : w * 0.72), y, w * 0.28, h);
+    side = r() < 0.5 ? 0 : 0.72;
+    c.fillRect(x + side * w, y, w * 0.28, h);
+    c.fillStyle = "rgba(190,150,110,0.5)";
+    for (let k = 1; k < 4; k++) c.fillRect(x + (side + 0.07 * k) * w, y, 1.2, h);
     c.fillStyle = "rgba(90,50,30,0.55)";
     c.fillRect(x + w * 0.3, y + h * 0.62, w * 0.5, h * 0.05);
     c.fillStyle = "rgba(255,225,160,0.9)";
@@ -151,6 +155,28 @@ function window2(c: C2, g: C2, x: number, y: number, w: number, h: number, frame
   if (room) {
     g.fillStyle = room === 3 ? "#bbb" : "#fff";
     g.fillRect(x, y, w, h);
+    // (After dark the curtain shines less than the room, and whoever is in it stands dark against the lamp.)
+    if (side >= 0) {
+      g.fillStyle = "#8f8f8f";
+      g.fillRect(x + side * w, y, w * 0.28, h);
+      if (room === 1 && r() < 0.6) {
+        const px = x + w * (side ? 0.3 : 0.62);
+        for (const k of [c, g]) {
+          k.fillStyle = k === c ? "rgba(60,40,36,0.8)" : "#2c2c2c";
+          k.beginPath();
+          k.arc(px, y + h * 0.5, w * 0.085, 0, 7);
+          k.fill();
+          k.fillRect(px - w * 0.13, y + h * 0.58, w * 0.26, h * 0.42);
+        }
+      }
+    }
+    if (room === 2) {
+      g.fillStyle = "#3a3a3a";
+      g.beginPath();
+      g.arc(x + w * 0.5, y + h * 0.42, w * 0.1, 0, 7);
+      g.fill();
+      g.fillRect(x + w * 0.3, y + h * 0.55, w * 0.4, h * 0.45);
+    }
   } else sheen(c, x, y, w, h, 0.55);
   if (room && room !== 2) sheen(c, x, y, w, h, 0.16);
   c.fillStyle = frame;
@@ -281,6 +307,7 @@ export interface Looks {
   cafe: UV;
   creamBay: UV[];
   dripSign: UV;
+  bayWall: UV;
   stop: UV;
   news: UV;
   packTall: UV;
@@ -380,6 +407,19 @@ export function walls(a: Atlas): Looks {
       c.fillRect(0, h - 6, w, 6);
     }),
   );
+  const bayWall = a.slot(560, 180, (c, _g, w, h) => {
+    plaster(c, w, h, 61, "#e58a6e");
+    // Lettered by hand, faded by forty summers: a shadow of navy under cream, a wave under it.
+    for (const [dx, ink] of [[4, "rgba(39,50,79,0.55)"], [0, "rgba(246,239,226,0.86)"]] as const) text(c, "BANNER BAY", w / 2 + dx, 78 + dx, HAND(104), ink, "center", w - 60);
+    c.strokeStyle = "rgba(31,143,149,0.75)";
+    c.lineWidth = 6;
+    c.beginPath();
+    for (let x = 60; x <= w - 60; x += 6) c.lineTo(x, 136 + Math.sin(x / 22) * 6);
+    c.stroke();
+    text(c, "WHERE THE STREET MEETS THE WATER", w / 2, 160, SIGN(17), "rgba(246,239,226,0.8)");
+    worn(c, w, h, 63, 2.2);
+    streaks(c, 0, 0, w, 80, 65, 0.2);
+  });
   const dripSign = a.slot(256, 72, dripPlate);
   const stop = a.slot(128, 160, stopBoard);
   const news = a.slot(256, 160, newsFront);
@@ -567,7 +607,7 @@ export function walls(a: Atlas): Looks {
     }
     worn(c, w, h, 151, 1.2);
   });
-  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, dripSign, stop, news, packTall, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, tonight, mural, tower, farBlock, tram, tramFront, board, planks };
+  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, dripSign, bayWall, stop, news, packTall, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, tonight, mural, tower, farBlock, tram, tramFront, board, planks };
 }
 
 export interface Cuts {

@@ -153,6 +153,12 @@ function painting(p: GroundPlan): Atlas {
       for (let i = 0; i < 7; i++) c.lineTo((x += r() * 3 - 1.5), (z += 2 + r() * 4));
       c.stroke();
     }
+    // A trench somebody cut across for a pipe and filled a shade lighter; the paint's chipped where the kerb is bumped.
+    c.fillStyle = "rgba(112,108,102,0.5)";
+    c.fillRect(-12, -13.2, 24, 1.6);
+    c.fillStyle = "rgba(30,30,33,0.5)";
+    c.fillRect(-12, -13.3, 24, 0.22);
+    c.fillRect(-12, -11.7, 24, 0.22);
     // Where the wheels run: two darker bands each way, and the curve of whoever turned into Gull Lane too fast.
     for (const x of [-8.6, -3.4, 3.4, 8.6]) {
       const band = c.createLinearGradient(x - 1.1, 0, x + 1.1, 0);
@@ -554,7 +560,13 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
         vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         vec3 pools = lt.rgb * lt.rgb * 1.9;
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
-        vec3 night = c * (nightAmb + pools + moonC * moon.y) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road;
+        // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
+        vec2 away = normalize(vW.xz - cameraPosition.xz) / area.zw;
+        vec3 l1 = texture2D(light, uv + away * 5.0).rgb, l2 = texture2D(light, uv + away * 11.0).rgb, l3 = texture2D(light, uv + away * 19.0).rgb;
+        vec3 smear = l1 * l1 * 0.9 + l2 * l2 * 0.7 + l3 * l3 * 0.5;
+        float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
+        float graze = pow(1.0 - V.y, 3.0);
+        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.28) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.1 + 0.75 * graze);
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
