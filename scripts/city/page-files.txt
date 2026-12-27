@@ -84,4 +84,10 @@ rebuild-data/arcade/street2-zipped-c4a44d9e.bin
 rebuild-data/athlete/arcade-moves-22379dca.bin
 rebuild-data/athlete/nba-c879a957.bin
 rebuild-data/athlete/pack-nba-offball-2b4ab235.bin
+rebuild-data/arcade/street1-bag-5700f518.bin
+rebuild-data/arcade/street1-bagh-4485f186.bin
+rebuild-data/arcade/street1-chainh-46e19bac.bin
+rebuild-data/arcade/street1-puffer-9975bd42.bin
 rebuild-data/arcade/street1-slides-0bc96d0e.bin
+rebuild-data/arcade/street1-vest-938ff17c.bin
+rebuild-data/arcade/pads1-f1e7476a.bin
