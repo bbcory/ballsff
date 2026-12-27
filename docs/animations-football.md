@@ -303,3 +303,7 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
   `lyTwo` (runner, b round his waist, c into his ribs) is the tackle by two, `lyScoop` the one from in front at his shins; both are in TWO ON TWO as well. Sacks, knockouts and the down's big hit stay the big game's.
 - His jukes, spins and hurdles there are the ones of ONE ON ONE (`Stage.moves`, run-one.ts `moveLook`).
 - Two functions of one class with the same name join without a clash, and the later one wins. Only the types show it ("Duplicate function implementation"): check them after every join.
+- **Career games** (`Stage.career`, set by play-field.tsx; arcade only) have all of the Lot's: the tackles, jukes, spins, hurdles, the stiff arm (his empty hand), the quarterback's look and `eyes5` (the head of whoever the ball is for, and of anybody near
+  where it comes down, is on the ball). A set he has picked himself (`Stage.picked`: juke, spin, power, tackle) stays the one that is seen. In a high school game of 53 downs 22 of 36 tackles were the new ones, before none.
+- **Straight at the side line** (`toSide`): he has no room there and is laid down on the spot, also in TWO ON TWO.
+- **He covers** (TWO ON TWO, you-cover.ts): DIVE at the man with the ball is the tackler's (`ovLunge`, then the tackle or `ovSlide`), not one for a ball.

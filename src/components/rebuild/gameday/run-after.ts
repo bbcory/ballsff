@@ -98,10 +98,14 @@ export function lotDown(h: LotHit, last: string | undefined, n: number): { id: s
   if (share < 0.12) return where === "front" ? null : { ...SHORT_OF[where].find((x) => x.id !== last)!, flip: h.from > 0, share: 1 };
   return { id, speed: 1.1, flip: h.from > 0, share };
 }
+/** Running at the side line: yards until he would lie over it, on his way (`face`: radians, 0 = up the field, + = right). Far off if he runs along it. */
+export const toSide = (x: number, face: number, wide: number): number => (Math.abs(Math.sin(face)) < 0.15 ? 99 : Math.max(0, (Math.sin(face) > 0 ? wide - x : x) - 0.4) / Math.abs(Math.sin(face)));
 /** How much of the way on is behind him, so long after the tackle began (frames as drawn, 30 a second). */
 export const onHisWay = (frame: number) => 1 - (1 - Math.min(1, Math.max(0, frame) / 26)) ** 1.6;
 /** ...and a man who was beaten there while he ran at him (yards a second): not laid out for good, he is up again. Null: as the big game has it. */
-export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : null);
+export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : /^stiff/.test(by) ? "lnShed" : null);
+/** Eyes on the ball, in five on five and in career (seconds before it is there): he whose ball it is, and anybody near where it comes down; and so long after he has it. */
+export const EYES = { his: 1.3, near: 0.8, yards: 4, after: 0.45 } as const;
 
 /** How far the runner goes in each before he lies (his own heights): away from the tackler, and on the way he ran. As drawn (pk_lay.py). */
 const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.26, 1.6], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86], lyTwo: [0.1, 1.68], lyScoop: [0.04, 1.57] };
