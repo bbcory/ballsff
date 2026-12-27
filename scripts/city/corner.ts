@@ -25,7 +25,7 @@ import { cityYou } from "./city-you";
 import { nightAt } from "./hour";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
+import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
 import { hisRoom } from "./his-room";
 import { shoeWallRoom } from "./shoe";
@@ -679,7 +679,7 @@ if (LIVE) {
       let b = bubbles[v.id];
       if (!b) {
         b = bubbles[v.id] = document.createElement("div");
-        b.style.cssText = "position:fixed;z-index:8;transform:translate(-50%,-100%);max-width:200px;padding:6px 10px;border-radius:12px;background:#fffdf6;color:#1b2740;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer";
+        b.style.cssText = "position:fixed;z-index:8;transform:translate(-50%,-100%);width:max-content;max-width:min(240px,calc(100vw - 24px));box-sizing:border-box;padding:6px 10px;border-radius:12px;background:#fffdf6;color:#1b2740;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer";
         b.onpointerdown = (e) => {
           e.stopPropagation();
           heard[v.id] = tapped(heard[v.id] ?? fresh(), hour());
@@ -703,8 +703,9 @@ if (LIVE) {
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
       }
       b.style.display = "block";
-      b.style.left = `${Math.min(window.innerWidth - 70, Math.max(70, p[0]))}px`;
-      b.style.top = `${Math.max(64, p[1])}px`;
+      const [bx, by] = placed(p[0], p[1], b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+      b.style.left = `${bx}px`;
+      b.style.top = `${by}px`;
     }
     for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) [b.style.display, heard[id]] = ["none", fresh()];
   };
@@ -878,6 +879,22 @@ if (LIVE) {
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+  if (town.on && walking) {
+    // For somebody who opens this for the first time: where the thumb goes, until he has walked a few steps.
+    const how = document.createElement("div"), start = [NaN, NaN];
+    how.innerHTML = '<span style="display:block;width:96px;height:96px;margin:0 auto 8px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:radial-gradient(circle,rgba(255,255,255,.85) 0 22px,rgba(0,0,0,.25) 23px)"></span>Drag here to walk';
+    how.style.cssText = "position:fixed;z-index:8;left:max(26px,env(safe-area-inset-left));bottom:max(64px,calc(env(safe-area-inset-bottom) + 50px));font:700 16px system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 5px #000;pointer-events:none;transition:opacity .4s";
+    document.body.append(how);
+    const seen = setInterval(() => {
+      if (!me.set) return;
+      if (Number.isNaN(start[0])) [start[0], start[1]] = [me.x, me.z];
+      how.style.visibility = thumb.id >= 0 ? "hidden" : "visible";
+      if (Math.hypot(me.x - start[0]!, me.z - start[1]!) < 3 && town.at === "coral") return;
+      clearInterval(seen);
+      how.style.opacity = "0";
+      setTimeout(() => how.remove(), 500);
+    }, 120);
+  }
   if (q.get("meter") === "1") {
     const BOX = "position:fixed;z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border:0;border-radius:8px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;";
     const badge = document.createElement("div");
@@ -915,20 +932,6 @@ if (LIVE) {
     if (town.on) {
       // (The hour is turned from Coral Street only: that is where it reaches every street.)
       setInterval(() => (other.style.display = town.at === "coral" && !me.shop && !away ? "" : "none"), 200);
-      // For somebody who opens this for the first time: where the thumb goes, until he has walked a few steps.
-      const how = document.createElement("div"), start = [NaN, NaN];
-      how.innerHTML = '<span style="display:block;width:96px;height:96px;margin:0 auto 8px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:radial-gradient(circle,rgba(255,255,255,.85) 0 22px,rgba(0,0,0,.25) 23px)"></span>Drag here to walk';
-      how.style.cssText = "position:fixed;z-index:8;left:max(26px,env(safe-area-inset-left));bottom:max(64px,calc(env(safe-area-inset-bottom) + 50px));font:700 16px system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 5px #000;pointer-events:none;transition:opacity .4s";
-      document.body.append(how);
-      const seen = setInterval(() => {
-        if (!me.set) return;
-        if (Number.isNaN(start[0])) [start[0], start[1]] = [me.x, me.z];
-        how.style.visibility = thumb.id >= 0 ? "hidden" : "visible";
-        if (Math.hypot(me.x - start[0]!, me.z - start[1]!) < 3 && town.at === "coral") return;
-        clearInterval(seen);
-        how.style.opacity = "0";
-        setTimeout(() => how.remove(), 500);
-      }, 120);
     }
     // Walk: the same street with the player walking, built behind the last picture like the other hour; the same button brings the picture back.
     // (Not in the town: there is nothing to go back to.)

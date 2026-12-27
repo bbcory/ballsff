@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped } from "./says-at";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped } from "./says-at";
 import { BOUNDS } from "./walk-map";
 import { SHOP } from "./drip-shop";
 
@@ -17,8 +17,24 @@ describe("who says something as he walks by", () => {
     h = hear(h, 12, 9, false);
     expect(h.show).toBe("chip");
   });
-  it("says more when tapped, for a while, and stops when he goes", () => {
-    let h = hear(fresh(), 8, 1, false);
+  it("a line that shows goes away with one tap", () => {
+    let h = tapped(hear(fresh(), 8, 1, false), 1.5);
+    expect(h.show).toBe("chip");
+    h = tapped(tapped(h, 2), 2.5);
+    expect(h.show).toBe("chip");
+  });
+  it("hangs wholly on the screen, however far to the side its speaker stands", () => {
+    for (const [W, H] of [[360, 640], [390, 844], [844, 390]] as const)
+      for (const w of [30, 180, 240]) for (const x of [-400, 0, 20, W / 2, W, 2000]) for (const y of [-300, 40, 200, 3000]) {
+        const [cx, foot] = placed(x, y, w, 70, W, H);
+        expect(cx - w / 2).toBeGreaterThanOrEqual(8);
+        expect(cx + w / 2).toBeLessThanOrEqual(W - 8);
+        expect(foot - 70).toBeGreaterThanOrEqual(60);
+        expect(foot).toBeLessThanOrEqual(H);
+      }
+  });
+  it("says more when its mark is tapped, for a while, and stops when he goes", () => {
+    let h = tapped(hear(fresh(), 8, 1, false), 1.5);
     h = tapped(h, 2);
     expect(h.show).toBe("tap");
     h = hear(h, 8, 2 + HEAR.tap + 0.1, false);

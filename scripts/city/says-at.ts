@@ -36,5 +36,10 @@ export function hear(h: Heard, dist: number, t: number, busy: boolean): Heard {
   if ((h.show === "pass" || h.show === "tap") && t > h.until) return { ...h, show: "chip" };
   return h;
 }
-/** Tapped: the longer line, for a while. */
-export const tapped = (h: Heard, t: number): Heard => (h.show === "none" ? h : { ...h, show: "tap", until: t + HEAR.tap });
+/** Tapped: the small mark says the longer line, for a while; a line that shows goes away at once (Cory, Dec 27: "doesnt let me skip it"). */
+export const tapped = (h: Heard, t: number): Heard => (h.show === "none" ? h : h.show === "chip" ? { ...h, show: "tap", until: t + HEAR.tap } : { ...h, show: "chip" });
+/** Where a bubble w wide and h high hangs on a screen W wide, asked for at x with its foot at y: all of it is always on the screen, under what lies along its top. */
+export const placed = (x: number, y: number, w: number, h: number, W: number, H: number, top = 64): [number, number] => {
+  const half = w / 2 + 10;
+  return [half * 2 > W ? W / 2 : Math.min(W - half, Math.max(half, x)), Math.min(H - 10, Math.max(top + h, y))];
+};
