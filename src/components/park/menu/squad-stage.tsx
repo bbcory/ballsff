@@ -19,21 +19,25 @@ export interface StageMan {
 }
 
 export function SquadStage({ men, label, className = "" }: { men: readonly StageMan[]; label: string; className?: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const place = useRef<HTMLDivElement>(null);
   const stage = useRef<{ show(m: readonly StageMan[]): void; stop(): void } | null>(null);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(men);
   const now = useRef(men);
   now.current = men;
   useEffect(() => {
-    const el = canvas.current;
+    const el = place.current;
     if (!el) return;
     let gone = false;
     void import("./squad-stage-view")
-      .then(({ openStage }) => openStage(el))
+      .then(({ openStage }) => openStage())
       .then((s) => {
         if (gone) return s.stop();
         stage.current = s;
+        s.canvas.className = `block h-full w-full ${className}`;
+        s.canvas.setAttribute("role", "img");
+        s.canvas.setAttribute("aria-label", label);
+        el.replaceChildren(s.canvas);
         s.show(now.current);
       })
       // (A phone that can't draw them still has the names.)
@@ -48,5 +52,5 @@ export function SquadStage({ men, label, className = "" }: { men: readonly Stage
     };
   }, []);
   useEffect(() => stage.current?.show(now.current), [key]);
-  return failed ? <div className={className} /> : <canvas ref={canvas} role="img" aria-label={label} className={`block h-full w-full ${className}`} />;
+  return failed ? <div className={className} /> : <div ref={place} className="h-full w-full" />;
 }

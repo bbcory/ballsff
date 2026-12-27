@@ -73,7 +73,7 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   // (One painter for everybody, kept while there is somebody to paint: a new drawing surface for every person, scene after scene, is what a
   // phone runs out of.)
   clearTimeout(idle);
-  const view = (painter ??= new PlayerView(document.createElement("canvas"), 560));
+  const view = (painter ??= new PlayerView(560));
   try {
     // (A child is framed as a grown man would be, and so stands small in his picture.)
     view.stageHt = p.body.ht < 62 ? 74 : 0;

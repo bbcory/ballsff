@@ -81,9 +81,9 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       void import("./player3d-view")
         .then(({ PlayerView }) => {
           if (gone) return;
-          const c = document.createElement("canvas");
+          const v = new PlayerView();
+          const c = v.canvas;
           el.prepend(c);
-          const v = new PlayerView(c);
           // (Two frames after he is drawn, so the swap is never to an empty one.)
           v.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && setBefore(null)));
           on(v, c);
