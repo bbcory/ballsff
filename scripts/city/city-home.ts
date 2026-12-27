@@ -23,5 +23,5 @@ export async function cityHome(list: typeof listCareers = listCareers, load: typ
 export function asParent(p: FullPerson, home: FromHome | null): FullPerson {
   if (p.id !== "city-dad" || home?.name !== "Mom") return p;
   const her = NEAR.find((n) => n.id === "city-dee")!, hero = her.look.hero!;
-  return { ...p, name: "Mom", size: her.size, look: { ...her.look, hero: { ...hero, face: { ...hero.face, age: 0.7, bags: 0.35, fold: 0.45 }, hair: { ...hero.hair, color: "#77726c" } } } };
+  return { ...p, name: "Mom", size: her.size, look: { ...her.look, hero: { ...hero, face: { ...hero.face, age: 0.7, bags: 0.35, fold: 0.45 }, hair: { ...hero.hair!, color: "#77726c" } } } };
 }
