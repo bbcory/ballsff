@@ -335,7 +335,7 @@ export class AirPractice extends PlaySim {
       // (He runs with the ball: that is between him and his corner, the others get out of his way.)
       if (this.carry) {
         const dx = c.x - m.x, near = Math.abs(dx) < 7 && (c.y - m.y) * W > -3;
-        c.stick = near && !this.carry.over ? [(Math.abs(dx) > 0.5 ? Math.sign(dx) : aside < 0 ? -1 : 1) * 0.9, 0] : [0, 0];
+        c.stick = this.steady(c, near && !this.carry.over ? [(Math.abs(dx) > 0.5 ? Math.sign(dx) : aside < 0 ? -1 : 1) * 0.9, 0] : [0, 0], "idle");
         legs(w, c, dt);
         continue;
       }
@@ -346,7 +346,7 @@ export class AirPractice extends PlaySim {
         continue;
       }
       // The nearest goes there, out of his way as he passes. Not called yet: they stay where they are.
-      c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - later) > 3 ? toward(c, wide, later) : [0, 0];
+      c.stick = this.steady(c, c === next ? toward(c, x, spot) : next && Math.abs(c.y - later) > 3 ? toward(c, wide, later) : [0, 0], "idle");
       legs(w, c, dt);
     }
   }
@@ -495,9 +495,23 @@ export class AirPractice extends PlaySim {
     const late = this.react * RUNS.late, old = this.past.find((p) => p.t >= this.t - late) ?? this.past[this.past.length - 1]!;
     // (The first moment he can be where the man is by then: the angle.)
     const v = c.top * (LEGS[this.feel === "A" ? "B" : this.feel].top) * RUNS.rush, x0 = old.x + old.vx * late, y0 = old.y + old.vy * late;
+    const short = (t: number) => Math.hypot(x0 + old.vx * t - c.x, y0 + old.vy * t - c.y) - v * t - 0.5;
     let t = 0;
-    while (t < 2.5 && Math.hypot(x0 + old.vx * t - c.x, y0 + old.vy * t - c.y) > v * t + 0.5) t += 0.05;
-    return toward(c, x0 + old.vx * t, y0 + old.vy * t);
+    while (t < 2.5 && short(t) > 0) t += 0.05;
+    // (Exactly, not to the next twentieth of a second: that was half a yard to and fro between two steps.)
+    if (t > 0 && t < 2.5) {
+      const [p, q] = [short(t - 0.05), short(t)];
+      t -= (0.05 * -q) / (p - q);
+    }
+    return this.steady(c, toward(c, x0 + old.vx * t, y0 + old.vy * t), "hunts");
+  }
+  /**
+   * A man of the computer's changes his mind over a few steps, not from one to the next: B and C have legs that stop and go within a step or three, so a place that lies here now and
+   * half a yard on a sixtieth later (or a border he stands on) made him run in jerks.
+   */
+  protected steady(m: Man, to: [number, number], how: keyof typeof STEADY): [number, number] {
+    const k = STEADY[how], was = m.stick;
+    return this.feel === "A" ? to : [was[0] + (to[0] - was[0]) * k, was[1] + (to[1] - was[1]) * k];
   }
   /** He is after him by now. */
   protected get chases() {
@@ -698,6 +712,8 @@ const faces = (dir: number, to: number, dt: number) => {
 /** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
 export const COVER = { /** How much worse his jump may be timed than the man's (seconds). */ edge: [-0.02, 0] as [number, number], /** How good he is when both have a hand at it. */ fights: [-0.3, 0.3] as [number, number], /** How far past his fingertips he still gets at it (0 to 1, as everybody's hands). */ hands: [0.35, 2.2] as [number, number], /** `jump`: thrown so that it passes this far above the feet of the man it is for as he is at his top, falling: his full reach. */ reach: 1.13, /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [0, 0.15] as [number, number], most: 1.72, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
+/** How much of a new mind he takes on in one step: after the man with the ball; making room, where nothing hurries. */
+const STEADY = { hunts: 0.35, idle: 0.2 } as const;
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];

@@ -137,4 +137,23 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(o.fast, f).toBeLessThan(1);
     }
   });
+  it("the man after him, and those who make room, never want one thing in this step and another in the next and the first again", () => {
+    for (const f of ["B", "C"] as const) {
+      const last = new Map<object, number[]>();
+      let jerks = 0;
+      duel(f, 0.5, "good", "twice", 90, "covered", undefined, (s) => {
+        // (`corners` is the rules' own: here only to look at.)
+        for (const m of (s as unknown as { corners: { stick: number[]; leap: unknown }[] }).corners) {
+          const a = last.get(m) ?? [];
+          if (m.leap || !s.carry || s.carry.over) a.length = 0;
+          else a.push(Math.hypot(...m.stick));
+          if (a.length > 3) a.shift();
+          last.set(m, a);
+          const [p, q, r] = a;
+          if (r !== undefined && (q! - p!) * (r - q!) < 0 && Math.min(Math.abs(q! - p!), Math.abs(r - q!)) > 0.2) jerks++;
+        }
+      });
+      expect(jerks, f).toBeLessThanOrEqual(2);
+    }
+  });
 });
