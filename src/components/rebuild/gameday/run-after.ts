@@ -87,6 +87,27 @@ export function lotDown(h: LotHit, last: string | undefined, n: number): { id: s
 /** ...and a man who was beaten there while he ran at him (yards a second): not laid out for good, he is up again. Null: as the big game has it. */
 export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : null);
 
+/** How far the runner goes in each before he lies (his own heights): away from the tackler, and on the way he ran. As drawn (pk_lay.py). */
+const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.23, 1.35], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86] };
+/** So far from the side line he has to lie (yards, his hips): at the Lot there is a fence. */
+const CLEAR = 1.1;
+/**
+ * Beside the line (`x` from the left one, a field `wide`): the fall is turned toward the field, as little as it takes, both men together; and nobody is thrown sideways where there is no room for it.
+ * `face`: the way he runs (radians, 0 = up the field, + = to the right). Returns which one it is now and which way it goes.
+ */
+export function keepIn<T extends { id: string; speed: number; flip: boolean }>(t: T, x: number, face: number, tall: number, wide: number): { t: T; face: number } {
+  const ends = (id: string, f: number) => {
+    const [side, on] = GOES[id] ?? [0.1, 1];
+    return x + tall * (on * Math.sin(f) + (t.flip ? -side : side) * Math.cos(f));
+  };
+  const out = (id: string, f: number) => Math.max(0, CLEAR - ends(id, f), ends(id, f) - (wide - CLEAR));
+  if (t.id === "lyBig" && out(t.id, face) > 0) t = { ...t, id: "lySide" };
+  const inward = x < wide / 2 ? 1 : -1;
+  let best = face;
+  for (let k = 0; k <= 12 && out(t.id, best) > 0; k++) best = face + inward * Math.sign(Math.cos(face) || 1) * k * 0.07;
+  return { t, face: best };
+}
+
 /** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
 export const DANCES = ["clArms", "clThrice", "clRound", "clFlex", "clRoar", "clSky"] as const;
 /** Scoring again in the same go gets more each time: the second, the third; and for all four his knees and a kiss to the sky, only then. (Pack nfl-cheer; the ones that can be read
