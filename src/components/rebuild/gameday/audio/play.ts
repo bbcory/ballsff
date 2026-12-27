@@ -351,12 +351,19 @@ export class FootHearing extends Hearing<FootEar> {
     s: PlaySim,
     me: string | null,
     dt: number,
-    o: { seen?: Seen | undefined; w: number; feet: number; paused: boolean },
+    o: {
+      seen?: Seen | undefined;
+      w: number;
+      feet: number;
+      paused: boolean;
+      hips?: ((id: string) => number | null) | undefined;
+    },
   ) {
     this.begin();
     const m = (me ? s.byId.get(me) : undefined) ?? s.ball;
     if (o.seen) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
+    if (o.hips && !o.paused) this.ear.down(s, o.hips);
     this.send(o.paused);
   }
   /**
