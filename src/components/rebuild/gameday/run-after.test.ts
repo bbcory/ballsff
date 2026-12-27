@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, gangDown, keepIn, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -63,6 +63,35 @@ describe("after the catch", () => {
       expect(BEATEN.juke as readonly string[]).toContain(beatenBy(i, "lsRoll", "juke1L"));
       expect(beatenBy(i, "lsRound", "spin2R")).toBe("lsRoll");
     }
+  });
+  it("two who come from two sides have him together, never twice running", () => {
+    expect([gangDown(2.8, undefined)?.id, gangDown(-1.2, undefined)?.id, gangDown(0.2, undefined)?.id]).toEqual(["tkGang3", "tkGang1", "tkGang1"]);
+    expect(gangDown(1, "tkGang1")).toBeNull();
+  });
+  it("at the Lot goes on only where there is room, and only at full speed", () => {
+    const h = { from: 2.6, runner: 7, tackler: 7, lines: [-3, 30], left: 25, right: 25, aside: 0, said: "tkBack1" };
+    expect(lotDown(h, undefined, 0)?.id).toMatch(/^ly/);
+    for (const no of [{ lines: [2, 30] }, { lines: [-3, 4] }, { runner: 2 }, { from: 0.1 }, { said: "tkGang1" }, { said: "koFlat" }, { left: 3, aside: -0.9 }, { right: 0.8 }]) expect(lotDown({ ...h, ...no }, undefined, 0), JSON.stringify(no)).toBeNull();
+    let last: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      const id = lotDown({ ...h, from: i % 2 ? 1.4 : -2.8 }, last, i)!.id;
+      expect(id).not.toBe(last);
+      last = id;
+    }
+    expect([lotBeaten("juke3L", 6, 0, undefined), lotBeaten("juke3L", 1, 0, undefined), lotBeaten("truck2", 6, 0, undefined)]).toEqual(["lsFace", null, null]);
+  });
+  it("beside the fence nobody falls through it, and in the open nothing is turned", () => {
+    const t = { id: "lyWrap", speed: 1.1, flip: false };
+    expect(keepIn(t, 25, 0.3, 2, 53.3)).toEqual({ t, face: 0.3 });
+    // (At the right line, the corner inside of him: thrown at the fence.)
+    const right = keepIn(t, 52.7, 0, 2, 53.3), left = keepIn({ ...t, flip: true }, 0.6, 0.1, 2, 53.3);
+    expect(right.face).toBeLessThan(0);
+    expect(left.face).toBeGreaterThan(0.1);
+    expect(Math.abs(right.face)).toBeLessThan(0.85);
+    expect(keepIn({ ...t, id: "lyBig" }, 52, 0, 2, 53.3).t.id).toBe("lySide");
+    expect(keepIn({ ...t, id: "lyBig" }, 30, 0, 2, 53.3).t.id).toBe("lyBig");
+    // (Running down the field it is the other hand.)
+    expect(Math.sin(keepIn(t, 52.7, Math.PI, 2, 53.3).face)).toBeLessThanOrEqual(1e-9);
   });
   it("falls over the line with the ball out in front of him", () => {
     expect([bringDown(2.8, "tkOver", 3, true).id, bringDown(-1.4, undefined, 0, true).id, bringDown(0.2, undefined, 0, true).id]).toEqual(["tkOver", "tkOver", "tkFwd"]);

@@ -287,3 +287,12 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - **The low lunge** (`air:lunge:<id>:low`, two-on-two.ts and ONE ON ONE from batch 11): `lnLow`, down at once. If the rules lay him down after it (nobody there, or hurdled) it is `ovSlide`, up again `UP_FROM` seconds
   before he may run. Out of it he tackles by the feet or legs (`LOW`). **Stiff arm** (`sim.move`, won, foe): `lnShed`. **Jumped into a standing man** (hurdle, not won, then `tackle:`): `tkFlipOver`.
   **A plain miss** as the run ends: `ovSlide` and `ovPound` (slaps the grass) one after the other. All of them are in the pack (13 moves); without it the game shows what it did before (`has`).
+
+### In TWO ON TWO and in five on five at the Lot (arcade)
+
+- **TWO ON TWO**: `sim.corners` are both men against him; the rules of the ball know only the one it is about. If the other is within `HELPS` yards on the other side it is a tackle by both (`gangDown`, `…c`). The last man meets him from
+  in front (`SHORT.front`, four ways). A hard cut near him has no word of its own: read off `sim.move` with the numbers of `TWO.last2` (`LAST`).
+- **Five on five** (`lotDown`, `lotBeaten`): only with both really running, no line that counts within `AHEAD` yards ahead of him, and room at the side. What was just seen isn't seen again (`Stage.lastDown`).
+- **The fence** (`keepIn`): beside the side line the fall is turned toward the field, as little as it takes, both men together; `lyBig` is not picked there.
+- `Rig.show({ keeps: true })` (`Athlete.keeps`): a man whose hips are twisted sideways comes into a move on its own ground from where he is seen. Without it he jumped up to 1.5 yards in the first picture. Only the tackles ask for it.
+- `scripts/athlete/football/brought.html?arcade=1&game=two|lot&n=60` plays whole games and says what was seen: tackles, repeats, jumps, and how far anybody is over the side line.

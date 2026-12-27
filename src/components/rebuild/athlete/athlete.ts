@@ -692,6 +692,8 @@ export class Athlete {
     const e = this.root.matrixWorld.elements;
     return [e[12]!, e[14]!, Math.atan2(e[8]!, e[10]!)];
   }
+  /** The move he is coming into is on ground of its own, and he comes into it from where he is seen, however his hips are turned (the tackles after a catch). Set with each move. */
+  keeps = false;
   /** The ground his move is on (Going.from), this frame. */
   private ground: readonly [number, number, number] | null = null;
   /** How much of a move his legs take part in (a passer on the run keeps running). */
@@ -1167,7 +1169,13 @@ export class Athlete {
       q(BI.spine).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
       q(BI.chest).premultiply(_q.setFromAxisAngle(UP, -t * 0.42));
       _q.setFromAxisAngle(UP, t);
+      // (On ground that isn't under him yet they turn where HE is, not about where the move is drawn: he would jump a yard and more.)
+      const off = this.keeps && this.ground ? 1 - (this.one?.k ?? 0) : 0, ox = off * (this.ground?.[0] ?? 0), oz = off * (this.ground?.[1] ?? 0);
+      hip.x -= ox;
+      hip.z -= oz;
       hip.applyQuaternion(_q);
+      hip.x += ox;
+      hip.z += oz;
     }
     if (this.square && this.one) {
       _a.set(0, 0, 1).applyQuaternion(q(BI.chest)).applyQuaternion(q(BI.spine)).applyQuaternion(q(0));
