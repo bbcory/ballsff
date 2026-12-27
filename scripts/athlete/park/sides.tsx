@@ -6,6 +6,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { Solo } from "@/components/gameday/solo";
 import { edges } from "./edges";
 const q = new URLSearchParams(location.search), sport = q.get("sport") as "nba" | "nfl", kind = (q.get("kind") ?? "cpu") as "cpu", wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+if (q.has("rects")) { const v = Number(q.get("rects")) / 10; Math.random = () => v; crypto.getRandomValues = ((a: Uint32Array) => a.fill(Math.floor(v * 1e6))) as never; } // (The same toss and the same calls each time.)
 const root = createRootRoute({ component: () => <Solo start={{ kind, sport, team: 1, foe: 2 } as never} onClose={() => undefined} onPractice={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
 const name = q.get("name") ?? "sd"; let n = 0; const all = Number(q.get("for") ?? 20) * 2;
