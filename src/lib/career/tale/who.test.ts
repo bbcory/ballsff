@@ -54,13 +54,17 @@ describe("who is standing there", () => {
     const c = whoIs(s, "Your coach", "Your coach", undefined, "#7a1c2b")!;
     expect(c.outfit!.topA).toBe("#7a1c2b");
     expect(JSON.stringify(c)).not.toContain("#000001");
-    expect(whoIs(s, "coach.hs", "Coach Banks")!.face.look).toEqual(whoIs(s, "promiser", "Coach Banks")!.face.look);
-    expect(new Set(Array.from({ length: 30 }, (_, i) => whoIs(s, "coach.hs", `Coach N${i}`)!.face.id)).size).toBe(3);
+    // (One man a stage: high school's, the college's, the club's.)
+    const at = (stage: string) => whoIs({ ...s, world: { stage } } as unknown as CareerSave, "Your coach", "Your coach")!.face.id;
+    expect([at("hs"), at("college")]).toEqual([whoIs(s, "coach.hs", "Coach Banks")!.face.id, whoIs(s, "promiser", "Coach Hill")!.face.id]);
+    expect(new Set([at("hs"), at("college"), at("pro")]).size).toBe(3);
     expect([whoIs(s, "writer", "Dana Mercer")!.face.id, whoIs(s, "writer", "Omar Pratt")!.face.id]).toEqual(["writer-her", "writer-him"]);
   });
   it("players stand there in uniform, in his own team's when they are on it, and the kid grows up", () => {
     const s = save("nfl", { people: { friend: { where: "team" }, tull: { where: "other" } } });
     expect([whoIs(s, "friend", "Gus Pearce")!.outfit, whoIs(s, "friend", "Gus Pearce")!.mate, whoIs(s, "tull", "Emory Tull")!.mate]).toEqual([undefined, true, false]);
+    // (In football whoever is in his own clothes isn't drawn in pads.)
+    expect([whoIs(s, "friend", "Gus Pearce")!.sport, whoIs(s, "dunn", "Coach Dunn")!.sport, whoIs(s, "friend.mom", "Ms. Pearce")!.sport]).toEqual(["nfl", "nba", "nba"]);
     expect(whoIs(s, "friend", "Gus Pearce")!.face).toMatchObject({ id: "manny", name: "Gus Pearce" });
     expect([whoIs(save("nba", { age: 18 }), "kid", "Eli Boone")!.face.id, whoIs(save("nba", { age: 30 }), "kid", "Eli Boone")!.face.id]).toEqual(["kid", "kid-grown"]);
   });
