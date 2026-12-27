@@ -1,0 +1,51 @@
+# Long counts and seasons for the arcade work, many at once, so they don't take up Cory's PC. Starts only when "BB Players/gh-run.sh" pushes a claude/run-*
+# branch. It reads the code and runs the lines of .github/run-jobs.txt: no secrets, nothing deployed, nothing sent. Public repo, so the minutes are free.
+name: Arcade run
+on:
+  push:
+    branches: ["claude/run-*"]
+permissions:
+  contents: read
+concurrency:
+  group: arcade-run-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      jobs: ${{ steps.l.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: |
+          echo "jobs=$(grep -v '^\s*$' .github/run-jobs.txt | jq -R . | jq -sc 'to_entries | map({n: (.key + 1), cmd: .value})')" >> "$GITHUB_OUTPUT"
+  run:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        job: ${{ fromJSON(needs.list.outputs.jobs) }}
+    name: job ${{ matrix.job.n }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: run
+        env:
+          CMD: ${{ matrix.job.cmd }}
+        shell: bash
+        run: |
+          set -o pipefail
+          (echo "== $CMD"; bash -c "$CMD") 2>&1 | tee "out-${{ matrix.job.n }}.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ matrix.job.n }}
+          path: out-${{ matrix.job.n }}.txt
+          retention-days: 3
