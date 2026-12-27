@@ -22,14 +22,15 @@ describe("Park's big words: whose is it?", () => {
     expect([says({ k: "block", by: 0, e: 4 }), says({ k: "block", by: 4, e: 0 })]).toEqual(["BLOCKED HIM", "HE BLOCKED YOU"]);
     expect([says({ k: "down", by: 0, e: 4, how: "ankles" }), says({ k: "down", by: 4, e: 0, how: "ankles" })]).toEqual(["BROKE MAN4'S ANKLES", "HE DROPPED YOU"]);
     expect([says({ k: "make", e: 0, call: "over", under: 4 }), says({ k: "make", e: 4, call: "over", under: 0 })]).toEqual(["POSTERIZED MAN4", "HE DUNKED ON YOU"]);
-    expect([says({ k: "dive", e: 0, ok: true }), says({ k: "dive", e: 0, ok: false })]).toEqual(["GOT IT", "YOU MISSED IT"]);
+    expect([says({ k: "dive", e: 0, ok: true }), says({ k: "dive", e: 0, ok: false })]).toEqual(["YOU GOT IT", "YOU MISSED THE BALL"]);
   });
   it("writes Pops' ankles, not Pops's", () => {
     expect(says({ k: "down", by: 0, e: 4, how: "ankles" }, { name: () => "POPS" })).toBe("BROKE POPS' ANKLES");
   });
   it("what stops the game says whose it was, for both teams", () => {
     expect([says({ k: "clock" }), says({ k: "clock" }, { ours: false }), says({ k: "clock" }, { ours: false, solo: true })]).toEqual(["YOU RAN OUT OF TIME", "THEY RAN OUT OF TIME", "HE RAN OUT OF TIME"]);
-    expect([says({ k: "foul", by: 0, on: 4, shots: 0 }), says({ k: "foul", by: 4, on: 0, shots: 2 }), says({ k: "foul", by: 4, on: 1, shots: 0 })]).toEqual(["YOUR FOUL", "HE FOULED YOU · 2 SHOTS", "FOUL ON MAN4"]);
+    expect([says({ k: "foul", by: 0, on: 4, shots: 0 }), says({ k: "foul", by: 4, on: 0, shots: 2 }), says({ k: "foul", by: 4, on: 1, shots: 0 })]).toEqual(["YOUR FOUL", "HE FOULED YOU · 2 SHOTS", "THEIR FOUL"]);
+    expect([says({ k: "foul", by: 1, on: 4, shots: 0 }, { ours: false }), says({ k: "charge", e: 1, by: 4 }), says({ k: "charge", e: 0, by: 4 }), says({ k: "charge", e: 4, by: 0 }, { ours: false })]).toEqual(["YOUR TEAM'S FOUL", "YOUR TEAM'S FOUL", "YOUR FOUL", "HE FOULED YOU"]);
     expect([says({ k: "fire", team: 1, e: 4 }), says({ k: "fire", team: 1, e: 1 }, { solo: true })]).toEqual(["THEY'RE ON FIRE", "HE'S ON FIRE"]);
   });
   it("in whole games every word has a you in it, or is about something he did", () => {
@@ -45,7 +46,7 @@ describe("Park's big words: whose is it?", () => {
           if (!c) continue;
           seen.set(c.text, (seen.get(c.text) ?? 0) + 1);
           const has = Object.entries(ev).some(([k, v]) => ["e", "by", "on", "under"].includes(k) && v === me);
-          expect(has || /YOU|YOUR|THEY|^FOUL ON/.test(c.text), c.text).toBe(true);
+          expect(has || /YOU|YOUR|THEY|THEIR/.test(c.text), c.text).toBe(true);
         }
       }
     }

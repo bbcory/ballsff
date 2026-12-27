@@ -29,6 +29,8 @@ const of = (name: string) => `${name}'${name.endsWith("S") ? "" : "S"}`;
 export function parkCall(ev: Ev, w: Whose): Call | null {
   const mine = (i: number | undefined) => i === w.me, yes = (text: string): Call => ({ text, good: true }), no = (text: string): Call => ({ text, good: false });
   const they = w.solo ? "HE" : "THEY";
+  // (By a name it could be read both ways: "FOUL ON TEE".)
+  const whistle = (our: boolean, more = ""): Call => (our ? no(`YOUR TEAM'S FOUL${more}`) : yes(`THEIR FOUL${more}`));
   switch (ev.k) {
     case "release":
       return ev.perfect && !ev.auto && mine(ev.e) ? yes("PERFECT") : null;
@@ -58,20 +60,20 @@ export function parkCall(ev: Ev, w: Whose): Call | null {
       if (ev.how === "tipped" && mine(ev.by)) return yes("BROKE IT UP");
       return mine(ev.e) ? no(ev.how === "tipped" ? "HE BROKE IT UP" : "OFF YOUR HANDS") : null;
     case "dive":
-      return mine(ev.e) ? (ev.ok ? yes("GOT IT") : no("YOU MISSED IT")) : null;
+      return mine(ev.e) ? (ev.ok ? yes("YOU GOT IT") : no("YOU MISSED THE BALL")) : null;
     case "charge":
-      if (mine(ev.by)) return yes("YOU TOOK THE CHARGE");
-      return mine(ev.e) ? no("YOU RAN HIM OVER") : { text: `FOUL ON ${w.name(ev.e)}`, good: !w.ours };
+      // (The one with the ball ran the other over: his foul.)
+      return mine(ev.by) ? yes("HE FOULED YOU") : mine(ev.e) ? no("YOUR FOUL") : whistle(w.ours);
     case "foul": {
       const shots = ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "SHOT" : "SHOTS"}` : "";
-      return mine(ev.by) ? no(`YOUR FOUL${shots}`) : mine(ev.on) ? yes(`HE FOULED YOU${shots}`) : { text: `FOUL ON ${w.name(ev.by)}${shots}`, good: w.ours };
+      return mine(ev.by) ? no(`YOUR FOUL${shots}`) : mine(ev.on) ? yes(`HE FOULED YOU${shots}`) : whistle(!w.ours, shots);
     }
     case "wall":
       return mine(ev.by) ? yes("SHUT HIM DOWN") : mine(ev.e) ? no("HE CUT YOU OFF") : null;
     case "tip":
       return mine(ev.by) ? yes("TIPPED IT") : null;
     case "reach":
-      return mine(ev.e) && !ev.ok ? no(ev.timed ? "HE HUNG ON" : "EARLY") : null;
+      return mine(ev.e) && !ev.ok ? no(ev.timed ? "HE KEPT IT" : "EARLY") : null;
     case "reb":
       return ev.off && mine(ev.e) ? yes("YOUR REBOUND") : null;
     case "ft":
