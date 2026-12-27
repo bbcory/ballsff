@@ -24,14 +24,18 @@ export interface Body {
   still?: boolean;
   /** Down, falling or getting up: his length. Else he is a man who stands. */
   lies?: readonly Line2[] | undefined;
+  /** So far from him, if that is more than from another who lies: the two in the tackle have a ring round them. */
+  room?: number | undefined;
   /** The man he is locked up with in a block. */
   holds?: string | undefined;
 }
 export const CROWD = {
   /** From the middle of a man who stands to the line of one who lies; to another who stands; to one who isn't moved. */
-  lying: 1.7, standing: 0.85, runner: 1.5,
+  lying: 1.7, standing: 0.95, runner: 1.5,
   /** His step grows and shrinks no faster than this (yards a second), and is never longer. */
   pace: 9, most: 5,
+  /** Round the two of the tackle, as in free football (ring.ts): whoever is near steps out and looks at them. */
+  ring: 2.1,
   /** Somebody lies across his way: round him, by the shorter end, at this pace (yards a second). */
   round: 4.5,
   /** With room again he is back at his place in about so long (seconds). */
@@ -92,7 +96,7 @@ export function keepApart(men: readonly Body[], dt: number): Map<string, [number
             const q = nearest(l, at[i]!);
             if (Math.hypot(q.x - at[i]!.x, q.y - at[i]!.y) < Math.hypot(from.x - at[i]!.x, from.y - at[i]!.y)) from = q;
           }
-          out(i, from, CROWD.lying, 1);
+          out(i, from, o.room ?? CROWD.lying, 1);
         }
         else if (o.still) out(i, at[k]!, CROWD.runner, 1);
         else if (k > i) {

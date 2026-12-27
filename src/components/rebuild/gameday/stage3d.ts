@@ -3394,9 +3394,15 @@ export class Stage {
         }
         this.lay.set(e.id, now);
       } else this.lay.delete(e.id);
-      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
+      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
     }
     const by = keepApart(men, dt);
+    // (Who stands at its edge looks at them.)
+    const two = men.filter((m) => this.inPile.has(m.id) && m.lies);
+    if (two.length) {
+      const [mx, my] = [two.reduce((q, m) => q + m.x + m.sx, 0) / two.length, two.reduce((q, m) => q + m.y + m.sy, 0) / two.length];
+      for (const m of men) if (!m.lies && this.over < 1.2 && Math.hypot(m.x + m.sx - mx, m.y + m.sy - my) < CROWD.ring + 1.6) this.rigs.get(m.id)!.watch = Math.atan2(mx - m.x - m.sx, my - m.y - m.sy);
+    }
     // (In a move with a place of its own the place moves.)
     for (const m of men) {
       const r = this.rigs.get(m.id)!;
