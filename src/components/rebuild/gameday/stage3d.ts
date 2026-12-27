@@ -3420,16 +3420,22 @@ export class Stage {
     return [(gx / far) * all - l[0], (gy / far) * all - l[1]];
   }
   /** This throw, drawn: where and when it left his hand, and where it is going to end. */
-  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean } | null = null;
+  private flight: { air: object; from: THREE.Vector3; at: number; to: THREE.Vector3; sure: boolean; /** The end it was going to before it was known better, against the one it has now: how that goes away. */ said: THREE.Vector3; was: THREE.Vector3; t: number; over: number } | null = null;
   /** One flight from the hand it leaves to where it really ends: in his hands, on the hand that knocks it down, or clear of everybody. */
   private fly(sim: PlaySim, f: Fate, mitts: Rig | undefined, dt: number) {
     const air = sim.ball.air!;
     const w = this.flight!;
     const to = this.ends(sim, f, mitts, _b2);
     // (It may be known better, or another way, as it comes: the end moves over, it doesn't jump.)
-    if (!w.sure) w.to.copy(to);
-    // (Quickly while it still has far to go: then it is only a slightly other throw. Late, it would be a bend.)
-    else w.to.lerp(to, 1 - Math.exp(-dt * (10 + 40 * clamp((f.left - 0.25) / 0.15, 0, 1))));
+    // (Spread over most of the way it has left, slowly at first: in a picture or two it was a bend in the middle of the throw.)
+    if (!w.sure) w.said.copy(to);
+    w.t += dt;
+    if (w.said.distanceTo(to) > 0.05) {
+      w.was.multiplyScalar(1 - smooth(w.t / w.over)).add(w.said).sub(to);
+      [w.t, w.over] = [0, clamp(f.left * 0.8, 0.05, 0.5)];
+    }
+    w.said.copy(to);
+    w.to.copy(to).addScaledVector(w.was, 1 - smooth(Math.min(1, w.t / w.over)));
     w.sure = true;
     const all = air.t + f.left - w.at;
     const k = all > 0.01 ? clamp((air.t - w.at) / all, 0, 1) : 1;
@@ -3439,7 +3445,8 @@ export class Stage {
     p.y += 4 * k * (1 - k) * air.peak * 1.15 * share * share;
     // And on to his very hands: by then they are where they were going to be, or an inch or two off.
     // (Only by what the guess was off, and not pulled to them: that had it speed up as it came, and brake.)
-    if (!mitts || f.left >= 0.15) return;
+    // (Never out of the passer's own hand.)
+    if (!mitts || f.left >= 0.15 || air.t <= w.at) return;
     const u = smooth(1 - f.left / 0.15);
     const e = sim.byId.get(f.who ?? f.to)!;
     const at = f.who === f.to || !f.whoAt ? f.toAt : f.whoAt;
@@ -5280,7 +5287,7 @@ export class Stage {
       // (Until it leaves his hand it is in it; from there on it is one flight.)
       const thrower = this.rigs.get(sim.qb.id);
       const free = !fate || !thrower || !(thrower.act?.kind === "throw" || thrower.doing.startsWith("th")) || a.t > letGo(a.dur);
-      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false };
+      if (fate && (!this.flight || this.flight.air !== a || !free)) this.flight = { air: a, from: (!free ? thrower!.hand : this.ball.position).clone(), at: a.t, to: new THREE.Vector3(), sure: false, said: new THREE.Vector3(), was: new THREE.Vector3(), t: 1, over: 1 };
       if (fate) this.fly(sim, fate, mitts, dt);
       else if (mitts && mitts.hands.distanceTo(this.ball.position) < 5) this.ball.position.lerp(mitts.hands, smooth(1 - coming!.left / 0.2));
       const k = clamp(a.t / a.dur, 0, 1);
