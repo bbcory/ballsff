@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { standApart, WIDE } from "./stand-apart";
+import { CLEAR, onHim, standApart, WIDE } from "./stand-apart";
 
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-describe("nobody stands inside anybody after a tackle", () => {
-  it("puts three on one spot a man's width apart from each other and from the one who lies", () => {
-    const lying = [{ x: 20, y: 30 }], movers = [{ x: 20, y: 30 }, { x: 20.1, y: 30 }, { x: 19.9, y: 30.2 }];
-    const at = standApart(lying, movers).map(([dx, dy], i) => ({ x: movers[i]!.x + dx, y: movers[i]!.y + dy }));
-    const all = [...lying, ...at];
-    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(gap(all[i]!, all[j]!), `${i} ${j}`).toBeGreaterThan(WIDE - 0.05);
+const put = (m: { x: number; y: number }[], by: [number, number][]) => by.map(([dx, dy], i) => ({ x: m[i]!.x + dx, y: m[i]!.y + dy }));
+const down = [{ x1: 20, y1: 30, x2: 22, y2: 30 }];
+describe("nobody stands in a man who is down, nor in another", () => {
+  it("keeps everybody clear of the whole length of him, and of each other", () => {
+    const movers = [{ x: 20, y: 30 }, { x: 21.8, y: 30.1 }, { x: 21, y: 29.9 }];
+    const at = put(movers, standApart(down, movers));
+    for (const [i, a] of at.entries()) {
+      expect(gap(a, onHim(down[0]!, a)), `${i}`).toBeGreaterThan(CLEAR - 0.05);
+      for (const b of at.slice(i + 1)) expect(gap(a, b)).toBeGreaterThan(WIDE - 0.05);
+    }
   });
-  it("leaves whoever is clear of it all where he is", () => {
-    expect(standApart([{ x: 20, y: 30 }], [{ x: 24, y: 30 }])).toEqual([[0, 0]]);
+  it("does not let him walk over: he stays on the side he was drawn on", () => {
+    const m = { x: 21, y: 31.5, was: { x: 21, y: 28.8 } };
+    const [at] = put([m], standApart(down, [m]));
+    expect(at!.y).toBeLessThan(30 - CLEAR + 0.05);
+  });
+  it("leaves whoever stands clear where he is", () => {
+    expect(standApart(down, [{ x: 25, y: 30 }])).toEqual([[0, 0]]);
   });
 });

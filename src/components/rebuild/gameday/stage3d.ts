@@ -28,7 +28,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { standApart } from "./stand-apart";
+import { type Down9, standApart } from "./stand-apart";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
@@ -917,6 +917,17 @@ export class Rig {
     g.z -= dy;
     if (this.stays) this.stays = { x: this.stays.x + dx, y: this.stays.y + dy };
     if (r.t >= r.secs) this.room = null;
+  }
+  /** From his head to his feet, as he is drawn (the game's yards): a man who is down is as long as this. */
+  lie(): { x1: number; y1: number; x2: number; y2: number } | null {
+    if (!this.ath) return null;
+    const at = (i: number) => (this.ath!.bones[i]!.getWorldPosition(_b1), { x: _b1.x + HALF, y: -_b1.z });
+    const h = at(BI.head), a = at(BI.footp), b = at(BI.footn);
+    return { x1: h.x, y1: h.y, x2: (a.x + b.x) / 2, y2: (a.y + b.y) / 2 };
+  }
+  /** Drawn so far beside his place (yards). */
+  get drawnOff(): [number, number] {
+    return [this.nx, this.ny];
   }
   /** Where he is on the grass, whatever shape he is in: the middle of his hips and feet (the game's yards). */
   onGrass(): { x: number; y: number } | null {
@@ -3345,13 +3356,17 @@ export class Stage {
     if (!down) return null;
     // (Only the men round the ball: the rest of the field is left as it is.)
     const by9 = sim.free ? null : r9!.by;
-    const lying: { x: number; y: number }[] = [], up: { id: string; x: number; y: number; first: number }[] = [];
+    const lying: Down9[] = [], up: { id: string; x: number; y: number; was: { x: number; y: number }; first: number }[] = [];
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
-      if (!r || (!sim.free && Math.hypot(e.x - sim.ball.x, e.y - sim.ball.y) > 3.5)) continue;
-      // (Still in the fall or on the grass: there he stays, and the others keep off it.)
-      if (/^(ly|tk|ls|ko|sack)/.test(r.doing)) lying.push(r.onGrass() ?? { x: e.x, y: e.y });
-      else up.push({ id: e.id, x: e.x + r.owes[0], y: e.y + r.owes[1], first: this.fell.includes(e.id) || e.id === by9 || e.id === sim.ball.held ? 0 : 1 });
+      if (!r || (!sim.free && Math.hypot(e.x - sim.ball.x, e.y - sim.ball.y) > 4.5)) continue;
+      // (In the fall, on the grass or still getting up: there he stays, head to feet, and nobody steps into that.)
+      const d = /^(ly|tk|ls|ko|sack|up|clFlat)/.test(r.doing) ? r.lie() : null;
+      if (d) lying.push(d);
+      else {
+        const x = e.x + r.owes[0], y = e.y + r.owes[1], [ox, oy] = r.drawnOff;
+        up.push({ id: e.id, x, y, was: { x: x + ox, y: y + oy }, first: this.fell.includes(e.id) || e.id === by9 || e.id === sim.ball.held ? 0 : 1 });
+      }
     }
     up.sort((a, b) => a.first - b.first);
     const by = standApart(lying, up);
