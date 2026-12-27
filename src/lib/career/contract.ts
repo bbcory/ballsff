@@ -501,6 +501,11 @@ export interface GameResult {
   badgeXp: Record<string, number>;
   /** Badge id → times it fired, for the list after the game. */
   fired: Record<string, number>;
+  /**
+   * Arcade, a game he played himself: how he answered what was asked of him, 0…1 on average, and over how many plays. Not what came of it, which is
+   * his ratings and luck too. Growing follows it (math.ts `growFrom`).
+   */
+  hand?: { v: number; n: number };
   /** Wear added, 0…10. */
   wear: number;
   injury?: { what: string; weeks: number };

@@ -1,5 +1,5 @@
 // How a career's rating goes, season by season, both sports: a man of the open builder, every so many games really played by a scripted thumb and the ones between
-// them like the last one. One line of JSON a career goes to OUT.   [OUT=file] [SHOW=1] bun scripts/gameday/career-growth.ts <POS,POS> <0.2|0.9|sim> <seed> [every]
+// them like the last one. One line of JSON a career goes to OUT.   [OUT=file] [SHOW=1] bun scripts/gameday/career-growth.ts <POS,POS> <0.2|0.55|0.9|sim> <seed> [every]
 import { appendFileSync, readFileSync } from "node:fs";
 import type { CareerPos, CareerSport } from "@/lib/career/contract";
 import { act, askFor, finishGame, newCareer, ovrOf, simGame, type Kit } from "@/lib/career/core";
@@ -8,9 +8,9 @@ import { pieOf } from "@/lib/career/pie";
 import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
-import { autoDown } from "@/lib/career/nfl/engine/auto";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { makeRng } from "@/lib/games/rng";
+import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = (f: string) => JSON.parse(readFileSync(`public/rebuild-data/${f}`, "utf8"));
 const kits: Record<CareerSport, Kit> = {
@@ -61,7 +61,7 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
             last = g.result();
           } else {
             const g = new CareerSession(ask, { rotate: true }); (g as any).arcade = [0, 0];
-            for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) g.done(autoDown(b.down, skill, rng));
+            for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) g.done(thumbDown(b.down, skill, rng));
             last = g.result();
           }
           } catch (e) { trouble.push(`${now.season} ${now.stage} ${s.player.age}: ${(e as Error).message} | role ${JSON.stringify(ask.role)}, his team has ${(ask.us.roster as any[]).filter((x) => x.p === pos).length} at his spot, seed ${ask.seed}`); if (process.env["KEEP"]) (await import("node:fs")).writeFileSync(process.env["KEEP"]!, JSON.stringify(ask)); last = simGame(k, s, todo.id, opt).result; }
@@ -84,7 +84,7 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
     } else {
       const open = todo.options?.filter((x) => !x.locked) ?? [], col = k.world.history(s.world).filter((l) => l.stage === "college").length;
       const o = open.find((x) => x.id === "declare" && col >= (sport === "nfl" ? 3 : 1)) ?? (/choice/.test(todo.id) ? (open.find((x) => x.id === "film" && now.stage !== "hs" && sport === "nfl") ?? open.find((x) => /reps|weights|lift|extra/.test(x.id))) : undefined) ?? open.find((x) => !/retire|declare|transfer/.test(x.id)) ?? open[0];
-      s = act(k, s, todo.id, { ...(o ? { option: o.id } : {}), score: skill === null ? 60 : skill > 0.5 ? 85 : 45 }, { show: SHOW }).save;
+      s = act(k, s, todo.id, { ...(o ? { option: o.id } : {}), score: skill === null ? 60 : Math.round(34 + skill * 57) }, { show: SHOW }).save;
     }
     s = { ...s, story: { ...s.story, queue: [] } };
     let p = s.player, gave = 0;
