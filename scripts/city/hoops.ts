@@ -20,7 +20,7 @@ import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
-import { across, bent, leaves, MEET, saysWay, shadersOf, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -445,6 +445,7 @@ if (LIVE) {
       const at = here;
       if (inside || !at) return;
       inside = true;
+      within(true);
       thumb.id = -1;
       keys.clear();
       show(false);
@@ -468,6 +469,7 @@ if (LIVE) {
         }
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
         [here, inside] = [null, false];
+        within(false);
       });
     };
     enter.onclick = goIn;

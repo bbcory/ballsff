@@ -33,15 +33,23 @@ export function TownScreen({ onBack }: { onBack: () => void }) {
       delete hold[TOWN_KEY];
     };
   }, []);
+  /** He is in a room or a game of the town's: its own way out sits where the arrow does, so the arrow stands aside. (The page says so: town.ts `within`.) */
+  const [within, setWithin] = useState(false);
+  const watch = (page: Document | null | undefined) => {
+    if (!page) return;
+    const root = page.documentElement;
+    new MutationObserver(() => setWithin(root.dataset["within"] === "1")).observe(root, { attributeFilter: ["data-within"] });
+  };
   return (
     <div className="fixed inset-0 z-[60] bg-background text-foreground">
       {told ? (
-        <iframe title="The town" name={TOWN_FRAME} src={TOWN_PAGE} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
+        <iframe onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The town" name={TOWN_FRAME} src={TOWN_PAGE} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The town didn't load. Go back and try again." : "Loading"}</p>
       )}
       <button
         type="button"
+        hidden={within}
         onClick={onBack}
         aria-label="Back to Park"
         className="absolute left-[calc(env(safe-area-inset-left)+12px)] top-[calc(var(--safe-top,0px)+12px)] grid h-11 w-11 place-items-center rounded-full border border-border bg-background/80 text-foreground"

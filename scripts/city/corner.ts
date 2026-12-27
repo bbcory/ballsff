@@ -35,7 +35,7 @@ import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, pus
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
-import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo } from "./town";
+import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -615,6 +615,7 @@ if (LIVE) {
   const visit = (room: Room) => {
     if (away) return;
     away = true;
+    tellWithin(true);
     [thumb.id, me.wait, me.door, sign.style.opacity] = [-1, true, null, "0"];
     ring.style.display = knob.style.display = "none";
     hush();
@@ -636,6 +637,7 @@ if (LIVE) {
       const [x, z, heading] = ROOMS[room];
       Object.assign(me, { x, z, heading, yaw: Math.PI, back: CAM.back, door: null, wait: true });
       away = false;
+      tellWithin(false);
       stride(0, hour());
       requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
     };

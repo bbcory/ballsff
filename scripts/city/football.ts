@@ -9,7 +9,7 @@ import { faces } from "./corner-paint";
 import { atRing, backFor, camFor, FIELD_GROUND, groundAt, lineAt, yawAt } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
-import { across, bent, leaves, MEET, saysWay, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
 import { BODY, CAM, free, goes, paceOf, push, turnTo, walk, type Post } from "./walk-map";
 
 const q = new URLSearchParams(location.search);
@@ -251,8 +251,10 @@ go.onclick = async () => {
   try {
     const { openLot } = await import("./football-door");
     me.away = true;
+    within(true);
     openLot(() => {
       Object.assign(me, { away: false, ring: false });
+      within(false);
       busy = false;
       dim.style.opacity = "0";
     });
