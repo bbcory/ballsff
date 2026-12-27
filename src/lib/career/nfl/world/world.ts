@@ -551,6 +551,7 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
       trust: hs.coach.trust,
       chem: 60,
       stakes: hs.run.games.indexOf(g) === HS_GAMES - 1 ? "Rivalry night. Every college that offered is here." : `Scouts from ${Math.max(1, Math.round(hs.offers.length * 0.6 + hs.stars * 2))} schools are here`,
+      ...(hs.run.games.indexOf(g) === HS_GAMES - 1 ? { big: true } : {}),
     };
   }
   if (w.stage === "predraft" && w.pre) {
@@ -590,6 +591,8 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
     trust: Math.round((col.coach.trust + col.pos.trust) / 2),
     chem: 55,
     ...(g.stakes ? { stakes: g.stakes } : g.name ? { stakes: g.name } : {}),
+    // (A rival, his conference's title, a bowl, the play-offs.)
+    ...(/^(title|bowl|po)$/.test(g.kind) || g.stakes?.startsWith("Rivalry") ? { big: true } : {}),
   };
 }
 

@@ -19,7 +19,7 @@ import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
-import type { PlayResult } from "@/lib/rebuild/play/sim";
+import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
 import { footballBox } from "../../box";
@@ -167,6 +167,8 @@ export function lineGrowth(job: Job, s: Record<string, number>, snaps: number): 
 
 const sum = (a: Partial<Record<string, number>>, b: Partial<Record<string, number>>) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 
+/** What the engine calls a down with twenty-two men in it (not a kick). */
+const SNAPS = new Set(["run", "pass", "inc", "int", "sack", "fum", "kneel", "spike", "scr"]);
 export class CareerSession {
   readonly ask: GameAsk;
   readonly me: Player;
@@ -253,6 +255,37 @@ export class CareerSession {
   get over() {
     return this.game.over;
   }
+  /** The last word on it: somebody else had his place on that down (it wasn't his drive, or he was having a rest). */
+  private sat = false;
+  /** It is over, and he was out there for the last down of it: his own last one ("now"), or one that was counted for him, a knee say ("later"). Null: he saw it from the side. */
+  get outThere(): "now" | "later" | null {
+    if (!this.over || !this.reports.length) return null;
+    const rest = this.game.plays.slice(this.from).filter((p) => p.k !== "end" && p.k !== "pen" && p.k !== "turnover");
+    if (!rest.length) return "now";
+    const last = rest[rest.length - 1]!;
+    return !this.sat && last.o === (this.job === "def" ? 1 - this.side : this.side) && SNAPS.has(last.k) ? "later" : null;
+  }
+  /** Who scored last for his team, if that was late: the one they run to. */
+  get lateScorer(): string | null {
+    return [...this.game.plays].reverse().find((p) => p.td && p.q >= 4 && p.o === this.side)?.w ?? null;
+  }
+  /** "later": that last down as it stood at the whistle. Only to be looked at. */
+  lastDown(): PlaySim | null {
+    const at = [...this.game.plays].reverse().find((p) => SNAPS.has(p.k)), d = this.job === "def";
+    for (let k = 0; k < 12; k++) {
+      const rng = makeRng(mixSeed(this.ask.seed, `last:${k}`)), los = clamp(at?.yl ?? 40, 8, 84);
+      const s = new PlaySim({ off: d ? this.them : this.mine.inn, def: d ? this.mine.inn : this.them, play: pickOffPlay(2, 8, los, rng), look: "zone", los, rng, ...(this.arcade ? { arcade: { o: 0, d: 0 } } : {}) });
+      if (!s.byId.has(this.me.id) || s.o.play.kind !== "pass") continue;
+      s.snap();
+      for (let i = 0; i < 66 && !s.result && s.phase === "live"; i++) botStep(s), s.step();
+      if (s.result || s.phase !== "live") continue;
+      s.result = { kind: "run", yards: 0, air: 0, td: false, note: "" };
+      s.phase = "done";
+      s.events.length = 0;
+      return s;
+    }
+    return null;
+  }
   /** [his team, the other team]. */
   get score(): [number, number] {
     const s = this.game.score;
@@ -303,6 +336,7 @@ export class CareerSession {
     if (this.rota) {
       const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
       this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
+      this.sat = !!why;
       if (why) {
         const d = this.job === "def";
         if (!this.out.n) this.out.first = { side: d ? "d" : "o", off: d ? this.them : this.mine.out, def: d ? this.mine.out : this.them, los: q.yl, down: q.down, togo: q.togo, seed: mixSeed(this.ask.seed, `off:${this.snapNo}`) };
@@ -310,7 +344,7 @@ export class CareerSession {
         this.out.why[why] = (this.out.why[why] ?? 0) + 1;
         return null;
       }
-    } else if (!this.inDrive) return null;
+    } else if ((this.sat = !this.inDrive)) return null;
     // (Most of his offense's snaps are runs, or go to somebody else: over in no time, and nothing of his happens on them. The ones he plays are the ones
     // that look for him: about a dozen a game, more of them when it matters.)
     if (this.few && this.ask.mode === "full") {

@@ -216,13 +216,13 @@ export function waits(m: { seed: number; side: Side; role: string }, n: number, 
 }
 
 /** Nobody walks through anybody: how fast each has to give way, and to which side (yards a second). `with` = the one he is meant to be close to. */
-export function giveWay(men: readonly { id: string; x: number; y: number; vx: number; vy: number; down: boolean; fixed: boolean; with?: string | undefined }[]): Map<string, [number, number]> {
+export function giveWay(men: readonly { id: string; x: number; y: number; vx: number; vy: number; down: boolean; fixed: boolean; with?: string | undefined; /** Closer still: they are going to touch. */ touch?: boolean | undefined }[]): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>();
   for (let i = 0; i < men.length; i++)
     for (let j = i + 1; j < men.length; j++) {
       const [a, b] = [men[i]!, men[j]!];
       const [dx, dy] = [a.x - b.x, a.y - b.y];
-      const room = a.with === b.id || b.with === a.id ? 0.75 : a.down || b.down ? 1.5 : 1.25;
+      const room = a.with === b.id || b.with === a.id ? (a.touch ? 0.3 : 0.75) : a.down || b.down ? 1.5 : 1.25;
       if (Math.abs(dx) > room || Math.abs(dy) > room) continue;
       const d = Math.hypot(dx, dy);
       if (d >= room) continue;
