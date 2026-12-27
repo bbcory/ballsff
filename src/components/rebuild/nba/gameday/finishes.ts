@@ -46,6 +46,8 @@ export interface Scene {
   peak?: boolean;
   /** The steps the game has him taking. */
   foot?: Foot | undefined;
+  /** A man is under the rim in his way, taller than him or close enough to reach. */
+  under?: boolean;
 }
 export interface Finish {
   id: Move;
@@ -173,6 +175,7 @@ const LAID = (
     ["l_drop", (p, s) => when(small(p), 1.5, 0.8) * when(s.fast, 0.3, 1)],
     ["l_runner", (p, s) => when(small(p), 1.6, when(big(p), 0.4, 1)) * when(s.quick, 0.5, 1)],
     ["l_duck", (p, s) => when(big(p), 0.4, 1.4) * when(s.fast, 0.7, 1)],
+    ["l_sling", (p, s) => when(big(p), 0.4, 1.4) * when(s.wide > 20, 1.4, 1)],
     ["l_blind", (p, s) => when(s.wide > 30, 2, 0.4) * when(big(p), 0.4, 1)],
     ["l_rock", (p, s) => when(p.a.hnd >= 68 && !big(p), 1.4, 0.3) * when(s.fast, 1.5, 0.8) * when(s.quick, 0.4, 1)],
     ["l_inside", () => 1.2, true],
@@ -257,7 +260,7 @@ const MOREFORMS = (
 const own = (...ids: string[]) => ids as Move[];
 /** What an arcade man does instead of his form when he is on the move: never what he did the last time. */
 const FANCY = {
-  back: own("j_step", "j_apart", "j_away", "j_sidestep"),
+  back: own("j_step", "j_apart", "j_away", "j_sidestep", "j_vsit"),
   spin: own("j_turn", "j_spinaway", "j_fade", "j_fadeup", "j_oneleg", "j_onelegl", "j_onelegr", "j_left", "j_right"),
   move: own("j_pull", "j_left", "j_right", "j_lean", "j_double", "j_apart", "j_into", "j_hang", "j_under", "j_sidestep", "j_onelegl", "j_onelegr"),
   far: own("j_logo", "j_heave2"),
@@ -394,7 +397,9 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   const next = arcade && s.move && !set && !s.oop && !s.put ? AFTER[s.move] : undefined;
   if (next) open = open.map((x) => (next.includes(x.r.id) ? { ...x, w: x.w * (s.clean ? FITS.clean : FITS.move) } : x));
   let u = roll("finish", s.n, p.id) * open.reduce((t, x) => t + x.w, 0);
-  const r = (open.find((x) => (u -= x.w) <= 0) ?? open[open.length - 1] ?? at[0]!).r;
+  let r = (open.find((x) => (u -= x.w) <= 0) ?? open[open.length - 1] ?? at[0]!).r;
+  // With a tall one in the way he slings it up from his hip, about one time in four; never twice running.
+  if (laid && s.under && not[0] !== "l_sling" && roll("under", s.n, p.id) < 0.25) r = LAID.find((x) => (x.id as string) === "l_sling") ?? r;
   // A dunk is his strong hand; a layup is the outside one, if he has a second one worth using.
   const right = s.kind === "dunk" || p.a.hnd < 60 || s.wide < 12 ? righty : s.right;
   const h = roll("hang", s.n, p.id);
@@ -459,6 +464,8 @@ export class Finishes {
       foot: e.shot?.foot,
       fire,
       glass: ago(this.glass) < 90,
+      // (Online the two phones don't have everybody in exactly the same place, so neither asks.)
+      under: arcade && !two && ev.kind === "layup" && ents.some((o) => o.side !== e.side && o.stun <= 0 && Math.hypot(o.x - CT.rimX, o.y - CT.rimY) < 8 && (o.pl.ht > e.pl.ht || Math.hypot(o.x - e.x, o.y - e.y) < 5)),
       from: two ? 0 : (e.shot?.read.dist ?? 0),
       peak: arcade && !two && !!e.pl.cx && (tight || (ev.n - this.stop < 330 && ents.every((o) => o.side === e.side || Math.hypot(o.x - e.x, o.y - e.y) > 9))),
     };
