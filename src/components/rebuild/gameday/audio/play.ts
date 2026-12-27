@@ -232,7 +232,10 @@ abstract class Hearing<E extends Ear> {
   }
   /** Sends off what was let through. With no engine (not touched yet, sound off) it is thrown away, never saved up. */
   protected send(paused: boolean) {
-    const cues = this.ear.take();
+    // (Football's whistle at half its height: the one sound it has for now.)
+    const cues = this.ear
+      .take()
+      .map((c) => (this.sport === "foot" && c.id === "whistle" ? { ...c, vol: c.vol / 2 } : c));
     const stops = this.ear.stops();
     const d = desk();
     if (!d) return;
