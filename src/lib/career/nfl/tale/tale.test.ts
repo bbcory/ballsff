@@ -366,6 +366,7 @@ describe("the friend in the football world", () => {
       if (pos === "WR") expect(first.tre).toBeGreaterThan(first.him);
       // Played by hand, the line-up changes at the same place.
       const hand = PACK.world!(s, "friend.sit", 1);
+      expect((FW.ask(W(hand), hand.player, id, "full") as { faces?: Record<string, string> }).faces).toEqual({ [W(hand).tale!.src]: "manny" });
       const game4 = new CareerSession(FW.ask(W(hand), hand.player, id, "full")), thumb = makeRng(4);
       for (let b = game4.next(), n = 0; b && n < 300; b = game4.next(), n++) game4.done(autoDown(b.down, 0.6, thumb));
       const box = game4.result().box!.us;
@@ -391,6 +392,8 @@ describe("the friend in the football world", () => {
         const g = w.col!.run.games[0]!;
         g.vs = { ...g.vs, ab: f.at.ab, name: f.at.team };
         expect((FW.ask(w, s.player, g.id, "sim").them.roster as { id: string }[]).some((x) => x.id === f.id)).toBe(true);
+        // (And the arcade game is told whose face he has.)
+        expect((FW.ask(w, s.player, g.id, "sim") as { faces?: Record<string, string> }).faces).toEqual({ [f.id]: "manny" });
       }
       const gone = W(PACK.world!(s, "tull.leaves"));
       expect(rivalIn(gone)!.at.with).toBe(false);

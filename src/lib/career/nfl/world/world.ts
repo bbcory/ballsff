@@ -24,7 +24,8 @@ import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf } from "./run";
-import { beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
+import { cast } from "../../tale/cast";
+import { FRIEND, beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
 import type { Names } from "../tale/names";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
@@ -518,6 +519,11 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
 // ---------------------------------------------------------------- games
 
 export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+  const ask = plainAsk(w, p, todo, mode);
+  // (The friend looks like himself in the arcade game: on his high school team, and wherever he plays after it.)
+  return w.tale ? cast(ask, [[w.stage === "hs" ? w.tale.src : undefined, "manny"], [FRIEND, "manny"]]) : ask;
+}
+function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
   if (w.stage === "pro" && w.pro) return proAsk(w, p, todo, mode);
   const seed = rngFor(w.seed, "ask", todo).int(2 ** 31);
   if (w.stage === "hs" && w.hs) {

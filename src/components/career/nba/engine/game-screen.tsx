@@ -12,6 +12,7 @@ import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
 import { withWatched } from "@/lib/career/nba/tale/floor";
+import { asThemselves, theirWay } from "@/lib/career/tale/cast";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -68,7 +69,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
+    const game = new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
     ref.current = game;
     const on = game.carry();
     if (!on) setResult(game.result());

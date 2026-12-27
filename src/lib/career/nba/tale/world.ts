@@ -10,6 +10,7 @@ import { standardOf } from "@/lib/rebuild/nba/save";
 import { clamp, type NPlayer, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerSave, GameAsk, GameResult } from "../../contract";
 import type { TaleGame, TaleState } from "../../tale/types";
+import { cast } from "../../tale/cast";
 import { isReal, madeName, makeMate, type Mate } from "../world/people";
 import { SCHOOLS } from "../world/schools";
 import type { HoopsWorld } from "../world/state";
@@ -45,6 +46,8 @@ export interface TaleWorld {
     /** He came to your team because you asked. */
     joined?: number;
   };
+  /** The friend from home, on the high school team. */
+  mate?: string;
   /** The game of the five you don't start. */
   sits?: number;
   nights: Night[];
@@ -68,7 +71,7 @@ export function begin(w: HoopsWorld, o: { you: string; pos: NPos; friend?: strin
   w.tale = { bell: { name, pos: o.pos, moves: [] }, nights: [], met: [] };
   // The friend from home plays on his team.
   const mate = hs.mates[1] ?? hs.mates[0];
-  if (mate && o.friend) mate.n = o.friend;
+  if (mate && o.friend) (mate.n = o.friend), (w.tale.mate = mate.id);
   const [first, , , fourth, last] = hs.games;
   if (!first || !fourth || !last || hs.games.some((g) => g.res)) return;
   // The same school twice, a little better in spring. The rivalry is the final now.
@@ -103,8 +106,10 @@ export function benched(w: HoopsWorld, i: number, role: GameAsk["role"]): { role
 }
 
 /** Tells the game whose line to keep. */
-export function watching(w: HoopsWorld, ask: GameAsk): GameAsk {
-  if (!w.tale) return ask;
+export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
+  if (!w.tale) return plain;
+  // (And who looks like whom, for the arcade game: him and the friend, wherever they are.)
+  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"]]);
   const them = ask.them.roster as { id: string }[];
   const id = [BELL, w.tale.bell.lg].find((x) => x && them.some((p) => p.id === x));
   return id ? ({ ...ask, watch: id } as TaleAsk) : ask;
