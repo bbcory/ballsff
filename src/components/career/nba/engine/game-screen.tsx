@@ -25,6 +25,7 @@ import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/pref
 import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
+import { small } from "@/components/rebuild/gameday/small";
 
 const STEP = 1 / 60;
 const Q = ["first", "second", "third", "fourth"];
@@ -336,13 +337,13 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       )}
       {badge && !(badge.sig && own) && (
         <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
+          <span className={`nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 ${small("text-[11px]")} font-extrabold tracking-wide text-primary`}>{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
           {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} />}
-          {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
+          {heat.keyed && <div className={`rounded-md bg-background/80 px-1.5 py-1 ${small("text-[10px]")} font-bold text-warning`}>They're keying on you. Find the open man.</div>}
         </div>
       )}
       <button
@@ -350,7 +351,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         // (With swipes it is a thumb held still: thumb.ts.)
         hidden={!offense || (arcadeOn() && readHoopPrefs().moves === "swipe")}
         onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
-        className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+        className={`absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 ${small("text-[11px]")} font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background`}
         style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
       >
         GET A SCREEN
@@ -429,13 +430,13 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
       <div className="max-h-full w-[min(540px,96%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-semibold text-muted-foreground">{result.won ? "Win" : "Loss"} · Final</div>
+            <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{result.won ? "Win" : "Loss"} · Final</div>
             <div className="font-display text-4xl leading-none tabular-nums">
               {us} {result.score[0]} <span className="text-muted-foreground">· {them} {result.score[1]}</span>
             </div>
           </div>
           <div className="text-center">
-            <div className="text-[11px] font-semibold text-muted-foreground">Your grade</div>
+            <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>Your grade</div>
             <div className="font-display text-5xl leading-none text-primary">{result.plays ? letter(result.grade) : "–"}</div>
           </div>
         </div>
@@ -450,11 +451,11 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
           ].map(([k, v]) => (
             <div key={k as string} className="border border-border py-1.5">
               <div className="font-display text-2xl leading-none tabular-nums">{Math.round(Number(v ?? 0))}</div>
-              <div className="text-[10px] font-semibold text-muted-foreground">{k}</div>
+              <div className={`${small("text-[10px]")} font-semibold text-muted-foreground`}>{k}</div>
             </div>
           ))}
         </div>
-        <div className="mt-1.5 text-center text-[11px] text-muted-foreground">
+        <div className={`mt-1.5 text-center ${small("text-[11px]")} text-muted-foreground`}>
           {s["fgm"]}/{s["fga"]} shots · {s["tpm"]}/{s["tpa"]} threes · {s["ftm"]}/{s["fta"]} free throws · {s["tov"]} {s["tov"] === 1 ? "turnover" : "turnovers"} · {s["pf"]} {s["pf"] === 1 ? "foul" : "fouls"} · of {level} minutes
         </div>
         {(good.length > 0 || bad.length > 0) && (

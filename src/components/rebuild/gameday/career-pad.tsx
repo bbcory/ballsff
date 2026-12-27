@@ -3,6 +3,7 @@
  * doing right now (`padOf`), and the biggest one is always the thing to press next.
  */
 import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { small } from "@/components/rebuild/gameday/small";
 
 export type PadMode = "route" | "catch" | "block" | "drive" | "rush" | "cover" | "read" | "down" | "watch";
 
@@ -26,7 +27,7 @@ export const TELL = ["Back on his heels", "Overset outside", "Square and leaning
 const round = "pointer-events-auto flex flex-col items-center justify-center rounded-full font-display leading-none active:scale-95";
 const main = `${round} h-[92px] w-[92px] bg-primary text-xl text-primary-foreground`;
 const second = `${round} h-[68px] w-[68px] border-2 border-primary/80 bg-background/80 text-sm text-primary`;
-const Sub = ({ children }: { children: string }) => <span className="mt-1 max-w-[60px] text-center font-sans text-[9px] font-bold uppercase leading-[1.1] tracking-wide opacity-85">{children}</span>;
+const Sub = ({ children }: { children: string }) => <span className={`mt-1 max-w-[60px] text-center font-sans ${small("text-[9px]")} font-bold uppercase leading-[1.1] tracking-wide opacity-85`}>{children}</span>;
 
 export function CareerPad({ mode, tell, sim, ring, two, swipes }: { /** Arcade: he gets past a blocker with swipes, not buttons. The hint is for the first few times. */ swipes?: { hint: boolean; inward: -1 | 1 } | undefined; /** Arcade: only the one other way to catch it that fits (1 = go up, 2 = in stride). */ two?: 1 | 2 | undefined; mode: PadMode; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring?: React.Ref<HTMLSpanElement> | undefined }) {
   const press = (f: (s: PlaySim) => unknown) => () => {

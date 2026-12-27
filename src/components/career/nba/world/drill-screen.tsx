@@ -10,6 +10,7 @@ import { isPaused, usePause, useSideways } from "@/components/rebuild/gameday/si
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import type { DrillScreenProps } from "../../slots";
+import { small } from "@/components/rebuild/gameday/small";
 
 const STEP = 1 / 60;
 /** Seconds what to do stays up before a drill begins by itself (a tap begins it at once). */
@@ -122,7 +123,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
         </div>
         <div className="pointer-events-none absolute top-1 z-10 flex h-[46px] min-w-[150px] flex-col items-end justify-center rounded-xl border border-border bg-background px-3" style={{ right: "calc(var(--side-r, 0px) + 6px)" }}>
           <div className="text-[13px] font-bold leading-tight">{drill.def.name}</div>
-          <div className="text-[11px] tabular-nums text-muted-foreground">{Math.min(n + 1, drill.def.reps)} of {drill.def.reps}</div>
+          <div className={`${small("text-[11px]")} tabular-nums text-muted-foreground`}>{Math.min(n + 1, drill.def.reps)} of {drill.def.reps}</div>
         </div>
         {say && (
           <div key={say.n} className="pointer-events-none absolute inset-x-0 bottom-[16%] text-center">

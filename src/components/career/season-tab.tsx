@@ -8,6 +8,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { ChevronRight } from "lucide-react";
 import { clean } from "./bits";
 import { BoxPage, StatTables } from "./box-score";
+import "@/components/rebuild/gameday/small";
 
 export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined; onGuy?: GuyAct | undefined }) {
   const p = save.player;

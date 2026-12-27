@@ -9,6 +9,7 @@ import { haptic } from "@/lib/haptics";
 import type { Sat } from "@/lib/career/nfl/engine/session";
 import { WALK } from "@/lib/career/nfl/engine/walkoff";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
+import { small } from "@/components/rebuild/gameday/small";
 
 /** Seconds: a moment to read why, then the plays, then a breath. */
 export const sidelineSeconds = (sat: Sat) => Math.min(8, 1.9 + sat.lines.length * 0.75 + 0.9);
@@ -69,7 +70,7 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
       <ul className="grid w-[min(54%,460px)] gap-1" aria-live="off">
         {shown.map((l, k) => (
           <li key={Math.max(0, n - 4) + k} className={`flex items-baseline gap-2 rounded-md bg-background/85 px-2.5 py-1 text-[13px] leading-snug ${k === shown.length - 1 ? "font-bold" : "text-foreground/75"}`}>
-            <span className="shrink-0 text-[11px] font-semibold tabular-nums text-muted-foreground">
+            <span className={`shrink-0 ${small("text-[11px]")} font-semibold tabular-nums text-muted-foreground`}>
               Q{l.q} {clock(l.left)}
             </span>
             <span className={`min-w-0 flex-1 truncate ${l.good > 0 ? "text-success" : l.good < 0 ? "text-destructive" : ""}`}>{l.text}</span>
@@ -77,7 +78,7 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
         ))}
       </ul>
       <div className="w-[min(42%,330px)] rounded-xl border border-border bg-background/90 p-3">
-        <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+        <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
           {t < 0 ? "Coming off" : `${first ? "You start on the sideline" : "On the sideline"} · ${sat.snaps} ${sat.snaps === 1 ? "snap" : "snaps"}`}
         </div>
         <div className="mt-1 text-[15px] font-bold leading-snug">{sat.why}</div>

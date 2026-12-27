@@ -8,6 +8,7 @@ import { TeamMark } from "@/components/rebuild/kit";
 import type { GameResult } from "@/lib/rebuild/sim";
 import type { Player, StatLine, Team } from "@/lib/rebuild/types";
 import { sfx } from "./sound";
+import { small } from "@/components/rebuild/gameday/small";
 
 const n = (v: number | undefined) => v ?? 0;
 
@@ -124,14 +125,14 @@ export function FinalScreen({
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background" style={{ backgroundImage: `radial-gradient(120% 60% at 50% 0%, ${me?.c ?? "#1b5e31"}55, transparent 70%)` }}>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[calc(1rem+var(--safe-bottom,0px))] pt-[calc(1.25rem+var(--safe-top,0px))]">
-        <div className="text-center text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Final{res.ot ? " · overtime" : ""}</div>
+        <div className={`text-center ${small("text-[11px]")} font-bold uppercase tracking-[0.3em] text-muted-foreground`}>Final{res.ot ? " · overtime" : ""}</div>
         <div className="mt-1 animate-in zoom-in-75 fade-in text-center font-display text-[3.4rem] uppercase leading-none duration-300">{won ? "You win" : mine < theirs ? "You lose" : "A tie"}</div>
 
         <div className="mt-4 flex items-center justify-center gap-4">
           {sides.map(([t, pts, side], i) => (
             <div key={side} className={`flex flex-1 items-center gap-3 ${i === 0 ? "justify-end" : "flex-row-reverse justify-end"}`}>
               <div className={i === 0 ? "text-right" : "text-left"}>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t?.ab}{side === mySide ? " · you" : ""}</div>
+                <div className={`${small("text-[11px]")} font-bold uppercase tracking-wider text-muted-foreground`}>{t?.ab}{side === mySide ? " · you" : ""}</div>
                 <div className={`font-display text-5xl leading-none tabular-nums ${pts >= (side === 0 ? res.as : res.hs) ? "" : "text-muted-foreground"}`}>{pts}</div>
               </div>
               <TeamMark team={t} size={52} />
@@ -155,7 +156,7 @@ export function FinalScreen({
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-primary/50 bg-primary/10 p-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-lg leading-none text-primary-foreground">{starP.p}</span>
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-primary">Your star of the game</div>
+              <div className={`${small("text-[10px]")} font-bold uppercase tracking-widest text-primary`}>Your star of the game</div>
               <div className="truncate font-display text-xl leading-tight">{starP.n}</div>
               <div className="truncate text-xs text-muted-foreground">{statText(star.line)}</div>
             </div>
@@ -171,7 +172,7 @@ export function FinalScreen({
               <div key={label} className="py-1">
                 <div className="flex items-baseline justify-between text-xs tabular-nums">
                   <span className={awayBetter ? "font-bold" : "text-muted-foreground"}>{a}</span>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+                  <span className={`${small("text-[10px]")} font-semibold uppercase tracking-wider text-muted-foreground`}>{label}</span>
                   <span className={homeBetter ? "font-bold" : "text-muted-foreground"}>{h}</span>
                 </div>
                 <div className="mt-0.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full">

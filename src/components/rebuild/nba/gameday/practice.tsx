@@ -41,6 +41,7 @@ import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { HoopHearing } from "../../gameday/audio/play";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
+import { small } from "@/components/rebuild/gameday/small";
 
 const STEP = 1 / 60;
 const GRADE_WORD: Record<Grade, string> = { perfect: "PERFECT", good: "GOOD", ok: "", early: "EARLY", late: "LATE" };
@@ -174,7 +175,7 @@ export interface OnlineGame {
 /** A player's rating for the button it sits on: gold for the best, red for a weakness. */
 function RateTag({ v }: { v: number }) {
   if (!v) return null;
-  return <span className={`mt-0.5 block text-[10px] font-bold leading-none ${v >= 85 ? "text-primary" : v >= 70 ? "text-foreground/80" : "text-destructive"}`}>{v}</span>;
+  return <span className={`mt-0.5 block ${small("text-[10px]")} font-bold leading-none ${v >= 85 ? "text-primary" : v >= 70 ? "text-foreground/80" : "text-destructive"}`}>{v}</span>;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -1377,7 +1378,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             <Settings2 className="h-4 w-4" />
           </button>
           </div>
-          <div className={`pointer-events-auto overflow-hidden rounded-full border border-border bg-background/75 text-[11px] font-semibold backdrop-blur ${lock ? "hidden" : "flex"}`}>
+          <div className={`pointer-events-auto overflow-hidden rounded-full border border-border bg-background/75 ${small("text-[11px]")} font-semibold backdrop-blur ${lock ? "hidden" : "flex"}`}>
             {(["shoot", "half", "def"] as const).map((m) => (
               <button key={m} type="button" onClick={() => setMode(m)} className={`h-10 px-2 ${mode === m ? "bg-foreground text-background" : ""}`}>
                 {m === "shoot" ? "Shoot" : m === "half" ? "Offense" : "Defense"}
@@ -1389,7 +1390,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               <div className="text-[13px] font-bold leading-tight">
                 {who.pl.n} <span className="font-semibold text-muted-foreground">· {who.pl.p}</span>
               </div>
-              <div className="text-[10px] leading-tight text-muted-foreground">
+              <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>
                 {who.tag} · Three {who.pl.a.tp} · Mid {who.pl.a.mid} · Rim {who.pl.a.ins}
               </div>
             </div>
@@ -1397,16 +1398,16 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           {kits && game && (
             <div className="mr-auto flex items-center gap-2.5 rounded-xl border border-border bg-background/80 px-3 py-1 backdrop-blur">
               <div className="text-center">
-                <div className="text-[10px] font-bold leading-none text-muted-foreground">{kits[0].ab}</div>
+                <div className={`${small("text-[10px]")} font-bold leading-none text-muted-foreground`}>{kits[0].ab}</div>
                 <div className="font-display text-2xl leading-none tabular-nums">{board.h}</div>
                 {heatBar(0)}
               </div>
               <div className="text-center">
-                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : board.t === "WINS" ? "NEXT" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
+                <div className={`${small("text-[10px]")} font-semibold leading-none text-muted-foreground`}>{board.q === 0 ? (board.t === "POINT" ? "GAME" : board.t === "WINS" ? "NEXT" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
                 <div className="text-[13px] font-bold leading-tight tabular-nums">{board.t}</div>
               </div>
               <div className="text-center">
-                <div className="text-[10px] font-bold leading-none text-muted-foreground">{kits[1].ab}</div>
+                <div className={`${small("text-[10px]")} font-bold leading-none text-muted-foreground`}>{kits[1].ab}</div>
                 <div className="font-display text-2xl leading-none tabular-nums">{board.a}</div>
                 {heatBar(1)}
               </div>
@@ -1420,7 +1421,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 <div className="text-[12px] font-bold leading-tight">
                   {kits[side].ab} <span className="font-semibold text-muted-foreground">vs {kits[side ? 0 : 1].ab}</span>
                 </div>
-                <div className="text-[10px] leading-tight text-muted-foreground">{side ? COVER_NAME[cover] : PLAY_NAME[play]}</div>
+                <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>{side ? COVER_NAME[cover] : PLAY_NAME[play]}</div>
               </div>
             </div>
           )}
@@ -1429,35 +1430,35 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               {online ? (
                 <div className="text-right">
                   <div className="text-[12px] font-bold leading-tight">{side ? COVER_NAME[cover] : PLAY_NAME[play]}</div>
-                  <div className="text-[10px] leading-tight text-muted-foreground">{online.note ?? "Online"}</div>
+                  <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>{online.note ?? "Online"}</div>
                 </div>
               ) : game ? (
                 <div className="text-right">
                   <div className="text-[12px] font-bold leading-tight">{side ? COVER_NAME[cover] : PLAY_NAME[play]}</div>
-                  <div className="text-[10px] leading-tight text-muted-foreground">{side ? "Your defense" : "Your play"}</div>
+                  <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>{side ? "Your defense" : "Your play"}</div>
                 </div>
               ) : five ? (
                 <>
                   <div className="font-display text-xl leading-none">
-                    {score.pts} <span className="text-[11px] text-muted-foreground">{side ? "allowed " : ""}in {score.trips} {score.trips === 1 ? "trip" : "trips"}</span>
+                    {score.pts} <span className={`${small("text-[11px]")} text-muted-foreground`}>{side ? "allowed " : ""}in {score.trips} {score.trips === 1 ? "trip" : "trips"}</span>
                   </div>
-                  <div className="text-[10px] leading-tight text-muted-foreground">
+                  <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>
                     Shots {tally.fgm}/{tally.fga} · Threes {tally.tpm}/{tally.tpa}
                   </div>
                 </>
               ) : (
                 <>
                   <div className="font-display text-xl leading-none">
-                    {tally.fgm}/{tally.fga} <span className="text-[11px] text-muted-foreground">{pct(tally.fgm, tally.fga)}</span>
+                    {tally.fgm}/{tally.fga} <span className={`${small("text-[11px]")} text-muted-foreground`}>{pct(tally.fgm, tally.fga)}</span>
                   </div>
-                  <div className="text-[10px] leading-tight text-muted-foreground">
+                  <div className={`${small("text-[10px]")} leading-tight text-muted-foreground`}>
                     Threes {tally.tpm}/{tally.tpa}
                     {tally.run >= 3 ? ` · ${tally.run} in a row` : ""}
                   </div>
                 </>
               )}
             </div>
-            <button type="button" onClick={() => (five ? setTeam((t) => t + 1) : setPick((p) => p + 1))} aria-label={five ? "Next team" : "Next shooter"} className={`pointer-events-auto h-10 ${lock ? "hidden" : "flex"} items-center gap-1.5 rounded-full border border-border bg-background/75 px-3 text-[11px] font-semibold backdrop-blur`}>
+            <button type="button" onClick={() => (five ? setTeam((t) => t + 1) : setPick((p) => p + 1))} aria-label={five ? "Next team" : "Next shooter"} className={`pointer-events-auto h-10 ${lock ? "hidden" : "flex"} items-center gap-1.5 rounded-full border border-border bg-background/75 px-3 ${small("text-[11px]")} font-semibold backdrop-blur`}>
               <RefreshCw className="h-3.5 w-3.5" /> {five ? "Next team" : "Next shooter"}
             </button>
           </div>
@@ -1529,7 +1530,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* What the last shot was worth, and how it ended. */}
         {call && !clean && (
           <div className={`pointer-events-none absolute text-left bottom-4 ${side === 1 ? "hidden" : ""}`} style={{ left: "calc(var(--side-l, 0px) + 14px)" }}>
-            <span className="inline-block rounded bg-background/70 px-2 py-1 text-[11px] font-semibold">
+            <span className={`inline-block rounded bg-background/70 px-2 py-1 ${small("text-[11px]")} font-semibold`}>
               {call.line}
               {call.made !== null && <span className={call.made ? "text-success" : "text-muted-foreground"}> · {call.made ? "Made it" : "Missed"}</span>}
             </span>
@@ -1554,7 +1555,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 /* private mode */
               }
             }}
-            className="absolute top-[52px] w-[210px] rounded-lg bg-background/80 px-2.5 py-2 text-left text-[11px] leading-snug"
+            className={`absolute top-[52px] w-[210px] rounded-lg bg-background/80 px-2.5 py-2 text-left ${small("text-[11px]")} leading-snug`}
             style={{ left: `calc(var(--side-l, 0px) + ${clean ? 96 : 140}px)` }}
           >
             {clean ? "Flick MOVE up to attack, sideways for a crossover, down for a step back. Or tap it and the stick picks. Again right away strings another on." : "Tap MOVE and the stick picks. Flick it up for an in and out, sideways for behind the back, down for a spin. Tap again to string them."}
@@ -1578,7 +1579,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               else pad.current.callPlay("pnr");
               setScreen(false);
             }}
-            className={`absolute top-[112px] h-11 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur transition-opacity duration-200 active:bg-foreground active:text-background ${screen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+            className={`absolute top-[112px] h-11 rounded-full border-2 border-foreground/60 bg-background/55 px-3 ${small("text-[11px]")} font-extrabold tracking-wide backdrop-blur transition-opacity duration-200 active:bg-foreground active:text-background ${screen ? "opacity-100" : "pointer-events-none opacity-0"}`}
             style={{ right: "calc(var(--side-r, 0px) + 12px)", touchAction: "none" }}
           >
             SCREEN
@@ -1615,7 +1616,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </>
         )}
         <div className="absolute bottom-5 flex flex-col items-center gap-1.5" style={{ right: "calc(var(--side-r, 0px) + 26px)" }}>
-          <div hidden={clean} className="rounded bg-background/70 px-2 py-0.5 text-[11px] font-semibold">{read}</div>
+          <div hidden={clean} className={`rounded bg-background/70 px-2 py-0.5 ${small("text-[11px]")} font-semibold`}>{read}</div>
           <button
             type="button"
             ref={shootBtn}
@@ -1652,7 +1653,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {final && kits && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-4 backdrop-blur-sm">
             <div className="w-[min(520px,94%)] rounded-2xl border border-border bg-background p-4">
-              <div className="text-center text-[11px] font-semibold text-muted-foreground">Final{final.ot ? ` · ${final.ot === 1 ? "overtime" : `${final.ot} overtimes`}` : ""}</div>
+              <div className={`text-center ${small("text-[11px]")} font-semibold text-muted-foreground`}>Final{final.ot ? ` · ${final.ot === 1 ? "overtime" : `${final.ot} overtimes`}` : ""}</div>
               <div className="mt-1 flex items-center justify-center gap-5">
                 {[0, 1].map((t) => (
                   <div key={t} className="text-center">
@@ -1661,7 +1662,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                   </div>
                 ))}
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-[11px] leading-snug">
+              <div className={`mt-3 grid grid-cols-2 gap-3 ${small("text-[11px]")} leading-snug`}>
                 {[0, 1].map((t) => (
                   <div key={t}>
                     {final.lines[t as 0 | 1].map((l) => (

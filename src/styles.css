@@ -5100,3 +5100,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-stage-btn { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; justify-self: end; padding: 0 .85rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 8%, transparent); font-size: .8125rem; font-weight: 650; }
 .cr-figure[data-before] canvas { opacity: 0; animation: none; }
 @media (orientation: portrait) { .cr-mk[data-at="done"] .cr-mk-who h2 span { display: block; } }
+
+/* Arcade: the words a player reads in the career, a game or Park are never under 12 points (components/rebuild/gameday/small.ts). */
+:root[data-arcade-text] :is(.cr-meter-text small, .cr-call small, .cr-call[data-brief] em, .cr-box header, .cr-stats dt, .cr-grade dt, .cr-tiles span, .cr-tiles small, .cr-badges small, .cr-board-ovr span, .cr-board-pts span, .cr-board-meter small) { font-size: .75rem; }
+:root[data-arcade-text] :is(.jp-card-why, .jp-tag, .jp-seen, .jp-now-sub, .jp-tool, .jp-who span, .jp-hotmen span, .jp-looks .jp-card-name) { font-size: .75rem; }
