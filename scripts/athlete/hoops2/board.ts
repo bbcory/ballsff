@@ -40,7 +40,7 @@ for (const key of [...new Set(list.map((l) => l.key))]) {
     if (film) { const c = Object.assign(document.createElement("canvas"), { width: 230, height: 178 }), x = c.getContext("2d")!, b = P.clone().project(court.cam), w = 620, h = 480, px = Math.max(0, Math.min(cv.width - w, ((b.x + 1) / 2) * cv.width - w / 2)), py = Math.max(0, Math.min(cv.height - h, ((1 - b.y) / 2) * cv.height - h * 0.4)); x.drawImage(cv, px, py, w, h, 0, 0, 230, 178); x.fillStyle = "#fff"; x.font = "11px sans-serif"; x.fillText(`${sim.n - film.n} ${court.rigs[film.who].ath.playing ?? ""}`, 3, 11); (rows.get(film) ?? rows.set(film, []).get(film)!).push(c); }
     was = P; if (sim.n % 300 === 0) await new Promise((r) => setTimeout(r));
   }
-  for (const m of mine) { const l = looks.get(m) ?? []; got.push(l); all.push(`${m.key}:${m.n} man ${m.who} ${m.say} :: ${measure(l)}`); const p = rows.get(m); if (p) pics.push({ t: `${m.key}:${m.n} ${m.say}`, p }); }
+  for (const m of mine) { const l = looks.get(m) ?? []; got.push(l); all.push(`${m.key}:${m.n} man ${m.who} ${m.say} :: ${measure(l)}`); if (q.has("trace")) { const c = l.findIndex((x) => /catch/.test(x.ev)); all.push("   " + l.slice(Math.max(0, c - 14), c + 12).map((x) => `${x.n - l[c]!.n}:${x.on.slice(0, 7)} b${x.P.y.toFixed(1)} p${x.palms.map((v) => v.toFixed(1)).join("/")} h${x.hips.toFixed(1)}`).join(" | ")); } const p = rows.get(m); if (p) pics.push({ t: `${m.key}:${m.n} ${m.say}`, p }); }
   court.dispose?.();
 }
 /** One of them in a line. Speeds in feet a second. */
