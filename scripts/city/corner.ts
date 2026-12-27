@@ -22,6 +22,7 @@ import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
+import { nightAt } from "./hour";
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
@@ -40,7 +41,7 @@ let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), nu
 const said: string[] = [];
 /** Something failed: kept for STATS, and in the page said on the screen (page.html shows it). */
 const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: string) => void }).SAY?.(w));
-const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
+const stats: Record<string, unknown> = { hour: nightAt(q.get("hour")) ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
 /** walk=1: the trial of walking (walk-map.ts). A thumb on the left of the screen, or the arrow keys, walks the player down the street; the camera follows behind. */
 let walking = q.get("walk") === "1";
@@ -350,7 +351,8 @@ async function stand(night: boolean): Promise<Stand> {
   };
 }
 
-let now = await stand(q.get("hour") === "night");
+// (No hour asked for: the phone's own clock says, and the button still changes it.)
+let now = await stand(nightAt(q.get("hour")));
 let ms = 0;
 for (let i = 0; i < 24; i++) {
   now.move(num("t", 40) + i / 30, 0);
