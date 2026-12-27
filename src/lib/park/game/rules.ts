@@ -158,6 +158,10 @@ export class Park {
   /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
   wide = 0;
   waited = false;
+  /** How long a miss has been rolling away from the rim (steps). */
+  away = 0;
+  /** The team whose person has had a finger on the ball this trip (-1 = nobody). */
+  finger: -1 | 0 | 1 = -1;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -205,6 +209,19 @@ export function parkBoard(sim: HoopSim): string {
   return sim.phase !== "final" && (can(a, b) || can(b, a)) ? "POINT" : String(to);
 }
 
+/**
+ * TWO FINGERS. A person who has read them right (gold) and only got a finger on the ball has it with the second one in the same trip, whichever of
+ * his men he plays by then. No dice. It is over with the trip. Only a person's: the computer's men never press on time, so they get no fingers on
+ * his ball either, only the steals they have always had. Not in the Old Gym, not where people
+ * play against people, and not one on one, where a row would get longer.
+ */
+const fingers = (sim: HoopSim) => !!sim.park && !sim.park.rules.full && !sim.park.rules.run && !(sim.human[0] && sim.human[1]);
+export function parkFirst(sim: HoopSim, d: Ent): boolean {
+  if (!fingers(sim)) return false;
+  sim.park!.finger = d.team;
+  return true;
+}
+export const parkSecond = (sim: HoopSim, d: Ent): boolean => fingers(sim) && sim.park!.finger === d.team;
 /** A trip has ended. True = the park has dealt with it (the game is over, or the ball is already on its way out from under the rim). */
 export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
@@ -343,10 +360,27 @@ function startRun(sim: HoopSim, keeps: boolean) {
  * A miss that rolls away from everybody: the nearest man of each team runs after it. (Under the rim the game's own rebounding does it, which only
  * looks eleven feet far; out by midcourt the ball used to lie there for three seconds and was then simply the defense's.)
  */
-export const CHASE = { near: 11, low: 7 } as const;
+export const CHASE = {
+  near: 11,
+  low: 7,
+  /**
+   * One on one, a ball that has got away from the rim (so many feet) is nobody's by right: whoever is there first has it. The computer's man takes so
+   * long to see it (steps; a 90 at feel for the game a little less), and a person's man runs by himself only when his thumb hasn't by then.
+   */
+  from: 12,
+  sees: 43,
+  sleeps: 54,
+  /** Seconds he runs ahead of a rolling ball. */
+  leads: 0.2,
+} as const;
+/** Is this a ball for whoever gets there first? */
+export const openBall = (sim: HoopSim) => !!sim.park?.rules.run && sim.reb && sim.ball.state === "loose" && rimDist(sim.ball.x, sim.ball.y) > CHASE.from;
 export function parkChase(sim: HoopSim) {
   const b = sim.ball;
   if (sim.park!.rules.full || !sim.reb || b.state !== "loose" || (b.z > CHASE.low && b.vz > 0)) return;
+  const p = sim.park!;
+  const open = openBall(sim);
+  p.away = open ? p.away + 1 : 0;
   const off = (e: Ent) => Math.hypot(e.x - b.x, e.y - b.y);
   // (Three on three: only if nobody is anywhere near it.)
   if (!sim.park!.rules.run && sim.ents.some((e) => off(e) < CHASE.near)) return;
@@ -354,7 +388,9 @@ export function parkChase(sim: HoopSim) {
     const free = sim.side(s).filter((e) => e.act !== "shoot" && e.stun <= 0 && !e.down);
     if (!free.length) continue;
     const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
-    [e.tx, e.ty] = [b.x, b.y];
+    if (open && p.away < (p.people.has(e.i) ? CHASE.sleeps : CHASE.sees - (e.pl.a.iq - 70) * 0.15)) [e.tx, e.ty] = [e.x, e.y];
+    // (To where it will be as he gets there: running to where it is, he jogged along behind it.)
+    else [e.tx, e.ty] = [b.x + b.vx * CHASE.leads, b.y + b.vy * CHASE.leads];
   }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
@@ -593,6 +629,7 @@ export function parkSteer(sim: HoopSim) {
   const b = sim.ball;
   style(sim);
   if (sim.phase !== "live" || p.rules.full) return;
+  if (p.check || p.run || sim.offTeam === p.finger) p.finger = -1;
   p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.rules.last && !p.sudden && sim.n + (p.rules.ago ?? 0) >= p.rules.last && sim.ball.state !== "shot" && !p.run) {
     p.sudden = true;

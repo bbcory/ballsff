@@ -7,11 +7,12 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { ParkPlay } from "@/components/park/play";
 import { FootballPark } from "@/components/park/football/page";
 import { ParkGame } from "@/lib/park/game/game";
+import { edges } from "./edges";
 import { AirPractice } from "@/lib/rebuild/play/air-practice";
-const q = new URLSearchParams(location.search), foot = q.get("door") === "foot", name = q.get("name") ?? "m2", upTo = Number(q.get("for") ?? 40), lost = Number(q.get("lost") ?? 8);
+const q = new URLSearchParams(location.search), lot = q.get("door") === "lot", cage = q.get("door") === "cage", foot = q.get("door") === "foot" || lot, name = q.get("name") ?? "m2", upTo = Number(q.get("for") ?? 40), lost = Number(q.get("lost") ?? 8);
 if (sessionStorage.getItem("once") !== location.search) { sessionStorage.setItem("once", location.search); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); localStorage.setItem("bb-arcade", "1"); if (q.get("knows")) localStorage.setItem("bb-hoop-thumb", JSON.stringify(Object.fromEntries(q.get("knows")!.split(",").map((k) => [k, 9])))); location.reload(); await new Promise(() => undefined); }
 let sim: ParkGame["sim"] | null = null, air: AirPractice | null = null, balls = 0, lastEnd = ""; const step0 = ParkGame.prototype.step, air0 = AirPractice.prototype.step;
-ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; if (!frozen) step0.call(this); };
+ParkGame.prototype.step = function (this: ParkGame) { if (q.has("win") && sim !== this.sim) this.sim.score[0] = Number(q.get("win")); sim = this.sim; if (!frozen) step0.call(this); };
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)); let n = 0, paused = 0, t0 = 0, frozen = false;
 const word = () => document.querySelector("[role=status].absolute .font-display")?.textContent ?? "";
 const sent: Record<string, number> = {};
@@ -27,7 +28,7 @@ AirPractice.prototype.step = function (this: AirPractice) {
   const e = this.end ? `${balls}: ${this.end.kind}` : ""; if (e && e !== lastEnd) (lastEnd = e), console.log("BALL", e, "at", sec());
 };
 const sec = () => ((performance.now() - t0 - paused) / 1000).toFixed(1);
-const snap = async (why: string) => { if (q.get("pics") === "0") return; const t = performance.now(); frozen = true; document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); frozen = false; paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
+const snap = async (why: string) => { if (q.has("edges")) edges(why); if (q.get("pics") === "0") return; const t = performance.now(); frozen = true; document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); frozen = false; paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
 Element.prototype.setPointerCapture = () => undefined;
 const send = (el: Element, type: string, x: number, y: number, id: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch", isPrimary: true }));
 const drag = async (x: number, y: number, dx: number, dy: number, id: number, hold = 0) => { const el = document.elementFromPoint(x, y)!; send(el, "pointerdown", x, y, id); for (let i = 1; i <= 6; i++) (send(el, "pointermove", x + (dx * i) / 6, y + (dy * i) / 6, id), await wait(16)); if (hold) await wait(hold); send(el, "pointerup", x + dx, y + dy, id); };
@@ -52,9 +53,11 @@ if (!foot) {
     console.log("DID", k ?? "something of his own", "at", sec()); await wait(700); idle = performance.now() - (k ? 0 : lost * 1000 - 1500); busy = false;
   })(), 100);
 }
+// (&door=lot: five on five at the Lot, a play picked whenever he is asked; &door=cage; &win=19: so many points already; &pause=1: and the pause menu at the end.)
+if (lot) setInterval(() => { const b = document.querySelector<HTMLElement>('[aria-label="Pick a play"] button, [aria-label^="Pick"] button'); if (/Loading the field/.test(document.body.textContent ?? "")) return void delete document.body.dataset["asked"]; if (!b && Math.random() < 0.06) { const c = document.querySelectorAll("canvas"), el = document.elementFromPoint(innerWidth * 0.5, innerHeight * 0.5) ?? c[0]!; send(el, "pointerdown", innerWidth * 0.5, innerHeight * 0.5, 9); setTimeout(() => send(el, "pointerup", innerWidth * 0.5, innerHeight * 0.5, 9), 60); } if (b && performance.now() - Number(document.body.dataset["asked"] ?? (document.body.dataset["asked"] = String(performance.now()))) > 2500) (b.click(), delete document.body.dataset["asked"]); }, 200);
 const root = createRootRoute({ component: () => (foot ? <FootballPark onClose={() => undefined} /> : <ParkPlay onClose={() => undefined} />) }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
-const card = () => [...document.querySelectorAll("button")].find((b) => (foot ? /^One on one/i.test(b.getAttribute("aria-label") ?? "") : /^Play$/.test((b.textContent ?? "").trim()))); for (let i = 0; !card() && i < 200; i++) await wait(50); await wait(1500); if (!card()) console.log("BUTTONS", [...document.querySelectorAll("button")].map((b) => b.textContent).join(" | "));
+const card = () => [...document.querySelectorAll("button")].find((b) => ((foot && !lot) || cage ? /^One on one/i.test(b.getAttribute("aria-label") ?? "") : /^Play$/.test((b.textContent ?? "").trim()))); for (let i = 0; !card() && i < 200; i++) await wait(50); await wait(1500); if (!card()) console.log("BUTTONS", [...document.querySelectorAll("button")].map((b) => b.textContent).join(" | "));
 t0 = performance.now(); await snap("Park's page, never played"); paused = 0; t0 = performance.now(); card()!.click();
 const read = () => new Set([...document.querySelectorAll<HTMLElement>("#root *, body > div *")].filter((e) => [...e.children].every((x) => x.tagName === "svg") && e.textContent?.trim() && !e.closest("style,script")).filter((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false; for (let p: HTMLElement | null = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.visibility === "hidden" || c.display === "none" || Number(c.opacity) < 0.15) return false; } return true; }).map((e) => e.textContent!.trim().replace(/\s+/g, " ").slice(0, 60)));
 const since = new Map<string, string>(), seen = new Set<string>(); let last = 0, over = false;
@@ -62,10 +65,13 @@ while (Number(sec()) < upTo && !over) {
   const now = read(), fresh = [...now].filter((w) => !since.has(w)); for (const w of fresh) since.set(w, sec());
   for (const [w, at] of since) if (!now.has(w)) { if (!/^\d+(\.\d)?$/.test(w)) console.log(`READ ${at} to ${sec()} s: ${w}`); since.delete(w); }
   const fresh2 = fresh.filter((w) => !/^\d+(\.\d)?$/.test(w) && !seen.has(w)); fresh2.forEach((w) => seen.add(w));
-  if (fresh2.length || Number(sec()) - last > 4) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
+  if (fresh2.length || Number(sec()) - last > (lot ? 1.5 : 4)) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
   // (&soon=1: a picture of a ring that is half full, and of the same button gold.)
   if (q.has("soon")) for (const b of document.querySelectorAll<HTMLElement>(".nbp-shoot")) { const f = Number(b.style.getPropertyValue("--soon")), i = b.dataset["in"], k = `${b.textContent} ${i}`; if ((i === "best" || (i === "soon" && f > 0.4)) && !seen.has(k)) (seen.add(k), await snap(k)); }
-  over = foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(q.has("soon") ? 16 : 60);
+  // (&mate=1: a teammate steals it, then dunks, as the game would tell it: to see what stands over him.)
+  if (q.has("mate") && sim && Number(sec()) > 9 && !document.body.dataset["mate"]) { document.body.dataset["mate"] = "1"; const m = sim.ents.find((e) => e.team === 0 && e.i !== sim!.ctrl[0] && e.i !== sim!.ctrl[1])!; sim.events.push({ k: "steal", n: sim.n, by: m.i, e: sim.ents.find((e) => e.team === 1)!.i, how: "strip" } as never); await wait(260); await snap("a teammate's steal"); }
+  over = lot ? false : foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(q.has("soon") ? 16 : 60);
 }
+if (q.has("pause")) { document.querySelector<HTMLElement>('[aria-label="Pause"]')?.click(); await wait(400); await snap("paused"); }
 await wait(500); await snap(foot ? `ball ${lastEnd}` : `score ${sim?.score.join(" to ")}`); for (const [w, at] of since) console.log(`READ ${at} on: ${w}`);
 console.log(`MINUTE: ${over ? "first basket or catch" : "nothing yet"} at ${sec()} s, ${n} pictures`); document.title = "done";

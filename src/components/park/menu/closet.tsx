@@ -26,8 +26,9 @@ export const meOf = (p: PPlayer): Me => ({ id: p.id, ht: p.ht, wt: p.wt ?? 200, 
 /** Pictures already taken, by what is on them. */
 const taken = new Map<string, string>();
 /** Left of him and right of him, from the top. */
-const LEFT = KINDS.slice(0, 6);
-const RIGHT = KINDS.slice(6);
+/** Five a side: with six on the left they were 38 px on a small phone, and the last one lay on the shelf. */
+const LEFT = KINDS.slice(0, 5);
+const RIGHT = KINDS.slice(5);
 
 export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => void }) {
   const [mine, setMine] = useState<Outfit>(myOutfit);
@@ -105,7 +106,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
   const tray = trays.find((t) => t.tab === tab) ?? trays[0];
   const rail = (kinds: readonly Kind[]) =>
     kinds.map((k) => (
-      <button key={k.id} type="button" aria-pressed={k.id === kindId} onClick={() => (setKind(k.id), setTab(k.id === "prints" && behind.current ? "Back" : ""), setWhole(false))} className={`flex max-h-[3.9rem] min-h-[2.35rem] w-[3.6rem] flex-1 flex-col items-center justify-center rounded-2xl ${k.id === kindId ? "bg-foreground text-background" : "bg-surface/85"}`}>
+      <button key={k.id} type="button" aria-pressed={k.id === kindId} onClick={() => (setKind(k.id), setTab(k.id === "prints" && behind.current ? "Back" : ""), setWhole(false))} className={`flex max-h-[3.9rem] min-h-11 w-[3.6rem] flex-1 flex-col items-center justify-center rounded-2xl ${k.id === kindId ? "bg-foreground text-background" : "bg-surface/85"}`}>
         <KindIcon id={k.id} className="h-[1.45rem] w-[1.45rem]" />
         <span className="text-[12px] font-bold leading-none">{k.label}</span>
       </button>
@@ -113,7 +114,8 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
 
   return (
     <Room onClose={onClose}>
-      <div className="relative min-h-0 min-w-0 flex-1">
+      {/* (Upright never lower than its rails: six times 44 px and what is between them.) */}
+      <div className="relative min-h-[18.4rem] min-w-0 flex-1 landscape:min-h-0">
         <div
           className="absolute inset-0 touch-none select-none"
           onPointerDown={(e) => {
@@ -158,11 +160,11 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           </button>
           {rail(RIGHT)}
           {/* (Fewer on this side than on the other: they stay level.) */}
-          {RIGHT.length < LEFT.length && <span className="max-h-[3.9rem] min-h-[2.35rem] flex-1" aria-hidden />}
+          {RIGHT.length < LEFT.length && <span className="max-h-[3.9rem] min-h-11 flex-1" aria-hidden />}
         </div>
       </div>
 
-      <div key={kindId} role="group" aria-label={kind.label} className={`h-[54%] shrink-0 rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:w-[52%] ${kind.id === "fits" ? "overflow-y-auto overscroll-contain" : "flex flex-col gap-2.5"}`}>
+      <div key={kindId} role="group" aria-label={kind.label} className={`h-[54%] min-h-0 rounded-3xl landscape:shrink-0 bg-surface/45 p-2.5 landscape:h-full landscape:w-[52%] ${kind.id === "fits" ? "overflow-y-auto overscroll-contain" : "flex flex-col gap-2.5"}`}>
         {kind.id === "fits" ? (
           <FitWall mine={mine} who={who} stage={ready} onWear={wear} />
         ) : !shapes.length && !trays.length ? (
@@ -324,7 +326,7 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
   const chip = "min-h-11 min-w-0 truncate rounded-2xl px-2 text-[15px] font-bold";
   const own = fits.map((f, i) => ({ f, i })).filter((x): x is { f: Fit; i: number } => !!x.f);
   return (
-    <div className="grid grid-cols-4 gap-1.5 landscape:grid-cols-5">
+    <div className="grid grid-cols-4 gap-1.5 landscape:grid-cols-5 landscape:max-[640px]:grid-cols-4">
       {saving !== null ? (
         <div className="col-span-full grid grid-cols-3 gap-1.5" role="group" aria-label="Where to save it">
           {saving === "where" ? (

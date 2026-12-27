@@ -6,7 +6,7 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
-import { X } from "lucide-react";
+import { Repeat, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { footballOutfits } from "@/components/park/clothes/football-outfits";
@@ -207,7 +207,10 @@ function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed:
   const man = useMemo(() => today()?.man ?? null, []);
   const foe = man?.team.id ?? "night";
   const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
-  useDressed(() => footballOutfits(foe, (two ? [game.me, ...game.mates] : [game.me]).map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
+  // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again, and the next go's figure is made in them.)
+  const [dress, setDress] = useState(0);
+  const [worn, setWorn] = useState(0);
+  useDressed(() => footballOutfits(foe, (two ? [game.me, ...game.mates] : [game.me]).map((x) => ({ id: x.id })), myOutfit(), game.me.id), `${seed}:${dress}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
@@ -232,12 +235,16 @@ function Practice({ two, seed, me, onLeave }: { two?: boolean | undefined; seed:
   if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
-  const side = { onLeave, onSide: () => setCover((c) => !c) };
-  return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key="catch" off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
+  const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1), onWorn: () => setWorn((n) => n + 1) };
+  return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key={`catch${worn}`} off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
 }
 /** One side of ONE ON ONE. `def`: the defense for this ball of the go (today's man has the first and the last; a teammate of his the two between). */
-function One({ cover = false, off, def, kit, onLeave, onSide, onAlone }: { cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
+function One({ cover = false, off, def, kit, onLeave, onSide, onDress, onWorn, onAlone }: { onDress: () => void; onWorn: () => void; cover?: boolean; off: ReturnType<typeof lineupOf>; def: (ball: number) => ReturnType<typeof lineupOf>; kit: ReturnType<typeof kitFor>; onLeave: () => void; onSide: () => void; onAlone?: () => void }) {
   const one = useOne(cover);
+  useEffect(() => {
+    if (one.gold) onDress();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [one.gold]);
   return (
     <AirPracticeScreen
       off={off}
@@ -249,7 +256,7 @@ function One({ cover = false, off, def, kit, onLeave, onSide, onAlone }: { cover
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
+      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.gold ? onWorn : one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
     />
   );
 }
@@ -399,7 +406,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       </span>
       {/* (Where football's other screens have it: the right end of the score.) */}
       {stage !== "over" && (
-        <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
+        <button type="button" onClick={pause} aria-label="Pause" className="relative after:absolute after:-inset-1.5 after:content-[''] pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       )}
@@ -448,21 +455,24 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       </Card>
     ) : stage === "call" && ours ? (
       <Card>
-        {/* One row, low: his own man stands just above it. */}
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        {/* One row, low: his own man stands just above it. Everything in it is a finger high (44 px), and no wider than what the notch leaves. */}
+        <div className={`grid gap-2 ${door.pair ? "grid-cols-1" : drive ? "grid-cols-[1fr_auto]" : "grid-cols-[1fr_auto_auto]"}`}>
           {/* Park menu's: four small fields drawn from the plays themselves, his own line in his outfit's color. */}
           <PlayPicker plays={game.plays} me={(p) => (mine && !door.pair && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
-          <div className={`h-[70px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
+          <div className={`h-[92px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[33px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-11 rounded-xl border px-2.5 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
               </button>
             ))}
           </div>
           {/* What he is without the ball: his last answer stands, and nothing waits for one. */}
           {!drive && (
-            <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="col-span-2 -mt-1 h-5 w-fit text-left text-[11px] text-muted-foreground">
-              Their ball: you {rush ? "rush the passer" : "cover a man"} · <span className="underline">change</span>
+            <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="h-[92px] w-[92px] rounded-xl border border-border px-2 text-left text-[12px] font-semibold leading-tight text-muted-foreground">
+              Their ball: you {rush ? "rush the passer" : "cover a man"}
+              <span className="mt-1 flex items-center gap-1 text-foreground">
+                <Repeat className="h-3.5 w-3.5 text-primary" aria-hidden /> change
+              </span>
             </button>
           )}
         </div>
@@ -536,6 +546,6 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="pointer-events-auto mx-auto mb-1 w-[min(700px,97%)] border border-border bg-background/90 p-2">{children}</div>;
+  return <div className="pointer-events-auto mx-auto mb-[max(0.25rem,var(--safe-bottom,0px))] w-[min(760px,calc(97%-var(--side-l,0px)-var(--side-r,0px)))] rounded-2xl border border-border bg-background/90 p-2">{children}</div>;
 }
 

@@ -95,7 +95,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
     return k < 0 ? "" : k < n ? "one-ball" : "invisible";
   };
   return (
-    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word}.`}`}>
+    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${says}${word && ` ${word.replace(/\.$/, "")}.`}`}>
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />
@@ -105,7 +105,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
         armed.current = false;
         oneEndQuiet();
         onNext();
-      }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
+      }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,var(--safe-bottom,0px))] pt-[max(.5rem,var(--safe-top,0px))]">
         {balls.length > 0 && <span className={`flex h-11 items-center gap-2.5 ${room ? "mb-4" : ""}`} aria-hidden>
           {balls.map((b, i) => (
             <span key={i} className={`relative grid h-11 w-11 place-items-center rounded-full font-display ${small ? "text-xl" : "text-2xl"} leading-none ${isIn(i)} ${LOOK[b.look]}`}>
@@ -129,7 +129,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
           </span>
         </span>
       </button>
-      <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[14px] font-bold">
+      <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[14px] font-bold">
         {leave}
       </button>
     </div>

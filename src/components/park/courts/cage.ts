@@ -62,6 +62,18 @@ export const FINISH = finish({
   punch: 0.36,
 });
 
+/**
+ * ONE ON ONE: the place notices how far his row has come. 0 = as it always is (fewer than three wins, and every other game here).
+ * 1, from the third win: a second row stands up behind the first at the fence, phones held up. 2, from the sixth: more of them, the lamps
+ * warmer, the bleachers on their feet, and it never goes quite quiet. 3, from the tenth: the banner on the fence is his row, counted, the
+ * keen ones along the sides stay up on the fence, and every phone is out.
+ * It costs one more draw (the phone holders) and their triangles; nothing of it flashes, and nobody new stands behind the basket itself.
+ */
+export const ROW_STEPS = [3, 6, 10] as const;
+export const rowStep = (wins = 0): 0 | 1 | 2 | 3 => (wins >= ROW_STEPS[2] ? 3 : wins >= ROW_STEPS[1] ? 2 : wins >= ROW_STEPS[0] ? 1 : 0);
+/** What the banner says from the tenth win. */
+export const rowBanner = (wins: number): [string, string] => ["WINNER STAYS", `${Math.floor(wins)} IN A ROW`];
+
 /** What one boss's corner of the city has that another's doesn't. */
 export interface Corner {
   /** Which shops are on the corners (an index into SHOPS_ALL each). */
@@ -364,24 +376,27 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
   {
     const x0 = 1280;
     const y0 = 544;
+    // (From the tenth win in a row it is his: black and gold, and it counts.)
+    const his = rowStep(ctx.row) === 3 ? rowBanner(ctx.row ?? 0) : null;
+    const ink = his ? "#ffc94a" : css(k.letter);
     const g = c.createLinearGradient(0, y0, 0, y0 + 288);
-    g.addColorStop(0, css(k.main));
-    g.addColorStop(1, css(k.deep));
+    g.addColorStop(0, his ? "#221a3c" : css(k.main));
+    g.addColorStop(1, his ? "#0d0a1e" : css(k.deep));
     c.fillStyle = g;
     c.fillRect(x0, y0, 768, 288);
-    speed(c, x0, y0, 768, 288, "rgba(255,255,255,0.08)", 90, 0.5);
-    c.strokeStyle = css(k.letter);
+    speed(c, x0, y0, 768, 288, his ? "rgba(255,201,74,0.1)" : "rgba(255,255,255,0.08)", 90, 0.5);
+    c.strokeStyle = ink;
     c.lineWidth = 10;
     c.strokeRect(x0 + 14, y0 + 14, 740, 260);
-    word(c, kit.city.toUpperCase(), x0 + 384, y0 + 78, 60, css(k.letter), { max: 640 });
-    word(c, kit.name.toUpperCase(), x0 + 384, y0 + 176, 128, "#ffffff", {
+    word(c, his ? his[0] : kit.city.toUpperCase(), x0 + 384, y0 + 78, 60, ink, { max: his ? 520 : 640 });
+    word(c, his ? his[1] : kit.name.toUpperCase(), x0 + 384, y0 + 176, 128, his ? "#ffd666" : "#ffffff", {
       max: 680,
       out: "#120f33",
       outW: 0.2,
       drop: "#120f33",
     });
-    star(c, x0 + 70, y0 + 78, 26, css(k.letter));
-    star(c, x0 + 698, y0 + 78, 26, css(k.letter));
+    star(c, x0 + 70, y0 + 78, 26, ink);
+    star(c, x0 + 698, y0 + 78, 26, ink);
   }
   // Far roofs against the sky, their windows a scatter of lights. See-through above them.
   for (let i = 0; i < 4; i++) {
@@ -688,7 +703,7 @@ uniform vec2 uPlay; uniform vec3 uBoss; uniform vec3 uNeon; uniform float uLoud;
 const vec2 AIM[4] = vec2[4](vec2(-13.0, 16.0), vec2(13.0, 16.0), vec2(-13.0, 78.0), vec2(13.0, 78.0));
 const vec3 FL[4] = vec3[4](${FLOODS.map((f) => `vec3(${f.map((v) => v.toFixed(1)).join(", ")})`).join(", ")});
 `;
-const groundBody = (lite: boolean) => `
+const groundBody = (lite: boolean, warm = false) => `
   // Where this is: feet past the baseline (e), and outside the fence or not.
   float e = abs(vFl.z - 47.0) - 47.0;
   float ax = abs(vFl.x);
@@ -725,7 +740,7 @@ const groundBody = (lite: boolean) => `
   vec3 shade = vec3(0.075, 0.075, 0.21);
   // (A squad on fire: the whole court goes to embers, breathing.)
   float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
-  vec3 lit = shade + mix(vec3(1.28, 1.0, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
+  vec3 lit = shade + mix(${warm ? "vec3(1.4, 0.92, 0.5)" : "vec3(1.28, 1.0, 0.7)"}, vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
   outgoingLight = paint * mix(shade * 0.9 + lit * 0.22, lit, sun) * uCourt;
   // What glows near it: the boss's board and banner on the fence, the shop windows on the far pavement.
   float atFence = exp(-abs(e - ${FEN_Z}.0) * 0.2) * smoothstep(34.0, 10.0, ax) * step(8.0, ax);
@@ -784,6 +799,10 @@ class Cage extends Spot {
   };
   private slam = 0;
   private fire = 0;
+  /** How far his row has come (rowStep), and what follows from it: warmer lamps, and a place that never goes quite quiet. */
+  private readonly step: 0 | 1 | 2 | 3;
+  private readonly warm: boolean;
+  private readonly buzz: number;
   private boardMesh: THREE.Mesh | null = null;
   /** The basket answers a big one too (the chain net whips): set by whoever made the hoops. */
   onBig: ((end: number) => void) | null = null;
@@ -802,8 +821,11 @@ class Cage extends Spot {
     super();
     const { k } = ctx;
     this.cn = cornerOf(ctx.kit.city + ctx.kit.name);
+    this.step = rowStep(ctx.row);
+    this.warm = this.step >= 2;
+    this.buzz = [0, 0, 0.07, 0.12][this.step]!;
     const lamps: Lamp[] = [
-      ...FLOODS.map((f): Lamp => ({ at: f, c: col("#ffe0b0").multiplyScalar(1.5), r: 36 })),
+      ...FLOODS.map((f): Lamp => ({ at: f, c: col(this.warm ? "#ffd294" : "#ffe0b0").multiplyScalar(1.5), r: 36 })),
       { at: [0, 3, 20], c: col("#b89a8a").multiplyScalar(0.55), r: 30 },
       { at: [0, 3, 74], c: col("#b89a8a").multiplyScalar(0.55), r: 30 },
     ];
@@ -854,13 +876,15 @@ class Cage extends Spot {
       ctx.shine,
       this.ground,
       GROUND_HEAD,
-      groundBody(ctx.lite),
-      `park-cage-ground${ctx.lite ? "-lite" : ""}`,
+      groundBody(ctx.lite, this.warm),
+      `park-cage-ground${ctx.lite ? "-lite" : ""}${this.warm ? "-warm" : ""}`,
     );
     this.city();
     this.fence();
     this.makeBoard();
     this.crowd();
+    // (Only along the sides: behind a basket their hands would come up in front of the banner and the board.)
+    this.people.u.hang.value.set(this.step === 3 ? 1 : 0, FEN_X);
     if (!ctx.lite) this.inTheAir();
   }
 
@@ -1509,15 +1533,16 @@ class Cage extends Spot {
   }
 
   private crowd() {
-    const { ctx } = this;
-    const rnd = roll(131);
+    const { ctx, step } = this;
+    const base = roll(131);
+    let rnd = base;
     const all: Person[] = [];
     const add = (
       x: number,
       y: number,
       z: number,
       turn: number,
-      pose: 0 | 1 | 2,
+      pose: 0 | 1 | 2 | 3,
       dim = 0.85,
       team = 0.16,
       far = false,
@@ -1553,18 +1578,40 @@ class Cage extends Spot {
       if (rnd() > 0.2) add(FEN_X + 1.6, 0, z, -Math.PI / 2, rnd() < 0.6 ? 2 : 0);
     for (let r = 0; r < 3; r++)
       for (let z = 17.5; z <= 77; z += 2.35)
-        if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, 1, 0.9, 0.25);
+        // (From his sixth win in a row they are on their feet.)
+        if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, step >= 2 ? 0 : 1, 0.9, 0.25);
     for (let z = -2; z <= CT.len + 2; z += 4.2)
       if (rnd() > 0.35) add(-FEN_X - 1.6, 0, z, Math.PI / 2, rnd() < 0.5 ? 2 : 0, 0.8, 0.3, true);
     // Whoever is waiting for next, on the two benches.
     for (const zc of [30, 64])
       for (let i = 0; i < 5; i++)
         if (i !== 2) add(31.4, 0.15, zc - 5 + i * 2.5, -Math.PI / 2, 1, 1, zc === 64 ? 1 : 0);
+    // His row has got round: a second row behind the first at the fence, a head higher (on whatever they found: none of it is seen
+    // behind the first row), most of them with a phone up. More of them at each step; whoever was there at one step is there at the next.
+    // (Nobody new right behind a basket: the rim and the ball are read against what was always there. They are put on after everybody
+    // else and dressed from a roll of their own, so the people the place always has stand where they stood, dressed as they were.)
+    if (step) {
+      const [share, film] = ([[0.6, 0.55], [0.8, 0.65], [1, 0.8]] as const)[step - 1]!;
+      const who = roll(977);
+      let n = 0;
+      const more = (x: number, z: number, turn: number, part = 1) => {
+        const here = who() < share * part;
+        const up = who() < film;
+        rnd = roll(3000 + n++);
+        if (here) add(x, 1.3, z, turn, up ? 3 : 0, 0.85, 0.2, !up);
+      };
+      for (const end of [0, 1]) {
+        const z = (d: number) => (end ? CT.len + d : -d);
+        for (let x = -31.75; x <= 32; x += 2.5) if (Math.abs(x) > 7) more(x, z(FEN_Z + 3.3), end ? Math.PI : 0);
+      }
+      for (let z = -2.5; z <= CT.len + 4; z += 3.1) more(FEN_X + 3.4, z, -Math.PI / 2, 0.7);
+      rnd = base;
+    }
     this.people = new People(
       ctx.lite ? all.filter((_, i) => i % 2 === 0) : all,
       {
         key: new THREE.Vector4(0, 16, CT.half, 1),
-        keyC: col("#ffd2a0").multiplyScalar(1.5),
+        keyC: col(this.warm ? "#ffc486" : "#ffd2a0").multiplyScalar(1.5),
         reach: 52,
         shade: col("#1a1a3c"),
         rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.35),
@@ -1587,7 +1634,7 @@ class Cage extends Spot {
         to: [f[0] * 0.3, 0, f[2] < 47 ? 20 : 74] as [number, number, number],
         r0: 1.4,
         r1: 20,
-        c: col("#ffdfae"),
+        c: col(this.warm ? "#ffd092" : "#ffdfae"),
       })),
       this.keep,
       this.u.t,
@@ -1599,7 +1646,7 @@ class Cage extends Spot {
         at: [f[0] * 0.97, f[1] + 0.4, f[2] + (f[2] < 47 ? 1.4 : -1.4)],
         size: 15,
         kind: 0,
-        c: col("#ffe6c0").multiplyScalar(0.75),
+        c: col(this.warm ? "#ffd7a2" : "#ffe6c0").multiplyScalar(0.75),
       });
     for (const end of [0, 1]) {
       const z = (d: number) => (end ? CT.len + d : -d);
@@ -1729,7 +1776,7 @@ class Cage extends Spot {
     g.uFire.value = this.heat;
     if (this.boardMesh)
       this.boardMesh.position.y = Math.sin(clock * 34) * 0.14 * this.shake.uShake.value;
-    this.people.tick(clock, this.u.loud.value, this.u.hush.value, was > 0.55 ? 1 : 0);
+    this.people.tick(clock, Math.max(this.u.loud.value, this.buzz), this.u.hush.value, was > 0.55 ? 1 : 0);
     if (this.callT > 0 && (this.callT -= dt) <= 0) {
       this.call = null;
       this.paintBoard();
@@ -1774,7 +1821,8 @@ export function make(ctx: PlaceCtx): Made {
     spot,
     hoops,
     lights: {
-      key: { c: "#ffe9c8", i: 3, at: [15, 44, 19] },
+      // (From his sixth win in a row the lamps are warmer, on the men too.)
+      key: { c: rowStep(ctx.row) >= 2 ? "#ffd09a" : "#ffe9c8", i: 3, at: [15, 44, 19] },
       fixed: false,
       sky: { up: "#8f9cff", down: "#ffb27a", i: 1.35 },
       back: [

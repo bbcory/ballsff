@@ -5,7 +5,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { SoundId } from "./bodies";
 import type { Cue } from "./ear";
-import { playCues, readyMade, stopMade } from "./play";
+import { playCues, readyMade, sinceRoar, stopMade } from "./play";
 
 export type OneEnd = "ball" | "total" | "best";
 export const ONE_END: readonly SoundId[] = [
@@ -28,7 +28,12 @@ let nth = 0;
 let last = -9;
 let turn = 0;
 /** What is heard for one of the three, `now` in seconds: worked out apart from playing it. */
-export function oneEndCues(what: OneEnd, points: number, now: number): Cue[] {
+export function oneEndCues(
+  what: OneEnd,
+  points: number,
+  now: number,
+  /** Seconds since the people last went up. */ roar = 99,
+): Cue[] {
   const cue = (id: SoundId, vol: number, rate = 1, late = 0): Cue => ({
     id,
     take: turn++ % 3,
@@ -51,7 +56,8 @@ export function oneEndCues(what: OneEnd, points: number, now: number): Cue[] {
   last = -9;
   // (Under the fourth ball, an octave and more below it. Nothing at all is no hit.)
   if (what === "total") return points > 0 ? [cue("oneTotal", 0.5)] : [];
-  return [cue("oneBest", 0.95), cue("fenceRoar", 0.34, 1, 0.09)];
+  // (They have only just been up for the last basket or the last ball: once is enough.)
+  return [cue("oneBest", 0.95), ...(roar < 5 ? [] : [cue("fenceRoar", 0.34, 1, 0.09)])];
 }
 
 /**
@@ -61,7 +67,7 @@ export function oneEndCues(what: OneEnd, points: number, now: number): Cue[] {
 export function oneEndSound(what: OneEnd, points = 1) {
   if (typeof window === "undefined" || !arcadeOn()) return;
   readyMade(ONE_END);
-  playCues((now) => oneEndCues(what, points, now));
+  playCues((now) => oneEndCues(what, points, now, sinceRoar()));
 }
 /** He has tapped, or it is gone for any other reason: whatever still rings fades within a few hundredths of a second. */
 export function oneEndQuiet() {

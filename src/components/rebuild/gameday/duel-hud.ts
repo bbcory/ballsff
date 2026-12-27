@@ -160,6 +160,11 @@ function drawBall(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number,
 
 /** Park says "early" and "late" for everything his thumb does, in both sports; the other games keep their words. */
 export const parkWord = (t: string): string => (t === "TOO SOON" || t === "TOO EARLY" ? "EARLY" : t === "TOO LATE" ? "LATE" : t);
+/** Park: the word for a beaten man stands over him; is it he himself, "BROKE HIS ANKLES!" over his own head would read as his doing. */
+export function overMe(e: string, text: string, me: string | undefined): string {
+  const [k, kind, , beaten] = e.split(":");
+  return k === "beat" && kind !== "dodge" && !!me && beaten === me ? "HE GOT BY YOU" : text;
+}
 export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number, park = false) {
   const oo = s.oo;
   if (!oo || s.result) return;
