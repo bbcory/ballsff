@@ -49,6 +49,8 @@ export interface Town {
   /** From one part into the other: a blink of dark. */
   cross(to: Part, x: number, push: number | null): void;
 }
+/** He is in a room or a game, which has its own way out in that corner: Park's Back arrow (town-screen.tsx, watching the page) stands aside. */
+export const within = (on: boolean): void => void (document.documentElement.dataset["within"] = on ? "1" : "");
 export const town: Town = { on: false, at: "coral", there: {}, come: {}, cross: () => undefined, steps: [], mark: (what) => void (town.on && town.steps.push([what, Math.round(performance.now())])) };
 
 /** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
