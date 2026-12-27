@@ -5,6 +5,8 @@
  */
 export type Box2 = { x0: number; x1: number; z0: number; z1: number; name: string };
 export type Post = { x: number; z: number; r: number; name: string };
+/** A place to walk in: how far it goes, and what stands in it. */
+export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number }; boxes: readonly Box2[]; posts: readonly Post[] };
 
 /** Half a body. */
 export const BODY = 0.95;
@@ -35,6 +37,8 @@ export const POSTS: readonly Post[] = [
   { name: "a palm", x: 14.6, z: -58, r: 0.9 },
   { name: "a palm", x: -14.6, z: -70.5, r: 0.9 },
 ];
+/** The street, as a ground. */
+export const STREET: Ground = { bounds: BOUNDS, boxes: BOXES, posts: POSTS };
 /** Doors one will go through one day: the sign comes up when one stands near. */
 export const DOORS: readonly { name: string; x: number; z: number }[] = [
   { name: "THE SHOE WALL", x: -24, z: 1.85 },
@@ -44,54 +48,54 @@ export const DOORS: readonly { name: string; x: number; z: number }[] = [
 export const NEAR_DOOR = 7;
 
 /** Inside the street's own walls? */
-const inside = (x: number, z: number): boolean => x >= BOUNDS.x0 + BODY && x <= BOUNDS.x1 - BODY && z >= BOUNDS.z0 + BODY && z <= BOUNDS.z1 - BODY;
+const inside = (x: number, z: number, g: Ground = STREET): boolean => x >= g.bounds.x0 + BODY && x <= g.bounds.x1 - BODY && z >= g.bounds.z0 + BODY && z <= g.bounds.z1 - BODY;
 /** The middle of whatever in the street is in the way here. */
-function blocker(x: number, z: number, more: readonly Post[]): [number, number] | null {
-  for (const b of BOXES) {
+function blocker(x: number, z: number, more: readonly Post[], g: Ground = STREET): [number, number] | null {
+  for (const b of g.boxes) {
     const [dx, dz] = [Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)];
     if (dx * dx + dz * dz < BODY * BODY) return [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
   }
-  for (const p of [...POSTS, ...more]) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2) return [p.x, p.z];
+  for (const p of [...g.posts, ...more]) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2) return [p.x, p.z];
   return null;
 }
 /** May the middle of a body be here? `more` are others who stand about (people), as posts. */
-export function free(x: number, z: number, more: readonly Post[] = []): boolean {
-  if (!inside(x, z)) return false;
-  for (const b of BOXES) {
+export function free(x: number, z: number, more: readonly Post[] = [], g: Ground = STREET): boolean {
+  if (!inside(x, z, g)) return false;
+  for (const b of g.boxes) {
     // (A box with round corners, a body's half wide.)
     const [dx, dz] = [Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)];
     if (dx * dx + dz * dz < BODY * BODY) return false;
   }
-  for (const p of [...POSTS, ...more]) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2) return false;
+  for (const p of [...g.posts, ...more]) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2) return false;
   return true;
 }
 /**
  * One step from (x, z) by (dx, dz), held by whatever is in the way: what can't be walked through is slid along, never stuck to.
- * Long steps are taken in pieces, so nothing thin is jumped. `keep` is his own, from one step to the next.
+ * Long steps are taken in pieces, so nothing thin is jumped. `keep` is his own, from one step to the next; `g` the ground (the street).
  */
-export function walk(x: number, z: number, dx: number, dz: number, more: readonly Post[] = [], keep: { side: number; clear?: number } = { side: 0 }): [number, number] {
+export function walk(x: number, z: number, dx: number, dz: number, more: readonly Post[] = [], keep: { side: number; clear?: number } = { side: 0 }, g: Ground = STREET): [number, number] {
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.3));
   const [sx, sz] = [dx / n, dz / n];
   for (let i = 0; i < n; i++) {
-    if (free(x + sx, z + sz, more)) {
+    if (free(x + sx, z + sz, more, g)) {
       [x, z] = [x + sx, z + sz];
       // (Forgotten only once he has been clear of it for a few steps.)
       if ((keep.clear = (keep.clear ?? 0) + 1) > 12) keep.side = 0;
     }
     // Along a wall: the part of the step that fits (if it is a real part of it).
-    else if (Math.abs(sx) > 0.25 * Math.abs(sz) && free(x + sx, z, more)) x += sx;
-    else if (Math.abs(sz) > 0.25 * Math.abs(sx) && free(x, z + sz, more)) z += sz;
+    else if (Math.abs(sx) > 0.25 * Math.abs(sz) && free(x + sx, z, more, g)) x += sx;
+    else if (Math.abs(sz) > 0.25 * Math.abs(sx) && free(x, z + sz, more, g)) z += sz;
     else {
       // Round a post, somebody or a corner: to the side away from it, slower the more it turns him, a little back if he must.
       // Straight at the street's own walls nothing fits and he stands.
-      const by = inside(x + sx, z + sz) ? blocker(x + sx, z + sz, more) : null;
+      const by = inside(x + sx, z + sz, g) ? blocker(x + sx, z + sz, more, g) : null;
       // (The way round he has started on is the way he keeps to, `keep`: else a wall on the other side sends him to and fro.)
       const side = keep.side || (by && sx * (by[1] - z) - sz * (by[0] - x) < 0 ? -1 : 1);
       let went = false;
       for (const a of by ? [0.4, 0.8, 1.2, 1.5, 1.75, 2.1, -0.4, -0.8, -1.2, -1.5, -1.75, -2.1] : [0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
         const [c, q, k] = [Math.cos(a), Math.sin(a) * side, Math.max(0.35, Math.cos(a))];
         const [rx, rz] = [(sx * c + sz * q) * k, (sz * c - sx * q) * k];
-        if (!free(x + rx, z + rz, more)) continue;
+        if (!free(x + rx, z + rz, more, g)) continue;
         [x, z, went] = [x + rx, z + rz, true];
         if (by) [keep.side, keep.clear] = [a > 0 ? side : -side, 0];
         break;
