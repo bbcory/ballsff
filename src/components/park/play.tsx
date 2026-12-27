@@ -141,6 +141,49 @@ const lastCourt = (): Place => {
   }
 };
 
+/** What the first button plays: the next team once he has beaten the last one, else the last one again. */
+function upNext(record: ParkRecord, last: string) {
+  const up = last && record[last]?.[0] ? nextTeam(last) : undefined;
+  const next = up && !record[up.id]?.[0] ? up : undefined;
+  return { next, first: next?.id ?? (last || PARK_TEAMS[0]!.id) };
+}
+/** Whom he meets if he walks up to the Shore now. */
+export const upAtShore = () => parkTeam(cutHere("shore")?.foe ?? upNext(recordOf(phone()), lastTeam(phone())).first);
+/** The game the phone cut off, if it was played at this door. */
+function cutHere(at: "gym" | "shore") {
+  const cut = cutOff(phone());
+  return cut && (cut.foe === GYM) === (at === "gym") ? cut : null;
+}
+/**
+ * Straight into a game, without the page in front: the city's doors open it (the Old Gym: five on five; the Shore: the next of the eight teams, or
+ * the game the phone cut off). `onDone`: he has come out.
+ */
+export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => void }) {
+  useParkClothes();
+  const { you } = useYou("nba");
+  const [go, setGo] = useState<{ foe: string; men: PPlayer[]; you: number | null; from: (ParkSave & { seed: number }) | null } | null>(null);
+  const enter = useCallback(
+    (foe: string, slot: number | null, from: (ParkSave & { seed: number }) | null) =>
+      void parkSquadFor(slot)
+        .catch(() => parkSquadFor(null))
+        .then((men) => setGo({ foe, men, you: slot, from })),
+    [],
+  );
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current) return;
+    began.current = true;
+    const cut = cutHere(at);
+    if (cut) return enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
+    const foe = at === "gym" ? GYM : upAtShore().id;
+    dropCutOff(phone());
+    if (foe !== GYM) keepLast(phone(), foe);
+    enter(foe, you, null);
+  }, [at, enter, you]);
+  const next = (id: string) => (dropCutOff(phone()), keepLast(phone(), id), enter(id, go?.you ?? null, null));
+  return go && <Game key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
+}
+
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
   useParkClothes();
@@ -217,10 +260,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     keepLast(phone(), id);
     enter(id, you, null);
   };
-  /** What the first button plays: the next team once he has beaten the last one, else the last one again. */
-  const up = last && record[last]?.[0] ? nextTeam(last) : undefined;
-  const next = up && !record[up.id]?.[0] ? up : undefined;
-  const first = next?.id ?? (last || PARK_TEAMS[0]!.id);
+  const { next, first } = upNext(record, last);
   /** Until he has played one to its end he sees the rules at the top. */
   const fresh = !Object.keys(record).length;
   if (foe && men)
