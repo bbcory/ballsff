@@ -50,6 +50,8 @@ def make_raw():
     o["j_lean"] = dict(low=0.39, lean=-0.42, air="heel", land=0.08, sett=(-0.07, 1.04, 0.30), top=(-0.07, 1.09, 0.38), guide=swing(20, 31, 43), off=6)
     o["j_oneleg"] = dict(low=0.40, lean=0.44, air="one", land=0.05, sett=(-0.07, 1.11, 0.02), top=(-0.07, 1.16, 0.06), start=(-0.05, 0.62, 0.2), dip=0.55, off=9)
     o["j_apart"] = dict(L=9, R=21, N=32, E=44, low=0.37, lean=0.26, air="scissor", wide=0.19, stag=0.09, land=0.06, off=8)
+    # stepped back and sat down on the air: both feet kicked out in front, leaning well away
+    o["j_vsit"] = dict(L=9, R=21, N=32, E=44, low=0.36, lean=0.40, air="sit", wide=0.20, stag=0.08, land=0.08, off=10, guide=swing(21, 32, 44))
     # shown, pulled down under a hand, and up again
     o["j_double"] = dict(low=0.39, air="tuck", ball=[(0, (-0.07, 0.47, 0.22)), (4, (-0.10, 0.36, 0.21)), (8, (-0.07, 0.80, 0.24)), (11, (-0.07, 1.08, 0.18)), (14, (-0.04, 0.78, 0.27)), (17, (-0.07, 1.09, 0.15))],
         right=[(0, SIDE, HIP), (5, LOAD, HIP), (11, WAITER, (-0.5, -0.4, 0.75)), (14, BOTH, (-0.9, -0.4, 0.1)), (17, WAITER, (-0.45, -0.3, 0.85)), (20, PUSH, (-0.4, -0.3, 0.85))])
@@ -72,6 +74,7 @@ NAMES = {
     "j_lean": ("j_pull", "Leans in"),
     "j_oneleg": ("j_fade", "One-leg fade"),
     "j_apart": ("j_step", "Step back, legs split"),
+    "j_vsit": ("j_step", "Sits down on the air"),
     "j_double": ("j_pull", "Double pump"),
     "j_logo": ("j_sweep", "From the logo"),
 }

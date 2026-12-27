@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "a0e9313e",
-  bytes: 93364,
+  file: "91f4ad5b",
+  bytes: 99979,
   like: {
     m_xlow: "m_cross",
     m_xwide: "m_cross",
@@ -19,6 +19,9 @@ export default {
     m_backtween: "m_back",
     m_jab: "m_hesi",
     m_push: "m_hesi",
+    m_knee: "m_between",
+    m_rattle: "m_hesi",
+    m_sky: "m_hesi",
     m_xhesi: "m_cross",
     m_xpull: "m_cross",
     m_xfloat: "m_cross",

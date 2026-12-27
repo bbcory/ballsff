@@ -49,6 +49,10 @@ def layups(C):
     o["l_runner"] = F(L=10, Rl=18, N=29, E=40, lead="n", hold=4, ball=[(0, (-0.08, 0.56, 0.19)), (10, (-0.20, 0.86, 0.18)), (14, (-0.29, 1.03, 0.13)), (18, (-0.30, 1.13, 0.16))],
         right=([(0, SIDE, HIPR), (10, LOAD, OUTR), (14, WAITER, SOFT), (18, PUSH, (-0.4, -0.4, 0.8))], 18), left=GUIDE, off="wing", legs=[(13, "chest"), (18, "chest"), (23, "long")],
         hips=[(0, 0, 0, 0), (12, 0, 0, 0.16), (18, 0, 0, 0.24), (29, 0, 0, 0), (40, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (12, 0, 0, 0.08), (18, -0.05, 0, 0.12)], land="wide")
+    # out from under a tall one: slung up sidearm from his hip, all of him tipped away
+    o["l_sling"] = F(L=10, Rl=20, N=31, E=42, lead="n", hold=4, ball=[(0, (-0.09, 0.55, 0.18)), (10, (-0.36, 0.60, 0.08)), (13, (-0.48, 0.68, 0.10)), (17, (-0.44, 0.92, 0.18)), (20, (-0.28, 1.08, 0.22))],
+        right=([(0, SIDE, HIPR), (10, TRAY, (-0.5, -0.8, -0.3)), (13, TRAY, (-0.5, -0.85, -0.2)), (17, WAITER, SOFT), (20, PUSH, (-0.7, -0.6, 0.4))], 20), left=GUIDE, off="wing",
+        legs=[(13, "side"), (18, "side"), (24, "long")], hips=[(0, 0, 0, 0), (14, 0.06, 0, 0), (20, 0.08, 0, 0), (31, 0, 0, 0), (42, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (13, 0.05, 0, -0.26), (20, -0.05, 0, -0.30)], chest=[(0, 0, 0, 0), (13, 0, 0, -0.14), (20, 0, 0.2, -0.16)], land="wide")
     # bent double under an arm, the ball scraped up from his shoelaces
     o["l_duck"] = F(L=10, Rl=20, N=31, E=42, lead="n", ends="roll", low=0.44, ball=[(0, (-0.08, 0.52, 0.19)), (10, (-0.14, 0.56, 0.32)), (14, (-0.12, 0.62, 0.42)), (17, (-0.10, 0.84, 0.42)), (20, (-0.07, 1.06, 0.34))],
         right=([(0, SIDE, HIPR), (10, TRAY, (-0.95, -0.1, -0.2)), (15, TRAY, (-0.95, 0.1, -0.1)), (20, ((0, -0.95, -0.3), (0, 0.35, 0.94)), (-0.4, -0.9, 0.1))], 20), left=GUIDE, off="wing",
@@ -134,6 +138,7 @@ NAMES = {
     "l_drop": ("l_float", "Two-foot floater"),
     "l_runner": ("l_float", "Runner falling away"),
     "l_duck": ("l_scoop", "Ducks under"),
+    "l_sling": ("l_float", "Sidearm, tipped away"),
     "l_blind": ("l_rev", "Over the shoulder"),
     "l_rock": ("l_roll", "Rocks it across"),
     "l_inside": ("l_quick", "Inside hand"),
