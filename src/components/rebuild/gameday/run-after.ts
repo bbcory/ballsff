@@ -17,8 +17,12 @@ export const LAID = {
   front: SHORT.front,
 } as const;
 /** The dive that a cut has answered: what becomes of him, each in its turn. As long as the rules have him off his balance (RUNS.cut.beats), and a little. */
-export const BEATEN = ["lsFace", "lsRound", "lsRoll"] as const;
-export const beatenBy = (n: number, last: string | undefined) => (BEATEN[n % BEATEN.length] !== last ? BEATEN[n % BEATEN.length]! : BEATEN[(n + 1) % BEATEN.length]!);
+export const BEATEN = { juke: ["lsFace", "lsRoll"], spin: ["lsRound", "lsRoll"], any: ["lsFace", "lsRound", "lsRoll"] } as const;
+/** `move` = the runner's move that did it (run-one.ts `won`): past a juke he goes flat, a man who spins takes his arms round with him. */
+export function beatenBy(n: number, last: string | undefined, move = ""): string {
+  const list = move.startsWith("juke") ? BEATEN.juke : move.startsWith("spin") ? BEATEN.spin : BEATEN.any;
+  return list[n % list.length] !== last ? list[n % list.length]! : list[(n + 1) % list.length]!;
+}
 /** Brought down so near the line that he falls over it: from in front and from anywhere else. The rules call it a touchdown. */
 export const OVER = { front: { id: "tkFwd", speed: 1.15 }, else: { id: "tkOver", speed: 1.15 } } as const;
 /** `laid`: the corner is in his dive. `n` = how many there have been: each in its turn. `over`: he falls over the line. `from` = where the tackler is as the runner goes (radians, + = to his right, 0 = in front). `last` = the one before, never again at once. */

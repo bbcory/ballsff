@@ -27,7 +27,11 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, SLIDES } from "./run-after";
+      if (!him || !foe) return false;
+      this.runs?.beat(sim.free!.t);
+      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
+      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
+      return true;
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
@@ -2286,7 +2290,11 @@ const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", 
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 6;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
+<<<<<<< HEAD
 const ONE_PACKS = ["nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
+=======
+const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
+>>>>>>> 8ca56d9f6
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2968,11 +2976,16 @@ export class Stage {
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
+<<<<<<< HEAD
       if (!him || !foe) return false;
       const flip = turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0;
       // (In the air already: he comes down on nothing, each time another way.)
       if (/^ov(Lunge|Grab)$/.test(foe.doing) && foe.through > 0.12 && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"])), { flip, in: 0.09, out: 0.18, speed: 1.25 });
       return foe.show("adStumble", { flip, in: 0.07, out: 0.22 });
+=======
+      this.runs?.beat(sim.free!.t);
+      return !!him && !!foe && foe.show("adStumble", { flip: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0, in: 0.07, out: 0.22 });
+>>>>>>> 8ca56d9f6
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (this.rigs.get(x.id)?.doing === "ovLunge" || this.rigs.get(x.id)?.doing === "ovGrab") this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
@@ -3006,7 +3019,11 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
   private catchFiles: Promise<void> | null = null;
+<<<<<<< HEAD
   private passing = new PasserShow();
+=======
+  private runs: RunOne | null = null;
+>>>>>>> 8ca56d9f6
   private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
@@ -3059,6 +3076,19 @@ export class Stage {
   private fellAt = -9;
   private tackles = 0;
   private beaten = 0;
+  /** The corner a cut has just lost, on which side the runner was, and when. */
+  private losing: { who: string; to: number; at: number } | null = null;
+  private loses(r: Rig, now: number) {
+    const l = this.losing!, w = this.runs?.won, won = w && w.at >= l.at && w.at <= now ? w : null;
+    // (He made none of his moves of it: the corner is beaten all the same, two pictures later.)
+    if (!won && now >= l.at && now - l.at < 0.04) return;
+    this.losing = null;
+    if (now < l.at || now - l.at > 0.3) return;
+    const flip = won ? won.side > 0 : l.to > 0;
+    // (In the air already: he comes down on nothing, each time another way.)
+    if (/^ov(Lunge|Grab)$/.test(r.doing) && r.through > 0.12 && has("lsFace", "nfl")) r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], won?.id)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
+    else r.show("adStumble", { flip, in: 0.07, out: 0.22 });
+  }
   /** The corner whose lunge got nothing as the run ended, and since when he slides (0: he is still in the air). */
   private slider: { who: string; at: number } | null = null;
   private airBall = new AirBall();
@@ -3099,6 +3129,13 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    // (Running with it: a hard turn is one of the runner's moves, run-one.ts. Not out of a catch he is still making, nor out of the last one before it is nearly over.)
+    if ((w.feel ?? "A") !== "A" && w.held === e.id && !m.leap && m.down <= 0 && this.scored === null) {
+      // (Along the sideline it is the line that turns him, not he.)
+      const run = (this.runs ??= new RunOne()), line = Math.min(m.x - w.left, w.right - m.x) < 0.6, t = line ? void run.rest() : run.step(w.t, m.vx, m.vy, m.stick);
+      if (t && (!r.doing || (/^(juke|spin)/.test(r.doing) && r.through > 0.55))) r.show(t.id, { in: 0.06, out: 0.14, secs: t.secs });
+    } else if (w.held !== e.id && this.runs && w.held === null) this.runs.rest();
+    if (this.losing?.who === e.id) this.loses(r, w.t);
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;

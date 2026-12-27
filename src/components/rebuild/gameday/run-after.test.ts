@@ -37,7 +37,11 @@ describe("after the catch", () => {
       expect(id).not.toBe(last);
       seen.add((last = id));
     }
-    expect(seen.size).toBe(BEATEN.length);
+    expect(seen.size).toBe(BEATEN.any.length);
+    for (let i = 0; i < 6; i++) {
+      expect(BEATEN.juke as readonly string[]).toContain(beatenBy(i, "lsRoll", "juke1L"));
+      expect(beatenBy(i, "lsRound", "spin2R")).toBe("lsRoll");
+    }
   });
   it("falls over the line with the ball out in front of him", () => {
     expect([bringDown(2.8, "tkOver", 3, true).id, bringDown(-1.4, undefined, 0, true).id, bringDown(0.2, undefined, 0, true).id]).toEqual(["tkOver", "tkOver", "tkFwd"]);

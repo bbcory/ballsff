@@ -58,10 +58,11 @@ def ball_out(a, t0, t1):
 @one("tkSide1", "Dive from the side: shoulder into his hip, both arms round his thighs, they go over together and slide", hit=True)
 def lySide():
     n = 38
+    # (He slides on out of the arms: getting up he would stand in the man under him.)
     a = limbs(runner(n, [(0, 2.9), (3, 2.4), (n - 1, 2.0)], [(0, 0.2), (4, 0.30)], [(0, 0.52), (4, 0.50)]), "split", [(0, 0), (3, 0.3), (9, 0.6), (18, 0.55), (n - 1, 0.55)])
-    flung(a, 3, 14, 0.07, ((0.62, 0, 0.78), 1.40), (-0.95, 1.75), low=0.15, snap=1.3)
-    b = diver(n, [(0, 3.1), (4, 2.5), (14, 1.9), (22, 0.7), (28, 0)], (0.42, -0.36), -0.62, hit=2)
-    a, b = fight([a, b], [PIN(n, 15, 2), PIN(n, 12, 3)], [LAID, LAID], grips=[(1, "handp", 0, "thighp", 0.12, 4, 26), (1, "handn", 0, "thighn", 0.13, 5, 26)], size=[1, 1.15], ground_mu=0.42)
+    flung(a, 3, 14, 0.07, ((0.62, 0, 0.78), 1.40), (-0.95, 2.1), low=0.15, snap=1.3)
+    b = diver(n, [(0, 3.1), (4, 2.5), (12, 1.7), (17, 0.4), (21, 0)], (0.42, -0.36), -0.62, hit=2)
+    a, b = fight([a, b], [PIN(n, 15, 2), PIN(n, 12, 3)], [LAID, LAID], grips=[(1, "handp", 0, "thighp", 0.12, 4, 13), (1, "handn", 0, "thighn", 0.13, 5, 13)], size=[1, 1.15], ground_mu=0.42)
     return [apart(a, 0.35, [(0, 0), (8, 0), (18, 0.8), (37, 1)]), clear(apart(b, 0.20, [(0, 0), (4, 0), (9, 0.6), (22, 1)]), 2, 8)]
 
 
