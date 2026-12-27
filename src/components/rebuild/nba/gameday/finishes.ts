@@ -38,6 +38,8 @@ export interface Scene {
   fast: boolean;
   /** The dribble move he has just made, if any. */
   move: MoveKind | null;
+  /** And it left his man behind. */
+  clean?: boolean;
   /** From way out (only where one phone decides: the other one is not told how far). */
   far?: boolean;
   /** The biggest moment there is: all alone on a fast break, or the last seconds of a close game. */
@@ -350,6 +352,22 @@ export const EARNED: readonly { id: string; from: number; hang: number; glass?: 
   { id: "d_wild", from: 5, hang: 0.4 },
 ];
 
+/**
+ * What goes on from the move that got him there: out of a spin he is still turning, a ball that went behind his back changes hands once more, a burst flies
+ * far, and off a hesitation he shows it and takes it back. Arcade only, and only among those that are his anyway.
+ */
+export const AFTER: Readonly<Partial<Record<MoveKind, readonly string[]>>> = {
+  cross: ["d_torch", "d_side", "d_poster", "d_revone", "l_hang", "l_sweep", "l_mill", "l_offer"],
+  spin: ["d_360", "d_round", "d_rev", "d_late", "l_360", "l_wrong", "l_blind", "l_dip"],
+  behind: ["d_switch", "d_cuff", "d_scoop", "l_switch", "l_inside", "l_rock"],
+  between: ["d_legs", "d_pump", "d_switch", "l_bait", "l_rock", "l_duck"],
+  burst: ["d_glide", "d_walk", "d_gallop", "d_toma", "l_roll", "l_runner", "l_heave"],
+  hesi: ["d_pump", "d_clutch", "d_axe", "l_hang", "l_bait", "l_float", "l_drop"],
+  inout: ["d_cradle", "d_wind", "d_scoop", "l_scoop", "l_duck", "l_offer"],
+};
+/** How much likelier those are: after any move, and after one that left his man behind. */
+export const FITS = { move: 4, clean: 30 } as const;
+
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
@@ -373,6 +391,8 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
       break;
     }
   }
+  const next = arcade && s.move && !set && !s.oop && !s.put ? AFTER[s.move] : undefined;
+  if (next) open = open.map((x) => (next.includes(x.r.id) ? { ...x, w: x.w * (s.clean ? FITS.clean : FITS.move) } : x));
   let u = roll("finish", s.n, p.id) * open.reduce((t, x) => t + x.w, 0);
   const r = (open.find((x) => (u -= x.w) <= 0) ?? open[open.length - 1] ?? at[0]!).r;
   // A dunk is his strong hand; a layup is the outside one, if he has a second one worth using.
@@ -380,6 +400,9 @@ export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: 
   const h = roll("hang", s.n, p.id);
   return { id: r.id, mirror: right === !!r.left, hang: s.kind === "dunk" && r.hang && h > 0.4 ? r.hang * (0.55 + 0.75 * (h - 0.4)) * (big(p) ? 1.15 : 1) : 0, both: !!r.both };
 }
+
+/** Steps a move has to cost his man to have left him behind. */
+const CLEAN = 12;
 
 /** Follows a game's events and says what each finish is. One for each court. */
 export class Finishes {
@@ -392,7 +415,7 @@ export class Finishes {
   private glass: number[] = [];
   /** When a lob last got to him, high over his head. */
   private high: number[] = [];
-  private moved: { n: number; k: MoveKind }[] = [];
+  private moved: { n: number; k: MoveKind; clean: boolean }[] = [];
   /** The last time the ball went the other way off a stop. */
   private stop = -9999;
   private his = new Map<string, string[]>();
@@ -409,7 +432,7 @@ export class Finishes {
       this.got[ev.e] = ev.n;
       if (ev.off) this.reb[ev.e] = ev.n;
     }
-    if (ev.k === "move") this.moved[ev.e] = { n: ev.n, k: ev.move };
+    if (ev.k === "move") this.moved[ev.e] = { n: ev.n, k: ev.move, clean: ev.beat >= CLEAN };
     else if (ev.k === "flip") this.stop = ev.live ? ev.n : -9999;
     if (ev.k !== "gather") return null;
     const e = ents[ev.e];
@@ -430,7 +453,9 @@ export class Finishes {
       put: ago(this.reb) < 60,
       quick: ago(this.got) < 50,
       fast: ev.n - this.stop < 330,
-      move: mv && ev.n - mv.n < 75 ? mv.k : null,
+      // (On his way in it is still that move a while longer than for a shot out there.)
+      move: mv && ev.n - mv.n < (arcade && (ev.kind === "dunk" || ev.kind === "layup") ? 115 : 75) ? mv.k : null,
+      clean: !!mv?.clean,
       foot: e.shot?.foot,
       fire,
       glass: ago(this.glass) < 90,
