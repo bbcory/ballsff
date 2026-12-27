@@ -3434,7 +3434,8 @@ export class Stage {
         const [sx, sy] = r.step1;
         if (!sx && !sy) continue;
         const to = goHome(r.step1, dt);
-        if (r.rooted) r.slip(...to);
+        // (In a move with a place of its own the place goes back by what this picture takes off his step, not by all that is left of it.)
+        if (r.rooted) r.slip(to[0] - sx, to[1] - sy);
         back.set(e.id, to);
       }
       return back;
