@@ -4,6 +4,9 @@ import { RoomEnd, type AfterView } from "./room-end";
 import type { RoomView } from "./room-look";
 import { stageGuard } from "./stage-guard";
 
+// (The page lays itself over the app only in a browser; here it is just its body and its foot.)
+vi.mock("./room-page", () => ({ Page: ({ children, foot }: { children: unknown; foot?: unknown }) => [children, foot] }));
+
 describe("the card after a game, when its players can't be drawn", () => {
   it("draws that keep throwing are said once, stop the frames and tell the screen, also one that asks later", () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
