@@ -308,3 +308,4 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - **Straight at the side line** (`toSide`): he has no room there and is laid down on the spot, also in TWO ON TWO.
 - **He covers** (TWO ON TWO, you-cover.ts): DIVE at the man with the ball is the tackler's (`ovLunge`, then the tackle or `ovSlide`), not one for a ball.
 - **The quarterback gets out of the way** (`outOfTheWay`, Stage.clears; the Lot's look only): the man he has just handed it to is stopped right there, and he steps to his side, drawn only, so that nobody falls through his legs.
+- **He covers, on** (you-cover.ts of both folders): the runner's dodge is a juke for the pictures (`move`, already in `sawMove`, so no result changes); after a catch the camera follows both men and stays where they lie (`chase` in air-shot.ts, `YouCover.fell`).

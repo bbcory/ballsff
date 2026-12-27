@@ -27,8 +27,14 @@ function behindHim(s: TwoOnTwo): CamWant {
   const q = s.qb, m = s.me, deep = Math.max(0, Math.min(PASSING.most, m.y * PASSING.follow));
   return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 0.6, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
+/** One of theirs runs with it: both are in the picture, in the middle, clear of the buttons, whoever is nearer to us; and brought down it stays where they lie. */
+function chase(s: YouCover): CamWant {
+  const m = s.me, r = s.wr, at = s.fell, x = at ? at.x : (m.x + r.x * 2) / 3, y = at ? at.y : Math.max(r.y, m.y - 1), wide = at ? 0 : Math.min(8, Math.abs(m.x - r.x) * 0.5 + Math.max(0, r.y - m.y - 2) * 0.25);
+  return { fx: x, fy: y, back: 11.5 + wide, height: 6.8 + wide * 0.25, ahead: 6, speed: 7, orbit: Math.PI, round: 2.2, flip: false, lift: 0, pan: 1, lookUp: 0 };
+}
 /** He covers: from behind him, at the passer, who is to be read. Whoever has got past him comes toward us: it goes back with that one. */
 function facing(s: YouCover): CamWant {
+  if (s.carry && s.wr !== s.me) return chase(s);
   const m = s.me, r = s.end ? s.wr : s.his, past = Math.max(0, Math.min(11, Math.max(r.y, s.his.y) - m.y - 1)), b = s.flying ? s.free.ball : null;
   // (The ball is on its way, or somebody has it: he stands in the middle and farther off, clear of the buttons.)
   const his = s.gone0 ? 0.72 : 1, off = s.gone0 ? 9.5 : 13;
