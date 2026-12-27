@@ -23,6 +23,7 @@ import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
+import { Again, AGAIN, againOn } from "./again";
 import { AirCam } from "./air-shot";
 import { CatchCam, keepView, keptView, nextView, seesOf, VIEW_NAME, type CatchView } from "./catch-cam";
 import { CatchHits, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
@@ -273,15 +274,28 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (h?.side === side && s.throwTo2(side, performance.now() - h.at > HELD)) haptic("medium");
   };
 
+  // A great catch or a hurdle once more (again.ts): the twin of the ball that is on, and the replay while there is one.
+  const twin = useRef<Again | null>(null), rerun = useRef<Again | null>(null), had = useRef(false);
+  const [again, setAgain] = useState(false);
+  const enough = useCallback(() => {
+    if (!rerun.current) return;
+    rerun.current = null;
+    cut.current = true;
+    setAgain(false);
+  }, []);
   const next = useCallback(() => {
+    twin.current = null;
     const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current;
     if (one?.makes) {
-      const s = one.makes({ off, def, play: ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, rng: makeRng(freshSeed()) }, props.current.feel);
+      const seed = freshSeed(), born = () => one.makes!({ off, def, play: ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, rng: makeRng(seed) }, props.current.feel);
+      const s = born();
       if (!s) return;
+      const t = againOn() ? born() : null;
       n.current++;
       setSays(null);
       sim.current = s;
-      if (was) s.takes(was);
+      if (was) s.takes(was), t?.takes(was);
+      if (t) twin.current = new Again(s, t);
       cut.current = true;
       return;
     }
@@ -295,11 +309,19 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     setSays(null);
     // The same world goes on: he is where he is, on either side of the ball. (ONE ON ONE: every ball from a line-up of its own.)
     if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
-    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), rng = makeRng(set ? 500 : freshSeed());
+    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), seed = set ? 500 : freshSeed();
     // (The rules make its balls themselves: where they start, how much sooner each comes.)
-    sim.current = one && asked?.breaks ? (realQbOn() ? coverQb : coverOne)({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
-    if (was) sim.current.takes(was);
-    sim.current.feel = props.current.feel;
+    const born = (rng: ReturnType<typeof makeRng>): AirPractice => one && asked?.breaks ? (realQbOn() ? coverQb : coverOne)({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
+    const s = (sim.current = born(makeRng(seed)));
+    if (was) s.takes(was);
+    s.feel = props.current.feel;
+    // (Two phones: the world is not made here, and nobody waits for the other one's replay.)
+    if (againOn() && one && !one.make) {
+      const t = born(makeRng(seed));
+      if (was) t.takes(was);
+      t.feel = props.current.feel;
+      twin.current = new Again(s, t);
+    }
     cut.current = true;
   }, []);
   useEffect(() => {
@@ -343,6 +365,25 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       const held = isPaused(), tight = s.feel !== "A";
       let hit: Hit | null = null;
       if (ears) ears.feel = s.feel;
+      // Once more: the twin plays it, slowly. Nothing is counted, heard or pressed.
+      const r = rerun.current;
+      if (r) {
+        if (!held) for (acc += dt * AGAIN.pace; acc >= 1 / 60 && !r.over; acc -= 1 / 60) r.step();
+        if (r.over) (acc = 0), enough();
+        else {
+          const t = r.twin;
+          clock += held ? 0 : dt * AGAIN.pace;
+          stage.stepPast = acc;
+          stage.aim(r.shot(), dt, cut.current);
+          cut.current = false;
+          if (told2.of !== t) told2 = { of: t, n: t.events.length };
+          if (t.events.length > told2.n) stage.events(t, t.events.slice(told2.n).filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)));
+          told2.n = t.events.length;
+          stage.frame(t, props.current.kit, { clock, shake: 0, toGo: 0, side: "o", me: t.wr.id, plain: true }, held ? 0 : dt * AGAIN.pace);
+          over.current?.getContext("2d")?.clearRect(0, 0, box.current?.clientWidth ?? 0, box.current?.clientHeight ?? 0);
+          return;
+        }
+      }
       if (!held) hits.step(dt);
       // (As he has it the men stand still for a moment, not the picture: catch-hits.ts. In A never.)
       const go = tight && hits.stopped ? 0 : dt;
@@ -388,6 +429,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           if (s.carry.over === "touchdown" && his) hits.touchdown(), ears?.touchdown(), stage.cheer(s, true, s.mode === "corner" ? -s.way : s.way);
           setSays(ran(s.carry));
           haptic(s.carry.over === "touchdown" && his ? "success" : s.carry.over === "tackled" ? "medium" : "light");
+        }
+        // (Before the ball is told to be over: the end card comes after it.)
+        const tw = twin.current;
+        if (s.end && s.ready && tw?.real === s) {
+          twin.current = null;
+          if ((had.current = !had.current && tw.begins())) {
+            (rerun.current = tw), (acc = 0), (cut.current = true);
+            return setAgain(true);
+          }
         }
         if (s.end) props.current.one?.ended(s);
         if ((s.end && s.ready) || props.current.one?.wants?.(s)) (tail = []), next();
@@ -522,7 +572,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       >
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
-        {top && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
+        {again && (
+          <button type="button" aria-label="Skip the replay" onPointerDown={(e) => (e.stopPropagation(), enough())} onClick={enough} className="absolute inset-0 z-40 flex items-end justify-center pb-6">
+            <span className="rounded-full bg-background/85 px-4 py-2 text-[13px] font-bold text-foreground">Replay. Tap to skip</span>
+          </button>
+        )}
+        {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
         {!ready && (
         <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">
           {stuck ? (
@@ -584,7 +639,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             )}
           </div>
         </div>
-        {!done && (
+        {!done && !again && (
         <>
         <div className="pointer-events-none absolute bottom-6 left-[var(--al,1.5rem)] h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
