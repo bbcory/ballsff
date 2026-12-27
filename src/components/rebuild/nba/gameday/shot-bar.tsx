@@ -5,19 +5,12 @@
  */
 import { forwardRef, useImperativeHandle, useRef } from "react";
 
-export interface GoldNow {
-  /** Half of the gold in steps, now; what it would be with nobody on him; how far its middle is from the top of the jump; how much he is bothered, 0 to 1. */
-  n: number;
-  full: number;
-  mid: number;
-  con: number;
-}
+/** What is read of a shot. `pw`: half of the gold right now; `gold.full`: ALL of it with nobody on him (both in steps); `gold.mid`: how far its middle is from the top of the jump. */
 export interface ShotSeen {
   t: number;
   ideal: number;
   pw: number;
-  gw: number;
-  gold?: GoldNow | undefined;
+  gold?: { full: number; mid: number } | null | undefined;
 }
 /** A piece of the bar, in shares of it from below. */
 export interface Piece {
@@ -41,7 +34,7 @@ export function lookOf(s: ShotSeen): Look {
     return { at: low, high: at(mid + half) - low };
   };
   // (As small as it really is: a gold drawn bigger than it counts would be a lie. Without the rule the old least size.)
-  const gold = piece(s.gold ? Math.max(0.35, s.gold.n) : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full) : gold;
+  const gold = piece(s.gold ? s.pw : Math.max(s.pw, 1.2)), full = s.gold ? piece(s.gold.full / 2) : gold;
   return { fill: at(s.t), gold, was: full.high - gold.high > SEEN ? full : null };
 }
 

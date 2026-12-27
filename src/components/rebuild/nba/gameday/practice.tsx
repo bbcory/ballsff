@@ -1053,9 +1053,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           // The gold band always sits at the same height on the bar, whatever the shot, so the thumb learns one spot.
           const span = sh.ideal / 0.76;
           const at = (v: number) => `${clamp01(v / span) * 100}%`;
-          const off = Math.abs(sh.t - sh.ideal);
-          const look = s.park ? lookOf(sh) : null;
-          const zone = off <= Math.max(sh.pw, 1.2) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
+          // (Park: just what counts, however thin it is, and as it is this moment: a man on him makes it smaller. gold.ts)
+          const top = sh.ideal + (sh.gold?.mid ?? 0), half = sh.gold ? sh.pw : Math.max(sh.pw, 1.2);
+          const off = Math.abs(sh.t - top);
+          const zone = (sh.gold ? off < half : off <= half) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
           mt.style.opacity = "1";
           mt.dataset["grade"] = "";
           if (mt.dataset["in"] !== zone) {
@@ -1066,16 +1067,17 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           }
           // (Park: the button fills up to the gold as the bar does, and is gold only then. arcade-hud.tsx.)
           if (s.park && shootBtn.current) {
-            const to = sh.ideal - Math.max(sh.pw, 1.2), is = zone === "best" || zone === "late" ? zone : sh.t < sh.ideal ? "soon" : "";
+            const to = top - half, is = zone === "best" || zone === "late" ? zone : sh.t < sh.ideal ? "soon" : "";
             if (is === "soon") setSoon(shootBtn.current, soonFill(to - sh.t, to));
             if (shootBtn.current.dataset["in"] !== is) shootBtn.current.dataset["in"] = is;
           }
           meterFill.current!.style.height = at(sh.t);
-          meterGood.current!.style.bottom = at(sh.ideal - sh.gw);
+          meterGood.current!.style.bottom = at(top - sh.gw);
           meterGood.current!.style.height = at(sh.gw * 2);
-          meterBest.current!.style.bottom = at(sh.ideal - Math.max(sh.pw, 1.2));
-          meterBest.current!.style.height = at(Math.max(sh.pw, 1.2) * 2);
-          if (look) lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
+          meterBest.current!.style.bottom = at(top - half);
+          meterBest.current!.style.height = at(half * 2);
+          // (Park: and what a man on him has taken of it, hollow. shot-bar.tsx.)
+          if (s.park) lay(meterWas.current, lookOf(sh).was);
           meterHold.current = now;
         } else {
           if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";

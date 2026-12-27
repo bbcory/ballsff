@@ -162,6 +162,14 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
     expect(g).toMatchObject({ number: 3, seed: 44, save: null });
     keepOne(s, at(2, 1));
     expect(keptOne(s).game).toMatchObject({ save: { score: [2, 1] }, plays: PLAYS });
+    // (The court's rules of before, Cory's check after every score not yet in them: the same, whatever number it was begun under.)
+    for (const plays of [1, 2, PLAYS - 1]) {
+      s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, plays } }));
+      expect(keptOne(s)).toMatchObject({ row: { won: [[7, 1], [7, 5]], best: 2 }, game: { number: 3, seed: 44, save: null, plays: PLAYS } });
+    }
+    expect(PLAYS).toBe(3);
+    s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, plays: PLAYS } }));
+    expect(keptOne(s).game).toMatchObject({ save: { score: [5, 6] }, plays: PLAYS });
     // (Finished under the older way and never closed: it still counts as it ended.)
     s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, save: at(7, 3) } }));
     expect(keptOne(s)).toMatchObject({ row: { won: [[7, 1], [7, 5], [7, 3]] }, game: null });

@@ -46,5 +46,12 @@ export class ParkThumb {
       return sim.stick(0, ux / l, uy / l);
     }
     this.inner.press();
+    // (He sees the line: with the ball he doesn't walk over it.)
+    if (me && sim.park?.rules.court && this.skill !== "masher" && this.game.has(0)) {
+      const [sx, sy] = [sim.sx[0], sim.sy[0]];
+      const x = (me.x < 2.5 && sx < 0) || (me.x > CT.w - 2.5 && sx > 0) ? 0 : sx;
+      const y = me.y < 2.5 && sy < 0 ? 0 : sy;
+      if (x !== sx || y !== sy) sim.stick(0, x, y);
+    }
   }
 }

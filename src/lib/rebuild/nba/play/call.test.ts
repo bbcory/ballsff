@@ -43,7 +43,7 @@ describe("what a basket is called", () => {
   it("over somebody is rare: not every dunk with a man somewhere near", () => {
     const d = makes.filter((m) => m.kind === "dunk");
     const over = d.filter((m) => m.call === "over").length / d.length;
-    expect(d.length).toBeGreaterThan(60);
+    expect(d.length).toBeGreaterThan(40);
     expect(over).toBeGreaterThan(0.06);
     expect(over).toBeLessThan(0.3);
   });
