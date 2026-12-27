@@ -7,6 +7,7 @@ import { ParkThumb } from "./thumbs";
 // The line under "You win": "You: 6 points, 2 rebounds, 1 assist" (components/park/play.tsx). It reads the game's final
 // box score for the man in the first seat. Here every basket, rebound and pass to a basket of his is counted as it
 // happens, from the game's own events, and the line has to say the same.
+// (The rules of before: what is tested is the box score, and with the new ones an assist of his is so rare that a dozen games can have none.)
 const setup = (seed: number): ParkSetup => ({ seed, squad: testSquad(), seats: [0], foe: "sunday", old: true });
 /** What play.tsx reads for the line. */
 const lineOf = (g: ParkGame) => g.final().hl.find((l) => l.id === g.setup.squad[g.setup.seats[0] ?? 0]!.id);

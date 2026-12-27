@@ -38,8 +38,8 @@ export function lookOf(s: ShotSeen): Look {
   return { fill: at(s.t), gold, was: full.high - gold.high > SEEN ? full : null };
 }
 
-/** One word after a shot, small over the shooter: was there somebody on him? In between it says nothing. */
-export const afterShot = (con: number | undefined): "Contested" | "Open" | null => (con === undefined ? null : con >= 0.5 ? "Contested" : con < 0.15 ? "Open" : null);
+/** One word after a shot, small over the shooter: was there somebody on him? (A third is a man standing right in front of him, without a jump.) In between it says nothing. */
+export const afterShot = (con: number | undefined): "Contested" | "Open" | null => (con === undefined ? null : con >= 0.33 ? "Contested" : con < 0.15 ? "Open" : null);
 
 const pc = (v: number) => `${(v * 100).toFixed(2)}%`;
 export function lay(el: HTMLElement | null, p: Piece | null) {

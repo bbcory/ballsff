@@ -165,6 +165,8 @@ export class Park {
   waited = false;
   /** How long a miss has been rolling away from the rim (steps). */
   away = 0;
+  /** The step the last check went live. */
+  live = -999;
   /** The team whose person has had a finger on the ball this trip (-1 = nobody). */
   finger: -1 | 0 | 1 = -1;
   /** Who won (−1 while it is being played). */
@@ -290,8 +292,11 @@ export const CHECK = {
   /** How fast they come back to their spots, feet a second: a jog, a run for a man with a long way to go. */
   pace: [12, 24],
 } as const;
-/** The same with the court rules: about a second and a quarter where nobody has far to go. */
-export const QUICK = { moment: 24, dunk: 48, give: 48, tap: 10 } as const;
+/**
+ * The same with the court rules. Everybody is on his way while the ball still comes through the net; `give` is the exchange (56 steps: the least in
+ * which all five ways of it can be seen), `tap` how soon it is live once somebody has tapped, `ready` how long the computer's man then stands before he goes.
+ */
+export const QUICK = { moment: 20, dunk: 48, give: 56, tap: 10, ready: 12 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
   t: number;
@@ -445,7 +450,11 @@ function overIt(sim: HoopSim, last: Ent) {
 /** How far over the line this man may go (feet): only a person with the ball, where the thumb takes him. */
 export function overLine(sim: HoopSim, e: Ent): number {
   const p = sim.park;
-  return p?.rules.court && !p.check && sim.ball.state === "held" && sim.ball.holder === e.i && p.people.has(e.i) && e.act === "idle" ? 3 : 0;
+  if (!p?.rules.court || p.check || sim.ball.state !== "held" || sim.ball.holder !== e.i || !p.people.has(e.i) || e.act !== "idle") return 0;
+  // (Only where he is walking there himself: somebody else's body never puts him out, he stops at the line.)
+  const s = p.sticks.get(e.i) ?? [sim.sx[e.side], sim.sy[e.side]];
+  const goes = (e.x < 3 && s[0] < -0.2) || (e.x > CT.w - 3 && s[0] > 0.2) || (e.y < 3 && s[1] < -0.2);
+  return goes ? 3 : 0;
 }
 /** Once a step, after everybody and the ball have moved: is it over? */
 export function parkLines(sim: HoopSim) {
@@ -500,6 +509,10 @@ export function parkCheck(sim: HoopSim) {
   const live = () => {
     p.check = null;
     p.clear = true;
+    p.live = sim.n;
+    // (A new trip: what he always does begins anew. stand.ts looks only once he goes.)
+    p.faked = false;
+    p.sagged = p.stops = 0;
     p.held = p.since = p.still = 0;
     sim.clock = shotOf(sim) * 60;
     sim.arc!.pace = shotOf(sim) * 60;
