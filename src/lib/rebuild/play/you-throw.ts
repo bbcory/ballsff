@@ -51,7 +51,8 @@ export class YouThrow extends TwoOnTwo {
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, way: number, side: -1 | 1, level: number, far: number) {
     super(o, way, side, level, far);
-    const rushE = this.everybody.find((e) => e.side === "d" && !this.byId.has(e.id) && /^(DL|DT|DE|LB)/.test(e.role)) ?? this.everybody.find((e) => e.side === "d" && !this.byId.has(e.id))!;
+// (One of the five, the big one if he is there. Whoever only fills a line-up up has an id that says so.)
+    const free = this.everybody.filter((e) => e.side === "d" && !this.byId.has(e.id)), real = free.filter((e) => !e.id.startsWith("off-")), from = real.length ? real : free, rushE = [...from].sort((a, b) => b.p.wt - a.p.wt)[0]!;
     this.one = this.me;
     this.you = manOf(this.qb);
     this.rushMan = manOf(rushE);
