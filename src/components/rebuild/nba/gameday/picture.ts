@@ -158,7 +158,8 @@ export class Picture {
 }
 
 /** What shiny things mirror: rows of lamps in a dark building, a glowing ribbon board, warm wood underneath. */
-export function arenaEnv(r: THREE.WebGLRenderer, team: THREE.Color): THREE.Texture {
+/** (The whole target comes back: throwing only its picture away leaves its frame on a surface that goes on to the next court.) */
+export function arenaEnv(r: THREE.WebGLRenderer, team: THREE.Color): THREE.WebGLRenderTarget {
   const s = new THREE.Scene();
   const trash: { dispose(): void }[] = [];
   const put = (g: THREE.BufferGeometry, color: THREE.Color, x: number, y: number, z: number, side: THREE.Side = THREE.DoubleSide) => {
@@ -176,7 +177,7 @@ export function arenaEnv(r: THREE.WebGLRenderer, team: THREE.Color): THREE.Textu
   put(new THREE.CircleGeometry(30, 24).rotateX(-Math.PI / 2), new THREE.Color(0.42, 0.36, 0.3), 0, -2.5, 0);
   for (let z = -12; z <= 12; z += 6) for (let x = -12; x <= 12; x += 4) put(new THREE.PlaneGeometry(2.3, 0.9).rotateX(Math.PI / 2), new THREE.Color(9, 8.5, 7.6), x, 17, z);
   const pm = new THREE.PMREMGenerator(r);
-  const t = pm.fromScene(s, 0.02).texture;
+  const t = pm.fromScene(s, 0.02);
   pm.dispose();
   for (const o of trash) o.dispose();
   return t;
