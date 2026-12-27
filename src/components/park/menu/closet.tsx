@@ -51,12 +51,14 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     const w = waitForHim<Stage>({
       open: async () => {
         const { openStage } = await import("./squad-stage-view");
-        const s = await openStage(0);
-        s.canvas.className = "block h-full w-full";
-        place.replaceChildren(s.canvas);
-        return s;
+        return openStage(0);
       },
       got: (s) => {
+        // (Put up here and not as it opens: a first try that comes in after its retry is not the one to show.)
+        if (s) {
+          s.canvas.className = "block h-full w-full";
+          place.replaceChildren(s.canvas);
+        }
         setStage(s);
         if (s) void loadStreet(0).catch(() => undefined);
       },

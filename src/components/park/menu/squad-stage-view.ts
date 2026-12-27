@@ -264,7 +264,10 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
       if (up[0] && seats === 1) frameOn(at, up[0].ath.H);
       else size();
       r.render(scene, cam);
-      return out.toDataURL("image/webp", 0.85);
+      const picture = out.toDataURL("image/webp", 0.85);
+      // (Its memory back now: Safari keeps a dropped canvas's until it gets round to it, and a closet makes dozens a visit.)
+      out.width = out.height = 1;
+      return picture;
     },
     stop() {
       if (dead) return;
