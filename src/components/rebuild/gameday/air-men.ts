@@ -22,7 +22,7 @@ export interface Shown {
   readonly doing: string;
   /** Where the ball is when he has it tucked away (scene). */
   readonly hand: { x: number; y: number; z: number };
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; /** Only from the waist up: his legs go on with what they do. */ top?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Where in a held move he is (0 to 1). */
   seek?(u: number): void;
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
@@ -137,7 +137,7 @@ export class AirMan {
     this.pair.falls = (w.feel ?? "A") !== "A";
     const paired = this.pair.step(r, m, foe, w.t, bring);
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
-    if (this.wasUp && !m.leap) this.lands(r, m);
+    if (this.wasUp && !m.leap) this.lands(r, m, (w.feel ?? "A") !== "A" && w.held === this.id);
     // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
     if (!m.leap && /^(au|hi)/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
     // (One of the pair's or the defender's that nobody plays any more: settled anew as he came down, it would hold him for good.)
@@ -251,13 +251,15 @@ export class AirMan {
     if (a || b) bring((s * a + k * b) * m.tall, (k * a - s * b) * m.tall);
   }
 
-  private lands(r: Shown, m: Man) {
+  private lands(r: Shown, m: Man, /** He has it and is going on with it (tight feels). */ runs = false) {
     // (Clean: the jump he is in comes down by itself.)
     this.jump = null;
     // (Those drawings have a landing of their own, a stumble too; only a fall is not in them.)
     if (/^ad/.test(r.doing) || this.dive || (this.pair.on && (m.down <= 0 || this.pair.lies))) return;
     if (m.down > 0) r.show("ldBack", { in: 0.1, out: m.side === "d" ? 0.4 : 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
     else if (m.slow > 0.3) r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
+    // (In stride: his chest takes the landing and his arms catch up. Only that: his legs are the thumb's the moment he is down.)
+    else if (runs && Math.hypot(m.vx, m.vy) > 3.5) r.show("lnRun", { flip: this.nth % 2 === 1, in: 0.08, out: 0.22, top: true, speed: 1.25 });
   }
   /** On his feet: the catch made for this ball, begun so that its hands are there as the ball is. True: it has him, hands and ball and all. */
   private catches(r: Shown, m: Man, w: Air, c: Contact | null, bring?: (dx: number, dy: number) => void): boolean {
