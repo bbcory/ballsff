@@ -33,6 +33,8 @@ function career(sport: CareerSport, seed: number, most: number) {
     for (const q of s.story.queue.slice()) {
       if (isTale(q) && !shown.some((x) => x.id === q.id)) shown.push({ id: q.id, at: i });
       for (const b of q.beats) expect(b.t.trim(), q.id).not.toBe(PAUSE);
+      // (Every career's friend has a name of his own: no line may call him what the script called him.)
+      if (s.tale?.people["tay"] && s.tale.people["tay"].name !== "Tay") expect(JSON.stringify([q.title, q.beats, q.choices]), q.id).not.toMatch(/\bTay\b/);
       // (One in four he puts off, the reporter's call always in every fifth career.)
       const off = !!q.choices && (r.next() < 0.25 || (seed % 5 === 0 && /press|writer|pruitt/.test(q.id)));
       s = reply(k, s, q.id, off ? undefined : q.choices?.[r.int(q.choices.length)]?.id);
@@ -69,15 +71,17 @@ describe("the new story, 200 careers a sport", () => {
     }
     expect(late.slice(0, 12), `${late.length} of 200`).toEqual([]);
   }, 600_000);
-  it("football: every career's friend comes to one of his three endings", () => {
-    const never: number[] = [];
+  it("football: everybody sits at the table on signing day, whatever he left unanswered before, and every friend comes to one of his three endings", () => {
+    const never: number[] = [], table: number[] = [];
     let steps = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const c = career("nfl", seed, 400);
       steps += c.s.story.step;
       if (c.endAt < 0) never.push(seed);
+      if (!c.shown.some((x) => x.id === "nfl.friend.the-table")) table.push(seed);
     }
     expect(steps / 200).toBeGreaterThan(20);
+    expect(table.slice(0, 12), `${table.length} of 200 never saw the table`).toEqual([]);
     expect(never.slice(0, 12), `${never.length} of 200`).toEqual([]);
   }, 900_000);
 });

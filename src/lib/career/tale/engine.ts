@@ -75,13 +75,16 @@ export function taleCan(m: Moment, n: TaleNow): boolean {
 
 // ---------------------------------------------------------------- words
 
+/** Written in the lines by the name the script gave him; every career has its own: filled in here, so that no line can say it wrong. */
+const SCRIPTED: Record<string, string> = { Tay: "tay" };
+const called = (t: string, n: TaleNow): string => t.replace(/\bTay\b/g, (x) => n.tale.people[SCRIPTED[x]!]?.name || x);
 function speak(lines: TaleLine[], n: TaleNow): Said[] {
   const out: Said[] = [], had = new Set<string>();
   let waits = false;
   for (const l of lines) {
     if (l.group && had.has(l.group)) continue;
     if (l.if && !l.if(n)) continue;
-    const t = typeof l.t === "string" ? l.t : l.t(n);
+    const t = called(typeof l.t === "string" ? l.t : l.t(n), n);
     if (!t) continue;
     if (l.group) had.add(l.group);
     if (l.who === "narrator" && t.trim() === PAUSE) {
@@ -99,8 +102,8 @@ export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const beats = speak(m.lines, n);
   const who = voices(m);
   const from = beats.find((b) => b.who === "anon")?.name ?? (who[0] ? (n.tale.people[who[0]]?.name ?? who[0]) : "");
-  const title = typeof m.title === "function" ? m.title(n) : m.title;
-  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: c.t, ...(c.lines ? { then: speak(c.lines, n) } : {}) }));
+  const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
+  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}) }));
   return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 

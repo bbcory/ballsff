@@ -48,10 +48,10 @@ export const FIVE: Moment[] = [
     if: hs(0),
     do: [{ world: "begin" }],
     lines: [
-      see((n) => `${names(n).first} is sitting on his helmet, writing on the tape round his wrist with a marker.`),
-      him("Five schools. Alphabetical, so nobody's feelings get hurt.", { mood: "easy" }),
-      him("Third row. The polo shirts. Four coaches, all here for you. One asked me where the bathroom was. I was very helpful.", { mood: "easy" }),
-      him("If one of them asks who you like playing with. Say my name. Once. You don't have to mean it."),
+      see((n) => `${names(n).first} is sitting on his helmet, writing five schools on his wrist tape.`),
+      him("Alphabetical, so nobody's feelings get hurt.", { mood: "easy" }),
+      him("Third row. Four coaches, all here for you. One asked me where the bathroom was. I was very helpful.", { mood: "easy" }),
+      him("If one asks who you like playing with, say my name. Once. You don't have to mean it."),
     ],
     choices: [
       { id: "promise", t: "I'll say it.", lines: [him((n) => `${names(n).last}. ${names(n).spell}. ${names(n).wrong}`)], do: [...nearer(1), mark("friend.promised")] },
@@ -232,7 +232,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 9. The table
-    id: "nfl.friend.the-table", thread: "friend.five", kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
+    id: "nfl.friend.the-table", thread: "friend.five", must: true, kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
     if: all(signed, road("")),
     lines: [
       see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`),
@@ -257,7 +257,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 10. Alphabetical: the same bus
-    id: "nfl.friend.same-bus", thread: "friend.five", kind: "moment", when: "event", stage: ["hs", "college"], place: "bus", title: "Same bus", end: "same-bus",
+    id: "nfl.friend.same-bus", thread: "friend.five", must: true, kind: "moment", when: "event", stage: ["hs", "college"], place: "bus", title: "Same bus", end: "same-bus",
     if: has("friend.came", "friend.bags"),
     lines: [
       see((n) => `Summer. A bus. ${names(n).first} is in the seat beside you, writing on his wrist.`),
@@ -268,7 +268,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 10. Saturdays
-    id: "nfl.friend.saturdays", thread: "friend.five", kind: "phone", when: "between", stage: ["college"], title: (n) => names(n).first, end: "saturdays",
+    id: "nfl.friend.saturdays", thread: "friend.five", must: true, kind: "phone", when: "between", stage: ["college"], title: (n) => names(n).first, end: "saturdays",
     if: all(has("friend.away"), (n) => n.games >= 1 || (W(n).col?.years ?? 0) > 0),
     lines: [
       him((n) => `${lineWords(n.last?.stats ?? W(n).tale?.last?.stats)}. i'm keeping track. somebody should`, { if: (n) => playedLately(n), group: "line" }),
@@ -279,7 +279,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 10. Read
-    id: "nfl.friend.read", thread: "friend.five", kind: "phone", when: "between", stage: ["college"], title: (n) => names(n).first, end: "read",
+    id: "nfl.friend.read", thread: "friend.five", must: true, kind: "phone", when: "between", stage: ["college"], title: (n) => names(n).first, end: "read",
     if: all(has("friend.stopped", "friend.left"), (n) => n.games >= 1 || (W(n).col?.years ?? 0) > 0),
     lines: [
       { who: "you", t: "first game today" },
