@@ -93,4 +93,16 @@ describe("just the moments, a trip at a time", () => {
     expect(g.carry()).toBe(false);
     expect(g.eng.done).toBe(true);
   });
+  it("what is played for him counts in his grade: a big night after he let go is a good one, a poor one isn't", () => {
+    const nights = Array.from({ length: 24 }, (_, i) => {
+      const g = new CareerGame(askFor("moments", 40 + i), { ...ARC, trips: true });
+      g.carry();
+      g.simRest();
+      const r = g.result(), s = r.stats;
+      expect(r.grade).toBeGreaterThanOrEqual(0);
+      expect(r.grade).toBeLessThanOrEqual(100);
+      return { grade: r.grade, much: (s["pts"]! + s["reb"]! + s["ast"]! * 1.5 + s["stl"]! * 2 + s["blk"]! * 2 - s["tov"]! * 1.5 - (s["fga"]! - s["fgm"]!)) / Math.max(1, s["min"]!) };
+    }).sort((a, b) => a.much - b.much), mean = (xs: typeof nights) => xs.reduce((n, x) => n + x.grade, 0) / xs.length;
+    expect(mean(nights.slice(-8))).toBeGreaterThan(mean(nights.slice(0, 8)) + 12);
+  });
 });
