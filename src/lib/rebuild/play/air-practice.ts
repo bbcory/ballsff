@@ -372,7 +372,7 @@ export class AirPractice extends PlaySim {
       e.dir = faces(e.dir, fast > 0.8 ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y), dt);
     }
     // Where the next ball will find him: past this one's ring, or on this side of it if he turns there.
-    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * this.led.lead) };
+    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * this.leadsHim.lead) };
     const left = W > 0 ? w.far - at.y : at.y - w.near, on = left < ROOM[this.soon ?? this.kind] && w.far - w.near - left > left ? -W : W;
     const spot = Math.max(w.near + 2, Math.min(w.far - 2, at.y + on * 12)), aside = at.x > this.mid ? -2.5 : 2.5, x = Math.max(w.left + 2, Math.min(w.right - 2, at.x + aside));
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
@@ -685,11 +685,11 @@ export class AirPractice extends PlaySim {
     [d.down, d.ground] = [secs, { at: t, from: t + Math.max(0.05, secs - LEAP.rises), up: t + secs, why: "knock" }];
   }
   /** How far this throw leads him. */
-  private get led(): { lead: number; out: number } {
+  private get leadsHim(): { lead: number; out: number } {
     return (this.feel !== "A" && this.mode !== "corner" && LED[this.kind]) || THROWS[this.kind];
   }
   protected toss() {
-    const w = this.free, m = this.wr, k = THROWS[this.kind], led = this.led, v = Math.hypot(m.vx, m.vy);
+    const w = this.free, m = this.wr, k = THROWS[this.kind], led = this.leadsHim, v = Math.hypot(m.vx, m.vy);
     // He leads him where he is running; a man who has stopped gets it a little up the field of him.
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45 * this.way], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
     // (To the outside while there is ground there, else to the inside.)
