@@ -15,7 +15,7 @@ const fit = (id: string, label: string, top: [Outfit["top"], string, string], lo
 export const FITS: readonly Fit[] = [
   fit("hothand", "Hot hand", ["tee", BLACK, YELLOW], ["shorts", BLACK, ORANGE], ["runner", ORANGE, YELLOW, BLACK], ["none", BLACK, BLACK], { front: "fuse", printC: ORANGE, lowX: "blaze", band: "wide", bandC: ORANGE }),
   fit("ranger", "Ranger", ["hoodie", "#8a8f5c", OLIVE], ["joggers", OLIVE, "#8a8f5c"], ["boots", BROWN, BLACK, SAND], ["beanie", OLIVE, BLACK], { topX: "camo" }),
-  fit("lumber", "Cabin", ["jacket", RED, BLACK], ["jeans", DENIM, SAND], ["boots", MUSTARD, BROWN, BLACK], ["beanie", BLACK, RED], { topX: "plaid", printC: WHITE, glasses: "round", glassC: BLACK }),
+  fit("lumber", "Cabin", ["jacket", RED, BLACK], ["jeans", DENIM, SAND], ["boots", "#4d5a3f", BROWN, BLACK], ["beanie", BLACK, RED], { topX: "plaid", printC: WHITE, glasses: "round", glassC: BLACK }),
   fit("race", "Race day", ["tank", WHITE, BLACK], ["longs", BLACK, WHITE], ["hightop", WHITE, BLACK, RED], ["capback", RED, WHITE], { topX: "checks", lowX: "band" }),
   fit("spill", "Paint spill", ["tee", WHITE, BLUE], ["jeans", WHITE, BLUE], ["hightop", WHITE, PINK, WHITE], ["bucket", WHITE, BLUE], { topX: "splatter", lowX: "splatter", printC: PINK, hatX: "splatter" }),
   fit("summer", "Summer 93", ["tee", WHITE, PURPLE], ["shorts", LAVENDER, PURPLE], ["runner", WHITE, YELLOW, PURPLE], ["bucket", YELLOW, PURPLE], { topX: "dye", printC: YELLOW, glasses: "round", glassC: PURPLE, socks: "high", sockC: WHITE }),
