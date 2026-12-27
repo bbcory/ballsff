@@ -117,6 +117,7 @@ export function firstDone(s: Store | null, place: FirstPlace) {
 /** The button in Park's corner: how the man on the ball guards. A as it always was, B he slides with him and cuts him off (play/ahead.ts): what somebody has who never chose. */
 export type Guard = "A" | "B";
 const GUARD = "bb-park-guard";
+/** How the man on the ball guards in three on three. Who has never chosen gets "cuts you off" (the lead, Dec 27: PARK-3ON3-DEFENSE-TWO-WAYS.md). */
 export const keptGuard = (s: Store | null): Guard => (read(s, GUARD) === "A" ? "A" : "B");
 export const keepGuard = (s: Store | null, g: Guard) => write(s, GUARD, g);
 

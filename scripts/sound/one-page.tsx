@@ -19,6 +19,8 @@ const thumbs = new WeakMap<ParkGame, ParkThumb>(), step0 = ParkGame.prototype.st
 ParkGame.prototype.step = function (this: ParkGame) {
   // (`theirs=5`: he starts with so many, so that a loss can be listened to in half a minute.)
   if (q.get("theirs") && W.__park !== this && this.sim.score[1] === 0) this.sim.score[1] = Number(q.get("theirs"));
+  // (`mine=6`: and he with so many, so that man after man comes quickly.)
+  if (q.get("mine") && W.__park !== this && this.sim.score[0] === 0) this.sim.score[0] = Number(q.get("mine"));
   W.__park = this;
   if (q.get("thumb") !== "none" && !thumbs.has(this)) thumbs.set(this, new ParkThumb(this, makeRng(Number(q.get("seed") ?? 5)), (q.get("thumb") ?? "good") as Skill));
   // (`thumb=none`: he stands there, and loses.)
