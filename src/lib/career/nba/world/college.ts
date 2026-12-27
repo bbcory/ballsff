@@ -10,6 +10,7 @@ import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { clamp, NPOS, type NPos, type NStat, zeroStat } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
 import { addLine, boxOf, quickGame, zeroLine } from "./sim";
+import { bellAt } from "../tale/world";
 import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, YEAR, type Mate } from "./people";
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
@@ -87,6 +88,11 @@ export function rosterAt(w: HoopsWorld, s: number): PPlayer[] {
   for (const st of starsAt(w.lg, SCHOOLS[s]!.name)) {
     const k = base.findIndex((x) => x.p === st.p && !isStar(x.id));
     base.splice(k < 0 ? base.length - 1 : k, 1, starPlayer(w, st));
+  }
+  const him = bellAt(w, s);
+  if (him) {
+    const k = base.findIndex((x) => x.p === him.p);
+    base.splice(k < 0 ? 0 : k, 1, fullMate(w.seed, { ...him, j: base[Math.max(0, k)]!.j }));
   }
   return base;
 }

@@ -22,7 +22,7 @@ export const YOURS = {
   /** On the run his throw is so many times as far off at full speed; hit as he throws, so many times. */
   running: 2.2, hit: 4,
   /** So long after it has left his hand the picture stays with him (seconds). */
-  sees2: 0.18,
+  sees2: 0.18, /** And if he was hit as he threw: he goes down so long after it, and it stays longer. */ falls: 0.1, seesHit: 0.4,
   /** The mate's corner sees his way as soon as the other one does. */
   sees: 0.9,
   /** The rusher: where he waits, after how long he comes, how fast (a share of his own full speed), how late he sees where he goes. */
@@ -75,7 +75,7 @@ export class YouThrow extends TwoOnTwo {
   }
   /** The ball has only just left his hand: the picture is still his. */
   get justThrew() {
-    return this.gone >= 0 && !this.kept && this.t - this.gone < YOURS.sees2;
+    return this.gone >= 0 && !this.kept && this.t - this.gone < (this.hurried ? YOURS.seesHit : YOURS.sees2);
   }
   /** Which of his two men stands on that side now (as the buttons lie). */
   man(side: "left" | "right"): Man {
@@ -138,7 +138,7 @@ export class YouThrow extends TwoOnTwo {
   protected override quarterback(dt: number) {
     const p = this.passer, t = this.t, y = this.you, e = this.qb, does = (d: typeof p.does) => p.does !== d && ((p.does = d), (p.since = t));
     if (this.kept) return;
-    if (!this.gone0) return void (p.does !== "down" && does("threw"));
+    if (!this.gone0) return void (this.hurried && t - this.gone > YOURS.falls ? does("down") : p.does !== "down" && does("threw"));
     this.film.push({ you: this.freeBy(this.one), mate: this.freeBy(this.mate) });
     const f = this.film[Math.max(0, this.film.length - 6)]!;
     p.open = [...(f.you > TWO.open ? [this.one.id] : []), ...(f.mate > TWO.open ? [this.mate.id] : [])];

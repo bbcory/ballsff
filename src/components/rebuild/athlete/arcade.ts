@@ -1516,6 +1516,8 @@ export function makeArcade(
   const pd = pads[level];
   const size = ball ? ((l.build.chest - 0.97) / 0.27) * 1.5 - 0.3 : (l.build.chest - 1) / 0.27;
   const { w: body, k: thick } = fleshOf(l.ap.hero ?? {}, size, l.seed, !!l.ap.hero);
+  // (Past this the belly and the fat round him are no longer a shape: they stood out from him like a saucer, front, sides and back, in every shirt.)
+  for (const [k, most] of [["belly", 0.75], ["fat", 0.6]] as const) if ((body[k] ?? 0) > most) body[k] = most;
   // His joints stay where his build puts them; thickness comes from his body type.
   const ease = (v: number, k: number) => 1 + (v - 1) * k;
   const put: Put = shaper({

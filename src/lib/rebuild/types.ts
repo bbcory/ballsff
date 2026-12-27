@@ -159,6 +159,8 @@ export interface Player {
   pot: number;
   /** Development trait, 0–3: Standard, Riser, Blue-Chip, Cornerstone (traits.ts). The data pack's older 0–4 speeds are replaced when a save is made. */
   dev: Dev;
+  /** A way of playing that is his alone (career/tale/cast.ts). "up": he goes up for every ball there is time to go up for. */
+  way?: "up";
   /** Play-style label (e.g. "Field General"). */
   arch: string;
   a: Attrs;

@@ -6,6 +6,7 @@ import type { Player } from "@/lib/rebuild/types";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { MateBook } from "../../box";
 import type { BoxScore, DraftPick, Person, SeasonLine, Squad, Stage, Guy } from "../../contract";
+import type { TaleWorld } from "../tale/friend";
 import type { Rec } from "./league";
 
 export const WORLD_VERSION = 1;
@@ -191,6 +192,8 @@ export interface GuyState extends Guy {
 
 export interface NflWorld {
   v: number;
+  /** The new story (tale/): his friend and his rival in this world. Missing = a career without it. */
+  tale?: TaleWorld;
   seed: number;
   /** The year of his senior season of high school. */
   start: number;

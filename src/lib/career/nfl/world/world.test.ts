@@ -49,6 +49,19 @@ describe("football world: high school", () => {
     expect(r.p.age).toBe(18);
   });
 
+  it("the top three is named on one page: three picks and one button, each done as if picked alone", () => {
+    const { p, w } = fresh();
+    const r = drive(w, p, (x) => W.now(x, p).todos[0]?.id === "hs:top3");
+    const t = W.now(r.w, r.p).todos[0]!;
+    const n = Math.min(3, r.w.hs!.offers.length);
+    expect(n).toBeGreaterThan(1);
+    expect(t.many).toEqual({ n, go: "These are my three" });
+    const mine = t.options!.slice(0, n).map((o) => o.id);
+    let x = r.w;
+    for (const option of mine) x = W.act(x, r.p, "hs:top3", { option }).world;
+    expect(x.hs!.top3).toEqual(mine);
+    expect(W.now(x, r.p).todos[0]!.id).toBe("hs:sign");
+  });
   it("a blue-chip kid draws better offers than a small-town unknown", () => {
     const a = drive(fresh(58, "bluechip").w, fresh(58, "bluechip").p, (x) => !!x.hs?.top3?.length);
     const b = drive(fresh(58, "smalltown").w, fresh(58, "smalltown").p, (x) => !!x.hs?.top3?.length);

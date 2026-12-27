@@ -16,6 +16,7 @@
  *
  * Pure and seeded: the same ask and the same thumbs give the same game.
  */
+import { sitFirst } from "../tale/floor";
 import type { GameAsk, GameResult, Level } from "../../contract";
 import { mixSeed } from "@/lib/games/rng";
 import { usualPro, type Usual } from "@/lib/rebuild/nba/play/keyed";
@@ -67,6 +68,8 @@ export interface GameTune {
   plays?: boolean;
   /** With it: chase-downs, lobs finished in the air, off the glass, dives (stunts.ts). */
   stunts?: boolean;
+  /** With it: Park's defense for his own man, and a gold that shrinks with a man on him (`ArcadeRules.guard`). */
+  guard?: boolean;
   /** With it: "knowing what is coming" (arcade.ts `read`). */
   read?: boolean;
   /** Just the moments is played a trip at a time (trips.ts). */
@@ -221,6 +224,7 @@ export class CareerGame {
     const all = [...usL, ...themL];
     const edge = ask.level === "pro" ? 0 : clamp((ask.us.ovr - ask.them.ovr) * 0.0026, -0.045, 0.045);
     const usSide: SideInput = buildSide(this.side, usL, (p) => all.indexOf(p), planWith(usL, id, ask.role.share, ask.role.starter), { offB: lv.off + (ask.chem - 50) * 0.00006 + edge });
+    sitFirst(ask, usSide, usSide.pl.findIndex((p) => p.id === id));
     const themSide: SideInput = buildSide(1 - this.side, themL, (p) => all.indexOf(p), null, { offB: lv.off - edge });
     this.idx = usSide.pl.findIndex((p) => p.id === id);
     this.id = id;
@@ -593,7 +597,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}) } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);

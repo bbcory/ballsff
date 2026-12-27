@@ -9,7 +9,7 @@
 import { Repeat, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
-import { footballOutfits, lotOutfits } from "@/components/park/clothes/football-outfits";
+import { footballOutfits, lotOutfits, PASSER_OUTFITS } from "@/components/park/clothes/football-outfits";
 import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { PlayPicker } from "@/components/park/menu/play-pic";
@@ -35,6 +35,7 @@ import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
 import { keepMe, keepPasser, keptMe, keptPasser } from "@/lib/park/football/two/passer";
 import { thisWeek } from "@/lib/park/football/two/week";
+import { TwoPasser } from "@/components/park/football/two-passer";
 import { lineupOf } from "@/lib/park/football/down";
 import { TwoCover } from "./two-cover";
 import { TwoOnTwo } from "./two-on-two";
@@ -318,10 +319,20 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
   const k = drive?.seat ?? 0;
   const mineIs = (k === 1 ? game.other : game.me) ?? game.me;
   // Street clothes (Park menu's): his own outfit, his four in his color, the other five in theirs. Late clothes mean pads all game.
-  useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
+  /** Which of the four throws it when a teammate does, kept on this phone (the same pick as TWO ON TWO's); choosing him is one tap on his button. */
+  const solo = !drive && !door.pair;
+  const [arm, setArm] = useState(() => keptPasser() ?? "calm");
+  const [picking, setPicking] = useState(false);
+  if (solo) game.throwsIt(arm);
+  // (Deuce is as he always was; another of the four comes in his own clothes, in your color, with his own face.)
+  const other = !drive && arm !== "calm" ? passerOf(arm) : null;
+  useDressed(() => ({ ...footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), ...(other ? { [game.mates[0]!.id]: { ...PASSER_OUTFITS[other.id], topA: myOutfit().topA } } : {}) }), `${seed}:${other?.id ?? ""}`);
   // (Seat 1 is one of the other five: he is dressed as they are. His own outfit on that side is Park menu's to add.)
   /** His career face and hair, where he has them (the stand-in has none). */
-  const looks = useMemo(() => (me?.look && k === 0 ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me, k]);
+  const looks = useMemo(
+    () => ({ ...(me?.look && k === 0 ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : {}), ...(other ? { [game.mates[0]!.id]: { skin: other.skin, hero: other.hero } } : {}) }),
+    [me, k, other, game],
+  );
   const ink = useMemo(() => myOutfit().topA, []);
   /** Drawn again when the door has moved on: another stage, another down, the ball ready to be snapped. */
   const [, redraw] = useState(0);
@@ -502,8 +513,8 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
           <PlayPicker plays={game.plays} me={(p) => (mine && !door.pair && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
           <div className={`h-[92px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-11 rounded-xl border px-2.5 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-                {v ? "You throw" : `${game.mates[0]!.n} throws`}
+              <button key={String(v)} type="button" onClick={() => (!v && !mine && solo ? setPicking(true) : setMine(v))} aria-pressed={mine === v} className={`h-11 rounded-xl border px-2.5 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+                {v ? "You throw" : `${game.mates[0]!.n} throws${!mine && solo ? " · change" : ""}`}
               </button>
             ))}
           </div>
@@ -632,6 +643,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
       {panel && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
+      {picking && solo && stage === "call" && <TwoPasser who={arm} onPick={(id) => id !== "me" && (keepPasser(id), setArm(id), setPicking(false))} />}
     </>
   );
 }

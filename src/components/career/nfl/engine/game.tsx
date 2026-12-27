@@ -5,6 +5,7 @@
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
 import { heroLook } from "@/lib/career/hero-look";
+import { looksOf, theirWay } from "@/lib/career/tale/cast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
@@ -105,7 +106,7 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
 
 export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [sess] = useState(() => {
-    const s = new CareerSession(ask, { rotate: arcadeOn() });
+    const s = new CareerSession(arcadeOn() ? theirWay(ask) : ask, { rotate: arcadeOn() });
     if (arcadeOn()) s.arcade = [0, 0];
     return s;
   });
@@ -204,7 +205,12 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return w.catch(() => null);
   });
   useEffect(() => () => void world.then((off) => off?.()), [world]);
-  const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
+  // (While he reads the card before kick-off: the field's own code and the men come down, about 2.6 MB the first time, so "Taking the field…" doesn't wait for them.)
+  useEffect(() => {
+    void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()).catch(() => undefined);
+    void import("@/components/rebuild/gameday/overlay3d").catch(() => undefined);
+  }, []);
+  const looks = useMemo(() => ({ ...(arcadeOn() ? looksOf(ask) : {}), [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
   const lit = !!beat?.hot;

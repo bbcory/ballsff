@@ -31,7 +31,7 @@ import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
-import { lineupOf, lineups, onScale } from "./me";
+import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
 
 /** A down waiting to be played by hand. */
 /** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
@@ -176,6 +176,8 @@ export class CareerSession {
   readonly side: 0 | 1;
   readonly game: Game;
   private mine: { inn: Lineup; out: Lineup };
+  /** His team once a man who only starts has had his series (me.ts `seriesOf`). */
+  private later: { inn: Lineup; out: Lineup; after: number } | null = null;
   private them: Lineup;
   private rng: Rng;
   private lastOff: 0 | 1 | null = null;
@@ -232,6 +234,8 @@ export class CareerSession {
     this.me = me;
     this.side = ask.home ? 0 : 1;
     this.mine = lineups(ask.us, this.me);
+    const series = seriesOf(ask.us.roster as Player[]);
+    if (series) this.later = { ...lineups({ ...ask.us, roster: satDown(ask.us.roster as Player[]) }, this.me), after: series };
     this.them = lineupOf(ask.them);
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
     for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
@@ -282,6 +286,7 @@ export class CareerSession {
         const share = clamp(this.ask.role.share, 0, 1);
         // (Dressed is dressed: a man with any role at all gets a drive by his unit's second time out.)
         this.unitDrives++;
+        if (this.later && this.unitDrives > this.later.after) this.mine = this.later;
         // The first man off the bench has a series planned for him. Anyone deeper only gets in once the game is decided
         // (three scores either way after half-time): a fifth-stringer doesn't wander on in the second quarter.
         const margin = q.score[this.side] - q.score[this.side === 0 ? 1 : 0];

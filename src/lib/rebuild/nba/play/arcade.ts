@@ -10,7 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
-import { handUp } from "@/lib/park/game/onball";
+import { Guarding, handUp } from "@/lib/park/game/onball";
 import { parkFirst, parkSecond } from "@/lib/park/game/rules";
 import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
@@ -44,6 +44,11 @@ export interface ArcadeRules {
   stunts?: boolean;
   /** The man on the ball slides with him and cuts him off, and a dunk needs a lane (ahead.ts). Left out: nothing of it exists. */
   ahead?: boolean;
+  /**
+   * Park's defense for the person's man (park/game/onball.ts: he slides with the ball, stops a drive, a hand up on time is told), and the gold on his own
+   * shots grows and shrinks with who is on him while he holds the ball. Against the computer only; the screens of five on five and career pass it.
+   */
+  guard?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
 }
@@ -188,6 +193,8 @@ export interface Tell {
 /** The arcade game's own state, kept on the sim. */
 export class Arc {
   tell: Tell | null = null;
+  /** `guard`: what his man on defense has just done. */
+  readonly guarding = new Guarding();
   /** `flow`: the ball is being taken out after a basket. */
   out: Out | null = null;
   /** `flow`: steps left of the time a trip is meant to take (`HoopSim.hurry`). */

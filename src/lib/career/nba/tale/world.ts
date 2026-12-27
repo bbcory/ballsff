@@ -1,0 +1,229 @@
+/**
+ * Career story · Basketball — what the story keeps in the basketball world (`HoopsWorld.tale`): which team the rival
+ * is on, what he really did, and the doors that change something. A career without `tale` never gets past the first
+ * line of anything here. Pure except where it says a world copy is changed.
+ */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { minSalary } from "@/lib/rebuild/nba/cba";
+import { release, signPlayer } from "@/lib/rebuild/nba/office";
+import { standardOf } from "@/lib/rebuild/nba/save";
+import { clamp, type NPlayer, type NPos } from "@/lib/rebuild/nba/types";
+import type { CareerSave, GameAsk, GameResult } from "../../contract";
+import type { TaleGame, TaleState } from "../../tale/types";
+import { cast } from "../../tale/cast";
+import { isReal, madeName, makeMate, type Mate } from "../world/people";
+import { SCHOOLS } from "../world/schools";
+import type { HoopsWorld } from "../world/state";
+import type { TaleAsk, TaleResult } from "./floor";
+
+export const BELL = "bell";
+/** The two games of the five that are against him. */
+export const HIS = [0, 4];
+
+/** One night in high school, or a night against him later. */
+export interface Night {
+  won: boolean;
+  margin: number;
+  pts: number;
+  started: boolean;
+  /** His line, when he was on the floor. */
+  his?: Record<string, number>;
+}
+export interface TaleWorld {
+  bell: {
+    name: string;
+    /** The same spot as yours. */
+    pos: NPos;
+    /** College, once he is there. */
+    s?: number;
+    /** The league's id for him, once he is in it. */
+    lg?: string;
+    /** The season he hurt his knee. */
+    knee?: number;
+    /** His club when last looked at, and every move since. */
+    t?: number;
+    moves: { from: number; to: number; s: number }[];
+    /** He came to your team because you asked. */
+    joined?: number;
+  };
+  /** The friend from home, on the high school team. */
+  mate?: string;
+  /** The game of the five you don't start. */
+  sits?: number;
+  nights: Night[];
+  met: (Night & { season: number; stage: "college" | "pro" })[];
+  /** The last game played, of any kind. */
+  last?: Night & { stats: Record<string, number> };
+}
+
+export const taleOf = (s: CareerSave): TaleState | undefined => (s as CareerSave & { tale?: TaleState }).tale;
+export const worldOf = (s: CareerSave) => s.world as HoopsWorld;
+const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+
+/** The story moves in: he gets a name and a team, and the last of the five games is against the school of the first. Done once, when a career is made. Changes `w`. */
+export function begin(w: HoopsWorld, o: { you: string; pos: NPos; friend?: string | undefined; others: string[] }) {
+  if (w.tale || !w.hs) return;
+  const hs = w.hs;
+  const taken = new Set([o.you, lastName(hs.coach), ...o.others.map(lastName)].map((x) => x.toLowerCase()));
+  const r = makeRng(mixSeed(w.seed, "tale:rival"));
+  let name = madeName(r);
+  for (let i = 0; i < 60 && (/^Core?y /.test(name) || taken.has(lastName(name).toLowerCase()) || isReal(name) || w.lg.players.some((x) => x.n === name)); i++) name = madeName(r);
+  w.tale = { bell: { name, pos: o.pos, moves: [] }, nights: [], met: [] };
+  // The friend from home plays on his team.
+  const mate = hs.mates[1] ?? hs.mates[0];
+  if (mate && o.friend) (mate.n = o.friend), (w.tale.mate = mate.id);
+  const [first, , , fourth, last] = hs.games;
+  if (!first || !fourth || !last || hs.games.some((g) => g.res)) return;
+  // The same school twice, a little better in spring. The rivalry is the final now.
+  first.str = 48 + Math.round((first.str - 44) / 2);
+  Object.assign(last, { opp: first.opp, ab: first.ab, c: first.c, c2: first.c2, str: first.str + 4, note: "Regional final, in their gym. The same team you opened with." });
+  fourth.note = "The last home game before the final. The front row is all seniors.";
+}
+
+/** How good he is, next to you, in school: a step better, so his nights look like yours. */
+export function bellMate(w: HoopsWorld, mine: number): Mate {
+  const r = makeRng(mixSeed(w.seed, "tale:him"));
+  const m = makeMate(r, BELL, w.tale!.bell.pos, mine, 4, new Set(), 1.2);
+  return { ...m, n: w.tale!.bell.name, ovr: Math.round(clamp(mine + 4, 40, 80)) };
+}
+/** His team in games one and five: made from the school's name, so it is the same people both times. */
+export const oppSeed = (w: HoopsWorld, i: number, opp: string) => (w.tale && HIS.includes(i) ? `tale:opp:${opp}` : `hsopp:${i}`);
+export const oppId = (w: HoopsWorld, i: number, k: number) => (w.tale && HIS.includes(i) ? `ob-${k}` : `o${i}-${k}`);
+/** Puts him in the seat of the man at his spot. */
+export function seatHs(w: HoopsWorld, i: number, mine: number, them: Mate[]): Mate[] {
+  if (!w.tale || !HIS.includes(i)) return them;
+  const k = them.findIndex((m) => m.p === w.tale!.bell.pos);
+  const him = bellMate(w, mine);
+  return them.map((m, j) => (j === k ? { ...him, j: m.j } : m));
+}
+
+/** One night he comes in at the second quarter: about 18 of 32 minutes. */
+export function benched(w: HoopsWorld, i: number, role: GameAsk["role"]): { role: GameAsk["role"]; late?: true } {
+  if (w.tale?.sits !== i) return { role };
+  const share = Math.min(role.share, 18 / 32);
+  // (No `base`: a night the coach sat him to make a point says nothing about the minutes he has earned.)
+  return { late: true, role: { starter: false, share, ...(role.mins === undefined ? {} : { mins: Math.round(share * 32), of: 32, more: Math.round(share * 32) }) } };
+}
+
+/** Tells the game whose line to keep. */
+export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
+  if (!w.tale) return plain;
+  // (And who looks like whom, for the arcade game: him and the friend, wherever they are.)
+  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"]]);
+  const them = ask.them.roster as { id: string }[];
+  const id = [BELL, w.tale.bell.lg].find((x) => x && them.some((p) => p.id === x));
+  return id ? ({ ...ask, watch: id } as TaleAsk) : ask;
+}
+/** Keeps a finished game. Changes `w`. */
+export function keep(w: HoopsWorld, stage: string, r: GameResult) {
+  const t = w.tale;
+  if (!t) return;
+  const his = (r as TaleResult).watched;
+  const late = stage === "hs" && t.sits === t.nights.length;
+  const n: Night = { won: r.won, margin: r.score[0] - r.score[1], pts: r.stats["pts"] ?? 0, started: stage === "hs" ? !late : r.role ? r.role.starter : true, ...(his ? { his } : {}) };
+  t.last = { ...n, stats: r.stats };
+  if (stage === "hs") {
+    t.nights.push(n);
+    if (late) delete t.sits;
+  } else if (his && (stage === "college" || stage === "pro")) t.met = [...t.met, { ...n, season: w.season, stage } as TaleWorld["met"][number]].slice(-12);
+}
+
+// ---------------------------------------------------------------- college
+
+/** A new school year: where he plays, and one night a year against him. Changes `w`. */
+export function schoolYear(w: HoopsWorld) {
+  const t = w.tale, c = w.col;
+  if (!t || !c) return;
+  if (t.bell.s === undefined || t.bell.s === c.s) {
+    const list = SCHOOLS.filter((s) => s.pr >= 74 && s.i !== c.s && s.i !== t.bell.s);
+    t.bell.s = list[(mixSeed(w.seed, `tale:school:${t.bell.s ?? ""}`) >>> 0) % list.length]!.i;
+  }
+  const s = t.bell.s;
+  if (c.games.some((g) => g.opp === s)) return;
+  const g = c.games.find((x) => x.k === "non" && x.wk === 5 && !x.rival) ?? c.games.find((x) => x.k === "non" && !x.rival && x.wk > 1);
+  if (g) g.opp = s;
+}
+/** Is he on that college team tonight? */
+export function bellAt(w: HoopsWorld, school: number): Mate | null {
+  const t = w.tale;
+  if (!t || w.stage !== "college" || t.bell.s !== school || t.bell.knee === w.season) return null;
+  const m = bellMate(w, 60);
+  const yr = Math.min(4, w.col?.yr ?? 1);
+  return { ...m, yr, ovr: Math.round(62 + yr * 2.5 + (makeRng(mixSeed(w.seed, `tale:col:${w.season}`)).next() - 0.5) * 5) };
+}
+
+// ---------------------------------------------------------------- the league
+
+export const bellIn = (w: HoopsWorld): NPlayer | undefined => (w.tale?.bell.lg ? w.lg.players.find((x) => x.id === w.tale!.bell.lg) : undefined);
+export const youIn = (w: HoopsWorld) => w.lg.players.find((x) => x.id === w.id);
+/** After every step: has he moved? Changes `w`. */
+export function follow(w: HoopsWorld) {
+  const b = w.tale?.bell;
+  if (!b || w.stage !== "pro") return;
+  const id = b.lg ?? w.lg.players.find((x) => x.n === b.name)?.id;
+  if (id) b.lg = id;
+  const x = bellIn(w);
+  if (!x || x.t < 0) return;
+  if (b.t !== undefined && b.t !== x.t) b.moves = [...b.moves, { from: b.t, to: x.t, s: w.season }].slice(-8);
+  b.t = x.t;
+}
+const clubName = (w: HoopsWorld, t: number) => w.lg.teams[t]?.n ?? "";
+export const bellClub = (w: HoopsWorld) => { const x = bellIn(w); return x && x.t >= 0 ? clubName(w, x.t) : ""; };
+export const clubOf = clubName;
+export const sameTeam = (w: HoopsWorld) => { const [a, b] = [bellIn(w), youIn(w)]; return w.stage === "pro" && !!a && !!b && a.t >= 0 && a.t === b.t; };
+
+/** He signs with your club for the least there is, and the last man on the bench makes room. Changes `w`. */
+function join(w: HoopsWorld) {
+  const [x, me] = [bellIn(w), youIn(w)];
+  if (!x || !me || me.t < 0 || x.t === me.t || x.t < -1) return;
+  const lg = w.lg;
+  if (standardOf(lg, me.t).length >= 15) {
+    const out = standardOf(lg, me.t).filter((p) => p.id !== me.id).sort((a, b) => a.ovr + a.pot * 0.3 - b.ovr - b.pot * 0.3)[0];
+    if (out) release(out);
+  }
+  const was = x.t;
+  const kept = { c: x.c, r: x.r, bird: x.bird };
+  if (was >= 0) release(x);
+  const ok = signPlayer(lg, me.t, x.id, { s: lg.season, y: [minSalary(lg.cap, x.exp)] }, "min").ok;
+  if (!ok) {
+    // Nothing happened after all: he stays where he was.
+    x.t = was;
+    if (kept.c) x.c = kept.c;
+    if (kept.r) x.r = kept.r;
+    x.bird = kept.bird;
+    return;
+  }
+  w.tale!.bell.joined = w.season;
+  follow(w);
+}
+
+/**
+ * The doors a scene can open.
+ *   begin        the story moves into the world. Once, right after a career is made (safe to call again).
+ *   sit-next     he doesn't start his next high school game.
+ *   bell-hurt    his knee: he misses this college season, or about four months of the pro one.
+ *   bell-joins   he comes to your team.
+ */
+export function world(save: CareerSave, door: string): CareerSave {
+  const w = structuredClone(worldOf(save));
+  if (door === "begin") begin(w, { you: save.player.last, pos: save.player.pos as NPos, friend: save.story.cast.friend, others: Object.values(save.story.cast) });
+  else if (!w.tale) return save;
+  else if (door === "sit-next") w.tale.sits = w.tale.nights.length;
+  else if (door === "bell-hurt") {
+    w.tale.bell.knee = w.season;
+    const x = bellIn(w);
+    if (w.stage === "pro" && x && x.t >= 0) x.inj = { t: "Torn knee ligament", d: Math.max(120, x.inj?.d ?? 0) };
+  } else if (door === "bell-joins") join(w);
+  else return save;
+  return { ...save, world: w };
+}
+
+/** The last game, for the story. */
+export function game(save: CareerSave): TaleGame | undefined {
+  const l = worldOf(save).tale?.last;
+  return l && { won: l.won, margin: l.margin, stats: l.stats, started: l.started, ...(l.his ? { other: l.his } : {}) };
+}
+/** His points on a night he played somewhere else (games 2 to 4): drawn once, always the same for a career. */
+export const drawn = (seed: number, g: number) => 10 + Math.floor(makeRng(mixSeed(seed, `tale:his:${g}`)).next() * 13);
+/** His scoring average in a college season. */
+export const collegeAvg = (seed: number, season: number, yr: number) => Math.round((9 + yr * 2.4 + makeRng(mixSeed(seed, `tale:avg:${season}`)).next() * 5) * 10) / 10;

@@ -17,6 +17,8 @@ const arcade = how === "arcade";
 const games = Number(N);
 const FLOW = !!process.env["FLOW"];
 const STUNTS = !!process.env["STUNTS"];
+/** GUARD=1: Park's defense for his own man (`ArcadeRules.guard`). STEERS=1: the thumb stays on the stick on defense, as most people's does. */
+const GUARD = process.env["GUARD"] === "1", STEERS = process.env["STEERS"] === "1";
 const PLAYS = !!process.env["PLAYS"];
 /** SIM=1: nobody plays, the league's own engine does the whole game (what the box scores should look like). */
 const simmed = process.env["SIM"] === "1";
@@ -135,9 +137,10 @@ if (what === "solo" || what === "half") {
   for (let g = 0; g < games; g++) {
     const a = roster((g * 5) % 30);
     const b = roster((g * 5 + 7) % 30);
-    const opt = arcade ? { arcade: { ...(process.env["READ"] ? { read: true } : {}), ...(FLOW ? { flow: true } : {}), ...(PLAYS ? { plays: true } : {}), ...(STUNTS ? { stunts: true } : {}) } } : {};
+    const opt = arcade ? { arcade: { ...(process.env["READ"] ? { read: true } : {}), ...(FLOW ? { flow: true } : {}), ...(PLAYS ? { plays: true } : {}), ...(STUNTS ? { stunts: true } : {}), ...(GUARD ? { guard: true } : {}) } } : {};
     const sim = what === "solo" ? new HoopSim({ seed: 100 + g, off: [], teams: [a, b], mode: "game", quarter: 4, human: [true, false], ease: 0.3, ...opt }) : new HoopSim({ seed: 100 + g, off: b.slice(0, 5), def: a.slice(0, 5), mode: "half", human: [false, true], ...opt });
     const th = new WholeThumb(sim, what === "solo" ? 0 : 1, makeRng(g + 1), off, def);
+      th.steers = STEERS;
     const w = watch(sim, what === "solo" ? 0 : 1, th);
     for (let k = 0; k < 60 * 60 * (what === "half" ? 6 : 60) && sim.phase !== "final"; k++) {
       th.press();
@@ -158,7 +161,7 @@ if (what === "solo" || what === "half") {
     const s = newSave(pack, { slot: 0, team: (g * 3) % 30, seed: 5 + g, start: "today" } as Parameters<typeof newSave>[1]);
     for (let k = 0; k < 10 && !userGameToday(s); k++) simDay(s);
     startPlayed(s);
-    const game = new PlayedGame(s, userGameToday(s)!, (Number(process.env["AMOUNT"]) || 2) as 2, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS } : {}) });
+    const game = new PlayedGame(s, userGameToday(s)!, (Number(process.env["AMOUNT"]) || 2) as 2, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, guard: GUARD } : {}) });
     while (game.carry()) {
       if (simmed) {
         game.leave();
@@ -166,6 +169,7 @@ if (what === "solo" || what === "half") {
       }
       const h = game.hoop!;
       const th = new WholeThumb(h, game.me, makeRng(g + 1), off, def);
+      th.steers = STEERS;
       const w = watch(h, game.me, th);
       while (h.phase !== "final") {
         th.press();
@@ -211,7 +215,7 @@ if (what === "solo" || what === "half") {
       r[at < 0 ? 4 : at] = mePlayer(p);
       ask = { sport: "nba", mode: "full", level: "pro", seed: 900 + g, player: p, us: view(t, r), them: view(o, roster(o)), home: g % 2 === 0, role: { starter: true, share: 0.7 }, trust: 65, chem: 60 };
     }
-    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, read: !!process.env["READ"] } : {}) });
+    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, guard: GUARD, read: !!process.env["READ"] } : {}) });
     while (game.carry()) {
       if (simmed) {
         game.simRest();
@@ -219,6 +223,7 @@ if (what === "solo" || what === "half") {
       }
       const h = game.hoop!;
       const th = new WholeThumb(h, game.side, makeRng(g + 1), off, def);
+      th.steers = STEERS;
       const w = watch(h, game.side, th);
       for (;;) {
         th.press();

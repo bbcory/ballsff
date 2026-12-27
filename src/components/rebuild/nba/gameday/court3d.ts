@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
+import { letGo } from "../../gameday/let-go";
 import { downToo } from "./falls";
 import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
@@ -3309,6 +3310,8 @@ export class Court3D {
   }
 
   dispose() {
+    // (First, while the men are still in the scene. Or this whole court stays in memory, held by what it shares with the next one: let-go.ts.)
+    letGo(this.renderer, this.scene, this.blobGeo);
     this.guestRig?.rig.dispose();
     this.guestRig = null;
     for (const r of this.rigs) r.dispose();
