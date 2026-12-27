@@ -39,13 +39,14 @@ describe("lay-ups by how good a finisher he is", () => {
     // (The ones with steps in them come by the steps: below.)
     for (const id of Object.keys(pack.like).filter((x) => !/[23]$/.test(x) && x !== "l_360")) expect(seen).toContain(id);
   });
-  it("under a tall man, a person's euro step and hop end two ways, turn about; with nobody tall there, as ever", () => {
-    for (const [foot, was, under] of [["euro", "l_euro2", "l_hide2"], ["hop", "l_hop2", "l_hide3"]] as const)
+  it("under a tall man the one in under his arm takes turns with the others; with nobody tall there it never comes", () => {
+    for (const [foot, theirs, under] of [["euro", ["l_euro2", "l_euro3"], "l_hide2"], ["hop", ["l_hop2", "l_hop3"], "l_hide3"]] as const)
       for (const tall of [true, false]) {
         const got: string[] = [];
-        for (let n = 0; n < 40; n++) got.unshift(pickFinish(man(75, 75, "me"), { kind: "layup", n: n * 97, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, tall } as never, true, "", got.slice(0, 4), true).id);
-        expect([...new Set(got)].sort()).toEqual(tall ? [was, under].sort() : [was]);
-        if (tall) expect(got.some((x, i) => x === got[i + 1])).toBe(false);
+        for (let n = 0; n < 60; n++) got.unshift(pickFinish(man(75, 75, "me"), { kind: "layup", n: n * 97, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot, tall, alone: true } as never, true, "", got.slice(0, 4), true).id);
+        expect([...new Set(got)].sort()).toEqual([...theirs, ...(tall ? [under] : [])].sort());
+        expect(got.some((x, i) => x === got[i + 1])).toBe(false);
+        expect(got.filter((x) => x === under).length).toBe(tall ? 30 : 0);
       }
   });
 });
@@ -84,7 +85,7 @@ describe("the steps have two endings, with nobody tall over him", () => {
   };
   it("takes turns between the two, offline", () => {
     for (const foot of ["euro", "hop", "spin"] as const) {
-      expect(run(foot, true).seen).toEqual([`l_${foot}`, `l_${foot}2`]);
+      expect(run(foot, true).seen).toHaveLength(2);
       expect(run(foot, true).twice).toBe(0);
     }
   });

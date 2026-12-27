@@ -2904,7 +2904,14 @@ export class Rig {
       const rise = Math.max(1, s.ideal - lift);
       // (Steps are taken a little quicker than they were made, so all of them are seen.)
       const from = Math.max(m0, m1 - (s.foot ? lift * 0.78 : lift / 2));
+      // (Let go and shown already, and something else had him since, a nod at the check: that shot is behind him. It went off a second time, on the spot.)
+      if (arcadeMoves() && on !== id && s.rel >= 0 && this.wentUp === s) {
+        this.lost = true;
+        this.now = null;
+        return this.doing(ath, e, cx, dt);
+      }
       if (on !== id) {
+        this.wentUp = s;
         ath.play(id, 1, { hold: true, in: 0.1, mirror: this.now.mirror });
         this.shotF = from;
       }
@@ -2938,6 +2945,8 @@ export class Rig {
   private riseL = false;
   /** The shot he is in, as the game has it. */
   private shotOf: unknown = null;
+  /** The shot whose move has been begun. */
+  private wentUp: unknown = null;
   private diveL = false;
   private swatU = 0;
   /** Arcade rules: the jump the game has told him about, a shot that was taken from him, and a look he owes somebody for it. */
@@ -4048,6 +4057,8 @@ export class Rig {
     // (Into a wind-up from a hand down at the floor, or out of one into the move: the arm swings there, it doesn't snap.)
     this.softT = Math.max(0, this.softT - dt);
     const w = 20 - 9 * smooth(this.softT / 0.12);
+    // (Straight up again out of a rebound or a high catch, or into the steps: his arms come from where they are. Long over before he lets go.)
+    const up = arcadeMoves() && ((!!s && s.kind === "layup" && s.rel < 0 && s.t < 16) || /^c_(snag|high)/.test(ath.playing ?? ""));
     if (ball) {
       ath.flow(dt, snap, undefined, w);
       this.ballPos.sub(this.kept);
@@ -4077,6 +4088,7 @@ export class Rig {
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
       ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3], w);
+      ath.unwhip(up && !snap, dt);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
       // And lies on the nearer palm, whatever is still between them.
@@ -4090,10 +4102,13 @@ export class Rig {
       this.ballPos.addScaledVector(this.stick, smooth(this.ballK));
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
-    } else if (!ball) ath.flow(dt, snap);
+    } else if (!ball) (ath.flow(dt, snap), ath.unwhip(up && !snap, dt));
+    else ath.unwhip(false, dt);
     this.keepOff(ath, cx);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
     this.watch(ath, e, cx, dt, snap);
+    if (snap) ath.followHead(false, 0);
+    else ath.followHead(arcadeMoves() && !!s && s.kind === "layup", dt);
   }
   private watchK = 0;
   /** A ball up at the board that is about to be his: he watches it all the way into his hands. (A head that only turns with the rest of him stops forty
