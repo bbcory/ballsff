@@ -172,6 +172,9 @@ describe("the moves after the catch (B: what everybody plays)", () => {
       expect(td("mash jump"), f).toBeLessThan(straight + 0.17);
     }
   }, 60000);
+  it("over him he lands on his feet: a won hurdle never ends with himself on the ground", () => {
+    for (const how of ["read", "hurdle"] as const) for (const x of runs("B", how, 60)) if (x.moves.at(-1)?.kind === "hurdle" && x.moves.at(-1)!.won) expect(x.over).not.toBe("down");
+  }, 60000);
   it("are told in one thing to read: what, which way, how fast, against whom, and whether it was enough", () => {
     const seen = new Map<string, number>();
     for (const how of ["read", "wrong", "mash all", "lean", "cut"] as const) for (const x of runs("B", how, 40)) for (const m of x.moves) seen.set(`${m.kind}:${m.won}`, (seen.get(`${m.kind}:${m.won}`) ?? 0) + 1);
