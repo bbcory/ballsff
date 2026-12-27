@@ -114,10 +114,10 @@ export function firstDone(s: Store | null, place: FirstPlace) {
   const v = firsts(s);
   if (v[place] === "open") write(s, FIRSTS, { ...v, [place]: "done" });
 }
-/** The button in Park's corner: how the man on the ball guards. A as it always was, B he slides with him and cuts him off (play/ahead.ts). */
+/** The button in Park's corner: how the man on the ball guards. A as it always was, B he slides with him and cuts him off (play/ahead.ts): what somebody has who never chose. */
 export type Guard = "A" | "B";
 const GUARD = "bb-park-guard";
-export const keptGuard = (s: Store | null): Guard => (read(s, GUARD) === "B" ? "B" : "A");
+export const keptGuard = (s: Store | null): Guard => (read(s, GUARD) === "A" ? "A" : "B");
 export const keepGuard = (s: Store | null, g: Guard) => write(s, GUARD, g);
 
 export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);
