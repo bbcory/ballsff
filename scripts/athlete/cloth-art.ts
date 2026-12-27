@@ -183,6 +183,15 @@ const DRAW: Record<string, () => void> = {
   splash() { word("SPLASH", 0, 94, 188, 16); for (const [x, y, k] of [[-70, -58, 1], [-20, -78, 1.3], [36, -66, 0.9], [78, -46, 0.7]] as const) at(x, y, x * 0.006, k, () => { const d = "M0 -18C12 -2 12 12 0 12C-12 12 -12 -2 0 -18Z"; S(3, d, 7); P(2, d); }); },
   clutch() { word("CLUTCH", -6, 94, 188); S(3, "M-90 -62H90M-90 52H90", 13); S(1, "M-90 -62H90M-90 52H90", 6); },
   daysix() { word("SIXTH", -44, 84, 180); word("MAN", 46, 92, 150); },
+  drip() {
+    // Drip Shop's own mark: a drop just landed. A fat drop with a wave running through it, over two rings on the water.
+    const d = "M0 -96C16 -60 56 -26 56 12C56 44 31 66 0 66C-31 66 -56 44 -56 12C-56 -26 -16 -60 0 -96Z";
+    S(3, d, 16); P(1, d);
+    const wave = "M-55 20C-36 2 -18 2 0 16C18 30 36 30 55 10"; S(2, wave, 13);
+    S(2, "M-30 -16C-24 -34 -14 -46 -6 -56", 9);
+    for (const q of ["M-70 68C-48 92 48 92 70 68"]) { S(3, q, 17); S(1, q, 8); }
+    for (const q of ["M-94 82C-78 92 -68 95 -56 97", "M94 82C78 92 68 95 56 97"]) { S(3, q, 14); S(1, q, 6); }
+  },
   leopard() { for (let i = 0; i < 26; i++) { const [x, y] = [-100 + (i % 5) * 40 + (Math.floor(i / 5) % 2) * 20 + rnd() * 10, -100 + Math.floor(i / 5) * 40 + rnd() * 10]; if (i > 24) break; P(1, blob(x, y, 17, 8, 0.5)); P(2, blob(x, y, 9, 7, 0.4)); const t = rnd() * 6; P(0, `M${x} ${y}L${x + Math.cos(t) * 26} ${y + Math.sin(t) * 26}L${x + Math.cos(t + 0.55) * 26} ${y + Math.sin(t + 0.55) * 26}Z`); P(2, blob(x, y, 8, 7, 0.4)); } },
   zebra() { for (let i = 0; i < 6; i++) { const y = -100 + i * 33.33; P(1, `M-100 ${y}C-70 ${y - 22} -40 ${y + 24} 0 ${y + 2}C40 ${y - 20} 70 ${y + 22} 100 ${y}L100 ${y + 9}C70 ${y + 36} 44 ${y + 2} 6 ${y + 18}C-36 ${y + 36} -70 ${y - 4} -100 ${y + 9}Z`); } for (const [x, y] of [[-40, -66], [30, -10], [-20, 50]] as const) P(0, `M${x - 12} ${y - 20}L${x} ${y + 26}L${x + 9} ${y - 18}Z`); },
   starry() { for (const [x, y, r, k] of [[-52, -52, 34, 1], [48, 44, 34, 1], [46, -58, 16, 2], [-46, 50, 16, 2], [-2, -4, 9, 2], [96, -4, 9, 1]] as const) P(k, star(5, r, r * 0.42, x, y, 0.2)); },
