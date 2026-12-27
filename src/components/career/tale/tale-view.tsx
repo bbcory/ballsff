@@ -12,6 +12,7 @@ import { haptic } from "@/lib/haptics";
 import { ArcadePlace, useArcade } from "../arcade-place";
 import { StoryView } from "../story-view";
 import { Extra } from "./extra";
+import { useLive } from "./live";
 import { awayFromTheGame, mine, modelOf, someone, useStills, type Colors, type Someone } from "./people";
 import "./tale.css";
 
@@ -53,13 +54,14 @@ function useCast({ scene, save, colors }: TaleProps) {
   }, [scene.id]);
   const me = save.player;
   const street = awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
-  const pics = useStills([mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))]);
-  return { cast, pics };
+  const list = [mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))];
+  const pics = useStills(list);
+  return { cast, pics, list };
 }
 function Body({ w, pic, c, x, quiet, speaking, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; speaking?: boolean; mood?: string | undefined }) {
   const flat = pic === null;
   return (
-    <span className="ct-one" data-kid={w?.flat === "kid" || (w?.who && w.who.face.ht < 62) ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
+    <span className="ct-one" data-live={w?.id ?? "me"} data-kid={w?.flat === "kid" || (w?.who && w.who.face.ht < 62) ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
       {flat ? <Extra w={w ?? { id: "me", name: "", seed: 1, skin: "#8d5524", mate: true, flat: "man" }} c={c} mood={mood} /> : pic ? <img src={pic} alt="" draggable={false} /> : null}
     </span>
   );
@@ -98,7 +100,7 @@ const Answers = ({ scene, onPick }: { scene: TaleShow; onPick: (id: string) => v
 function Talk(p: TaleProps) {
   const { scene, save, colors, more, onDone, onLater } = p;
   useHeld();
-  const { cast: everyone, pics } = useCast(p);
+  const { cast: everyone, pics, list } = useCast(p);
   const quiet = scene.tale.kind === "moment";
   const asks = !!scene.choices?.length;
   // A scene he skipped before starts at its last words, with the choice under them.
@@ -120,6 +122,8 @@ function Talk(p: TaleProps) {
   const x = cast.length > 1 ? [20, 48] : [27];
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
+  // (Whoever speaks is live, in the same frame as his picture; the others stay pictures.)
+  const live = useLive({ list, pics, line: quiet || !l ? null : { id: l.who === "me" ? "me" : l.who === "anon" ? (l.id ?? null) : null, t: l.t, mood: l.mood, key: `${pick ?? ""}${at}` }, order: [...lines, ...(scene.choices ?? []).flatMap((c) => (c.then ?? []).map(said))].map((b) => (b.who === "me" ? "me" : (b.id ?? ""))) });
   const next = () => {
     if (asking) return;
     if (!last) return setAt(at + 1);
@@ -145,7 +149,7 @@ function Talk(p: TaleProps) {
         </button>
       </div>
       <div className="ct-set">
-        <div className="ct-cam" data-cam={cam}>
+        <div className="ct-cam" data-cam={cam} ref={live}>
           <Place place={scene.place ?? "tunnel"} colors={colors} />
           {cast.map((w, i) => (
             <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
@@ -174,13 +178,15 @@ const HOLD = 7500;
 function FaceOff(p: TaleProps) {
   const { scene, save, colors, onDone, onLater } = p;
   useHeld();
-  const { cast, pics } = useCast(p);
+  const { cast, pics, list } = useCast(p);
   const [pick, setPick] = useState<string | null>(null);
   const asks = !!scene.choices?.length;
   const answer = scene.choices?.find((c) => c.id === pick);
   const lines = [...scene.beats, ...(answer?.then ?? [])].map(said);
   const theirs = lines.filter((l) => l.who !== "me").at(-1), mine = answer && !answer.then?.some((b) => b.who === "me") ? answer.t : lines.filter((l) => l.who === "me").at(-1)?.t;
   const w = cast[0];
+  const last = answer ? (answer.then ?? []).map(said).at(-1) : theirs, mineNow = !!answer && (!last || last.who === "me");
+  const live = useLive({ list, pics, line: mineNow ? { id: "me", t: mine ?? "", mood: undefined, key: "mine" } : theirs ? { id: w?.id ?? null, t: theirs.t, mood: theirs.mood ?? "tense", key: `theirs${pick ?? ""}` } : null, order: [w?.id ?? "", "me"] });
   const over = !asks || !!pick;
   useEffect(() => {
     if (!over) return;
@@ -200,7 +206,7 @@ function FaceOff(p: TaleProps) {
   );
   const them = w?.mate || w?.flat ? colors.c2 : "#4a5262";
   return (
-    <div className="ct" data-kind="faceoff" onClick={() => over && onDone(pick ?? undefined)}>
+    <div className="ct" data-kind="faceoff" ref={live} onClick={() => over && onDone(pick ?? undefined)}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), over ? onDone(pick ?? undefined) : onLater())}>
