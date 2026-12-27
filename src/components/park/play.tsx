@@ -4,6 +4,7 @@
  */
 import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
+import { cageTwoOn } from "@/lib/park/net/cage-two";
 import {
   lazy,
   Suspense,
@@ -69,10 +70,11 @@ const Friends = lazy(async () => {
     import("@/lib/auth"),
   ]);
   return {
-    default: function FriendsDoor({ onClose }: { onClose: () => void }) {
+    default: function FriendsDoor({ onClose, one }: { onClose: () => void; /** ONE ON ONE at the Cage against a friend (lib/park/net/cage-two.ts). */ one?: boolean }) {
       const { profile } = useAuth();
       return (
         <ParkFriends
+          one={one}
           onClose={onClose}
           makeWire={supabaseWire}
           name={profile?.display_name || profile?.username || "Player"}
@@ -152,9 +154,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  /** (With the friend: ONE ON ONE at the Cage against each other, and not Park with friends.) */
+  const [versusOne, setVersusOne] = useState(false);
   // (Park online's: opened from a friend's invitation, straight to that room.)
   useEffect(() => {
-    if (invited()?.game === "hoops") setFriends(true);
+    const i = invited();
+    if (i?.game === "hoops" && (!i.one || cageTwoOn())) (setVersusOne(!!i.one), setFriends(true));
   }, []);
   /** The man in the closet, while it is open. */
   const [closet, setCloset] = useState<Me | null>(null);
@@ -235,7 +240,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   if (friends)
     return (
       <Suspense fallback={null}>
-        <Friends onClose={() => setFriends(false)} />
+        <Friends one={versusOne} onClose={() => (setFriends(false), setVersusOne(false))} />
       </Suspense>
     );
   if (closet)
@@ -294,6 +299,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
             onOpen: () => play(GYM),
           },
           { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
+          // (Park online's: ONE ON ONE at the Cage against a friend, two phones. Behind its own switch, off: lib/park/net/cage-two.ts.)
+          ...(cageTwoOn() ? [{ name: "One on one with a friend", line: "At the Cage, first to 7, two phones", onOpen: () => (setVersusOne(true), setFriends(true)) }] : []),
         ]}
         teams={PARK_TEAMS}
         record={record}
