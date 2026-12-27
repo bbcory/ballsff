@@ -130,12 +130,10 @@ const onServer = () => false;
  * should be a locked screen… you should have to manually hit the pause or whatever and leave"): it opens the pause
  * menu, and Leave game there is the only way out.
  */
-/** What the phone keeps free at both ends when it has turned the picture itself (turned by us, `turned` below says it). Only with the arcade look: without it nothing moves, and there
- *  Pause, SHOOT, the plays and Sim play still lie up to 51 px under the notch. */
+/** What the phone keeps free at both ends when it has turned the picture itself (turned by us, `turned` below says it). Nothing on a phone without a notch. */
 const SIDES = { "--side-l": "env(safe-area-inset-left, 0px)", "--side-r": "env(safe-area-inset-right, 0px)" } as CSSProperties;
 export function GameScreen({ className = "", style: given, team, leaveNote, extra, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
-  const [arcade] = useState(arcadeOn);
-  const own = arcade ? { ...SIDES, ...given } : given;
+  const own = { ...SIDES, ...given };
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
   // On the page body from the very first draw. It used to start in place and move there a moment later, which threw
