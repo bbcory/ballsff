@@ -126,7 +126,7 @@ export class YouThrow extends TwoOnTwo {
     const other = this.passer.throws!.to === this.one.id ? this.mate : this.one, m = other === this.one ? this.mate : this.one, [a, b] = m === this.one ? [this.cb1, this.cb2] : [this.cb2, this.cb1];
     (this as unknown as { me: Man }).me = m;
     if (m === this.mate) [this.mate, this.cb1, this.cb2] = [other, a, b];
-    super.toss();
+    return super.toss();
   }
   protected override quarterback(dt: number) {
     const p = this.passer, t = this.t, y = this.you, e = this.qb, does = (d: typeof p.does) => p.does !== d && ((p.does = d), (p.since = t));
@@ -171,8 +171,8 @@ export class YouThrow extends TwoOnTwo {
     if (this.t < R.count) return void (r.stick = [0, 0]);
     if (this.dive) {
       const since = this.t - this.dive.at;
-      r.rush = since < this.sinksFor ? undefined : D.times;
-      if (r.rush === undefined) delete r.rush;
+      if (since < this.sinksFor) delete r.rush;
+      else r.rush = D.times;
       r.stick = since < this.sinksFor ? [this.dive.way[0] * D.sinks, this.dive.way[1] * D.sinks] : this.dive.way;
       if (far < D.has) {
         // As he throws: it goes, wild. Else it is over here.
