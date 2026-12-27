@@ -272,7 +272,7 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 ## Tackles out of the dive, and the dive that got nothing (pack `nfl-lay`, ONE ON ONE in feels B and C)
 
 The older pairs (`tk…`) have a tackler who comes on his feet. After the corner's lunge (`ovLunge`) he stood up beside the man for a moment before anything happened, and both stopped where they were.
-`run-after.ts` therefore has two lists: `SHORT` for a corner on his feet (or in `ovGrab`), `LAID` for one who is laid out in the air. Frame 0 of the corner in every `ly…b` is `ovLunge` laid out.
+`run-after.ts` therefore has two lists: `SHORT` for a corner on his feet, `LAID` for one who lunges (`ovLunge`, and `ovGrab` from close up). Frame 0 of the corner in every `ly…b` is `ovLunge` laid out.
 
 - `lyBig` (side): off both feet, carried two yards. `lySide` (side): arms round his thighs, over together. `lyDrag` (behind): he drags the man three steps and falls with the ball out in front.
   `lyAnkle` (behind and side): a hand on his foot, two long stumbling steps, down full length. Drawn from the runner's left; the stage turns them over.
