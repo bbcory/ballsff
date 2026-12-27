@@ -118,6 +118,29 @@ export const SWITCHES: Record<SoundId, boolean> = {
   posterRoar: false,
 };
 
+/**
+ * How loud, in steps by the cause and no finer: a hard dribble over a soft one, a big hit over a small one, the snap under a catch. What is said in
+ * between comes out as the step nearest to it, so the same thing is never a little louder once and a little softer the next time.
+ */
+export const STEPS: Partial<Record<SoundId, readonly number[]>> = {
+  woodHard: [0.22, 0.38],
+  stoneHard: [0.22, 0.38],
+  swish: [0.4],
+  chainNet: [0.4],
+  rim: [0.3, 0.45],
+  glass: [0.28, 0.42],
+  squeak: [0.08],
+  whistle: [0.12],
+  horn: [0.18],
+  catchTwo: [0.18, 0.55],
+  pads: [0.3, 0.48, 0.66],
+  cleat: [0.05],
+};
+export const stepOf = (id: SoundId, vol: number): number => {
+  const s = stepped ? STEPS[id] : undefined;
+  return s ? s.reduce((a, b) => (Math.abs(b - vol) < Math.abs(a - vol) ? b : a)) : vol;
+};
+let stepped = true;
 /** The same cause always sounds the same: what is said in its many kinds comes out as the one of them that is on. */
 export const STAND_IN: Partial<Record<SoundId, SoundId>> = {
   woodSoft: "woodHard",
@@ -154,4 +177,5 @@ export const heardAs = (id: SoundId): SoundId | null => {
 const AS_SHIPPED = { ...SWITCHES };
 export function everySound(on: boolean) {
   for (const id of Object.keys(SWITCHES) as SoundId[]) SWITCHES[id] = on || AS_SHIPPED[id];
+  stepped = !on;
 }

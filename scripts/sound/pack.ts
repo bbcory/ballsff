@@ -3,6 +3,8 @@
  *   bun scripts/sound/pack.ts find <file>                         where the single sounds in a long recording begin and end
  *   bun scripts/sound/pack.ts pack <plan.json> <recordings> [out] the tape, and what is on it into audio/tapes.ts
  * plan.json: { "sport": "hoops", "takes": [{ "id": "rim", "file": "244348.wav", "from": 1.2, "long": 0.5 }, …] }
+ * or, ready made in scripts/sound/plan/: { "sport", "sounds": [{ "id", "takes": 7, "long": 0.22, "loud": 1, "source": "file", "after"?, "before"? }] }: the clearest
+ * single sounds of the source are picked. A sound with no source is left out, and is silence in the game once the tape is there.
  * `out` left out = public/sounds, and audio/tapes.ts is written. Given = a trial: nothing in the app is touched.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,19 +52,35 @@ export function find(o: Float32Array): [from: number, long: number, top: number]
   return out;
 }
 
+type Take = { id: SoundId; file: string; from: number; long: number };
+interface Wanted { id: SoundId; takes: number; long: number; loud?: number; source?: string; after?: number; before?: number }
+/** The ready plan's takes: the loudest single sounds of each source that are a moment apart, in the order they come. */
+export function picked(sounds: readonly Wanted[], found: (file: string) => ReturnType<typeof find>): Take[] {
+  return sounds.flatMap((w) => {
+    if (!w.source) return [];
+    const all = found(w.source).filter(([f]) => f >= (w.after ?? 0) && f <= (w.before ?? Infinity));
+    const best = [...all].sort((a, b) => b[2] - a[2]).slice(0, w.takes);
+    if (best.length < w.takes) console.log(`${w.id}: only ${best.length} of ${w.takes} single sounds in ${w.source}`);
+    return best.sort((a, b) => a[0] - b[0]).map(([from]) => ({ id: w.id, file: w.source!, from, long: w.long }));
+  });
+}
+
 if (import.meta.main) {
   const [how, a = "", from = "", out] = process.argv.slice(2);
   if (how === "find") for (const [f, l, t] of find(read(a))) console.log(`from ${f.toFixed(3)}  long ${l.toFixed(3)}  top ${t} dB`);
   else if (how === "pack") {
-    const plan = JSON.parse(readFileSync(a, "utf8")) as { sport: Sport; takes: { id: SoundId; file: string; from: number; long: number }[] };
+    const plan = JSON.parse(readFileSync(a, "utf8")) as { sport: Sport; takes?: Take[]; sounds?: Wanted[] };
     const kept = new Map<string, Float32Array>();
+    const heard = (file: string) => kept.get(file) ?? (kept.set(file, read(join(from, file))), kept.get(file)!);
+    plan.takes ??= picked(plan.sounds ?? [], (file) => find(heard(file)));
+    if (!plan.takes.length) throw new Error("no takes: put file names in the plan's 'source'");
+    const loud = Object.fromEntries((plan.sounds ?? []).filter((w) => w.source && (w.loud ?? 1) !== 1).map((w) => [w.id, w.loud!]));
     const parts: Float32Array[] = [];
     const cuts: Partial<Record<SoundId, Cut[]>> = {};
     let at = GAP;
     for (const t of plan.takes) {
       if (!(t.id in TAKES)) throw new Error(`no such sound: ${t.id}`);
-      const all = kept.get(t.file) ?? read(join(from, t.file));
-      kept.set(t.file, all);
+      const all = heard(t.file);
       const o = Float32Array.from(all.subarray(Math.round(t.from * R), Math.round((t.from + t.long) * R)));
       let top = 0;
       for (const v of o) top = Math.max(top, Math.abs(v));
@@ -86,7 +104,7 @@ if (import.meta.main) {
     const dir = out ?? "public/sounds";
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, name), bytes);
-    const tapes = { ...TAPES, [plan.sport]: { file: `/sounds/${name}`, cuts } };
+    const tapes = { ...TAPES, [plan.sport]: { file: `/sounds/${name}`, cuts, ...(Object.keys(loud).length ? { loud } : {}) } };
     if (out) writeFileSync(join(out, "tapes.json"), JSON.stringify(tapes, null, 1));
     else {
       const f = "src/components/rebuild/gameday/audio/tapes.ts";

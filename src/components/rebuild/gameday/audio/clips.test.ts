@@ -3,7 +3,9 @@ import { TAKES } from "./bodies";
 import {
   clip,
   cutOut,
+  fetchBytes,
   fetchTape,
+  loudOf,
   forgetTapes,
   takesOf,
   tapeState,
@@ -84,4 +86,18 @@ it("a take starts with its sound, not with the packing before it, at one height"
   expect(Math.abs(o[2]!)).toBeCloseTo(0.9, 2);
   expect(Math.max(...o.map(Math.abs))).toBeCloseTo(0.9, 2);
   expect(Math.abs(o[o.length - 1]!)).toBeLessThan(0.1);
+});
+
+it("fetched in a menu, the file is not asked for again by the game, and a loudness on the list is kept", async () => {
+  const f = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+  vi.stubGlobal("fetch", f);
+  const with_: { hoops: Tape } = { hoops: { ...tapes.hoops, loud: { rim: 0.5 } } };
+  fetchBytes(with_);
+  fetchBytes(with_);
+  expect(f).toHaveBeenCalledTimes(1);
+  fetchTape("hoops", ctx, 0, with_);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(tapeState("hoops")).toBe("here");
+  expect(f).toHaveBeenCalledTimes(1);
+  expect([loudOf("rim"), loudOf("swish")]).toEqual([0.5, 1]);
 });

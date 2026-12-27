@@ -9,7 +9,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { parkCourt } from "@/lib/park/court";
 import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
-import { fetchTape, type Sport } from "./clips";
+import { fetchBytes, fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Cue, type Venue, type Where } from "./ear";
 import {
   FootEar,
@@ -176,6 +176,8 @@ function desk(): Mix | null {
   mix.place(venue);
   return mix;
 }
+/** From a menu: the recordings come before the game does. */
+export const readyTapes = () => fetchBytes();
 /** Everything stops (a screen is left, the setting is turned off). */
 export const hushMade = () => mix?.hush();
 const secs = () => performance.now() / 1000;
@@ -235,6 +237,7 @@ abstract class Hearing<E extends Ear> {
     const d = desk();
     if (!d) return;
     d.echoes(this.dry);
+    d.sport = this.sport;
     d.stop(stops);
     // (Asked for once a game is being drawn, a few seconds in.)
     fetchTape(this.sport, d.ctx);

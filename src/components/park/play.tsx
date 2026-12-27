@@ -8,6 +8,7 @@ import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
 import { townOn } from "@/lib/park/town";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { readyTapes } from "@/components/rebuild/gameday/audio/play";
 import {
   lazy,
   Suspense,
@@ -195,6 +196,8 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
   useParkClothes();
+  // (The recordings, before a game is opened: the first whistle is one of them.)
+  useEffect(() => void (arcadeOn() && readyTapes()), []);
   const [court, setCourt] = useState(lastCourt);
   const pick = (id: Place) => {
     setCourt(id);

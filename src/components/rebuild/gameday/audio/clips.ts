@@ -1,19 +1,42 @@
 /**
  * Real recordings in place of made sounds. Each sport has one small file with every take in it, one after another, and a list
  * (`TAPES`) of where each begins and how long it is. It is fetched a few seconds after the game is up, never before the first
- * picture, once for as long as the app is open. Until it is here, or if it never comes, the made sounds play (bodies.ts):
- * nobody waits and nothing is missing.
+ * picture, once for as long as the app is open. Until it is here, or if it never comes, the made sounds play (bodies.ts).
+ * Once it is here, that sport makes no made sound any more: what is not on its tape is silent.
  */
 import { TAKES, type SoundId } from "./bodies";
 import { TAPES, type Cut, type Sport, type Tape } from "./tapes";
 
 export { TAPES, type Cut, type Sport, type Tape };
 
-/** How long after a game is up the tape is asked for (ms). */
-const LATER = 2500;
+/** Asked for at once (ms): the first whistle should already be the recording. */
+const LATER = 0;
 const PEAK = 0.9;
 const real = new Map<SoundId, AudioBuffer[]>();
 const asked = new Map<Sport, "waiting" | "here" | "failed">();
+const louder = new Map<SoundId, number>();
+/** The files themselves, fetched before there is a sound engine (in a menu). */
+const bytes = new Map<Sport, Promise<ArrayBuffer>>();
+export const loudOf = (id: SoundId) => louder.get(id) ?? 1;
+/** The file, once. */
+function file(sport: Sport, tape: Tape) {
+  let b = bytes.get(sport);
+  if (!b) {
+    b = fetch(tape.file).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.arrayBuffer();
+    });
+    // (Failed in a menu: a game asks again.)
+    b.catch(() => bytes.delete(sport));
+    bytes.set(sport, b);
+  }
+  return b;
+}
+/** From Park's menu: both sports' files are on the phone before a game is opened. Nothing while there are no recordings. */
+export function fetchBytes(tapes = TAPES) {
+  for (const [sport, tape] of Object.entries(tapes) as [Sport, Tape][])
+    void file(sport, tape).catch(() => undefined);
+}
 
 /** How many different takes there are of a sound right now: the recordings', once they are here. */
 export const takesOf = (id: SoundId): number => real.get(id)?.length ?? TAKES[id];
@@ -51,9 +74,8 @@ export function fetchTape(sport: Sport, ctx: AudioContext, wait = LATER, tapes =
 }
 async function bring(sport: Sport, tape: Tape, ctx: AudioContext) {
   try {
-    const r = await fetch(tape.file);
-    if (!r.ok) throw new Error(String(r.status));
-    const data = await r.arrayBuffer();
+    // (A copy: decoding empties what it is given, and a new engine may ask again.)
+    const data = (await file(sport, tape)).slice(0);
     // (The old way of asking works on every iPhone.)
     const all = await new Promise<AudioBuffer>(
       (ok, no) => void ctx.decodeAudioData(data, ok, no)?.catch(no),
@@ -73,6 +95,7 @@ async function bring(sport: Sport, tape: Tape, ctx: AudioContext) {
       if (list.length) cut.set(id, list);
     }
     for (const [id, l] of cut) real.set(id, l);
+    for (const [id, k] of Object.entries(tape.loud ?? {}) as [SoundId, number][]) louder.set(id, k);
     asked.set(sport, "here");
   } catch {
     asked.set(sport, "failed");
@@ -80,4 +103,4 @@ async function bring(sport: Sport, tape: Tape, ctx: AudioContext) {
 }
 /** For the tests. */
 export const tapeState = (s: Sport) => asked.get(s) ?? "never asked";
-export const forgetTapes = () => (real.clear(), asked.clear());
+export const forgetTapes = () => (real.clear(), asked.clear(), louder.clear(), bytes.clear());

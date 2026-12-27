@@ -1,0 +1,78 @@
+{
+ "sport": "hoops",
+ "about": "Put each recording's file name in 'source' (and, if wanted, 'after'/'before' seconds), then: bun scripts/sound/pack.ts pack scripts/sound/plan/hoops.json <folder with the recordings>. The clearest single sounds are picked by themselves. 'loud' is against the other sounds (1 = as the game says it).",
+ "sounds": [
+  {
+   "id": "woodHard",
+   "takes": 7,
+   "long": 0.22,
+   "loud": 1,
+   "source": "",
+   "what": "dribble on boards"
+  },
+  {
+   "id": "stoneHard",
+   "takes": 7,
+   "long": 0.2,
+   "loud": 1,
+   "source": "",
+   "what": "dribble on asphalt or concrete"
+  },
+  {
+   "id": "swish",
+   "takes": 4,
+   "long": 0.6,
+   "loud": 0.9,
+   "source": "",
+   "what": "ball through a cord net"
+  },
+  {
+   "id": "chainNet",
+   "takes": 3,
+   "long": 0.6,
+   "loud": 0.9,
+   "source": "",
+   "what": "ball through a chain net"
+  },
+  {
+   "id": "rim",
+   "takes": 3,
+   "long": 0.6,
+   "loud": 1,
+   "source": "",
+   "what": "ball on the rim"
+  },
+  {
+   "id": "glass",
+   "takes": 2,
+   "long": 0.45,
+   "loud": 0.9,
+   "source": "",
+   "what": "ball on the backboard"
+  },
+  {
+   "id": "squeak",
+   "takes": 4,
+   "long": 0.3,
+   "loud": 0.5,
+   "source": "",
+   "what": "a shoe on a hard cut"
+  },
+  {
+   "id": "whistle",
+   "takes": 2,
+   "long": 0.8,
+   "loud": 0.6,
+   "source": "",
+   "what": "a referee's whistle"
+  },
+  {
+   "id": "horn",
+   "takes": 2,
+   "long": 1.2,
+   "loud": 0.8,
+   "source": "",
+   "what": "the buzzer at the end of a period"
+  }
+ ]
+}

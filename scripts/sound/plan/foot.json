@@ -1,0 +1,38 @@
+{
+ "sport": "foot",
+ "about": "Put each recording's file name in 'source' (and, if wanted, 'after'/'before' seconds), then: bun scripts/sound/pack.ts pack scripts/sound/plan/foot.json <folder with the recordings>. The clearest single sounds are picked by themselves. 'loud' is against the other sounds (1 = as the game says it).",
+ "sounds": [
+  {
+   "id": "catchTwo",
+   "takes": 4,
+   "long": 0.3,
+   "loud": 1,
+   "source": "",
+   "what": "a football caught in two hands (also the snap, quieter)"
+  },
+  {
+   "id": "pads",
+   "takes": 4,
+   "long": 0.45,
+   "loud": 1,
+   "source": "",
+   "what": "two players hitting, pads"
+  },
+  {
+   "id": "cleat",
+   "takes": 4,
+   "long": 0.18,
+   "loud": 0.35,
+   "source": "",
+   "what": "one step on grass, very low"
+  },
+  {
+   "id": "whistle",
+   "takes": 2,
+   "long": 0.8,
+   "loud": 0.6,
+   "source": "",
+   "what": "a referee's whistle"
+  }
+ ]
+}

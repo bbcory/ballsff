@@ -9,7 +9,8 @@
  */
 import { SWITCHES } from "./switches";
 import { making, RATE, TAKES, type SoundId } from "./bodies";
-import { clip } from "./clips";
+import { clip, loudOf, tapeState } from "./clips";
+import type { Sport } from "./tapes";
 import type { Cue, Venue } from "./ear";
 import { familyOf } from "./ear";
 import { echo, ROOM } from "./room";
@@ -141,9 +142,12 @@ export class Mix {
     this.wet.gain.value = ROOM[v].wet;
   }
 
+  /** The sport being played: once its recordings are here, nothing made is heard in it. */
+  sport: Sport | null = null;
   private buffer(id: SoundId, take: number): AudioBuffer | null {
     const real = clip(id, take);
     if (real) return real;
+    if (this.sport && tapeState(this.sport) === "here") return null;
     const k = key(id, take);
     const kept = this.bufs.get(k);
     if (kept) return kept;
@@ -178,10 +182,11 @@ export class Mix {
       src.buffer = b;
       src.playbackRate.value = c.rate;
       const gain = this.ctx.createGain();
-      gain.gain.value = c.vol;
+      const vol = c.vol * loudOf(c.id);
+      gain.gain.value = vol;
       // (In the middle of it: no click.)
       if (c.from)
-        (gain.gain.setValueAtTime(0, at), gain.gain.linearRampToValueAtTime(c.vol, at + 0.12));
+        (gain.gain.setValueAtTime(0, at), gain.gain.linearRampToValueAtTime(vol, at + 0.12));
       if (ROARS.has(c.id)) this.roared = at;
       let out: AudioNode = src.connect(gain);
       if (c.pan && familyOf(c.id) !== "crowd" && this.ctx.createStereoPanner) {
