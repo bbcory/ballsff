@@ -17,6 +17,11 @@ describe("Park's shot bar", () => {
     expect(l.gold.high).toBeCloseTo(lookOf(shot(2)).gold.high, 5);
     expect(lookOf(shot(6)).was).toBeNull();
   });
+  it("shows one step that was taken of a small gold, and the green edge where there is one", () => {
+    expect(lookOf(shot(1, 2)).was).not.toBeNull();
+    expect(lookOf({ ...shot(3), gw: 5 }).edge!.high).toBeCloseTo((10 * 0.76) / 38, 5);
+    expect(lookOf(shot(3)).edge).toBeNull();
+  });
   it("is never drawn bigger than it counts, and where the rule isn't there it is the bar it was", () => {
     expect(lookOf(shot(0.5)).gold.high).toBeCloseTo((0.5 * 0.76) / 38, 5);
     const old = lookOf({ t: 20, ideal: 38, pw: 0.4 });
