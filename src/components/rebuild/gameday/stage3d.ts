@@ -3385,7 +3385,7 @@ export class Stage {
     // (With a quarterback his own come first of all: he is what one looks at until the ball is in the air.)
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
     // (The beat after a play: its drawings have to be there by the first one.)
-    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
+    if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"), void want("nfl-tackles"));
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
