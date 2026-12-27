@@ -40,7 +40,8 @@ export class CutOff {
   see(sim: HoopSim): Cut | null {
     if (sim.n === this.n) return null;
     this.n = sim.n;
-    const on = !!(sim.arc?.rules as { ahead?: unknown } | undefined)?.ahead && sim.phase === "live";
+    // (And in the park under the court's rules, where he slides along too: lib/park/game/onball.ts.)
+    const on = (!!(sim.arc?.rules as { ahead?: unknown } | undefined)?.ahead || !!(sim.park?.rules.court && !sim.park.check)) && sim.phase === "live";
     // (With the ball in his hands: one it is still on its way to hasn't run by anybody.)
     const h = on && sim.ball.state === "held" ? sim.ents[sim.ball.holder] : undefined;
     const d = h ? sim.ents[h.man] : undefined;

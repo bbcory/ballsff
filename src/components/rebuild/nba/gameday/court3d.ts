@@ -2287,7 +2287,8 @@ export class Court3D {
       this.tippedBy = ev.by;
     } else if (ev.k === "wall") {
       const go = sim.ents[ev.by]?.dash;
-      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, undefined, ev.n);
+      // (He was there already, on his own feet: it goes on his chest. Else he slides across to get there.)
+      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : "chest", ev.n);
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
@@ -2745,6 +2746,9 @@ export class Court3D {
       const out = (sim.arc as { out?: { t: number; taken: boolean; by: number } | null } | undefined)?.out;
       cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
+      // (His man is on his way up with a shot, and he is near enough to be in his eyes.)
+      const up = cx.onBall ? sim.ents[holder]!.shot : null;
+      cx.face = !!up && up.rel < 0 && up.kind !== "dunk" && up.kind !== "layup" && Math.hypot(sim.ents[holder]!.x - e.x, sim.ents[holder]!.y - e.y) < 6.5;
       this.rigs[i]!.gets = away && this.away!.by === i && sim.n - this.away!.n > TAKEN + 1 ? this.awayTo : null;
       this.rigs[i]!.offBounce = this.fly.floor && b.to === i;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
