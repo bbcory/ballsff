@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { TAKES, type SoundId } from "../../src/components/rebuild/gameday/audio/bodies";
 import { TAPES, type Cut, type Sport } from "../../src/components/rebuild/gameday/audio/tapes";
 import { BED_EDGE, BED_LONG, bedOf } from "./bed";
@@ -252,10 +252,8 @@ if (import.meta.main) {
     const f = "src/components/rebuild/gameday/audio/beds.ts";
     const s = readFileSync(f, "utf8");
     const at = s.indexOf("export const BEDS");
-    const list = JSON.parse(s.slice(s.indexOf("= ", at) + 2, s.lastIndexOf(";"))) as Record<
-      string,
-      unknown
-    >;
+    // (Read as code, not as text: prettier lays the list out in its own way.)
+    const list: Record<string, unknown> = { ...(await import(resolve(f))).BEDS };
     for (const p of places.split(","))
       list[p] = { file: `/sounds/${file}`, from: BED_EDGE, long: BED_LONG };
     writeFileSync(
