@@ -29,7 +29,7 @@ import { Farewell } from "./farewell";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { GameShell } from "./game-shell";
-import { Ride } from "./ride";
+import { RideAndSeat } from "./seat";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
@@ -483,7 +483,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           )}
         </Page>
       )}
-      {ride && <Ride ask={ride.ask} onDone={ride.open} />}
+      {ride && <RideAndSeat ask={ride.ask} onDone={ride.open} />}
       {game && (
         <GameShell what="game" onLeave={() => (playing(null), setGame(null))}>
         <game.Screen
