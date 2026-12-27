@@ -42,11 +42,15 @@ const WITH: Partial<Record<Habit, Body>> = {
   shoots: { hold: ["t_pump", 0.3] },
   // (Bent right down at you, a foot stuck out: he wants you to come.)
   fakes: { handle: "o_jab", back: -0.3 },
-  rim: { handle: "o_ankle" },
+  // (Seen from behind a man bent forward is only a shorter man. An arm straight up at the basket is to be seen over him: that is where he is going.
+  //  Nobody else here has it.)
+  rim: { handle: "o_call" },
+  // (His own, and it promises nothing: what he does comes later, in the middle of his drive. One knows him again by it.)
+  pulls: { handle: "o_sway" },
   waits: { handle: "o_yawn" },
   // (His weight and the ball are there before he goes.)
-  left: { hand: 1, side: 0.36 },
-  right: { hand: -1, side: -0.36 },
+  left: { handle: "o_low", hand: 1, side: 0.36 },
+  right: { handle: "o_low", hand: -1, side: -0.36 },
 };
 
 /** From here on it is room he gives (feet): the rules' two are 2.7 and 7. */
