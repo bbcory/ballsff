@@ -80,7 +80,7 @@ export class Check {
   /** `at`: where the ball is as they begin (he may be in the middle of a bounce). */
   constructor(readonly a: number, readonly b: number, readonly id: string, readonly T: number, private readonly at: V3 | null = null) {}
   get over() {
-    return this.f >= CHECK_LONG;
+    return this.f >= CHECK_LONG - 1e-6;
   }
   /** Handed over with their hands further apart than that takes: so many frames sooner and later, or it would be gone and there. */
   private more = 0;
