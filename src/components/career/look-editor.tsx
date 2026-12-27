@@ -21,7 +21,7 @@ import {
   MARKS,
   SKINS,
 } from "@/components/rebuild/athlete/hero-look";
-import { ALL_INKS, BACKED, FLASH, FLASH_COLS, HALVES, oldInk, PATTERNS, SINGLES, SLEEVES, SMALLS, WORN } from "@/components/rebuild/athlete/arcade-ink";
+import { ALL_INKS, BACKED, FLASH, FLASH_COLS, NEW_SINGLES, NEW_SLEEVES, HALVES, oldInk, PATTERNS, SINGLES, SLEEVES, SMALLS, WORN } from "@/components/rebuild/athlete/arcade-ink";
 import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
@@ -139,13 +139,15 @@ const OUTFITS = [
 ] as const;
 /** The arcade look's tattoos, by kind. The old look keeps its six. */
 const INK_GROUPS = [
-  { v: "sleeves", label: "Sleeves", list: [...SLEEVES, ...BACKED] },
+  { v: "sleeves", label: "Sleeves", list: [...NEW_SLEEVES, ...SLEEVES, ...BACKED] },
+  { v: "new", label: "Bold", list: NEW_SINGLES },
   { v: "halves", label: "Half sleeves", list: HALVES },
   { v: "smalls", label: "A few small ones", list: SMALLS },
   { v: "patterns", label: "Patterns", list: PATTERNS },
   ...SINGLES.map((g) => ({ v: g.k as string, label: g.label as string, list: g.list })),
 ];
 const FLASH_IDS = FLASH.map((f) => `x-${f.v}`);
+const NEW_IDS = NEW_SINGLES.map((i) => i.v);
 const WORN_IDS = WORN.map((i) => i.v);
 const inkGroupOf = (id: string | undefined) =>
   INK_GROUPS.find((g) => g.list.some((i) => i.v === id))?.v ?? "sleeves";
@@ -236,6 +238,7 @@ export function LookEditor({
   const [inkKind, setInkKind] = useState(() => inkGroupOf(player.look.tattoos["armL"]));
   const inkList = ARCADE ? INK_GROUPS.find((g) => g.v === inkKind)!.list : INKS;
   const inkFlat = ARCADE && SINGLES.some((g) => g.k === inkKind);
+  const inkNew = ARCADE && inkKind === "new";
   const [fit, setFit] = useState<"home" | "away" | "cold">("home");
   const [past, setPast] = useState<{ look: CareerLook; gear: Record<string, GearPick> }[]>([]);
   const last = useRef({ k: "", t: 0 });
@@ -642,9 +645,9 @@ export function LookEditor({
             )}
             <Tiles
               label="Design"
-              sheet={TILES[inkFlat ? "ink-flash" : "ink"]}
-              cols={inkFlat ? FLASH_COLS : 6}
-              all={ARCADE ? (inkFlat ? FLASH_IDS : WORN_IDS) : INKS.map((i) => i.v)}
+              sheet={TILES[inkNew ? "ink-new" : inkFlat ? "ink-flash" : "ink"]}
+              cols={inkFlat || inkNew ? FLASH_COLS : 6}
+              all={ARCADE ? (inkNew ? NEW_IDS : inkFlat ? FLASH_IDS : WORN_IDS) : INKS.map((i) => i.v)}
               options={[{ v: "none", label: "None" }, ...inkList]}
               value={(ARCADE ? l.tattoos[place] : oldInk(l.tattoos[place])) ?? "none"}
               onPick={(v) => {
