@@ -6,6 +6,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
 import { GoEnd } from "@/components/park/menu/go-end";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
+import { FirstWords, type Word } from "./first-words";
+import { coverWord, isNewTo, taught } from "@/lib/park/football/two/sides";
 import { triesLeft } from "@/lib/park/football/two/words";
 import { countStop, keptStops } from "@/lib/park/football/two/you-cover";
 import type { TwoOnTwo as Down } from "@/lib/rebuild/play/two-on-two";
@@ -16,13 +18,18 @@ export function TwoCover({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
   const [drive, setDrive] = useState<Drive>(() => newDrive());
   const [closed, setClosed] = useState<{ row: number; best: number } | null>(null);
   const [flying, setFlying] = useState(false);
+  const [word, setWord] = useState<Word | null>(null);
+  const [learns] = useState(() => ({ on: isNewTo("cover") }));
   const at = useRef<{ drive: Drive; told: unknown; closing: boolean }>({ drive, told: null, closing: false });
   const hooks = useMemo<OneHooks>(
     () => ({
       covers: true,
       next: () => null,
       makes: (o, feel) => (at.current.drive.over ? null : twoOnTwo(o, at.current.drive, feel, "cover")),
-      sees: (s) => setFlying(s.flying),
+      sees: (s) => {
+        setFlying(s.flying);
+        setWord(learns.on && !at.current.drive.over ? coverWord(s as unknown as Down) : null);
+      },
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
         if (a.told !== s) {
@@ -31,13 +38,16 @@ export function TwoCover({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
         }
         if (a.told === s && a.drive.over && s.ready && !a.closing) {
           a.closing = true;
+          if (learns.on) (learns.on = false), taught("cover");
+          setWord(null);
           const best = keptStops().best;
           setClosed({ row: countStop(a.drive.over !== "touchdown").row, best });
         }
       },
     }),
-    [],
+    [learns],
   );
+  const spot = useRef<HTMLDivElement | null>(null);
   const again = useCallback(() => {
     at.current.drive = newDrive(at.current.drive);
     at.current.closing = false;
@@ -57,6 +67,7 @@ export function TwoCover({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
       board={[drive.n + (closed ? 1 : 0) - drive.tds, drive.tds]}
       top={
         <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
+          {!closed && <FirstWords word={word} spot={spot} />}
           {!closed && (
             <div role="status" aria-label={`They have ${drive.toGo} yards to go, ${triesLeft(drive.down, DRIVE.downs)}`} className={`absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex h-11 -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
               <span className="text-[13px] font-bold leading-none text-foreground/85">They need</span>
@@ -80,10 +91,10 @@ export function TwoCover({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
               balls={[]}
               room={false}
               count={() => closed.row}
-              unit={stopped ? (closed.row === 1 ? "stop" : "stops in a row") : "They got in"}
+              unit={closed.row === 1 ? "stop" : "stops in a row"}
               total={closed.row}
               best={closed.row > closed.best}
-              word={closed.row > closed.best ? "New best" : drive.over === "picked" ? "Picked off" : ""}
+              word={!stopped ? "They got in" : closed.row > closed.best ? "New best" : drive.over === "picked" ? "Picked off" : ""}
               says={stopped ? `Kept them out. ${closed.row} in a row.` : "They got in."}
               button={stopped ? "Next one" : "Again"}
               onNext={again}

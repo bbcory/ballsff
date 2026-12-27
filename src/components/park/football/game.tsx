@@ -31,7 +31,7 @@ import { youCoverOn } from "@/lib/park/football/two/you-cover";
 import { youThrowOn } from "@/lib/park/football/two/you-throw";
 import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
-import { keepPasser, keptPasser } from "@/lib/park/football/two/passer";
+import { keepMe, keepPasser, keptMe, keptPasser } from "@/lib/park/football/two/passer";
 import { thisWeek } from "@/lib/park/football/two/week";
 import { lineupOf } from "@/lib/park/football/down";
 import { TwoCover } from "./two-cover";
@@ -228,8 +228,10 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   // (stage3d's `wore`), so the screen stays as it is: made anew, the field's picture was empty for a moment.)
   const [dress, setDress] = useState(0);
   // (Nobody here has his color on; in TWO ON TWO his quarterback and his mate are in one plain color of their own.)
-  const [who, setWho] = useState(() => (two ? keptPasser() : null));
-  const thrower = useMemo(() => passerOf(who ?? passer), [who, passer]);
+  const [who, setWho] = useState(() => (two ? (youThrowOn() && keptMe() ? ("me" as const) : keptPasser()) : null));
+  /** Without the ball instead: his choice, this visit's. */
+  const [covering, setCovering] = useState(false);
+  const thrower = useMemo(() => passerOf(who === "me" ? (keptPasser() ?? passer) : (who ?? passer)), [who, passer]);
   useDressed(() => ({ ...(next && next !== foe ? lotOutfits(next, myOutfit(), game.me.id) : {}), ...lotOutfits(foe, myOutfit(), game.me.id, two ? { passer: { id: game.mates[0]!.id, look: thrower.id }, mate: game.mates[2]!.id } : {}) }), `${seed}:${dress}:${thrower.id}:${foe}:${next}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
@@ -255,9 +257,9 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
   // (He covers, against the same quarterback: behind its own switch, off. Its door is Park menu's.)
-  if (two && youCoverOn()) return <TwoCover off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
+  if (two && youCoverOn() && covering) return <TwoCover off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
   // (He throws himself: behind its own switch, off. Park menu's choice of who throws gets a fifth face for it.)
-  if (two) return <TwoOnTwo youThrow={youThrowOn()} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepPasser(id), setWho(id))} onLeave={onLeave} />;
+  if (two) return <TwoOnTwo key={who === "me" ? "throw" : "catch"} youThrow={youThrowOn() && who === "me"} canMe={youThrowOn()} onCover={youCoverOn() ? () => setCovering(true) : undefined} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={(id) => (keepMe(id === "me"), id !== "me" && keepPasser(id), setWho(id))} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
