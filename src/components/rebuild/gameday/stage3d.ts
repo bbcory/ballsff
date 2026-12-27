@@ -28,6 +28,7 @@ import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, SLIDES } from "./run-after";
+import { RunOne } from "./run-one";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
@@ -2285,7 +2286,7 @@ const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", 
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 6;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
-const ONE_PACKS = ["nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
+const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2968,6 +2969,7 @@ export class Stage {
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
+      this.runs?.beat(sim.free!.t);
       return !!him && !!foe && foe.show("adStumble", { flip: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0, in: 0.07, out: 0.22 });
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (this.rigs.get(x.id)?.doing === "ovLunge" || this.rigs.get(x.id)?.doing === "ovGrab") this.slider = { who: x.id, at: 0 };
@@ -3002,6 +3004,7 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
   private catchFiles: Promise<void> | null = null;
+  private runs: RunOne | null = null;
   private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
@@ -3091,6 +3094,12 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    // (Running with it: a hard turn is one of the runner's moves, run-one.ts. Not out of a catch he is still making, nor out of the last one before it is nearly over.)
+    if ((w.feel ?? "A") !== "A" && w.held === e.id && !m.leap && m.down <= 0 && this.scored === null) {
+      // (Along the sideline it is the line that turns him, not he.)
+      const run = (this.runs ??= new RunOne()), line = Math.min(m.x - w.left, w.right - m.x) < 0.6, t = line ? void run.rest() : run.step(w.t, m.vx, m.vy, m.stick);
+      if (t && (!r.doing || (/^(juke|spin)/.test(r.doing) && r.through > 0.55))) r.show(t.id, { in: 0.06, out: 0.14, secs: t.secs });
+    } else if (w.held !== e.id && this.runs && w.held === null) this.runs.rest();
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;

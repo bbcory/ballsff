@@ -34,6 +34,7 @@ import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import type { Body } from "./habits";
 import { BIG, bigLean } from "./big";
+import { leanOver } from "./over";
 import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { street } from "@/components/rebuild/athlete/arcade";
@@ -1514,7 +1515,7 @@ export class Rig {
     this.toldK = told ? 0.28 : Math.max(0, Math.min(this.toldK, e.mv > 0 ? 0.034 : 1) - dt);
     const off = arcadeMoves() && has && !e.shot && ((this.trick?.k === "back" && !!this.trick.clip) || told || this.toldK > 0);
     const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
-    let want = this.rimHold ? this.rimHold.yaw : this.downAt ? this.downAt.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
+    let want = this.rimHold ? this.rimHold.yaw : this.downAt ? this.downAt.yaw : this.rooted && this.rooted.t < 0.4 ? this.rooted.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
     // (Arcade: a pass on its way to him has his chest turned to it, as far round as he can and still run. It isn't caught through his back.)
     const meets = arcadeMoves() && !has && !e.shot && !this.rimHold && this.facing === null && cx.incoming > 0.05;
     if (meets) {
@@ -1551,6 +1552,7 @@ export class Rig {
     if (this.rise || this.reached.lengthSq() > 0) this.root.position.add(this.reachOut(cx, dt));
     if (arcadeMoves()) this.root.position.add(this.standOff(e, cx, dt, snap));
     this.root.rotation.y = this.yaw;
+    if (this.rooted) this.stuck(dt, snap);
     if (arcadeMoves()) this.leanOut(e, cx, dt, snap);
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -3058,6 +3060,26 @@ export class Rig {
   private carried = 0;
   /** The park: what he does, with all of him (big.ts); and one on one what he always does (habits.ts), only while he stands or slides. */
   private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
+  /** The park, beaten: he stands there on the foot that carries him while the game has him on his way already, and then he runs after. */
+  private rooted: { x: number; z: number; yaw: number; t: number; vx: number; vz: number } | null = null;
+  private stuck(dt: number, snap: boolean) {
+    const r = this.rooted!, p = this.root.position;
+    r.t += dt;
+    const k = 1 - smooth((r.t - 0.4) / 0.5);
+    // (Off after him: his legs are his own again first, and then he goes.)
+    if (r.t > 0.32 && /^x_(lost|wrong)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
+    if (snap || k <= 0) return void (this.rooted = null);
+    let [x, z] = [(r.x - p.x) * k, (r.z - p.z) * k];
+    const far = Math.hypot(x, z);
+    if (far > 2.6) [x, z] = [(x / far) * 2.6, (z / far) * 2.6];
+    // (As fast as he is drawn, not as fast as the game has him: his steps go by that.)
+    const [wx, wz] = [this.stuckAt.x, this.stuckAt.y];
+    if (dt > 0) (r.vx = (x - wx) / dt), (r.vz = (z - wz) / dt);
+    this.stuckAt.set(x, z);
+    p.x += x;
+    p.z += z;
+  }
+  private readonly stuckAt = new THREE.Vector2();
   private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
     const [l, b] = [this.leaned, cx.habit];
     const on = this.ath?.playing ?? "", up = e.shot || e.down || e.jump > 0 || this.rimHold || cx.dead;
@@ -3074,8 +3096,8 @@ export class Rig {
     l.back += (k * (b?.back ?? 0) - fore - l.back) * ease;
     l.side += (k * ((b?.side ?? 0) + out) + left - l.side) * ease;
     l.hop += (k * (b?.hop ?? 0) - l.hop) * ease;
-    this.root.rotation.x = -l.back;
-    this.root.rotation.z = -l.side;
+    // (Upright until all of him is worked out: then he leans, and his feet stay. over.ts)
+    this.root.rotation.x = this.root.rotation.z = 0;
     this.root.position.y += l.hop * Math.abs(Math.sin((cx.n ?? 0) * 0.13));
   }
   private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
@@ -3333,8 +3355,9 @@ export class Rig {
       const falls = e.stun >= DOWN && broke >= 12;
       const lost = !!cx.park && !falls && here("x_lost", "nba");
       const m = lost ? this.pick("lost", id, n) : arcadeMoves() ? this.pick(wild ? "lunge" : e.stun < DOWN && bad ? (broke >= 24 ? "shook" : broke >= 12 ? "nearly" : "lunge") : broke >= 24 ? "ankles" : bad && broke >= 12 ? "fallen" : bad ? "lunge" : "beaten", id, n) : bad ? "x_slip" : "x_back";
-      ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: lost ? 0.15 : 0.12, out: 0.22, top: lost ? this.going > 7 : !bad, mirror: way(cx.ball) < 0 });
+      ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: lost ? 0.15 : 0.12, out: 0.22, top: lost ? false : !bad, mirror: way(cx.ball) < 0 });
     }
+    if (arcadeMoves() && cx.park && ath.playing !== on && /^x_(lost|wrong)$/.test(ath.playing ?? "")) (this.rooted = { x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, t: 0, vx: 0, vz: 0 }), this.stuckAt.set(0, 0);
     this.wasStun = e.stun;
     // (He threw himself into the lane and it is his: his hands go to it now.)
     if (ath.playing?.startsWith("x_") && !(cx.has && b?.k === "pick")) return true;
@@ -3925,7 +3948,7 @@ export class Rig {
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
     // (Drawn aside, he walks there.)
-    const { vx, vz } = this.aside;
+    const vx = this.aside.vx + (this.rooted?.vx ?? 0), vz = this.aside.vz + (this.rooted?.vz ?? 0);
     // (One on one: hands on his hips, he walks along with his man like that. In a hurry he runs like everybody.)
     const upright = !!cx.habit?.tall && cx.onBall && !cx.dead && e.stun <= 0;
     ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
@@ -3934,6 +3957,7 @@ export class Rig {
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
     ath.turning = !!this.fell || (ath.playing as string | null) === "g_fence" || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
+    if (this.leaned.on) leanOver(this.root, ath.bones, this.leaned.back, this.leaned.side, H);
     this.knee(ath, dt, snap || !s);
     this.shrug(ath, e, cx, dt, snap);
     if (!cx.has) this.ballWas.copy((arcadeMoves() && cx.shown) || cx.ball);
