@@ -17,7 +17,7 @@ export const CALM = { on: false, back: 13.5, height: 6.1, most: 9.5, over: 7, sp
 /** He covers: the ball comes at him over everybody. How far back, how high, how much it looks up after the ball: never so much that his own feet leave the picture. */
 export const COVER = { back: 13.5, height: 6, look: .55, most: 4.6 };
 /**
- * TWO ON TWO, while the quarterback has it: from behind and above him, so that he, both receivers and both corners are in it, more toward the person's side. As he winds up it goes
+ * TWO ON TWO, while the quarterback has it: from behind and above him, so that he, both receivers and both corners are in it, more toward the person's side. As the ball leaves his hand it goes
  * to the man on the thumb (`airShot`), and if the ball is for the other one, to that one.
  */
 export const PASSING = { back: 11.5, height: 8.4, ahead: 13, aside: 0.12, from: -8, follow: 0.16, most: 2.5 } as const;
@@ -32,7 +32,8 @@ function theirs(s: TwoOnTwo): CamWant {
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
-  if (s instanceof TwoOnTwo && s.passer.does !== "winds" && s.gone0) return behindHim(s);
+  // (Until the ball is gone: the arm comes through in the last tenth of his wind-up.)
+  if (s instanceof TwoOnTwo && s.gone0) return behindHim(s);
   if (s instanceof TwoOnTwo && s.forWhom !== s.me) return theirs(s);
   const m = s.me, w = s.free, b = w.ball, up = b && s.flying ? b : null;
   const flip = s.mode === "corner";

@@ -133,6 +133,8 @@ export const STAYS = 0.6;
 const GOES = 0.75;
 /** The last ball leaves his hands this long before the next one is thrown. */
 export const FLICK = 0.3;
+/** The same in B and C: early enough that the thrower is seen to get it, wind up and throw. (Balls that come faster after each other: at once.) */
+export const FLICK_EARLY = 0.8;
 /** Yards of field a ball needs in front of him: his run before it, and its flight. */
 const ROOM: Record<Throw, number> = { deep: 26, fade: 24, shoulder: 27, short: 16, low: 20, chest: 16, over: 33, wide: 28 };
 /** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
@@ -473,7 +475,7 @@ export class AirPractice extends PlaySim {
     }
     if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < COVER.throws) || this.t > this.throwAt0 + 1.4)) this.toss();
     // The last ball: just before the next throw he flicks it away (`flick:<who>`), and it is in the thrower's hands, behind the picture. It never lies or floats about.
-    if (this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - FLICK)) {
+    if (this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - (this.feel === "A" ? FLICK : FLICK_EARLY))) {
       if (!this.flicked) (this.flicked = true), w.held && w.events.push(`flick:${w.held}`);
       const b = w.ball, q = this.qb;
       Object.assign(b, { x: q.x, y: q.y, z: TALL * 0.6, vx: 0, vy: 0, vz: 0, loose: false });
