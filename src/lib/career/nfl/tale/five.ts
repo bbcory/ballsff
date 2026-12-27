@@ -48,10 +48,10 @@ export const FIVE: Moment[] = [
     if: hs(0),
     do: [{ world: "begin" }],
     lines: [
-      see((n) => `${names(n).first} is sitting on his helmet, writing on the tape round his wrist with a marker.`),
-      him("Five schools. Alphabetical, so nobody's feelings get hurt.", { mood: "easy" }),
-      him("Third row. The polo shirts. Four coaches, all here for you. One asked me where the bathroom was. I was very helpful.", { mood: "easy" }),
-      him("If one of them asks who you like playing with. Say my name. Once. You don't have to mean it."),
+      see((n) => `${names(n).first} is sitting on his helmet, writing five schools on his wrist tape.`),
+      him("Alphabetical, so nobody's feelings get hurt.", { mood: "easy" }),
+      him("Third row. Four coaches, all here for you. One asked me where the bathroom was. I was very helpful.", { mood: "easy" }),
+      him("If one asks who you like playing with, say my name. Once. You don't have to mean it."),
     ],
     choices: [
       { id: "promise", t: "I'll say it.", lines: [him((n) => `${names(n).last}. ${names(n).spell}. ${names(n).wrong}`)], do: [...nearer(1), mark("friend.promised")] },
