@@ -3075,7 +3075,7 @@ export class Stage {
   private tackles = 0;
   private beaten = 0;
   /** The stiff arm that has been seen already. */
-  private shed: MoveSeen | null = null;
+  private heldOff: MoveSeen | null = null;
   /** The corner a cut has just lost, on which side the runner was, and when. */
   private losing: { who: string; to: number; at: number } | null = null;
   private loses(r: Rig, now: number) {
@@ -3113,7 +3113,7 @@ export class Stage {
       if (m && m.down > UP_FROM && r.doing === "lnLow") (this.slider = { who: e.id, at: w.t }), r.show("ovSlide", { hold: true, in: 0.08, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
       // (Stiff-armed: pushed off to the side, on his feet.)
       const mv = moveOf(sim);
-      if (mv && mv !== this.shed && mv.kind === "stiff" && mv.won && mv.foe === e.id) (this.shed = mv), has("lnShed", "nfl") && r.show("lnShed", { flip: mv.way < 0, in: 0.07, out: 0.18, speed: 1.3 });
+      if (mv && mv !== this.heldOff && mv.kind === "stiff" && mv.won && mv.foe === e.id) (this.heldOff = mv), has("lnShed", "nfl") && r.show("lnShed", { flip: mv.way < 0, in: 0.07, out: 0.18, speed: 1.3 });
       if (this.slider?.who === e.id && this.slider.at === 0) {
         if (!LUNGES.test(r.doing) || r.through > 0.55) this.slider = null;
         else if (r.through > 0.22) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
