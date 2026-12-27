@@ -150,7 +150,7 @@ function Talk(p: TaleProps) {
       </div>
       <div className="ct-set">
         <div className="ct-cam" data-cam={cam} ref={live}>
-          <Place place={scene.place ?? "tunnel"} colors={colors} />
+          <Place place={save.player.sport === "nba" && scene.place === "field" ? "gym" : (scene.place ?? "tunnel")} colors={colors} />
           {cast.map((w, i) => (
             <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
           ))}

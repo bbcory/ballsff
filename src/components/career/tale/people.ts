@@ -70,16 +70,25 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
   // (Clothes come down as small files of their own; without them he would be drawn in a plain uniform.)
   const worn = p.gear["home"];
   if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
-  const view = new PlayerView(document.createElement("canvas"), 560);
+  // (One painter for everybody, kept while there is somebody to paint: a new drawing surface for every person, scene after scene, is what a
+  // phone runs out of.)
+  clearTimeout(idle);
+  const view = (painter ??= new PlayerView(document.createElement("canvas"), 560));
   try {
     const gear = p.gear["home"] ?? {};
     const pic = await view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
     if (pic) drawn.set(key, pic);
     return pic;
-  } finally {
+  } catch (e) {
     view.dispose();
+    painter = null;
+    throw e;
+  } finally {
+    idle = setTimeout(() => (painter?.dispose(), (painter = null)), 30_000);
   }
 }
+let painter: import("../player3d-view").PlayerView | null = null;
+let idle: ReturnType<typeof setTimeout> | undefined;
 /** The pictures of these players, all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
 export function useStills(list: { id: string; model: Model; colors: Colors }[]): Record<string, string | null> {
   const [pics, setPics] = useState<Record<string, string | null>>(() => {

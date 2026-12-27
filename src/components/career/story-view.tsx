@@ -185,7 +185,8 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
     const show = scene.kind === "show";
     const call = scene.kind === "call";
     const mic = scene.kind === "press" || scene.kind === "interview";
-    const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : scene.place;
+    // (A scene both sports share may name the field: in basketball that is the gym.)
+    const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : me.sport === "nba" && scene.place === "field" ? "gym" : scene.place;
     body = (
       <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} onClick={tap}>
         {arcade ? (
