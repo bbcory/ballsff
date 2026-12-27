@@ -3,13 +3,14 @@
  * one ring where it is meant to be met. Nothing else is on the field.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
-import { Repeat } from "lucide-react";
+import { ArrowUpLeft, ArrowUpRight, Repeat } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
+import { YouThrow } from "@/lib/rebuild/play/you-throw";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -132,9 +133,10 @@ export function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w:
 /** What the receiver's cameras go by. (TWO ON TWO: only a ball that is for him; and with one for his mate the picture is behind that one.) */
 const sees = (s: AirPractice) => (s instanceof TwoOnTwo && s.forWhom !== s.me ? { ...seesOf(s), ball: null, has: !s.gone0 } : seesOf(s));
 
+/** A throw button held longer than this throws high (milliseconds). */
+const HELD = 220;
 /** TWO ON TWO: the way that was drawn for him, faint, until the ball is thrown. He needn't take it. */
-function suggested(c: CanvasRenderingContext2D, st: Stage, s: TwoOnTwo) {
-  const way = s.ways.you;
+function suggested(c: CanvasRenderingContext2D, st: Stage, s: TwoOnTwo, way = s.ways.you) {
   c.lineCap = "round";
   c.lineJoin = "round";
   c.globalAlpha = s.phase === "pre" ? 0.6 : 0.32;
@@ -245,6 +247,26 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [ready]);
   /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
   const [flying, setFlying] = useState(false);
+  /** He is the quarterback and still has it: two buttons to throw in place of JUMP and DIVE. The numbers on his men's backs, and who of them is open. */
+  const [throwing, setThrowing] = useState<{ left: string; right: string; openL: boolean; openR: boolean } | null>(null);
+  const held = useRef<{ side: "left" | "right"; at: number } | null>(null);
+  const aims = (side: "left" | "right") => (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const s = sim.current;
+    if (!(s instanceof YouThrow) || !s.canThrow) return;
+    held.current = { side, at: performance.now() };
+    s.holds = s.man(side).id;
+  };
+  /** A tap is hard and flat; held for a moment it goes up high. */
+  const lets = (side: "left" | "right") => (e: React.PointerEvent) => {
+    e.stopPropagation();
+    const h = held.current, s = sim.current;
+    held.current = null;
+    if (!(s instanceof YouThrow)) return;
+    s.holds = null;
+    if (h?.side === side && s.throwTo2(side, performance.now() - h.at > HELD)) haptic("medium");
+  };
 
   const next = useCallback(() => {
     const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current;
@@ -285,7 +307,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
 
   useEffect(() => {
     let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
-    let shown = "";
+    let shown = "", lit = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     let told2: { of: AirPractice | null; n: number } = { of: null, n: 0 };
@@ -340,7 +362,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           told = s.end;
           // (He covers: a hand on it is what he is there for, and has a word of its own.)
           const covers = s instanceof CoverOne;
-          if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
+          // (The quarterback has kept it himself: nobody has caught anything.)
+          if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
           if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
@@ -383,6 +406,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
       // (ONE ON ONE: from the snap until the ball is over, the run after the catch too.)
+      const y = now2 instanceof YouThrow && now2.gone0 && !props.current.done ? now2 : null, no = (m: { id: string }) => String(now2.byId.get(m.id)?.p.j ?? "");
+      const row = y ? { left: no(y.man("left")), right: no(y.man("right")), openL: y.isOpen(y.man("left")), openR: y.isOpen(y.man("right")) } : null, key = row ? Object.values(row).join() : "";
+      if (key !== lit) (lit = key), setThrowing(row);
       const up = props.current.one ? now2.phase !== "pre" && !(now2.carry ? now2.carry.over : now2.end) : now2.flying;
       if (up !== air) setFlying((air = up));
       const st = stage;
@@ -397,6 +423,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
         if (now2 instanceof TwoOnTwo && now2.gone0) suggested(c, stage, now2);
+        // (He throws: both his men's ways, gold under whoever is open, and the ring of the one who throws himself at him.)
+        if (now2 instanceof YouThrow && now2.gone0) {
+          suggested(c, stage, now2, now2.ways.mate);
+          for (const x of [now2.man("left"), now2.man("right")]) if (now2.phase !== "pre" && now2.isOpen(x)) closeRing(c, stage.project(x.x, x.y, 0.03), true);
+          const r = now2.rushTells;
+          if (r) lungeRing(c, stage.project(now2.rushMan.x, now2.rushMan.y, 0), r.t, r.tells);
+        }
         // (Over the JUMP button: 24 from the edges, 116 across.)
         const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
         if (!lunger) lunge = null;
@@ -416,6 +449,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       const k = e.key.toLowerCase();
       if ("wasd".includes(k)) keys.current.add(k);
       if (!e.repeat && k === " ") sim.current?.press("jump");
+      if (!e.repeat && (k === "q" || k === "e") && sim.current instanceof YouThrow) sim.current.throwTo2(k === "q" ? "left" : "right", e.shiftKey);
       if (!e.repeat && k === "shift") sim.current?.press("dive");
     };
     const upKey = (e: KeyboardEvent) => {
@@ -548,12 +582,25 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <div className="pointer-events-none absolute bottom-6 left-[var(--al,1.5rem)] h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
+        {throwing && (["left", "right"] as const).map((side) => {
+          const open = side === "left" ? throwing.openL : throwing.openR, Arrow = side === "left" ? ArrowUpLeft : ArrowUpRight;
+          return (
+            <button key={side} type="button" aria-label={`Throw to your man on the ${side}. Hold for a high ball`} onPointerDown={aims(side)} onPointerUp={lets(side)} onPointerCancel={() => (held.current = null)} className={`absolute bottom-6 z-10 flex h-[108px] w-[108px] touch-none flex-col items-center justify-center rounded-full bg-primary font-display text-primary-foreground active:scale-95 ${side === "left" ? "right-[calc(var(--ar,1.5rem)+118px)]" : "right-[var(--ar,1.5rem)]"} ${open ? "ring-4 ring-warning" : ""}`}>
+              <Arrow className="h-9 w-9" strokeWidth={3} aria-hidden />
+              <span className="text-2xl leading-none">{side === "left" ? throwing.left : throwing.right}</span>
+            </button>
+          );
+        })}
+        {!throwing && (
+        <>
         <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[calc(var(--ar,1.5rem)+126px)] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
           DIVE
         </button>
         <button type="button" aria-label="Jump" ref={jumpAt} onPointerDown={go("jump")} className="absolute bottom-6 right-[var(--ar,1.5rem)] h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
+        </>
+        )}
         </>
         )}
       </div>
