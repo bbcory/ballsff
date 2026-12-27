@@ -5,7 +5,13 @@
  * kept for good under their own names). A first open on a poor line waited seven seconds for these at the closet.
  * Never on a phone that has asked to save data. The last step builds his paint for the closet ahead (closetAhead).
  */
+import { aheadHeld } from "./court-ahead";
+/** A game is open: the phone is the game's. Asked again every two seconds. */
+const free = async (): Promise<void> => {
+  while (aheadHeld()) await new Promise((ok) => setTimeout(ok, 2000));
+};
 async function closetAhead(): Promise<void> {
+  await free();
   const [{ openStage }, { myOutfit }, { meOf }, { testSquad }] = await Promise.all([
     import("@/components/park/menu/squad-stage-view"),
     import("@/components/park/clothes/mine"),
@@ -18,7 +24,9 @@ async function closetAhead(): Promise<void> {
   const me = { ...meOf(testSquad()[0]!), outfit: myOutfit() };
   stage.show([me]);
   const t0 = Date.now();
-  while (!stage.there() && Date.now() - t0 < 60000) await new Promise((ok) => setTimeout(ok, 250));
+  while (!stage.there() && !aheadHeld() && Date.now() - t0 < 60000) await new Promise((ok) => setTimeout(ok, 250));
+  // (He has opened a game meanwhile: put away, and the closet builds its own when he opens it.)
+  if (aheadHeld()) return void stage.stop();
   // First the paint with only what he wears (that is what the closet opens on), then the one with everything that
   // hangs in it, which the closet builds behind him: both are in the phone's store before he gets there.
   await Promise.race([stage.ahead(me).catch(() => null), new Promise((ok) => setTimeout(ok, 60000))]);
@@ -132,7 +140,7 @@ export function warmPark(): void {
     if (step)
       idle(
         () =>
-          void step().then(
+          void free().then(step).then(
             () => next(i + 1),
             () => next(i + 1),
           ),
