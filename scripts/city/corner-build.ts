@@ -40,7 +40,7 @@ const always: Plugin = {
   },
 };
 if (TOWN) writeFileSync(at("./town-build.tmp.html"), readFileSync(at("./page.html"), "utf8").replace('src="./corner.ts"', 'src="./town-page.ts"'));
-await build({ configFile: false, plugins: [looks, always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, rollupOptions: { input: at(TOWN ? "./town-build.tmp.html" : "./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
+await build({ configFile: false, plugins: [looks, always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, assetsInlineLimit: 400_000, rollupOptions: { input: at(TOWN ? "./town-build.tmp.html" : "./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
 if (TOWN) rmSync(at("./town-build.tmp.html"));
 renameSync(join(out, TOWN ? "town-build.tmp.html" : "page.html"), join(out, "index.html"));
 // (Everything page.js asks for goes through the page's own TAKE, which knows where each file lies.)
