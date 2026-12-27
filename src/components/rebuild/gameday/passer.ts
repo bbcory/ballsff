@@ -3,6 +3,7 @@
  * word can get lost; this decides nothing. He is looked at from 20 to 30 yards off on a phone: whole shapes, his shoulders turned to the man he looks at, a wind-up long enough to be read.
  */
 import { FIELD_W } from "@/lib/rebuild/play/design";
+import { type AnyMove, lengthOf } from "../athlete/athlete";
 import { RELEASE } from "../athlete/football-set";
 import { ready } from "../athlete/packs";
 import type { Man } from "./football-moves";
@@ -37,7 +38,11 @@ export interface PasserRig {
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null;
   show(id: string, o: { flip?: boolean; in?: number; out?: number; speed?: number; hold?: boolean; top?: boolean; from?: number }): boolean;
   quit(out?: number): void;
+  /** Where in a move he is (0 to 1). */
+  seek?(u: number): void;
 }
+/** His arm is back this far while he waits with it (a frame of the drawing, just before it comes through). */
+const BACK = RELEASE - 0.7;
 /** A pump fake is at its farthest at this frame of its drawing (thirty a second). */
 const PUMPED = 9;
 /** His shoulders come round to the next man this fast (radians a second), and how eagerly. */
@@ -56,9 +61,10 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class PasserShow {
   private did = "";
   private of: object | null = null;
+  private arm = "";
   private way: number | null = null;
   /** Once a picture, before he is drawn. `at` = where a man is, `me` = where he is himself (map); `ahead` = the way the attack goes (radians, 0 = up the field). */
-  step(r: PasserRig, q: Passer, t: number, dt: number, me: { x: number; y: number }, at: (id: string) => { x: number; y: number } | undefined, m: Man, down: number, ahead = 0) {
+  step(r: PasserRig, q: Passer, t: number, dt: number, me: { x: number; y: number }, at: (id: string) => { x: number; y: number } | undefined, m: Man, down: number, ahead = 0, /** His legs are running under it. */ moves = false) {
     r.pocket ??= { at: "easy", hold: holdOf(m, down, "easy"), ways: dropOf(m, down, "easy") };
     if (q.does !== this.did) {
       if (q.does === "snap") r.show(snapOf(m, down), { in: 0.08, out: 0.2 });
@@ -77,11 +83,14 @@ export class PasserShow {
       const see = p ? ([p.x - HALF, r.tall * 0.8, -p.y] as const) : null;
       r.toBall = see && !q.throws ? { at: [...see], k: [0, 0], palm: 0, trunk: [0, Math.max(-RIGHT, Math.min(LEFT, -to * TWIST))], look: [...see], eyes: 1 } : null;
     } else [this.way, r.toBall] = [null, null];
+    // (The ball goes later than was settled: he waits with his arm back, it never comes through empty.)
+    if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) r.seek?.(BACK / 30 / lengthOf(this.arm as AnyMove));
     // The wind-up: slowed or hurried so that his arm comes through in the picture in which the ball goes.
     if (q.throws && q.throws !== this.of && q.does === "winds") {
       this.of = q.throws;
       const left = Math.max(0.1, q.throws.at - t);
-      r.show(ready(q.throws.high ? "thLob" : "thBullet", "nfl"), { in: 0.07, out: 0.25, speed: RELEASE / 30 / left });
+      this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
+      r.show(this.arm, { in: 0.07, top: moves, out: 0.25, speed: RELEASE / 30 / left });
     } else if (q.fakes && q.fakes !== this.of && q.does === "stands") {
       this.of = q.fakes;
       r.show(ready("qbPumpBig", "nfl"), { in: 0.06, out: 0.2, speed: PUMPED / 30 / Math.max(0.1, q.fakes.at - t) });
@@ -89,5 +98,44 @@ export class PasserShow {
     if (q.does === "threw" && t - q.since > THROUGH && r.doing.startsWith("th")) r.quit(0.25);
     if (q.begs && q.does === "stands" && !r.doing) r.show("clArms", { in: 0.16, out: 0.24, top: true, hold: true });
     else if (!q.begs && r.doing === "clArms") r.quit(0.2);
+  }
+  /** It isn't his to throw any more: he is a man like the others. */
+  rest(r: PasserRig) {
+    if (/^(clArms|qbPump|th)/.test(r.doing)) r.quit(0.2);
+    [r.watch, r.toBall, r.pocket, this.way, this.of, this.did] = [null, null, null, null, null, ""];
+  }
+}
+
+/** ONE ON ONE's rules, as far as they are read here (rebuild/play/air-practice.ts). */
+export interface OneRules {
+  t: number;
+  /** When the ball went (below zero: not yet), and when it is meant to go. */
+  gone: number;
+  throwAt0: number;
+  /** The last ball is on its way back to him. */
+  flicked: boolean;
+  high: boolean;
+  qb: { id: string };
+  wr: { id: string };
+  held: string | null;
+  /** There is a ball at all: his very first one is in his hands from the start. */
+  ball: boolean;
+}
+/** So long before it goes he begins to wind up, and so long after it he still stands as he threw (seconds). */
+const WINDS = 0.42, AFTER = 0.55;
+/** Those rules have a thrower but no quarterback: what he does is read off when his ball goes. It is his from when he has it back until it is gone. */
+export class OnePasser {
+  private throws: NonNullable<Passer["throws"]> | null = null;
+  private did: Passer["does"] = "stands";
+  private since = 0;
+  /** `back` = the last ball is still in the air to him. Null: he has nothing to do with a ball. */
+  says(s: OneRules, back: boolean): { passer: Passer; has: boolean } | null {
+    const has = s.gone < 0 && !s.held && (!s.ball || s.flicked) && !back;
+    const does = s.gone >= 0 ? (s.t - s.gone < AFTER ? "threw" : null) : (has || back) && s.t >= s.throwAt0 - WINDS ? "winds" : has ? "stands" : null;
+    if (!does || (does === "threw" && !this.throws)) return (this.throws = null);
+    if (does !== this.did) [this.did, this.since] = [does, s.t];
+    if (does === "winds") this.throws ??= { at: Math.max(s.throwAt0, s.t + 0.12), to: s.wr.id, high: s.high };
+    else if (does === "stands") this.throws = null;
+    return { has, passer: { who: s.qb.id, does, since: this.since, looks: s.wr.id, looksSince: 0, throws: this.throws, fakes: null, begs: false, open: [] } };
   }
 }

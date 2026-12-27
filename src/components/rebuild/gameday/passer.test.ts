@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Man } from "./football-moves";
-import { type Passer, type PasserRig, PasserShow } from "./passer";
+import { OnePasser, type OneRules, type Passer, type PasserRig, PasserShow } from "./passer";
 
 const him = { id: "q", seed: 7, H: 1.9, wt: 215, agi: 70 } as unknown as Man;
 const at = { a: { x: -10, y: 15 }, b: { x: 10, y: 15 } } as Record<string, { x: number; y: number }>;
@@ -12,6 +12,28 @@ function played(says: (t: number) => Partial<Passer>, until: number) {
   for (; t < until; t += 1 / 60) (q = { ...q, throws: null, fakes: null, begs: false, ...says(t) }), show.step(r, q, t, 1 / 60, { x: 0, y: 0 }, (id) => at[id], him, 1), ways.push(r.watch ?? 9);
   return { shown, ways, r };
 }
+describe("the one who throws in ONE ON ONE", () => {
+  const one = (o: Partial<OneRules>): OneRules => ({ t: 0, gone: -1, throwAt0: 1, flicked: false, high: false, qb: { id: "q" }, wr: { id: "a" }, held: null, ball: false, ...o });
+  it("has it from the start, winds up before it goes, waits with his arm back when it goes later, and is done with it afterwards", () => {
+    const p = new OnePasser(), did: string[] = [], at: number[] = [];
+    for (let i = 0; i < 150; i++) {
+      const t = i / 60, gone = t >= 1.3 ? 1.3 : -1, r = p.says(one({ t, gone, ball: gone > 0 }), false);
+      expect(!!r?.has).toBe(gone < 0);
+      if (r?.passer.throws) at.push(r.passer.throws.at);
+      if (did.at(-1) !== (r?.passer.does ?? "nobody")) did.push(r?.passer.does ?? "nobody");
+    }
+    expect(did).toEqual(["stands", "winds", "threw", "nobody"]);
+    expect(new Set(at)).toEqual(new Set([1]));
+  });
+  it("has nothing while the last one is with somebody else or on its way back, and is as good as ready for it then", () => {
+    const p = new OnePasser();
+    expect(p.says(one({ t: 0.2, ball: true, held: "a" }), false)).toBeNull();
+    expect(p.says(one({ t: 0.2, ball: true }), false)).toBeNull();
+    const back = p.says(one({ t: 0.75, ball: true, flicked: true }), true)!;
+    expect([back.has, back.passer.does]).toEqual([false, "winds"]);
+    expect(p.says(one({ t: 0.98, ball: true, flicked: true }), false)!.has).toBe(true);
+  });
+});
 describe("the quarterback of free football", () => {
   it("turns his shoulders to the man he looks at, to either side alike and plainly, and never in one picture", () => {
     const { ways } = played((t) => ({ looks: t < 1 ? "a" : "b" }), 2);
