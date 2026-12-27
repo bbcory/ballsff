@@ -47,18 +47,57 @@ async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: bo
     }
     // NFL: the league value board — the same values the Trade Calculator and
     // the admin Trade Lab grade with, so lists, finders and grades agree.
-    const { cachedValueBoard } = await import("./admin-trade-lab.server");
+    const { boardValues, cachedValueBoard } = await import("./admin-trade-lab.server");
     const board = await cachedValueBoard(leagueId);
-    return new Map(board.assets.filter((a) => a.kind !== "pick").map((a) => [a.id, a.value]));
+    return boardValues(board);
   } catch {
     return new Map();
   }
 }
 
+/* ---------- ready-made player values ---------- */
+
+const valuesKey = (leagueId: string) => `trade-values:v1:${leagueId}`;
+/** How old the saved values may get before an open asks for new ones (after the reply). Football's are also kept current by the value-board-warm job. */
+const VALUES_REFRESH_MS = { nfl: 4 * 60 * 60_000, daily: 10 * 60_000 };
+
+/** Keep just the numbers from a value board: about 20 KB, where the whole board is about 700 KB. */
+export async function saveTradeValues(leagueId: string, values: Map<string, number>): Promise<void> {
+  if (!values.size) return;
+  const db = await admin();
+  await db.from("lab_cache").upsert({ key: valuesKey(leagueId), payload: { v: Object.fromEntries(values) }, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+}
+
+/** The saved values whatever their age, or null when this league has never had any. Two small reads at most, never a build. */
+async function savedValues(leagueId: string, sport: "nfl" | DailySport): Promise<{ values: Map<string, number>; ageMs: number } | null> {
+  const db = await admin();
+  const { data } = await db.from("lab_cache").select("payload, built_at").eq("key", valuesKey(leagueId)).maybeSingle();
+  const v = (data?.payload as { v?: Record<string, number> } | null)?.v;
+  if (v) return { values: new Map(Object.entries(v)), ageMs: Date.now() - Date.parse(data!.built_at) };
+  if (sport !== "nfl") return null;
+  // First open since this was added: take them from the board already saved for this week.
+  const { valueBoardKey, boardValues } = await import("./admin-trade-lab.server");
+  const { data: row } = await db.from("lab_cache").select("payload, built_at").eq("key", await valueBoardKey(leagueId)).maybeSingle();
+  const board = row?.payload as unknown as Parameters<typeof boardValues>[0] | null;
+  if (!board?.assets?.length) return null;
+  const values = boardValues(board);
+  await saveTradeValues(leagueId, values);
+  return { values, ageMs: Date.now() - Date.parse(row!.built_at) };
+}
+
+/**
+ * Trade HQ, built so opening it never waits on heavy work (Dec 26, 2026, Cory: "stuck in this screen for a while").
+ * Player values come from the last saved numbers and are refreshed after the reply; who may trade comes from a saved
+ * answer too (sending an offer checks it exactly, transactions.server assertTradesOpen). `refreshing` = something newer
+ * is on its way, so the screen asks again in a few seconds. Every read here that can run beside another one does.
+ */
 export async function getTradeHub(leagueId: string, userId: string, role: string): Promise<TradeHub> {
   const db = await admin();
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const league = await leagueSport(leagueId);
+  const savedP = savedValues(leagueId, league.sport).catch(() => null);
+  const mineP = import("./team-access.server").then((m) => m.managedTeamIds(userId, leagueId));
+  const startupP = import("./startup-picks.server").then((m) => m.listStartupPicks(leagueId)).catch(() => []);
 
   const [teamsRes, spotsRes, entriesRes, targetsRes, wantsRes, pickRes, blockPickRes, tradesRes] =
     await Promise.all([
@@ -80,19 +119,29 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     abbr: t.abbr ?? "",
     ownerUserId: (t.owner_user_id as string | null) ?? null,
   }));
-  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const mineIds = new Set(await mineP);
   const myTeamId = (teamsRes.data ?? []).find((t) => mineIds.has(t.id))?.id ?? null;
+  const teamIds = teams.map((t) => t.id);
+  const tradeableP = import("./lab-cache.server")
+    .then(async (m) => m.durableFeedMeta(`tradeable:v1:${leagueId}`, 60_000, 24 * 60 * 60_000, async () => ({ t: await (await import("./transactions.server")).tradeableTeams(leagueId, teamIds) })))
+    .catch(() => ({ value: { t: null as string[] | null }, rebuilding: false }));
+  const partiesP = myTeamId
+    ? db.from("league_trade_parties").select("trade_id").eq("team_id", myTeamId).eq("is_proposer", false).is("accepted_at", null).then((r) => r.data ?? [])
+    : Promise.resolve([] as { trade_id: string }[]);
 
   const spots = spotsRes.data ?? [];
   const ids = spots.map((s) => s.player_id);
-  const [players, values] = await Promise.all([
+  const [players, saved] = await Promise.all([
     ids.length
       ? isDailySport(league.sport)
         ? db.from("fantasy_players").select("id, full_name, positions, team_code, headshot_url, injury_status").eq("sport", league.sport).in("id", ids).then((r) => r.data ?? [])
         : db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", ids).then((r) => r.data ?? [])
       : Promise.resolve([]),
-    valueMap(leagueId, league.sport, league.dynasty),
+    savedP,
   ]);
+  // No numbers yet (a new league) and nowhere to work after the reply: build them now, as before.
+  const refreshValues = async () => saveTradeValues(leagueId, await valueMap(leagueId, league.sport, league.dynasty));
+  const oldValues = !saved || saved.ageMs > (league.sport === "nfl" ? VALUES_REFRESH_MS.nfl : VALUES_REFRESH_MS.daily);
 
   const infoById = new Map(
     players.map((p) => {
@@ -130,7 +179,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
         nflTeam: info.team,
         headshot: info.headshot ?? null,
         injury: info.injury,
-        value: values.get(s.player_id) ?? 0,
+        value: saved?.values.get(s.player_id) ?? 0,
         status: entry?.status ?? null,
         note: entry?.note ?? "",
         targetedBy: targetsByPlayer.get(s.player_id) ?? [],
@@ -161,7 +210,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   });
   // Startup draft picks (any league, before/while its first draft runs) come first.
   {
-    const startup = await (await import("./startup-picks.server")).listStartupPicks(leagueId).catch(() => []);
+    const startup = await startupP;
     const names = new Map(teams.map((t) => [t.id, t.abbr || t.name]));
     for (const p of startup) {
       if (p.used) continue;
@@ -177,21 +226,31 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     note: w.note ?? "",
   }));
 
-  const { data: myParties } = myTeamId
-    ? await db.from("league_trade_parties").select("trade_id").eq("team_id", myTeamId).eq("is_proposer", false).is("accepted_at", null)
-    : { data: [] };
-  const waitingIds = new Set((myParties ?? []).map((p) => p.trade_id));
+  const [myParties, tradeable] = await Promise.all([partiesP, tradeableP]);
+  const waitingIds = new Set(myParties.map((p) => p.trade_id));
   const offersForMe = (tradesRes.data ?? []).filter((t) => t.status === "pending" && waitingIds.has(t.id)).length;
 
-  const tradeable = await (await import("./transactions.server")).tradeableTeams(leagueId, teams.map((t) => t.id)).catch(() => null);
+  // Last, so nothing above waits behind it.
+  let valuesComing = false;
+  if (oldValues) {
+    const { runAfterReply } = await import("./background.server");
+    valuesComing = runAfterReply(refreshValues);
+    if (!valuesComing && !saved) {
+      const now = await valueMap(leagueId, league.sport, league.dynasty);
+      await saveTradeValues(leagueId, now);
+      for (const p of hubPlayers) p.value = now.get(p.playerId) ?? 0;
+      hubPlayers.sort((a, b) => b.value - a.value);
+    }
+  }
 
   return {
+    refreshing: valuesComing || tradeable.rebuilding,
     sport: league.sport,
     myTeamId,
     isCommish,
     dynasty: league.dynasty,
     teams,
-    tradeable,
+    tradeable: tradeable.value.t,
     players: hubPlayers,
     picks,
     wants,
@@ -402,7 +461,7 @@ export async function suggestPackages(opts: {
   const league = await leagueSport(opts.leagueId);
   const [{ data: spots }, values, { data: entries }] = await Promise.all([
     db.from(isDailySport(league.sport) ? "fantasy_rosters" : "roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.myTeamId),
-    valueMap(opts.leagueId, league.sport, league.dynasty),
+    savedValues(opts.leagueId, league.sport).catch(() => null).then((s) => s?.values ?? valueMap(opts.leagueId, league.sport, league.dynasty)),
     db
       .from("trade_block_entries")
       .select("player_id, status")

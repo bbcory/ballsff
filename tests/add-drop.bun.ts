@@ -32,7 +32,7 @@ vi.mock("../src/lib/engine.server", () => ({
   assertPositionStartable: async () => null,
 }));
 vi.mock("../src/lib/notify.server", () => ({ notifyLeaguePickup: async (o: unknown) => { G.__pickups.push(o); } }));
-vi.mock("../src/lib/background.server", () => ({ runInBackground: () => false }));
+vi.mock("../src/lib/background.server", () => ({ runInBackground: () => false, runAfterReply: () => false }));
 
 const L = "lg", T = "team-a";
 function setup(roster: string[]) {

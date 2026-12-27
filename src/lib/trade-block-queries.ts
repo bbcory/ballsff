@@ -7,4 +7,6 @@ export const tradeHubQuery = (leagueId: string | null) =>
     queryFn: () => tradeHub({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 30_000,
+    // Shown from the phone's saved copy or the server's at once; ask again shortly while newer numbers are being built.
+    refetchInterval: (q) => (q.state.data?.refreshing && q.state.dataUpdateCount < 20 ? 4_000 : false),
   });
