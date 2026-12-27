@@ -31,4 +31,10 @@ describe("knowing a man of the Cage", () => {
     for (const bad of ["{", "7", '{"men":1,"last":-2}', "null", "[]"]) expect(knownMen({ ...s, getItem: () => bad })).toEqual({ men: [], last: null });
     expect(knownMen(null).men).toEqual([]);
   });
+  it("finds the nineteenth, Boss, in what a phone kept while he had another name", () => {
+    const s = box();
+    s.setItem("bb-park-one-known", '{"men":["regulars0"],"last":19}');
+    const k = knownMen(s), boss = oneMan(k.last!);
+    expect([boss.player.id, boss.player.n, k.men.includes(boss.player.id)]).toEqual(["regulars0", "Boss", true]);
+  });
 });
