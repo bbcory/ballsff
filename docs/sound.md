@@ -35,6 +35,9 @@ quiet living room makes by itself, and louder it comes round every 4.5 seconds. 
 
 ## Recordings
 Only CC0 or public domain, only with Cory's yes. The originals stay outside the repository.
+On the tapes (Dec 27), by Freesound number: 262508 (dribble, wood), 381410 and 708564 (dribble, outdoors), 655323 (swish; also the chain net), 244348 (rim),
+324247 (backboard), 190558 (shoe), 218318 and 538422 (whistles), 94647 (catch; under the ordinary tackle), 635051 (grass), 816987 (hard tackle), and a game horn (buzzer).
+They were picked by numbers (`quality.ts`), not by ear.
 1. `bun scripts/sound/pack.ts find <file>`: where the single sounds in a long recording are.
 2. A plan (`{ "sport", "takes": [{ "id", "file", "from", "long" }] }`), then `bun scripts/sound/pack.ts pack plan.json <folder>`: one m4a a sport into
    `public/sounds/`, at most 1.5 MB (about two minutes), and its list into `tapes.ts`. Windows' own encoder does it (`convert.ps1`), nothing is installed.
