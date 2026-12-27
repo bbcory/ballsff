@@ -91,6 +91,8 @@ export interface Moment {
   do?: TaleEffect[];
   /** Ends its thread with this ending. */
   end?: string;
+  /** What a stretch of the story ends on: it comes before anything else at its moment, also in a career that only stops for the big moments, and though its thread still waits for an answer. */
+  must?: boolean;
 }
 /** What a part hands over. Paths: `src/lib/career/nba/tale/index.ts` and `src/lib/career/nfl/tale/index.ts` export `PACK`; `src/lib/career/tale/shared.ts` exports `SHARED`. */
 export interface TalePack {

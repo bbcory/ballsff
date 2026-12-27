@@ -38,7 +38,8 @@ const both: Test = (n) => !!picks(n).his && !!picks(n).mine;
 export const RIVAL_MOMENTS: Moment[] = [
   {
     id: "nfl.tull.two-coffees", thread: "tull.college", kind: "talk", when: "event", stage: ["college"], place: "office", title: "Two coffees",
-    if: all(tullHere, (n) => year(n) === 0 && week(n) <= 2),
+    // (After move-in day, the shared coach's: first the hallway, then the position room.)
+    if: all(tullHere, (n) => year(n) === 0 && week(n) <= 2 && (!!n.tale.seen["all.promise.move-in"] || !n.tale.people["promiser"])),
     lines: [
       see("You think you're the first one into the position room. You're the second. There's somebody at the table, and two coffees on it."),
       emory((n) => `You're ${me(n)}. I'm Emory. Same position, same class. I thought one of us should be nice about it, so I came early.`),

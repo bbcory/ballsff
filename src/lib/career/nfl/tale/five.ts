@@ -26,7 +26,7 @@ const either = (id: string, t: Test, c: Omit<TaleChoice, "id" | "if" | "do">, ye
 
 const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud" })];
 /** "Mom" or "Dad", as this career has it. */
-const folk = (n: TaleNow) => n.tale.people.parent?.name ?? "Dad";
+const folk = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Dad";
 const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`);
 type End = "came" | "bags" | "away" | "stopped" | "left";
 const goes = (end: End): TaleEffect[] => [
@@ -50,10 +50,7 @@ export const FIVE: Moment[] = [
     lines: [
       see((n) => `${names(n).first} is sitting on his helmet, writing on the tape round his wrist with a marker.`),
       him("Five schools. Alphabetical, so nobody's feelings get hurt.", { mood: "easy" }),
-      see("He holds the wrist up. Then he points the marker at the stands."),
-      him("Third row. The polo shirts. That's four coaches, and every one of them is here for you."),
-      him("One asked me where the bathroom was. I told him. I was very helpful. He did not write it down.", { mood: "easy" }),
-      see("He goes back to the tape."),
+      him("Third row. The polo shirts. Four coaches, all here for you. One asked me where the bathroom was. I was very helpful.", { mood: "easy" }),
       him("If one of them asks who you like playing with. Say my name. Once. You don't have to mean it."),
     ],
     choices: [

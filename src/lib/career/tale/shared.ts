@@ -44,7 +44,7 @@ const MEET: Moment["stage"] = ["hs", "college"];
 
 const PARENT: Moment[] = [
   m("parent", "gutters", {
-    kind: "talk", when: "after-game", stage: ["hs"], place: "home", if: games(1),
+    kind: "talk", when: "after-game", stage: ["hs"], place: "home", if: games(2),
     lines: [
       l("narrator", (n) => `It's ten at night and there are legs in the kitchen window. ${parent(n)} is out there on a ladder, in good shoes, cleaning the gutters with a flashlight.`),
       ...one("game",
@@ -153,7 +153,7 @@ const PROMISE: Moment[] = [
     kind: "talk", when: "event", stage: ["college"], place: "campus", if: all((n) => n.games === 0, after("all.promise.who", 0)),
     lines: [
       l("narrator", "Move-in day. Your new coach is in the hallway, carrying somebody else's lamp."),
-      l("promiser", "What I said at your kitchen table, I'll say again without the table. You're going to start for me. This year."),
+      l("promiser", "What I told you when I came for you, I'll say again here. You're going to start for me. This year."),
       l("promiser", "I don't tell everybody that."),
       l("narrator", "Down the hall there's another freshman, about your size. He gives your coach a thumbs up, like the two of them have a secret."),
     ],

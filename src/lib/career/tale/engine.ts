@@ -11,7 +11,9 @@ import { ROLES } from "../story/types";
 import type { Moment, TaleEffect, TaleGame, TaleLine, TaleNow, TalePack, TalePerson, TaleState } from "./types";
 
 /** A line as it was said: `id` is who (a person's id, "you", "narrator" or a plain name). */
-export type Said = Played["beats"][number] & { id: string; mood?: NonNullable<TaleLine["mood"]> };
+export type Said = Played["beats"][number] & { id: string; mood?: NonNullable<TaleLine["mood"]>; /** A moment goes by before this is said. */ pause?: true };
+/** Written as a line, it is a pause before the next one and never words on the screen. */
+export const PAUSE = "A moment.";
 /** A moment on its way to the screen. It waits in `save.story.queue` with everybody else's, so the phone and the home page need nothing new. */
 export interface TaleShow extends Omit<Played, "beats" | "choices"> {
   beats: Said[];
@@ -75,13 +77,20 @@ export function taleCan(m: Moment, n: TaleNow): boolean {
 
 function speak(lines: TaleLine[], n: TaleNow): Said[] {
   const out: Said[] = [], had = new Set<string>();
+  let waits = false;
   for (const l of lines) {
     if (l.group && had.has(l.group)) continue;
     if (l.if && !l.if(n)) continue;
     const t = typeof l.t === "string" ? l.t : l.t(n);
     if (!t) continue;
     if (l.group) had.add(l.group);
-    out.push({ who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : (n.tale.people[l.who]?.name ?? l.who), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
+    if (l.who === "narrator" && t.trim() === PAUSE) {
+      waits = out.length > 0;
+      continue;
+    }
+    const pause = waits;
+    waits = false;
+    out.push({ ...(pause ? { pause: true as const } : {}), who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : (n.tale.people[l.who]?.name ?? l.who), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
   }
   return out;
 }
@@ -128,12 +137,16 @@ const kept = (p: TaleShow) => ["talk", "phone", "headline"].includes(p.tale.kind
 // ---------------------------------------------------------------- a step
 
 type When = Moment["when"];
-/** The first moment of each thread that can play now, in the packs' order. Nothing from a thread that still waits for him. */
+/**
+ * The first moment of each thread that can play now, in the packs' order. Nothing from a thread that still waits for him: an answer he put off holds back its own thread and no
+ * other. A moment that `must` comes first of all, and though its thread waits: what a stretch of the story ends on is never lost behind a call he hasn't answered.
+ */
 function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>): { pack: TalePack; m: Moment; n: TaleNow } | null {
-  for (const pack of packs) {
-    const n = taleNow(k, pack, s, step);
-    for (const m of pack.moments) if (when.includes(m.when) && !skip.has(m.thread) && taleCan(m, n)) return { pack, m, n };
-  }
+  for (const must of [true, false])
+    for (const pack of packs) {
+      const n = taleNow(k, pack, s, step);
+      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && taleCan(m, n)) return { pack, m, n };
+    }
   return null;
 }
 
@@ -162,9 +175,10 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   const missed = new Map<string, { said: Said[]; q: TaleShow }>();
   let came = 0;
   // (The count is only a stop for a pack that would never end.)
-  for (let i = 0; i < 60 && came < (ahead ? 60 : MOST); i++) {
+  for (let i = 0; i < 60; i++) {
     const x = next(packs, k, s, step, when, busy);
-    if (!x) break;
+    // (Two after one game, the sport's own first. What must come isn't counted out.)
+    if (!x || (!x.m.must && came >= (ahead ? 60 : MOST))) break;
     const { pack, m, n } = x;
     const q = show(m, n, label);
     s = played(k, pack, s, m, step);
@@ -188,7 +202,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
       continue;
     }
     // Light: what asks nothing and ends nothing happened too, he just isn't stopped for it.
-    if (light && !asks && !m.end) {
+    if (light && !asks && !m.end && !m.must) {
       if (kept(q)) s = log(s, q);
       continue;
     }

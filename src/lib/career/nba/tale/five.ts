@@ -284,7 +284,7 @@ const by = (k: number): Test => (n) => earned(n) === k;
 
 const endings: Moment[] = [
   ...versions({
-    id: "nba.bell.sundays", thread: T, kind: "talk", when: "after-game", stage: HS, place: "gym",
+    id: "nba.bell.sundays", thread: T, kind: "talk", when: "after-game", stage: HS, place: "gym", must: true,
     if: all(over, none, sundays), do: [note("bells-sunday-gym"), quiet(false)],
     lines: [
       act((n) => `${B(n)} is waiting by the door with his bag. Everybody else has gone.`),
@@ -294,7 +294,7 @@ const endings: Moment[] = [
     ],
   }, [["lost", by(0), []], ["one", by(1), [rate(1)]], ["two", by(2), [rate(2)]]]),
   ...versions({
-    id: "nba.bell.six-lines", thread: T, kind: "moment", when: "after-game", stage: HS, place: "gym",
+    id: "nba.bell.six-lines", thread: T, kind: "moment", when: "after-game", stage: HS, place: "gym", must: true,
     if: all(over, none, sixLines), do: [note("bell-respects-you"), quiet(false)],
     lines: [
       act("The handshake line. He holds on half a second longer than he has to."),
@@ -304,7 +304,7 @@ const endings: Moment[] = [
     ],
   }, [["lost", by(0), []], ["one", by(1), [rate(1)]], ["two", by(2), [rate(2)]]]),
   ...versions({
-    id: "nba.bell.delivered", thread: T, kind: "moment", when: "after-game", stage: HS, place: "gym",
+    id: "nba.bell.delivered", thread: T, kind: "moment", when: "after-game", stage: HS, place: "gym", must: true,
     if: all(over, none, (n) => !sundays(n) && !sixLines(n)), do: [note("bell-went-cold"), quiet(true)],
     lines: [
       act("The handshake line. He touches your hand without looking, the way he does with everybody."),
@@ -316,12 +316,12 @@ const endings: Moment[] = [
 ];
 const ended = not(none);
 const kept: Moment = {
-  id: "nba.promise.he-said-it", thread: "nba.promise", kind: "headline", when: "event", end: "kept", stage: HS, title: PAPER, if: all(over, ended, mark("promised"), wonIt(5)),
+  id: "nba.promise.he-said-it", thread: "nba.promise", kind: "headline", when: "event", end: "kept", stage: HS, must: true, title: PAPER, if: all(over, ended, mark("promised"), wonIt(5)),
   do: [fans(12), note("kept-the-promise")],
   lines: [act("\"HE SAID IT. THEN HE DID IT.\"")],
 };
 const broke: Moment = {
-  id: "nba.promise.he-got-another", thread: "nba.promise", kind: "headline", when: "event", end: "broken", stage: HS, title: PAPER, if: all(over, ended, mark("promised"), lost(5)),
+  id: "nba.promise.he-got-another", thread: "nba.promise", kind: "headline", when: "event", end: "broken", stage: HS, must: true, title: PAPER, if: all(over, ended, mark("promised"), lost(5)),
   do: [fans(-7), note("broke-the-promise")],
   lines: [act((n) => `"${said(n)}" And under it: "HE GOT ANOTHER."`), bell("i enjoyed it. as instructed", all(talking, not(mark("bell-went-cold"))))],
 };
@@ -330,7 +330,7 @@ const broke: Moment = {
 
 const clean = not(mark("piled-on"));
 const two: Moment = {
-  id: "nba.home.two", thread: "nba.home", kind: "talk", when: "event", end: "fed", stage: HS, place: "gym",
+  id: "nba.home.two", thread: "nba.home", kind: "talk", when: "event", end: "fed", stage: HS, place: "gym", must: true,
   if: all(over, ended),
   lines: [
     act("Outside the gym: Lou's cart, the only light in the lot. Dad is already there, toolbox at his feet, straight from the yard.", (n) => n.save.story.cast.parent !== "Mom"),
