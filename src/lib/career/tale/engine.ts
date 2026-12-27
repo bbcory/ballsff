@@ -17,7 +17,7 @@ export const PAUSE = "A moment.";
 /** A moment on its way to the screen. It waits in `save.story.queue` with everybody else's, so the phone and the home page need nothing new. */
 export interface TaleShow extends Omit<Played, "beats" | "choices"> {
   beats: Said[];
-  choices?: { id: string; t: string; then?: Said[] }[];
+  choices?: { id: string; t: string; then?: Said[]; /** He goes somewhere else: only who speaks there is in the picture. */ away?: true }[];
   tale: { kind: Moment["kind"]; thread: string; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
 }
 export const isTale = (p: Played | undefined): p is TaleShow => !!p && "tale" in p;
@@ -28,6 +28,8 @@ export interface TaleStep {
   /** Games that went by in this step: more than one means he skipped ahead. */
   games?: number;
   last?: TaleGame | undefined;
+  /** What the week was called when the step began ("Rivalry night"): what comes of it is headed with that, not with the week after. */
+  when?: string | undefined;
 }
 
 const MOST = 2;
@@ -103,7 +105,7 @@ export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const who = voices(m);
   const from = beats.find((b) => b.who === "anon")?.name ?? (who[0] ? (n.tale.people[who[0]]?.name ?? who[0]) : "");
   const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
-  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}) }));
+  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
   return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 
@@ -168,7 +170,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   let s = count(k, save, o);
   if (s.storyMode === "off") return { save: s, came: 0 };
   const step = s.story.step + 1, light = s.storyMode === "light", ahead = (o.games ?? 0) > 1;
-  const label = k.world.now(s.world, s.player).when;
+  const label = o.when ?? k.world.now(s.world, s.player).when;
   const when: When[] = o.games ? ["after-game", "event"] : ["event", "between"];
   // Skipping ahead: what would have been said between games is caught up on too.
   if (ahead) when.push("between");

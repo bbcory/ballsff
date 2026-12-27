@@ -97,7 +97,7 @@ const Answers = ({ scene, onPick }: { scene: TaleShow; onPick: (id: string) => v
 function Talk(p: TaleProps) {
   const { scene, save, colors, more, onDone, onLater } = p;
   useHeld();
-  const { cast: all, pics } = useCast(p);
+  const { cast: everyone, pics } = useCast(p);
   const quiet = scene.tale.kind === "moment";
   const asks = !!scene.choices?.length;
   // A scene he skipped before starts at its last words, with the choice under them.
@@ -106,6 +106,10 @@ function Talk(p: TaleProps) {
   const answer = scene.choices?.find((c) => c.id === pick);
   // (An answer nothing comes back to: his own choice is the last word.)
   const lines = (answer ? (answer.then ?? []) : scene.beats).map(said);
+  // Who is in the picture: not somebody who only speaks in an answer he hasn't given, and where an answer takes him somewhere else, only who speaks there.
+  const speaks = (bs: TaleShow["beats"] | undefined) => new Set((bs ?? []).map(said).filter((b) => b.who === "anon").map((b) => b.id));
+  const now = speaks(scene.beats), there = speaks(answer?.then), later = new Set((scene.choices ?? []).flatMap((c) => [...speaks(c.then)]));
+  const all = everyone.filter((w) => (answer?.away ? there.has(w.id) : now.has(w.id) || there.has(w.id) || !later.has(w.id)));
   const l = lines[Math.min(at, lines.length - 1)];
   const last = at >= lines.length - 1;
   const asking = asks && !pick && last;

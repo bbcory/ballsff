@@ -74,7 +74,7 @@ export type TaleEffect =
   | { trust: number }
   /** A door into the sport's world, done by `TalePack.world`. */
   | { world: string; value?: string | number | boolean };
-export interface TaleChoice { id: string; t: string; if?: Test; lines?: TaleLine[]; do?: TaleEffect[] }
+export interface TaleChoice { id: string; t: string; if?: Test; lines?: TaleLine[]; do?: TaleEffect[]; /** Picking it takes him somewhere else: whoever stood with him before is not drawn there, only who speaks there. */ away?: true }
 export interface Moment {
   /** "nba.bell.the-book". Unique for good. */
   id: string;

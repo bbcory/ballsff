@@ -88,6 +88,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [later, setLater] = useState<string[]>([]);
   const [did, setDid] = useState<Practice | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
+  /** The week the notes on screen are from: by the time they are read the world is a week on. */
+  const [notesWhen, setNotesWhen] = useState("");
+  /** Notes that wait until the scene in front of them has been read ("You open the season behind ..." came over the signing table). */
+  const [held, setHeld] = useState<{ notes: string[]; when: string } | null>(null);
+  /** Picked so far on a page where several are picked at once. */
+  const [several, setSeveral] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
   /** The page of the player to open at once, when his home page sent somebody there. */
   const [first, setFirst] = useState<"badges" | "skills" | null>(null);
@@ -155,20 +161,49 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
   const waiting = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
   const scene = waiting[0];
+  // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
+  const unread = waiting.some((q) => !putOff(q));
+  useEffect(() => {
+    if (!held || reading || unread) return;
+    tellNotes(held.notes, held.when);
+    setHeld(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, reading, unread]);
   const next = now.todos[0];
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
   const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
 
+  // One short line goes by on its own. Anything longer waits to be read.
+  const tellNotes = (ns: string[], when: string) => {
+    if (ns.length === 1 && ns[0]!.length < 90) toast(ns[0]);
+    else if (ns.length) (setNotes(ns), setNotesWhen(when));
+  };
   const settle = (out: Out) => {
     set(out.save);
     setTodo(null);
     // His last team's colors: by now he has no team.
     const vote = out.facts.find((f) => f.k === "hof");
     if (vote) return setBye({ vote, colors });
-    // One short line goes by on its own. Anything longer waits to be read.
-    if (out.notes.length === 1 && out.notes[0]!.length < 90) toast(out.notes[0]);
-    else if (out.notes.length) setNotes(out.notes);
+    setSeveral([]);
+    // A scene that must be read now comes first: what the step said waits behind it.
+    const was = new Set(save.story.queue.map((q) => `${q.id}${q.at}`));
+    if (out.notes.length && out.save.storyMode !== "off" && out.save.story.queue.some((q) => !was.has(`${q.id}${q.at}`))) return setHeld({ notes: out.notes, when: now.when });
+    tellNotes(out.notes, now.when);
   };
+  /** Several picked on one page: each is done as if picked alone, one after another, and what they said comes together. */
+  const doSeveral = (t: Todo, ids: string[]) =>
+    work(() => {
+      let s = save, out: Out | null = null;
+      const notes: string[] = [], facts: Out["facts"] = [];
+      for (const option of ids) {
+        if (!kit.world.now(s.world, s.player).todos.find((x) => x.id === t.id)?.options?.some((o) => o.id === option && !o.locked)) break;
+        out = act(kit, s, t.id, { option }, { show: !!arcade });
+        s = out.save;
+        notes.push(...out.notes);
+        facts.push(...out.facts);
+      }
+      if (out) settle({ ...out, notes, facts });
+    });
   /** Some steps play out a whole league's week or summer. The waiting sign gets on screen before the work starts; it only fades in if the work is slow. */
   const work = (f: () => void) => {
     if (busy) return;
@@ -203,6 +238,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const start = (t: Todo) => {
     haptic("light");
     setDid(null);
+    if (held) (tellNotes(held.notes, held.when), setHeld(null));
     // (What his coach has to say before the first game is about that game: it is heard before it, not after.)
     // The new story's word before a game: on screen first, and the game right behind it.
     const told = t.kind === "game" ? beforeGame(kit, save, t.id) : save;
@@ -417,15 +453,34 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
             {(todo.options ?? []).map((o) => (
-              <button key={o.id} type="button" disabled={!!o.locked} onClick={() => (haptic("medium"), doTodo(todo, { option: o.id }))} className="rx-choice disabled:opacity-50" style={o.c ? ({ "--cr-o": o.c } as React.CSSProperties) : undefined} data-team={o.c ? "1" : undefined}>
+              <button
+                key={o.id}
+                type="button"
+                disabled={!!o.locked}
+                aria-pressed={todo.many && o.id !== todo.many.also ? several.includes(o.id) : undefined}
+                onClick={() => {
+                  haptic("medium");
+                  // (Several on one page: a tap picks it or puts it back; the button under them does them all.)
+                  if (!todo.many || o.id === todo.many.also) return doTodo(todo, { option: o.id });
+                  setSeveral((was) => (was.includes(o.id) ? was.filter((x) => x !== o.id) : was.length < todo.many!.n ? [...was, o.id] : was));
+                }}
+                className="rx-choice disabled:opacity-50"
+                style={{ ...(o.c ? ({ "--cr-o": o.c } as React.CSSProperties) : {}), ...(several.includes(o.id) ? { outline: "3px solid var(--primary)", outlineOffset: 2 } : {}) }}
+                data-team={o.c ? "1" : undefined}
+              >
                 <span className="min-w-0 flex-1">
                   <b>{o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                {todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
               </button>
             ))}
           </div>
+          {todo.many && (
+            <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta sticky bottom-3 mt-4 w-full disabled:opacity-50">
+              {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
+            </button>
+          )}
         </Page>
       )}
       {ride && <Ride ask={ride.ask} onDone={ride.open} />}
@@ -474,7 +529,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
-        <Sheet title={now.when} onClose={() => setNotes([])}>
+        <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
           {notes.map((n) => (
             <p key={n} className="mb-2 text-[16px] leading-snug">
               {n}

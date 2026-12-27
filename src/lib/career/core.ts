@@ -122,8 +122,10 @@ export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryN
 /** Lets the story react to where things stand. */
 /** `one`: at most one conversation after a step (the arcade look). */
 function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step: TaleStep = {}): CareerSave {
-  if (s.tale && k.tale) return tellTale(k.tale, k, s, storyNow(k, s, last), one, step);
-  return { ...s, story: advance(k.scenes, s, storyNow(k, s, last), one) };
+  // (What comes of a step is headed with the week it was done in: by now the world is a week on.)
+  const now = { ...storyNow(k, s, last), ...(step.when ? { when: step.when } : {}) };
+  if (s.tale && k.tale) return tellTale(k.tale, k, s, now, one, step);
+  return { ...s, story: advance(k.scenes, s, now, one) };
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
@@ -211,7 +213,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   }
   const n = step.results?.length ?? 0;
   const final = step.results?.at(-1);
-  const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, ...(final ? { last: taleGame(final) } : {}) }));
+  const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, when: k.world.now(s.world, s.player).when, ...(final ? { last: taleGame(final) } : {}) }));
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
     notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
@@ -283,7 +285,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
     const fans = moreFans(followers, met * GOAL_FANS, followersNear(s, now.stage, ovrOf(k, s.player), 65));
     mid2 = { ...mid2, world: g.world, player: { ...mid2.player, points: mid2.player.points + g.points }, story: { ...mid2.story, followers: fans } };
   }
-  const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, last: taleGame(r, ask.role.starter) }));
+  const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];
   return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }

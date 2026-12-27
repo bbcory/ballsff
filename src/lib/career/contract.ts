@@ -551,6 +551,8 @@ export interface Todo {
   note?: string;
   /** For choice/decision/contract: what he can pick. */
   options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
+  /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
+  many?: { n: number; /** What the button says once he has picked. */ go: string; also?: string };
 }
 
 export interface Now {

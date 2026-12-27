@@ -153,11 +153,11 @@ const film: Moment = {
   lines: [tays((n) => `${b(n)} plays tonight. 7. i've got a ride`), say(COACH, "Film at 7. Everyone.")],
   choices: [
     pick("film", "Go to film.", [act("Seven o'clock. The projector hums. You are in the second row, and one chair behind you is empty.")], [coach(2), note("went-to-film")]),
-    pick("watch", "Go and watch him.", [
+    { ...pick("watch", "Go and watch him.", [
       act((n) => `The top row of ${B(n)}'s gym. Warm-ups below. He looks up and finds you.`),
       ...first("look", act("He looks. Then he looks away, and doesn't look up again.", silent), act("After his first basket he points up at the top row, once, without looking.")),
-      say(COACH, "You start on the bench tomorrow. You know why."),
-    ], [near(1), coach(-2), note("came-to-watch"), door("sit-next")]),
+      act('A text from your coach: "You start on the bench tomorrow. You know why."'),
+    ], [near(1), coach(-2), note("came-to-watch"), door("sit-next")]), away: true },
   ],
 };
 /** Then one thing he does because of you. Only the first that is true. */
@@ -188,7 +188,7 @@ const chair: Moment = {
   if: all(inWeek(3), not(yours)),
   lines: [act((n) => `The paper: "${BB(n)} DOWN. ANKLE. A DOUBT FOR FRIDAY."`), tays("he landed on somebody's foot. he tried to stay in. they carried him")],
   choices: [
-    pick("go", "Go to his gym. (You'd miss shootaround.)", [
+    { ...pick("go", "Go to his gym. (You'd miss shootaround.)", [
       act((n) => `His gym, empty. ${B(n)} is on a bench under the basket, ankle taped, shooting from the bench. Balls everywhere.`),
       bell("If you're here to look at it, it's the left one."),
       act("You pick up a ball and pass it to him. He shoots. You get the rebound. You pass. He shoots."),
@@ -198,7 +198,7 @@ const chair: Moment = {
         bell("You can't tell anybody I shoot better sitting down.")),
       act("He shoots. It goes in.", mark("was-quoted")),
       bell("That's what volume looks like. You can print that.", mark("was-quoted")),
-    ], [near(2), coach(-1), note("showed-up"), quiet(false)]),
+    ], [near(2), coach(-1), note("showed-up"), quiet(false)]), away: true },
     pick("text", "Text him: \"get right.\"", [act("Under your message: Delivered.")], [note("texted")], silent),
     pick("text-him", "Text him: \"get right.\"", [bell("k")], [near(1), note("texted")], talking),
     pick("easier", "Tell Pruitt: \"Guess Friday got easier.\"", [act("Tomorrow's page is one word, in quotes: EASIER."), tays("that one wasn't you")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
