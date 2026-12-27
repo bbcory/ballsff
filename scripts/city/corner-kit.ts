@@ -279,8 +279,9 @@ export class Atlas {
   /** The sheet as the graphics chip takes it: color, and the shine in the fourth channel. */
   solid(keep: Keep, aniso: number): THREE.Texture {
     const a = this.c.getImageData(0, 0, this.w, this.h);
-    const b = this.g.getImageData(0, 0, this.w, this.h).data;
-    for (let i = 0; i < b.length; i += 4) a.data[i + 3] = b[i]!;
+    // (Four numbers at a time: one by one it was half a second of a slow phone.)
+    const [to, from] = [new Uint32Array(a.data.buffer), new Uint32Array(this.g.getImageData(0, 0, this.w, this.h).data.buffer)];
+    for (let i = 0; i < to.length; i++) to[i] = (to[i]! & 0xffffff) | (from[i]! << 24);
     const t = keep(new THREE.DataTexture(new Uint8Array(a.data.buffer), this.w, this.h, THREE.RGBAFormat, THREE.UnsignedByteType));
     return dress(t, aniso);
   }
