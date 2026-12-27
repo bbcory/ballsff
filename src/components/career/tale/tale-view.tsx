@@ -1,0 +1,212 @@
+/**
+ * Career, the new story, on screen: a talk (a place, two or three people, a camera that cuts to whoever speaks), a face-off before a game, and a
+ * moment with nothing but a caption. Its texts and headlines are the phone and the paper that were already here (story-view.tsx).
+ */
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ChevronRight } from "lucide-react";
+import type { CareerSave } from "@/lib/career/contract";
+import type { Said, TaleShow } from "@/lib/career/tale/engine";
+import { haptic } from "@/lib/haptics";
+import { ArcadePlace, useArcade } from "../arcade-place";
+import { StoryView } from "../story-view";
+import { Extra } from "./extra";
+import { modelOf, someone, useStills, type Colors, type Someone } from "./people";
+import "./tale.css";
+
+export interface TaleProps {
+  scene: TaleShow;
+  save: CareerSave;
+  colors: Colors;
+  /** How many wait after this one. */
+  more: number;
+  /** Through with it; `pick` when it asked something. */
+  onDone: (pick?: string) => void;
+  /** Not now: what it asks stays waiting for him. */
+  onLater: () => void;
+}
+const said = (b: TaleShow["beats"][number]) => b as Said;
+
+export function TaleView(p: TaleProps) {
+  const { scene } = p;
+  if (scene.tale.kind === "phone" || scene.tale.kind === "headline") {
+    const short = scene.tale.brief && scene.beats.length > 2 ? { ...scene, beats: scene.beats.slice(-2) } : scene;
+    return <StoryView scene={short} me={p.save.player} colors={p.colors} more={p.more} onDone={p.onDone} onSkipAll={p.onLater} />;
+  }
+  return createPortal(
+    <div className="rebuild gmd cr-story" role="dialog" aria-modal="true" aria-label={scene.title ?? (scene.name || "Story")} data-no-pull data-no-swipe-back>
+      {scene.tale.kind === "faceoff" ? <FaceOff {...p} /> : <Talk {...p} />}
+    </div>,
+    document.body,
+  );
+}
+
+/** Everybody in it, with a picture each as it gets ready. */
+function useCast({ scene, save, colors }: TaleProps) {
+  const cast = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id) names.set(b.id, b.name);
+    for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
+    return [...names].slice(0, 2).map(([id, name]) => someone(save, id, name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene.id]);
+  const me = save.player;
+  const pics = useStills([{ id: "me", model: me, colors }, ...cast.filter((w) => !w.flat).map((w) => modelOf(w, me, colors))]);
+  return { cast, pics };
+}
+function Body({ w, pic, c, x, quiet, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; mood?: string | undefined }) {
+  const flat = w?.flat || pic === null;
+  return (
+    <span className="ct-one" data-kid={w?.flat === "kid" ? "1" : undefined} data-quiet={quiet ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
+      {flat ? <Extra w={w ?? { id: "me", name: "", seed: 1, skin: "#8d5524", mate: true, flat: "man" }} c={c} mood={mood} /> : pic ? <img src={pic} alt="" draggable={false} /> : null}
+    </span>
+  );
+}
+function Place({ place, colors }: { place: string; colors: Colors }) {
+  return useArcade() ? (
+    <ArcadePlace place={place} c={colors.c} c2={colors.c2} />
+  ) : (
+    <div className="cr-stage-bg" aria-hidden>
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+/** No scrolling behind it, and Escape or the phone's back does what "not now" does. */
+function useHeld() {
+  useEffect(() => {
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => void (document.body.style.overflow = was);
+  }, []);
+}
+const Answers = ({ scene, onPick }: { scene: TaleShow; onPick: (id: string) => void }) => (
+  <div className="cr-answers">
+    {scene.choices!.map((c) => (
+      <button key={c.id} type="button" onClick={(e) => (e.stopPropagation(), haptic("medium"), onPick(c.id))}>
+        {c.t}
+      </button>
+    ))}
+  </div>
+);
+
+function Talk(p: TaleProps) {
+  const { scene, save, colors, more, onDone, onLater } = p;
+  useHeld();
+  const { cast, pics } = useCast(p);
+  const quiet = scene.tale.kind === "moment";
+  const asks = !!scene.choices?.length;
+  // A scene he skipped before starts at its last words, with the choice under them.
+  const [at, setAt] = useState(scene.tale.brief && asks ? scene.beats.length - 1 : 0);
+  const [pick, setPick] = useState<string | null>(null);
+  const answer = scene.choices?.find((c) => c.id === pick);
+  // (An answer nothing comes back to: his own choice is the last word.)
+  const lines = (answer ? (answer.then ?? []) : scene.beats).map(said);
+  const l = lines[Math.min(at, lines.length - 1)];
+  const last = at >= lines.length - 1;
+  const asking = asks && !pick && last;
+  const x = cast.length > 1 ? [20, 48] : [27];
+  const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
+  const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
+  const next = () => {
+    if (asking) return;
+    if (!last) return setAt(at + 1);
+    onDone(pick ?? undefined);
+  };
+  const choose = (id: string) => {
+    if (!scene.choices!.find((c) => c.id === id)?.then?.length) return onDone(id);
+    setPick(id);
+    setAt(0);
+  };
+  const skip = () => {
+    if (pick) return onDone(pick);
+    if (!asks) return onDone();
+    if (asking) return onLater();
+    setAt(scene.beats.length - 1);
+  };
+  return (
+    <div className="ct" data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} onClick={next}>
+      <div className="ct-top">
+        <span>{scene.title ?? scene.when}</span>
+        <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>
+          {asking ? "Later" : "Skip"}
+        </button>
+      </div>
+      <div className="ct-set">
+        <div className="ct-cam" data-cam={cam}>
+          <Place place={scene.place ?? "tunnel"} colors={colors} />
+          {cast.map((w, i) => (
+            <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} mood={l?.id === w.id ? l.mood : undefined} />
+          ))}
+          <Body w={null} pic={pics["me"]} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} />
+        </div>
+      </div>
+      <div className="ct-say" data-who={l?.who} aria-live="polite">
+        {l && l.who !== "narrator" && !quiet && <b>{l.who === "me" ? save.player.first : l.name}</b>}
+        {l && <p>{l.t}</p>}
+        {asking ? (
+          <Answers scene={scene} onPick={choose} />
+        ) : (
+          <button type="button" className="ct-next" onClick={(e) => (e.stopPropagation(), next())}>
+            {last ? (more > 0 ? "Tap for what's next" : "Tap to go on") : "Tap"}
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** How long a face-off without a choice stands (ms). A tap ends it sooner. */
+const HOLD = 7500;
+function FaceOff(p: TaleProps) {
+  const { scene, save, colors, onDone, onLater } = p;
+  useHeld();
+  const { cast, pics } = useCast(p);
+  const [pick, setPick] = useState<string | null>(null);
+  const asks = !!scene.choices?.length;
+  const answer = scene.choices?.find((c) => c.id === pick);
+  const lines = [...scene.beats, ...(answer?.then ?? [])].map(said);
+  const theirs = lines.filter((l) => l.who !== "me").at(-1), mine = answer && !answer.then?.some((b) => b.who === "me") ? answer.t : lines.filter((l) => l.who === "me").at(-1)?.t;
+  const w = cast[0];
+  const over = !asks || !!pick;
+  useEffect(() => {
+    if (!over) return;
+    const t = window.setTimeout(() => onDone(pick ?? undefined), pick ? HOLD * 0.6 : HOLD);
+    return () => window.clearTimeout(t);
+    // (Once: everything else about it stands still.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
+  const side = (me: boolean, body: ReactNode, name: string, t: string | undefined, fc: string) => (
+    <section className="ct-face" data-me={me ? "1" : undefined} style={{ "--fc": fc } as React.CSSProperties}>
+      {body}
+      <div>
+        <b>{name}</b>
+        {t && <p key={t}>{t}</p>}
+      </div>
+    </section>
+  );
+  const them = w?.mate || w?.flat ? colors.c2 : "#4a5262";
+  return (
+    <div className="ct" data-kind="faceoff" onClick={() => over && onDone(pick ?? undefined)}>
+      <div className="ct-top">
+        <span>{scene.title ?? scene.when}</span>
+        <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), over ? onDone(pick ?? undefined) : onLater())}>
+          {over ? "Skip" : "Later"}
+        </button>
+      </div>
+      {side(false, w ? <Body w={w} pic={pics[w.id]} c={colors.c} mood={theirs?.mood} /> : null, theirs?.who === "narrator" ? "" : (w?.name ?? ""), theirs?.t, them)}
+      {side(true, <Body w={null} pic={pics["me"]} c={colors.c} />, save.player.first, mine, colors.c)}
+      <div className="ct-foot">
+        {over ? (
+          <div className="ct-time" style={{ "--for": `${pick ? HOLD * 0.6 : HOLD}ms` } as React.CSSProperties}>
+            <i />
+          </div>
+        ) : (
+          <Answers scene={scene} onPick={setPick} />
+        )}
+      </div>
+    </div>
+  );
+}

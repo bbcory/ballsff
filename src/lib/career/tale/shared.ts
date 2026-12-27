@@ -38,15 +38,15 @@ const PARENT: Moment[] = [
   m("parent", "gutters", {
     kind: "talk", when: "after-game", stage: ["hs"], place: "home", if: games(1),
     lines: [
-      l("narrator", (n) => `It's ten at night and there's a ladder against the house. ${parent(n)} is on it, in good shoes, cleaning the gutters with a flashlight.`),
+      l("narrator", (n) => `It's ten at night and there are legs in the kitchen window. ${parent(n)} is out there on a ladder, in good shoes, cleaning the gutters with a flashlight.`),
       ...one("game",
         ["parent", "I watched the whole thing back already. You waved at somebody in the second half. Was that me?", won],
         ["parent", "I wasn't going to say anything about tonight. I'm not saying anything. I'm doing the gutters."]),
       l("parent", "I can't sit down after these. I tried. I sat down, and then I was up here."),
-      l("narrator", "A handful of wet leaves lands next to your foot."),
+      l("narrator", "A handful of wet leaves comes in through the window and lands in the sink."),
     ],
     choices: [
-      c("hold", "Hold the ladder", [l("narrator", "It wobbles less. That isn't why you're holding it."), l("parent", "Left a little. No. Your other left.", { mood: "easy" })], close("parent", 10), did("parent.ladder")),
+      c("hold", "Hold the ladder", [l("narrator", "You go out in your socks. It wobbles less. That isn't why you're holding it."), l("parent", "Left a little. No. Your other left.", { mood: "easy" })], close("parent", 10), did("parent.ladder")),
       c("film", "\"I've got film to watch\"", [l("parent", "Go. Go on. There's a plate in the oven."), l("narrator", "You hear the ladder scrape from one side of the house to the other until past eleven.")], close("parent", -6), respect("parent", 5), did("parent.film")),
       c("pay", "\"We could pay a man to do that\"", [l("parent", "With what?"), l("narrator", "It's quiet up there for a second. \"When you're rich,\" the voice on the ladder says. \"Then we'll have a man.\"")], close("parent", 3), did("parent.a-man")),
     ],
