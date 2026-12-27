@@ -1488,8 +1488,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {/* How the trip ended. */}
         {word && (
-          <div key={word.id} className="pointer-events-none absolute inset-x-0 top-[30%] text-center">
-            <span style={standing(word.text)} className={`nbp-pop inline-block font-display text-5xl leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
+          <div key={word.id} className={`pointer-events-none absolute inset-x-0 ${arcade && online?.career ? "top-[10px] pl-[66%] pr-2 text-right" : "top-[30%] text-center"}`}>
+            <span style={standing(word.text)} className={`nbp-pop inline-block font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
           </div>
         )}
 
