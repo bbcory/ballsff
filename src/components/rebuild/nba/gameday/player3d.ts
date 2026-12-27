@@ -8,6 +8,7 @@
  *
  * Player space: +z is the way he faces, +y is up, the origin is the floor between his feet. Lengths are feet.
  */
+import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
@@ -4517,7 +4518,7 @@ export class Rig {
   dispose() {
     this.gone = true;
     (this.mesh.skeleton as THREE.Skeleton).dispose();
-    for (const o of this.own) o.dispose();
+    for (const o of this.own) (o.dispose(), emptied(o));
     if (this.hair) {
       this.hair.geometry.dispose();
       (this.hair.material as THREE.Material).dispose();
