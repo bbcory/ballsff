@@ -127,7 +127,7 @@ export class AirMan {
    *  this much farther until the ball is there (contact.ts). */
   step(r: Shown, m: Man, w: Air, dt = 1 / 60, other: Rival | null = null, bring?: (dx: number, dy: number) => void, foe: Man | null = null) {
     // (Another ball, another world: nothing of the last one.)
-    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = this.high = null), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
+    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = this.high = null), (this.owes = [0, 0]), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
@@ -161,7 +161,15 @@ export class AirMan {
     if (w.held !== this.id) this.met = null;
     // Out of a bump and still up there: on with the jump where it is by now.
     if (!paired && this.jump && m.leap?.kind === "jump" && !r.doing && w.t - m.leap.at < m.leap.len * 0.9) r.show(this.jump.id, { flip: this.jump.flip, in: 0.1, out: 0.22, from: ((w.t - m.leap.at) * (DOWN / m.leap.len)) / DRAWN, speed: DOWN / m.leap.len });
-    if (this.dive && !this.dive.step(r, m, w.t, dt)) this.dive = null;
+    if (this.dive) {
+      if ((w.feel ?? "A") !== "A") this.dive.falls(m, w.t, dt);
+      if (!this.dive.step(r, m, w.t, dt)) (this.owes = this.dive.short), (this.dive = null);
+      else this.owes = this.dive.short;
+    } else if (this.owes[0] || this.owes[1]) {
+      // (Up again with something of it left: he makes it up as he runs.)
+      const far = Math.hypot(...this.owes), q = Math.max(0, 1 - (4 * dt) / Math.max(1e-3, far));
+      this.owes = q < 0.01 ? [0, 0] : [this.owes[0] * q, this.owes[1] * q];
+    }
     // One at the top of his jump, nobody up there with him: it has a drawing of its own.
     const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
     // (Not one of his last two: then it is one of his other jumps.)
@@ -212,6 +220,8 @@ export class AirMan {
 
   /** The dive he is in, from the press until he runs. */
   private dive: DiveShow | null = null;
+  /** Where he is drawn against where the game has him (yards, map), in a dive and until he has made it up (air-dives.ts `short`). */
+  owes: [number, number] = [0, 0];
   /** The way he has to be turned for it (radians, as `dir`); null: as the rules have him. */
   get face(): number | null {
     return this.dive?.face ?? null;
