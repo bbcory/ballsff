@@ -1311,6 +1311,22 @@ function skinTone(hex: string): THREE.Color {
   );
   return c;
 }
+/**
+ * What anybody made on this page has needed of the paint so far. The rest is left out of the text before the phone builds it: building took seconds, and
+ * most of them were for tattoos nobody there had. It only grows, so the men made together share one version. "old": the first patterns; "sleeve": the sheet of
+ * drawings, one or many; "foot": football's clothes.
+ */
+const worn = new Set<string>();
+/** The paint without what nobody has on. Every cut leaves the same picture for whoever is here. */
+function cutPaint(glsl: string, paint: string): [string, string] {
+  const ink = worn.has("old") || worn.has("sleeve");
+  if (!ink) glsl = glsl.replace("float inkAt( vec3 r ) {", "float inkAt( vec3 r ) { return 0.0;");
+  if (!worn.has("old")) glsl = glsl.replace("return tat( int( A.w ), u, v ); }", "return 0.0; }");
+  // (A single drawing is left in whenever the sheet is: cutting it moved a few points on the hands.)
+  if (!worn.has("sleeve")) glsl = glsl.replace("if ( v < B.x || v > B.y || textureSize", "if ( true || textureSize");
+  if (!worn.has("foot")) paint = paint.replace(/kind == (\d+)/g, (m, n) => ([K.fshirt, K.fpants, K.helmet, K.cage].some((f) => f === Number(n)) ? "false" : m));
+  return [glsl, paint];
+}
 function bodyMat(
   l: Paint,
   kitPic: THREE.Texture,
@@ -1340,6 +1356,9 @@ function bodyMat(
   const natural = tint(l.beard).getHSL({ h: 0, s: 0, l: 0 });
   const k = l.kit;
   const inks = INK_AT.map((p) => inkSpec(l.ink[p], p));
+  for (const i of inks) if (i[0]) worn.add(i[0] === 1 ? "old" : "sleeve");
+  // (Football makes its men one by one, some after the first was built: it keeps the tattoos in, or a second build could land in play.)
+  if (l.football) for (const w of ["foot", "old", "sleeve"]) worn.add(w);
   const u = {
     ...mapUniforms(l.map),
     kitT: { value: kitPic },
@@ -1410,9 +1429,9 @@ function bodyMat(
         "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${glsl}`)
+      .replace("#include <common>", `#include <common>\n${cutPaint(glsl, paint)[0]}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
-      .replace("#include <map_fragment>", gold ? golden(paint) : paint)
+      .replace("#include <map_fragment>", cutPaint(glsl, gold ? golden(paint) : paint)[1])
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       // A bright edge from behind and above, so he stands out from anything.
       .replace(
@@ -1420,7 +1439,7 @@ function bodyMat(
         (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => (st ? `arcade-6-${st.key}` : "arcade-6");
+  m.customProgramCacheKey = () => `${st ? `arcade-6-${st.key}` : "arcade-6"}+${[...worn].sort().join(".")}`;
   return m;
 }
 /**
