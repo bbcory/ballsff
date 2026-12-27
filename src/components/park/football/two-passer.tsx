@@ -1,5 +1,6 @@
 /** TWO ON TWO: who throws for you. Four faces, one tap. */
 import { type PasserId, PASSERS } from "@/lib/park/football/lot-looks";
+import { HOW } from "@/lib/park/football/two/how";
 
 export function TwoPasser({ who, onPick }: { who: PasserId | null; onPick: (id: PasserId) => void }) {
   return (
@@ -10,6 +11,7 @@ export function TwoPasser({ who, onPick }: { who: PasserId | null; onPick: (id: 
           <button key={p.id} type="button" aria-pressed={who === p.id} onClick={() => onPick(p.id)} className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 bg-surface px-2 py-3 text-center ${who === p.id ? "border-warning" : "border-border"}`}>
             <img src={`/park/qb/${p.id}.webp`} alt="" width={96} height={96} className="h-24 w-24 rounded-xl bg-background" draggable={false} />
             <span className="font-display text-2xl leading-none text-foreground">{p.n}</span>
+            <span className="text-balance text-[13px] font-semibold leading-tight text-muted-foreground">{HOW[p.id]}</span>
           </button>
         ))}
       </div>
