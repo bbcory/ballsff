@@ -5,13 +5,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameAsk } from "@/lib/career/contract";
+import type { RideMessage } from "@/lib/career/tale/ride";
 import { Ride } from "./ride";
 import type { SeatScene } from "./seat3d";
 
 /** The ride is seen at least this long, so that it isn't a flash. */
 const RIDE = 1300;
 
-export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void }) {
+export function RideAndSeat({ ask, message, onDone }: { ask: GameAsk; /** On the way a message comes: the seat waits until he has put the phone away. */ message?: RideMessage | undefined; onDone: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<SeatScene | null>(null);
   const [there, setThere] = useState(false);
@@ -20,6 +21,9 @@ export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void 
   const done = useRef(onDone);
   done.current = onDone;
   const went = useRef(false);
+  /** The seat, built and held while he still reads. */
+  const held = useRef<SeatScene | null>(null);
+  const show = useRef<(s: SeatScene) => void>(() => undefined);
   const go = () => {
     if (went.current) return;
     went.current = true;
@@ -30,6 +34,15 @@ export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void 
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     let gone = false;
+    show.current = (s) => {
+      scene.current = s;
+      s.onSay = (line, x, y) => setSays(line ? { line, x, y } : null);
+      s.onLight = (k) => light.current && (light.current.style.opacity = String(k));
+      s.onEnd = go;
+      setThere(true);
+      s.size();
+      s.start();
+    };
     const began = performance.now();
     void import("./seat3d")
       .then((m) => (gone || !canvas.current ? null : m.SeatScene.make(canvas.current, ask, () => gone || went.current)))
@@ -37,13 +50,8 @@ export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void 
         if (!s) return;
         await new Promise((ok) => setTimeout(ok, Math.max(0, RIDE - (performance.now() - began))));
         if (gone || went.current) return s.dispose();
-        scene.current = s;
-        s.onSay = (line, x, y) => setSays(line ? { line, x, y } : null);
-        s.onLight = (k) => light.current && (light.current.style.opacity = String(k));
-        s.onEnd = go;
-        setThere(true);
-        s.size();
-        s.start();
+        if (message) held.current = s;
+        else show.current(s);
       })
       .catch(() => undefined);
     const size = () => scene.current?.size();
@@ -52,7 +60,8 @@ export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void 
       gone = true;
       window.removeEventListener("resize", size);
       scene.current?.dispose();
-      scene.current = null;
+      held.current?.dispose();
+      scene.current = held.current = null;
     };
   }, [ask]);
   return (
@@ -72,7 +81,18 @@ export function RideAndSeat({ ask, onDone }: { ask: GameAsk; onDone: () => void 
         </button>,
         document.body,
       )}
-      {!there && <Ride ask={ask} onDone={go} />}
+      {!there && (
+        <Ride
+          ask={ask}
+          message={message}
+          onDone={() => {
+            const s = held.current;
+            held.current = null;
+            if (message && s) show.current(s);
+            else go();
+          }}
+        />
+      )}
     </>
   );
 }
