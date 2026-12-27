@@ -33,7 +33,7 @@ import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
-import { OnePasser, type OneRules, type Passer, PasserShow } from "./passer";
+import { lotPasser, OnePasser, type OneRules, type Passer, PasserShow } from "./passer";
 import { feelOf, type Look, LOOKS } from "./feel";
 import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -4223,10 +4223,13 @@ export class Stage {
     r.show(id, { flip: turn(r.heading, Math.atan2(e.x - d.x, e.y - d.y)) > 0, in: 0.13, out: 0.25 });
   }
   /** The quarterback before he throws (arcade): how he stands and drops, a pump if he lined one up and kept it, a man looked off. */
+  private lotEyes: PasserShow | null = null;
+  private step9 = 1 / 60;
   private pocket(sim: PlaySim, r: Rig, aims: boolean) {
     const q = sim.qb;
     if (!arcadeFootball() || sim.phase !== "live" || sim.ball.held !== q.id || sim.ball.air) {
       r.pocket = r.eyed = null;
+      if (this.lotEyes) r.toBall = this.lotEyes = null;
       return;
     }
     const at = pocketOf(this.heatOn(sim).near, r.pocket?.at);
@@ -4243,6 +4246,11 @@ export class Stage {
     if (step) {
       r.stepped = this.now;
       r.show(step, { top: true, in: 0.1, out: 0.22 });
+    }
+    // (Five on five at the Lot: he looks as TWO ON TWO's quarterback does, passer.ts. A look of the big game's on top would turn him twice.)
+    if (parkField() && !sim.free) {
+      const best = Math.max(0, ...sim.targets.map((x) => sim.rings[x.id] ?? 0));
+      return (this.lotEyes ??= new PasserShow()).step(r, lotPasser({ id: q.id, eyes: sim.eyes, t: sim.t, best, near: this.heatOn(sim).near, speed: Math.hypot(q.vx, q.vy) }), sim.t, this.step9, q, (id) => sim.byId.get(id), r.about(q), Math.round(sim.o.los * 7) + this.toGo * 131);
     }
     const man = sim.eyes ? sim.byId.get(sim.eyes) : undefined;
     if (!man) return;
@@ -5359,7 +5367,7 @@ export class Stage {
         if (thrower?.who === e.id && sim.free) this.passing.step(rig, thrower, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig));
         else if (this.threw1?.passer.who === e.id) this.passing.step(rig, this.threw1.passer, sim.t, dt, e, (id) => sim.byId.get(id), rig.about(e), this.when(sim, rig), this.threw1.way < 0 ? Math.PI : 0, Math.hypot(e.vx, e.vy) > 2), (this.wasPasser = e.id);
         else if (this.wasPasser === e.id) this.passing.rest(rig), (this.wasPasser = null);
-        else if (e === sim.qb) this.pocket(sim, rig, aims);
+        else if (e === sim.qb) (this.step9 = dt), this.pocket(sim, rig, aims);
         if (sim.free && thrower?.open.includes(e.id) && !rig.doing) rig.want = { kind: "wave", arm: e.x > sim.qb.x ? 0 : 1, x: 0, y: 0, z: 0, k: 1 };
         rig.aiming = aims;
         // (Going for a ball on the ground, he has nothing else on his mind.)

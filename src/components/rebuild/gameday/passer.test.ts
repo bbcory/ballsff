@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Man } from "./football-moves";
-import { OnePasser, type OneRules, type Passer, type PasserRig, PasserShow } from "./passer";
+import { OnePasser, type OneRules, type Passer, type PasserRig, PasserShow, BEGS, lotPasser } from "./passer";
 
 const him = { id: "q", seed: 7, H: 1.9, wt: 215, agi: 70 } as unknown as Man;
 const at = { a: { x: -10, y: 15 }, b: { x: 10, y: 15 } } as Record<string, { x: number; y: number }>;
@@ -70,5 +70,15 @@ describe("the quarterback of free football", () => {
     const { shown, r } = played((t) => ({ begs: t > 0.2 && t < 0.8 }), 1.2);
     expect(shown.map(([, id]) => id)).toEqual(["clArms", "quit"]);
     expect(r.doing).toBe("");
+  });
+});
+
+describe("five on five at the Lot", () => {
+  const q = { id: "qb", eyes: "wr1", t: 1, best: 1, near: 9, speed: 0 };
+  it("he looks at his man, and his arms go out only when nobody gets open and nobody is near him", () => {
+    expect(lotPasser(q)).toMatchObject({ who: "qb", does: "stands", looks: "wr1", begs: false, throws: null });
+    const late = { ...q, t: BEGS.from + 0.1 };
+    expect(lotPasser(late).begs).toBe(true);
+    for (const no of [{ best: 2 }, { near: 2 }, { speed: 4 }]) expect(lotPasser({ ...late, ...no }).begs).toBe(false);
   });
 });
