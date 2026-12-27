@@ -13,10 +13,11 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull, person } from "./full";
-import { BOSS } from "./hoops-paint";
+import { tonight } from "./hoops-boss";
+import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
-import { cageBoss, doorSays, openGame } from "./hoops-cage";
+import { doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { across, leaves, MEET, saysWay, town } from "./town";
@@ -28,7 +29,6 @@ let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), nu
 const night = q.get("hour") === "night";
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
-if (WALK) Object.assign(BOSS, cageBoss());
 const stats: Record<string, unknown> = {};
 const said: string[] = [];
 const tell = (w: string) => void said.push(w);
@@ -381,10 +381,23 @@ if (LIVE) {
       keys.clear();
       show(false);
       enter.style.display = sign.style.display = "none";
-      const boss = BOSS.name;
-      openGame(at.id, night, () => {
-        // (He has beaten that one: another team is on the wall now. The street is built anew behind the last picture.)
-        if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at" && k !== "place").concat([["at", "cage"]]))}`);
+      openGame(at.id, night, async () => {
+        // (Another team's night now: the wall, the board, their shirts and their lane. The street is built anew in the dark, without loading anything.)
+        if (at.id === "cage" && tonight()) {
+          blink.style.transition = "none";
+          blink.style.opacity = "1";
+          const old = now, t1 = performance.now();
+          repaint(Math.min(8, r.capabilities.getMaxAnisotropy()));
+          const t2 = performance.now();
+          now = await stand("street");
+          const t3 = performance.now();
+          u.into(now.scene);
+          now.place.tick(num("t", 40));
+          seen(now);
+          old.gone();
+          stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
+          requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
+        }
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
         [here, inside] = [null, false];
       });
@@ -394,7 +407,7 @@ if (LIVE) {
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
     if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
-    if (!town.on) (window as unknown as { WALK: unknown }).WALK = me;
+    (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
       const held = (k: string) => (keys.has(k) ? 1 : 0);
       const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
