@@ -791,6 +791,54 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
   stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9);
   stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
+  // ── the small things that make it somebody's street ──
+  // Two at THE SHOE WALL's window, one of them here every day to look at the empty box; one at DRIP SHOP's; two waiting at PACK DAY's door.
+  stand(-20.6, 0.5, -8.6, -Math.PI / 2, "#f0b84a", "#27324f", 0, 0.82);
+  stand(-20.9, 0.5, -11.4, -Math.PI / 2 + 0.3, "#3fa8b8", "#20242c", 0, 0.98);
+  stand(-21.2, 0.5, -33.4, -Math.PI / 2 - 0.2, "#f6efe2", "#4a6f9e", 0, 1.0);
+  stand(-21.4, 0.5, -102.2, -Math.PI / 2, "#c8423a", "#3a3a4a", 0, 0.78);
+  stand(-20.2, 0.5, -104.2, -Math.PI / 2 + 0.4, "#7a5aa8", "#20242c", 0, 0.8);
+  // In FRESH CUTS: somebody in the middle chair under a white cape, the barber behind him.
+  stand(-27.1, 2.2, -50.65, Math.PI / 2, "#f6efe2", "#f6efe2", 1, 0.98);
+  stand(-28.5, 0.5, -51.4, Math.PI / 2 - 0.3, "#27324f", "#20242c", 0, 1.02);
+  // On her balcony over the barber's, Mrs. upstairs waters the pots: the can tipped, a thread of water.
+  stand(-22.6, 13.5, -59.2, 0.5, "#e8735a", "#d8c39a", 0, 0.92);
+  {
+    const tin = col("#7fa8b0");
+    tube(-21.9, -58.1, 16.4, 17.3, 0.3, 0.34, tin);
+    bar([-21.8, 16.9, -57.8], [-21.5, 16.5, -57.1], 0.07, tin, 0.04);
+    bar([-21.5, 16.5, -57.1], [-21.6, 15.2, -57.0], 0.025, c3(0.75, 0.9, 1.0));
+  }
+  // The delivery bike on its stand at the kerb, the warm box on the back; a scooter two places down.
+  {
+    const [bx, bz] = [-10.6, -37];
+    const [tyre, frame] = [col("#20242c"), col("#c8423a")];
+    for (const z of [bz - 1.9, bz + 1.9]) T.add(new THREE.TorusGeometry(1.05, 0.09, 4, 14).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+    bar([bx, 1.1, bz + 1.9], [bx, 2.6, bz + 0.5], 0.07, frame);
+    bar([bx, 2.6, bz + 0.5], [bx, 2.5, bz - 1.1], 0.07, frame);
+    bar([bx, 2.5, bz - 1.1], [bx, 1.1, bz - 1.9], 0.07, frame);
+    bar([bx, 1.1, bz + 1.9], [bx, 1.2, bz + 0.2], 0.07, frame);
+    bar([bx, 1.2, bz + 0.2], [bx, 2.6, bz + 0.5], 0.07, frame);
+    bar([bx, 1.2, bz + 0.2], [bx, 2.5, bz - 1.1], 0.07, frame);
+    bar([bx, 2.5, bz - 1.1], [bx, 3.5, bz - 1.0], 0.05, tyre);
+    bar([bx - 0.8, 3.5, bz - 1.0], [bx + 0.8, 3.5, bz - 1.0], 0.05, tyre);
+    slab(bx - 0.3, bx + 0.3, 2.8, 3.0, bz + 0.3, bz + 1.1, tyre);
+    slab(bx - 0.85, bx + 0.85, 2.6, 4.3, bz + 1.3, bz + 3.0, col("#c8423a"));
+    slab(bx - 0.88, bx + 0.88, 3.3, 3.6, bz + 1.27, bz + 3.03, col("#f0b84a"));
+    casters.push({ pole: [bx, bz + 2], h: 4.3, r: 1.2 });
+    const [sx, sz] = [-10.9, -9];
+    for (const z of [sz - 1.5, sz + 1.5]) T.add(new THREE.TorusGeometry(0.55, 0.14, 4, 12).rotateY(Math.PI / 2), tyre, at(sx, 0.7, z));
+    slab(sx - 0.4, sx + 0.4, 0.8, 1.1, sz - 1.0, sz + 1.2, col("#8fd0cc"));
+    slab(sx - 0.5, sx + 0.5, 1.1, 2.2, sz + 0.5, sz + 1.9, col("#8fd0cc"));
+    slab(sx - 0.45, sx + 0.45, 2.2, 2.5, sz + 0.2, sz + 1.9, tyre);
+    bar([sx, 0.8, sz - 1.4], [sx, 3.4, sz - 1.0], 0.1, col("#8fd0cc"));
+    bar([sx - 0.8, 3.4, sz - 1.0], [sx + 0.8, 3.4, sz - 1.0], 0.05, tyre);
+    ball(sx, 2.9, sz - 1.25, 0.24, paleBulb, { glow: c3(5, 4.4, 3), dayGlow: paleBulb }, 0);
+  }
+  // Paper on things: a lost-cat notice and a show on the green box, one taped round the stop's pole.
+  F.wall([-13.55, 1.5, -11.15], [-12.45, 1.5, -11.15], 1.5, L.posters[2]!, { cell: 9 });
+  F.wall([-12.35, 1.3, -11.3], [-12.35, 1.3, -12.3], 1.4, L.posters[5]!, { cell: 9 });
+  F.wall([-18.1, 2.6, -74.45], [-17.1, 2.6, -74.45], 1.4, L.posters[4]!, { cell: 9 });
   // The game: six on the court, two waiting on the bench.
   const game: Person[] = [];
   const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
