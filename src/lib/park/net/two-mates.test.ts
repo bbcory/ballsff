@@ -41,6 +41,37 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(frames[499]).toBe(frames[340]);
     expect(frames[560]!).toBeGreaterThan(frames[499]!);
   }, 60_000);
+  it("one leaves for good in the middle of a down: the other plays the drive to its end with the computer as the second receiver", () => {
+    for (const who of [0, 1] as const) {
+      const stays = 1 - who;
+      let alone = -1, steered = 0, downs = 0, last: unknown = null;
+      const r = playMates({
+        seed: 4, ms: 100, lost: 0.03, how: "slow", bye: [150, who],
+        each: (phones, now) => {
+          const p = phones[stays]!, s = p.sim;
+          if (p.game.alone && alone < 0) alone = now;
+          if (!p.game.alone || !s) return;
+          expect(s.part).toBe("host");
+          expect(p.game.view().waiting).toBe(false);
+          if (s !== last) (last = s), downs++;
+          // (His stick is nobody's any more, and still the second receiver runs: the computer has him.)
+          if (s.phase === "live" && !s.end && (s.far[0] || s.far[1])) steered++;
+        },
+      });
+      // (Told within a moment of his leaving, at 100 ms each way.)
+      expect(alone).toBeGreaterThan(0);
+      expect(alone).toBeLessThan((150 / 60) * 1000 + 600);
+      expect(r.drive[stays]!.over, `seat ${stays} stays`).toBeTruthy();
+      expect(steered).toBe(0);
+      expect(downs).toBeGreaterThan(1);
+    }
+  }, 120_000);
+  it("a friend who is simply not heard any more is taken to be gone after twenty seconds, not before", () => {
+    let at = -1;
+    playMates({ seed: 4, ms: 100, lost: 0, how: "slow", away: [150, 99999], most: 60 * 40, each: (phones, now) => void (phones[0]!.game.alone && at < 0 && (at = now)) });
+    expect(at).toBeGreaterThan(2500 + 19_000);
+    expect(at).toBeLessThan(2500 + 21_500);
+  }, 120_000);
   it("on a perfect line the friend's phone is three steps behind and nothing is ever played again for nothing", () => {
     const r = playMates({ seed: 3, ms: 0, lost: 0 });
     expect(r.over && r.same).toBe(true);

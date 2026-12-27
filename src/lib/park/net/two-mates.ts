@@ -48,7 +48,11 @@ export interface MateWord {
   have?: number;
   p?: [number, number, number][];
   ag?: number;
+  /** From either: this phone's person has left the game for good. */
+  bye?: true;
 }
+/** How long the other phone is not heard before it is taken to be gone for good (ms), and how often a goodbye is said. */
+export const MATES = { gone: 20_000, byes: 3 };
 const q = (v: number) => Math.round(v * 100) / 100;
 const NO_END: AirEnd = { kind: "missed", bobbled: false, timed: null, perfect: false, off: 0, over: false };
 const driveOf = (s: MateSpec): Drive => ({ down: s.down, toGo: s.toGo, over: null, tds: s.tds, n: s.n });
@@ -88,6 +92,8 @@ export class MateDown extends TwoOnTwo {
   says: (kind: LeapKind, seen: number) => number = () => 0;
   /** Copy: his press is done here at once, on the step he made it, before the other phone has said where it counts. */
   local = false;
+  /** The friend is gone for good: the computer plays the second receiver, as it does for one phone alone. */
+  alone = false;
   /** Copy: the other phone has gone on, this down is over here whatever it shows; and it was left before its end had been shown here. */
   left = false;
   unseen = false;
@@ -105,8 +111,9 @@ export class MateDown extends TwoOnTwo {
     const d = driveOf(s), los = DRIVE.goal - d.toGo, k = d.n * 4 + d.down - 1;
     return [{ ...o, los, rng: makeRng(s.seed) }, (k * 5 + d.n) % WAYS.length, k % 2 ? 1 : -1, levelOf(d), DRIVE.goal + DRIVE.deep - los];
   }
-  constructor(private o0: { off: Lineup; def: Lineup; play: Play }, readonly spec: MateSpec, readonly part: "host" | "copy" | "idle", readonly second = part === "copy") {
+  constructor(private o0: { off: Lineup; def: Lineup; play: Play }, readonly spec: MateSpec, readonly part: "host" | "copy" | "idle", readonly second = part === "copy", alone = false) {
     super(...MateDown.lineUp(o0, spec));
+    this.alone = alone;
     this.key = spec.k;
     this.feel = NET.feel;
     this.fixed = true;
@@ -119,6 +126,8 @@ export class MateDown extends TwoOnTwo {
   }
   /** The second receiver is a person's: nobody steers him but his friend's stick, wherever the ball goes. */
   private steers() {
+    // (Alone: the rules' own second receiver again.)
+    if (this.alone) return void ["mateWay", "mateGets", "mateRuns", "helps"].forEach((k) => delete (this as unknown as Record<string, unknown>)[k]);
     const put = (m: Man) => void (m.stick = [this.far[0], this.far[1]]);
     Object.assign(this as unknown as Record<string, unknown>, { mateWay: () => put(this.pal), mateGets: () => put(this.pal), mateRuns: () => put(this.pal), helps: (m: Man) => m === this.pal && put(m) });
   }
@@ -154,6 +163,13 @@ export class MateDown extends TwoOnTwo {
   }
   override get ready() {
     return this.left || (this.part !== "idle" && super.ready);
+  }
+  /** The friend has left for good in the middle of this down: from this step on the computer plays his man. */
+  goesAlone() {
+    this.alone = true;
+    this.far = [0, 0];
+    this.halts = () => false;
+    this.steers();
   }
   /** The other phone has gone on to another down. */
   leave() {
@@ -208,7 +224,7 @@ export class MateDown extends TwoOnTwo {
   /** The down once more from its first step, as the steps and the presses say now; this world is that one from here on. */
   private replay(steps: number) {
     const b = new MateDown(this.o0, this.spec, "copy", false), was = this.end;
-    const mine = { part: this.part, second: this.second, local: this.local, rows: this.rows, cp: this.cp, halts: this.halts, says: this.says, undo: this.undo, pad: this.pad, pend: this.pend, ages: this.ages, old: this.old, replays: this.replays + 1, undone: this.undone, checks: this.checks, wrong: this.wrong, off: this.off, left: this.left, unseen: this.unseen, going: this.going };
+    const mine = { alone: this.alone, part: this.part, second: this.second, local: this.local, rows: this.rows, cp: this.cp, halts: this.halts, says: this.says, undo: this.undo, pad: this.pad, pend: this.pend, ages: this.ages, old: this.old, replays: this.replays + 1, undone: this.undone, checks: this.checks, wrong: this.wrong, off: this.off, left: this.left, unseen: this.unseen, going: this.going };
     const far = this.far;
     [b.rows, b.cp] = [this.rows, this.cp];
     b.snap();
@@ -278,6 +294,8 @@ export interface MatesView {
   waiting: boolean;
   /** This phone runs the downs. */
   runs: boolean;
+  /** The friend has left for good: this phone plays on with the computer as the second receiver. */
+  alone: boolean;
 }
 
 /** The whole game on one phone: the drive, who runs which down, what is said to the other phone and what is made of its words. */
@@ -302,6 +320,23 @@ export class MateDrive {
   private k = 0;
   private last = -1e9;
   private more: number | null = null;
+  /** The friend has left for good (he said so, or was not heard for MATES.gone): this phone runs every down itself from here on. */
+  alone = false;
+  private since: number | null = null;
+  /** This phone's person leaves the game: said a few times, the line may lose one. After it this phone says nothing more. */
+  bye() {
+    if (this.alone) return;
+    for (let i = 0; i < MATES.byes; i++) this.wire.send(this.channel, { seat: this.seat, d: this.drive, dv: this.dv, bye: true } satisfies MateWord);
+    this.alone = true;
+  }
+  private left() {
+    if (this.alone) return;
+    this.alone = true;
+    const cur = this.ball;
+    // (The down it ran goes on with the computer's man. A down it only played back is played again from its snap, by this phone.)
+    if (cur?.part === "host") cur.goesAlone();
+    else if (cur?.part === "copy") cur.leave();
+  }
   /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
   away = false;
 
@@ -312,13 +347,13 @@ export class MateDrive {
     return this.now() - this.heard < NET.quiet;
   }
   view(): MatesView {
-    return { drive: this.drive, waiting: !this.met, runs: this.seat === 0 };
+    return { drive: this.drive, waiting: !this.alone && !this.met, runs: this.alone || this.seat === 0, alone: this.alone };
   }
   private build(spec: MateSpec, o: { off: Lineup; def: Lineup; play: Play }): MateDown {
-    const role = spec.k < 0 ? "idle" : this.seat === 0 ? "host" : "copy", inb = this.inbox;
-    const b = new MateDown(o, spec, role, this.seat === 1);
+    const role = spec.k < 0 ? "idle" : this.alone || this.seat === 0 ? "host" : "copy", inb = this.inbox;
+    const b = new MateDown(o, spec, role, !this.alone && this.seat === 1, this.alone);
     if (role === "host") {
-      b.halts = () => !this.met;
+      b.halts = () => !this.alone && !this.met;
       b.undo = () => {
         // The end that was counted is not the end any more: the drive is where it was until the new end is told.
         if (this.told !== spec.k || !this.before) return;
@@ -340,6 +375,12 @@ export class MateDrive {
   makes(o: { off: Lineup; def: Lineup; play: Play } = this.o): MateDown | null {
     const cur = this.ball, t = this.now(), d = this.drive;
     if (!cur) return this.build({ k: -1, n: 0, down: 1, toGo: DRIVE.toGo, tds: 0, seed: 1 }, o);
+    if (this.alone) {
+      // Alone it runs every down itself: the next one once this one is counted; one it only played back, again from its snap.
+      if (d.over || (cur.part === "host" && (!cur.end || this.told !== cur.key))) return null;
+      this.k = Math.max(this.k, cur.key) + 1;
+      return this.build({ k: this.k, n: d.n, down: d.down, toGo: d.toGo, tds: d.tds, seed: this.seed() }, o);
+    }
     if (this.seat === 0) {
       // It runs the down. Not before the other phone is there, the last one is counted and the friend has seen it out.
       if (d.over || !this.met) return null;
@@ -359,6 +400,7 @@ export class MateDrive {
   wants(s: unknown): boolean {
     const cur = this.ball, inb = this.inbox, t = this.now();
     if (!cur || s !== cur) return false;
+    if (this.alone) return cur.part !== "host" && !this.drive.over;
     if (cur.part === "idle") return this.seat === 0 ? this.met && !this.drive.over : !!inb;
     if (cur.part !== "copy" || !inb || inb.spec.k === cur.key) return false;
     // The other phone has gone on, and this down has been played out here, or is stuck.
@@ -379,17 +421,21 @@ export class MateDrive {
   /** Another drive, from either phone, once this one is over. */
   again() {
     if (!this.drive.over) return;
-    if (this.seat === 1) return void ((this.more = this.drive.n), this.send());
+    if (this.seat === 1 && !this.alone) return void ((this.more = this.drive.n), this.send());
     this.drive = newDrive(this.drive);
     this.dv++;
     this.send();
   }
   /** Call it often (the screen does): a message every TWO.every. */
   tick() {
-    if (this.now() - this.last >= NET.every) this.send();
+    // (Heard once and then not for a long while: he is gone. Nobody is waited for who never came.)
+    const t = this.now();
+    if (this.met || this.heard < 0 || this.away) this.since = null;
+    else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) this.left();
+    if (t - this.last >= NET.every) this.send();
   }
   send() {
-    if (this.away) return;
+    if (this.away || this.alone) return;
     const cur = this.ball, w: MateWord = { seat: this.seat, d: this.drive, dv: this.dv };
     this.last = this.now();
     if (cur?.part === "host") {
@@ -405,7 +451,8 @@ export class MateDrive {
   }
   hear(m: unknown) {
     const w = m as MateWord, cur = this.ball, other = this.seat ? 0 : 1;
-    if (this.away || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
+    if (this.away || this.alone || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
+    if (w.bye === true) return void this.left();
     this.heard = this.now();
     if (this.seat === 1) {
       // The drive is the other phone's to count: only ever a newer one.

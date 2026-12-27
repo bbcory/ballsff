@@ -65,7 +65,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   };
   // (Opened from a friend's invitation: straight to that room. Park online's, with the door below.)
   useEffect(() => {
-    if (footFriendsOn() && invited()?.game === "foot") as((me) => setFriend(me));
+    const i = invited();
+    if (i?.game === "foot" && i.two ? twoOn() && twoFriendsOn() : footFriendsOn() && i?.game === "foot") as((me) => (setMates(!!i?.two), setFriend(me)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // (Read again every time he comes back from a game.)

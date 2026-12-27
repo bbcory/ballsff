@@ -9,7 +9,7 @@
  *
  * Each person plays as his own football player where his phone brought one that passes the check (net/foot-man.ts).
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
@@ -99,12 +99,33 @@ export function FootFriends({
     return () => window.clearTimeout(t);
   }, [other]);
   const g = room.game;
-  if (g && foot && together && two)
+  // TWO ON TWO together stays on this phone's screen until this phone's own person leaves it: the friend leaving (which ends
+  // the room's game) must not take it away, he plays on with the computer (friends-two.tsx).
+  const [mates, setMates] = useState<NonNullable<typeof g> | null>(null);
+  const leftMates = useRef(0);
+  const seed = g && foot && together && two ? g.go.seed : 0;
+  useEffect(() => {
+    if (seed && g && seed !== leftMates.current) setMates((was) => (was?.go.seed === seed ? was : g));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
+  if (mates && two)
     return (
       <Suspense fallback={null}>
-        <TwoMates key={g.go.seed} seat={g.seat >= 3 ? 1 : 0} wire={g.wire} channel={`park-two-${g.code}-${g.go.seed}`} onLeave={() => room.done()} />
+        <TwoMates
+          key={mates.go.seed}
+          seat={mates.seat >= 3 ? 1 : 0}
+          wire={mates.wire}
+          channel={`park-two-${mates.code}-${mates.go.seed}`}
+          onLeave={() => {
+            leftMates.current = mates.go.seed;
+            setMates(null);
+            room.done();
+          }}
+        />
       </Suspense>
     );
+  // (One frame before the effect above has it.)
+  if (seed && seed !== leftMates.current) return null;
   if (g && foot && !together && !two)
     return (
       <FootGameOn

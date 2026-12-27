@@ -230,9 +230,21 @@ async function matesRoom() {
   console.log("again (first phone):", await js("tap(0, 'Again')"));
   if (!(await until("the third drive on both", `${LIVE} && [0,1].every((k) => T(k).drive.n === 2 && !T(k).drive.over)`, 30))) return void (await shot("mates-no-again-2"));
   await drive("mates-6-touchdown");
-  console.log("done (first phone):", await js("tap(0, 'Done')"));
+  // Again, and the one who made the game leaves for good in the middle of the first down: the friend plays on with the computer.
+  await js("how('slow')");
+  console.log("again (friend's phone):", await js("tap(1, 'Again')"));
+  if (!(await until("the fourth drive on both", `${LIVE} && [0,1].every((k) => T(k).drive.n === 3 && !T(k).drive.over)`, 30))) return void (await shot("mates-no-again-3"));
   await Bun.sleep(1500);
-  await shot("mates-7-after-done");
+  await js("window.M1 = T(1), true");
+  console.log("done (first phone):", await js("tap(0, 'Done')"));
+  if (!(await until("the friend plays on alone", "M1.alone && M1.ball && M1.ball.part === 'host' && M1.ball.phase === 'live'", 15))) return void (await shot("mates-not-alone"));
+  await Bun.sleep(1500);
+  await shot("mates-7-friend-plays-on");
+  console.log("alone:", await js("JSON.stringify({ view: M1.view(), part: M1.ball.part, down: M1.ball.key, rows: M1.ball.rows.length })"));
+  for (let i = 0; i < 600 && !(await js("!!M1.drive.over")); i++) await Bun.sleep(100);
+  await Bun.sleep(1200);
+  await shot("mates-8-alone-to-the-end");
+  console.log("alone, the end:", await js("JSON.stringify(M1.view())"));
 }
 async function oneTwo() {
   await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
