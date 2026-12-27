@@ -80,6 +80,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const { state, open, again } = useCareer(sport, slot);
   useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
+  // (He is about to play: his seat before it is brought down while he picks how.)
+  const soon = arcade && todo?.kind === "game";
+  useEffect(() => {
+    if (soon) void import("./seat3d").then((m) => m.SeatScene.warm(sport === "nfl")).catch(() => undefined);
+  }, [soon, sport]);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
