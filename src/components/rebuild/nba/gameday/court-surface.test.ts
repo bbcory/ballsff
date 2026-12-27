@@ -1,11 +1,13 @@
-// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courtCanvas, courtRenderer, keepCourtSurface, KEPT_FOR } from "./court-surface";
+import { courtCanvas, courtRenderer, courtUnused, keepCourtSurface, KEPT_FOR } from "./court-surface";
+
+// (The tests run without a page: only as much of a canvas as the surface touches.)
+const canvas = () => ({ dataset: {} as Record<string, string> }) as unknown as HTMLCanvasElement;
 
 function surface() {
   let lost = false;
   const r = {
-    domElement: document.createElement("canvas"),
+    domElement: canvas(),
     shadowMap: { autoUpdate: false, needsUpdate: false },
     renderLists: { dispose: vi.fn() },
     setRenderTarget: vi.fn(),
@@ -21,10 +23,14 @@ function surface() {
 type R = Parameters<typeof keepCourtSurface>[0];
 
 describe("the court's surface from one game to the next", () => {
-  beforeEach(() => void vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { createElement: canvas });
+  });
   afterEach(() => {
     vi.runAllTimers();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("goes to the next court, cleared and to be sized again", () => {
@@ -41,6 +47,23 @@ describe("the court's surface from one game to the next", () => {
     vi.advanceTimersByTime(KEPT_FOR * 2);
     expect(r.forceContextLoss).not.toHaveBeenCalled();
     expect(courtCanvas(false)).not.toBe(r.domElement);
+  });
+
+  it("waits for a court that takes twelve seconds to build", () => {
+    const r = surface();
+    keepCourtSurface(r as unknown as R, false);
+    const cv = courtCanvas(false);
+    vi.advanceTimersByTime(12_000);
+    expect(r.forceContextLoss).not.toHaveBeenCalled();
+    expect(courtRenderer(cv)).toBe(r);
+  });
+
+  it("is given back after all when the court that asked is never built", () => {
+    const r = surface();
+    keepCourtSurface(r as unknown as R, false);
+    courtUnused(courtCanvas(false));
+    vi.advanceTimersByTime(KEPT_FOR);
+    expect(r.forceContextLoss).toHaveBeenCalledTimes(1);
   });
 
   it("is given back when no game comes for it", () => {
