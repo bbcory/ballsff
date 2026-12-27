@@ -18,11 +18,12 @@ import { footballStats } from "../../box";
 import type { BoxLine, CareerPlayer, DraftPick, Guy, GuysView, Stage, Todo } from "../../contract";
 import { depthOrder } from "./college";
 import { starLevel } from "./hs";
-import { schoolStrengths } from "./league";
+import { collegeSchedule, scheduleOf, schoolStrengths } from "./league";
 import { meId } from "./roster";
 import { statLine } from "./run";
 import { school, schoolsIn } from "./schools";
 import type { ColState, GuyState, NflWorld } from "./state";
+import { FRIEND, RIVAL_ID } from "../tale/friend";
 import { clamp, rngFor } from "./util";
 
 /** How many he can star himself, and how many the world adds at each level. */
@@ -101,8 +102,9 @@ export function guysAfterGame(w: NflWorld, p: CareerPlayer, box: { us: BoxLine[]
     links[l.id] = Math.round(((links[l.id] ?? 0) + v) * 10) / 10;
     const g = live(w).find((x) => x.src === l.id && x.at.with);
     if (!g) continue;
-    g.bond = clamp(Math.round(g.bond + v * 0.7 + (grade - 60) / 20), 0, 100);
-    if (g.at.stage === "hs" && g.kind === "mate") {
+    // (How near the new story's friend is, is the story's to say: tale/doors.ts.)
+    if (g.id !== FRIEND) g.bond = clamp(Math.round(g.bond + v * 0.7 + (grade - 60) / 20), 0, 100);
+    if (g.at.stage === "hs" && g.kind === "mate" && g.id !== FRIEND) {
       // His stock: scouts who came for one of them leave with two names.
       const was = g.stars ?? 2;
       const now = half(clamp(baseStars(w.seed, g.src) + Math.min(1.5, (links[l.id] ?? 0) / 28), 2, 4.5));
@@ -174,7 +176,7 @@ export function starGuy(w: NflWorld, p: CareerPlayer, id: string | undefined, no
 }
 
 export function dropGuy(w: NflWorld, id: string | undefined) {
-  w.guys = (w.guys ?? []).filter((g) => g.id !== id || g.kind === "rival");
+  w.guys = (w.guys ?? []).filter((g) => g.id !== id || g.kind === "rival" || g.id === FRIEND);
 }
 
 // ---------------------------------------------------------------- signing day: who comes with him
@@ -187,6 +189,17 @@ function boundFor(w: NflWorld, g: GuyState): string {
   return (near[rng.int(near.length)] ?? near[0])?.ab ?? "";
 }
 
+/**
+ * The friend's own school (the new story): one at his level that would take him, and if there is one on the player's schedule the fall after
+ * next, that one, so that one day they stand across from each other.
+ */
+export function friendSchool(w: NflWorld, g: GuyState, mine: string): string {
+  const lvl = starLevel(g.stars ?? 2);
+  const near = (xs: string[]) => xs.filter((ab) => ab !== mine && school(ab).p - lvl <= REACH).sort((a, b) => Math.abs(school(a).p - lvl) - Math.abs(school(b).p - lvl) || a.localeCompare(b));
+  const met = near(scheduleOf(collegeSchedule(w.seed, w.start + 2), mine).flatMap((x) => (x ? [x.vs] : [])));
+  return met[0] ?? near(schoolsIn(w.start + 1).map((s) => s.ab))[0] ?? boundFor(w, g);
+}
+
 /** The chance he comes, 0…1, or null when the school won't take him. */
 export function pitchChance(w: NflWorld, g: GuyState, ab: string): number | null {
   const gap = g.at.stage === "hs" ? school(ab).p - starLevel(g.stars ?? 2) : ((schoolStrengths(w.seed, w.year)[ab] ?? 60) - (g.ovr ?? 55) - 4) * 2;
@@ -194,7 +207,7 @@ export function pitchChance(w: NflWorld, g: GuyState, ab: string): number | null
   return clamp(0.12 + g.bond * 0.0065 + (gap <= 0 ? 0.12 : -gap * 0.018), 0.05, 0.92);
 }
 
-const askable = (w: NflWorld) => live(w).filter((g) => g.kind === "mate" && !g.asked && (w.stage === "hs" ? g.at.stage === "hs" : g.at.stage === "college" && g.at.ab !== w.pitch));
+const askable = (w: NflWorld) => live(w).filter((g) => g.kind === "mate" && !g.asked && !(g.id === FRIEND && (w.stage === "hs" || w.tale?.road === "stopped")) && (w.stage === "hs" ? g.at.stage === "hs" : g.at.stage === "college" && g.at.ab !== w.pitch));
 
 /** "Bring one of your guys?": shown once he has signed (or transferred), until he has asked everyone or says he's done. */
 export function pitchTodo(w: NflWorld): Todo | null {
@@ -267,8 +280,11 @@ export function guysToCollege(w: NflWorld, col: ColState, notes: string[]) {
 function followRival(w: NflWorld, col: ColState) {
   const rival = col.roster.find((x) => x.id === col.rival);
   if (!rival || (w.guys ?? []).some((g) => g.kind === "rival" && g.src === rival.id)) return;
+  // (The new story: at his first school the man at his spot is the story's rival, under the story's name.)
+  const tull = !!w.tale && !(w.guys ?? []).some((g) => g.id === RIVAL_ID);
+  if (tull) rival.n = w.tale!.names.rival.name;
   const g = addGuy(w, { id: rival.id, name: rival.n, pos: rival.p }, "rival", false, { stage: "college", team: school(col.ab).name, ab: col.ab, with: true });
-  g.id = `guy-rival-${col.ab}`;
+  g.id = tull ? RIVAL_ID : `guy-rival-${col.ab}`;
   g.ovr = rival.ovr;
   g.bond = 20;
   say(g, col.run.year, `Same position, same school: ${school(col.ab).name}`);
@@ -358,6 +374,8 @@ export function guysCollegeSeason(w: NflWorld, col: ColState, notes: string[]) {
       // Another year in the same room.
       g.bond = clamp(g.bond + 10, 0, 100);
     }
+    // (The new story's friend is the one nobody came to see: he gets better, not that much better.)
+    else if (g.id === FRIEND) g.ovr = Math.round(clamp((g.ovr ?? 55) + 1 + rng.int(3) + lift, 40, 84));
     else g.ovr = Math.round(clamp((g.ovr ?? 55) + (g.at.with ? 3 : 2) + rng.int(4) + lift, 40, 84));
     if (!g.at.with && line && g.kind === "mate") notes.push(`${g.name} at ${g.at.team}: ${line}.`);
   }
@@ -434,6 +452,6 @@ export function guysProSeason(w: NflWorld, save: RebuildSave, myTeam: number | n
     g.ovr = pl.ovr;
     g.line = line || "Didn't play";
     say(g, year, `${year}: ${g.line}, ${tm?.n ?? ""}`);
-    if (g.at.with) g.bond = clamp(g.bond + 3, 0, 100);
+    if (g.at.with && g.id !== FRIEND) g.bond = clamp(g.bond + 3, 0, 100);
   }
 }

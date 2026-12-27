@@ -14,6 +14,7 @@ import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
 import { simBadgeXp } from "../engine/badges";
 import { ageCurve } from "../engine/growth";
+import { sitFirst, watchedIn } from "../tale/floor";
 
 /**
  * A game he sims should be the night an ordinary thumb would have had: by hand more of the offense goes through him than the box gave him. Added to
@@ -102,6 +103,7 @@ export function sidesOf(ask: GameAsk) {
   // A locker room that likes him plays a touch better around him.
   const off = lv.off + (ask.chem - 50) * 0.00006 + edge;
   const a = buildSide(0, mine, idx, planWith(mine, id, ask.role.share, ask.role.starter), { offB: off });
+  sitFirst(ask, a, a.pl.findIndex((p) => p.id === id));
   const b = buildSide(1, theirs, idx, null, { offB: lv.off - edge });
   const at: 0 | 1 = ask.home ? 0 : 1;
   const [h, w] = ask.home ? [a, b] : [b, a];
@@ -199,6 +201,7 @@ export function simGame(ask: GameAsk): GameResult {
     fired: {},
     wear: Math.round(clamp((((s.min * 48) / LEVELS[ask.level].mins / 36) * 4.2) + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
     moments,
+    ...watchedIn(ask, box, ids),
   };
   if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
     const inj = rollInjury(rng);

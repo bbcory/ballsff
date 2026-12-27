@@ -183,8 +183,8 @@ export function want(p: PackId): Promise<boolean> {
   }
   return w;
 }
-/** Only a screen that shows them asks for these (`want`): before the game, the park, and the tackles of ONE ON ONE. No other game fetches them. */
-export const ON_ASKING = /-(pregame|park|lay)$/;
+/** Only a screen that shows them asks for these (`want`): before the game, the park, the tackles of ONE ON ONE, and the scenes of a career. No game fetches them. */
+export const ON_ASKING = /-(pregame|park|lay|talk)$/;
 const begun = new Set<Sport>();
 /** Once a game is running: the sport's packs, one after another, out of the way of everything else. */
 export function packsSoon(sport: Sport, after = 5000) {

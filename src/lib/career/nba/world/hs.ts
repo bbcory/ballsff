@@ -8,6 +8,7 @@ import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
 import { fullMate, makeMate, madeName, needAt, schoolRoster, STYLE_TEXT, makeCoach, type Mate } from "./people";
 import { ceiling, mePlayer, overall } from "./ratings";
+import { benched, oppId, oppSeed, seatHs } from "../tale/world";
 import { CONFS, near, SCHOOLS } from "./schools";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
@@ -136,13 +137,14 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         id: "visit",
         kind: "choice",
         title: left === 3 ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
-        note: "See a campus, meet the coach, hear where you'd stand.",
+        note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
+        ...(left > 1 ? { many: { n: left, go: "Go and visit", also: "done" } } : {}),
         options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
       },
     ];
   }
   if (hs.step === "signed") return [{ id: "campus", kind: "advance", title: `Leave for ${SCHOOLS[hs.going!]!.name}`, note: "One summer, two bags, and a room you share with somebody you haven't met." }];
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
   return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
@@ -150,7 +152,9 @@ const SAY = { start: "promised you a starting spot", minutes: "promised you minu
 export function offerLine(w: HoopsWorld, o: Offer): string {
   const role = { start: "You'd start", rotation: "You'd be in the rotation", earn: "You'd have to win minutes" }[o.role];
   const c = coachAt(w.seed, o.s, w.season + 1);
-  return `${role}. ${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  // (A coach who promised him minutes or a start: "You'd have to win minutes" beside it would say the opposite.)
+  const lead = o.role === "earn" && (o.say === "minutes" || o.say === "start") ? "" : `${role}. `;
+  return `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
 }
 
 /**
@@ -163,7 +167,7 @@ const gapOf = (rs: number) => clamp(6 + (starsOf(rs) - 3) * 2.5, 3, 11);
 export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode, earn = false): GameAsk {
   const hs = w.hs!;
   const g = hs.games[i]!;
-  const rng = makeRng(mixSeed(w.seed, `hsopp:${i}`));
+  const rng = makeRng(mixSeed(w.seed, oppSeed(w, i, g.opp)));
   const taken = new Set<string>();
   const mine = overall(p);
   const best = hs.mates.reduce((n, m) => Math.max(n, m.ovr), 0);
@@ -171,18 +175,18 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   // (A well-known school has better teammates for him than a small town does.)
   const lift = mine - gapOf(hs.rs) + 4 + (best - 50) * 0.35 - best;
   const mates = hs.mates.map((m) => ({ ...m, ovr: Math.round(clamp(m.ovr + lift, 36, 84)) }));
-  const them: Mate[] = rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, `o${i}-${k}`, x, foe - k * 1.6 + rng.normal(), 4, taken, 1.4));
+  const them: Mate[] = seatHs(w, i, mine, rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, oppId(w, i, k), x, foe - k * 1.6 + rng.normal(), 4, taken, 1.4)));
   // Nobody on the other bench shares his coach's surname: two Womacks in one night reads as one man. (Names from a die of their own, so nothing else about the night moves.)
   const last = (n: string) => n.split(" ").slice(1).join(" ");
   const names = makeRng(mixSeed(w.seed, `hsopp-name:${i}`));
-  for (const m of them) for (let k = 0; k < 8 && last(m.n) === last(hs.coach); k++) m.n = madeName(names);
+  for (const m of them) for (let k = 0; k < 8 && m.id !== "bell" && last(m.n) === last(hs.coach); k++) m.n = madeName(names);
   const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
   // (Earned minutes: his rating against the others at his spot, not only what the coach thinks of him.)
   const base = earn ? roleOn(p, mates.map((m) => fullMate(w.seed, m)), { trust: hs.trust, edge: earnedOf(w) * EARN.rating, floor: 0.25 }) : null;
-  const role = base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share };
+  const { role, late } = benched(w, i, base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share });
   const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...mates.map((m) => fullMate(w.seed, m))]);
   const seed = mixSeed(w.seed, `hsg:${i}`);
-  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, share, 32, seed) };
+  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, late ? role.share : share, 32, seed), ...(late ? { late } : {}) };
 }
 
 export const goingTo = (hs: HsState) => hs.offers.find((x) => x.s === hs.going)!;

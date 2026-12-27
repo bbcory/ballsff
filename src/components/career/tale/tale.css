@@ -1,0 +1,93 @@
+/* Career, the new story: a talk, a face-off, a moment. Lives inside .cr-story (story-view.tsx). The colors of a place are a place's own. */
+.ct { position: relative; display: flex; width: 100%; max-width: 40rem; margin: 0 auto; flex-direction: column; overflow: hidden; }
+.ct-set { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; isolation: isolate; }
+/* The three camera spots: everybody, and near whoever speaks. It cuts, it never swings. */
+.ct-cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.ct-cam[data-cam="left"] { transform: scale(1.62) translate(17%, -6%); }
+.ct-cam[data-cam="right"] { transform: scale(1.62) translate(-17%, -6%); }
+.ct-cam[data-cam="mid"] { transform: scale(1.6) translate(2%, -6%); }
+.ct-cam .cr-stage-bg, .ct-cam .cr-ap { z-index: 0; }
+.ct-set::after { content: ""; position: absolute; inset: auto 0 0; height: 24%; pointer-events: none; background: linear-gradient(transparent, var(--background)); }
+.ct-one { position: absolute; z-index: 1; bottom: -3%; height: 64%; aspect-ratio: 1; transform: translateX(-50%); }
+.ct-one[data-kid] { height: 46%; z-index: 2; }
+.ct-one > img, .ct-one > svg { display: block; width: 100%; height: 100%; animation: ct-in .22s backwards; }
+.ct-one > img { object-fit: contain; object-position: 50% 100%; }
+.ct-one[data-quiet] { filter: brightness(.62); }
+/* Whoever speaks stands in front: on a phone they are wide enough to cover each other. */
+.ct-one[data-speaking] { z-index: 3; }
+@keyframes ct-in { from { opacity: 0; } }
+.ct-extra .sk { fill: var(--sk); } .ct-extra .hr { fill: var(--hr); } .ct-extra .co { fill: var(--ct); }
+.ct-extra .sh, .ct-extra .dk { fill: rgb(20 6 30 / .24); }
+.ct-extra .cr { fill: color-mix(in oklab, var(--ct) 60%, white); }
+.ct-extra .li { fill: none; stroke: rgb(255 255 255 / .75); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.ct-extra .wh { fill: oklch(.97 .02 95); }
+.ct-extra .ey ellipse { fill: #18100e; } .ct-extra .ln { fill: none; stroke: #18100e; stroke-width: 5; stroke-linecap: round; } .ct-extra .thin { stroke-width: 3.4; opacity: .55; }
+.ct-extra .gl { fill: none; stroke: #18100e; stroke-width: 5; stroke-linejoin: round; }
+
+.ct-top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: calc(.7rem + var(--safe-top, 0px)) .9rem 0; }
+.ct-top > span { padding: .4rem .8rem; border-radius: .8rem; font-size: .875rem; font-weight: 600; background: color-mix(in oklab, var(--background) 82%, transparent); }
+.ct-skip { min-height: 2.75rem; padding: 0 1.1rem; border-radius: 1.4rem; font-size: .9375rem; font-weight: 700; background: color-mix(in oklab, var(--background) 86%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 16%, transparent); }
+/* Two lines of the longest kind fit without anything moving. */
+.ct-say { flex: none; display: flex; min-height: 14.5rem; flex-direction: column; padding: .2rem 1.1rem calc(1.1rem + var(--safe-bottom, 0px)); text-align: left; }
+.ct-say b { margin-bottom: .3rem; font-size: .9375rem; font-weight: 700; color: var(--primary); }
+.ct-say[data-who="me"] b { color: var(--foreground); }
+.ct-say p { font-size: clamp(1.2rem, 5.4vw, 1.5rem); font-weight: 500; line-height: 1.32; text-wrap: pretty; }
+.ct-say[data-who="narrator"] p { font-style: italic; color: color-mix(in oklab, var(--foreground) 88%, transparent); }
+.ct-next { display: flex; align-items: center; gap: .3rem; min-height: 2.4rem; margin-top: auto; font-size: .875rem; color: var(--muted-foreground); }
+.ct .cr-answers { margin-top: auto; padding-top: .9rem; }
+.ct .cr-answers button { min-height: 3.4rem; }
+
+/* A moment: the picture has the page, one line under it. */
+.ct[data-kind="moment"] .ct-say { min-height: 9rem; align-items: center; text-align: center; }
+.ct[data-kind="moment"] .ct-say p { font-style: normal; }
+.ct[data-kind="moment"] .ct-next { margin-inline: auto; }
+
+/* Eye to eye: he above, you below, a line each. */
+.ct-face { position: relative; flex: 1 1 0; min-height: 0; display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; background: linear-gradient(115deg, color-mix(in oklab, var(--fc) 62%, var(--background)), color-mix(in oklab, var(--fc) 22%, var(--background))); }
+.ct-face[data-me] { flex-direction: row-reverse; border-top: .35rem solid var(--background); }
+.ct-face > .ct-one { position: relative; flex: none; left: auto; bottom: -6%; width: 50%; height: 104%; aspect-ratio: auto; transform: none; }
+.ct-face > .ct-one > img { object-fit: cover; object-position: 50% 0; }
+.ct-face > .ct-one > svg { width: 116%; margin-left: -8%; }
+.ct-face > div:last-child { flex: 1; min-width: 0; align-self: center; padding: 3rem 1.1rem 1rem .2rem; }
+.ct-face[data-me] > div:last-child { padding: 1rem .2rem 1rem 1.1rem; }
+.ct-face b { display: block; margin-bottom: .3rem; font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; font-size: 1.05rem; font-weight: 700; }
+.ct-face p { font-size: clamp(1.1rem, 5vw, 1.4rem); font-weight: 600; line-height: 1.25; text-wrap: pretty; animation: ct-in .3s backwards; }
+.ct[data-kind="faceoff"] .ct-foot { flex: none; padding: .7rem .9rem calc(1rem + var(--safe-bottom, 0px)); }
+.ct[data-kind="faceoff"] .cr-answers { padding-top: 0; }
+.ct-time { height: .25rem; overflow: hidden; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+.ct-time i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform-origin: 0 50%; animation: ct-run var(--for) linear both; }
+@keyframes ct-run { from { transform: scaleX(0); } }
+@keyframes ct-left { from { transform: translateX(-30%); opacity: 0; } }
+@keyframes ct-right { from { transform: translateX(30%); opacity: 0; } }
+.ct-face:not([data-me]) > .ct-one { animation: ct-left .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.ct-face[data-me] > .ct-one { animation: ct-right .45s cubic-bezier(.2, .8, .2, 1) .15s backwards; }
+@media (max-height: 700px) and (orientation: portrait) { .ct-say { min-height: 13rem; } .ct-say p { font-size: 1.15rem; } .ct .cr-answers button { min-height: 3rem; padding: .5rem 1rem; } }
+/* Sideways: the picture on one side, the words and the answers on the other. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .ct:not([data-kind="faceoff"]) { max-width: none; flex-direction: row; }
+  .ct:not([data-kind="faceoff"]) .ct-say { flex: 0 0 48%; min-height: 0; justify-content: center; padding: 3.6rem calc(1.2rem + env(safe-area-inset-right)) 1rem 1.2rem; overflow-y: auto; }
+  .ct-set::after { inset: 0 0 0 auto; width: 24%; height: auto; background: linear-gradient(90deg, transparent, var(--background)); }
+  .ct-say p { font-size: 1.125rem; } .ct .ct-next, .ct .cr-answers { margin-top: .5rem; } .ct .cr-answers button { min-height: 2.75rem; padding: .4rem .9rem; font-size: .9375rem; }
+  .ct[data-kind="faceoff"] { max-width: none; display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; }
+  .ct[data-kind="faceoff"] .ct-foot { grid-column: 1 / 3; } .ct[data-kind="faceoff"] .cr-answers { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .ct-face[data-me] { border-top: 0; border-left: .35rem solid var(--background); }
+  .ct-face > .ct-one { width: 44%; }
+}
+@media (prefers-reduced-motion: reduce) { .ct-one, .ct-one > *, .ct-face > .ct-one, .ct-face p { animation: none !important; } .ct-time i { animation: none; } }
+
+/* The start on one page: him on top, what there is to choose under him, everything in reach of a thumb. */
+.ct-start { display: flex; flex-direction: column; gap: .9rem; }
+.ct-start-man { position: relative; flex: none; height: clamp(8.5rem, calc(100dvh - 34.5rem - var(--safe-top, 0px) - var(--safe-bottom, 0px)), 26rem); overflow: hidden; border-radius: 1.4rem; isolation: isolate; background: radial-gradient(80% 70% at 50% 40%, color-mix(in oklab, var(--primary) 24%, transparent), transparent), color-mix(in oklab, var(--foreground) 5%, transparent); }
+.ct-start-fig { position: absolute !important; inset: 0 0 -4%; }
+.ct-shuffle { position: absolute; z-index: 2; right: .7rem; bottom: .7rem; display: flex; align-items: center; gap: .45rem; }
+.ct-start-side { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.ct-start .cr-input { height: 3rem; margin-top: .25rem; }
+.ct-pos { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.9rem, 1fr)); gap: .4rem; margin-top: .3rem; }
+.ct-pos button { min-height: 2.9rem; border-radius: .95rem; font-size: 1rem; font-weight: 700; background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.ct-pos button[aria-checked="true"] { color: var(--background); background: var(--foreground); }
+.ct-pos button:disabled { opacity: .4; }
+.ct-skins { display: flex; justify-content: space-between; gap: .3rem; margin-top: .3rem; }
+.ct-skins button { width: 2.75rem; min-width: 0; flex: 0 1 2.75rem; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+.ct-skins button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--foreground); transform: scale(.82); }
+@media (max-height: 700px) and (orientation: portrait) { .ct-start { gap: .6rem; } .ct-start-side { gap: .55rem; } }
+@media (orientation: landscape) and (max-height: 560px) { .ct-start { flex-direction: row; } .ct-start-man { flex: 0 0 36%; height: auto; } .ct-start-side { flex: 1; min-width: 0; align-content: start; } .ct-start .cr-input { height: 2.6rem; } }

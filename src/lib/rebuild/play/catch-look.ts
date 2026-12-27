@@ -11,9 +11,9 @@ export type CatchLook = "dive" | "jump" | "onehand" | "toe" | "traffic" | "strid
 /** Seconds before the ball arrives that he starts going for it. */
 export const CATCH_LEAD = 0.36;
 
-export function catchLook(c: { dR: number; contested: boolean; kind: ThrowKind; x: number; y: number; hands: number }): CatchLook {
+export function catchLook(c: { dR: number; contested: boolean; kind: ThrowKind; x: number; y: number; hands: number; /** One who goes up for everything. */ up?: boolean }): CatchLook {
   return c.dR > 1.7 ? "dive"
-    : c.contested && c.kind !== "bullet" ? "jump"
+    : (c.contested || c.up) && c.kind !== "bullet" ? "jump"
     : c.dR > 1.15 && c.hands >= 86 ? "onehand"
     : c.x < 3.2 || c.x > FIELD_W - 3.2 ? "toe"
     : c.contested ? "traffic"
@@ -39,5 +39,5 @@ export function comingCatch(sim: PlaySim): { to: Ent; look: CatchLook; by: Ent |
     const d = gap(e);
     if (d < near) [by, near] = [e, d];
   }
-  return { to, look: catchLook({ dR: gap(to), contested: !!by, kind: air.kind, x: air.x1, y: air.y1, hands: to.p.a.cth ?? 70 }), by, left };
+  return { to, look: catchLook({ dR: gap(to), contested: !!by, kind: air.kind, x: air.x1, y: air.y1, hands: to.p.a.cth ?? 70, up: to.p.way === "up" }), by, left };
 }

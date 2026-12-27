@@ -188,8 +188,9 @@ function oneOf(all: Scene[], here: StorySave, now: StoryNow, roll: number): Scen
  * After a step: which scenes reach him. Full shows up to three (main line first, then what belongs right now, then one
  * ordinary one about every other step); Light only the main line and rank 2, one at a time; Off none.
  * Returns a new story state with them queued; the caller applies nothing until each is answered.
+ * `room`: how many the new story (tale/engine.ts) leaves for these; the main line gets through either way.
  */
-export function advance(all: Scene[], s: StorySave, now: StoryNow, one = false): StoryState {
+export function advance(all: Scene[], s: StorySave, now: StoryNow, one = false, room = 3): StoryState {
   const st: StoryState = { ...s.story, step: s.story.step + 1, seen: { ...s.story.seen }, queue: [...s.story.queue] };
   if (s.storyMode === "off") return st;
   const here: StorySave = { ...s, story: st };
@@ -205,6 +206,7 @@ export function advance(all: Scene[], s: StorySave, now: StoryNow, one = false):
   let plain = 0;
   for (const sc of order) {
     if (n >= max) break;
+    if (n >= room && ((sc.rank ?? 1) < 3 || n)) continue;
     // One message per person at a time, and only one ordinary scene.
     if (threads.has(sc.from) || ((sc.rank ?? 1) === 1 && plain)) continue;
     const p = play(sc, here, now);

@@ -6,6 +6,7 @@ import type { Minutes } from "./minutes";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import type { DraftPick, Fact, FiledFact, GameResult, SeasonLine, Stage, Step } from "../../contract";
 import type { Coach, Mate } from "./people";
+import type { TaleWorld } from "../tale/world";
 
 export interface Offer {
   s: number;
@@ -197,6 +198,8 @@ export interface HoopsWorld {
   hof?: { in: boolean; pct: number; pts: number };
   /** Everything he has won that a Hall of Fame voter counts, as it was filed. */
   book?: FiledFact[];
+  /** The new story's side of the world (tale/world.ts). Missing in careers made before it. */
+  tale?: TaleWorld;
 }
 
 /** A step, plus the games simmed on the way (skipping ahead): each one feeds growth like any simmed game. */

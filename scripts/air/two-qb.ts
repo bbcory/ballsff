@@ -7,8 +7,8 @@ import { TOUGHER } from "../../src/lib/park/football/two/tougher";
 import { L, play } from "./feel";
 import { down, type Who } from "./two";
 /** `sees`: how late he sees that somebody is open; `needs`: how open he wants him, `waits`: so long at most; `steps`: does he step aside when the rusher throws himself at him, and how late. */
-const PASSERS = { good: { sees: 0.25, needs: 2.6, waits: 4.6, steps: 0.85, late: 0.13 }, average: { sees: 0.45, needs: 2, waits: 3.4, steps: 0.5, late: 0.26 }, random: { sees: 0, needs: 0, waits: 2.5, steps: 0, late: 0 } } as const;
-export function qbDown(s: YouThrow, who: Who, seed: number, each?: (s: YouThrow) => void) {
+const PASSERS = { good: { sees: 0.25, needs: 2.6, waits: 4.6, steps: 0.85, late: 0.13 }, average: { sees: 0.45, needs: 2, waits: 3.4, steps: 0.5, late: 0.26 }, random: { sees: 0, needs: 0, waits: 2.5, steps: 0, late: 0 }, first: { sees: 1, needs: 2.7, waits: 6, steps: 0.35, late: 0.32 } } as const;
+export function qbDown(s: YouThrow, who: Who | "first", seed: number, each?: (s: YouThrow) => void) {
   const P = PASSERS[who], r = makeRng(seed * 23 + 9), film: { l: number; r: number }[] = [], when = 0.6 + r.next() * 3;
   let step = -9, to = 1, dives = 0, till = 0, wild: [number, number] = [0, 0];
   s.snap();
@@ -29,9 +29,9 @@ export function qbDown(s: YouThrow, who: Who, seed: number, each?: (s: YouThrow)
     }
     s.step(); each?.(s);
   }
-  return down(s, who, seed, each as never) as YouThrow;
+  return down(s, who === "first" ? "average" : who, seed, each as never) as YouThrow;
 }
-export function qbDrives(who: Who, n: number, row = 0) {
+export function qbDrives(who: Who | "first", n: number, row = 0) {
   setParkField("lot");
   const downs: YouThrow[] = [], ends: Drive[] = [];
   for (let k = 0; k < n; k++) {
@@ -51,7 +51,7 @@ export function qbDrives(who: Who, n: number, row = 0) {
 if (import.meta.main) {
   TOUGHER.on = true;
   const N = Number(process.argv[2]) || 100, pc = (n: number, of: number) => Math.round((100 * n) / Math.max(1, of));
-  for (const who of ["good", "average", "random"] as const) for (const row of [0, 2, 4]) {
+  for (const who of ["first", "good", "average", "random"] as const) for (const row of [0, 2, 4]) {
     const { downs: o, ends } = qbDrives(who, N, row), sack = o.filter((s) => s.kept && s.passer.does === "down"), ran = o.filter((s) => s.kept && s.passer.does === "runs"), thrown = o.filter((s) => !s.kept), got = thrown.filter((s) => s.end?.kind === "caught" || s.end?.kind === "saved");
     console.log(who.padEnd(8), `pair ${row + 1}: touchdown ${pc(ends.filter((d) => d.over === "touchdown").length, ends.length)} of 100 drives | thrown ${pc(thrown.length, o.length)} (caught ${pc(got.length, thrown.length)}, picked ${pc(thrown.filter((s) => s.end?.kind === "picked").length, thrown.length)}) | sacked ${pc(sack.length, o.length)} | ran himself ${pc(ran.length, o.length)} | slipped him ${(o.filter((s) => s.passer.slips).length / o.length).toFixed(2)} | gone at ${thrown.map((s) => s.passer.throws!.at).sort((a, b) => a - b)[thrown.length >> 1]?.toFixed(1)} | yards ${(got.reduce((a, s) => a + s.carry!.y + s.carry!.yards, 0) / o.length).toFixed(1)}`);
   }

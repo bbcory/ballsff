@@ -55,6 +55,8 @@ export interface PPlayer {
   td: NTend;
   /** A Career player's finer ratings, badges and chosen moves (career.ts). Nobody else has this. */
   cx?: CareerExt;
+  /** A way of playing that is his alone (career/tale/cast.ts). "runs": without the ball he is always on his way somewhere, and it doesn't tire him. */
+  way?: "runs";
 }
 export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; wt?: number; look?: LookPatch; a: NAttrs; td: NTend; cx?: CareerExt }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, ...(p.wt ? { wt: p.wt } : {}), ...(p.look ? { look: p.look } : {}), a: p.a, td: p.td, ...(p.cx ? { cx: p.cx } : {}) });
 
@@ -74,6 +76,8 @@ export interface ShotState {
   /** Half-widths of the perfect and good windows (steps), for the cue on the floor. */
   pw: number;
   gw: number;
+  /** Arcade, `guard`: half of the gold as it would be with nobody on him; `pw` is what a man on him leaves of it this moment. */
+  free?: number;
   /** Park: what he has of the gold right now (park/game/gold.ts); `pw` and `gw` follow it while he holds the ball. */
   gold?: Gold;
   /** A computer player's shot: released at the top, worth exactly the rating. */
@@ -1380,7 +1384,7 @@ export class HoopSim {
         } else {
           const said = this.arc.settling?.said;
           // (Park: whoever slides along with him isn't caught leaning. It costs him a step.)
-          const set = !!this.park && onHisFeet(this, d);
+          const set = onHisFeet(this, d);
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
           if (set) beat = stepped(this, d, beat);
           else if (playing2(this)) {
@@ -1574,6 +1578,7 @@ export class HoopSim {
     const later = feet ? READ.hang : 0;
     e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang + later, lift: (rel ? rel[1] : LIFT[read.kind] + run + more) + feet, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
     if (goldRules(this) && !ftShot && !lob && read.kind !== "dunk") this.setGold(e);
+    else if (this.arc?.rules.guard && !this.park && !auto && !ftShot && !lob && read.kind !== "dunk") e.shot.free = (pw * perfectHalf(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, 0, this.easeFor(e.side))) / perfectHalf(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side));
     // (Park, his very first basket: a wide gold, on the bar and in what counts. rules.ts `wide`.)
     if (this.wideGold(e, e.shot)) e.shot.pw = e.shot.gw = Math.max(e.shot.pw, this.park!.wide);
     // A fadeaway drifts back off his man.
@@ -2226,7 +2231,7 @@ export class HoopSim {
     this.pin();
     if (this.park) parkSteer(this);
     for (const e of this.ents) this.move(e);
-    if (this.park) cutsOff(this);
+    if (this.arc) cutsOff(this);
     if (this.mode === "half") this.bodies();
     this.moveBall();
     if (this.park) parkLines(this);
@@ -2243,7 +2248,7 @@ export class HoopSim {
         e.st.sec++;
         const en = this.energy[e.team];
         // Legs tire on the game's own scale: a four-minute quarter wears a player as a twelve-minute one would.
-        en[e.ri] = Math.max(0, en[e.ri]! - rate * ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (isHim(this, e) ? tiring(this, e) : e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
+        en[e.ri] = Math.max(0, en[e.ri]! - rate * ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (e.pl.way === "runs" ? 0.35 : isHim(this, e) ? tiring(this, e) : e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
       }
       // The horn: the period ends unless a shot is already in the air.
       if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
@@ -2569,6 +2574,12 @@ export class HoopSim {
       const s = e.shot;
       s.t++;
       if (s.gold && s.rel < 0 && !this.wideGold(e, s)) this.setGold(e);
+      else if (s.free !== undefined && s.rel < 0) {
+        // (As much of it as `judge` will leave him if he lets go now: until here only the result said that somebody had come out to him.)
+        const half = (press: number) => perfectHalf(shotRating(e.pl.a, s.read.spot, s.read.kind, e.pl.cx?.f), s.read.kind, press, this.easeFor(e.side));
+        s.pw = (s.free * half(clamp(-this.openness(e), 0, 1))) / half(0);
+        s.gw = s.pw + SHOT.goodPad;
+      }
       if (s.kind === "ft") {
         // At the line he stays at the line.
         e.vx = e.vy = 0;
@@ -2692,7 +2703,7 @@ export class HoopSim {
           const pd = Math.hypot(px, py);
           const td = Math.hypot(tx, ty) || 1;
           const agree = pd > 0.3 ? (px * tx + py * ty) / (pd * td) : 0;
-          const along = this.park ? slides(this, e, tx, ty, top) : null;
+          const along = this.arc ? slides(this, e, tx, ty, top) : null;
           if (along) [tx, ty] = along;
           // (`read`: he plays the man with his head, so his feet find the spot for him as long as his thumb is roughly right. Never against it.)
           else if (reading(this)) {
