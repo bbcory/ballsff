@@ -195,6 +195,9 @@ worked out here; nothing is saved yet.
   arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
 - **Who scores does not keep it** (`run: "winner"` would). Counted that way, the average thumb had the ball three times or less in 51 of its 55 losses
   to Hammer and scored nothing in 31; this way in none, and nothing in 2 of 43. A loss he had no part in is no reason to go again.
+- **A miss that rolls away is for whoever is there first** (`openBall`, more than 12 feet from the rim). No dice and nobody's side; he runs, he doesn't
+  slide. The computer's man needs 0.6 s to see it, a person's man starts by himself only after 0.8 s. From about the same distance he gets it 24 of 100
+  times if he never moves, 35 late (0.6 s), 44 ordinarily (0.35 s) and 51 at once (`scripts/gameday/first-to-it.ts`). Before, it made no difference.
 - **After four minutes of play the next basket wins**, whoever makes it and however the score stood (`ONE.last`; the event `sudden` says so once). It takes
   him to 7, so the winner always has more. What was played before a cut-off counts (`ParkSave.ago`).
 - **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
