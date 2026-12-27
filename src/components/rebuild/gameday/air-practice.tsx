@@ -19,6 +19,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
+import { CatchCam, keepView, keptView, nextView, seesOf, VIEW_NAME, type CatchView } from "./catch-cam";
 import { CatchHits, closeRing, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
@@ -175,13 +176,23 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
+  // Where the camera stands for the receiver (catch-cam.ts), one of three; the choice stays on this phone. Arcade off: behind him, as always.
+  const [view, setView] = useState<CatchView>(() => (arcadeOn() ? keptView() : "behind"));
+  const [turn] = useState(() => new CatchCam(view));
+  const nextCam = () => {
+    const v = nextView(view);
+    setView(v);
+    turn.view = v;
+    keepView(v);
+  };
   // (The go is over: a thumb that is still down has let go.)
   useEffect(() => {
     if (!done) return;
     thumb.current = null;
     setKnob([0, 0]);
+    turn.thumb(0, 0);
     sim.current?.thumb(0, 0);
-  }, [done]);
+  }, [done, turn]);
   const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true), goEnds = useRef(true);
@@ -311,7 +322,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
       if (goEnds.current && props.current.one) (goEnds.current = false), stage.newGo();
-      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
+      stage.aim(turn.shot(seesOf(now2), eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       // (What happens in the run after a catch is told to the stage in words, as a down tells it: the lunge, the cut, the tackle, over the line. In A there is no such run.)
       if (told2.of !== now2) told2 = { of: now2, n: 0 };
@@ -359,7 +370,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     };
     const upKey = (e: KeyboardEvent) => {
       keys.current.delete(e.key.toLowerCase());
-      if (!keys.current.size && !thumb.current) sim.current?.thumb(0, 0);
+      if (!keys.current.size && !thumb.current) turn.thumb(0, 0), sim.current?.thumb(0, 0);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", upKey);
@@ -371,10 +382,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears, eye, hits]);
+  }, [next, ears, eye, hits, turn]);
 
-  /** The thumb, as it is on the picture: to the right, and up. */
-  const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
+  /** The thumb, as it is on the picture: to the right, and up. (A view that has come round under it: catch-cam.ts says what it means.) */
+  const turned = (s: AirPractice, x: number, y: number) => s.thumb(...turn.thumb(x, -y));
   const steer = (e: React.PointerEvent) => {
     const t = thumb.current;
     if (!t || t.id !== e.pointerId) return;
@@ -386,13 +397,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (d > rim) [t.x, t.y, x, y] = [px - (x / d) * rim, py - (y / d) * rim, (x / d) * rim, (y / d) * rim];
     setKnob([x, y]);
     const len = pushed(feel, Math.hypot(x, y));
-    if (sim.current) len === 0 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
+    if (sim.current) len === 0 ? (turn.thumb(0, 0), sim.current.thumb(0, 0)) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
     setKnob([0, 0]);
+    turn.thumb(0, 0);
     sim.current?.thumb(0, 0);
   };
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
@@ -461,6 +473,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
               <button type="button" aria-label={`You run: ${RUNS_LIKE[feel]}. Tap for the next one`} onClick={nextFeel} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
                 <span>
                   <span className="text-foreground/70">You run:</span> {RUNS_LIKE[feel]}
+                </span>
+                <Repeat className="h-4 w-4 text-primary" aria-hidden />
+              </button>
+            )}
+            {/* (Beside "You run", never on another button. Only where he is the receiver.) */}
+            {arcadeOn() && mode !== "corner" && (
+              <button type="button" aria-label={`Camera: ${VIEW_NAME[view]}. Tap for the next one`} onClick={nextCam} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
+                <span>
+                  <span className="text-foreground/70">Camera:</span> {VIEW_NAME[view]}
                 </span>
                 <Repeat className="h-4 w-4 text-primary" aria-hidden />
               </button>
