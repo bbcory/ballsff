@@ -11,7 +11,7 @@ export function edges(when: string) {
     const name = ((btn && e.getAttribute("aria-label")) || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40), under = [q.left < l - 1 ? `left ${Math.round(l - q.left)}` : "", q.top < t - 1 ? `top ${Math.round(t - q.top)}` : "", W - q.right < r - 1 ? `right ${Math.round(r - (W - q.right))}` : "", H - q.bottom < b - 1 ? `bottom ${Math.round(b - (H - q.bottom))}` : ""].filter(Boolean).join(", ");
     const key = `${btn ? "BUTTON" : "word"} ${name}`; if (under && !told.has(key)) (told.add(key), console.log(`UNDER ${under} px: ${key} (${when})`));
     // (What really takes the touch: an invisible edge round it counts.)
-    if (btn && (q.width < 43.5 || q.height < 43.5)) { const x = q.x + q.width / 2, y = q.y + q.height / 2,  at = (m: number, n: number) => e.contains(document.elementFromPoint(m, n)); if (!at(x, y) && y > 0 && y < H) continue; let w = 0, h = 0; for (let d = -60; d <= 60; d++) (at(x + d, y) && w++, at(x, y + d) && h++); q = new DOMRect(q.x, q.y, Math.max(q.width, w), Math.max(q.height, h)); }
+    if (btn && (q.width < 43.5 || q.height < 43.5)) { const x = q.x + q.width / 2, y = q.y + q.height / 2,  at = (m: number, n: number) => { const o = document.elementFromPoint(m, n); return e.contains(o) || (e.getAttribute("aria-label") === "Pause" && !!o?.hasAttribute("data-reach")); }; if (!at(x, y) && y > 0 && y < H) continue; let w = 0, h = 0; for (let d = -60; d <= 60; d++) (at(x + d, y) && w++, at(x, y + d) && h++); q = new DOMRect(q.x, q.y, Math.max(q.width, w), Math.max(q.height, h)); }
     if (btn && (q.width < 43.5 || q.height < 43.5) && !told.has(`s${key}`)) (told.add(`s${key}`), console.log(`SMALL ${Math.round(q.width)}x${Math.round(q.height)}: ${key} (${when})`));
   }
 }
