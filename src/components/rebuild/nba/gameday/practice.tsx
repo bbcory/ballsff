@@ -807,7 +807,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: mine ? "SHUT DOWN" : "CUT OFF", good: mine });
       } else if (ev.k === "tip" && ev.by === s.ctrl[1]) {
         buzz("medium");
-        setWord({ id: ev.n, text: "TIPPED", good: sideRef.current === 1 });
+        setWord({ id: ev.n, text: ev.one ? "TIPPED · ONE MORE" : "TIPPED", good: sideRef.current === 1 });
       } else if (ev.k === "show" && s.ents[s.ctrl[1]]?.jump) {
         setWord({ id: ev.n, text: "HE FAKED YOU", good: false });
       } else if (ev.k === "fire") {
