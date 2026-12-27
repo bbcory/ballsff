@@ -205,6 +205,8 @@ export interface CareerPlayer {
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */
   part: Ratings;
+  /** How well he has been playing, 0…1 (career/form.ts, arcade). Missing on careers from before it (Dec 27, 2026). */
+  form?: number;
   /** Training points not placed yet. */
   points: number;
   /** Ceiling raises earned by feats and not placed yet. */
@@ -356,6 +358,12 @@ export interface GrowthTable {
    * it: a rating he uses lifts his overall more than the twenty small bits did.) Left out: this sport grows as it always has.
    */
   lesson?: number;
+  /**
+   * How he plays decides how fast he grows and how far (arcade: career/form.ts). `of`: what a lazy and a good thumb's games are worth at each position
+   * (`GameResult.hand`). `pace`: what a lazy and a good game teach, against an ordinary one. `shut`: so many points before every ceiling stay shut to a
+   * man in no form. `weigh`: how much one game moves his form, by stage. `full`: this many plays are a whole game's say. Left out: it doesn't.
+   */
+  hand?: { of: Partial<Record<CareerPos, readonly [lazy: number, good: number]>>; pace: readonly [number, number]; shut: number; weigh: Partial<Record<Stage, number>>; full: number };
 }
 
 export interface EngineKit {

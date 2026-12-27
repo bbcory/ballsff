@@ -4,6 +4,7 @@
  */
 import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, EngineKit, FiledFact, GameResult, Level, Pie, Ratings, SeasonLine, Stage, Tier } from "./contract";
 import { BOTTOM, openBest, openMax, openOverall, openPool, openRest, openSpent } from "./open";
+import { formAfter, handOf, openTo, paceOf } from "./form";
 import { evenPie, openOf, sliceOf, sliceOk } from "./pie";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -298,17 +299,29 @@ export function feed(p: CareerPlayer, add: Record<string, number>): { player: Ca
  * What a game does to him. `coaching` is how good the staff is with each growth group (1 = ordinary, 1.3 = the best).
  * Sim gives about 70 percent: playing always pays best.
  */
-export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coaching: Record<string, number> = {}, lesson = false): { player: CareerPlayer; gains: Gain[] } {
+export function growFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, coaching: Record<string, number> = {}, lesson = false, stage?: Stage): { player: CareerPlayer; gains: Gain[] } {
   const { gain } = kit.growth.age(p.pos, p.age);
+  const rule = lesson ? kit.growth.hand : undefined;
+  const hand = handOf(p, r, rule), pace = rule && hand !== null ? paceOf(rule, hand) : 1;
   const add: Record<string, number> = {};
   for (const e of r.growth) {
     const g = kit.growth.groups[e.group];
     if (!g) continue;
-    const by = e.amount * gain * wearDrag(p.wear) * (coaching[e.group] ?? 1) * (r.mode === "sim" ? 0.7 : 1);
+    const by = e.amount * gain * wearDrag(p.wear) * (coaching[e.group] ?? 1) * (r.mode === "sim" ? 0.7 : 1) * pace;
     for (const [k, share] of Object.entries(g)) add[k] = (add[k] ?? 0) + by * share;
   }
-  const out = feed({ ...p, wear: clamp(p.wear + r.wear, 0, 100) }, lesson && kit.growth.lesson ? lessonOf(p, add, kit.growth.lesson) : add);
-  return out;
+  const worn = { ...p, wear: clamp(p.wear + r.wear, 0, 100) };
+  if (!rule) return feed(worn, lesson && kit.growth.lesson ? lessonOf(p, add, kit.growth.lesson) : add);
+  // (Tonight's form counts tonight.)
+  const form = stage ? formAfter(p, r, rule, stage) : p.form;
+  const now = form === undefined ? worn : { ...worn, form }, open = { ...now, ceil: openTo(now, kit) };
+  return within(now, feed(open, kit.growth.lesson ? lessonOf(open, add, kit.growth.lesson) : add));
+}
+/** He grew under what his form leaves open: his real ceilings back, and what he had begun on a rating that is shut for now. */
+function within(p: CareerPlayer, grown: { player: CareerPlayer; gains: Gain[] }): { player: CareerPlayer; gains: Gain[] } {
+  const part = { ...grown.player.part };
+  for (const [k, v] of Object.entries(p.part)) if (grown.player.now[k] === p.now[k] && !part[k] && v > 0 && p.now[k]! < (p.ceil[k] ?? 0)) part[k] = v;
+  return { player: { ...grown.player, ceil: p.ceil, part }, gains: grown.gains };
 }
 
 /**
@@ -355,9 +368,10 @@ export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {
 }
 
 /** One training point: a whole point where he's far from his ceiling, less where he's near. */
-export function place(p: CareerPlayer, k: string): CareerPlayer {
-  if (p.points < 1 || (p.now[k] ?? 0) >= (p.ceil[k] ?? 0)) return p;
-  return { ...feed(p, { [k]: 5 }).player, points: p.points - 1 };
+/** `open`: how high each can go the way he plays now (form.ts `openTo`, arcade). */
+export function place(p: CareerPlayer, k: string, open: Ratings = p.ceil): CareerPlayer {
+  if (p.points < 1 || (p.now[k] ?? 0) >= (open[k] ?? 0)) return p;
+  return { ...within(p, feed({ ...p, ceil: open }, { [k]: 5 })).player, points: p.points - 1 };
 }
 /** What a ceiling raise is worth here: less the higher it already is. */
 export const breakWorth = (ceil: number) => (ceil >= 95 ? 1 : ceil >= 88 ? 2 : ceil >= 80 ? 3 : 4);
