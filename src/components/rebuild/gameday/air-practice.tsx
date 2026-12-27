@@ -572,10 +572,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{ touchAction: "none" }}
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(e) => {
           unlockGameSound();
-          // (Any tap goes on from the beat after a play.)
-          if (sim.current?.beating) sim.current.press("jump");
+          // (Any tap goes on from the beat after a play, and is nothing else: no button under it takes it for a jump or a throw.)
+          if (sim.current?.beating) (sim.current.press("jump"), e.stopPropagation());
         }}
         onPointerDown={(e) => {
           if (done) return;
