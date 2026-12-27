@@ -3,7 +3,6 @@
  * loud, how far to the side and when. The rules that keep it from being annoying are all here:
  *   - two of a kind never fall on top of each other (each family has its shortest gap);
  *   - never the same take twice running, and never at quite the same height or loudness;
- *   - a whistle waits until it has a moment nearly to itself, or isn't blown at all;
  *   - the crowd answers one thing at a time: a bigger thing may talk over a smaller one, not the other way round.
  * Nothing here plays anything (mix.ts does), so a whole game can be counted without a phone (scripts/sound/count.ts).
  */
@@ -287,19 +286,7 @@ export class Ear {
     // (A shoe says nothing beside anything else: it is the least of them all.)
     if (f === "squeak" && this.recent.some((q) => q.f !== "crowd" && Math.abs(q.at - at) < 0.13))
       return false;
-    // (A small thing right beside a whistle that is about to go is left out: the whistle has its moment to itself.)
-    if (
-      f !== "crowd" &&
-      f !== "whistle" &&
-      v < 0.3 &&
-      this.recent.some((r) => r.f === "whistle" && Math.abs(r.at - at) < 0.12)
-    )
-      return false;
-    if (f === "whistle") {
-      const free = this.quiet(at);
-      if (free === null) return false;
-      at = free;
-    }
+    // (The whistle goes on the picture the play is dead, whatever else is heard on it: it neither waits nor silences anything.)
     this.last[f] = Math.max(at, this.last[f] ?? -99);
     this.recent = this.recent.filter((r) => r.at > this.now - 1);
     this.recent.push({ at, f });
@@ -322,13 +309,6 @@ export class Ear {
   /** What is asked for, as it will be heard (switches.ts), or nothing. */
   protected standIn(id: SoundId): SoundId | null {
     return heardAs(id);
-  }
-
-  /** The first moment from `at` on with nothing else but the crowd near it, or null when there is none in half a second. */
-  private quiet(at: number): number | null {
-    for (let t = at; t <= at + 0.5; t += 0.05)
-      if (!this.recent.some((r) => r.f !== "crowd" && r.at > t - 0.16 && r.at < t + 0.12)) return t;
-    return null;
   }
 
   /** The people watching answer something. `k` = how much of it. */

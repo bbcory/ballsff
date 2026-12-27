@@ -8,7 +8,7 @@ describe("the ready plans for the recordings", () => {
     (s) =>
       JSON.parse(readFileSync(`scripts/sound/plan/${s}.json`, "utf8")) as {
         sport: string;
-        sounds: { id: SoundId; takes: number; long: number; loud: number }[];
+        sounds: { id: SoundId; takes: number; long: number; loud: number; goes?: boolean }[];
       },
   );
   it("ask only for sounds that are on, never for one that is another's stand-in", () => {

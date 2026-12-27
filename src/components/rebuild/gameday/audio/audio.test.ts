@@ -93,16 +93,14 @@ describe("what may be heard", () => {
     expect(far!.pan).toBeLessThan(0);
     expect(near!.pan).toBeGreaterThan(0);
   });
-  it("a whistle waits for a moment of its own, or isn't blown", () => {
+  it("a whistle goes the moment it is asked for, whatever else is heard then, and silences nothing", () => {
     const ear = new Ear("arena", dice(5));
     ear.say("pads", 0.5);
     ear.say("whistle", 0.1);
-    const [hit, blow] = ear.take();
-    expect(blow!.at - hit!.at).toBeGreaterThan(0.12);
-    const busy = new Ear("arena", dice(5));
-    for (let k = 0; k < 8; k++)
-      busy.say((["pads", "turf", "hands", "rim"] as const)[k % 4]!, 0.5, undefined, k * 0.09);
-    expect(busy.say("whistle", 0.1)).toBe(false);
+    ear.say("hands", 0.14);
+    const c = ear.take();
+    expect(ids(c)).toEqual(["pads", "whistle", "hands"]);
+    expect(c[1]!.at).toBe(c[0]!.at);
   });
   it("the crowd answers one thing at a time; only a bigger one talks over it", () => {
     const ear = new Ear("arena", dice(6));
@@ -520,7 +518,7 @@ describe("basketball", () => {
       // (A game the phone had cut off goes on: he is there already.)
       expect(first(sim({ n: 2000, park: { rules: run }, score: [3, 2] }))).toEqual([]);
     });
-    it("a man who stands there and bounces it fades under everything else, and is back as he goes", () => {
+    it("his own dribble on one spot is heard the same every time, and louder as he goes", () => {
       const ear = new HoopEar("cage", dice(4));
       const s = court([0, 0]);
       const bounce = (vx: number) => {
@@ -529,8 +527,9 @@ describe("basketball", () => {
         ear.bounce(s, s.ball.holder);
         return ear.take()[0]!.vol;
       };
+      // (His own sounds the same every time: the same cause.)
       const still = Array.from({ length: 12 }, () => bounce(0));
-      expect(still[11]!).toBeLessThan(still[0]! * 0.5);
+      expect(still[11]!).toBe(still[0]!);
       expect(bounce(12)).toBeGreaterThan(still[0]!);
     });
     it("a ball taken off him gets no applause, and his own steals only now and then", () => {
@@ -741,12 +740,12 @@ describe("football", () => {
     expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
     expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
   });
-  it("a tackle in the open: the hit, then the ground, then the whistle, one after the other", () => {
+  it("a tackle in the open: the hit and the whistle as the play is dead, then the ground", () => {
     const c = hear("run", down({}));
     expect(ids(c).filter((x) => x !== "cheer").length).toBe(3);
     const at = (id: string) => c.find((x) => x.id.startsWith(id))!.at;
     expect(at("turf")).toBeGreaterThan(at("pads") + 0.2);
-    expect(at("whistle")).toBeGreaterThan(at("turf") + 0.12);
+    expect(at("whistle")).toBe(at("pads"));
   });
   it("every down that ends is blown dead: in a pile, for a short gain, out of bounds, a touchdown", () => {
     const pile = [{ id: "dl", x: 26.5, y: 5, vx: 0, vy: 0 }];

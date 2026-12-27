@@ -206,14 +206,22 @@ export class HoopEar extends Ear {
   }
 
   /** A dribble has met the floor in the picture. `me` = the man the person has. */
-  bounce(s: HoopSim, me: number) {
+  bounce(s: HoopSim, me: number, fell = 0) {
     const e = s.ball.state === "held" ? s.ents[s.ball.holder] : undefined;
-    if (!e) return;
     this.mine = me;
+    // (Loose, passed or through the net: it is the ball, and it is heard, harder the faster it came down.)
+    if (!e)
+      return void this.say(
+        this.bounceOf(fell > 14 ? "Hard" : "Soft"),
+        fell > 14 ? 0.4 : 0.24,
+        this.see(s.ball.x, s.ball.y),
+      );
+    // (His own is heard at every touch. Another man's gives way: to a steal, to the check, and to being far from anybody of his.)
+    const own = e.i === me;
     // (Just taken off somebody: that is what is heard, not the new man's first dribble on top of it.)
-    if (this.now - this.took < 0.25) return;
+    if (!own && this.now - this.took < 0.25) return;
     // (The check has its own.)
-    if (this.due.length) return;
+    if (!own && this.due.length) return;
     // (Another man's only when it is at his own man's feet: the one he is guarding.)
     const m = s.ents[me];
     if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
@@ -223,7 +231,7 @@ export class HoopEar extends Ear {
     const told = Math.max(0.35, Math.min(1, 1.6 - 0.2 * this.stood));
     const hard = e.mv > 0 ? 1 : clamp01((v - 3) / RUN);
     const how = e.mv > 0 && CROSS.has(MOVES[e.mk] ?? "") ? "Cross" : hard > 0.45 ? "Hard" : "Soft";
-    this.say(this.bounceOf(how), (0.2 + 0.2 * hard) * (e.i === me ? 1 : 0.6) * told, this.at(e));
+    this.say(this.bounceOf(how), (0.2 + 0.2 * hard) * (own ? 1 : 0.6 * told), this.at(e));
   }
 
   events(s: HoopSim, evs: readonly Ev[], home = 0) {
@@ -240,7 +248,8 @@ export class HoopEar extends Ear {
     const hoop = this.see(25, 5.25);
     const close = s.game && !s.park && s.q >= 4 && Math.abs(s.score[0] - s.score[1]) <= 6;
     if (ev.k === "bounce") {
-      if (ev.v > 4)
+      // (With a picture the drawn ball says when it meets the floor: `bounce`.)
+      if (!this.shown && ev.v > 4)
         this.say(
           this.bounceOf(ev.v > 12 ? "Hard" : "Soft"),
           0.12 + 0.2 * clamp01(ev.v / 22),
@@ -317,7 +326,7 @@ export class HoopEar extends Ear {
     else if (ev.k === "line") {
       // (Over the line: OUT on the screen, and one of them says it.)
       if (this.stone) this.say("out", 0.3, undefined, 0.04);
-      else this.whistle(0.06);
+      else this.whistle(0);
     } else if (ev.k === "check") this.check(s, ev);
     else if (ev.k === "hand") {
       // ("On time": said on the screen as he presses, and heard then.)
@@ -355,14 +364,13 @@ export class HoopEar extends Ear {
     } else if (ev.k === "dive") this.say(this.fall, 0.3, this.at(s.ents[ev.e]), TO_FLOOR);
     else if (ev.k === "clock") {
       // (The table's horn when the clock beats them; the whistle when he throws it away. Both are words on the screen just then.)
-      if (ev.lost) this.whistle(0.1);
+      if (ev.lost) this.whistle(0);
       else if (!s.park) this.say("horn", 0.15);
     } else if (ev.k === "foul" || ev.k === "charge") {
       if (ev.k === "charge") this.say(this.fall, 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
       // (In the park nobody has a whistle.)
       // Nor is it blown for a bump that is played on (non-stop basketball, no free throws): a whistle nobody stops for is what sounds random.
-      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live")
-        this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
+      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live") this.whistle(0);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
       if (ev.k === "final" && people) {
