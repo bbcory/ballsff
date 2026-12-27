@@ -3,7 +3,7 @@ import { down, drives } from "../../../../../scripts/air/two";
 import { L, play } from "../../../../../scripts/air/feel";
 import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
-import { TWO } from "@/lib/rebuild/play/two-on-two";
+import { SHARP, TWO } from "@/lib/rebuild/play/two-on-two";
 import { footballCrew } from "../brain/men";
 import { lineupOf } from "../down";
 import { footballTeam } from "../teams";
@@ -72,24 +72,25 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
   });
 });
 describe("TWO ON TWO, the quarterback", () => {
-  it("does what is agreed with the pictures: the wind-up 0.45 s before it leaves, half a second with each man, never a throw before his head is round", () => {
+  it("does what is agreed with the pictures: the wind-up as long as every arm needs, a moment with each man, or straight to the one who is open", () => {
     setParkField("lot");
     for (let n = 0; n < 24; n++) {
       let looks: string | null = null, since = 0, winds = -1, at = -1, left = -1;
       down(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(n + 1) }, { ...newDrive(), n }, n % 2 ? "B" : "C"), n % 3 ? "good" : "random", n, (s) => {
         const p = s.passer;
         if (p.looks !== looks) {
-          if (looks) expect(s.t - since).toBeGreaterThanOrEqual(TWO.looks[0] - 0.02);
+          if (looks && !p.throws) expect(s.t - since).toBeGreaterThanOrEqual(SHARP.looks[0] - 0.02);
           [looks, since] = [p.looks, s.t];
         }
         if (p.throws && winds < 0) {
           [winds, at] = [s.t, p.throws.at];
           expect(p.throws.to).toBe(p.looks);
-          expect(s.t - since).toBeGreaterThanOrEqual(TWO.turns - 0.02);
+          // (Turned to him just now: then his head gets there while he winds up.)
+          expect(s.t - since >= SHARP.turns - 0.02 || p.throws.at - since >= SHARP.turns).toBe(true);
         }
         if (!s.gone0 && left < 0) left = s.t;
       });
-      expect(at - winds).toBeCloseTo(TWO.winds, 1);
+      expect(at - winds).toBeCloseTo(SHARP.winds, 1);
       expect(Math.abs(left - at)).toBeLessThan(0.03);
       expect(left).toBeLessThan(TWO.late + 1.3);
     }

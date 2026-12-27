@@ -72,6 +72,15 @@ export const TWO = {
 } as const;
 
 /**
+ * How quick he is with it. Somebody covers against him: as TWO says, his eyes give him away. He throws TO somebody (Cory, Dec 27: "the qb was terrible so i didnt get good looks"): he sees an open man
+ * within two tenths, out of the corner of his eye too, and turns to him as he winds up; covered, he goes to the other one sooner. `sooner`: his first ball may come so much earlier.
+ */
+const EYES = {
+  read: { sees: TWO.sees, holds: TWO.holds, turns: TWO.turns, looks: TWO.looks as readonly [number, number], winds: TWO.winds, glance: false, sooner: 0 },
+  sharp: { sees: 0.07, holds: 0.08, turns: 0.18, looks: [0.4, 0.6] as readonly [number, number], winds: 0.28, glance: true, sooner: 0.25 },
+} as const;
+export const SHARP = EYES.sharp;
+/**
  * What a pair of corners does, all of it to be seen from where he stands (who they are: lib/park/football/two/pairs.ts). Never his timing, never the throw. `starts`: how far off him
  * they line up. `over`: how far up the field of him they stay. `late`: how late they see a cut. `short`, `long`: how late they go for the ball, one that comes down within `SHORT` yards
  * of the line and any other. `deep`: how far behind the ball the second one waits. `blocked`: how long the mate holds one up. (`late`, `short`, `long`: 1 is as it always was.)
@@ -123,7 +132,7 @@ export const ARMS: Readonly<Record<Arm, Throws>> = {
   // Hard and flat, there at once.
   loud: { open: 2.8, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
   // High and soft, it hangs; he takes his time.
-  old: { open: 2.4, last: 0.5, late: 3.9, first: 1.8, back: 0.95, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
+  old: { open: 2.4, last: 0.5, late: 3.9, first: 1.5, back: 0.8, pace: 19, flat: 0.8, high: 0.8, air: [1.4, 2.3], wild: 0.5, lobs: 1 },
   // Gone before anybody has looked, covered or not.
   young: { open: 0.7, last: 0, late: 1.9, first: 1.1, back: 0.35, pace: 21, flat: 0.1, high: 0.36, air: [0.7, 1.8], wild: 2.2, lobs: 0 },
 };
@@ -283,8 +292,9 @@ export class TwoOnTwo extends AirPractice {
   protected quarterback(dt: number) {
     const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
     this.film.push({ you: this.freeBy(this.first1), mate: this.freeBy(this.mate) });
-    const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
-    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], trusts = this.how.trusts ?? 0, opens = Math.max(0.6, A.open - trusts), need = opens - Math.max(0, t - 2.4) * TWO.settles;
+    const E = this.me.side === "o" ? EYES.sharp : EYES.read;
+    const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = E.looks[0] + this.o.rng!.next() * (E.looks[1] - E.looks[0])));
+    const till = Math.max(1, this.film.length - Math.round(E.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(E.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], trusts = this.how.trusts ?? 0, opens = Math.max(0.6, A.open - trusts), need = opens - Math.max(0, t - 2.4) * TWO.settles;
     p.open = [...(saw.you > opens ? [this.first1.id] : []), ...(saw.mate > opens ? [this.mate.id] : [])];
     // His feet: three steps back, then he stands and shuffles.
     const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
@@ -310,18 +320,27 @@ export class TwoOnTwo extends AirPractice {
     const you = p.looks === this.first1.id, his = you ? saw.you : saw.mate, other = you ? saw.mate : saw.you, since = t - p.looksSince;
     p.begs = t > A.late - 0.6 && Math.max(his, other) < need;
     const goes = (to: Man) => {
-      p.throws = { at: t + TWO.winds, to: to.id, high: this.highFor(to) };
+      p.throws = { at: t + E.winds, to: to.id, high: this.highFor(to) };
       p.begs = false;
       this.chose = { to: to.id, you: saw.you, mate: saw.mate };
       does("winds");
     };
-    if (since >= TWO.turns && t + TWO.winds >= A.first && u >= A.back) {
+    const last = this.film[this.film.length - 1]!, still = (one: boolean) => !E.glance || (one ? last.you : last.mate) > need - 0.25;
+    // (`still`: the window isn't closing just as he sees it.)
+    const may = t + E.winds >= A.first - E.sooner && u >= A.back;
+    // (The one he isn't looking at is open and this one isn't: to him, at once; his head is there before his arm is.)
+    if (E.glance && may && since >= 0.1 && his <= need && other > need && still(!you)) {
+      const to = you ? this.mate : this.first1;
+      look(to.id);
+      return goes(to);
+    }
+    if (since >= E.turns && may) {
       // (Both open: whoever is more so, if that is clear; he has the other one in the corner of his eye.)
-      if (his > need && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.first1 : this.mate);
+      if (his > need && still(you) && !(other > his + 2 && since < this.lookFor)) return goes(you ? this.first1 : this.mate);
       if (t > A.late) {
         // Nobody: to the one who has at least a chance, or away with it.
         const best = saw.you >= saw.mate ? this.first1 : this.mate, g = Math.max(saw.you, saw.mate);
-        if (g > A.last - trusts) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
+        if (g > A.last - trusts) return best.id === p.looks ? goes(best) : since >= E.looks[0] ? look(best.id) : undefined;
         // (To the side he is looking at.)
         this.thrownAway = true;
         return goes(you ? this.first1 : this.mate);
