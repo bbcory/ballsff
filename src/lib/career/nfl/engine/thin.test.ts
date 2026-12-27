@@ -6,6 +6,7 @@ import { newSave, rosterOf } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk } from "../../contract";
 import { autoDown } from "./auto";
+import { simCareerGame } from "../world/sim";
 import { lineups } from "./me";
 import { CareerSession } from "./session";
 import { tables } from "./tables";
@@ -57,4 +58,23 @@ describe("a team that is short of men somewhere", () => {
       expect(downs, "he played").toBeGreaterThan(3);
     }
   }, 60_000);
+  it("a skipped game too: with one back left the receiver has a receiver's night", () => {
+    const b = T.WR.starters[0]!.build, top = Object.fromEntries(Object.keys(b.ceil).map((k) => [k, 99]));
+    const player = { id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos: "WR", age: 26, body: b.body, ceil: top, now: top, part: {}, points: 0, breaks: 0, look: {}, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 };
+    const yards = (roster: Player[], role: { starter: boolean; share: number }) => {
+      let [rec, car] = [0, 0];
+      for (let seed = 1; seed <= 40; seed++) {
+        const side = (t: number, r: Player[]) => ({ name: "T", ab: `T${t}`, c: "#111", c2: "#eee", ovr: 80, roster: r });
+        const out = simCareerGame({ sport: "nfl", mode: "sim", level: "pro", seed, player, us: side(6, roster), them: side(20, rosterOf(save, 20)), home: true, role, trust: 60, chem: 60 } as unknown as GameAsk);
+        rec += (out.stats["recyd"] ?? 0) / 40;
+        car += (out.stats["car"] ?? 0) / 40;
+        expect(out.box!.us.filter((l) => l.me)).toHaveLength(1);
+      }
+      return { rec, car };
+    };
+    const starts = { starter: true, share: 1 }, full = yards(rosterOf(save, 6), starts), thin = yards(short(6, "RB", 1), starts);
+    expect(full.rec).toBeGreaterThan(45);
+    expect(thin.rec / full.rec).toBeGreaterThan(0.75);
+    expect(thin.car).toBeLessThan(2);
+  });
 });

@@ -15,7 +15,7 @@ import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import { simGame } from "@/lib/rebuild/sim";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
-import { roleLift } from "../engine/me";
+import { elsewhere, keptAt, roleLift } from "../engine/me";
 import { simBadgeXp } from "../engine/badges";
 import { simGrowth } from "../engine/growth";
 import { footballBox } from "../../box";
@@ -322,7 +322,10 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const meLifted = us.find((p) => p.id === me.id) as Player;
   // A backup only plays his share: he starts the sim at second on the chart and the line is cut to his share.
   const share = clamp(ask.role.share, 0, 1);
-  const usLine = lineupFrom(depthFor(us, meLifted, ask.role.starter || share >= 0.5), us);
+  const first = ask.role.starter || share >= 0.5, asDrawn = lineupFrom(depthFor(us, meLifted, first), us);
+  // (Taken to fill a hole somewhere else: he plays his own position, and the hole is filled without him. engine/me.ts)
+  const rest = us.filter((p) => p.id !== me.id);
+  const usLine = elsewhere(asDrawn, meLifted) ? keptAt(lineupFrom(autoDepth(rest), rest), meLifted, first ? 0 : 1) : asDrawn;
   const themLine = lineupFrom(autoDepth(them), them);
   const [home, away] = ask.home ? [usLine, themLine] : [themLine, usLine];
   const res = simGame(home, away, rng, { neutral: false });
