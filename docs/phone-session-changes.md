@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-26 — Nightly check: 12-26 changes not logged below
+
+- Already logged further down: App Spotlight's 17 features and the promo videos' private account (`17865f5`, `632e74e`, `bfca5eb`; it earns no BB Points and its pack rolls are never saved), Post Agent's TikTok template rotation (`713b5d8`), rookie landing spots no longer comparing a rookie to himself.
+- About 1,160 commits (the rest of the ~1,890 are joins), in 18 batches, almost all in Gameday's Park, the arcade games and Career. Same as before: Park opens only for the site admin with the arcade look on, and Career is admin only.
+- Park football at the Lot: catch practice (jump, dive, a real ball), ONE ON ONE (receiver against corner; touchdowns, cheers, Today's man and the gold gloves at 22 points switched on), and TWO ON TWO with a real quarterback and two receivers (`a1a1d49c`); you pick which of four quarterbacks throws to you, and they throw in different ways (`7535da07`). TWO ON TWO with a friend on two phones sits behind its own switch, off (`7a2e72b0`, `e11bd113`).
+- Park basketball: the Cage's ONE ON ONE (24 men, each with his own habits; first to 7, NEXT BASKET WINS), Cory's court rules for the shot bar (gold is in, a hand in the face shrinks it, a check after every score, `d5922bd7`), lobs off the glass, rebounds, blocks, loose balls; the Old Gym five on five; Park on phones with a notch and small phones.
+- Arcade football and basketball: many new moves and tackles (jukes, spins, hurdles, stiff arms after the catch), better cameras, game sounds rounds 1 and 2 (arcade only), the closet with room for more clothes, faces and looks for the Lot's men.
+- Career (admin only): one lesson a game in football, his own guys and a rival, basketball takeovers two or three times a game, the builder in plainer words.
+- A GitHub check for the arcade work (`.github/workflows/arcade-check.yml`), and test pages/scripts/data under `scripts/` and `public/`.
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files. No migrations, no new tables. No secrets in code, no Node-only code in the app (`node:fs` only in tests and one dev script), no auto sign-out, no new notifications, no betting wording. Name comparisons are only between made-up game players, not real ones. The promo account's sign-in only accepts GitHub's signed token for the Post render job, never the shared job token. One fixed `bg-white` knob on a switch in the Park closet (`751d2848`); the app's own switch uses `bg-background`.
+- Tests, type check and build pass on GitHub for the latest commit (`c62b4498`).
+
 ## 2026-12-25 — Nightly check: 12-25 changes not logged below
 
 - About 790 commits (roughly 470 of them work, the rest joins), almost all in Gameday and Career, all site admin only or behind switches that are off.
