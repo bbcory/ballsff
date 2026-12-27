@@ -763,9 +763,13 @@ export class CareerGame {
     }
   }
 
+  /** His line when he had the rest played for him; null = he played it to its end. */
+  handed: number[] | null = null;
   /** Stop playing by hand: what was played stands, the engine plays the rest with him in the rotation. */
   simRest() {
     this.settle();
+    // (His line as he handed it over: what comes after it is graded like any simmed game's, result.ts.)
+    if (!this.eng.done) this.handed ??= [...this.eng.sides[this.side].st[this.idx]!];
     this.next = 999;
     this.tripAt = 999;
     this.skip = true;

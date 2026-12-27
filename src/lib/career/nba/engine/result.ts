@@ -9,7 +9,7 @@ import type { GameResult, GrowthEvent, Level } from "../../contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { rollInjury } from "@/lib/rebuild/nba/league";
 import { BX, clamp } from "@/lib/rebuild/nba/types";
-import { GROWTH, growthOf, lineOf, momentsOf, type Line as SimLine } from "../world/sim";
+import { gradeOf as simGrade, GROWTH, growthOf, lineOf, momentsOf, type Line as SimLine } from "../world/sim";
 import { atLevel, badgeXp } from "./badges";
 import type { CareerGame } from "./game";
 import { LEVEL_MINUTES } from "./game";
@@ -48,6 +48,20 @@ export function wearOf(stats: Record<string, number>, level: Level, contact = 0)
 
 const scaled = (by: Record<string, number>, k: number) => (k === 1 ? by : Object.fromEntries(Object.entries(by).map(([id, v]) => [id, Math.round(v * k * 100) / 100])));
 
+/**
+ * His grade. What he played is graded play by play; where he had the rest played for him, that part counts too, as a simmed game's would, each for as
+ * many minutes as it had. (It used to be left out: 45 points, most of them after he handed it over, and a C+ for the three plays before.)
+ */
+export function graded(game: CareerGame, stats: SimLine, won: boolean): number {
+  const g = game.grader, own = g.plays > 0 ? g.grade() : 60, was = game.handed;
+  if (!was) return own;
+  const row = game.eng.sides[game.side].st[game.idx]!;
+  const after = lineOf(row.map((v, i) => (i === BX.min ? (v - was[i]!) / 60 : v - was[i]!)));
+  if (after.min < 1) return own;
+  const before = g.plays > 0 ? Math.max(0, stats.min - after.min) : 0;
+  return Math.round((own * before + simGrade(after, game.ask.level, game.ask.player.pos, won) * after.min) / (before + after.min));
+}
+
 export function finish(game: CareerGame): GameResult {
   const e = game.eng;
   const ask = game.ask;
@@ -73,7 +87,7 @@ export function finish(game: CareerGame): GameResult {
     won,
     score: [us, them],
     stats,
-    grade: g.plays > 0 ? g.grade() : 60,
+    grade: graded(game, stats, won),
     plays: g.plays,
     growth: growthEvents(by, GROWTH[level]),
     badgeXp: scaled(atLevel(badgeXp(g.did, { ...stats, min48 }, won, ask.player.sig), level), game.coach ? ALL_BADGES : 1),
