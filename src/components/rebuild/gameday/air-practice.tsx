@@ -249,6 +249,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const cut = useRef(true), goEnds = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
+  /** The same for a thumb: nothing under the cover is pressed. */
+  const open = useRef(false);
   /** It still isn't there after half a minute: say so, and a way back. (Should it come after all, he plays.) */
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -468,12 +470,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (tight && now2.events.length > told2.n) stage.events(now2, now2.events.slice(told2.n).filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)));
       told2.n = now2.events.length;
       const field = stage;
-      if (!held) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
+      // (Nor is anything said, or a clock begun, before he can see it.)
+      if (!held && drawn > 2) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
       const dance = held ? null : props.current.one?.dances?.(now2);
       if (dance) stage.cue(now2.me.id, dance, { flip: false, top: false, in: 0.12 });
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" || now2 instanceof YouCover ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
-      if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
+      if (drawn < 9 && !stage.blank && (drawn > 0 || (stage.up && stage.headOf(now2.me.id))) && ++drawn === 3) (open.current = true), setReady(true);
       // (ONE ON ONE: from the snap until the ball is over, the run after the catch too.)
       const y = now2 instanceof YouThrow && now2.gone0 && !props.current.done ? now2 : null, no = (m: { id: string }) => String(now2.byId.get(m.id)?.p.j ?? "");
       const row = y ? { left: no(y.man("left")), right: no(y.man("right")), openL: y.isOpen(y.man("left")), openR: y.isOpen(y.man("right")) } : null, key = row ? Object.values(row).join() : "";
@@ -516,7 +519,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const ro = new ResizeObserver(size);
     if (box.current) ro.observe(box.current);
     const down = (e: KeyboardEvent) => {
-      if (props.current.done) return;
+      if (props.current.done || !open.current) return;
       const k = e.key.toLowerCase();
       if ("wasd".includes(k)) keys.current.add(k);
       if (!e.repeat && k === " ") sim.current?.press("jump");
@@ -596,20 +599,6 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           </button>
         )}
         {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
-        {!ready && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">
-          {stuck ? (
-            <div className="flex flex-col items-center gap-3 text-center">
-              <span>The field isn't loading on this phone right now.</span>
-              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={onClose} className="h-11 rounded-xl bg-primary px-5 text-[13px] font-bold text-primary-foreground">
-                Go back
-              </button>
-            </div>
-          ) : (
-            one || flow ? "Loading the field…" : "Getting the field ready"
-          )}
-        </div>
-        )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (
           <>
@@ -682,6 +671,17 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         </>
         )}
         </>
+        )}
+        {/* (Over everything, words and buttons too: before he can see the field there is nothing to read or press but the way back.) */}
+        {!ready && (
+          <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-background text-sm font-semibold text-muted-foreground" onPointerDown={(e) => e.stopPropagation()}>
+            <span role="status" className={stuck ? "" : "animate-pulse"}>
+              {stuck ? "The field isn't loading on this phone right now." : one || flow ? "Loading the field…" : "Getting the field ready"}
+            </span>
+            <button type="button" onClick={onClose} className={stuck ? "h-11 rounded-xl bg-primary px-5 text-[13px] font-bold text-primary-foreground" : "absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground"}>
+              {stuck ? "Go back" : "Done"}
+            </button>
+          </div>
         )}
       </div>
     </GameScreen>

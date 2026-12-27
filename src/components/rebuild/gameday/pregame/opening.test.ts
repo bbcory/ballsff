@@ -27,7 +27,7 @@ describe("when it plays", () => {
   const set = (o: { arcade?: boolean; still?: boolean; level?: number }) => {
     store.clear();
     if (o.arcade !== false) store.set("bb-arcade", "1");
-    if (o.level) store.set("bb-field-look", JSON.stringify({ q: o.level, at: Date.now() }));
+    if (o.level) store.set("bb-field-look2", JSON.stringify({ q: o.level, at: Date.now() }));
     const localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
     vi.stubGlobal("localStorage", localStorage);
     vi.stubGlobal("window", { localStorage, location: { search: "" }, matchMedia: () => ({ matches: !!o.still }) });
