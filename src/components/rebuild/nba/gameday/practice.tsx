@@ -355,6 +355,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** Park: how big his gold was before somebody got to him; and the other man's bar while he guards him (shot-bar.tsx). `foeLeft`: on which side of him, for the whole of a shot. */
   const meterWas = useRef<HTMLDivElement>(null), foeBar = useRef<FoeBarHandle>(null), foeLeft = useRef<boolean | null>(null);
   /** Park: a teammate's steal or dunk, small over the man himself (park-calls.ts, mateCall). It goes along with him, and is taken away, not only faded. */
+  const ended = useRef<Ending | null>(null);
   const [mateSays, setMateSays] = useState<{ id: number; who: number; text: string } | null>(null);
   const mateAt = useRef<HTMLDivElement>(null), mateIs = useRef(-1);
   mateIs.current = mateSays?.who ?? -1;
@@ -1017,7 +1018,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.park && s.ents[s.ctrl[nowRole]]?.team === myTeamRef.current) mineAt.current = me.i;
       if (c) c.nextIn = onlineRef.current?.nextIn?.() ?? null;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
-      if (c) c.ending = onlineRef.current?.ending?.() ?? null;
+      const end = onlineRef.current?.ending?.() ?? null;
+      if (c) c.ending = end;
+      // (Whatever was still being called belongs to the game: the end is seen without a word over it.)
+      if (end && ended.current !== end) (setWord(null), setCall(null), setMateSays(null));
+      ended.current = end;
       c?.frame(s, kits, now < hold.current ? 0.0001 : dt, me.i);
       // The swipe has had its moment: the stick has him again.
       if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {
