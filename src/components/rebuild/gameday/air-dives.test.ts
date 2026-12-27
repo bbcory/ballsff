@@ -44,7 +44,7 @@ describe("the dives of free football", () => {
     for (let i = 1; i <= 110; i++) {
       const t = i / 60;
       if (t > 0.7) (m.leap = null), (m.down = 1);
-      if (t > 1) m.ground = { up: 1.5 };
+      if (t > 1) m.ground = { up: 1.5 } as never;
       show.falls(m, t, 1 / 60), show.step(r, m, t, 1 / 60);
       expect(Math.hypot(show.short[0] - was[0]!, show.short[1] - was[1]!)).toBeLessThan(0.17);
       was = [...show.short];
