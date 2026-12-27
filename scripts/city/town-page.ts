@@ -1,9 +1,12 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
 // The title says "walk" once Coral Street can be walked, "done" once all of it stands. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
+import { nightAt } from "./hour";
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");
+// One hour for the whole town: what was asked for, and else what the phone's clock says (every street reads it here).
+if (!q.has("hour")) q.set("hour", nightAt(null) ? "night" : "day");
 history.replaceState(null, "", `${location.pathname}?${q}`);
 const dark = document.createElement("div");
 dark.style.cssText = "position:fixed;inset:0;z-index:7;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none";
