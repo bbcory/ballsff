@@ -342,7 +342,7 @@ Object.assign(window, { cuts: { put: async (k: "hair" | "beard", id: string) => 
 return () => {
   left = true;
   off.abort();
-  (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = stillWas;
+  (globalThis as { ARCADE_STILL?: boolean | undefined }).ARCADE_STILL = stillWas;
   r.dispose();
   r.forceContextLoss();
   shell.remove();

@@ -479,3 +479,8 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 
 ### Career football: his guys (Dec 25, 2026)
 - `career/nfl/world/guys.ts` follows teammates and the rival for the whole career (`WorldKit.guys`). Anything that makes a new college roster must call `seatGuys` after `collegeYear`, and anything that ends a college season must call `guysCollegeSeason` first, or his guys vanish from the roster or lose a year. His guys and rival enter the real draft class (the owner's call; CONTRACT.md "His guys").
+
+### Trade HQ opens at once (Dec 26, 2026)
+- `trade-block.server.ts` `getTradeHub` never waits on a value build. Values come from `lab_cache` `trade-values:v1:<league>` (just the numbers, about 20 KB) at any age; `buildSavedBoard` (admin-trade-lab.server) writes them every time a league's board is built, so the list and the grades share values. Old or missing values are rebuilt after the reply and the hub returns `refreshing: true`, which makes `tradeHubQuery` ask again. Who may trade is saved too (`tradeable:v1:<league>`); sending an offer still checks it exactly (`assertTradesOpen`).
+- Heavy rebuilds a reply doesn't need go through `runAfterReply` (background.server), never `runInBackground`: started before the reply they share its one thread and its connections and slow it down. `durable()` and `sharedCopy` both use it. A test that mocks background.server must export both.
+- `["engine","trade-hub"]` is saved on the phone (persist-cache): no offers are in it. `["engine","trades"]` stays unsaved.

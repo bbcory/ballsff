@@ -1,5 +1,5 @@
 /**
- * A defender who got broken or dunked on (pack nba-falls, scripts/athlete/anim/arcade_falls.py): which fall, which way round, and which
+ * A defender who got broken or dunked on (packs nba-falls and nba-falls2, scripts/athlete/anim/arcade_falls.py and arcade_falls_more.py): which fall, which way round, and which
  * moment of it to show. The game says how he went down, which way he slides and for how long; none of this changes any of that.
  */
 import { infoOf, type Move } from "@/components/rebuild/athlete/athlete";
@@ -11,10 +11,10 @@ export type Fell = "stumble" | "ankles" | "flat" | "sat" | "spun" | "carried";
 export type Falls = Fell | "braced" | "bounced";
 export const FALLS: Readonly<Record<Falls, readonly string[]>> = {
   stumble: ["bk_reel", "bk_hop", "bk_dip"],
-  ankles: ["bk_sit", "bk_knees", "bk_back", "bk_split", "bk_reach", "bk_spin"],
-  flat: ["pf_star", "pf_over"],
-  carried: ["pf_fold", "pf_belly"],
-  sat: ["pf_sat", "pf_rock"],
+  ankles: ["bk_sit", "bk_knees", "bk_back", "bk_split", "bk_reach", "bk_spin", "bk_head", "bk_crawl", "bk_side"],
+  flat: ["pf_star", "pf_over", "pf_plank"],
+  carried: ["pf_fold", "pf_belly", "pf_cover"],
+  sat: ["pf_sat", "pf_rock", "pf_cover"],
   spun: ["pf_top", "pf_knee"],
   // (Nobody is held after a charge: short, on his feet, and he can go.)
   braced: ["pf_brace", "pf_skid"],
@@ -40,6 +40,15 @@ export function fallAt(marks: readonly number[], k: number, T: number): number {
   if (k >= b) return Math.min(end, rise + ((k - b) / (T - b)) * (end - rise));
   return rest + ((k - a) / (b - a)) * (rise - rest);
 }
+
+/**
+ * The park: dunked on, and by the rules still on his feet. The ball is dead after it anyway (a check up top), so he goes down in the picture alone, and
+ * is up and on his way before it is live. `T` steps in all; then so long (seconds) to be back where the game has him; how fast he slides (feet a second).
+ */
+export const DUNKED = { T: 60, back: 0.85, slides: 9 } as const;
+/** Not the man who has to bring the ball up, nor one who is down already. */
+export const downToo = (over: number | undefined, check: { top: number; gets?: number } | null | undefined, isDown: boolean): over is number =>
+  over !== undefined && !!check && check.top !== over && check.gets !== over && !isDown;
 
 export interface Fall {
   id: Move;

@@ -53,7 +53,7 @@ export const NEAR_DOOR = 7;
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
 export const ROOMS = { "THE SHOE WALL": [-22.2, 1.85, Math.PI / 2], "FRESH CUTS": [-22.2, -61.9, Math.PI / 2], "YOUR PLACE": [-22.2, -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
-/** Walking at the Shoe Wall's door or FRESH CUTS', or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
+/** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
   if (!pushing) return null;
   if (x < -21.6 && Math.abs(z - 1.85) < 2.6 && Math.sin(way) < -0.55) return "THE SHOE WALL";

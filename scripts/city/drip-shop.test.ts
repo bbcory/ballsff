@@ -50,12 +50,12 @@ describe("DRIP SHOP's room", () => {
 });
 
 describe("the racks", () => {
-  it("are three, three pieces each, every one with a price in BB Coins", () => {
+  it("are three, at least three pieces each, every one with a price in BB Coins", () => {
     expect(RACKS).toHaveLength(3);
     for (const r of RACKS) {
-      expect(r.pieces).toHaveLength(3);
+      expect(r.pieces.length).toBeGreaterThanOrEqual(3);
       for (const p of r.pieces) expect(p.coins).toBeGreaterThan(0);
-      expect(new Set(r.pieces.map((p) => p.name)).size).toBe(3);
+      expect(new Set(r.pieces.map((p) => p.name)).size).toBe(r.pieces.length);
     }
   });
   it("show themselves only to somebody standing at them, one at a time", () => {
@@ -68,12 +68,15 @@ describe("the racks", () => {
     for (let x = -11; x <= 11; x += 0.5) for (let z = -18; z <= 1; z += 0.5) expect(RACKS.filter((r) => x >= r.zone.x0 && x <= r.zone.x1 && z >= r.zone.z0 && z <= r.zone.z1).length).toBeLessThanOrEqual(1);
   });
   it("put a piece on him and leave the rest of what he wears", () => {
-    const hoodie = RACKS[0]!.pieces[0]!;
+    const hoodie = RACKS[0]!.pieces.find((p) => p.set.top === "hoodie")!;
     const on = puton(base, hoodie);
     expect(on.top).toBe("hoodie");
     expect(on.low).toBe(base.low);
     expect(wears(on, hoodie)).toBe(true);
     expect(wears(base, hoodie)).toBe(false);
+    // (One of the shop's own goes on in the place of what was there: the jacket takes the hoodie's drawing off with it.)
+    const tank = puton({ ...on, back: "drip" } as typeof on, RACKS[0]!.pieces.find((p) => p.set.top === "tank")!);
+    expect([tank.top, tank.back]).toEqual(["tank", undefined]);
     const boots = puton(on, RACKS[2]!.pieces[2]!);
     expect(boots.shoes).toBe("boots");
     expect(boots.top).toBe("hoodie");

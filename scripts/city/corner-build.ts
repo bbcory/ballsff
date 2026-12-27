@@ -25,7 +25,7 @@ const always: Plugin = {
     return code.replace(SWITCH, (m) => m + '\n  if (typeof window !== "undefined" && window["CITY_PAGE" as never]) return true;');
   },
 };
-await build({ configFile: false, plugins: [always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, rollupOptions: { input: at("./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
+await build({ configFile: false, plugins: [always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, assetsInlineLimit: 400_000, rollupOptions: { input: at("./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
 renameSync(join(out, "page.html"), join(out, "index.html"));
 // (Everything page.js asks for goes through the page's own TAKE, which knows where each file lies.)
 const js = readFileSync(join(out, "page.js"), "utf8");

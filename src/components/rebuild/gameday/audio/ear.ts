@@ -96,6 +96,7 @@ const FAMILY: Record<SoundId, Family> = {
   fenceHands: "fence",
   pickedOff: "steal",
   gold: "shot",
+  chest: "hit",
   hike: "small",
   throwHard: "hands",
   throwSoft: "hands",

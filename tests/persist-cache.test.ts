@@ -9,6 +9,7 @@ describe("screen cache", () => {
     expect(isPersistable(["engine", "draft-queue", "L1"])).toBe(false);
     expect(isPersistable(["engine", "waivers", "L1"])).toBe(false);
     expect(isPersistable(["engine", "trades", "L1"])).toBe(false);
+    expect(isPersistable(["engine", "trade-hub", "L1"])).toBe(true); // rosters, values and the block; no offers
     expect(isPersistable(["chat", "threads"])).toBe(false);
     expect(isPersistable(["predict", "wallet"])).toBe(false);
     expect(isPersistable(["score-game", "nfl", "1"])).toBe(false);

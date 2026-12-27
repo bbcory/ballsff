@@ -7,7 +7,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { combineEvent, combineReps, drillById, drillScore, repsFor, scoreRep, type Rep } from "@/lib/career/nfl/world/drills";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { DrillScreenProps } from "../../slots";
+
+/** The arcade look: three combine events said as they are played (no gun, five seconds, one window). Off, every word is as it was. */
+const COMBINE_ARCADE: Record<string, string> = {
+  forty: "Tap Go, then tap as fast as you can to the line.",
+  bench: "Tap to press the bar for five seconds.",
+  vert: "Jump when the marker reaches the window.",
+};
 
 /** The drill or combine event a todo id stands for: the last part of the id. */
 function setupOf(id: string, player: DrillScreenProps["player"]): { name: string; how: string; reps: Rep[] } | null {
@@ -15,7 +23,7 @@ function setupOf(id: string, player: DrillScreenProps["player"]): { name: string
   const seed = player.id.split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   if (id.startsWith("pre:combine:")) {
     const e = combineEvent(key);
-    return e ? { name: e.name, how: e.how, reps: combineReps(e, player, seed) } : null;
+    return e ? { name: e.name, how: (arcadeOn() && COMBINE_ARCADE[e.k]) || e.how, reps: combineReps(e, player, seed) } : null;
   }
   const d = drillById(key);
   return d ? { name: d.name, how: d.how, reps: repsFor(d, player, seed, id) } : null;

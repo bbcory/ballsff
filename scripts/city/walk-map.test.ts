@@ -169,6 +169,7 @@ describe("somebody who walks", () => {
 describe("the rooms that open from the street", () => {
   it("opens FRESH CUTS only walking at its door, and PACK DAY only stepping off the kerb toward it", () => {
     expect(roomAt(-22.2, -61.9, -Math.PI / 2, true)).toBe("FRESH CUTS");
+    expect(roomAt(-22.2, 1.85, -Math.PI / 2, true)).toBe("THE SHOE WALL");
     expect(roomAt(-22.2, -61.9, Math.PI / 2, true)).toBeNull();
     expect(roomAt(-22.2, -61.9, -Math.PI / 2, false)).toBeNull();
     expect(roomAt(-22.2, -50, -Math.PI / 2, true)).toBeNull();

@@ -21,13 +21,15 @@ import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
+import { cityYou } from "./city-you";
+import { nightAt } from "./hour";
 import { alive, loadFull, person, walker } from "./full";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
 import { hisRoom } from "./his-room";
+import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
-import { shoeStore } from "./shoe";
 import { CHIN, CUTS } from "./cuts-data";
 import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
@@ -47,7 +49,7 @@ let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), nu
 const said: string[] = [];
 /** Something failed: kept for STATS, and in the page said on the screen (page.html shows it). */
 const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: string) => void }).SAY?.(w));
-const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
+const stats: Record<string, unknown> = { hour: nightAt(q.get("hour")) ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
 /** walk=1: the trial of walking (walk-map.ts). A thumb on the left of the screen, or the arrow keys, walks the player down the street; the camera follows behind. */
 let walking = q.get("walk") === "1";
@@ -146,20 +148,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       });
   };
 
-  // The player in front: a plain arcade man in street clothes, standing as he stands in the closet.
+  // The player in front: the one the player made, in their Park clothes (city-you.ts), standing as in the closet. Nobody made: a plain arcade man.
   if (town.on && kept) you = kept;
   else if (q.get("man") !== "0")
     try {
+      const own = await cityYou();
+      // (The closet's clothes: what they wear in Park.)
+      wear = own.wear;
       await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
-      const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+      const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
       const d = new Drive();
       /** Him, in what he has on now. */
       const dressed = () => {
         const a = new Athlete(6.5, ap.build, "arcade", true);
         const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
         const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
-        const m = withPaint("all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+        const m = withPaint("all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
         // (Walking, nothing is held: his own legs take him.)
         if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
         for (let i = 0; i < 90; i++) {
@@ -291,19 +296,19 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     room.visible = false;
     scene.add(room);
     try {
-      // Somebody behind the counter: Mika, who knows what came in this week.
+      // Somebody behind the counter: Dot, who knows what came in this week.
       const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
       const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
       await loadStreet(1, piecesOf(fit)).then(loadPrints);
       const { skirt: _s, earrings: _e, from: _f, ...plain } = like as typeof like & { skirt?: unknown; earrings?: unknown };
       await rest?.();
-      const mika = alive({ ...plain, id: "city-mika", name: "Mika", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
-      keep({ dispose: mika.gone });
-      mika.ath.root.position.set(6.3, 0, -16.7);
-      mika.ath.root.rotation.y = 0;
-      mika.ath.root.updateMatrixWorld(true);
-      room.add(mika.ath.root);
-      movers.push((_t, dt) => room.visible && mika.step(dt, 0));
+      const dot = alive({ ...plain, id: "city-dot", name: "Dot", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
+      keep({ dispose: dot.gone });
+      dot.ath.root.position.set(6.3, 0, -16.7);
+      dot.ath.root.rotation.y = 0;
+      dot.ath.root.updateMatrixWorld(true);
+      room.add(dot.ath.root);
+      movers.push((_t, dt) => room.visible && dot.step(dt, 0));
       stats["keeper"] = "there";
     } catch (e) {
       tell("the shop's keeper: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -405,7 +410,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
 }
 
-let now = await stand(q.get("hour") === "night");
+// (No hour asked for: the phone's own clock says, and the button still changes it.)
+let now = await stand(nightAt(q.get("hour")));
 let ms = 0;
 for (let i = 0; i < 24; i++) {
   now.move(num("t", 40) + i / 30, 0);
@@ -581,8 +587,8 @@ if (LIVE) {
     try {
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(document.body, () => void back());
-      else if (room === "THE SHOE WALL") void shoeStore(document.body, (w) => void back(w), wear, now.night).then(opened, failed);
       else if (room === "YOUR PLACE") void hisRoom(document.body, () => void back(), now.night).then(opened, failed);
+      else if (room === "THE SHOE WALL") void shoeWallRoom(document.body, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
       else void freshCuts(document.body, (c) => void back(c), barber ?? {}).then(opened, failed);
     } catch (e) {
       failed(e);
@@ -643,6 +649,7 @@ if (LIVE) {
   const dim = document.createElement("div");
   const through = (inn: boolean) => {
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
+    sound.life("door", 0, 0.1);
     Object.assign(me, { shop: inn, x, z, heading, yaw: Math.PI, back: CAM.back, door: null, rack: "", wait: true });
     now.inside(inn);
       (inn ? town.aside : town.back)?.();
@@ -664,7 +671,7 @@ if (LIVE) {
     for (const piece of rack.pieces) {
       const b = document.createElement("button");
       const on = wears(wear, piece);
-      b.style.cssText = `flex:1;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
+      b.style.cssText = `flex:1 1 30%;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
       b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${piece.coins} BB Coins</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : "Tap to try on"}</span>`;
       b.onclick = async () => {
         if (dressing || !now.you) return;
@@ -673,6 +680,7 @@ if (LIVE) {
         wear = puton(wear, piece);
         try {
           await now.you.dress();
+          sound.life("cloth", 0, 0.05);
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
@@ -707,6 +715,7 @@ if (LIVE) {
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
       cards(rack);
+      if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
     if (want > 0 && goesOut(me.x, me.z, way, true)) through(false);
   };

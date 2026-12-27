@@ -320,6 +320,45 @@ describe("basketball", () => {
       expect(sum(0, 0.08)).toBeGreaterThan(sum(0.08, 0.2) * 50);
     });
   });
+  it("a drive stopped on his chest, a hand up on time once, and the floor under a man dunked on or broken", () => {
+    const ear = new HoopEar("cage", dice(2));
+    const park = (o: object = {}) => {
+      const s = sim({ park: { rules: { court: true }, check: null }, ...o });
+      Object.assign(s.ents[0]!, { man: 5 });
+      Object.assign(s.ents[5]!, { man: 0 });
+      return s;
+    };
+    const heard = (s: HoopSim, evs: object[], at = 0) => {
+      ear.now = at;
+      ear.events(
+        s,
+        evs.map((e) => ({ n: 100, ...e }) as Ev),
+      );
+      return ids(ear.take());
+    };
+    ear.frame(park(), 0, -1, 1 / 60);
+    ear.take();
+    expect(heard(park(), [{ k: "wall", e: 5, by: 0 }], 10)).toEqual(["chest", "shoe", "shout"]);
+    expect(heard(park(), [{ k: "hand", e: 5, by: 0 }], 20)).toEqual(["contest"]);
+    const shot = { k: "release", e: 5, err: 0, auto: true, con: 0.8, gold: false };
+    Object.assign(sim().ents[0]!, { jump: 14 });
+    const s = park();
+    Object.assign(s.ents[0]!, { jump: 14 });
+    expect(heard(s, [shot], 20.4)).toEqual([]);
+    expect(heard(park(), [{ k: "hand", e: 5, by: 3 }], 30)).toEqual([]);
+    const dunk = { k: "make", e: 0, pts: 2, swish: false, kind: "dunk", grade: "good", over: 5 };
+    const down = (check: object | null) =>
+      heard(park({ park: { rules: { court: true }, check } }), [dunk], 40).includes("fallStreet");
+    expect(down({ top: 0, gets: 1 })).toBe(true);
+    expect(down({ top: 5, gets: 1 })).toBe(false);
+    expect(down(null)).toBe(false);
+    const broken = heard(
+      park(),
+      [{ k: "down", e: 5, by: 0, how: "ankles", dx: 0, dy: 1, T: 60 }],
+      60,
+    );
+    expect(broken[0]).toBe("fallStreet");
+  });
   it("rim and board are heard as hard as they shake in the picture, the board when the ball is on it there, and rattle only after a hard one", () => {
     const hit = (h: { rim: number; board: number }, ev?: object) => {
       const ear = new HoopEar("cage", () => 0.5);

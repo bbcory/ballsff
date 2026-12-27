@@ -219,6 +219,32 @@ export function* busker(r: Rand): Making {
   return o;
 }
 
+/** A shop's door: it swings, and the little bell over it is touched twice. */
+export function* door(r: Rand): Making {
+  const o = blank(1.1);
+  rush(o, r, 0.01, 0.28, 700, 420, 0.8, 0.3, 0.3, 2);
+  for (const [at, a] of [[0.12, 0.5], [0.31, 0.28]] as const) for (const [f, gone, g] of [[1975, 0.5, 0.45], [2790, 0.35, 0.22], [4130, 0.18, 0.1]] as const) ring(o, at, near(r, f, 0.01), gone, g * a, 0.001);
+  yield;
+  for (const [f, a] of [[180, 0.35], [300, 0.25]] as const) ring(o, 0.5, near(r, f, 0.08), 0.05, a, 0.003);
+  return o;
+}
+/** Hangers pushed along a rail: a few small steel ticks and the cloth that goes with them. */
+export function* hanger(r: Rand): Making {
+  const o = blank(0.55);
+  for (let k = 0, at = 0.01, n = 3 + Math.floor(r() * 3); k < n; k++, at += between(r, 0.05, 0.11)) for (const [f, g] of [[2900, 0.3], [4350, 0.14]] as const) ring(o, at, f * between(r, 0.92, 1.08), 0.045, g, 0.0006);
+  rush(o, r, 0.02, 0.4, 1800, 900, 0.7, 0.14, 0.25, 1.6);
+  yield;
+  return o;
+}
+/** Something pulled on: cloth over the head, and pulled down. */
+export function* cloth(r: Rand): Making {
+  const o = blank(0.75);
+  rush(o, r, 0.01, between(r, 0.22, 0.3), 1200, 2400, 0.7, 0.35, 0.3, 1.5);
+  rush(o, r, 0.3, between(r, 0.2, 0.3), 2000, 800, 0.7, 0.3, 0.2, 1.8);
+  yield;
+  return o;
+}
+
 /** How long the tram takes to come in and to be gone (corner-scene.ts `tramAt`), seconds. Asked for another time it is played a little quicker or slower. */
 export const TRAM = { comes: 12, goes: 8 } as const;
 /** `v(t)` = its speed, 0 to 1; `near(t)` = how near, 0 to 1. The rails' knocks go by the way it has made, so they slow down as it does. */

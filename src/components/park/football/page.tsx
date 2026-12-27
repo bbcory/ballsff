@@ -13,6 +13,7 @@ import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
 import { keptTwo } from "@/lib/park/football/two/kept";
+import { thisWeek, weekLine } from "@/lib/park/football/two/week";
 import { MOST } from "@/lib/park/football/one/go";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { goldPrize } from "@/lib/park/gold-gloves";
@@ -93,6 +94,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   // (Off: null, and the card is about his own best.)
   const man = on ? null : today();
   const two = on ? { row: 0, best: 0 } : keptTwo();
+  // (This week's team, where it is switched on: the card says who and what it takes.)
+  const week = on ? null : thisWeek();
   // (Four throws over one man. Today's man and the gold gloves are here still.)
   const prize = goldPrize(), warm = man && !man.beaten ? `One on one: beat ${man.man.n}'s ${man.num}, only today` : `One on one, four throws${best ? `. Your best: ${best}${prize && best < prize.at ? `, ${prize.name.toLowerCase()} at ${prize.at}` : ""}` : ""}`;
   const next = footballNext(last ?? "", record);
@@ -109,7 +112,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         // (Its switch off: ONE ON ONE's own card, and no door to the other. lib/park/football/two/on.ts.)
         feature={twoOn() ? {
           name: "Two on two",
-          line: TWO_IS,
+          line: week ? weekLine(week) : TWO_IS,
           short: TWO_IS,
           tap: two.row ? "Keep going" : "Beat it",
           ...(two.row ? { best: two.row, under: "In a row" } : { best: two.best, under: "Best in a row" }),

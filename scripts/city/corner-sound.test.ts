@@ -19,7 +19,7 @@ const count = (c: Cue[], w: string) => c.filter((x) => x.what === w).length;
 
 describe("the corner's sounds", () => {
   it("are all sound, none of it broken, and none ends or begins with a click", () => {
-    for (const [name, m] of Object.entries({ wave: M.wave, gull: M.gull, man: M.man, woman: M.woman, child: M.child, laugh: M.laugh, turned: M.turned, palms: M.palms, mast: M.mast, cricket: M.cricket, dog: M.dog, chalk: M.chalk, steam: M.steam, truck: M.truck, box: M.box, busker: M.busker, comes: M.tramComes, goes: M.tramGoes })) {
+    for (const [name, m] of Object.entries({ wave: M.wave, gull: M.gull, man: M.man, woman: M.woman, child: M.child, laugh: M.laugh, turned: M.turned, palms: M.palms, mast: M.mast, cricket: M.cricket, dog: M.dog, door: M.door, hanger: M.hanger, cloth: M.cloth, chalk: M.chalk, steam: M.steam, truck: M.truck, box: M.box, busker: M.busker, comes: M.tramComes, goes: M.tramGoes })) {
       const o = all(m(dice(7)));
       const top = o.reduce((a, v) => Math.max(a, Number.isFinite(v) ? Math.abs(v) : 99), 0);
       expect(top, name).toBeGreaterThan(0.02);
