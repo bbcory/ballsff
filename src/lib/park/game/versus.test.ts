@@ -17,6 +17,8 @@ const setup = (seed: number, home = [0], away = [0]): ParkSetup => ({
   seats: home,
   foe: "rooftop",
   away: { squad: others(), seats: away },
+  // (As people on both teams really play, net/park-kit.ts: with the new rules two thumbs that never miss are never two apart.)
+  old: true,
 });
 
 /** A plain thumb through the game's own calls: takes it back, goes to the rim and shoots; on defense stays on his man and jumps at a shot. */

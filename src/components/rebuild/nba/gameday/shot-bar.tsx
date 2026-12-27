@@ -62,12 +62,18 @@ export function lay(el: HTMLElement | null, p: Piece | null) {
 export interface FoeBarHandle {
   /** Drawn in every picture; null: he isn't shooting. `x`, `y`: his chest, `left`: on this side of him. */
   draw(l: Look | null, x: number, y: number, left: boolean, now: number): void;
+  /** Your hand went up at the right moment: the bar gets a small push. */
+  push(): void;
 }
 /** How long it stays after he has let go, so that one sees where the line was (milliseconds). */
 const STAYS = 700;
 export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
-  const box = useRef<HTMLDivElement>(null), edge = useRef<HTMLDivElement>(null), was = useRef<HTMLDivElement>(null), gold = useRef<HTMLDivElement>(null), fill = useRef<HTMLDivElement>(null), last = useRef(-1e9);
+  const box = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), edge = useRef<HTMLDivElement>(null), was = useRef<HTMLDivElement>(null), gold = useRef<HTMLDivElement>(null), fill = useRef<HTMLDivElement>(null), last = useRef(-1e9);
   useImperativeHandle(ref, () => ({
+    push() {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      bar.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.16, 0.93)", offset: 0.35 }, { transform: "scale(1)" }], { duration: 240, easing: "ease-out" });
+    },
     draw(l, x, y, left, now) {
       const b = box.current;
       if (!b) return;
@@ -85,7 +91,7 @@ export const FoeBar = forwardRef<FoeBarHandle>(function FoeBar(_, ref) {
     <div ref={box} data-foe-bar="" className="pointer-events-none absolute left-0 top-0 h-[150px] w-6" style={{ opacity: 0, transition: "opacity .12s" }} aria-hidden>
       {/* (Two of two people new to it weren't sure whose bar that was: it looks like his own. As YOU stands over him, HIM stands over this.) */}
       <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-md bg-background/90 px-1.5 py-1 text-[12px] font-extrabold leading-none text-foreground">HIM</span>
-      <div className="nbp-meter !left-0 !top-0 !h-[150px]">
+      <div ref={bar} className="nbp-meter !left-0 !top-0 !h-[150px]">
         <div ref={edge} className="nbp-meter-good" />
         <div ref={was} className="nbp-meter-was" />
         <div ref={gold} className="nbp-meter-best" />

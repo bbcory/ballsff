@@ -747,6 +747,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const was = afterShot((ev as { con?: number }).con);
           if (was) setMateSays({ id: ev.n, who: ev.e, text: was });
         }
+        // (His hand went up on time: said at once, where he is looking, and his man's bar gets a push.)
+        if (ev.k === "hand" && ev.by === mineAt.current) {
+          buzz("light");
+          foeBar.current?.push();
+          setMateSays({ id: ev.n, who: ev.e, text: "On time" });
+        }
         const his = mateCall(ev, { me: mineAt.current, team: myTeamRef.current }, (i) => s.ents[i]?.team);
         if (his) setMateSays({ id: ev.n, ...his });
       }
