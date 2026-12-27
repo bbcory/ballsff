@@ -368,8 +368,10 @@ export const CHASE = {
    * long to see it (steps; a 90 at feel for the game a little less), and a person's man runs by himself only when his thumb hasn't by then.
    */
   from: 12,
-  sees: 38,
-  sleeps: 50,
+  sees: 43,
+  sleeps: 54,
+  /** Seconds he runs ahead of a rolling ball. */
+  leads: 0.2,
 } as const;
 /** Is this a ball for whoever gets there first? */
 export const openBall = (sim: HoopSim) => !!sim.park?.rules.run && sim.reb && sim.ball.state === "loose" && rimDist(sim.ball.x, sim.ball.y) > CHASE.from;
@@ -387,7 +389,8 @@ export function parkChase(sim: HoopSim) {
     if (!free.length) continue;
     const e = free.reduce((x, y) => (off(y) < off(x) ? y : x));
     if (open && p.away < (p.people.has(e.i) ? CHASE.sleeps : CHASE.sees - (e.pl.a.iq - 70) * 0.15)) [e.tx, e.ty] = [e.x, e.y];
-    else [e.tx, e.ty] = [b.x, b.y];
+    // (To where it will be as he gets there: running to where it is, he jogged along behind it.)
+    else [e.tx, e.ty] = [b.x + b.vx * CHASE.leads, b.y + b.vy * CHASE.leads];
   }
 }
 /** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
