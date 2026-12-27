@@ -26,7 +26,6 @@ const FIT = q.get("fit") === "1";
 const [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 const night = q.get("hour") === "night";
 const WALK = q.get("walk") === "1";
-const STREET = q.get("place") === "gym" ? GYM_ST : HOOPS_ST;
 const LIVE = q.get("live") === "1" || WALK;
 if (WALK) Object.assign(BOSS, cageBoss());
 const stats: Record<string, unknown> = {};
@@ -45,18 +44,27 @@ r.setSize(W, Ht);
 r.info.autoReset = false;
 await Promise.all([faces(), letters()]);
 const keep = <T extends { dispose(): void }>(o: T): T => o;
-const scene = new THREE.Scene();
+const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+type Id = keyof typeof PLACES;
+/** A street standing: what is drawn, who moves in it, what holds one there. Walking, both are built before the first picture, so going round the corner loads nothing. */
+function stand(id: Id) {
+  const scene = new THREE.Scene();
+  const place = PLACES[id]({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE });
+  scene.add(place.group, ...place.lights);
+  scene.environment = env;
+  scene.environmentIntensity = night ? 0.12 : 0.3;
+  return { id, scene, place, movers: [] as ((dt: number) => void)[], street: id === "gym" ? GYM_ST : HOOPS_ST };
+}
 const t0 = performance.now();
-const place = PLACES[q.get("place") === "gym" ? "gym" : "street"]({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE });
+const first: Id = q.get("place") === "gym" ? "gym" : "street";
+let now = stand(first);
+const stands = WALK ? [now, stand(first === "gym" ? "street" : "gym")] : [now];
 stats["builtMs"] = Math.round(performance.now() - t0);
-Object.assign(stats, place.counts);
-scene.add(place.group, ...place.lights);
-scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = night ? 0.12 : 0.3;
+Object.assign(stats, now.place.counts);
 
-const view = W > Ht ? place.cam.wide : place.cam.tall;
+const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
 
-let you: { at: [number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void } | null = null;
+let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void } | null = null;
 // The player in front, as on the first corner.
 if (q.get("man") !== "0")
   try {
@@ -79,10 +87,11 @@ if (q.get("man") !== "0")
     ath.root.rotation.y = turn;
     ath.root.updateMatrixWorld(true);
     const dark = shadowOf(x, z, night, keep);
-    scene.add(ath.root, dark);
+    now.scene.add(ath.root, dark);
     let [clock, pace, first] = [0, 0, true];
     you = {
       at: [x, z, turn],
+      into: (s) => void s.add(ath.root, dark),
       put(px, py, pz, heading) {
         ath.root.position.set(px, py, pz);
         ath.root.rotation.y = heading;
@@ -103,19 +112,18 @@ if (q.get("man") !== "0")
   }
 
 /** Whoever of the town's named people is here. */
-const movers: ((dt: number) => void)[] = [];
 if (q.get("four") !== "0")
   try {
-    const here = [...FULL, ...NEAR].filter((p) => place.spots[p.id]);
-    await loadFull([1], [...new Set(here.flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
-    for (const p of here) {
-      const [x, y, z, turn] = place.spots[p.id]!;
-      const one = LIVE ? alive(p, night, 1, place.looks[p.id] ?? 0) : person(p, night, false, 1, place.looks[p.id] ?? 0);
+    const here = stands.flatMap((s) => [...FULL, ...NEAR].filter((p) => s.place.spots[p.id]).map((p) => ({ p, s })));
+    await loadFull([1], [...new Set(here.flatMap(({ p }) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
+    for (const { p, s } of here) {
+      const [x, y, z, turn] = s.place.spots[p.id]!;
+      const one = LIVE ? alive(p, night, 1, s.place.looks[p.id] ?? 0) : person(p, night, false, 1, s.place.looks[p.id] ?? 0);
       one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
       one.ath.root.rotation.y = turn;
       one.ath.root.updateMatrixWorld(true);
-      scene.add(one.ath.root, shadowOf(x, z, night, keep, y));
-      if (LIVE) movers.push((dt) => one.step(dt, 0));
+      s.scene.add(one.ath.root, shadowOf(x, z, night, keep, y));
+      if (LIVE) s.movers.push((dt) => one.step(dt, 0));
     }
   } catch (e) {
     tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -130,11 +138,24 @@ picture?.resize(r);
 const draw = () => {
   r.toneMappingExposure = night ? 1.12 : 1.0;
   r.info.reset();
-  if (picture) picture.render(r, scene, cam);
-  else r.render(scene, cam);
+  if (picture) picture.render(r, now.scene, cam);
+  else r.render(now.scene, cam);
 };
+// (Each street drawn before anybody sees it: what a first picture costs is paid here, not at the corner.)
+for (const s of [...stands].reverse()) {
+  now = s;
+  s.place.tick(num("t", 40));
+  you?.into(s.scene);
+  // (All of it, also what stands behind the camera now.)
+  const culled: THREE.Object3D[] = [];
+  s.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
+  for (let i = 0; i < 3; i++) draw();
+  // (And waited for: the graphics chip has really done it.)
+  r.getContext().finish();
+  for (const o of culled) o.frustumCulled = true;
+}
 for (let i = 0; i < 12; i++) {
-  place.tick(num("t", 40) + i / 30);
+  now.place.tick(num("t", 40) + i / 30);
   draw();
   if (i % 4 === 0) await new Promise((ok) => requestAnimationFrame(ok));
 }
@@ -148,7 +169,7 @@ const count = () => {
     if (!im?.width || !im.height) return;
     seen.set(x.uuid, im.width * im.height * 4 * (x.generateMipmaps ? 4 / 3 : 1));
   };
-  scene.traverse((o) => {
+  now.scene.traverse((o) => {
     const ms2 = (o as THREE.Mesh).material;
     for (const m of Array.isArray(ms2) ? ms2 : ms2 ? [ms2] : []) {
       for (const v of Object.values(m)) take(v);
@@ -164,21 +185,21 @@ if (LIVE) {
   /** The real game is on: the street stands still and costs nothing. */
   let inside = false;
   const step = WALK && you ? strolls(you) : null;
-  const go = (now: number) => {
+  const go = (at: number) => {
     requestAnimationFrame(go);
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
+    const dt = Math.min(0.1, (at - last) / 1000);
+    last = at;
     if (inside) return;
-    place.tick(num("t", 40) + now / 1000);
-    for (const m of movers) m(dt);
-    step?.(dt, now / 1000);
+    now.place.tick(num("t", 40) + at / 1000);
+    for (const m of now.movers) m(dt);
+    step?.(dt, at / 1000);
     draw();
   };
   requestAnimationFrame(go);
 
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
-    const map = walksOn(STREET);
+    let map = walksOn(now.street);
     const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = { side: 0 };
     const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
@@ -223,13 +244,36 @@ if (LIVE) {
     window.addEventListener("keyup", (e) => keys.delete(e.key));
     window.addEventListener("blur", () => keys.clear());
     // A ring on the ground at every door: gold, breathing, brighter as he comes near.
-    const rings = STREET.doors.map((door) => {
-      const gold = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false }));
-      gold.position.set(door.x, STREET.y(door.x, door.z) + 0.12, door.z);
-      scene.add(gold);
-      return { door, gold };
-    });
-    let here: (typeof STREET.doors)[number] | null = null;
+    const rings = stands.flatMap((s) =>
+      s.street.doors.map((door) => {
+        const gold = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false }));
+        gold.position.set(door.x, s.street.y(door.x, door.z) + 0.12, door.z);
+        s.scene.add(gold);
+        return { door, gold };
+      }),
+    );
+    // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
+    // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
+    const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
+    let [bend, turning, pushed] = [0, false, 0];
+    const corner = (to: (typeof now.street.exits)[number]) => {
+      const other = stands.find((s) => s.id === to.to);
+      if (turning || !other) return;
+      turning = true;
+      blink.style.opacity = "1";
+      setTimeout(() => {
+        now = other;
+        map = walksOn(now.street);
+        u.into(now.scene);
+        [here, bend] = [null, turnTo(pushed, Math.atan2(to.on[1], to.on[0]))];
+        enter.style.display = sign.style.display = "none";
+        Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: Math.PI });
+        me.back = map.camBack(me.x, now.street.y(me.x, me.z), me.z, me.yaw, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
+        blink.style.opacity = "0";
+        turning = false;
+      }, 150);
+    };
+    let here: (typeof now.street.doors)[number] | null = null;
     const goIn = () => {
       const at = here;
       if (inside || !at) return;
@@ -241,7 +285,7 @@ if (LIVE) {
       const boss = BOSS.name;
       openGame(at.id, () => {
         // (He has beaten that one: another team is on the wall now. The street is built anew behind the last picture.)
-        if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at").concat([["at", "cage"]]))}`);
+        if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at" && k !== "place").concat([["at", "cage"]]))}`);
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
         [here, inside] = [null, false];
       });
@@ -249,16 +293,19 @@ if (LIVE) {
     enter.onclick = goIn;
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
-    const from = STREET.doors.find((d) => d.id === q.get("at"));
+    const from = now.street.doors.find((d) => d.id === q.get("at"));
     if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
     (window as unknown as { WALK: unknown }).WALK = me;
-    const others: Post[] = place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
     return (dt: number, t: number) => {
       const held = (k: string) => (keys.has(k) ? 1 : 0);
       const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
       const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
-      const want = paceOf(p.much);
-      const walkers: Post[] = place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+      if (p.much <= 0) bend = 0;
+      else if (!bend) pushed = Math.atan2(p.y, p.x);
+      if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
+      const want = turning ? 0 : paceOf(p.much);
+      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
+      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
       const all = [...others, ...walkers];
       [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
       let went = 0;
@@ -269,8 +316,10 @@ if (LIVE) {
         went = Math.hypot(x - me.x, z - me.z) / dt;
         [me.x, me.z] = [x, z];
       }
+      const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
+      if (out) corner(out);
       me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
-      const y = STREET.y(me.x, me.z);
+      const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
       const wants = map.camBack(me.x, y, me.z, me.yaw, all);

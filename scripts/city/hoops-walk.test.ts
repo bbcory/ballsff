@@ -27,6 +27,7 @@ describe("Hoops Street on foot", () => {
   });
   it("walls, the gate's feet and the Cage's wire hold him", () => {
     expect(toward([0, -50], [-60, -50], 10)[0]).toBeGreaterThan(-24);
+    expect(toward([0, 10], [-60, 10], 10)[0]).toBeGreaterThan(-24);
     expect(toward([0, -60], [60, -60], 10)[0]).toBeLessThan(27);
     expect(map.free(17, -14)).toBe(false);
     expect(map.free(0, -14)).toBe(true);
@@ -67,5 +68,19 @@ describe("Gym Street on foot", () => {
     expect(gym.free(23, -44)).toBe(false);
     expect(gym.free(20, -143)).toBe(false);
     expect(gym.free(0, -143)).toBe(true);
+  });
+});
+describe("round the corner", () => {
+  const at = (m: typeof HOOPS_ST, x: number, z: number) => m.exits.find((e) => x > e.from.x0 && x < e.from.x1 && z > e.from.z0 && z < e.from.z1);
+  it("Gym Street is open on the left past the wall, and one comes out where one stands free and not at an exit again", () => {
+    const [x, z] = toward([0, -80], [-30, -114], 30);
+    const out = at(HOOPS_ST, x, z)!;
+    expect(out.to).toBe("gym");
+    expect(walksOn(GYM_ST).free(out.at[0], out.at[1])).toBe(true);
+    expect(at(GYM_ST, out.at[0], out.at[1])).toBeUndefined();
+    const back = at(GYM_ST, 0, 32)!;
+    expect(back.to).toBe("street");
+    expect(map.free(back.at[0], back.at[1])).toBe(true);
+    expect(at(HOOPS_ST, back.at[0], back.at[1])).toBeUndefined();
   });
 });

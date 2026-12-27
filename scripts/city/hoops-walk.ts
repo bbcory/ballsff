@@ -13,6 +13,8 @@ export interface StreetMap {
   /** How high the ground is. */
   y(x: number, z: number): number;
   doors: readonly { id: "cage" | "gym" | "shore"; name: string; x: number; z: number; r: number }[];
+  /** Where one leaves it: into which street, where one stands there and which way one faces, and which way on the screen the way goes on there (x right, y up). */
+  exits: readonly { from: { x0: number; x1: number; z0: number; z1: number }; to: "street" | "gym"; at: readonly [number, number, number]; on: readonly [number, number] }[];
 }
 export function walksOn(m: StreetMap) {
   /** Inside the street's own walls? */
@@ -147,8 +149,10 @@ const kerb = (x: number) => {
 };
 /** From behind the gate to just past the Cage. (hoops-scene.ts builds it.) */
 export const HOOPS_ST: StreetMap = {
-  bounds: { x0: -24, x1: 26.8, z0: -132, z1: 34 },
+  bounds: { x0: -32, x1: 26.8, z0: -132, z1: 34 },
   boxes: [
+    // (The house fronts and the wall; between it and the cream house Gym Street is open.)
+    { name: "the fronts", x0: -40, x1: -24, z0: -99, z1: 40 },
     { name: "the gate", x0: -19.1, x1: -14.9, z0: -16.1, z1: -11.9 },
     { name: "the gate", x0: 14.9, x1: 19.1, z0: -16.1, z1: -11.9 },
     ...[-40, -58, -76].map((z) => ({ name: "a lamp in the ground", x0: -19.7, x1: -18.3, z0: z - 0.8, z1: z + 0.8 })),
@@ -171,6 +175,7 @@ export const HOOPS_ST: StreetMap = {
   // (Where Gym Street comes in there is no pavement on the left.)
   y: (x, z) => (x < 0 && z < -101 && z > -128 ? 0 : kerb(x)),
   doors: [{ id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 5.5 }],
+  exits: [{ from: { x0: -33, x1: -26.5, z0: -132, z1: -98 }, to: "gym", at: [0, 27, Math.PI], on: [0, 1] }],
 };
 /** From the corner down to the Shore's court. */
 export const GYM_ST: StreetMap = {
@@ -198,4 +203,5 @@ export const GYM_ST: StreetMap = {
     { id: "gym", name: "THE OLD GYM", x: 16.2, z: -45.8, r: 5 },
     { id: "shore", name: "THE SHORE", x: 1, z: -141.5, r: 6 },
   ],
+  exits: [{ from: { x0: -24, x1: 28, z0: 31, z1: 36 }, to: "street", at: [-20, -119, Math.PI / 2], on: [1, 0] }],
 };
