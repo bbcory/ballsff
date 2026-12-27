@@ -9,20 +9,9 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { CageOne } from "@/components/park/cage-one";
 import { ParkDoor, upAtShore } from "@/components/park/play";
 import { parkSquadFor } from "@/lib/park/game/squad";
+import { nextMan } from "./hoops-boss";
 import { setParkNight } from "@/lib/park/court";
-import { oneMan } from "@/lib/park/game/one";
-import { phone } from "@/lib/park/kept";
-import { keptOne } from "@/lib/park/one-kept";
 
-/** Whose team is on the wall: the man he meets next. */
-export function cageBoss(): { name: string; a: string; b: string } {
-  const t = nextMan().team;
-  return { name: t.name.toUpperCase(), a: t.c, b: "#1b1b1b" };
-}
-export function nextMan() {
-  const k = keptOne(phone());
-  return oneMan(k.game?.number ?? (k.offer ?? k.row.won).length + 1);
-}
 export type DoorId = "cage" | "gym" | "shore";
 /** What is said of it as he stands there. */
 export const doorSays = (id: DoorId): string =>

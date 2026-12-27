@@ -6,10 +6,13 @@
 import type * as THREE from "three";
 import { Atlas } from "./corner-kit";
 import { cuts, walls } from "./corner-paint";
+import { tonight } from "./hoops-boss";
 import { signs } from "./hoops-paint";
 
 const forever = <T extends { dispose(): void }>(o: T): T => o;
 const make = () => {
+  // (Whichever street is built first: the wall is painted once for all of them, so it has to be known now who is on it.)
+  tonight();
   const [sheet, holes, own] = [new Atlas(2048, 2048), new Atlas(1024, 512), new Atlas(2048, 1280)];
   return { sheet, holes, own, L: walls(sheet), K: cuts(holes), M: signs(own) };
 };
@@ -20,3 +23,11 @@ export const textures = (aniso: number) => {
   const { sheet, holes, own } = sheets();
   return (up ??= { walls: sheet.solid(forever, aniso), cuts: holes.cut(forever, aniso), own: own.solid(forever, aniso) });
 };
+/** Another team's night: Hoops' own signs painted anew, in the places they had, in the picture the graphics chip already has. */
+export function repaint(aniso: number) {
+  if (!all || !up) return;
+  const own = new Atlas(all.own.w, all.own.h);
+  signs(own);
+  Object.assign(up.own, { image: own.solid(forever, aniso).image, needsUpdate: true });
+  all.own = own;
+}
