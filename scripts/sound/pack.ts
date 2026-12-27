@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TAKES, type SoundId } from "../../src/components/rebuild/gameday/audio/bodies";
 import { TAPES, type Cut, type Sport } from "../../src/components/rebuild/gameday/audio/tapes";
+import { BED_EDGE, BED_LONG, bedOf } from "./bed";
 import { judge } from "./quality";
 import { fft, wav } from "./tape";
 
@@ -100,6 +101,16 @@ export function hits(o: Float32Array): [from: number, long: number, top: number]
       Math.round(Math.max(...e.slice(i, i + 10))),
     ];
   });
+}
+
+function encode(o: Float32Array): Buffer {
+  const [w, m] = [join(tmp, "bed.wav"), join(tmp, "bed.m4a")];
+  writeFileSync(w, wav(o, R));
+  convert(w, m);
+  const bytes = readFileSync(m);
+  if (bytes.length > 0.6 * 1024 * 1024)
+    throw new Error(`${(bytes.length / 1048576).toFixed(2)} MB: over the 0.6 a place may have`);
+  return bytes;
 }
 
 type Take = {
@@ -231,6 +242,28 @@ if (import.meta.main) {
       console.log(
         `from ${f.toFixed(3)}  long ${l.toFixed(3)}  top ${t} dB  weight ${Math.round(weight(o, f, l))} Hz`,
       );
+  } else if (how === "bed") {
+    // bun scripts/sound/pack.ts bed <recording> <name> <places, with commas> [from second]
+    const [, , name = "", places = "", start = "0"] = process.argv.slice(2);
+    const bytes = encode(bedOf(read(a), Number(start)));
+    const file = `bed-${name}-${createHash("sha1").update(bytes).digest("hex").slice(0, 8)}.m4a`;
+    mkdirSync("public/sounds", { recursive: true });
+    writeFileSync(join("public/sounds", file), bytes);
+    const f = "src/components/rebuild/gameday/audio/beds.ts";
+    const s = readFileSync(f, "utf8");
+    const at = s.indexOf("export const BEDS");
+    const list = JSON.parse(s.slice(s.indexOf("= ", at) + 2, s.lastIndexOf(";"))) as Record<
+      string,
+      unknown
+    >;
+    for (const p of places.split(","))
+      list[p] = { file: `/sounds/${file}`, from: BED_EDGE, long: BED_LONG };
+    writeFileSync(
+      f,
+      s.slice(0, at) +
+        `export const BEDS: Partial<Record<Venue, Bed>> = ${JSON.stringify(list)};\n`,
+    );
+    console.log(`${file}: ${(bytes.length / 1024).toFixed(0)} KB for ${places}`);
   } else if (how === "pack") {
     const plan = JSON.parse(readFileSync(a, "utf8")) as {
       sport: Sport;
