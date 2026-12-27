@@ -12,7 +12,7 @@ import { haptic } from "@/lib/haptics";
 import { ArcadePlace, useArcade } from "../arcade-place";
 import { StoryView } from "../story-view";
 import { Extra } from "./extra";
-import { modelOf, someone, useStills, type Colors, type Someone } from "./people";
+import { awayFromTheGame, mine, modelOf, someone, useStills, type Colors, type Someone } from "./people";
 import "./tale.css";
 
 export interface TaleProps {
@@ -52,11 +52,12 @@ function useCast({ scene, save, colors }: TaleProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
-  const pics = useStills([{ id: "me", model: me, colors }, ...cast.filter((w) => !w.flat).map((w) => modelOf(w, me, colors))]);
+  const street = awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
+  const pics = useStills([mine(me, colors, street), ...cast.map((w) => modelOf(w, me, colors, street))]);
   return { cast, pics };
 }
 function Body({ w, pic, c, x, quiet, speaking, mood }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; speaking?: boolean; mood?: string | undefined }) {
-  const flat = w?.flat || pic === null;
+  const flat = pic === null;
   return (
     <span className="ct-one" data-kid={w?.flat === "kid" ? "1" : undefined} data-quiet={quiet ? "1" : undefined} data-speaking={speaking ? "1" : undefined} style={x === undefined ? undefined : { left: `${x}%` }}>
       {flat ? <Extra w={w ?? { id: "me", name: "", seed: 1, skin: "#8d5524", mate: true, flat: "man" }} c={c} mood={mood} /> : pic ? <img src={pic} alt="" draggable={false} /> : null}
@@ -74,6 +75,14 @@ function Place({ place, colors }: { place: string; colors: Colors }) {
     </div>
   );
 }
+/**
+ * Who isn't there, by scene, though they have words in it: the man the paper says is hurt, until he is visited; and the coach, while you are up in the
+ * rival's top row with your friend. Somebody left out is drawn again the moment he speaks.
+ */
+const AWAY: Record<string, (pick: string | null) => string[]> = {
+  "nba.bell.the-chair": (pick) => (pick === "go" ? [] : ["bell"]),
+  "nba.bell.film-or-top-row": (pick) => (pick === "watch" ? ["Your coach"] : []),
+};
 /** No scrolling behind it, and Escape or the phone's back does what "not now" does. */
 function useHeld() {
   useEffect(() => {
@@ -111,7 +120,10 @@ function Talk(p: TaleProps) {
   const asking = asks && !pick && last;
   // (Two of them stand with him. A third who speaks takes the second one's place for as long as he does.)
   const third = l?.who === "anon" ? all.slice(2).find((w) => w.id === l.id) : undefined;
-  const cast = third ? [all[0]!, third] : all.slice(0, 2);
+  // (Somebody the words say is somewhere else isn't stood in the picture: see AWAY.)
+  const gone = AWAY[scene.id]?.(pick) ?? [];
+  const here = all.filter((w) => w.id === l?.id || !gone.includes(w.id));
+  const cast = third ? [here[0]!, third] : here.slice(0, 2);
   const x = cast.length > 1 ? [20, 48] : [27];
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
