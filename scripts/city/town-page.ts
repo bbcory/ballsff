@@ -3,6 +3,12 @@
 import { comesOut, town, type Part } from "./town";
 import { nightAt } from "./hour";
 import { pacer, sharpen, type Sharp } from "./pace";
+import { watchScreen } from "../../src/lib/rebuild/phone-report";
+
+// (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
+const report = watchScreen("The City", () => ({ level: town.picture && !town.picture.glow ? 1 : 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
+// (Back takes the whole frame away: that is leaving, not falling over.)
+window.addEventListener("pagehide", () => report.close());
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");
@@ -38,6 +44,7 @@ if (straight) dark.style.opacity = "1";
 await import("./corner");
 times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
+report.up();
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
@@ -51,6 +58,7 @@ town.calm = () => new Promise<void>((ok) => void waiting.push(ok));
 let sharp: Sharp = { ratio: town.r!.getPixelRatio(), glow: true }, first = true, last = 0;
 const tick = (at: number) => {
   requestAnimationFrame(tick);
+  report.frame(at);
   const ms = pace.frame(last ? at - last : 0, held.size > 0);
   last = at;
   if (pace.calm() && waiting.length) pace.took(), waiting.shift()!();

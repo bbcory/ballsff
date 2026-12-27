@@ -46,6 +46,12 @@ describe("the phone report", () => {
     for (let i = 0; i < 25; i++) watchScreen("Court", undefined, s).close();
     expect(keptReport(s).screens.length).toBe(REPORT.screens);
   });
+  it("a screen that was asked for before its code was there counts from then", () => {
+    const s = mem();
+    watchScreen("The City", undefined, s, performance.now() - 4000).up();
+    expect(keptReport(s).screens[0]!.up).toBeGreaterThanOrEqual(4);
+    expect(keptReport(s).screens[0]!.up).toBeLessThan(5);
+  });
   it("an app that is put away is not one that fell over", () => {
     const s = mem();
     let seen: () => void = () => undefined;
