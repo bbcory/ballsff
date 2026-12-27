@@ -3232,15 +3232,23 @@ export class Rig {
 
     // Out of the net after a basket: his hands are there as it drops, and shut on it until he winds up to throw it in.
     if (cx.out && !cx.tell && e.act === "idle" && e.jump <= 0 && arcadeMoves()) {
-      const get = ready<Move>("n_get", "nba");
       const far = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
       if (cx.out.taken ? cx.has : cx.out.t >= 4 && far < 6) {
+        // (One of them for the whole of it. Before the pack with the others is here, the one everybody has.)
+        if (!this.netted) {
+          const m = this.pick(this.going > 6 ? "netGo" : "net", id, n);
+          this.netted = (m as string).startsWith("n_get") ? m : ready<Move>("n_get", "nba");
+        }
+        const get = this.netted;
         if (on !== get) ath.play(get, 1, { hold: true, in: 0.14, out: 0.12, top: true });
         const [, , c2, , c4] = marksOf(get);
         ath.seek((cx.out.taken ? lerp(c2, c4, clamp(cx.out.t / 14, 0, 1)) : c2 * netAt(cx.out.t)) / (infoOf(get).n - 1));
         return true;
       }
-    } else if (on === ("n_get" as string) && !cx.tell) ath.release(0.16);
+    } else {
+      if (!cx.out) this.netted = null;
+      if (on?.startsWith("n_get") && !cx.tell) ath.release(0.16);
+    }
     // Arcade rules: winding up, shut down, or only showing it.
     if (cx.has && arcadeMoves()) {
       const r = this.reads(ath, e, cx);
@@ -3628,6 +3636,8 @@ export class Rig {
   heard: Map<string, string> | null = null;
   /** How good he is at everything (gameday/fit.ts). */
   private sk: Skills | undefined;
+  /** How he takes the ball after this basket. */
+  private netted: Move | null = null;
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
     const m = oneOf(pool, id, n, this.did.get(id + kin), this.sk, this.heard?.get(kin));

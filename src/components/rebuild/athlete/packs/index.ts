@@ -22,6 +22,7 @@ import nba_street from "./nba-street";
 import nba_talk from "./nba-talk";
 import nba_again from "./nba-again";
 import nba_cutoff from "./nba-cutoff";
+import nba_more from "./nba-more";
 import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
@@ -85,6 +86,7 @@ export const PACKS = {
   "nba-talk": nba_talk as Pack,
   "nba-again": nba_again as Pack,
   "nba-cutoff": nba_cutoff as Pack,
+  "nba-more": nba_more as Pack,
   "nfl-stances": nfl_stances as Pack,
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
