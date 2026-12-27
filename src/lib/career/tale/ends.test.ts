@@ -33,6 +33,8 @@ function career(sport: CareerSport, seed: number, most: number) {
     for (const q of s.story.queue.slice()) {
       if (isTale(q) && !shown.some((x) => x.id === q.id)) shown.push({ id: q.id, at: i });
       for (const b of q.beats) expect(b.t.trim(), q.id).not.toBe(PAUSE);
+      // (Every career's friend has a name of his own: no line may call him what the script called him.)
+      if (s.tale?.people["tay"] && s.tale.people["tay"].name !== "Tay") expect(JSON.stringify([q.title, q.beats, q.choices]), q.id).not.toMatch(/\bTay\b/);
       // (One in four he puts off, the reporter's call always in every fifth career.)
       const off = !!q.choices && (r.next() < 0.25 || (seed % 5 === 0 && /press|writer|pruitt/.test(q.id)));
       s = reply(k, s, q.id, off ? undefined : q.choices?.[r.int(q.choices.length)]?.id);
