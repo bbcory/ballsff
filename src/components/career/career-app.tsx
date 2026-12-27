@@ -413,7 +413,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   <div className="cr-also">
                     {now.todos.slice(1, 3).map((t) => (
                       <button key={t.id} type="button" onClick={() => start(t)}>
-                        <span className="truncate">{t.title}</span>
+                        <span className="line-clamp-2 text-left leading-tight">{t.title}</span>
                         <ChevronRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
                       </button>
                     ))}
