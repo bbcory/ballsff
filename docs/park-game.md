@@ -104,8 +104,13 @@ had it five times or less, and never scored two points or fewer in a loss.
 | reads well (a quarter of a second, nine of ten) | 7.8 / 8.6 | 1.04 / 1.01 | 82 / 77 |
 | presses for everything | 4.1 / 4.9 | 1.48 / 1.40 | 36 / 41 |
 
-So reading is worth 2.6 to 2.8 stops a game, and mashing costs one. But it hardly ever ends in a steal of his own (0.4 a game): what he gets for being
-right is mostly a finger on the ball, about six times a game, and they keep it.
+So reading is worth 2.6 to 2.8 stops a game, and mashing costs one. But it hardly ever ended in a steal of his own (0.4 a game): what he got for being
+right was mostly a finger on the ball, about six times a game, and they kept it. Hence:
+
+**Two fingers** (`parkSecond`). The second finger he gets on the ball in the same trip, both on gold, is his ball. No dice; it is over with the trip; the
+first says TIPPED · ONE MORE and is heard. A thumb that reads well then has 1.3 to 1.7 steals of his own a game, 0.6 stops more, and wins 84 to 87 of 100
+in place of 78 to 82. An ordinary one has 0.5 to 0.7 steals and wins the same; one that presses for everything gets nothing (36, 35, 42 and 40, as
+before). Not at the Cage: a good thumb would beat the third to the sixth man 5 to 12 more times in 100.
 
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.

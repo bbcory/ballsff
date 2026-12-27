@@ -160,6 +160,8 @@ export class Park {
   waited = false;
   /** How long a miss has been rolling away from the rim (steps). */
   away = 0;
+  /** The team whose person has had a finger on the ball this trip (-1 = nobody). */
+  finger: -1 | 0 | 1 = -1;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -207,6 +209,18 @@ export function parkBoard(sim: HoopSim): string {
   return sim.phase !== "final" && (can(a, b) || can(b, a)) ? "POINT" : String(to);
 }
 
+/**
+ * TWO FINGERS. A person who has read them right (gold) and only got a finger on the ball has it with the second one in the same trip, whichever of
+ * his men he plays by then. No dice. It is over with the trip. Only a person's: the computer's men never press on time, so they get no fingers on
+ * his ball either, only the steals they have always had. Not in the Old Gym, and not one on one, where a row would get longer.
+ */
+const fingers = (sim: HoopSim) => !!sim.park && !sim.park.rules.full && !sim.park.rules.run;
+export function parkFirst(sim: HoopSim, d: Ent): boolean {
+  if (!fingers(sim)) return false;
+  sim.park!.finger = d.team;
+  return true;
+}
+export const parkSecond = (sim: HoopSim, d: Ent): boolean => fingers(sim) && sim.park!.finger === d.team;
 /** A trip has ended. True = the park has dealt with it (the game is over, or the ball is already on its way out from under the rim). */
 export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
@@ -611,6 +625,7 @@ export function parkSteer(sim: HoopSim) {
   const b = sim.ball;
   style(sim);
   if (sim.phase !== "live" || p.rules.full) return;
+  if (p.check || p.run || sim.offTeam === p.finger) p.finger = -1;
   p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.rules.last && !p.sudden && sim.n + (p.rules.ago ?? 0) >= p.rules.last && sim.ball.state !== "shot" && !p.run) {
     p.sudden = true;

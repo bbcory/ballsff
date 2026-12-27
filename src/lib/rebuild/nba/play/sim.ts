@@ -282,7 +282,8 @@ export type Ev =
   | { k: "catch"; n: number; e: number }
   /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
   | { k: "wall"; n: number; e: number; by: number }
-  | { k: "tip"; n: number; e: number; by: number }
+  /** `one`: Park, the first finger he has got on it this trip: the next one is his ball (rules.ts `parkSecond`). */
+  | { k: "tip"; n: number; e: number; by: number; one?: boolean }
   | { k: "show"; n: number; e: number }
   | { k: "fire"; n: number; team: 0 | 1; e: number }
   /** Arcade: that team's fire has gone out (time was up, or the other side put it out). */
