@@ -152,10 +152,10 @@ const PROMISE: Moment[] = [
   m("promise", "move-in", {
     kind: "talk", when: "event", stage: ["college"], place: "campus", if: all((n) => n.games === 0, after("all.promise.who", 0)),
     lines: [
-      l("narrator", "Move-in day. Your new coach is in the hallway, carrying somebody else's lamp."),
+      l("narrator", "Move-in day. The coach who recruited you is in the hallway, carrying somebody else's lamp."),
       l("promiser", "What I told you when I came for you, I'll say again here. You're going to start for me. This year."),
       l("promiser", "I don't tell everybody that."),
-      l("narrator", "Down the hall there's another freshman, about your size. He gives your coach a thumbs up, like the two of them have a secret."),
+      l("narrator", "Down the hall there's another freshman, about your size. He gives the same coach a thumbs up, like the two of them have a secret."),
     ],
     choices: [
       c("write", "\"Would you write that down?\"", [l("promiser", "On what?"), l("narrator", "On the side of a moving box. START, and his initials. You cut that side off and keep it.")], respect("promiser", 8), did("promise.box")),

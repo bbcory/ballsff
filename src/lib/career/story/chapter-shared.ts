@@ -181,7 +181,7 @@ export const SHARED_CHAPTER: Scene[] = [
     id: "all.hs.signing", kind: "scene", stage: ["hs", "college"], from: "parent", place: "stage", rank: 3, title: "Signing day",
     if: [{ fact: "commit", within: 2 }],
     beats: [
-      { who: "narrator", t: "A folding table, a school tablecloth, one pen. Somebody's little brother is asleep in the front row." },
+      { who: "narrator", t: "The tablecloth has the school's name on it. There is one pen. Somebody's little brother is asleep in the front row." },
       { who: "parent", t: "Sign it slow. I'm recording and I don't trust this phone." },
       { who: "narrator", t: "You write your name under {v:commit}. It takes four seconds." },
     ],
