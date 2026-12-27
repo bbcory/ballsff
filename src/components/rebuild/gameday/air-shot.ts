@@ -50,7 +50,7 @@ const RUNS = { off: 2.5 } as const;
 function theirs(s: TwoOnTwo): CamWant {
   const m = s.forWhom, me = s.me, wide = Math.min(6, Math.hypot(m.x - me.x, m.y - me.y) * 0.2);
   // (He has it: he is what is to be seen, in the middle. The other one across the field no longer pulls it off him.)
-  const pull = (me.x - m.x) * 0.28, off = s.carry ? Math.max(-RUNS.off, Math.min(RUNS.off, pull)) : pull;
+  const pull = (me.x - m.x) * 0.28, most = s.carry ? RUNS.off : 4, off = Math.max(-most, Math.min(most, pull));
   return { fx: m.x + off, fy: Math.min(m.y, m.y * 0.8 + me.y * 0.2), back: 12 + wide, height: 6.8 + wide * 0.3, ahead: 6, speed: 7, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
