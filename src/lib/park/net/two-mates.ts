@@ -50,6 +50,8 @@ export interface MateWord {
   ag?: number;
   /** From either: this phone's person has left the game for good. */
   bye?: true;
+  /** From either: this phone's field is still loading. Nothing is played that he can't see. (An older phone never says it.) */
+  dk?: true;
 }
 /** How long the other phone is not heard before it is taken to be gone for good (ms), and how often a goodbye is said. */
 export const MATES = { gone: 20_000, byes: 3 };
@@ -343,6 +345,9 @@ export class MateDrive {
   }
   /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
   away = false;
+  /** This phone's field is still loading (the screen says so); and the other one's is, by its last word. */
+  dark = false;
+  private farDark = false;
 
   constructor(readonly seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
 
@@ -350,14 +355,18 @@ export class MateDrive {
   get met() {
     return this.now() - this.heard < NET.quiet;
   }
+  /** And he can see the field: the game stands until then. */
+  get there() {
+    return this.met && !this.farDark;
+  }
   view(): MatesView {
-    return { drive: this.drive, waiting: !this.alone && !this.met, runs: this.alone || this.seat === 0, alone: this.alone };
+    return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone };
   }
   private build(spec: MateSpec, o: { off: Lineup; def: Lineup; play: Play }): MateDown {
     const role = spec.k < 0 ? "idle" : this.alone || this.seat === 0 ? "host" : "copy", inb = this.inbox;
     const b = new MateDown(o, spec, role, !this.alone && this.seat === 1, this.alone);
     if (role === "host") {
-      b.halts = () => !this.alone && !this.met;
+      b.halts = () => !this.alone && !this.there;
       b.undo = () => {
         // The end that was counted is not the end any more: the drive is where it was until the new end is told.
         if (this.told !== spec.k || !this.before) return;
@@ -387,7 +396,7 @@ export class MateDrive {
     }
     if (this.seat === 0) {
       // It runs the down. Not before the other phone is there, the last one is counted and the friend has seen it out.
-      if (d.over || !this.met) return null;
+      if (d.over || !this.there) return null;
       if (cur.part === "host" && (!cur.end || this.told !== cur.key || (this.farHave < cur.rows.length - NET.near && t - (this.asked ??= t) < NET.waits))) return null;
       this.asked = null;
       // (The last steps of the down before, once more: after this the messages are the new down's.)
@@ -405,7 +414,7 @@ export class MateDrive {
     const cur = this.ball, inb = this.inbox, t = this.now();
     if (!cur || s !== cur) return false;
     if (this.alone) return cur.part !== "host" && !this.drive.over;
-    if (cur.part === "idle") return this.seat === 0 ? this.met && !this.drive.over : !!inb;
+    if (cur.part === "idle") return this.seat === 0 ? this.there && !this.drive.over : !!inb;
     if (cur.part !== "copy" || !inb || inb.spec.k === cur.key) return false;
     // The other phone has gone on, and this down has been played out here, or is stuck.
     if (cur.done < cur.rows.length && t - inb.at <= NET.waits) return false;
@@ -450,6 +459,7 @@ export class MateDrive {
       Object.assign(w, { key: cur.key, st: cur.stick, have: cur.rows.length, p: this.presses.map((x) => x.p) });
       this.presses = this.presses.filter((x) => --x.left > 0);
     }
+    if (this.dark) w.dk = true;
     if (this.seat === 1 && this.more !== null && this.more === this.drive.n && this.drive.over) w.ag = this.more;
     this.wire.send(this.channel, w);
   }
@@ -458,6 +468,7 @@ export class MateDrive {
     if (this.away || this.alone || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
     if (w.bye === true) return void this.left();
     this.heard = this.now();
+    this.farDark = w.dk === true;
     if (this.seat === 1) {
       // The drive is the other phone's to count: only ever a newer one.
       if (w.dv > this.farDv && w.d && typeof w.d === "object") (this.farDv = w.dv), (this.drive = w.d);

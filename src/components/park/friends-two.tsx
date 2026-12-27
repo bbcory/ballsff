@@ -35,6 +35,8 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
   const [view, setView] = useState<MatesView>(() => game.view());
   const [flying, setFlying] = useState(false);
   useEffect(() => {
+    // (Until the screen has shown him the field, below: his friend's phone waits for that.)
+    game.dark = true;
     onGame?.(game);
     // (Picture pages on this PC look at the game through this.)
     if (import.meta.env.DEV) (window as unknown as { __mates?: MateDrive }).__mates = game;
@@ -63,7 +65,7 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
     };
   }, [game, wire, channel, onGame]);
   // (Both phones line up the game's own men and play, whatever the screen hands over: they have to be the same on both.)
-  const hooks = useMemo<OneHooks>(() => ({ next: () => null, makes: () => game.makes(), wants: (s) => game.wants(s), ended: (s) => game.ended(s), sees: (s) => setFlying(s.flying) }), [game]);
+  const hooks = useMemo<OneHooks>(() => ({ next: () => null, makes: () => game.makes(), wants: (s) => game.wants(s), ended: (s) => game.ended(s), sees: (s) => ((game.dark = false), setFlying(s.flying)) }), [game]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: lot.team.c, c2: lot.team.c2 }, d = view.drive, gone = Math.max(0, Math.min(1, 1 - d.toGo / DRIVE.toGo));
   return (

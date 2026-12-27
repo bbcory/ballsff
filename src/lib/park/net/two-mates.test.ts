@@ -42,6 +42,17 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     // (Then it goes on: this down's steps, or already the next one's, which count from the start.)
     expect(new Set(frames.slice(505, 561)).size).toBeGreaterThan(20);
   }, 60_000);
+  it("the friend's field is still loading for four seconds: nothing is snapped until he can see it, and he is not taken to be gone", () => {
+    let early = 0, waited = false;
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, each: (phones, now) => {
+      phones[1]!.game.dark = now < 240;
+      if (now >= 240) return;
+      const s = phones[0]!.sim;
+      if (s?.part === "host") early = Math.max(early, s.rows.length);
+      if (now > 60) waited ||= phones[0]!.game.view().waiting;
+    } });
+    expect([early <= 20, waited, r.over, r.same, r.wrong]).toEqual([true, true, true, true, 0]);
+  }, 60_000);
   it("one leaves for good in the middle of a down: the other plays the drive to its end with the computer as the second receiver", () => {
     for (const who of [0, 1] as const) {
       const stays = 1 - who;

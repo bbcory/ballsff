@@ -245,6 +245,8 @@ export function OnlineMatch({
           calls.current[1] = c;
           if (calls.current[0] || (c.one && cur.poss === 1)) resolve();
         }
+      } else if (type === "dark") {
+        farDark.current = Date.now();
       } else if (type === "ping") {
         // The other phone is a down ahead: the message that said so was lost. Ask where the match is.
         const at = pingSnap(payload);
@@ -340,6 +342,8 @@ export function OnlineMatch({
   // can tap on a dark screen, and the other phone must not snap a down he can't see. He sees it locked; it is entered
   // (host) or sent (guest) when the field is up, 20 seconds at the most. With the classic look it is up at once.
   const up = useRef(false);
+  /** When the other phone last said that its field is still loading. */
+  const farDark = useRef(-1e9);
   const held = useRef<CallMsg | null>(null);
   const enter = (c: CallMsg) => {
     if (host) {
@@ -361,9 +365,14 @@ export function OnlineMatch({
     if (c && c.n === mRef.current.snap && !mRef.current.over) enterRef.current(c);
   }).current;
   useEffect(() => {
-    const t = setTimeout(nowUp, 20000);
-    return () => clearTimeout(t);
-  }, [nowUp]);
+    // (As long as the field itself waits for its first picture: play-field.tsx.)
+    const t = setTimeout(nowUp, 60000);
+    // (Said until it is there: the other phone starts no down without him meanwhile. An older one doesn't know the word.)
+    const say = () => !up.current && transport.send("dark", { seat });
+    say();
+    const s = setInterval(say, 1000);
+    return () => (clearTimeout(t), clearInterval(s));
+  }, [nowUp, transport, seat]);
   const lockIn = (kick?: KickInput | null, with_: { play?: Play; look?: DefLook; fourth?: FourthChoice; one?: true } = {}) => {
     if (locked) return;
     const go4 = with_.fourth ?? fourth;
@@ -396,8 +405,8 @@ export function OnlineMatch({
       setLeft(Math.max(0, s));
       // (Out of time after a touchdown: take the one.)
       if (s <= 0) lockRef.current(null, { one: true });
-      // The host doesn't wait forever on a phone that went quiet.
-      if (host && s <= -4 && calls.current[0]) resolve();
+      // The host doesn't wait forever on a phone that went quiet. (One whose field is still loading isn't quiet.)
+      if (host && s <= -4 && calls.current[0] && Date.now() - farDark.current > 3500) resolve();
     }, 500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
