@@ -8,13 +8,23 @@ import { cardMark, cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames }
 function table(ms = 75, lost = 0.1, seed = 4) {
   const line = new PretendLine(makeRng(seed), { ms, lost });
   const rooms: (ParkRoom | null)[] = [];
+  /** Phones put away: they run nothing, hear nothing and say nothing. */
+  const asleep = new Set<number>();
   let now = 0;
   return {
     line,
     rooms,
+    sleep: (k: number) => void asleep.add(k),
+    wake: (k: number) => void asleep.delete(k),
     open(k: number, name: string, make: boolean, code = "HOOPS") {
+      const wire = line.wire(k);
       const r = new ParkRoom({
-        wire: line.wire(k),
+        wire: {
+          ...wire,
+          send: (c, m) => void (asleep.has(k) || wire.send(c, m)),
+          join: (c, on) => wire.join(c, (m) => void (asleep.has(k) || on(m))),
+          leave: (c) => wire.leave(c),
+        },
         code,
         me: { id: `id${k}`, name },
         make,
@@ -32,7 +42,7 @@ function table(ms = 75, lost = 0.1, seed = 4) {
       const end = now + seconds * 1000;
       for (; now < end; now += 100) {
         line.advance(now);
-        for (const r of rooms) r?.tick(now);
+        for (const [k, r] of rooms.entries()) if (!asleep.has(k)) r?.tick(now);
       }
     },
   };
@@ -105,7 +115,7 @@ describe("the room before a game", () => {
     expect(e.state().at).toBe("started");
   });
 
-  it("somebody who leaves is off the list at once, somebody whose phone dies within five seconds", () => {
+  it("somebody who leaves is off the list at once; one whose phone says nothing is shown away, and keeps his place", () => {
     const t = table(75, 0);
     const a = t.open(0, "A", true);
     t.run(2);
@@ -121,6 +131,9 @@ describe("the room before a game", () => {
     t.line.gone(2);
     t.rooms[2] = null;
     t.run(5);
+    expect(names(a)).toEqual(["A", "C"]);
+    expect(a.state().members[1]!.away).toBe(true);
+    t.run(ROOM.awayFor / 1000);
     expect(names(a)).toEqual(["A"]);
   });
 
@@ -146,7 +159,7 @@ describe("the room before a game", () => {
     t.close(0);
     t.run(1);
     expect(b.state().at).toBe("gone");
-    // And a leader whose phone simply dies: the same, after six seconds.
+    // And a leader whose phone simply dies: away first, and the same after five minutes.
     const t2 = table(75, 0);
     t2.open(0, "A", true);
     t2.run(2);
@@ -154,8 +167,91 @@ describe("the room before a game", () => {
     t2.run(3);
     t2.line.gone(0);
     t2.rooms[0] = null;
-    t2.run(ROOM.leaderQuiet / 1000 + 2);
+    t2.run(ROOM.awayFor / 1000 + 2);
     expect(b2.state().at).toBe("gone");
+  });
+
+  /** Two phones in one room before the game. */
+  const two = (lost = 0.1) => {
+    const t = table(75, lost);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    b.ready(true);
+    t.run(4);
+    expect(names(b)).toEqual(["Cory", "Sam"]);
+    return { t, a, b };
+  };
+
+  it.each([20, 240])("the maker puts the phone away for %i seconds to text the code: the room stays, and he is simply back", (s) => {
+    const { t, a, b } = two();
+    t.sleep(0);
+    t.run(s);
+    expect(b.state().at).toBe("in");
+    expect(b.state().members[0]!.away).toBe(true);
+    t.wake(0);
+    t.run(4);
+    expect(a.state().at).toBe("in");
+    expect(names(a)).toEqual(["Cory", "Sam"]);
+    expect(b.state().members.some((m) => m.away)).toBe(false);
+    expect(a.state().members.some((m) => m.away)).toBe(false);
+    expect(a.start(9)?.ids).toEqual(["id0", "id1"]);
+  });
+
+  it.each([20, 240])("a friend puts the phone away for %i seconds: shown away, not in a game started then, and back", (s) => {
+    const { t, a, b } = two();
+    t.sleep(1);
+    t.run(s);
+    expect(names(a)).toEqual(["Cory", "Sam"]);
+    expect(a.state().members[1]!.away).toBe(true);
+    t.wake(1);
+    t.run(4);
+    expect(a.state().members[1]!.away).toBeUndefined();
+    expect(b.state().at).toBe("in");
+    t.sleep(1);
+    t.run(10);
+    expect(a.start(9)?.ids).toEqual(["id0"]);
+  });
+
+  it("six minutes away is too long: the others' room is closed, and the maker's list is without a friend", () => {
+    const { t, b } = two();
+    t.sleep(0);
+    t.run(360);
+    expect(b.state().at).toBe("gone");
+    const two2 = two();
+    two2.t.sleep(1);
+    two2.t.run(360);
+    expect(names(two2.a)).toEqual(["Cory"]);
+  });
+
+  it("a friend who types the code while the maker is in another app is let in when the maker is back", () => {
+    const t = table();
+    t.open(0, "Cory", true);
+    t.run(2);
+    t.sleep(0);
+    const b = t.open(1, "Sam", false);
+    t.run(30);
+    expect(b.state().at).toBe("none");
+    t.wake(0);
+    t.run(3);
+    expect(b.state().at).toBe("in");
+    expect(names(b)).toEqual(["Cory", "Sam"]);
+  });
+
+  it("football: the friend's app was closed and opened again: the new one gets the seat of the one away", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "Cory", true);
+    a.pick("lot-night");
+    t.run(2);
+    t.open(1, "Sam", false);
+    t.run(3);
+    t.line.gone(1);
+    t.rooms[1] = null;
+    t.run(10);
+    const again = t.open(2, "Sam", false);
+    t.run(3);
+    expect(again.state().at).toBe("in");
+    expect(a.state().members.map((m) => m.id)).toEqual(["id0", "id2"]);
   });
 
   it("a code that is already somebody's room is not taken twice", () => {
@@ -313,7 +409,7 @@ describe("the room before a game", () => {
     expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday" });
     // Back in the room after the game, with the maker gone: the room is his now, under the same code.
     b.again();
-    t.run(ROOM.leaderQuiet / 1000 + 2);
+    t.run(ROOM.awayFor / 1000 + 2);
     expect(b.state().at).toBe("in");
     expect(b.state().leader).toBe(true);
     expect(names(b)).toEqual(["B"]);

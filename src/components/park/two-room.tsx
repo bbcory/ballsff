@@ -161,16 +161,29 @@ export function TwoRoom({ room, onClose, say }: { room: ParkRoomView; onClose: (
         <Row
           name={both ? friend.name : "Waiting for a friend"}
           note={
-            !both ? "" : friend.host ? "Made the game" : friend.ready ? "Ready" : "Getting ready"
+            !both
+              ? ""
+              : friend.away
+                ? "Away for a moment"
+                : friend.host
+                  ? "Made the game"
+                  : friend.ready
+                    ? "Ready"
+                    : "Getting ready"
           }
         />
       </div>
+      {both && friend.away && (
+        <p role="status" className="max-w-xs text-sm font-semibold">
+          {friend.name} is away for a moment. The game stays open.
+        </p>
+      )}
       <p className="max-w-xs text-sm font-semibold">{say.who}</p>
       <p className="max-w-xs text-xs text-muted-foreground">
         {say.more}
       </p>
       {room.host ? (
-        <button type="button" className={big} disabled={!both} onClick={room.start}>
+        <button type="button" className={big} disabled={!both || friend.away} onClick={room.start}>
           {both ? "Play" : "Waiting for a friend"}
         </button>
       ) : (
