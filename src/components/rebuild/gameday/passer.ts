@@ -2,9 +2,11 @@
  * The quarterback of free football (TWO ON TWO, BB Players/FREE-FOOTBALL.md): what he is seen to do. The rules say it in one thing to read (`Passer`), nothing is told in words, so no
  * word can get lost; this decides nothing. He is looked at from 20 to 30 yards off on a phone: whole shapes, his shoulders turned to the man he looks at, a wind-up long enough to be read.
  */
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { RELEASE } from "../athlete/football-set";
 import { ready } from "../athlete/packs";
 import type { Man } from "./football-moves";
+import type { ToBall } from "./in-the-air";
 import { dropOf, holdOf, snapOf, type Pocket } from "./quarterback";
 
 /** What the rules say of him. */
@@ -28,6 +30,10 @@ export interface Passer {
 export interface PasserRig {
   doing: string;
   watch: number | null;
+  /** What his eyes and his trunk are after (Rig.toBall): here only those, his hands stay on the ball. */
+  toBall: ToBall | null;
+  /** How tall he is (yards). */
+  tall: number;
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null;
   show(id: string, o: { flip?: boolean; in?: number; out?: number; speed?: number; hold?: boolean; top?: boolean; from?: number }): boolean;
   quit(out?: number): void;
@@ -40,6 +46,9 @@ const ROUND = 7.5, EAGER = 11;
 const MORE = 1.6, MOST = 1.2;
 /** Holding it he has one shoulder in front, so his chest shows to his right: he is turned back by this much, or a look to his left would be hardly a look (radians). */
 const SQUARE = -0.4;
+/** Seen from behind, hips alone say little: his trunk goes on round that way by this share of how far off the man is, at most so far to his left and to his right (radians; he can turn farther to his left, the shoulder in front is his left one). */
+const TWIST = 1.1, LEFT = 0.65, RIGHT = 0.3;
+const HALF = FIELD_W / 2;
 /** So long after the ball has gone his arm is let go of (seconds). */
 const THROUGH = 0.4;
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -64,7 +73,10 @@ export class PasserShow {
       const to = p ? turned(Math.atan2(p.x - me.x, p.y - me.y) - ahead) : 0, want = ahead + (q.throws ? to : p ? SQUARE + Math.max(-MOST, Math.min(MOST, to * MORE)) : 0), off = turned(want - (this.way ??= ahead));
       this.way = turned(this.way + Math.sign(off) * Math.min(Math.abs(off), ROUND * dt, Math.abs(off) * EAGER * dt + 0.002));
       r.watch = this.way;
-    } else this.way = null;
+      // (His helmet right on the man: a head seen from the side is what tells left from right from behind.)
+      const see = p ? ([p.x - HALF, r.tall * 0.8, -p.y] as const) : null;
+      r.toBall = see && !q.throws ? { at: [...see], k: [0, 0], palm: 0, trunk: [0, Math.max(-RIGHT, Math.min(LEFT, -to * TWIST))], look: [...see], eyes: 1 } : null;
+    } else [this.way, r.toBall] = [null, null];
     // The wind-up: slowed or hurried so that his arm comes through in the picture in which the ball goes.
     if (q.throws && q.throws !== this.of && q.does === "winds") {
       this.of = q.throws;

@@ -6,7 +6,7 @@ const him = { id: "q", seed: 7, H: 1.9, wt: 215, agi: 70 } as unknown as Man;
 const at = { a: { x: -10, y: 15 }, b: { x: 10, y: 15 } } as Record<string, { x: number; y: number }>;
 function played(says: (t: number) => Partial<Passer>, until: number) {
   const shown: [number, string, number | undefined][] = [], ways: number[] = [];
-  const r = { doing: "", watch: null, pocket: null, show: (id: string, o: { speed?: number }) => ((r.doing = id), shown.push([+t.toFixed(3), id, o.speed]), true), quit: () => ((r.doing = ""), void shown.push([+t.toFixed(3), "quit", undefined])) } as unknown as PasserRig;
+  const r = { doing: "", watch: null, toBall: null, tall: 2.9, pocket: null, show: (id: string, o: { speed?: number }) => ((r.doing = id), shown.push([+t.toFixed(3), id, o.speed]), true), quit: () => ((r.doing = ""), void shown.push([+t.toFixed(3), "quit", undefined])) } as unknown as PasserRig;
   const show = new PasserShow();
   let q: Passer = { who: "q", does: "stands", since: 0, looks: null, looksSince: 0, throws: null, fakes: null, begs: false, open: [] }, t = 0;
   for (; t < until; t += 1 / 60) (q = { ...q, throws: null, fakes: null, begs: false, ...says(t) }), show.step(r, q, t, 1 / 60, { x: 0, y: 0 }, (id) => at[id], him, 1), ways.push(r.watch ?? 9);
