@@ -49,6 +49,8 @@ export const goldSteal = (s: HoopSim, me: Ent): boolean => ((c) => c.steal === 2
 /** He has seen STEAL gold with the line beside it (or been shown it three times); or he has defended so often, before there were these lines, that he needs none of them.
  *  Until then nothing else is said about defense: "JUMP THE PASS" (STEAL THE PASS by now, as the button says) stood across the picture with it, and both people new to it asked what that wanted. */
 export const defends = (l: Learned): boolean => !!l["take"] || (l["saw_take"] ?? 0) >= 3 || (l["steal"] ?? 0) + (l["block"] ?? 0) >= 12 || (l["stay"] ?? 0) >= TEACH.done;
+/** Outside Park, how near the basket he has to be before he is told how SHOOT works: as far out as "attack" is said from, so that this always comes before it. */
+export const SHOOT_FROM = 30;
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */
@@ -70,6 +72,9 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
   }
+  // A game of five that is his first basketball here (a career game, never Park): SHOOT is held and let go in the gold, and only Park said so.
+  // The first time he has the ball within range, before anything else is said; it stands there until he has shot once, as in Park. (Whoever has made a move here before, or been shown one, has shot before: he is not told.)
+  if (!alone && !s.park && !knows(l, "shoot") && !FIRST.some((k) => (l[k] ?? 0) > 0 || (l[`saw_${k}`] ?? 0) > 0) && role === "ball" && s.ball.holder === me.i && me.act === "idle" && rimDist(me.x, me.y) < SHOOT_FROM) return "shoot";
   const basics = FIRST.every((k) => (alone && k === "pass") || knows(l, k));
   if (role !== "ball" && !basics) return null;
   if (role === "def") {
