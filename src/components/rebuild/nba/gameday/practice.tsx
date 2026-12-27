@@ -1380,7 +1380,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         </div>
 
         {toShoot && !final && (
-          <div data-clock-rule="" className="pointer-events-none absolute top-[64px] rounded-lg bg-background/80 px-2.5 py-1.5 text-[13px] font-bold leading-none" style={{ left: "calc(var(--side-l, 0px) + 84px)" }}>
+          <div data-clock-rule="" className="pointer-events-none absolute top-[64px] rounded-lg bg-background/80 px-2.5 py-1.5 text-[13px] font-bold leading-none" style={{ left: `calc(var(--side-l, 0px) + ${clean ? 112 : 84}px)` }}>
             {toShoot}
           </div>
         )}
@@ -1404,7 +1404,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           <button
             type="button"
             onPointerDown={() => setHand(true)}
-            className="absolute top-[58px] h-9 rounded-full bg-background/55 px-3 text-[12px] font-bold backdrop-blur"
+            className="absolute top-[58px] h-11 min-w-11 rounded-full bg-background/55 px-3 text-[12px] font-bold backdrop-blur"
             style={{ left: "calc(var(--side-l, 0px) + 8px)" }}
           >
             {side ? (cover === "man" ? "Defense" : COVER_NAME[cover]) : play === "motion" ? "Plays" : PLAY_NAME[play]}
@@ -1419,7 +1419,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={COVER_HINT[p]}
                 onPointerDown={() => (pad.current.callCover(cover === p ? "man" : p), setHand(false))}
-                className={`pointer-events-auto h-9 rounded-lg border px-2.5 text-[11px] font-semibold leading-tight backdrop-blur ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {COVER_NAME[p]}
               </button>
@@ -1434,7 +1434,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={PLAY_HINT[p]}
                 onPointerDown={() => (pad.current.callPlay(play === p ? "motion" : p), setHand(false))}
-                className={`pointer-events-auto h-9 rounded-lg border px-2.5 text-[11px] font-semibold leading-tight backdrop-blur ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {PLAY_NAME[p]}
               </button>
