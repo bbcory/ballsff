@@ -26,6 +26,7 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballCrew } from "@/lib/park/football/brain/men";
 import { MATE, type PasserId, passerOf } from "@/lib/park/football/lot-looks";
 import { today } from "@/lib/park/today";
+import { keepPasser, keptPasser } from "@/lib/park/football/two/passer";
 import { lineupOf } from "@/lib/park/football/down";
 import { TwoOnTwo } from "./two-on-two";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
@@ -212,7 +213,8 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   // (stage3d's `wore`), so the screen stays as it is: made anew, the field's picture was empty for a moment.)
   const [dress, setDress] = useState(0);
   // (Nobody here has his color on; in TWO ON TWO his quarterback and his mate are in one plain color of their own.)
-  const thrower = useMemo(() => passerOf(passer), [passer]);
+  const [who, setWho] = useState(() => (two ? keptPasser() : null));
+  const thrower = useMemo(() => passerOf(who ?? passer), [who, passer]);
   useDressed(() => lotOutfits(foe, myOutfit(), game.me.id, two ? { passer: { id: game.mates[0]!.id, look: thrower.id }, mate: game.mates[2]!.id } : {}), `${seed}:${dress}:${thrower.id}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
   const [off, his, others] = useMemo(() => {
@@ -237,7 +239,7 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
     const [a, b, c, d] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     return lineupOf([a, b, game.me, c, d]);
   }, [game]);
-  if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} onLeave={onLeave} />;
+  if (two) return <TwoOnTwo off={off} def={his} kit={kitFor(US, them)} who={who} onWho={(id) => (keepPasser(id), setWho(id))} onLeave={onLeave} />;
   if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
