@@ -13,6 +13,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
+import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
@@ -1090,6 +1091,10 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     tram.add(dark);
   }
   group.add(tram);
+  // (A plane's light over the hills, after dark: one white that stays on, one red that winks. corner-plane.ts.)
+  const plane = new THREE.Group();
+  const planeRed = night ? dots(planeLamps()[1], keep, u.t) : null;
+  if (night) plane.add(dots(planeLamps()[0], keep, u.t), planeRed!), group.add(plane);
   /** Where the tram is at a moment (feet along the lane from its stop), or null while it is away: 50 seconds a round, 8 of them standing. */
   const tramAt = (t: number): number | null => {
     const p = ((t % 50) + 50) % 50;
@@ -1149,6 +1154,10 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       // The ferry: ninety seconds from shore to shore and back. The buoy: red, one second in three (by day its lamp is just a red ball).
       ferry.position.x = ferryAt(t).x;
       buoy.visible = !night || buoyOn(t);
+      const pl = night ? planeAt(t) : null;
+      plane.visible = !!pl;
+      if (pl) plane.position.set(...pl);
+      if (planeRed) planeRed.visible = planeWinks(t);
       // The neon: three short drop-outs every seven seconds.
       const nb = ((t % 7) + 7) % 7;
       neon.visible = !((nb > 5 && nb < 5.07) || (nb > 5.2 && nb < 5.3) || (nb > 5.5 && nb < 5.85));
