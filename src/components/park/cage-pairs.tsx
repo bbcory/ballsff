@@ -160,7 +160,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
                     <button type="button" onClick={onDone} className="min-h-12 rounded-2xl border border-border bg-surface px-4 font-bold">
                       Leave
                     </button>
-                    <button type="button" onClick={() => (ask(false), setMate(null))} className="min-h-12 rounded-2xl bg-primary px-4 font-bold text-primary-foreground">
+                    <button type="button" onClick={() => (ask(false), setEnded(null), setSeed(newSeed()))} className="min-h-12 rounded-2xl bg-primary px-4 font-bold text-primary-foreground">
                       {ended.won ? "Next two" : "Again"}
                     </button>
                   </div>
