@@ -129,22 +129,47 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const t0 = performance.now();
   /** What comes once he can walk. (Only as the page opens: a street built behind him is whole before he sees it.) */
   const waits = town.on && !rest, jobs: ((rest: () => Promise<void>) => Promise<void>)[] = [];
-  const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-  const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-  const d = new Drive();
-  /** Him, in what he has on now. */
-  const dressed = () => {
-    const a = new Athlete(6.5, ap.build, "arcade", true);
-    // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
-    const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
-    // (Walking, nothing is held: his own legs take him.)
-    if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
-    for (let i = 0; i < 90; i++) {
-      a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-      a.finish(d, 1 / 60, i === 0);
-    }
-    return [a, m] as const;
+  const makeHim = async () => {
+    const own = await cityYou();
+    // (The closet's clothes: what they wear in Park.)
+    wear = own.wear;
+    await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
+    const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+    const d = new Drive();
+    /** Him, in what he has on now. */
+    const dressed = () => {
+      const a = new Athlete(6.5, ap.build, "arcade", true);
+      const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
+      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
+      // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
+      const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+      // (Walking, nothing is held: his own legs take him.)
+      if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+      for (let i = 0; i < 90; i++) {
+        a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+        a.finish(d, 1 / 60, i === 0);
+      }
+      return [a, m] as const;
+    };
+    return { dressed, d };
   };
+  // (In one town, as it opens: he is made first, and the chip gets his paint ready while the street is built. In the same light and the same kind of
+  // buffer as he will stand in, or it would be another paint.)
+  let early: ReturnType<typeof makeHim> | null = null, firstOf: ReturnType<Awaited<ReturnType<typeof makeHim>>["dressed"]> | null = null;
+  if (waits && !kept && walking && q.get("man") !== "0")
+    try {
+      early = makeHim();
+      firstOf = (await early).dressed();
+      const alone = new THREE.Scene();
+      alone.environment = env;
+      alone.add(firstOf[0].root, new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.HemisphereLight());
+      void shadersOf(r, Picture.can(r) ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }) : null, alone, new THREE.PerspectiveCamera(), alone);
+      town.mark("he is made, his paint asked for");
+    } catch (e) {
+      tell("the player, early: " + String((e as Error)?.stack ?? e).slice(0, 300));
+      early = firstOf = null;
+    }
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
     const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
@@ -178,29 +203,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   if (town.on && kept) you = kept;
   else if (q.get("man") !== "0")
     try {
-      const own = await cityYou();
-      // (The closet's clothes: what they wear in Park.)
-      wear = own.wear;
-      await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
-      const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
-      const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-      const d = new Drive();
-      /** Him, in what he has on now. */
-      const dressed = () => {
-        const a = new Athlete(6.5, ap.build, "arcade", true);
-        const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
-        const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
-        // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
-        const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
-        // (Walking, nothing is held: his own legs take him.)
-        if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
-        for (let i = 0; i < 90; i++) {
-          a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-          a.finish(d, 1 / 60, i === 0);
-        }
-        return [a, m] as const;
-      };
-      let [ath, man] = dressed();
+      const { dressed, d } = await (early ?? makeHim());
+      let [ath, man] = firstOf ?? dressed();
       const his = town.on ? <T,>(o: T) => o : keep;
       his({ dispose: () => man.dispose() });
       const [x, y, z, turn] = place.spots["you"]!;
