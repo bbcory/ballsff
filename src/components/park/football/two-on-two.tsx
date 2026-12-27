@@ -15,11 +15,14 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
   const [drive, setDrive] = useState<Drive>(() => newDrive());
   /** The drive is over, and he stands again. */
   const [closed, setClosed] = useState(false);
+  /** A ball is in the air: nothing at the top, that is where it is seen. */
+  const [flying, setFlying] = useState(false);
   const at = useRef<{ drive: Drive; told: unknown }>({ drive, told: null });
   const hooks = useMemo<OneHooks>(
     () => ({
       next: () => null,
       makes: (o, feel) => (at.current.drive.over ? null : twoOnTwo(o, at.current.drive, feel)),
+      sees: (s) => setFlying(s.flying),
       ended: (seen) => {
         const s = seen as unknown as Down, a = at.current;
         if (a.told !== s) {
@@ -50,7 +53,7 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
       top={
         <div className="pointer-events-none absolute inset-0 z-30 select-none">
           {!closed && (
-            <div role="status" aria-label={`${drive.toGo} yards to go, try ${drive.down} of ${DRIVE.downs}`} className="absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/75 px-4 py-2">
+            <div role="status" aria-label={`${drive.toGo} yards to go, try ${drive.down} of ${DRIVE.downs}`} className={`absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/75 px-4 py-2 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
               <span key={drive.toGo} className="min-w-[2ch] text-right font-display text-2xl leading-none text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
               <span className="text-[12px] font-bold text-foreground/80">yards</span>
               {/* (From where the drive began to the end zone.) */}
