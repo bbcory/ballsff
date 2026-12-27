@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { handUp } from "@/lib/park/game/onball";
 import { parkFirst, parkSecond } from "@/lib/park/game/rules";
 import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
@@ -668,6 +669,7 @@ export function arcContest(sim: HoopSim, d: Ent) {
   }
   if (seen?.what === "block" && seen.big === 2 && d.big === 2 && lateBlock(sim, d, seen)) return;
   const sh = c.what === "block" ? sim.ents[c.who]?.shot : null;
+  if (sh && d.big === 2) handUp(sim, d, sim.ents[c.who]);
   const wait = sh && d.big === 2 ? sh.ideal - sh.t - ARC.top : 0;
   if (wait > 0) d.load = wait;
   // (A press that was late getting here has him already on his way up.)

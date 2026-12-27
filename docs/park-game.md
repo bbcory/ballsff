@@ -49,6 +49,10 @@ Where something further down says otherwise for those two, this goes.
   the fence any more. The computer's men stay inside.
 
 `scripts/gameday/court.ts` counts it, `OLD=1` the rules of before.
+- **On the ball** (`onball.ts`, Dec 26): a person's man slides along with the man he guards while the thumb goes that way (a
+  quarter of a second late is enough), and gets a step ahead of him if it stays there. Crossed over while he slides he loses a
+  step and never falls; turn the thumb with him and he pushes off. In front of a drive in time he stops it ("SHUT HIM DOWN").
+  A jump on time says "On time" as it is pressed and the other man's bar gets a push. A resting or wrong thumb gets nothing.
 
 ## What only the park has
 Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's

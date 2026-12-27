@@ -911,7 +911,7 @@ export class Rig {
     if (r.t >= r.secs) this.room = null;
   }
   /** Where he is on the grass, whatever shape he is in: the middle of his hips and feet (the game's yards). */
-  stoodOn(): { x: number; y: number } | null {
+  onGrass(): { x: number; y: number } | null {
     if (!this.ath) return null;
     let [x, y] = [0, 0];
     for (const i of [0, BI.footp, BI.footn]) (x += this.ath.bones[i]!.getWorldPosition(_b1).x / 3), (y -= _b1.z / 3);
@@ -919,7 +919,7 @@ export class Rig {
   }
   /** Where he will be standing once he is up: off his back over his feet, off his belly over his hips. */
   standsUpAt(flat: boolean): { x: number; y: number } | null {
-    const h = this.hipsAt(), m = this.stoodOn();
+    const h = this.hipsAt(), m = this.onGrass();
     return !h || !m || flat ? h : { x: (m.x * 3 - h.x) / 2, y: (m.y * 3 - h.y) / 2 };
   }
   getsUp(...how: Parameters<Rig["rise"]>) {
@@ -5632,7 +5632,7 @@ export class Stage {
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
-      const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.stoodOn() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
+      const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.onGrass() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
       // (He gets up and runs on from where he is seen: the ring goes with him, it doesn't jump over to where the rules have him.)
       const by = this.ringBy, to = r ? [r.x - mine.x - mx, r.y - mine.y - my] : own1 && sim.free && Math.hypot(...by) > 0.05 ? [own1.spot[0] - mine.x - mx, own1.spot[1] - mine.y - my] : [0, 0], q = this.ringOf === mine.id && Math.hypot(to[0]! - by[0], to[1]! - by[1]) < 6 ? 1 - Math.exp(-Math.min(o.wall ?? 1 / 60, 0.1) * 12) : 1;
       this.ringOf = mine.id;

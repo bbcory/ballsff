@@ -52,4 +52,19 @@ export function ageCurve(pos: CareerPos, age: number): { gain: number; fade: num
   return { gain: curve * (POS_GAIN[pos] ?? 1), fade };
 }
 
-export const GROWTH: GrowthTable = { groups: GROWTH_GROUPS, age: ageCurve, physical: PHYSICAL };
+export const GROWTH: GrowthTable = {
+  groups: GROWTH_GROUPS,
+  age: ageCurve,
+  physical: PHYSICAL,
+  // How he plays (career/form.ts). `of`: what a lazy and a good scripted thumb answer of what is asked of them (scripts/gameday/career-marks-nba.ts).
+  hand: {
+    of: { PG: [0.73, 0.815], SG: [0.7, 0.795], SF: [0.695, 0.775], PF: [0.645, 0.695], C: [0.575, 0.625] },
+    pace: [0.75, 1.4],
+    shut: 9,
+    // (What a center's thumb does isn't told apart yet: a good one and a lazy one answer about the same. So it costs him little.)
+    shutAt: { C: 4 },
+    // (A pro plays 82 games: each says little.)
+    weigh: { hs: 0.2, college: 0.06, pro: 0.02 },
+    full: 60,
+  },
+};

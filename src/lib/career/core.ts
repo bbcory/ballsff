@@ -185,7 +185,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
     // Games he skipped past still teach him: the same growth a simmed game gives, one after another.
     const stage = k.world.now(s.world, s.player).stage;
     for (const r of step.results) {
-      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show);
+      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show, stage);
       const b = badgesAfter(grown.player, r.badgeXp, k.engine, stage, featsOf(s));
       badges.push(...b.ups);
       from = { ...from, player: b.player };
@@ -247,7 +247,7 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: 
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult, o?: { show?: boolean }): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
-  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s), !!o?.show);
+  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s), !!o?.show, now.stage);
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, ask.role.mins === undefined ? r : { ...r, role: ask.role });
