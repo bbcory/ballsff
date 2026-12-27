@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
-import { BEATEN, beatenBy, bringDown, danceOf, gangDown, keepIn, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT } from "./run-after";
+import { BEATEN, beatenBy, bringDown, danceOf, gangDown, keepIn, lotBeaten, lotDown, DANCES, LAID, LOW, LUNGES, MORE, RUN_DOWN, SHORT, SHORT_OF, shortOf } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -79,6 +79,14 @@ describe("after the catch", () => {
       last = id;
     }
     expect([lotBeaten("juke3L", 6, 0, undefined), lotBeaten("juke3L", 1, 0, undefined), lotBeaten("truck2", 6, 0, undefined)]).toEqual(["lsFace", null, null]);
+  });
+  it("near the goal line without a touchdown he is stopped where he was caught", () => {
+    expect(shortOf("lyAnkle", 2.8, 20, 2.8, 0, undefined)).toBeNull();
+    expect(shortOf("lyAnkle", 2.8, 4, 2.8, 0, undefined)?.id).toBe("tkSling");
+    expect(shortOf("lyAnkle", 2.8, 4, 2.8, 0, "tkSling")?.id).toBe("tkHaul");
+    expect(SHORT_OF.side.map((x) => x.id as string)).toContain(shortOf("lyWrap", -1.3, 3, 2.8, 1, undefined)?.id);
+    // (From in front he is stopped anyway.)
+    expect(shortOf("tkFront2", 0.1, 2, 2.8, 0, undefined)).toBeNull();
   });
   it("beside the fence nobody falls through it, and in the open nothing is turned", () => {
     const t = { id: "lyWrap", speed: 1.1, flip: false };

@@ -296,3 +296,5 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - **The fence** (`keepIn`): beside the side line the fall is turned toward the field, as little as it takes, both men together; `lyBig` is not picked there.
 - `Rig.show({ keeps: true })` (`Athlete.keeps`): a man whose hips are twisted sideways comes into a move on its own ground from where he is seen. Without it he jumped up to 1.5 yards in the first picture. Only the tackles ask for it.
 - `scripts/athlete/football/brought.html?arcade=1&game=two|lot&n=60` plays whole games and says what was seen: tackles, repeats, jumps, and how far anybody is over the side line.
+- **Near the goal line** (`shortOf`): where he would lie over it and the rules say it is no touchdown, he is stopped where he was caught (`SHORT_OF`).
+- **Up again** (`Stage.offHim`): both make room for each other while they get up (`Rig.makesRoom`, `ELBOW_ROOM`); after `tkHit` the tackler is still on his feet and only straightens up. The ring stays under him (`Rig.middle`, eased).

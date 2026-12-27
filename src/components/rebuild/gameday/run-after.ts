@@ -108,6 +108,23 @@ export function keepIn<T extends { id: string; speed: number; flip: boolean }>(t
   return { t, face: best };
 }
 
+/** How far up the field his hips get in each (his heights), where it isn't about one: as drawn. */
+const ON: Record<string, number> = { tkSide3: 0.22, tkSwing: 0.49, tkToss: 0.23, tkHaul: 0.27, tkSling: 0.13, tkFront1: 0.3, tkFront2: 0, tkHit: 0, tkDrive: 0.1, tkFlipOver: 0.6 };
+/** Ends where he was caught: from the side and from behind (packs nfl-tackles and the core). */
+export const SHORT_OF = { side: [{ id: "tkSide3", speed: 1.15 }, { id: "tkToss", speed: 1.2 }, { id: "tkSwing", speed: 1.15 }], behind: [{ id: "tkSling", speed: 1.2 }, { id: "tkHaul", speed: 1.25 }] } as const;
+/**
+ * So near the goal line (`left`, yards on his way) that he would lie over it, his head half his height ahead of his hips: the rules say it is no touchdown, so he is stopped where he was caught.
+ * Null: the one that was picked ends short of it.
+ */
+export function shortOf(id: string, from: number, left: number, tall: number, n: number, last: string | undefined): { id: string; speed: number; flip: boolean } | null {
+  const on = GOES[id]?.[1] ?? ON[id] ?? 1;
+  if (left < 0 || left > tall * (on + 0.55) || Math.abs(from) < 0.8) return null;
+  const list = SHORT_OF[Math.abs(from) > 2.2 ? "behind" : "side"], one = list[n % list.length]!.id !== last ? list[n % list.length]! : list[(n + 1) % list.length]!;
+  return { ...one, flip: from > 0 };
+}
+/** Getting up he stands at least this far from the man who had him (yards, from where he will be standing to the other's chest): he gets away from him as he does it, within so long (seconds). */
+export const ELBOW_ROOM = { yards: 1.9, secs: 0.5 } as const;
+
 /** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
 export const DANCES = ["clArms", "clThrice", "clRound", "clFlex", "clRoar", "clSky"] as const;
 /** Scoring again in the same go gets more each time: the second, the third; and for all four his knees and a kiss to the sky, only then. (Pack nfl-cheer; the ones that can be read
