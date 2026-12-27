@@ -452,6 +452,7 @@ if (LIVE) {
   const dim = document.createElement("div");
   const through = (inn: boolean) => {
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
+    sound.life("door", 0, 0.1);
     Object.assign(me, { shop: inn, x, z, heading, yaw: Math.PI, back: CAM.back, door: null, rack: "", wait: true });
     now.inside(inn);
     sign.style.opacity = "0";
@@ -480,6 +481,7 @@ if (LIVE) {
         wear = puton(wear, piece);
         try {
           await now.you.dress();
+          sound.life("cloth", 0, 0.05);
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
@@ -514,6 +516,7 @@ if (LIVE) {
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
       cards(rack);
+      if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
     if (want > 0 && goesOut(me.x, me.z, way, true)) through(false);
   };

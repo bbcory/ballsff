@@ -39,7 +39,7 @@ function takes(id: SoundId): Maker[] {
 }
 type Loop = "surf" | "sizzle" | "music";
 /** The small life of the street (Cory: deliveries, a dog, chalk, steam, a busker): nothing of it is heard by itself, only when the picture says so (`life`). */
-export type Life = "dog" | "chalk" | "steam" | "truck" | "box" | "busker";
+export type Life = "dog" | "chalk" | "steam" | "truck" | "box" | "busker" | "door" | "hanger" | "cloth" | "gateCage" | "gateLot";
 const LIFE: Record<Life, { kinds: readonly Maker[]; vol: number }> = {
   dog: { kinds: Array(4).fill(M.dog), vol: 0.09 },
   chalk: { kinds: Array(4).fill(M.chalk), vol: 0.035 },
@@ -47,6 +47,12 @@ const LIFE: Record<Life, { kinds: readonly Maker[]; vol: number }> = {
   truck: { kinds: Array(3).fill(M.truck), vol: 0.08 },
   box: { kinds: Array(4).fill(M.box), vol: 0.09 },
   busker: { kinds: Array(5).fill(M.busker), vol: 0.07 },
+  door: { kinds: Array(3).fill(M.door), vol: 0.09 },
+  hanger: { kinds: Array(4).fill(M.hanger), vol: 0.05 },
+  cloth: { kinds: Array(4).fill(M.cloth), vol: 0.06 },
+  // (The games' own: the Cage's gate of chain link, and the Lot's fence shaken.)
+  gateCage: { kinds: takes("gate"), vol: 0.1 },
+  gateLot: { kinds: takes("chainFence"), vol: 0.07 },
 };
 const LOOPS: Record<Loop, { make: Maker; rate: number; vol: number; pan: number; far: number; night?: true }> = {
   surf: { make: M.surf, rate: RATE, vol: 0.02, pan: PLACE.sea, far: 0.3 },
