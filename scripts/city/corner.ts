@@ -83,6 +83,9 @@ interface Stand {
   voices(): { id: string; x: number; y: number; z: number }[];
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   inside(on: boolean): void;
+  /** The parts of `move`, for measuring them one by one (`live.parts`). */
+  street(t: number): void;
+  people: readonly ((t: number, dt: number) => void)[];
   /** Who stands about, and who walks, at a moment. */
   others: Post[];
   walkers(t: number): Post[];
