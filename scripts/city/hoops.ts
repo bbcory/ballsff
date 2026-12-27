@@ -20,7 +20,7 @@ import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
-import { across, bent, leaves, MEET, saysWay, town } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town } from "./town";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -216,7 +216,7 @@ async function other(id: Id, rest: () => Promise<void>, pieces: [string, number]
   const s = await stand(id, document.title === "done" ? rest : undefined);
   await rest();
   const c0 = performance.now();
-  await r.compileAsync(s.scene, cam);
+  await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
   pieces.push(["shaders, not in the way", Math.round(performance.now() - c0)]);
   await new Promise((ok) => requestAnimationFrame(ok));
   s.place.tick(num("t", 40));
@@ -264,7 +264,7 @@ if (town.on) {
 }
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
-  await r.compileAsync(now.scene, cam);
+  await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
   now.place.tick(num("t", 40));
   seen(now);
   town.draw?.();
