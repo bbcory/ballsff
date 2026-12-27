@@ -5,7 +5,7 @@
  * career is always the same one. Everybody is made up.
  *
  *   const w = whoIs(save, l.id, l.name, l.mood)!;
- *   figurePlayer(w.face, w.outfit ? gearOfOutfit(w.outfit) : {})   // no outfit: the uniform of his team, `num` on it
+ *   { ...figurePlayer(w.face, w.outfit ? gearOfOutfit(w.outfit) : {}), sport: w.sport }   // no outfit: the uniform of his team, `num` on it
  */
 import type { Outfit } from "@/components/park/clothes/wear";
 import { mixSeed } from "@/lib/games/rng";
@@ -28,7 +28,7 @@ const COACHES: readonly TaleFace[] = [
     look: born({ skin: "#5f3a26", head: "b", frame: "natural", flesh: { belly: 0.2 }, face: { age: 0.6, fold: 0.4, brow: 0.2, smile: -0.1 }, hair: ["bald", DARK], beard: ["circle", GRAY], brow: [4, "#15110f"], eye: "#2a1509", marks: { rough: 0.3 } }),
     wear: { usual: wear(["zipped", TEAM, CREAM], ["track", INK, ASH], LIGHT, bare, { glasses: "round", glassC: INK }) } },
   { id: "coach-3", name: "Coach", ht: 70, wt: 172, num: "",
-    look: born({ skin: "#c78d63", head: "t", frame: "lean", face: { age: 0.9, fold: 0.7, bags: 0.5, cheeks: -0.3, eyes: -0.1 }, hair: ["short", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16", marks: { rough: 0.6, moles: 0.3 } }),
+    look: born({ skin: "#c78d63", head: "t", frame: "lean", face: { age: 0.9, fold: 0.7, bags: 0.5, cheeks: -0.3, eyes: 0.15, lids: -0.2 }, hair: ["short", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16", marks: { rough: 0.6, moles: 0.3 } }),
     wear: { usual: wear(["ltee", TEAM, CREAM], ["track", COAL, ASH], LIGHT, ["cap", TEAM, CREAM]) } },
 ];
 /** The one from the college, in the third row: everything on him is new. */
@@ -59,16 +59,16 @@ const PRUITT: TaleFace = { id: "pruitt", name: "Dale Pruitt", ht: 69, wt: 204, n
 
 // ── players with a name in football ──
 /** Emory Tull: everything about him is ironed. */
-const TULL: TaleFace = { id: "tull", name: "Emory Tull", ht: 75, wt: 208, num: "1",
+const TULL: TaleFace = { id: "tull", name: "Emory Tull", ht: 75, wt: 208, num: "1", game: { game: "1" },
   look: born({ skin: "#dcae8c", head: "o", frame: "vshape", face: { jaw: 0.35, chinp: 0.3, smile: 0.15, lids: -0.1, browy: -0.2 }, hair: ["sidepart", "#94693a"], beard: ["none", "#94693a"], brow: [3, "#74502f"], eye: "#4a6a7a" }),
   wear: { usual: wear(["polo", WHITE, NAVY], ["longs", NAVY, WHITE], ["court", WHITE, WHITE, WHITE], bare, { wrist: "left", wristC: NAVY }) } };
-const TRE: TaleFace = { id: "tre", name: "Tre Coles", ht: 70, wt: 165, num: "6",
+const TRE: TaleFace = { id: "tre", name: "Tre Coles", ht: 70, wt: 165, num: "6", game: { game: "6" },
   look: born({ skin: "#6f442d", head: "m", frame: "wiry", face: { age: -0.7, smile: 0.2, eyes: 0.2 }, hair: ["twistfade", "#15110f"], beard: ["none", "#15110f"], brow: [0, "#15110f"], eye: "#2a1509" }),
   wear: { usual: wear(["tank", INK, WHITE], ["shorts", INK, WHITE], LIGHT, bare, { band: "thin", bandC: WHITE }) } };
 
 // ── the kid by the fence, who is the rookie of the late years: one face, two ages ──
 const KID_FACE = { eyes: 0.35, smile: 0.3, ears: 0.3, earsz: 0.3 };
-const kid = (grown: boolean): TaleFace => ({ id: grown ? "kid-grown" : "kid", name: "The kid", ht: grown ? 77 : 58, wt: grown ? 205 : 86, num: grown ? "11" : "",
+const kid = (grown: boolean): TaleFace => ({ id: grown ? "kid-grown" : "kid", name: "The kid", ht: grown ? 77 : 58, wt: grown ? 205 : 86, num: grown ? "11" : "", ...(grown ? { game: { game: "11" } } : {}),
   look: born({ skin: "#a87450", head: "q", frame: grown ? "cut" : "soft", face: grown ? { ...KID_FACE, age: -0.5 } : { ...KID_FACE, eyes: 0.6, open: 0.4, jaw: -0.4, brow: -1, nose: -0.5, nlen: -0.5, headl: -0.3, age: -1 },
     hair: [grown ? "afrofade" : "miniafro", DARK], beard: [grown ? "shadow" : "none", DARK], brow: [7, DARK], eye: "#4a2a16", ...(grown ? {} : { shape: { shoulders: 0.82, chest: 0.86, waist: 0.92, arms: 0.88, legs: 0.92, neck: 0.8 } }) }),
   wear: { usual: wear(["tee", "#f0b84a", CREAM], ["shorts", NAVY, CREAM], ["hightop", "#e8735a", "#e8735a", WHITE], bare, { socks: "high", sockC: WHITE }) } });
@@ -94,6 +94,8 @@ export interface Person {
   outfit?: Outfit;
   /** That uniform is the player's own team's. */
   mate: boolean;
+  /** Which figure to draw him with: football's always wears pads and gloves, so whoever is in his own clothes is drawn with the other. */
+  sport: CareerSave["player"]["sport"];
 }
 /** Ids and names that are nobody one could draw. */
 const NOBODY = /^(narrator|you|me|unknown number)$/i;
@@ -107,8 +109,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (!id && !name) return null;
   if (NOBODY.test(id) || NOBODY.test(name)) return null;
   const mate = save.tale?.people[id]?.where === "team";
-  const as = (f: TaleFace, o: Outfit | undefined = f.wear["usual"], own = mate): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate: own, ...(o ? { outfit: o } : {}) });
-  const uniform = (f: TaleFace): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate });
+  const as = (f: TaleFace, o: Outfit | undefined = f.wear["usual"], own = mate): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate: own, sport: o ? "nba" : save.player.sport, ...(o ? { outfit: o } : {}) });
+  const uniform = (f: TaleFace): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate, sport: save.player.sport });
   const p = save.player, football = p.sport === "nfl";
   // Players, in what they play in.
   if (football && id === "friend") return uniform(faceOf("manny")!);
@@ -123,15 +125,17 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (id === "friend.mom") return as(faceOf("reyes")!, undefined, false);
   // People of the town and the papers.
   if (id === "amos" || id === "junie" || id === "lou") return as(faceOf(id)!, undefined, false);
-  if (id === "kid") { const g = p.age >= 24; return g ? { ...uniform(kid(true)), mate: p.age >= 29 } : as(kid(false), undefined, false); }
+  if (id === "kid") { const g = p.age >= 22; return g ? { ...uniform(kid(true)), mate: p.age >= 29 } : as(kid(false), undefined, false); }
   if (id === "dunn") return as(DUNN, undefined, false);
   if (id === "other") return as(LAMP, undefined, false);
   if (/pruitt/i.test(`${id} ${name}`)) return as(PRUITT, undefined, false);
   if (id === "writer" || /reporter|press/i.test(`${id} ${name}`)) return as(HERS.has(name.split(" ")[0]!) ? NOTEBOOK_HER : NOTEBOOK_HIM, undefined, false);
   if (/scout/i.test(`${id} ${name}`)) return as(SCOUT, undefined, false);
   if (COACH.test(`${id} ${name}`)) {
-    // (By his name where he has one: another coach is another man, the same one stays himself.)
-    const f = COACHES[Math.abs(mixSeed(save.seed, `tale-coach:${/^(your )?coach$/i.test(name) ? "" : name}`)) % COACHES.length]!;
+    // (Three men for three stages: high school's, the college's who made the promise, the club's. Which is which, the career's seed says.)
+    const at = (save.world as { stage?: string } | undefined)?.stage;
+    const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" ? 1 : 2;
+    const f = COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!;
     const on = f.wear["usual"]!, usual = { ...on, topA: on.topA === TEAM ? team : on.topA, hatA: on.hatA === TEAM ? team : on.hatA };
     return as({ ...f, wear: { usual } }, usual, true);
   }
