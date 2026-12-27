@@ -10,7 +10,7 @@ import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero
 import { SKINS } from "@/components/rebuild/athlete/hero-look";
 import { want } from "@/components/rebuild/athlete/packs";
 import { Talker } from "@/components/rebuild/athlete/talk";
-import { padBuild, paintHelmet } from "@/components/rebuild/gameday/body3d";
+import { hangers, hangParts, padBuild, paintHelmet, TALL } from "@/components/rebuild/gameday/body3d";
 import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks";
 import type { CareerLook, GameAsk } from "@/lib/career/contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -60,6 +60,8 @@ export class SeatScene {
   private last = 0;
   private dead = false;
   private readonly did = new Set<string>();
+  /** Football: what puts his own gear on him (visor and mask stay with the helmet on the bench). */
+  private dresser: typeof import("./nfl/world/arcade-gear") | null = null;
   /** How far it is (seconds). */
   at = 0;
   /** The coach speaks (his line), or has done (null). `x`, `y`: over his head, 0…1 of the picture. */
@@ -81,7 +83,10 @@ export class SeatScene {
     const polo: Outfit = { top: "polo", topA: ask.us.c, topB: ask.us.c2, topP: "plain", low: "track", lowA: "#2b2f38", lowB: "#8b919c", hat: "none", hatA: "#2b2f38", hatB: "#f4f4f0", shoes: "court", shoe: "#f4f4f0", shoeB: "#8b919c", sole: "#f4f4f0" } as Outfit;
     const [, , talk] = await Promise.all([loadAthletes("nba"), loadHero(0, nfl), want("nba-talk"), loadStreet(0, piecesOf(polo)).catch(() => undefined)]);
     if (!talk || !heroReady(0) || late()) return null;
+    const dresser = nfl ? await import("./nfl/world/arcade-gear").catch(() => null) : null;
+    if (late()) return null;
     const s = new SeatScene(canvas, ask);
+    s.dresser = dresser;
     try {
       await s.build(polo, late);
       return s;
@@ -95,24 +100,38 @@ export class SeatScene {
     return o;
   }
 
-  private man(o: { id: string; ht: number; wt: number; look: ReturnType<typeof lookPatch>; wear: Record<string, string>; num: string; name: string; uniform: boolean; helmet?: boolean; seed: number }): Man {
+  private man(o: { id: string; ht: number; wt: number; look: ReturnType<typeof lookPatch>; wear: Record<string, string>; num: string; name: string; uniform: boolean; helmet?: boolean; mine?: boolean; seed: number }): Man {
     const { us, sport } = this.ask, nfl = sport === "nfl" && o.uniform;
     const ap = appearanceOf({ id: o.id, ht: o.ht, wt: o.wt, look: o.look } as Parameters<typeof appearanceOf>[0]);
     const build = nfl ? padBuild((o.wt - 190) / 130) : ap.build;
     const ath = new Athlete(o.ht / 12, build, "arcade", true);
     if (nfl) ath.pad(build);
     const pants = lum(us.c2) > 0.3 ? us.c2 : lum(us.c) > 0.3 ? "#1b1c20" : "#d9d9d4", shell = lum(us.c2) > 0.75 ? us.c : us.c2, stripe = shell === us.c ? "#ffffff" : us.c;
+    // (Football's gear has words of its own for his shoes, socks and gloves; the same as on his page: player3d-view.ts.)
+    const own = nfl && o.mine && this.dresser ? o.wear : null, skin = o.look.skin ?? "#a87450";
+    const paint = { jersey: us.c, trim: us.c2, ink: ink(us.c), outline: us.c2, pants, stripe: us.c, sock: own?.["sockC"] ?? us.c, skin, glove: !own ? "#f4f4f2" : own["gloves"] === "none" ? skin : (own["gloveC"] ?? (lum(us.c) > 0.4 ? "#17181c" : "#f1f1ee")), shoe: own?.["shoeC"] ?? o.wear["shoeColor"] ?? "#f4f4f2" };
     const man = makeHero(ath, {
       ap: arcadeAppearance(ap, o.id), build, gear: nfl ? {} : o.wear, level: 0, seed: o.seed,
-      kit: { body: us.c, edge: us.c2, ink: ink(us.c), word: o.uniform && !nfl ? us.ab : "", num: o.num, name: o.name.toUpperCase(), shoe: o.wear["shoeColor"] ?? "#f4f4f2", accent: us.c2, sole: "#e4e6ea", sock: nfl ? us.c : "#f4f4f2", side: 1 },
-      ...(nfl ? { football: { pants, stripe: us.c, sock: us.c, glove: "#f4f4f2", bare: true, helmet: o.helmet ? (paintHelmet(shell, stripe, us.ab.slice(0, 2), ink(shell), stripe).image as HTMLCanvasElement) : null, cage: "#888888", ink: ink(us.c), outline: us.c2 } } : {}),
+      kit: { body: us.c, edge: us.c2, ink: ink(us.c), word: o.uniform && !nfl ? us.ab : "", num: o.num, name: o.name.toUpperCase(), shoe: paint.shoe, accent: us.c2, sole: "#e4e6ea", sock: nfl ? paint.sock : "#f4f4f2", side: 1 },
+      ...(nfl ? { football: { pants, stripe: us.c, sock: paint.sock, glove: paint.glove, bare: true, helmet: o.helmet ? (paintHelmet(shell, stripe, us.ab.slice(0, 2), ink(shell), stripe).image as HTMLCanvasElement) : null, cage: "#888888", ink: ink(us.c), outline: us.c2 } } : {}),
     } as Parameters<typeof makeHero>[1]);
+    let undress: void | (() => void) = undefined;
+    if (own) {
+      const hold = hangers(ath, o.ht / 12 / TALL);
+      hold["head"]!.removeFromParent();
+      undress = this.dresser!.dressArcadePlayer(hangParts(ath.root, hold), { pick: { ...own, ...(o.look.hand === "left" ? { hand: "left" } : {}) }, colors: paint, big: o.wt > 268 });
+    }
     ath.root.traverse((q) => ((q.castShadow = true), (q.frustumCulled = false)));
     this.scene.add(ath.root);
     const t = new Talker(ath, (o.seed % 97) / 97);
-    return { ath, t, gone: () => (t.dispose(), man.dispose()) };
+    return { ath, t, gone: () => (undress?.(), t.dispose(), man.dispose()) };
   }
 
+  private paintOff: (() => void) | null = null;
+  private paintBack() {
+    this.paintOff?.();
+    this.paintOff = null;
+  }
   private async build(polo: Outfit, late: () => boolean) {
     const { ask, scene } = this, { player: p, us } = ask, H = p.body.ht / 12, r = makeRng(mixSeed(ask.seed, "seat"));
     // (A breath between two people, for the ride on the screen; and nobody more is made once it has gone on without him.)
@@ -121,8 +140,10 @@ export class SeatScene {
       if (late()) throw new Error("too late");
     };
     this.place(H);
+    // (Painted with the gear's lines in it from the start: one version of the paint for everybody here, not two.)
+    this.paintOff = this.dresser?.gearPaintOn() ?? null;
     const gear = p.gear["home"] ?? {};
-    this.men.push(this.man({ id: p.id, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), wear: gear, num: p.num, name: p.last, uniform: true, seed: 7 }));
+    this.men.push(this.man({ id: p.id, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), wear: gear, num: p.num, name: p.last, uniform: true, mine: true, seed: 7 }));
     await rest();
     const like = (id: string, age: number, wear: Record<string, string>) => {
       const seed = mixSeed(ask.seed, id), look: CareerLook = lookFor({ id, name: "", seed, skin: SKINS[2 + (seed % (SKINS.length - 2))]!, mate: true }, age);
@@ -139,6 +160,7 @@ export class SeatScene {
       this.men.push(m);
       await rest();
     }
+    this.paintBack();
     const [me, coach] = this.men as [Man, Man];
     me.t.does("towel");
     coach.ath.root.position.set(2.2 * H, 0, 0.3 * H);
@@ -258,8 +280,8 @@ export class SeatScene {
   /** Football: his helmet, beside him on the bench; in his hand once he stands. */
   private lid: THREE.Group | null = null;
   private shell(H: number) {
-    const { us } = this.ask, c = lum(us.c2) > 0.75 ? us.c : us.c2, g = (this.lid = new THREE.Group()), R = 0.085 * H;
-    const mat = this.own(new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide })), grey = this.own(new THREE.MeshStandardMaterial({ color: "#9aa0aa", roughness: 0.4 }));
+    const { us, player } = this.ask, his = player.gear["home"] ?? {}, bar = /^#[0-9a-f]{6}$/i.test(his["maskColor"] ?? "") ? his["maskColor"]! : "#9aa0aa", c = lum(us.c2) > 0.75 ? us.c : us.c2, g = (this.lid = new THREE.Group()), R = 0.085 * H;
+    const mat = this.own(new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide })), grey = this.own(new THREE.MeshStandardMaterial({ color: bar, roughness: 0.4 }));
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0, z = 0) => {
       const q = new THREE.Mesh(this.own(geo), m);
       q.position.set(0, y, z);
@@ -272,6 +294,9 @@ export class SeatScene {
     add(new THREE.SphereGeometry(R * 1.002, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.27).scale(1, 1, 1.12), mat);
     add(new THREE.BoxGeometry(R * 0.26, R * 0.1, R * 1.9), this.own(new THREE.MeshStandardMaterial({ color: c === us.c ? "#ffffff" : us.c, roughness: 0.4 })), R * 0.95);
     for (const y of [-0.12, -0.4, -0.66]) add(new THREE.TorusGeometry(R * 0.86, R * 0.055, 6, 16, Math.PI * 0.9).rotateX(Math.PI / 2).rotateY(-Math.PI * 0.05), grey, y * R, R * 0.36);
+    // (His visor, where he wears one: a strip across the eyes.)
+    const glass = { clear: ["#dfeaf2", 0.35, 0.1], smoke: ["#15181e", 0.88, 0.15], mirror: ["#a9c4dc", 0.95, 0.08], gold: ["#e2ab3a", 0.95, 0.12] }[his["visor"] ?? ""] as [string, number, number] | undefined;
+    if (glass) add(new THREE.SphereGeometry(R * 0.97, 20, 8, Math.PI * 0.5 - 0.78, 1.56, Math.PI * 0.33, Math.PI * 0.17).scale(1, 1, 1.12), this.own(new THREE.MeshStandardMaterial({ color: glass[0], roughness: glass[2], metalness: 0.4, transparent: true, opacity: glass[1], side: THREE.DoubleSide })));
     g.position.set(0.3 * H, 0.21 * H + R * 0.72, -0.2 * H);
     g.rotation.y = -0.5;
     this.scene.add(g);
@@ -383,6 +408,7 @@ export class SeatScene {
   }
 
   dispose() {
+    this.paintBack();
     this.dead = true;
     cancelAnimationFrame(this.raf);
     for (const m of this.men) m.gone();
