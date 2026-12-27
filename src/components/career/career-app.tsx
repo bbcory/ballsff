@@ -5,12 +5,14 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
-import { act, askFor, badgeBudget, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
+import type { Played } from "@/lib/career/story/types";
+import { isTale } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { TabTour } from "@/components/rebuild/app/tour";
@@ -31,6 +33,7 @@ import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
 import { SeasonTab } from "./season-tab";
+import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { useCareer } from "./use-career";
@@ -78,6 +81,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   const [draft, setDraft] = useState(false);
   const [reading, setReading] = useState(false);
+  /** Whom he told "later" since this was opened. */
+  const [later, setLater] = useState<string[]>([]);
   const [did, setDid] = useState<Practice | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
@@ -132,7 +137,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const now = kit.world.now(save.world, p);
   const team = now.team;
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
-  const scene = save.story.queue[0];
+  // (Off: what the new story still wants to ask waits until it is on again.)
+  const known = save.storyMode === "off" ? save.story.queue.filter((q) => !isTale(q)) : save.story.queue;
+  /** Shown before and put off: it waits behind everything new. */
+  const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
+  const waiting = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
+  const scene = waiting[0];
   const next = now.todos[0];
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
   const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
@@ -182,6 +192,10 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     haptic("light");
     setDid(null);
     // (What his coach has to say before the first game is about that game: it is heard before it, not after.)
+    // The new story's word before a game: on screen first, and the game right behind it.
+    const told = t.kind === "game" ? beforeGame(kit, save, t.id) : save;
+    if (told !== save) set(told);
+    if (told.story.queue.length > save.story.queue.length) setReading(true);
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
     if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id, undefined, { show: !!arcade })), setDraft(true)));
@@ -211,10 +225,19 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   const readAll = () => {
     let s = save;
-    // Skipping answers nothing: whoever asked just doesn't hear back.
-    while (s.story.queue[0]) s = reply(kit, s, s.story.queue[0].id);
+    // Skipping answers nothing: whoever asked just doesn't hear back. (The new story's people wait for their answer.)
+    for (const q of known) s = reply(kit, s, q.id);
     set(s);
     setReading(false);
+  };
+  const readOne = (pick?: string) => {
+    if (!scene) return;
+    const s = reply(kit, save, scene.id, pick);
+    set(s);
+    // Goes on to whoever is next, but never back to somebody he just put off.
+    const waits = isTale(scene) && !!s.tale?.open.includes(scene.id);
+    if (waits) setLater((was) => [...was, scene.id]);
+    if (!waiting.some((q) => q !== scene && !putOff(q))) setReading(false);
   };
   const night = draft ? kit.world.draftNight(save.world) : null;
 
@@ -265,9 +288,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 <Face name={scene.kind === "feed" ? "?" : scene.name || "?"} size={38} />
                 <span className="min-w-0 flex-1">
                   <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : scene.from === "hsCoach" || scene.from === "coach" ? `Coach ${scene.name}` : scene.name}</b>
-                  <span>{scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
+                  <span>{isTale(scene) && scene.tale.brief && scene.choices ? "Still waiting for your answer" : scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
                 </span>
-                {save.story.queue.length > 1 && <i>{save.story.queue.length}</i>}
+                {waiting.length > 1 && <i>{waiting.length}</i>}
               </button>
             )}
             {freeBadges > 0 && (
@@ -323,7 +346,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </>
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} first={first} />}
-        {view === "phone" && <PhoneTab save={save} onRead={() => setReading(true)} />}
+        {view === "phone" && <PhoneTab save={{ ...save, story: { ...save.story, queue: waiting } }} onRead={() => setReading(true)} />}
         {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} onGuy={guyAct} />}
         {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} onGuy={guyAct} />}
       </main>
@@ -399,7 +422,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
@@ -439,19 +462,26 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </button>
         </Sheet>
       )}
-      {reading && scene && !after && !night && (
+      {reading && isTale(scene) && !after && !night && (
+        <TaleView
+          key={`${scene.id}${scene.at}${scene.tale.brief}`}
+          scene={scene}
+          save={save}
+          colors={colors}
+          more={waiting.length - 1}
+          onDone={(pick) => readOne(pick)}
+          onLater={() => readOne()}
+        />
+      )}
+      {reading && scene && !isTale(scene) && !after && !night && (
         <StoryView
           key={`${scene.id}${scene.at}`}
           scene={scene}
           me={p}
           colors={colors}
-          more={save.story.queue.length - 1}
+          more={waiting.length - 1}
           onSkipAll={readAll}
-          onDone={(pick) => {
-            const s = reply(kit, save, scene.id, pick);
-            set(s);
-            if (!s.story.queue.length) setReading(false);
-          }}
+          onDone={readOne}
         />
       )}
       {busy &&

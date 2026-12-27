@@ -11,6 +11,7 @@
 import type { AttrKey, Pos } from "@/lib/rebuild/types";
 import type { NPos } from "@/lib/rebuild/nba/types";
 import type { Scene, StoryState } from "./story/types";
+import type { TaleState } from "./tale/types";
 
 export type CareerSport = "nfl" | "nba";
 export const CAREER_SPORTS: CareerSport[] = ["nfl", "nba"];
@@ -719,4 +720,6 @@ export interface CareerSave<W = unknown> {
   gearTold?: string[];
   /** Full, Light or Off. */
   storyMode: "full" | "light" | "off";
+  /** The new story (career/tale). Missing in every career made before it: those play exactly as before. */
+  tale?: TaleState;
 }
