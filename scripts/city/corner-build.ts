@@ -12,7 +12,21 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 import { crowd } from "./crowd-plugin";
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const [out = ""] = process.argv.slice(2);
+// `town`: the whole town (town-page.ts: three streets, the football side, the shops) in place of the corner alone. Looks only: what opens
+// a game in the app (the Cage's and the gym's doors, the Lot's gate) is left out of the page.
+//   bun scripts/city/corner-build.ts <folder> [town]
+const [out = "", what = ""] = process.argv.slice(2);
+const TOWN = what === "town";
+const looks: Plugin = {
+  name: "city-page-looks-only",
+  enforce: "pre",
+  load(id) {
+    const p = id.replace(/\\/g, "/").split("?")[0]!;
+    if (p.endsWith("/scripts/city/hoops-cage.tsx")) return "export const doorSays = () => 'This game opens in the app'; export function openGame(_id, _night, done) { setTimeout(done, 0); }";
+    if (p.endsWith("/scripts/city/football-door.tsx")) return "export function openLot(back) { setTimeout(back, 0); }";
+    return null;
+  },
+};
 if (!out) throw new Error("which folder?");
 rmSync(out, { recursive: true, force: true });
 const SWITCH = /export function arcadeOn\(\)(?:: boolean)? \{/;
@@ -25,14 +39,17 @@ const always: Plugin = {
     return code.replace(SWITCH, (m) => m + '\n  if (typeof window !== "undefined" && window["CITY_PAGE" as never]) return true;');
   },
 };
-await build({ configFile: false, plugins: [always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, assetsInlineLimit: 400_000, rollupOptions: { input: at("./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
-renameSync(join(out, "page.html"), join(out, "index.html"));
+if (TOWN) writeFileSync(at("./town-build.tmp.html"), readFileSync(at("./page.html"), "utf8").replace('src="./corner.ts"', 'src="./town-page.ts"'));
+await build({ configFile: false, plugins: [looks, always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, assetsInlineLimit: 400_000, rollupOptions: { input: at(TOWN ? "./town-build.tmp.html" : "./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
+if (TOWN) rmSync(at("./town-build.tmp.html"));
+renameSync(join(out, TOWN ? "town-build.tmp.html" : "page.html"), join(out, "index.html"));
 // (Everything page.js asks for goes through the page's own TAKE, which knows where each file lies.)
 const js = readFileSync(join(out, "page.js"), "utf8");
 const asks = js.match(/(?<![.\w$])fetch\(/g)?.length ?? 0;
 if (!js.includes("CITY_PAGE") || !asks) throw new Error("page.js is not what it was: " + asks);
 writeFileSync(join(out, "page.js"), js.replace(/(?<![.\w$])fetch\(/g, "TAKE("));
-const files = readFileSync(at("./page-files.txt"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
+const listed = (f: string) => (existsSync(at(f)) ? readFileSync(at(f), "utf8").split("\n").map((l) => l.trim()).filter(Boolean) : []);
+const files = [...new Set([...listed("./page-files.txt"), ...(TOWN ? listed("./town-files.txt") : [])])];
 const [man, parts, pics]: [Record<string, [number, number]>, Buffer[], Record<string, string>] = [{}, [], {}];
 let from = 0;
 for (const f of files) {
@@ -46,7 +63,7 @@ for (const f of files) {
   } else if (f.endsWith(".webp")) pics[basename(f)] = "data:image/webp;base64," + readFileSync(file).toString("base64");
   else cpSync(file, join(out, basename(f)));
 }
-writeFileSync(join(out, "town.js"), `window.TOWN="${Buffer.concat(parts).toString("base64")}";\n`);
+writeFileSync(join(out, "town.js"), `window.TOWNBIN="${Buffer.concat(parts).toString("base64")}";\n`);
 writeFileSync(join(out, "pics.js"), `window.PICS=${JSON.stringify(pics)};\n`);
 const html = readFileSync(join(out, "index.html"), "utf8");
 for (const mark of ["/*BUILT*/false", "/*MAN*/{}", "<!--PICS-->"]) if (!html.includes(mark)) throw new Error("page.html has lost " + mark);

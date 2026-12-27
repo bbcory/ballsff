@@ -17,6 +17,10 @@ export interface Town {
   /** All parts are in this page (else each is a page of its own, as before). */
   on: boolean;
   at: Part;
+  /** What hour it is, for every street that is built from now on: Coral Street says so (the phone's clock, or its button). */
+  night?: boolean;
+  /** The hour has been turned on Coral Street: what stands beside it is built again in the new one, out of sight. */
+  turned?: () => Promise<void>;
   /** Coral Street's, used by both. */
   r?: THREE.WebGLRenderer;
   env?: THREE.Texture;

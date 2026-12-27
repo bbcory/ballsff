@@ -463,6 +463,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 }
 
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
+if (town.on) town.night = nightAt(q.get("hour"));
 let now = await stand(nightAt(q.get("hour")));
 let ms = 0;
 if (town.on) {
@@ -623,11 +624,14 @@ if (LIVE) {
     dim.style.opacity = "1";
     town.aside?.();
     let shut: (() => void) | null = null;
+    // (Everything of a room hangs in here and goes with it: one that broke off while it opened left its empty wall standing, and nobody got out.)
+    const host = document.body.appendChild(document.createElement("div"));
     /** (What he changed in there is on him when the street is seen again.) */
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
       shut();
       shut = null;
+      host.remove();
       if (got) {
         if ("top" in got) wear = got;
         else barber = got;
@@ -648,10 +652,10 @@ if (LIVE) {
     };
     try {
       const opened = (s: () => void) => (away ? (shut = s) : s());
-      if (room === "PACK DAY") shut = packDay(document.body, () => void back());
-      else if (room === "YOUR PLACE") void hisRoom(document.body, () => void back(), now.night).then(opened, failed);
-      else if (room === "THE SHOE WALL") void shoeWallRoom(document.body, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
-      else void freshCuts(document.body, (c) => void back(c), barber ?? {}).then(opened, failed);
+      if (room === "PACK DAY") shut = packDay(host, () => void back());
+      else if (room === "YOUR PLACE") void hisRoom(host, () => void back(), now.night).then(opened, failed);
+      else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
+      else void freshCuts(host, (c) => void back(c), barber ?? {}).then(opened, failed);
     } catch (e) {
       failed(e);
     }
@@ -877,9 +881,9 @@ if (LIVE) {
   if (q.get("meter") === "1") {
     const BOX = "position:fixed;z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border:0;border-radius:8px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;";
     const badge = document.createElement("div");
-    badge.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));font-size:9px;line-height:1.35;padding:4px 7px;white-space:pre";
+    badge.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));font-size:9px;line-height:1.35;padding:4px 7px;white-space:pre;display:none";
     const other = document.createElement("button");
-    other.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:8px 12px";
+    other.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:8px 14px;min-height:44px;min-width:44px;font-size:14px";
     const label = () => (other.textContent = now.night ? "Day" : "Night");
     label();
     // Day / Night: the other hour is built inside the page behind the last picture, then takes its place. Nothing is loaded again.
@@ -896,6 +900,8 @@ if (LIVE) {
         const old = now;
         now = next;
         old.gone();
+        // (He outlives his street: into the new one with him. And the hour is the whole town's.)
+        if (town.on) now.you?.into(now.scene), (town.night = now.night), void Promise.resolve(town.later?.()).then(() => town.turned?.());
         now.draw();
         if (sound.playing) sound.night(now.night);
         count();
@@ -906,8 +912,27 @@ if (LIVE) {
       label();
     };
     document.body.append(badge, other);
+    if (town.on) {
+      // (The hour is turned from Coral Street only: that is where it reaches every street.)
+      setInterval(() => (other.style.display = town.at === "coral" && !me.shop && !away ? "" : "none"), 200);
+      // For somebody who opens this for the first time: where the thumb goes, until he has walked a few steps.
+      const how = document.createElement("div"), start = [NaN, NaN];
+      how.innerHTML = '<span style="display:block;width:96px;height:96px;margin:0 auto 8px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:radial-gradient(circle,rgba(255,255,255,.85) 0 22px,rgba(0,0,0,.25) 23px)"></span>Drag here to walk';
+      how.style.cssText = "position:fixed;z-index:8;left:max(26px,env(safe-area-inset-left));bottom:max(64px,calc(env(safe-area-inset-bottom) + 50px));font:700 16px system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 5px #000;pointer-events:none;transition:opacity .4s";
+      document.body.append(how);
+      const seen = setInterval(() => {
+        if (!me.set) return;
+        if (Number.isNaN(start[0])) [start[0], start[1]] = [me.x, me.z];
+        how.style.visibility = thumb.id >= 0 ? "hidden" : "visible";
+        if (Math.hypot(me.x - start[0]!, me.z - start[1]!) < 3 && town.at === "coral") return;
+        clearInterval(seen);
+        how.style.opacity = "0";
+        setTimeout(() => how.remove(), 500);
+      }, 120);
+    }
     // Walk: the same street with the player walking, built behind the last picture like the other hour; the same button brings the picture back.
-    if (PAGE) {
+    // (Not in the town: there is nothing to go back to.)
+    if (PAGE && !town.on) {
       const go = document.createElement("button");
       go.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));padding:8px 14px";
       const name = () => (go.textContent = walking ? "Back" : "Walk");
@@ -945,7 +970,7 @@ if (LIVE) {
       const show = () => (speaker.textContent = sound.playing ? "Sound off" : "Sound on");
       show();
       // (60 px up: a private page has a comment bubble in that corner.)
-      speaker.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px);padding:8px 12px";
+      speaker.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px);padding:8px 14px;min-height:44px;font-size:14px";
       speaker.onclick = () => {
         if (sound.playing) sound.off();
         else sound.on({ night: now.night });

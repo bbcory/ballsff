@@ -7,7 +7,10 @@
 window.CITY_PAGE = true;
 // (Should something go wrong on a phone, one line on the screen says what.)
 window.SAY = function (w) { var e = document.getElementById("oops") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "oops" })); e.style.cssText = "position:fixed;left:8px;top:8px;max-width:70%;font:12px/1.35 system-ui;color:#fff;background:rgba(0,0,0,.6);padding:6px 8px;border-radius:6px;z-index:9"; if (e.textContent.length < 400) e.textContent += w + " "; };
-addEventListener("error", function (e) { SAY(e.message || "a file did not load"); });
+addEventListener("error", function (e) { SAY(e.message || "a file did not load"); }, true);
+// (Stuck, or only slow: somebody who waits is told, and can ask again. Without a word it looked broken.)
+setTimeout(function () { var w = document.getElementById("wait"); if (w) w.innerHTML = "<span style='text-align:center;line-height:1.6'>Loading Banner Bay<br><small style='font-weight:500'>The first time takes a little longer</small></span>"; }, 8000);
+setTimeout(function () { var w = document.getElementById("wait"); if (!w) return; w.innerHTML = "<span style='text-align:center;line-height:1.6'>This is taking too long<br><small>Tap to try again</small></span>"; w.style.zIndex = 9; w.onclick = function () { location.reload(); }; }, 45000);
 addEventListener("unhandledrejection", function (e) { SAY(String((e.reason && e.reason.message) || e.reason)); });
 // (A page shown inside a locked frame has no storage and no cache of its own: these stand in, and forget when it closes.)
 (function () {
@@ -23,7 +26,7 @@ addEventListener("unhandledrejection", function (e) { SAY(String((e.reason && e.
   var here = function (u) { if (typeof u !== "string") return u; var m = BUILT && /(?:^|\/)(?:fonts|rebuild-data\/arcade)\/([^\/]+\.(?:woff2|webp))$/.exec(u); return m ? m[1] : u.charAt(0) === "/" && u.charAt(1) !== "/" ? u.slice(1) : u; };
   var part = function (u) { var s = typeof u === "string" ? u : (u && (u.url || u.href)) || "", i = s.indexOf("rebuild-data/"); return i < 0 ? null : MAN[s.slice(i).split("?")[0]] || null; };
   // (As a script: a page shown inside a frame may not be let near a plain data file.)
-  var town = !BUILT ? null : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "./town.js"; s.onerror = function () { no(new Error("town.js did not load")); }; s.onload = function () { var t = atob(window.TOWN), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); window.TOWN = null; ok(a.buffer); }; document.head.appendChild(s); });
+  var town = !BUILT ? null : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "./town.js"; s.onerror = function () { no(new Error("town.js did not load")); }; s.onload = function () { var t = atob(window.TOWNBIN), n = t.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = t.charCodeAt(i); window.TOWNBIN = null; ok(a.buffer); }; document.head.appendChild(s); });
   var F = window.FontFace;
   window.FontFace = function (name, src, more) { return new F(name, typeof src === "string" ? src.replace(BUILT ? /url\((["']?)\/?(?:fonts\/)?/g : /url\((["']?)\//g, "url($1") : src, more); };
   window.FontFace.prototype = F.prototype;
