@@ -9,7 +9,8 @@ import { BEARDS, HAIRS, HEADS, SKINS } from "@/components/rebuild/athlete/hero-l
 import { myOutfit } from "@/components/park/clothes/mine";
 import { READY_FITS } from "@/components/park/clothes/ready-fits";
 import { gearOfOutfit, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
-import { faceOf, figurePlayer, parentFace, type TaleFace } from "@/lib/career/tale/faces";
+import { figurePlayer, type TaleFace } from "@/lib/career/tale/faces";
+import { whoIs } from "@/lib/career/tale/who";
 import type { CareerLook, CareerPlayer, CareerSave } from "@/lib/career/contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 
@@ -38,14 +39,15 @@ const FLAT: [RegExp, ExtraKind][] = [
   [/^dad$|father/i, "dad"],
   [/scout|agent|doctor|teacher|owner|driver|janitor|principal|\bgm\b/i, "man"],
 ];
-export function someone(save: CareerSave, id: string, name: string): Someone {
+export function someone(save: CareerSave, id: string, name: string, team?: string): Someone {
   const seed = mixSeed(save.seed, `tale-face-${id}`), r = makeRng(seed);
   // (Family has his skin, near enough.)
   const mine = SKINS.reduce((best, s, i) => (far(s, save.player.look.skin) < far(SKINS[best]!, save.player.look.skin) ? i : best), 0);
   const skin = SKINS[id === "parent" ? Math.max(0, Math.min(SKINS.length - 1, mine + r.int(3) - 1)) : r.int(SKINS.length)]!;
   const young = id === "kid" && save.player.age < 22;
   const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : young ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
-  const face = id === "parent" ? parentFace({ look: save.player.look, ht: save.player.body.ht }, /dad/i.test(name) ? "dad" : "mom", save.seed) : young ? undefined : (faceOf(id) ?? faceOf(name));
+  // (The coaches, the reporters, the rival, the friend, the kid: who.ts knows them all. Somebody it doesn't gets a look of their own below.)
+  const face = whoIs(save, id, name, undefined, team)?.face;
   return { id, name, seed, skin, mate: save.tale?.people[id]?.where === "team" || (id === "kid" && save.player.age >= 29), ...(flat ? { flat } : {}), ...(face ? { face } : {}) };
 }
 /** What somebody who is no player and was never made by hand has on, by what they are, and how old they look. */

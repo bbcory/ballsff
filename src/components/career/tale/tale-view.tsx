@@ -48,7 +48,7 @@ function useCast({ scene, save, colors }: TaleProps) {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id) names.set(b.id, b.name);
     for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
-    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name));
+    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
