@@ -9,7 +9,7 @@
  */
 
 /** The one switch. Off: there is no door to it anywhere, for anybody. Turning it on is this one line. */
-export const TOWN = { on: false };
+export const TOWN = { on: true };
 /** (Picture pages on this PC can look at it early with ?town=1; that is not in the app people get.) */
 const early = (): boolean => import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("town=1");
 /** Whether Park shows the town's door: only with the arcade look on, and only with the town's own switch on. */
