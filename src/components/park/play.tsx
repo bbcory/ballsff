@@ -24,6 +24,7 @@ import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { warmPark } from "@/components/park/warm";
+import { courtAhead, holdAhead } from "@/components/park/court-ahead";
 import { cageCard } from "@/components/park/menu/cage-card";
 import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
@@ -173,6 +174,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [men, setMen] = useState<PPlayer[] | null>(null);
   const [as, setAs] = useState<number | null>(null);
   const opens = useRef(false);
+  /** What stops the court being built ahead: called at his tap, before a game names its own court. */
+  const aheadRef = useRef<() => void>(() => undefined);
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
   const done = useCallback(() => (setOn(null), setFoe("")), []);
@@ -200,6 +203,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
+    aheadRef.current();
     const slot = row?.game ? row.game.you : you;
     void parkSquadFor(slot)
       .catch(() => parkSquadFor(null))
@@ -211,6 +215,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const enter = (id: string, slot: number | null, from: typeof on) => {
     if (opens.current) return;
     opens.current = true;
+    aheadRef.current();
     void parkSquadFor(slot)
       .catch(() => parkSquadFor(null))
       .then((squad) => {
@@ -237,6 +242,21 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const first = next?.id ?? (last || PARK_TEAMS[0]!.id);
   /** Until he has played one to its end he sees the rules at the top. */
   const fresh = !Object.keys(record).length;
+  // (While he chooses: the court of the game the first button plays, and its men's paint, are built ahead in a picture nobody sees. court-ahead.ts.)
+  useEffect(() => {
+    if (foe || one || friends || closet || first === GYM) return;
+    const stop = courtAhead({
+      place: () => theirCourt(first, court),
+      off: () => setParkCourt(null),
+      game: async () => {
+        const squad = await parkSquadFor(you).catch(() => parkSquadFor(null));
+        const t = parkTeam(first);
+        return { sim: new ParkGame({ seed: 2, squad, seats: [0], foe: first }).sim, kits: [US, { c: t.c, c2: t.c2, ab: t.ab, city: t.name, name: t.name }], outfits: gameOutfits(first, myOutfit(), squad[0]!.id) };
+      },
+    });
+    aheadRef.current = stop;
+    return stop;
+  }, [foe, one, friends, closet, first, court, you]);
   if (foe && men)
     return (
       <Game
@@ -373,6 +393,8 @@ function Game({
     const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS);
     return gymOutfits(five.squad, five.them, myOutfit(), me.id);
   }, seed);
+  // (Nothing is fetched or built ahead under a game: warm.ts.)
+  useEffect(() => holdAhead(), []);
   /** Nothing moves while he is asked whether he wants to leave. */
   const hold = useRef(false);
   const [asking, setAsking] = useState(false);
