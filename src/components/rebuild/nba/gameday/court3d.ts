@@ -2419,7 +2419,8 @@ export class Court3D {
       // (And so before every ball after it: there is no handing over here, they are at it from the moment he has it.)
       if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
       if (sim.park?.rules.run && sim.park.check && sim.phase === "live") cx.dead = false;
-      cx.stop = sim.phase === "live" ? sim.n : cx.stop;
+      // (The last step of PLAY. A check counts as live to the game, and he would be dealt another way of walking back with every picture of it.)
+      cx.stop = sim.phase === "live" && !this.park(sim)?.check ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
