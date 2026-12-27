@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDressed } from "@/components/park/clothes/in-game";
-import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { oneOutfits } from "@/components/park/clothes/one-outfits";
 import { RowEnd } from "@/components/park/menu/row-end";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
@@ -72,7 +73,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     return g;
   });
   const man = useMemo(() => oneMan(run.number), [run.number]);
-  useDressed(() => gameOutfits(man.team.id, myOutfit(), me.id), run.seed);
+  useDressed(() => oneOutfits(man, myOutfit(), me.id), run.seed);
   useEffect(() => {
     hisCourt(run.number);
     return () => setParkCourt(null);
