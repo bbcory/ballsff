@@ -116,5 +116,5 @@ export const PASSERS: readonly PasserLook[] = [
 /** Who throws when nobody has chosen. */
 export const PASSER: PasserId = "calm";
 export const passerOf = (id: string | null | undefined): PasserLook => PASSERS.find((p) => p.id === id) ?? PASSERS.find((p) => p.id === PASSER)!;
-/** The other receiver, on the far side: lime cap, lime shoes, bare arms. */
+/** The other receiver, on the far side: a dark cap and shoes (white against a dark team), bare arms. */
 export const MATE = { n: "Wheels", j: "11", skin: "#7d4e34", hero: born(["short", BLACK], ["none", BLACK], "cut") } as const;

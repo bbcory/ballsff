@@ -117,7 +117,8 @@ export const PASSER_OUTFITS: Readonly<Record<PasserId, Outfit>> = {
   old: { ...all, top: "vest", low: "jeans", lowA: "#4a5f86", lowB: "#c98a3a", shoe: "#b9813f", shoeB: "#4a3220", sole: "#2a2018", shoes: "boots" },
   young: { ...all, low: "shorts", lowA: "#1b1e26", socks: "high", sockC: "#ffd23a", bag: "yes", bagC: "#ffd23a", shoes: "runner" },
 };
-export const MATE_OUTFIT: Outfit = { ...all, top: "tank", low: "longs", number: true, hat: "cap", hatA: "#c8ee3c", hatB: "#1b1e26", shoe: "#c8ee3c", sole: "#c8ee3c", shoes: "runner", socks: "high" };
+/** (His cap and shoes are dark, or white where the other team is dark: never near their color. A lime cap among yellow shirts was lost.) */
+export const MATE_OUTFIT: Outfit = { ...all, top: "tank", low: "longs", number: true, hat: "cap", hatA: all.topA, hatB: all.topB, shoe: all.topA, sole: all.topA, shoes: "runner", socks: "high" };
 
 /**
  * ONE ON ONE and TWO ON TWO at the Lot: your color is yours alone. The other team is in its own, or in another when that is one like yours. `ours`: who is
@@ -128,10 +129,12 @@ export function lotOutfits(foe: string, mine: Outfit, you: string, ours: { passe
   const main = [t.c, ALSO[t.id]!].find((c) => !alike(c, mine.topA)) ?? PLAIN[0];
   const side = [PLAIN[2], PLAIN[1], PLAIN[0]].find((c) => !alike(c, mine.topA) && apart(c, main) > 105) ?? PLAIN[2];
   const with_ = (o: Outfit) => leaveYours(o, side, mine.topA);
+  // (Dark first: one of theirs has a white cap on, and stands right by him.)
+  const trim = [PLAIN[0], PLAIN[2]].find((c) => !alike(c, mine.topA) && apart(c, main) > 105) ?? side;
   return {
     ...Object.fromEntries(t.men.map((m, i) => [m.id, leaveYours(FOOTBALL_OUTFITS[t.id]![i]!, main, mine.topA)])),
     ...(ours.passer ? { [ours.passer.id]: with_(PASSER_OUTFITS[ours.passer.look]) } : {}),
-    ...(ours.mate ? { [ours.mate]: with_(MATE_OUTFIT) } : {}),
+    ...(ours.mate ? { [ours.mate]: with_({ ...MATE_OUTFIT, hatA: trim, shoe: trim, sole: trim }) } : {}),
     [you]: mine,
   };
 }

@@ -31,6 +31,8 @@ describe("who is who at the Lot", () => {
           expect(theirs.size, t.name).toBe(1);
           expect(o["qb"]!.topA).toBe(o["mate"]!.topA);
           expect(apart(o["qb"]!.topA, [...theirs][0]!), `yours and ${t.name} against ${c}`).toBeGreaterThan(105);
+          // (A cap or shoes near their color, and your mate is lost among them.)
+          for (const x of [o["mate"]!.hatA, o["mate"]!.shoe]) expect(apart(x, [...theirs][0]!), `the mate among ${t.name} against ${c}`).toBeGreaterThan(105);
         }
   });
   it("a team is in its own color unless that is yours", () => {
