@@ -25,7 +25,9 @@ const either = (id: string, t: Test, c: Omit<TaleChoice, "id" | "if" | "do">, ye
 ];
 
 const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud" })];
-const read: TaleLine = see("Your father reads it upside down, from across the table.");
+/** "Mom" or "Dad", as this career has it. */
+const folk = (n: TaleNow) => n.tale.people.parent?.name ?? "Dad";
+const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`);
 type End = "came" | "bags" | "away" | "stopped" | "left";
 const goes = (end: End): TaleEffect[] => [
   { world: "friend.road", value: end },
@@ -173,7 +175,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 6. The turn: his night
-    id: "nfl.friend.his-night", thread: "friend.five", kind: "phone", when: "after-game", stage: ["hs"], place: "field", title: (n) => `He said the ${names(n).key}`,
+    id: "nfl.friend.his-night", thread: "friend.five", kind: "phone", when: "after-game", stage: ["hs"], place: "field", title: "On speaker",
     if: hs(3, hisNight),
     lines: [
       see((n) => `The bench, helmets off. A phone rings, and it's ${names(n).first}'s. He holds it out at arm's length, as if it were hot. He puts it on speaker.`),
@@ -227,8 +229,8 @@ export const FIVE: Moment[] = [
       see("He walks out a step behind you. At the last moment he knocks your shoulder pad with his.", { if: all(near(2), not(near(5))) }),
       him("Don't be weird. It's only the last one.", { if: all(near(2), not(near(5))) }),
       see((n) => `He walks out with ${names(n).tre.first}. He looks over at you once. That is all.`, { if: cold }),
-      see((n) => `In the stands: your father, and ${names(n).mom} beside him, holding a sign. It says ${names(n).last.toUpperCase()}. The ${names(n).key} is underlined.`, { if: near(2), group: "stands" }),
-      see("In the stands, your father is on his feet already.", { group: "stands" }),
+      see((n) => `In the stands: ${folk(n)}, and ${names(n).mom} holding a sign. It says ${names(n).last.toUpperCase()}. The ${names(n).key} is underlined.`, { if: near(2), group: "stands" }),
+      see((n) => `In the stands, ${folk(n)} is standing already.`, { group: "stands" }),
     ],
   },
   {
@@ -236,7 +238,7 @@ export const FIVE: Moment[] = [
     id: "nfl.friend.the-table", thread: "friend.five", kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
     if: all(signed, road("")),
     lines: [
-      see("A folding table on the fifty-yard line. You have the pen. Your father is beside you."),
+      see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`),
       see((n) => `${names(n).first} is at the other end of the table with a paper of his own.`, { if: somewhere }),
       him((n) => `${friendAt(n)}. It's four hours from yours. I checked. Twice. In both directions, in case it was shorter one way.`, { if: somewhere, mood: "proud" }),
       see((n) => `${names(n).first} is standing behind the cameras.`, { if: nowhere }),

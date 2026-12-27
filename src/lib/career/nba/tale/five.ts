@@ -184,7 +184,7 @@ const answers: Moment[] = [
 // ---------------------------------------------------------------- 6. The turn
 
 const chair: Moment = {
-  id: "nba.bell.the-chair", thread: T, kind: "talk", when: "between", stage: HS, place: "gym", title: (n) => `"${BB(n)} DOWN. ANKLE. A DOUBT FOR FRIDAY."`,
+  id: "nba.bell.the-chair", thread: T, kind: "talk", when: "between", stage: HS, place: "gym", title: PAPER,
   if: all(inWeek(3), not(yours)),
   lines: [act((n) => `The paper: "${BB(n)} DOWN. ANKLE. A DOUBT FOR FRIDAY."`), tays("he landed on somebody's foot. he tried to stay in. they carried him")],
   choices: [
@@ -238,7 +238,7 @@ const friday: Moment = {
     ...first("head",
       act((n) => `"'EASIER'? ${BB(n)}'S GYM HAS HEARD."`, mark("said-easier")),
       act((n) => `"${BB(n)}'S GYM HAS SEEN IT."`, mark("posted-his-line")),
-      act((n) => `The date, circled in red like his calendar. Under it: "${said(n)}"`, mark("promised")),
+      act((n) => `The date, circled in red. Under it: "${said(n)}"`, mark("promised")),
       act((n) => `"${BB(n)}: 'I'M PLAYING.'"`, not(yours)),
       act((n) => `"${mySchool(n).toUpperCase()} AT ${hisSchool(n).toUpperCase()}. FRIDAY." You: ${myAvg(n)} a game. ${B(n)}: ${hisAvg(n)}.`)),
     ...first("photo",

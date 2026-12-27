@@ -40,7 +40,7 @@ export const RIVAL_MOMENTS: Moment[] = [
     id: "nfl.tull.two-coffees", thread: "tull.college", kind: "talk", when: "event", stage: ["college"], place: "office", title: "Two coffees",
     if: all(tullHere, (n) => year(n) === 0 && week(n) <= 2),
     lines: [
-      see("You're the first one into the position room. You're the second one. There's somebody at the table, and two coffees on it."),
+      see("You think you're the first one into the position room. You're the second. There's somebody at the table, and two coffees on it."),
       emory((n) => `You're ${me(n)}. I'm Emory. Same position, same class. I thought one of us should be nice about it, so I came early.`),
       emory("I guessed on the coffee. Is it right?"),
       see("It's right."),

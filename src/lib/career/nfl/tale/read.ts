@@ -90,4 +90,5 @@ export const him = says("friend");
 export const mom = says("friend.mom");
 export const see = says("narrator");
 export const emory = says("tull");
-export const dad = says("Dad");
+/** Your parent: "Mom" or "Dad", as the career has it (the shared part's person). */
+export const dad = says("parent");
