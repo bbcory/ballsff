@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import type { CareerSave } from "@/lib/career/contract";
 import type { Said, TaleShow } from "@/lib/career/tale/engine";
 import { haptic } from "@/lib/haptics";
@@ -76,6 +77,8 @@ function Place({ place, colors }: { place: string; colors: Colors }) {
 /** No scrolling behind it, and Escape or the phone's back does what "not now" does. */
 function useHeld() {
   useEffect(() => {
+    // (A note still up from the screen before sat on the Skip button.)
+    toast.dismiss();
     const was = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => void (document.body.style.overflow = was);

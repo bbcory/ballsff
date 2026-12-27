@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "lucide-react";
+import { toast } from "sonner";
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
@@ -45,6 +46,8 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
   useEffect(() => {
     const was = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // (A note still up from the screen before sat on the close button.)
+    toast.dismiss();
     return () => void (document.body.style.overflow = was);
   }, []);
   // Texts arrive on their own, one after another. Everything else waits for a tap.
