@@ -58,8 +58,8 @@ export const GROWTH: GrowthTable = {
   physical: PHYSICAL,
   // How he plays (career/form.ts). `of`: what a lazy and a good scripted thumb answer of what is asked of them (scripts/gameday/career-marks-nba.ts).
   hand: {
-    of: { PG: [0.73, 0.83], SG: [0.7, 0.81], SF: [0.7, 0.79], PF: [0.65, 0.71], C: [0.58, 0.64] },
-    pace: [0.7, 1.25],
+    of: { PG: [0.73, 0.815], SG: [0.7, 0.795], SF: [0.695, 0.775], PF: [0.645, 0.695], C: [0.575, 0.625] },
+    pace: [0.75, 1.4],
     shut: 9,
     // (A pro plays 82 games: each says little.)
     weigh: { hs: 0.2, college: 0.06, pro: 0.02 },
