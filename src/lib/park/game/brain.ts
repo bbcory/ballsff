@@ -16,7 +16,7 @@ import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { goldRules } from "./gold";
-import { PARK, worthOf } from "./rules";
+import { PARK, QUICK, worthOf } from "./rules";
 import { crowded, gapOf, GUARDS, guards, habitOf, mayShoot, plays, sideOf, stands } from "./stand";
 
 /** How a team's computer players think. Every number is 0…1 unless it says otherwise. */
@@ -211,6 +211,8 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
     sim.drive = 0;
   }
   if (!p.clear) return takeBack(sim, h);
+  // (Ready, and then he goes.)
+  if (goldRules(sim) && p.since < QUICK.ready && sim.n - p.live < QUICK.ready + 4) return void ([h.tx, h.ty] = [h.x, h.y]);
   if (p.rules.run && plays(sim, h)) {
     if ((h.act as string) === "shoot") waits(sim, h, br);
     return;

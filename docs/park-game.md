@@ -42,8 +42,10 @@ Where something further down says otherwise for those two, this goes.
 - **A man on him makes it smaller** while he holds the ball (`bothered`): by standing there, by how near and how long he is, and most by a jump at the right
   moment. The same for everybody: the computer's men let go with a hand of their own (`handOf`) against the same gold.
 - **A check after every score**, ball to whoever was scored on, live and cleared: nothing is taken back. Only what is won in play (a defensive rebound, a
-  steal, a loose ball) goes back past the arc. It takes about 1.9 s, 0.8 of it the exchange; a tap has it live a sixth of a second later.
-- **Over the line is dead**: a loose ball that comes down beyond it, or a person who walks over it with the ball. The other side's, up top. Nothing plays off
+  steal, a loose ball) goes back past the arc. It takes about 2 s, 0.93 of it the exchange (`QUICK`), and the computer's man
+  stands a fifth of a second before he goes; a tap has it live a sixth of a second later.
+- **Over the line is dead**: a loose ball that comes down beyond it, or a person who walks over it with the ball. (Nobody is put out by somebody
+  else's body: without his own thumb he stops at the line.) The other side's, up top. Nothing plays off
   the fence any more. The computer's men stay inside.
 
 `scripts/gameday/court.ts` counts it, `OLD=1` the rules of before.

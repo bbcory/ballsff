@@ -127,6 +127,7 @@ describe("three on three at one basket", () => {
     expect(far).toBeLessThan(8);
   });
 
+  // (New rules, Dec 26: a tap used to skip the walk only and left the whole exchange; now it is live at once.)
   it("skips the walk when somebody taps, and hears nothing else during a check", () => {
     const g = live(new ParkGame(setup(5, "deep", [0])));
     // Up to the first basket, then into its check.
@@ -615,6 +616,7 @@ describe("his legs in the park", () => {
 });
 
 describe("after a dunk", () => {
+  // (New rules: 1.1 s was the dunk's own time when a check took three seconds; it has 0.8 s of a quicker one.)
   it("the exchange begins no sooner than 0.8 s after it, he stays where he came down till then, and a tap skips it", () => {
     let seen = 0;
     for (let seed = 1; seed < 12 && seen < 4; seed++) {
@@ -642,7 +644,7 @@ describe("after a dunk", () => {
 describe("a teammate who has won the ball back", () => {
   it("gives it to the person at once when he is free, inside the arc too, and never to a man who is covered", () => {
     let [won, given, inside] = [0, 0, 0];
-    for (let seed = 1; seed <= 10; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       const g = live(new ParkGame(setup(seed, "deep", [0])));
       const s = g.sim;
       let at = 0;
