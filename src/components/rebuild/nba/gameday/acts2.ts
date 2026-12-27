@@ -233,6 +233,10 @@ export interface Rise {
   res: string | null;
   shown: boolean;
 }
+/** Is this a jump of his (at a shot, for a rebound, a block) that he is only still held in? `up`: he is in the air. In the air with the ball it is over as well: it was given
+ *  to him up there, after a basket, and nothing else he does ever took that pose from him. He stood through a whole check with both arms up. (What he does WITH somebody,
+ *  the check, a word, is no jump: k_ too, and not meant.) */
+export const armsLeftUp = (on: string | null, up: boolean, has: boolean): boolean => !!on && (!up || has) && /^([gr]_|k_(up|by|foul|reject|slap|tip|seats)$)/.test(on);
 /** Steps he is in the air, the frame his hand is on the ball, and how many steps a ball is held on the glass. */
 export const RISE = { steps: 28, hand: 9, pin: 10 } as const;
 /** Which frame of a jump he is drawn at, `t` steps after he left the floor: hand on ball at `hit`, whenever that is, and down at 28.

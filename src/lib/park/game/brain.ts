@@ -15,7 +15,8 @@ import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
-import { PARK, worthOf } from "./rules";
+import { goldRules } from "./gold";
+import { PARK, QUICK, worthOf } from "./rules";
 import { crowded, gapOf, GUARDS, guards, habitOf, mayShoot, plays, sideOf, stands } from "./stand";
 
 /** How a team's computer players think. Every number is 0…1 unless it says otherwise. */
@@ -210,6 +211,8 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
     sim.drive = 0;
   }
   if (!p.clear) return takeBack(sim, h);
+  // (Ready, and then he goes.)
+  if (goldRules(sim) && p.since < QUICK.ready && sim.n - p.live < QUICK.ready + 4) return void ([h.tx, h.ty] = [h.x, h.y]);
   if (p.rules.run && plays(sim, h)) {
     if ((h.act as string) === "shoot") waits(sim, h, br);
     return;
@@ -281,6 +284,8 @@ function never(sim: HoopSim, h: Ent) {
 /** The shot is going up: how well he lets go of it, judged as a person's release is (shot.ts `judge`), from the same windows. */
 function release(sim: HoopSim, h: Ent, br: Brain) {
   const s = h.shot;
+  // (Gold is in: his hand is asked as he lets go, sim.ts.)
+  if (goldRules(sim)) return;
   if (br.touch === undefined || !s || s.kind === "dunk" || s.kind === "ft") return;
   const press = clamp(-s.open, 0, 1);
   const err = Math.round(sim.rng.normal() * br.touch);
@@ -354,7 +359,7 @@ function closing(sim: HoopSim, br: Brain, team: 0 | 1): boolean {
 /** What a shot by this man is worth to his team, with what its shooters get from letting go on time. */
 function value(sim: HoopSim, m: Ent, br: Brain): number {
   const w = worth(sim, m);
-  if (br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
+  if (goldRules(sim) || br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
   return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * worthOf(sim, isThree(m.x, m.y));
 }
 

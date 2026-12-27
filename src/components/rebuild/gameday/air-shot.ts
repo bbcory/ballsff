@@ -33,7 +33,7 @@ function theirs(s: TwoOnTwo): CamWant {
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
   // (Until the ball is gone: the arm comes through in the last tenth of his wind-up.)
-  if (s instanceof TwoOnTwo && s.gone0) return behindHim(s);
+  if (s instanceof TwoOnTwo && (s.gone0 || s.thrownAway)) return behindHim(s);
   if (s instanceof TwoOnTwo && s.forWhom !== s.me) return theirs(s);
   const m = s.me, w = s.free, b = w.ball, up = b && s.flying ? b : null;
   const flip = s.mode === "corner";

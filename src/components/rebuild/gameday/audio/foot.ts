@@ -21,6 +21,8 @@ export interface Flyer {
   x: number;
   y: number;
   side: "o" | "d";
+  vx?: number;
+  vy?: number;
   /** With which hands he has it (play/contact.ts), and when he starts to get up. */
   contact?: { readonly hands: "both" | "left" | "right" } | null;
   ground?: { readonly from: number } | null;
@@ -54,6 +56,18 @@ export interface Hit {
   perfect?: boolean | undefined;
   over?: boolean | undefined;
 }
+/** What the man with the ball does (the rules' own word, play/air-practice.ts). */
+export interface RunMove {
+  readonly kind: string;
+  readonly at: number;
+  readonly won: boolean | null;
+}
+/** His hips lower than this (his own heights) and he is on the ground; from this up he is off it again. */
+const LYING = [0.2, 0.32] as const;
+/** So long after a tackle the ground may still come (seconds). */
+const FALLS = 1.3;
+/** Seconds between two breaths of theirs, at the least. */
+const BREATHS = 4;
 /** Steps heard after a catch, and no more: that he runs on, not every step he takes. */
 const STEPS = 4;
 
@@ -319,6 +333,61 @@ export class FootEar extends Ear {
       this.say(this.stone ? "strideStone" : "stride", 0.035 + 0.03 * k);
     if (down >= 0) this.feetWas = down;
   }
+  /** Whom the last tackle was about, and when; whether the last lunge was for his legs. */
+  private felled: string[] = [];
+  private felledAt = -9;
+  private low = false;
+  /** Who is on the ground in the picture, the move that has been heard, and when they last drew a breath. */
+  private lying = new Set<string>();
+  private moved: { at: number; won: boolean | null } | null = null;
+  private breathed = -99;
+  /** Somebody has been left standing: they draw a breath, now and then, and only if they aren't saying something already. */
+  private gasps() {
+    if (!this.watched || this.now - this.breathed < BREATHS) return;
+    if (this.murmurs("breath", 0.34, 0.16, 0.6)) this.breathed = this.now;
+  }
+  /**
+   * The run after a catch, once a drawn frame. The ground is heard when the picture has a man on it, whichever fall that was: both of a tackle, a corner
+   * who lunged at nothing, one he jumped over. Without `hips` (the picture doesn't say) there is none.
+   */
+  after(
+    move: RunMove | null,
+    men: readonly { id: string; x: number; y: number }[],
+    hips: ((id: string) => number | null) | undefined,
+  ) {
+    if (!this.hits) return;
+    const was = this.moved;
+    if (move && (was?.at !== move.at || was.won !== move.won)) {
+      this.moved = { at: move.at, won: move.won };
+      // (A cut has its own word.)
+      if (move.won && move.kind === "stiff") this.say("stiff", 0.42);
+      if (move.won && move.kind === "hurdle") this.gasps();
+    } else if (!move) this.moved = null;
+    if (!hips) return;
+    const tackled = this.now - this.felledAt < FALLS;
+    for (const m of men) {
+      const h = hips(m.id);
+      if (h === null || h > LYING[1]) this.lying.delete(m.id);
+      if (h === null || h > LYING[0] || this.lying.has(m.id)) continue;
+      this.lying.add(m.id);
+      const both = tackled && this.felled.includes(m.id);
+      // (Only what belongs to his run: who comes down with the ball in the air has a word for it.)
+      if (!both && !(this.running && m.id !== this.practice)) continue;
+      const w = this.see(m.x, m.y);
+      const at = { pan: w.pan, near: Math.max(0.8, w.near) };
+      if (both) {
+        // (The one who is brought down is heard, and the man on him with him. By the ankle the other one lies there first.)
+        const [him] = this.felled;
+        if (m.id === him) {
+          this.felled = [];
+          this.say(this.stone ? "downStone" : "downGrass", 0.5, at);
+        } else if (this.low) this.say(this.stone ? "slideStone" : "slideGrass", 0.26, at);
+      } else if (this.now - this.landed > 0.4)
+        this.say(this.stone ? "slideStone" : "slideGrass", 0.3, at);
+    }
+  }
+  /** When somebody last came down from a jump or a dive for the ball. */
+  private landed = -9;
   /** The game stands still: what is on its way stops with it. */
   held() {
     (this.stop("ballIn"), this.stop("fenceRise"));
@@ -349,7 +418,7 @@ export class FootEar extends Ear {
     const his = this.practice === null || this.practice === who;
     if (word === "lunge" || word === "cut") {
       if (!this.hits) return true;
-      if (word === "lunge") this.lunged = this.now;
+      if (word === "lunge") ((this.lunged = this.now), (this.low = how === "low"));
       if (word === "lunge")
         // (From where he is, and never faint: behind his back is where it counts.)
         this.say(
@@ -370,12 +439,22 @@ export class FootEar extends Ear {
           at && { pan: at.pan, near: Math.max(0.8, at.near) },
           0.05,
         );
+        this.gasps();
       }
       return true;
     }
     if (word === "tackle") {
-      // (The hit, as he has him. No ground under it: nobody falls in the picture yet, and a fall that isn't seen is only a noise.)
-      if (this.hits) this.say("pads", 0.55, w && { pan: w.pan, near: Math.max(0.9, w.near) });
+      // (The hit, as he has him.)
+      // (`after`: the ground, when the picture has them on it.)
+      this.felled = [who, how];
+      this.felledAt = this.now;
+      if (!this.hits) return true;
+      const at = w && { pan: w.pan, near: Math.max(0.9, w.near) };
+      const o = man(how);
+      const speed = Math.hypot((m?.vx ?? 0) - (o?.vx ?? 0), (m?.vy ?? 0) - (o?.vy ?? 0));
+      // (By the ankle there are no pads in it; and head on it is another thing than caught from behind.)
+      if (this.low) this.say("padsSoft", 0.42, at);
+      else this.say(speed > 9 ? "padsHard" : "pads", speed > 9 ? 0.66 : 0.55, at);
       return true;
     }
     if (word === "ran") {
@@ -464,6 +543,7 @@ export class FootEar extends Ear {
         this.say("bump", [0.16, 0.27, 0.4][Number(hard)] ?? 0.27, w);
     } else if (word === "land") {
       const dived = this.aloft.get(who) === "dive";
+      this.landed = this.now;
       this.aloft.delete(who);
       if (!his) return true;
       if (dived) this.say(this.stone ? "slideStone" : "slideGrass", 0.36, w);

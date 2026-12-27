@@ -22,8 +22,14 @@ export const CATCH_VIEWS: readonly CatchView[] = ["behind", "qb", "ball"];
 export const VIEW_NAME: Readonly<Record<CatchView, string>> = { behind: "behind", qb: "QB", ball: "ball" };
 export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.indexOf(v) + 1) % CATCH_VIEWS.length]!;
 
-/** How long the turn takes (seconds), how far a thumb that is down must move round before it counts as a new direction (radians), and how little is no thumb at all. */
-export const TURN = { secs: 0.4, change: Math.PI / 2, still: 0.1 } as const;
+/**
+ * How long the turn takes (seconds), how far a thumb that is down must move round before it counts as a new direction (radians), and how little is no
+ * thumb at all. `open`: the same while he is going for a ball in a picture that has come round under his thumb and stands. There the thumb that
+ * meant "ahead" points at the top of the picture and he runs toward its bottom, and a ball that comes short is behind him, at the top: with a quarter
+ * turn no thumb could send him back for it (found by Checking, Dec 26, 2026). With the ball in his hands nobody wants back, and a quarter turn it stays.
+ * (Not `const`: a count can set `open` to a quarter turn, which is the rule without it.)
+ */
+export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 };
 /**
  * The view from in front of him (the corner's view, air-shot.ts COVER, a little nearer). `back`, `height`, `ahead`: how far off, how high, how far past him
  * it looks, toward the passer. The spot where the ball is to be met lies between him and the camera, so the camera stays at least `past` yards beyond it
@@ -34,13 +40,13 @@ export const TURN = { secs: 0.4, change: Math.PI / 2, still: 0.1 } as const;
  */
 export const FRONT = { back: 11, height: 6.2, ahead: 7, past: 10, most: 16, rise: 0.12, toSpot: 0.5, down: 0.26, low: 0.78, high: 0.82, half: (21.5 * Math.PI) / 180, pace: 7 } as const;
 /**
- * How the view from the front ends, so that he can run and dodge after the catch: "ball" (`early`) and "QB" (`qbEarly`) begin to come back this long
- * before the ball is due (seconds; 0 = at the catch), so the picture is behind him a tenth of a second after he has it, and he steers the run as he
- * always does. Counted with scripts/air/cam-run.ts, feel B, points after the catch against "behind": at the catch with a swing of 0.5 s, "QB" 10% and
- * "ball" 31% fewer; so, "QB" the same and "ball" 17% fewer (those are catches the swing at the throw costs, not the run). Staying in front of him
- * while a man was within 3 yards gained nothing. (Not `const`: the count tries others.)
+ * When the view from the front comes back: "ball" (`early`) and "QB" (`qbEarly`) can begin this long before the ball is due (seconds). 0, at the
+ * catch, is what is used: begun 0.3 s before it, the picture was in the fastest part of its swing just as he timed his jump, and field, fence and
+ * crowd rushed past in the one moment this view is for (Checking's film, Dec 26, 2026). My count (scripts/air/cam-run.ts, feel B, points after the
+ * catch against "behind") liked the early turn: at the catch "QB" about 10% and "ball" about 30% fewer, 0.3 s early "QB" the same and "ball" 17%
+ * fewer; Checking's count saw no difference. (Not `const`: the count tries others.)
  */
-export const END = { early: 0.3, qbEarly: 0.3 };
+export const END = { early: 0, qbEarly: 0 };
 
 /** What a game shows the camera. Field yards; `heading`: which way the picture looks from behind him (radians, 0 = up the field). */
 export interface CatchSees {
@@ -108,6 +114,7 @@ export class CatchCam {
    */
   private meant: { thumb: number; turned: number; ahead: boolean } | null = null;
   private last: number | null = null;
+  private has = false;
   constructor(view: CatchView = "behind") {
     this.view = view;
   }
@@ -147,6 +154,7 @@ export class CatchCam {
       if (this.meant) this.meant.ahead = false;
     }
     this.front = front;
+    this.has = s.has;
     this.u = cut ? (front ? 1 : 0) : Math.max(0, Math.min(1, this.u + ((front ? 1 : -1) * dt) / TURN.secs));
     // (A new line-up under a thumb that is down: it means what the new picture shows.)
     if (cut && this.meant && this.last !== null) this.meant = { thumb: this.last, turned: this.goal, ahead: false };
@@ -178,7 +186,7 @@ export class CatchCam {
    * round once he is seen from the other side, and less and less in between (seen from the side there is no left or right of his way). So a roll to
    * the picture's left takes him to the picture's left at every step of a turn. Let go, or moved more than a quarter turn from where it was put
    * down, it means what the picture shows; while the picture turns, the picture it is turning to: whoever puts his thumb somewhere new in a turn is
-   * ahead of the picture, not behind it.
+   * ahead of the picture, not behind it. (Going for a ball in a picture that has come round and stands, 25 degrees are enough: TURN.open.)
    *
    * Call it when the thumb moves; calling it in every picture while a thumb is down is right too.
    */
@@ -187,8 +195,10 @@ export class CatchCam {
     if (len < TURN.still) return (this.meant = null), (this.last = null), [right, up];
     const a = Math.atan2(up, right), now = this.turned;
     this.last = a;
-    if (!this.meant || Math.abs(wrap(a - this.meant.thumb)) > TURN.change) this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now };
-    const q = this.meant, k = q.ahead ? 1 : Math.cos(now - q.turned);
+    // (Going for a ball, the picture round and standing: he steers by what he sees much sooner. See TURN.open.)
+    const q0 = this.meant, open = !!q0 && !this.has && !q0.ahead && now === this.goal && Math.cos(now - q0.turned) < 0;
+    const q = !q0 || Math.abs(wrap(a - q0.thumb)) > (open ? TURN.open : TURN.change) ? (this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now }) : q0;
+    const k = q.ahead ? 1 : Math.cos(now - q.turned);
     // (The picture it was meant in, or the thumb where it was put down: the thumb itself, to the last digit.)
     if (k === 1 || a === q.thumb) return Math.cos(q.turned) < 0 ? [-right, -up] : [right, up];
     const b = q.thumb - q.turned + wrap(a - q.thumb) * k;

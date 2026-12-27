@@ -433,6 +433,8 @@ export class AirPractice extends PlaySim {
     const H = MOVES.hurdle, w = this.free, d = this.afterHim, speed = Math.hypot(m.vx, m.vy);
     if (this.t < this.hurdleAt + H.rests || m.down > 0 || !leap(w, m, "jump")) return false;
     Object.assign(m.leap!, { len: H.len, top: m.tall * H.high });
+    // (Whom he brushes on the way doesn't bring him down: he lands on his feet and runs on.)
+    m.clean = m.leap!.at;
     this.hurdleAt = this.t;
     this.move = { kind: "hurdle", at: this.t, way: d && (d.x - m.x) * this.goesFor < 0 ? -1 : 1, turn: 0, speed, foe: null, won: null };
     return true;

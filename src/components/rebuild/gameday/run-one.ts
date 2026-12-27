@@ -41,7 +41,8 @@ export const STRUT: Readonly<Record<string, string>> = { goRun: "rnHighStep", go
 /** Which one, and never the one before it. `near`: yards to the nearest man against him. `n`: how many he has made. */
 export function moveLook(m: Pick<RunMove, "kind" | "way" | "speed" | "won">, near: number, n: number, last: string | undefined): Required<Move> | null {
   // (Seen from behind, the stiff arms there are now are hidden by himself.)
-  if (m.kind === "stiff") return null;
+  // (A stumble, just told by the rules: its picture is still to be put here.)
+  if (m.kind === "stiff" || m.kind === "stumble") return null;
   const list = m.kind !== "juke" ? LOOKS[m.kind] : LOOKS[m.won ? "beat" : near > RUN_ONE.near || m.speed < RUN_ONE.slow ? "small" : m.speed < RUN_ONE.fast ? "middle" : "fast"];
   const k = n % list.length, name = last?.replace(/[LR]$/, ""), one = name === list[k]!.id ? list[(k + 1) % list.length]! : list[k]!;
   return { id: m.kind === "hurdle" ? one.id : `${one.id}${m.way < 0 ? "L" : "R"}`, secs: one.secs, from: one.from ?? 0 };
