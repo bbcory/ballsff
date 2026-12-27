@@ -18,6 +18,7 @@ import type { Feel } from "@/lib/rebuild/play/feel";
 import { TwoOnTwo, WAYS } from "@/lib/rebuild/play/two-on-two";
 import { DRIVE, driveAfter, levelOf, newDrive, type DownSeen, type Drive } from "@/lib/park/football/two/drive";
 import { TWO as NET, type Jump, type Row } from "./one-two";
+import { DarkWait } from "./dark";
 import type { Wire } from "./types";
 
 /** One down: its number in the game (-1: the line-up they wait in), where the drive stands as it is snapped, and the number its luck is drawn from. */
@@ -345,9 +346,9 @@ export class MateDrive {
   }
   /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
   away = false;
-  /** This phone's field is still loading (the screen says so); and the other one's is, by its last word. */
+  /** This phone's field is still loading (the screen says so); and the other one's, a minute in all at the most (dark.ts). */
   dark = false;
-  private farDark = false;
+  private readonly far = new DarkWait(NET.quiet);
 
   constructor(readonly seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
 
@@ -357,7 +358,7 @@ export class MateDrive {
   }
   /** And he can see the field: the game stands until then. */
   get there() {
-    return this.met && !this.farDark;
+    return this.met && !this.far.waits(this.now());
   }
   view(): MatesView {
     return { drive: this.drive, waiting: !this.alone && !this.there, runs: this.alone || this.seat === 0, alone: this.alone };
@@ -468,7 +469,7 @@ export class MateDrive {
     if (this.away || this.alone || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
     if (w.bye === true) return void this.left();
     this.heard = this.now();
-    this.farDark = w.dk === true;
+    this.far.heard(this.now(), w.dk === true);
     if (this.seat === 1) {
       // The drive is the other phone's to count: only ever a newer one.
       if (w.dv > this.farDv && w.d && typeof w.d === "object") (this.farDv = w.dv), (this.drive = w.d);

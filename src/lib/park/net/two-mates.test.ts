@@ -49,13 +49,36 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
   it("the friend's field is still loading for four seconds: nothing is snapped until he can see it, and he is not taken to be gone", () => {
     let early = 0, waited = false;
     const r = playMates({ seed: 4, ms: 100, lost: 0.03, each: (phones, now) => {
-      phones[1]!.game.dark = now < 240;
-      if (now >= 240) return;
+      phones[1]!.game.dark = now < 4000;
+      if (now >= 4000) return;
       const s = phones[0]!.sim;
       if (s?.part === "host") early = Math.max(early, s.rows.length);
-      if (now > 60) waited ||= phones[0]!.game.view().waiting;
+      if (now > 1000) waited ||= phones[0]!.game.view().waiting;
     } });
     expect([early <= 20, waited, r.over, r.same, r.wrong]).toEqual([true, true, true, true, 0]);
+  }, 60_000);
+  it("a friend's phone that says for ever that its field is loading holds nobody longer than a minute", () => {
+    let from = -1;
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, each: (phones, now) => {
+      phones[1]!.game.dark = true;
+      if (from < 0 && phones[0]!.sim?.part === "host" && phones[0]!.sim.rows.length > 5) from = now;
+    } });
+    expect(from).toBeGreaterThan(55_000);
+    expect(from).toBeLessThan(63_000);
+    expect([r.over, r.same]).toEqual([true, true]);
+  }, 120_000);
+  it("a friend who leaves while his field is still loading: the other plays with the computer, as at any other moment", () => {
+    let alone = -1, words = true;
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, how: "slow", bye: [150, 1], each: (phones, now) => {
+      phones[1]!.game.dark = true;
+      const g = phones[0]!.game;
+      if (g.alone && alone < 0) alone = now;
+      if (g.alone && g.view().waiting) words = false;
+    } });
+    expect(alone).toBeGreaterThan(0);
+    // (Said after 150 pictures, two and a half seconds.)
+    expect(alone).toBeLessThan(3200);
+    expect([words, r.drive[0].over !== null]).toEqual([true, true]);
   }, 60_000);
   it("one leaves for good in the middle of a down: the other plays the drive to its end with the computer as the second receiver", () => {
     for (const who of [0, 1] as const) {

@@ -3,6 +3,7 @@
  * shoe, the coach stops by with one word, he nods. Who starts stands up and walks out into the light; who doesn't stays, and the game begins without him.
  * One small scene of its own, built while the ride there is shown, thrown away as the game opens. It changes nothing about the game.
  */
+import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import * as THREE from "three";
 import { gearOfOutfit, loadStreet, type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import { Athlete, BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -171,7 +172,9 @@ export class SeatScene {
     this.size();
     how.near?.();
     // (Its paints are worked out on the side: at once, with the first picture, everything would stand still for as long as that takes, the way on to the game too.)
+    const began = performance.now();
     await this.r.compileAsync(scene, this.cam);
+    this.paintSecs = (performance.now() - began) / 1000;
     await rest();
     // (Everything drawn once before it is seen.)
     this.step(1 / 60);
@@ -315,16 +318,21 @@ export class SeatScene {
     this.cam.updateProjectionMatrix();
   }
   start() {
+    this.report ??= watchScreen("Career seat", () => ({ level: 0, sharp: this.r.getPixelRatio(), paint: this.paintSecs }));
+    this.report.up();
     this.last = performance.now();
     this.at = 0;
     this.raf = requestAnimationFrame(this.frame);
   }
+  private report: Watched | null = null;
+  private paintSecs = 0;
   private frame = (now: number) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (document.hidden) return;
+    this.report?.frame(now);
     this.step(dt);
   };
   private once(id: string, t: number, f: () => void) {
@@ -418,6 +426,7 @@ export class SeatScene {
   }
   dispose() {
     if (this.dead) return;
+    this.report?.close();
     this.paintBack();
     this.dead = true;
     cancelAnimationFrame(this.raf);

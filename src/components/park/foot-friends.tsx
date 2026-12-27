@@ -33,6 +33,7 @@ import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
+import { BothFields } from "@/lib/park/net/dark";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
 import { TWO_ROOM } from "@/lib/park/net/two-on";
@@ -273,9 +274,8 @@ function FootGameOn({
     phone.role === "host" && phone.game
       ? (phone.game as FootGame<LotDoor>).door
       : (phone.copy as FootCopy<LotDoor>).door;
-  /** This phone's field is there; when the other one last said that its isn't; and a snap that waits for it. */
-  const lit = useRef({ here: false, far: -1e9, held: false, since: performance.now() });
-  const farDark = () => performance.now() - lit.current.far < 1200;
+  /** Whose field is there, and a snap that waits for the other one's: a minute at the most (dark.ts). */
+  const [lit] = useState(() => new BothFields(performance.now()));
   // What the field is handed: always this one object; only its door changes (football/game.tsx, LotDrive).
   const drive = useMemo<LotDrive>(
     () => ({
@@ -285,8 +285,8 @@ function FootGameOn({
       them: names[1 - k]!,
       step: false,
       call: (play, mine) => phone.press(footCall(play, mine)),
-      snap: () => (farDark() ? void (lit.current.held = true) : phone.press(footSnap())),
-      shown: () => void (lit.current.here = true),
+      snap: () => void (lit.snap(performance.now()) && phone.press(footSnap())),
+      shown: () => void (lit.here = true),
       tryFor: (n) => phone.press(footTry(n)),
       press: (what, ...args) => {
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
@@ -302,7 +302,7 @@ function FootGameOn({
     let raf = 0;
     const loop = () => {
       if (!on) return;
-      if (phone.role === "host" && phone.game) (phone.game as FootGame<LotDoor>).stands((!lit.current.here || farDark()) && performance.now() - lit.current.since < 60_000);
+      if (phone.role === "host" && phone.game) (phone.game as FootGame<LotDoor>).stands(lit.stands(performance.now()));
       phone.tick(performance.now());
       drive.door = door();
       raf = requestAnimationFrame(loop);
@@ -317,7 +317,7 @@ function FootGameOn({
       const s = phone.state();
       // The one line about the other phone: the field draws it in its own frame (football/game.tsx, drive.note).
       // (Kept here too only so that this screen is drawn again when the words change.)
-      const say = s.over ? "" : words.say(s, performance.now()) || (farDark() && lit.current.here ? `The field is still loading for ${names[1 - k]!.trim().slice(0, 14) || "your friend"}.` : "");
+      const say = s.over ? "" : words.say(s, performance.now()) || (lit.here && lit.far.waits(performance.now()) ? `The field is still loading for ${names[1 - k]!.trim().slice(0, 14) || "your friend"}.` : "");
       drive.note = say;
       setLine(say);
     }, 150);
@@ -337,11 +337,11 @@ function FootGameOn({
   // Each phone says it while its own field is still loading; the one that runs the game lets it stand still until both are there, and a snap waits: nobody plays in the
   // dark. (An older phone never says it. And a minute at the most: then there is something else wrong.)
   useEffect(() => {
-    const line = `park-foot-dark-${code}-${seed}`, l = lit.current;
-    wire.join(line, (m) => (m as { seat?: unknown } | null)?.seat === 1 - k && (l.far = performance.now()));
+    const line = `park-foot-dark-${code}-${seed}`;
+    wire.join(line, (m) => (m as { seat?: unknown } | null)?.seat === 1 - k && lit.far.heard(performance.now()));
     const t = window.setInterval(() => {
-      if (!l.here) wire.send(line, { seat: k });
-      if (l.held && !farDark()) (l.held = false), phone.press(footSnap());
+      if (!lit.here) wire.send(line, { seat: k });
+      if (lit.due(performance.now())) phone.press(footSnap());
     }, 300);
     return () => {
       window.clearInterval(t);

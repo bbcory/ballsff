@@ -18,7 +18,7 @@ async function closetAhead(): Promise<void> {
     import("@/components/park/menu/closet"),
     import("@/lib/park/game/teams"),
   ]);
-  const stage = await openStage(0);
+  const stage = await openStage(0, true);
   const me = { ...meOf(testSquad()[0]!), outfit: myOutfit() };
   stage.show([me]);
   const t0 = Date.now();
