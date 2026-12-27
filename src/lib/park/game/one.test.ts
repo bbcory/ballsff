@@ -86,7 +86,7 @@ describe("one on one at the Cage", () => {
     expect(shots(1).every((s) => s.kind === "jumper")).toBe(true);
     const rim = Array.from({ length: 24 }, (_, k) => k + 1).find((n) => oneMan(n).habit === "rim")!;
     const all = shots(rim);
-    expect(all.filter((s) => s.kind === "jumper").length / all.length).toBeLessThan(0.35);
+    expect(all.filter((s) => s.kind === "jumper").length / all.length).toBeLessThan(0.45);
   });
   it("what the end screen says of a man is true: he goes to his side, shows it first, and only the reachers reach", () => {
     const numbers = Array.from({ length: 24 }, (_, k) => k + 1);

@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { parkFirst, parkSecond } from "@/lib/park/game/rules";
 import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
@@ -495,8 +496,11 @@ export function arcReach(sim: HoopSim, d: Ent) {
     if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
     const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (taking(sim, d) === "def" ? 1.8 : 1) * (taking(sim, from) === "ply" ? 0 : 1) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
-    const ok = lane.light === 2 && roll < p * picker(sim, d);
-    const tip = !ok && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
+    const own = lane.light === 2 && roll < p * picker(sim, d);
+    const touch = !own && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
+    // (Park: the second finger he gets on it in one trip is his ball.)
+    const ok = own || (touch && parkSecond(sim, d));
+    const tip = touch && !ok;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
     if (tip) {
       // A finger on it: it gets there late and spoiled, and the clock has run.
@@ -559,9 +563,11 @@ export function arcReach(sim: HoopSim, d: Ent) {
   // (A move that caught him: his hand is late too.)
   const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
   const hands = picker(sim, d) * holdsOn(sim, h, d);
-  const ok = roll < p * safe * hands;
+  const own = roll < p * safe * hands;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
+  const touch = !own && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
+  const ok = own || (touch && parkSecond(sim, d));
+  const tip = touch && !ok;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.
@@ -614,7 +620,7 @@ function tipped(sim: HoopSim, d: Ent, h: Ent) {
     readRight(sim, h);
   }
   sim.arc!.wary[h.team] = Math.min(1, sim.arc!.wary[h.team] + 0.06);
-  sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
+  sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i, ...(parkFirst(sim, d) ? { one: true } : {}) });
 }
 
 /** He has thrown himself about: the man he was guarding is gone, and nobody else is there yet. */
