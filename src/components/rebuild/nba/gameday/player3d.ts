@@ -4048,6 +4048,8 @@ export class Rig {
     // (Into a wind-up from a hand down at the floor, or out of one into the move: the arm swings there, it doesn't snap.)
     this.softT = Math.max(0, this.softT - dt);
     const w = 20 - 9 * smooth(this.softT / 0.12);
+    // (Straight up again out of a rebound or a high catch, or into the steps: his arms come from where they are. Long over before he lets go.)
+    const up = arcadeMoves() && ((!!s && s.kind === "layup" && s.rel < 0 && s.t < 16) || /^c_(snag|high)/.test(ath.playing ?? ""));
     if (ball) {
       ath.flow(dt, snap, undefined, w);
       this.ballPos.sub(this.kept);
@@ -4077,6 +4079,7 @@ export class Rig {
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
       ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3], w);
+      ath.unwhip(up && !snap, dt);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
       // And lies on the nearer palm, whatever is still between them.
@@ -4090,7 +4093,8 @@ export class Rig {
       this.ballPos.addScaledVector(this.stick, smooth(this.ballK));
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
-    } else if (!ball) ath.flow(dt, snap);
+    } else if (!ball) (ath.flow(dt, snap), ath.unwhip(up && !snap, dt));
+    else ath.unwhip(false, dt);
     this.keepOff(ath, cx);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
     this.watch(ath, e, cx, dt, snap);
