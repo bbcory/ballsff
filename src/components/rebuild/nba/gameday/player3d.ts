@@ -1431,6 +1431,8 @@ export class Rig {
       };
       mesh.visible = false;
       if (this.hair) this.hair.visible = false;
+      // (The old body is never shown again, so neither is its picture: Safari holds a canvas until its size is nothing.)
+      if (arcadeOn()) cv.width = cv.height = 0;
     }
 
     this.blob = new THREE.Mesh(blobGeo, shadowMat);
