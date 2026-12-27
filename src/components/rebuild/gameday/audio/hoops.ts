@@ -277,7 +277,7 @@ export class HoopEar extends Ear {
         this.say(this.fall, 0.38, this.at(under), TO_FLOOR);
       this.nearly(s, ev);
       if (!people) return;
-      if (b === "over") this.moment("posterRoar", 0.6, 0.14) || this.goWild(0.14);
+      if (b === "over") (this.cheers(0.14), (this.stir = 1));
       else if (this.stone) {
         // At the fence nobody claps for two points. For one let go exactly right somebody says so, now and then, with his hand on it.
         // (Not when it was the last: then they all have.)
@@ -377,6 +377,8 @@ export class HoopEar extends Ear {
         // (By his own side: at the fence they are for him. Losing never sounds like winning.)
         const us = s.ents[this.mine]?.team ?? 0;
         const won = s.score[us]! > s.score[1 - us]!;
+        // (The last basket: the recorded cheer, where it went the right way.)
+        if (this.stone ? won : s.score[0] > s.score[1]) this.cheers(0.3);
         if (!this.stone) {
           if (s.score[0] > s.score[1]) this.crowd("roar", 1, 0.5);
         } else if (won) this.goWild(0.4);

@@ -103,12 +103,12 @@ export function hits(o: Float32Array): [from: number, long: number, top: number]
   });
 }
 
-function encode(o: Float32Array): Buffer {
+export function encode(o: Float32Array, most = 0.6): Buffer {
   const [w, m] = [join(tmp, "bed.wav"), join(tmp, "bed.m4a")];
   writeFileSync(w, wav(o, R));
   convert(w, m);
   const bytes = readFileSync(m);
-  if (bytes.length > 0.6 * 1024 * 1024)
+  if (bytes.length > most * 1024 * 1024)
     throw new Error(`${(bytes.length / 1048576).toFixed(2)} MB: over the 0.6 a place may have`);
   return bytes;
 }

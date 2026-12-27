@@ -3,43 +3,6 @@
  "about": "LISTEN=<file.wav> bun scripts/sound/pack.ts pack scripts/sound/plan/foot.json <the folder with the recordings>. The sources are the files' numbers. If a pick is wrong, set after/before (seconds) or hz. 'loud' is against the other sounds.",
  "sounds": [
   {
-   "id": "catchTwo",
-   "takes": 4,
-   "long": 0.3,
-   "loud": 1,
-   "source": "94647",
-   "what": "a football caught in two hands (also the snap, quieter)",
-   "cut": "hits"
-  },
-  {
-   "id": "pads",
-   "takes": 4,
-   "long": 0.3,
-   "loud": 1,
-   "what": "an ordinary tackle: leather with turf under it (no pads recording)",
-   "mix": [
-    {
-     "source": "94647",
-     "long": 0.3,
-     "cut": "hits"
-    },
-    {
-     "source": "635051",
-     "long": 0.3,
-     "cut": "hits"
-    }
-   ]
-  },
-  {
-   "id": "padsHard",
-   "takes": 1,
-   "long": 0.45,
-   "loud": 1,
-   "source": "816987",
-   "what": "a hard one: the helmets; silent rather than a thin clank",
-   "body": 0.15
-  },
-  {
    "id": "cleat",
    "takes": 4,
    "long": 0.18,
@@ -56,6 +19,54 @@
    "source": "538422",
    "what": "a referee's whistle",
    "goes": true
+  },
+  {
+   "id": "catchTwo",
+   "takes": 4,
+   "long": 0.25,
+   "loud": 1,
+   "source": "425254",
+   "what": "picked by hand: scripts/sound/hits.ts"
+  },
+  {
+   "id": "pads",
+   "takes": 4,
+   "long": 0.25,
+   "loud": 1,
+   "source": "637254",
+   "what": "picked by hand: scripts/sound/hits.ts"
+  },
+  {
+   "id": "padsHard",
+   "takes": 2,
+   "long": 0.25,
+   "loud": 1,
+   "source": "637254",
+   "what": "picked by hand: scripts/sound/hits.ts"
+  },
+  {
+   "id": "downGrass",
+   "takes": 4,
+   "long": 0.25,
+   "loud": 1,
+   "source": "2452",
+   "what": "picked by hand: scripts/sound/hits.ts"
+  },
+  {
+   "id": "downStone",
+   "takes": 4,
+   "long": 0.25,
+   "loud": 1,
+   "source": "2452",
+   "what": "picked by hand: scripts/sound/hits.ts"
+  },
+  {
+   "id": "posterRoar",
+   "takes": 1,
+   "long": 0.25,
+   "loud": 1,
+   "source": "365132",
+   "what": "picked by hand: scripts/sound/hits.ts"
   }
  ]
 }
