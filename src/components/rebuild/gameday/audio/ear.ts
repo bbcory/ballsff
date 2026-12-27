@@ -96,6 +96,11 @@ const FAMILY: Record<SoundId, Family> = {
   fenceHands: "fence",
   pickedOff: "steal",
   gold: "shot",
+  sackOhh: "crowd",
+  bombWhoa: "crowd",
+  blockNo: "crowd",
+  anklesOoh: "crowd",
+  posterRoar: "crowd",
   chest: "hit",
   hike: "small",
   throwHard: "hands",
@@ -330,6 +335,21 @@ export class Ear {
     this.crowdTill = at + HOLDS[a];
     this.crowdRank = RANK[a];
     this.say(id, LOUD[a] * k * (size === "full" ? 1 : 0.7), HERE, late);
+  }
+
+  /**
+   * One of the things the street's people answer by name (a sack, a deep ball, a block, ankles, a poster): it talks over clapping and cheering and
+   * nothing smaller talks over it. Only at the Lot and the Cage; says false elsewhere, so that the usual answer goes instead.
+   */
+  protected moment(id: SoundId, vol: number, late: number): boolean {
+    if (this.venue !== "lot" && this.venue !== "cage") return false;
+    const at = this.now + late;
+    if (at < this.crowdTill && this.crowdRank >= 5) return true;
+    this.stir = 1;
+    this.crowdTill = at + 2.6;
+    this.crowdRank = 5;
+    this.say(id, vol, HERE, late);
+    return true;
   }
 
   /** The one thing nobody talks over, and that talks over everybody: they have lost their minds. */
