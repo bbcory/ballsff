@@ -2,7 +2,7 @@
 import { makeRng } from "../../src/lib/games/rng";
 import { newDrive, twoOnTwo } from "../../src/lib/park/football/two/drive";
 import { setParkField } from "../../src/lib/park/field";
-import { AirPractice, ONE, oneOnOne, orderOf, THROWS, type AirMode, type Throw } from "../../src/lib/rebuild/play/air-practice";
+import { AirPractice, ONE, oneOnOne, orderOf, type AirMode, type Throw } from "../../src/lib/rebuild/play/air-practice";
 import { FIELD_W } from "../../src/lib/rebuild/play/design";
 import { nextBall } from "../../src/lib/park/football/one/go";
 import { L, play } from "./feel";
@@ -45,20 +45,27 @@ function balls(make: (n: number) => AirPractice, who: keyof typeof THUMB, N: num
   return T;
 }
 const say = (name: string, T: Tally) => { const p = (n: number) => String(Math.round((1000 * n) / T.n) / 10).padStart(5); console.log(name.padEnd(30), `n ${T.n} | caught ${p(T.caught)} | his timing ${p(T.timing)} | corner wins ${p(T.corner)} | TIPS ${p(T.tips)} | other ${p(T.other)} | he can get there ${p(T.can)} (dives ${p(T.dive)})`, JSON.stringify(T.why)); };
+export type Kind = "one" | "alone" | "two";
+export { balls as ball };
+export function tally(kind: Kind, who: keyof typeof THUMB, N: number, level = 0.5): Tally {
+  if (kind === "one") return balls((n) => oneOnOne({ off: L[0]!, def: L[1]!, play, rng: makeRng(n + 1) }, ORDER1[n % ORDER1.length]!, n % 2 ? 1 : -1, level, "B"), who, N);
+  if (kind === "alone") return balls((n) => { const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: ONE.los, rng: makeRng(n + 1) }, "alone" as AirMode, orderOf("alone")[n % orderOf("alone").length]!, n % 2 ? 1 : -1, 0.5, { left: 0, right: FIELD_W, far: ONE.far }); s.feel = "B"; return s; }, who, N);
+  const T = none();
+  for (let n = 0; n < N; n++) {
+    const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(n * 97 + 3) }, { ...newDrive(), n: n % 24, down: 1 + (n % 4) }, "B");
+    s.arm = (["calm", "loud", "old", "young"] as const)[n % 4]!;
+    let can: boolean | null = null, dive = false, done = false;
+    down(s, who as Who, n, (q) => { if (can === null && q.flying && q.free.ball && !q.thrownAway) (can = reachable(q)), (dive = q.free.ball.needs === "dive"); if (q.end && !done && !q.thrownAway && q.wr === q.me) (done = true), end(T, q, !!can, dive); });
+  }
+  return T;
+}
 if (import.meta.main) {
   const N = Number(process.argv[2]) || 240;
   setParkField("lot");
   for (const who of ["average", "good"] as const) {
-    for (const level of [0.2, 0.6]) say(`one on one ${level} ${who}`, balls((n) => oneOnOne({ off: L[0]!, def: L[1]!, play, rng: makeRng(n + 1) }, ORDER1[n % ORDER1.length]!, n % 2 ? 1 : -1, level, "B"), who, N));
-    say(`warm-up, alone ${who}`, balls((n) => { const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: ONE.los, rng: makeRng(n + 1) }, "alone" as AirMode, orderOf("alone")[n % orderOf("alone").length]!, n % 2 ? 1 : -1, 0.5, { left: 0, right: FIELD_W, far: ONE.far }); s.feel = "B"; return s; }, who, N));
-    const T = none();
-    for (let n = 0; n < N; n++) for (const arm of [(["calm", "loud", "old", "young"] as const)[n % 4]!]) {
-      const s = twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(n * 97 + 3) }, { ...newDrive(), n: n % 24, down: 1 + (n % 4) }, "B"); s.arm = arm;
-      let can: boolean | null = null, dive = false, done = false;
-      down(s, who as Who, n, (q) => { if (can === null && q.flying && q.free.ball && !q.thrownAway) (can = reachable(q)), (dive = q.free.ball.needs === "dive"); if (q.end && !done && !q.thrownAway && q.wr === q.me) (done = true), end(T, q, !!can, dive); });
-    }
-    say(`two on two, to him ${who}`, T);
+    for (const level of [0.2, 0.6]) say(`one on one ${level} ${who}`, tally("one", who, N, level));
+    say(`warm-up, alone ${who}`, tally("alone", who, N));
+    say(`two on two, to him ${who}`, tally("two", who, N));
   }
   setParkField(null);
-  void THROWS;
 }

@@ -853,7 +853,7 @@ export const toward = (m: Man, x: number, y: number, k = 1): [number, number] =>
 };
 
 /** ONE ON ONE at the Lot: where its balls start (the game's yard and how far the field goes on from there), and how much sooner each comes so that he has it 20 to 30 yards from the end zone. */
-export const ONE = { los: 52, far: 56, sooner: { A: 0.6, B: 0.6, C: 0.75 } } as const;
+export const ONE = { los: 52, far: 56, sooner: { A: 0.6, B: 0.6, C: 0.95 } } as const;
 /** One ball of it, lined up. The only place that makes one, so that no screen can forget what belongs to it. (The Lot's field has to be on: `setParkField("lot")`.) */
 export function oneOnOne(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; play: Play; rng: Rng }, kind: Throw, side: -1 | 1, level: number, feel: Feel): AirPractice {
   const s = new AirPractice({ ...o, los: ONE.los }, "covered", kind, side, level, { left: 0, right: FIELD_W, far: ONE.far });
