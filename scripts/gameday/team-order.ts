@@ -1,0 +1,5 @@
+// 3 on 3: do the eight teams get harder one after the other?   bun scripts/gameday/team-order.ts <good|average> <games a team> [from seed]
+import { makeRng } from "@/lib/games/rng"; import { ParkGame } from "@/lib/park/game/game"; import { PARK_TEAMS, testSquad } from "@/lib/park/game/teams"; import { ParkThumb } from "@/lib/park/game/thumbs";
+const [kind = "average", N = "60", from = "0"] = process.argv.slice(2); const out: string[] = [];
+for (const t of PARK_TEAMS) { let [won, diff, min] = [0, 0, 0]; for (let S = 1 + Number(from); S <= Number(N) + Number(from); S++) { const g = new ParkGame({ seed: S * 7, squad: testSquad(), seats: [S % 3], foe: t.id, away: { squad: t.players, seats: [] }, awayBrain: t.brain, ahead: S % 2 === 0 } as any), th = new ParkThumb(g, makeRng(S + 1), kind as "good", true); let i = 0; for (; i < 60 * 60 * 12 && !g.over; i++) { th.press(); g.step(); } if (g.winner === 0) won++; diff += g.sim.score[0] - g.sim.score[1]; min += i / 3600; } out.push(`${t.level} ${t.id} ${Math.round((100 * won) / Number(N))}% (${(diff / Number(N)).toFixed(1)}, ${(min / Number(N)).toFixed(1)} min)`); }
+console.log(`${kind}: ${out.join(" | ")}`);

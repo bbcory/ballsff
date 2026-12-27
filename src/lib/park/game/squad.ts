@@ -133,7 +133,11 @@ export const gymGame = (you: PPlayer | null | undefined, beaten: readonly string
  * are men from the park teams he hasn't had on his side, a different five by the seed. Everybody lines up small to big, so
  * each guards a man his own size.
  */
-export function gymSides(you: PPlayer | null | undefined, beaten: readonly string[], seed: number, teams: readonly { id: string; players: PPlayer[] }[], side = seed): { squad: PPlayer[]; them: PPlayer[] } {
+const DREW = ["sunday", "rattlers", "deep", "hands", "light", "screen", "watch", "regulars"];
+export function gymSides(you: PPlayer | null | undefined, beatenIn: readonly string[], seed: number, teamsIn: readonly { id: string; players: PPlayer[] }[], side = seed): { squad: PPlayer[]; them: PPlayer[] } {
+  // (Who plays with whom is drawn from the teams in the order they always had here, whatever their order on the page: a run cut off goes on with the same men.)
+  const place = (id: string) => DREW.indexOf(id) + 1 || 99;
+  const teams = [...teamsIn].sort((a, b) => place(a.id) - place(b.id)), beaten = [...beatenIn].sort((a, b) => place(a) - place(b));
   const me = you ?? rated("you", "You", 1, "guard", PARK_PAR);
   // (`side` says which team he has been put on: the same number, the same four with him. `seed` says which five come up.
   // The more park teams he has beaten, the more men there are to be put with: two of them, a different two by `side`.)
