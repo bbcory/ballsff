@@ -3,7 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { askFor, mePlayer } from "@/lib/career/nba/engine/made-up";
-import { lastHorn, looked, runOn } from "./last-look";
+import { lastHorn, looked, runOn, until } from "./last-look";
 
 /** A whole night, with or without the floor going on after each of his stretches. */
 function night(seed: number, on: boolean) {
@@ -20,7 +20,19 @@ function night(seed: number, on: boolean) {
     scores.push(game.score.join("-"));
     if (h.phase !== "final" && h.ents.some((e) => e.jump > 0)) hung++;
     if (!on) continue;
-    for (let k = 0; !looked(h, k / 60); k++) runOn(h);
+    // He goes on pressing everything there is, and so does nobody else: not a point, not a line, not a play comes of it.
+    const books = () => JSON.stringify([h.score, h.box, h.gclock, h.clock]);
+    // (With dice of its own: the rest of the night is the same night.)
+    const late = new WholeThumb(h, game.side, makeRng(seed + 99));
+    const [was, seen] = [books(), h.events.length];
+    for (let k = 0; !looked(h, k / 60); k++) {
+      late.press();
+      if (k % 9 === 0) h.shootDown(game.side), h.steal(game.side), h.contest(game.side);
+      if (k % 9 === 5) h.shootUp(game.side), h.pass(game.side, -1);
+      runOn(h);
+    }
+    expect(books()).toBe(was);
+    expect(h.events.slice(seen).filter((e) => /release|make|miss|steal|block|foul|pass/.test(e.k))).toEqual([]);
     // Back on the floor, every one of them, before the next page.
     if (h.phase !== "final") expect(h.ents.filter((e) => e.jump > 0)).toEqual([]);
   }
@@ -66,4 +78,16 @@ it("the last horn: the score in the books is the one on the board, and somebody 
       expect(JSON.stringify(game.result())).toBe(was);
     }
   }
+});
+
+it("his buttons are dead from the moment it is over", () => {
+  let [over, pressed] = [false, 0];
+  const press = () => void pressed++;
+  const pad = until(() => over, { stick: press, shootDown: press, shootUp: press, pass: press, dribble: press, callPlay: press, contest: press, steal: press, swap: press, take: press, callCover: press });
+  const all = () => (pad.stick(1, 0), pad.shootDown(), pad.shootUp(), pad.pass(), pad.dribble(), pad.contest(), pad.steal(), pad.swap());
+  all();
+  expect(pressed).toBe(8);
+  over = true;
+  all();
+  expect(pressed).toBe(8);
 });

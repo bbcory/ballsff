@@ -26,7 +26,7 @@ import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/pref
 import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
-import { lastHorn, LOOK, looked, runOn } from "./last-look";
+import { lastHorn, LOOK, looked, runOn, until } from "./last-look";
 import { small } from "@/components/rebuild/gameday/small";
 import { readFor, saidTwice, standing } from "@/components/rebuild/gameday/read-time";
 
@@ -37,6 +37,8 @@ const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.cei
 
 /** A thumb that was still on SHOOT as the horn went doesn't tap the end away (ms). */
 const STILL_ON_IT = 400;
+/** (Pause stays.) */
+const SHUT = '.nbp-arcade button:not([aria-label="Pause"]) { opacity: .35; pointer-events: none }';
 const OVER = '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
 
 /** "bench" = he is sitting and the game goes by; "ready" = he is about to play. */
@@ -50,6 +52,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [n, setN] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
   const [offense, setOffense] = useState(false);
+  /** His stretch is over and the floor is still looked at: the buttons are dimmed. */
+  const [shut, setShut] = useState(false);
   /** The coach has just left him in past his usual time. */
   const [word, setWord] = useState<{ n: number; text: string } | null>(null);
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
@@ -115,6 +119,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     if (!g) return;
     if (!on) setResult(g.result());
     benchU.current = 0;
+    setShut(false);
     setOnBench(null);
     // (The second trip of a pair follows straight on: no page between them.)
     const goesOn = on && !!g.now?.on;
@@ -158,6 +163,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     let acc = 0;
     let after = -1;
     let more = false;
+    /** The stretch is over: from here on his thumb does nothing. */
+    let closed = false;
     let ended = 0;
     // (A trip that follows straight on: the men stand until the camera has come round to their basket.)
     let hold = game.now?.on ? COMES_ROUND : 0;
@@ -167,7 +174,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     return {
       sim,
       team,
-      pad,
+      pad: until(() => closed, pad),
       kits,
       quiet: true,
       alone: true,
@@ -218,6 +225,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
             // The end of a quarter is seen too, unless it is the end of the night.
             if (game.coach && sim.phase === "final" && !(sim.q >= 4 && sim.score[0] !== sim.score[1])) return show({ k: "break", q: sim.q });
             after = game.coach && !sim.me() ? LOOK : 0;
+            closed = true;
+            setShut(true);
             game.settle();
             more = game.carry();
             if (!more && arcadeOn() && sim.me()) {
@@ -351,6 +360,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     ) : null;
   const hud = stage === "play" && shown && (
     <>
+      {shut && <style>{SHUT}</style>}
       {note && (
         <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
           <span style={standing(note.t)} className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
