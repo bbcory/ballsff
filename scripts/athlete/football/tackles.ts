@@ -52,7 +52,10 @@ for (const [where, id] of list) {
     if (him.doing !== id) { const o = { flip: a > 0, hold: true, speed: speeds[id] ?? N("speed", 1.1), ground: { x: him.spot[0], y: him.spot[1], face: him.heading } }; him.show(id, { ...o, in: 0.08 }); foe.show(`${id}b`, { ...o, in: 0.12, far: him.tall / foe.tall }); } return r;
   };
   await run(hit, los, async (s, ev) => {
-    const m = s.wr, tk = ev.some((e) => (cuts ? /^air:cut:/ : /^air:(tackle|td):/).test(e)); if (cuts) st.loses = (r: Any) => { const to = st.losing.to; st.losing = null; r.show(id, { flip: to > 0, in: 0.09, out: 0.18, speed: 1.25 }); }; st.events(s, ev.filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e))); if (tk && t0 < 0) t0 = clock;
+    const m = s.wr, tk = ev.some((e) => (cuts ? (id === "lnLow" ? /^air:lunge:/ : /^air:cut:/) : /^air:(tackle|td):/).test(e)); st.events(s, ev.filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)));
+    // (&ids=cut:<any move of the corner>: shown to him the moment the cut has beaten him; the low lunge as he begins to lunge.)
+    if (cuts && tk && t0 < 0 && id.startsWith("ov")) st.slider = { who: s.cb.id, at: s.free.t };
+    if (cuts && tk && t0 < 0) st.rigs.get(s.cb.id).show(id, { flip: s.cb.x > m.x, in: id === "lnLow" ? 0.05 : 0.09, out: 0.18, speed: id === "lnLow" ? 0.95 : 1.25, ...(id.startsWith("ov") ? { hold: true, ground: { x: st.rigs.get(s.cb.id).spot[0], y: st.rigs.get(s.cb.id).spot[1], face: st.rigs.get(s.cb.id).heading } } : {}) }); if (tk && t0 < 0) t0 = clock;
     const t = t0 < 0 ? -1 : clock - t0, cell = Math.round((t - N("from", 0)) / N("every", 0.1)), want1 = t0 >= 0 && n < cols && t >= N("from", 0) + n * N("every", 0.1) - 1e-6;
     eye.render = want1 ? draw : () => undefined; st.aim(cams.shot(s, g, first), g, first); first = false;
     st.frame(s, kit, { clock: (clock += g), shake: 0, toGo: 0, side: "o", me: m.id, plain: true }, g); i++;
@@ -64,7 +67,7 @@ for (const [where, id] of list) {
     }
     return n >= cols;
   });
-  st.broughtDown = own; delete st.loses; said.push({ id, where, seed: hit }); row += big ? 2 : 1;
+  st.broughtDown = own; said.push({ id, where, seed: hit }); row += big ? 2 : 1;
 }
 await fetch(`/shot?name=tk/${q.get("save") ?? "sheet"}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((b) => ok(b!), "image/png")) });
 (window as Any).lot = said; document.title = "done";

@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "3c484b29",
-  bytes: 32668,
+  file: "45e0bc9b",
+  bytes: 63743,
   like: {
     lySide: "tkSide1",
     lySideb: "tkSide1b",
@@ -11,8 +11,17 @@ export default {
     lyDragb: "tkBack1b",
     lyAnkle: "tkFront3",
     lyAnkleb: "tkFront3b",
+    lyWrap: "tkSide1",
+    lyWrapb: "tkSide1b",
+    lyRide: "tkBack3",
+    lyRideb: "tkBack3b",
+    lyWheel: "tkSwing",
+    lyWheelb: "tkSwingb",
     lsFace: "miss1",
     lsRoll: "miss2",
     lsRound: "miss3",
+    lnLow: "miss1",
+    lnShed: "miss2",
+    ovPound: "miss1",
   },
 };
