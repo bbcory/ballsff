@@ -71,7 +71,8 @@ interface Stand {
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
   you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void> };
-  view(from: [number, number, number], to: [number, number, number], fov?: number): void;
+  /** `near`: nothing nearer to the camera than this is drawn (feet). */
+  view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   inside(on: boolean): void;
   /** Who stands about, and who walks, at a moment. */
@@ -297,9 +298,10 @@ async function stand(night: boolean): Promise<Stand> {
       for (const m of movers) m(t, dt);
     },
     ...(you ? { you } : {}),
-    view(from, to, fov) {
-      if (fov && cam.fov !== fov) {
-        cam.fov = fov;
+    view(from, to, fov, near = 0.5) {
+      if ((fov && cam.fov !== fov) || cam.near !== near) {
+        cam.fov = fov ?? cam.fov;
+        cam.near = near;
         cam.updateProjectionMatrix();
       }
       cam.position.set(...from);
@@ -308,7 +310,10 @@ async function stand(night: boolean): Promise<Stand> {
     inside(on) {
       street.visible = !on;
       if (room) room.visible = on;
-      if (!on) frame();
+      if (!on) {
+        cam.near = 0.5;
+        frame();
+      }
     },
     others: [
       ...Object.entries(place.spots)
@@ -432,7 +437,8 @@ if (LIVE) {
     const c = camAt(me.x, y, me.z, me.yaw, me.back);
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] = -3;
-    now.view(c.from, c.to);
+    // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
+    now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
     if (door !== me.door) {
       me.door = door;
