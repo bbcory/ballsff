@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOOPS_ST, walksOn } from "./hoops-walk";
+import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 
 const map = walksOn(HOOPS_ST);
 /** Straight at a place, a tenth of a second at a time. */
@@ -43,5 +43,29 @@ describe("Hoops Street on foot", () => {
     expect(HOOPS_ST.y(0, 0)).toBe(0);
     expect(HOOPS_ST.y(20, 0)).toBeCloseTo(0.5);
     expect(HOOPS_ST.y(-20, -115)).toBe(0);
+  });
+});
+describe("Gym Street on foot", () => {
+  const gym = walksOn(GYM_ST);
+  const go = (from: [number, number], to: [number, number]) => {
+    let [x, z] = from;
+    const keep = { side: 0 };
+    for (let t = 0; t < 60; t += 0.05) {
+      const d = Math.hypot(to[0] - x, to[1] - z);
+      if (d < 1) break;
+      [x, z] = gym.walk(x, z, ((to[0] - x) / d) * 0.475, ((to[1] - z) / d) * 0.475, [], keep);
+    }
+    return gym.door(x, z)?.id;
+  };
+  it("both doors are reached from the corner, and from one another", () => {
+    for (const x of [-21, 0, 21]) for (const d of GYM_ST.doors) expect(go([x, 20], [d.x, d.z])).toBe(d.id);
+    const [a, b] = GYM_ST.doors;
+    expect(go([a!.x, a!.z], [b!.x, b!.z])).toBe("shore");
+    expect(go([b!.x, b!.z], [a!.x, a!.z])).toBe("gym");
+  });
+  it("nobody walks through the steps or the rail", () => {
+    expect(gym.free(23, -44)).toBe(false);
+    expect(gym.free(20, -143)).toBe(false);
+    expect(gym.free(0, -143)).toBe(true);
   });
 });

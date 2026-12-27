@@ -467,8 +467,8 @@ export function gym(o: PlaceOptions): Place {
     who(20.6, 1.4, -31, -R + 0.4, "#f4f4f0", "#4a6f9e", 1, 1.0),
     who(-25, 1, -52, -0.6, "#5d6a72", "#27324f", 0, 0.95),
     // Two on their way in, one coming out with a towel.
-    who(18.6, 0.5, -50.5, R - 0.1, "#f08a2c", "#20242c", 0, 1.06),
-    who(17, 0.5, -41, R + 0.2, "#f4f4f0", "#27324f", 0, 1.02),
+    who(18.8, 0.5, -59.4, -0.5, "#f08a2c", "#20242c", 0, 1.06),
+    who(17.2, 0.5, -62.2, 0.7, "#f4f4f0", "#27324f", 0, 1.02),
     who(22.6, 2, -39, -R + 0.5, "#b3261e", "#20242c", 0, 1.04),
     // The Shore: a game of six, and those along the rail.
     ...([[mx - 5, -188, 3.4, 0], [mx + 4, -186, 2.8, 1], [mx - 9, -180, 2.4, 1], [mx + 9, -178, 3.8, 0], [mx, -176, 3.1, 1], [mx + 1, -191, 0.2, 0]] as const).map(([x, z, turn, t], i) => who(x, 0.1, z, turn, t ? "#f4f4f0" : "#1f6fb5", t ? "#27324f" : "#20242c", 0, 1.04 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
@@ -542,7 +542,8 @@ export function gym(o: PlaceOptions): Place {
           c.fill();
         }
         const court = { x0: mx - 25, x1: mx + 25, z0: rz - 6, z1: -148 };
-        courtOn(c, court, "#2f7fb0", "#e8935a", r);
+        // (The colors of the court in the game.)
+        courtOn(c, court, "#1f9a94", "#2b5a86", r);
         kind(85, court);
       },
     },

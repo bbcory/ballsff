@@ -1,6 +1,6 @@
 /**
  * City · walking on any street: the first corner's own rules for a step, for what holds him and for the camera behind him (walk-map.ts, where they
- * are explained and tested), with the street given instead of built in. And the map of Hoops Street, from the gate to the Cage. Pure. Feet.
+ * are explained and tested), with the street given instead of built in. And the maps of Hoops Street, from the gate to the Cage, and of Gym Street, down to the sea. Pure. Feet.
  */
 import { BODY, CAM, type Box2, type Post } from "./walk-map";
 
@@ -12,7 +12,7 @@ export interface StreetMap {
   hold: { x0: number; x1: number; z1: number };
   /** How high the ground is. */
   y(x: number, z: number): number;
-  doors: readonly { id: "cage"; name: string; x: number; z: number; r: number }[];
+  doors: readonly { id: "cage" | "gym" | "shore"; name: string; x: number; z: number; r: number }[];
 }
 export function walksOn(m: StreetMap) {
   /** Inside the street's own walls? */
@@ -171,4 +171,31 @@ export const HOOPS_ST: StreetMap = {
   // (Where Gym Street comes in there is no pavement on the left.)
   y: (x, z) => (x < 0 && z < -101 && z > -128 ? 0 : kerb(x)),
   doors: [{ id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 5.5 }],
+};
+/** From the corner down to the Shore's court. */
+export const GYM_ST: StreetMap = {
+  bounds: { x0: -24, x1: 28, z0: -147, z1: 34 },
+  boxes: [
+    { name: "the Old Gym's steps", x0: 19.8, x1: 28, z0: -54.8, z1: -33.2 },
+    { name: "the chalk board", x0: 21.4, x1: 25.6, z0: -30.5, z1: -29.8 },
+    { name: "the rail", x0: -40, x1: -8, z0: -143.2, z1: -142.8 },
+    { name: "the rail", x0: 8, x1: 40, z0: -143.2, z1: -142.8 },
+    // (Past the houses the pavement goes on both ways, but there is nothing built to walk to.)
+    { name: "the Old Gym's middle", x0: 26.4, x1: 28, z0: -56, z1: -32 },
+  ],
+  posts: [
+    { name: "a lamp", x: -15, z: 4, r: 0.6 },
+    { name: "a lamp", x: 15, z: -92, r: 0.6 },
+    { name: "a lamp", x: -15, z: -118, r: 0.6 },
+    { name: "a palm", x: 16.5, z: -76, r: 0.9 },
+    { name: "a palm", x: -15.5, z: -74, r: 0.9 },
+    { name: "a palm", x: 16.5, z: -116, r: 0.9 },
+    { name: "the street's name", x: 15.6, z: 10, r: 0.3 },
+  ],
+  hold: { x0: -19, x1: 23, z1: 46 },
+  y: (x, z) => (z < -140 ? 0 : kerb(x)),
+  doors: [
+    { id: "gym", name: "THE OLD GYM", x: 16.2, z: -45.8, r: 5 },
+    { id: "shore", name: "THE SHORE", x: 1, z: -141.5, r: 6 },
+  ],
 };

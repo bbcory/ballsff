@@ -1,6 +1,6 @@
 // The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
-// them). live=1 keeps drawing. walk=1 (on Hoops Street): a thumb on the left, or the arrow keys, walks him to the Cage; at its gate "Go in" opens the
-// real one on one, and he comes out at the same gate. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
+// them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
+// and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
@@ -15,8 +15,8 @@ import { shadowOf } from "./corner-scene";
 import { alive, loadFull, person } from "./full";
 import { BOSS } from "./hoops-paint";
 import { PLACES } from "./hoops-scene";
-import { HOOPS_ST, walksOn } from "./hoops-walk";
-import { cageBoss, nextMan, openCage } from "./hoops-cage";
+import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { cageBoss, doorSays, openGame } from "./hoops-cage";
 import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
 import { FULL, NEAR } from "./people";
 
@@ -25,7 +25,8 @@ const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const FIT = q.get("fit") === "1";
 const [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 const night = q.get("hour") === "night";
-const WALK = q.get("walk") === "1" && q.get("place") !== "gym";
+const WALK = q.get("walk") === "1";
+const STREET = q.get("place") === "gym" ? GYM_ST : HOOPS_ST;
 const LIVE = q.get("live") === "1" || WALK;
 if (WALK) Object.assign(BOSS, cageBoss());
 const stats: Record<string, unknown> = {};
@@ -177,7 +178,7 @@ if (LIVE) {
 
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
-    const map = walksOn(HOOPS_ST);
+    const map = walksOn(STREET);
     const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = { side: 0 };
     const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
@@ -221,31 +222,35 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => keys.add(e.key));
     window.addEventListener("keyup", (e) => keys.delete(e.key));
     window.addEventListener("blur", () => keys.clear());
-    // The ring on the ground at the gate: gold, breathing, brighter as he comes near.
-    const door = HOOPS_ST.doors[0]!;
-    const gold = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false }));
-    gold.position.set(door.x, 0.62, door.z);
-    scene.add(gold);
-    let here = false;
+    // A ring on the ground at every door: gold, breathing, brighter as he comes near.
+    const rings = STREET.doors.map((door) => {
+      const gold = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false }));
+      gold.position.set(door.x, STREET.y(door.x, door.z) + 0.12, door.z);
+      scene.add(gold);
+      return { door, gold };
+    });
+    let here: (typeof STREET.doors)[number] | null = null;
     const goIn = () => {
-      if (inside || !here) return;
+      const at = here;
+      if (inside || !at) return;
       inside = true;
       thumb.id = -1;
       keys.clear();
       show(false);
       enter.style.display = sign.style.display = "none";
       const boss = BOSS.name;
-      openCage(() => {
+      openGame(at.id, () => {
         // (He has beaten that one: another team is on the wall now. The street is built anew behind the last picture.)
-        if (cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at").concat([["at", "cage"]]))}`);
-        Object.assign(me, { heading: -Math.PI / 2 });
-        here = inside = false;
+        if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at").concat([["at", "cage"]]))}`);
+        Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
+        [here, inside] = [null, false];
       });
     };
     enter.onclick = goIn;
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
-    if (q.get("at") === "cage") Object.assign(me, { x: door.x - 1, z: door.z, heading: -Math.PI / 2 });
+    const from = STREET.doors.find((d) => d.id === q.get("at"));
+    if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
     (window as unknown as { WALK: unknown }).WALK = me;
     const others: Post[] = place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
     return (dt: number, t: number) => {
@@ -265,7 +270,7 @@ if (LIVE) {
         [me.x, me.z] = [x, z];
       }
       me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
-      const y = HOOPS_ST.y(me.x, me.z);
+      const y = STREET.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
       const wants = map.camBack(me.x, y, me.z, me.yaw, all);
@@ -274,13 +279,12 @@ if (LIVE) {
       if (Ht > W) c.to[1] = -3;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
-      const near = Math.hypot(me.x - door.x, me.z - door.z);
-      gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - near / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
-      const at = !!map.door(me.x, me.z);
+      for (const { door, gold } of rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
+      const at = map.door(me.x, me.z);
       if (at !== here) {
         here = at;
         enter.style.display = sign.style.display = at ? "block" : "none";
-        sign.textContent = `THE CAGE · one on one against ${nextMan().player.n}`;
+        if (at) sign.textContent = doorSays(at.id);
       }
     };
   }
