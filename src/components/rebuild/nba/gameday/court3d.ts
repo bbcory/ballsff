@@ -1782,7 +1782,8 @@ export class Court3D {
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
     const hit = b.state === "shot" && blockBy >= 0;
     // (Rolled away from everybody it is simply given to one of them, from half a court away sometimes: then it is thrown back to him, not gone and there.)
-    const back = arcadeMoves() && holder >= 0 && this.whose === "loose" && this.shown.distanceTo(at) > 7;
+    // (So is one that is another man's after a foul, across the floor: both stand where they are, only the ball changes.)
+    const back = arcadeMoves() && holder >= 0 && (this.whose === "loose" || (/^\d+$/.test(this.whose) && this.whose !== `${holder}`)) && this.shown.distanceTo(at) > 7;
     // (Until it is there, not only as it sets off.)
     const coming = back || (this.tossed > 0 && this.slipT < 1 && holder >= 0 && this.whose === `${holder}`);
     const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > (coming ? 60 : 24);
