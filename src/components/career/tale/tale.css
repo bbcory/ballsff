@@ -91,6 +91,9 @@
 .ct-pos button:disabled { opacity: .4; }
 .ct-skins { display: flex; justify-content: space-between; gap: .3rem; margin-top: .3rem; }
 .ct-skins button { width: 2.75rem; min-width: 0; flex: 0 1 2.75rem; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+/* (Eight across leaves each dot 35 points: a thumb gets 44 round it.) */
+.ct-skins button { position: relative; }
+.ct-skins button::before { content: ""; position: absolute; inset: -.3rem; border-radius: 50%; }
 .ct-skins button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--foreground); transform: scale(.82); }
 @media (max-height: 700px) and (orientation: portrait) { .ct-start { gap: .6rem; } .ct-start-side { gap: .55rem; } }
 @media (orientation: landscape) and (max-height: 560px) { .ct-start { flex-direction: row; } .ct-start-man { flex: 0 0 36%; height: auto; } .ct-start-side { flex: 1; min-width: 0; align-content: start; } .ct-start .cr-input { height: 2.6rem; } }
