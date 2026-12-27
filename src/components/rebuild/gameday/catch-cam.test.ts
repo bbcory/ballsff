@@ -114,11 +114,11 @@ describe("the thumb under a picture that turns", () => {
     const cam = thrown(), s = sees({ ball: BALL });
     cam.thumb(0, 1);
     run(cam, s, 0.6);
-    // Forty degrees round to the picture's right: where it was still means up the field, and he bears to the PICTURE's right, which from in front of
+    // Twenty degrees round to the picture's right: where it was still means up the field, and he bears to the PICTURE's right, which from in front of
     // him is the field's left.
-    const [x, y] = cam.thumb(Math.sin(0.7), Math.cos(0.7));
-    expect(x).toBeCloseTo(-Math.sin(0.7), 9);
-    expect(y).toBeCloseTo(Math.cos(0.7), 9);
+    const [x, y] = cam.thumb(Math.sin(0.35), Math.cos(0.35));
+    expect(x).toBeCloseTo(-Math.sin(0.35), 9);
+    expect(y).toBeCloseTo(Math.cos(0.35), 9);
     // A quarter turn and more: the new one.
     expect(cam.thumb(1, -0.2)).toEqual([-1, 0.2]);
     expect(cam.thumb(0, 1)).toEqual([-0, -1]);
@@ -223,6 +223,27 @@ describe("the thumb under a picture that turns", () => {
     } finally {
       Object.assign(END, was);
     }
+  });
+  // Found by Checking, Dec 26, 2026: he ran ahead with the thumb up, the picture came round at the throw, and the ball came short. Back toward the
+  // passer is up in that picture, less than a quarter turn from where the thumb was, so it counted as a roll of "ahead": wanted 120 degrees round, he went 60.
+  it("going for a ball in the picture from the front, thumb held from before: moved 100, 120 or 150 degrees from ahead as the picture shows it, he goes there", () => {
+    const deg = Math.PI / 180;
+    for (const d of [-150, -120, -100, 100, 120, 150]) {
+      const cam = thrown(), s = sees({ ball: BALL });
+      cam.thumb(0, 1);
+      run(cam, s, 1);
+      // (Ahead is the bottom of the picture now.)
+      const a = (-90 + d) * deg, [x, y] = cam.thumb(Math.cos(a), Math.sin(a));
+      expect(x).toBeCloseTo(-Math.cos(a), 9);
+      expect(y).toBeCloseTo(-Math.sin(a), 9);
+    }
+    // A thumb that is where it was says nothing new: he goes on ahead. For straight back he has to let go and push again, or come round by a side.
+    const cam = thrown(), s = sees({ ball: BALL });
+    cam.thumb(0, 1);
+    run(cam, s, 1);
+    expect(cam.thumb(0, 1)).toEqual([0, 1]);
+    expect(cam.thumb(Math.cos(60 * deg), Math.sin(60 * deg))[1]).toBeLessThan(0);
+    expect(cam.thumb(0, 1)).toEqual([-0, -1]);
   });
   it("a thumb that goes down in the middle of a turn means the picture that is coming", () => {
     const cam = thrown(), s = sees({ ball: BALL });

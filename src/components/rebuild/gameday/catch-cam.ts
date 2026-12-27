@@ -22,8 +22,13 @@ export const CATCH_VIEWS: readonly CatchView[] = ["behind", "qb", "ball"];
 export const VIEW_NAME: Readonly<Record<CatchView, string>> = { behind: "behind", qb: "QB", ball: "ball" };
 export const nextView = (v: CatchView): CatchView => CATCH_VIEWS[(CATCH_VIEWS.indexOf(v) + 1) % CATCH_VIEWS.length]!;
 
-/** How long the turn takes (seconds), how far a thumb that is down must move round before it counts as a new direction (radians), and how little is no thumb at all. */
-export const TURN = { secs: 0.4, change: Math.PI / 2, still: 0.1 } as const;
+/**
+ * How long the turn takes (seconds), how far a thumb that is down must move round before it counts as a new direction (radians), and how little is no
+ * thumb at all. `open`: the same while he is going for a ball in a picture that has come round under his thumb and stands. There the thumb that
+ * meant "ahead" points at the top of the picture and he runs toward its bottom, and a ball that comes short is behind him, at the top: with a quarter
+ * turn no thumb could send him back for it (found by Checking, Dec 26, 2026). With the ball in his hands nobody wants back, and a quarter turn it stays.
+ */
+export const TURN = { secs: 0.4, change: Math.PI / 2, open: (25 * Math.PI) / 180, still: 0.1 } as const;
 /**
  * The view from in front of him (the corner's view, air-shot.ts COVER, a little nearer). `back`, `height`, `ahead`: how far off, how high, how far past him
  * it looks, toward the passer. The spot where the ball is to be met lies between him and the camera, so the camera stays at least `past` yards beyond it
@@ -108,6 +113,7 @@ export class CatchCam {
    */
   private meant: { thumb: number; turned: number; ahead: boolean } | null = null;
   private last: number | null = null;
+  private has = false;
   constructor(view: CatchView = "behind") {
     this.view = view;
   }
@@ -147,6 +153,7 @@ export class CatchCam {
       if (this.meant) this.meant.ahead = false;
     }
     this.front = front;
+    this.has = s.has;
     this.u = cut ? (front ? 1 : 0) : Math.max(0, Math.min(1, this.u + ((front ? 1 : -1) * dt) / TURN.secs));
     // (A new line-up under a thumb that is down: it means what the new picture shows.)
     if (cut && this.meant && this.last !== null) this.meant = { thumb: this.last, turned: this.goal, ahead: false };
@@ -178,7 +185,7 @@ export class CatchCam {
    * round once he is seen from the other side, and less and less in between (seen from the side there is no left or right of his way). So a roll to
    * the picture's left takes him to the picture's left at every step of a turn. Let go, or moved more than a quarter turn from where it was put
    * down, it means what the picture shows; while the picture turns, the picture it is turning to: whoever puts his thumb somewhere new in a turn is
-   * ahead of the picture, not behind it.
+   * ahead of the picture, not behind it. (Going for a ball in a picture that has come round and stands, 25 degrees are enough: TURN.open.)
    *
    * Call it when the thumb moves; calling it in every picture while a thumb is down is right too.
    */
@@ -187,7 +194,9 @@ export class CatchCam {
     if (len < TURN.still) return (this.meant = null), (this.last = null), [right, up];
     const a = Math.atan2(up, right), now = this.turned;
     this.last = a;
-    if (!this.meant || Math.abs(wrap(a - this.meant.thumb)) > TURN.change) this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now };
+    // (Going for a ball, the picture round and standing: he steers by what he sees much sooner. See TURN.open.)
+    const q0 = this.meant, open = !!q0 && !this.has && !q0.ahead && now === this.goal && Math.cos(now - q0.turned) < 0;
+    if (!q0 || Math.abs(wrap(a - q0.thumb)) > (open ? TURN.open : TURN.change)) this.meant = { thumb: a, turned: this.goal, ahead: this.goal !== now };
     const q = this.meant, k = q.ahead ? 1 : Math.cos(now - q.turned);
     // (The picture it was meant in, or the thumb where it was put down: the thumb itself, to the last digit.)
     if (k === 1 || a === q.thumb) return Math.cos(q.turned) < 0 ? [-right, -up] : [right, up];
