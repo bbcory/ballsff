@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
@@ -473,7 +474,7 @@ export interface GroundLight {
 }
 
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number): THREE.Mesh {
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined): Promise<THREE.Mesh> {
   const pos: number[] = [];
   const side: number[] = [];
   const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
@@ -494,7 +495,14 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
-  const [paint, light] = [painting(p).solid(keep, aniso), lighting(p).solid(keep, 1)];
+  // (Painted and sent to the graphics chip a piece at a time, as the other streets' is.)
+  const a = painting(p);
+  await rest();
+  const paint = await sheetOf(a, keep, aniso, rest);
+  await rest();
+  const b = lighting(p);
+  await rest();
+  const light = await sheetOf(b, keep, 1, rest);
   // (Light and the stuff it lies on are numbers, not colors.)
   light.colorSpace = THREE.NoColorSpace;
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;

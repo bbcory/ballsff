@@ -1,5 +1,6 @@
 // Today's game on a Park place, or on the arena, by itself: /court.html?place=cage&arcade=1&at=2,5,8&name=cage
 //   place = cage | shore | gym (none = the arcade arena, for comparing); lite=1 the lighter build for weak phones
+//   night=1 the Shore after dark
 //   w, h, dpr the screen (844x390 at 2 = a phone on its side; 390x844 = upright); kit=0..7 which boss team's court it is
 //   game=1 a whole game end to end (else one basket, five on five); men=3 three a side; seed
 //   at = seconds into play to take pictures (also dunk, three, win); ax..lz put the camera somewhere; q=0..3 stepped down
@@ -11,6 +12,7 @@ import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { setParkCourt, setParkNight } from "@/lib/park/court";
 import type * as THREE from "three";
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -23,6 +25,8 @@ for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arca
   else localStorage.removeItem(k);
 // (arcade=0: the classic look on the arena, for comparing; the Park itself is arcade only.)
 localStorage.setItem("bb-arcade", q.get("arcade") === "0" ? "0" : "1");
+// (night=1: the Shore after dark.)
+if (q.get("night")) setParkNight(true), setParkCourt("shore", !!q.get("lite"));
 // (The arcade players: Park is arcade only.)
 await Promise.all([loadAthletes("nba"), courtMod.arcadeReady(), loadHero(1), loadHero(2)]);
 const names = [

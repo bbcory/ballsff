@@ -194,7 +194,7 @@ export const NEAR: readonly FullPerson[] = [
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */
 export type FigureHead = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun" | "bald" | "bun" | "tail" | "long";
 /** The courts' poses, and two of a step (figures.ts): walking, and walking with a box in both arms. */
-export type FigurePose = "fence" | "fold" | "film" | "pocket" | "sitA" | "sitB" | "rail" | "sitG" | "walk" | "carry";
+export type FigurePose = "fence" | "fold" | "film" | "pocket" | "sitA" | "sitB" | "rail" | "sitG" | "walk" | "carry" | "push";
 export interface FigureLook {
   id: string;
   age: number;

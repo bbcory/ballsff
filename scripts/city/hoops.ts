@@ -1,0 +1,448 @@
+// The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
+// them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
+// and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { finish, letters } from "@/components/park/courts/kit";
+import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
+import { loadInk } from "@/components/rebuild/athlete/arcade";
+import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { Picture } from "@/components/rebuild/nba/gameday/picture";
+import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
+import { faces } from "./corner-paint";
+import { shadowOf } from "./corner-scene";
+import { alive, loadFull, person } from "./full";
+import { BOSS } from "./hoops-paint";
+import { PLACES } from "./hoops-scene";
+import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { cageBoss, doorSays, openGame } from "./hoops-cage";
+import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
+import { FULL, NEAR } from "./people";
+import { across, leaves, MEET, saysWay, town } from "./town";
+
+const q = new URLSearchParams(location.search);
+const num = (k: string, d: number) => Number(q.get(k) ?? d);
+const FIT = q.get("fit") === "1";
+let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
+const night = q.get("hour") === "night";
+const WALK = q.get("walk") === "1";
+const LIVE = q.get("live") === "1" || WALK;
+if (WALK) Object.assign(BOSS, cageBoss());
+const stats: Record<string, unknown> = {};
+const said: string[] = [];
+const tell = (w: string) => void said.push(w);
+(window as unknown as Record<string, unknown>)[town.on ? "STATS_HOOPS" : "STATS"] = stats;
+(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !LIVE;
+try {
+  localStorage.setItem("bb-arcade", "1");
+} catch {
+  /* a browser that keeps nothing */
+}
+const r = town.r ?? new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: false, preserveDrawingBuffer: true });
+if (!town.on) {
+  r.setPixelRatio(num("pr", Math.min(2, window.devicePixelRatio || 1)));
+  r.setSize(W, Ht);
+}
+r.info.autoReset = false;
+await Promise.all([faces(), letters()]);
+const keep = <T extends { dispose(): void }>(o: T): T => o;
+const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+type Id = keyof typeof PLACES;
+/** A street standing: what is drawn, who moves in it, what holds one there, and how it goes away again. */
+async function stand(id: Id, rest?: () => Promise<void>) {
+  const trash: { dispose(): void }[] = [];
+  const own = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
+  const scene = new THREE.Scene();
+  const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
+  scene.add(place.group, ...place.lights);
+  scene.environment = env;
+  scene.environmentIntensity = night ? 0.12 : 0.3;
+  const street = id === "gym" ? GYM_ST : HOOPS_ST;
+  // A ring on the ground at every door: gold, breathing, brighter as he comes near.
+  const rings = (WALK ? street.doors : []).map((door) => {
+    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false })));
+    gold.position.set(door.x, street.y(door.x, door.z) + 0.12, door.z);
+    scene.add(gold);
+    return { door, gold };
+  });
+  const movers: ((dt: number) => void)[] = [];
+  // Whoever of the town's named people is here.
+  if (q.get("four") !== "0")
+    try {
+      const here = [...FULL, ...NEAR].filter((p) => place.spots[p.id]);
+      await loadFull([1], [...new Set(here.flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
+      for (const p of here) {
+        await rest?.();
+        const [x, y, z, turn] = place.spots[p.id]!;
+        const one = LIVE ? alive(p, night, 1, place.looks[p.id] ?? 0) : person(p, night, false, 1, place.looks[p.id] ?? 0);
+        own({ dispose: one.gone });
+        one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
+        one.ath.root.rotation.y = turn;
+        one.ath.root.updateMatrixWorld(true);
+        scene.add(one.ath.root, shadowOf(x, z, night, own, y));
+        if (LIVE) movers.push((dt) => one.step(dt, 0));
+      }
+    } catch (e) {
+      tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
+  return { id, scene, place, movers, street, rings, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
+}
+type Stand = Awaited<ReturnType<typeof stand>>;
+const t0 = performance.now();
+/** (With Coral Street walked in front of it: a few milliseconds of it between the pictures.) */
+const breath = () => {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < 5) return;
+    await new Promise((ok) => requestAnimationFrame(ok));
+    since = performance.now();
+  };
+};
+let now = await stand(q.get("place") === "gym" ? "gym" : "street", town.on ? breath() : undefined);
+stats["firstMs"] = Math.round(performance.now() - t0);
+Object.assign(stats, now.place.counts);
+
+const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
+
+let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void } | null = null;
+// The player in front, as on the first corner. (In one town with it: the very same one, in what he has on.)
+const his = town.on ? town.you?.() : null;
+if (his) you = { at: [view.you[0], view.you[2], view.you[3]], into: (s) => town.you?.()?.into(s), put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
+else if (q.get("man") !== "0")
+  try {
+    const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
+    await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
+    const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
+    const ath = new Athlete(6.5, ap.build, "arcade", true);
+    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+    const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+    keep(man);
+    // (Walking, his own legs take him.)
+    if (!WALK) ath.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+    const d = new Drive();
+    for (let i = 0; i < 90; i++) {
+      ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+      ath.finish(d, 1 / 60, i === 0);
+    }
+    const [x, y, z, turn] = view.you;
+    ath.root.position.set(x, y, z);
+    ath.root.rotation.y = turn;
+    ath.root.updateMatrixWorld(true);
+    const dark = shadowOf(x, z, night, keep);
+    now.scene.add(ath.root, dark);
+    let [clock, pace, first] = [0, 0, true];
+    you = {
+      at: [x, z, turn],
+      into: (s) => void s.add(ath.root, dark),
+      put(px, py, pz, heading) {
+        ath.root.position.set(px, py, pz);
+        ath.root.rotation.y = heading;
+        dark.position.set(px, py + 0.06, pz);
+      },
+      step(dt, speed) {
+        clock += dt;
+        const was = pace;
+        pace += (speed - pace) * Math.min(1, dt * 8);
+        ath.move({ dt, vf: pace / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+        ath.finish(d, dt, first);
+        first = false;
+        ath.root.updateMatrixWorld(true);
+      },
+    };
+  } catch (e) {
+    tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
+  }
+
+const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000);
+cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
+cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
+const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
+const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? new Picture(4, finish(grade)) : null;
+if (!town.on) picture?.resize(r);
+const draw = () => {
+  r.toneMappingExposure = night ? 1.12 : 1.0;
+  r.info.reset();
+  if (picture) picture.render(r, now.scene, cam);
+  else r.render(now.scene, cam);
+};
+/** A street drawn once, out of sight, before anybody goes there: what a first picture costs is paid here and not at the corner. */
+const seen = (s: Stand) => {
+  const [was, culled] = [now, [] as THREE.Object3D[]];
+  // (All of it, also what would be behind the camera.)
+  s.scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
+  now = s;
+  draw();
+  now = was;
+  for (const o of culled) o.frustumCulled = true;
+};
+/**
+ * At most two streets stand (the lead's rule for the town): the one he is in, and the one whose way in is nearest to him. When that changes the old
+ * one is let go and the new one is built piece by piece between the pictures, a few milliseconds at a time.
+ */
+let next: Stand | null = null;
+/** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
+let nextId: Id | "coral" | null = town.on ? "coral" : null;
+let building: Id | "coral" | null = null;
+/** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
+const NEAR_BY = num("near", 1e9);
+async function ready(id: Id | "coral" | null) {
+  if (building || nextId === id) return;
+  if (nextId === "coral") town.coral?.gone();
+  next?.gone();
+  next = nextId = null;
+  if (!id) return;
+  building = id;
+  let since = performance.now();
+  const t = since;
+  /** The longest pieces of it (ms), for STATS. */
+  const pieces: [string, number][] = [];
+  const rest = async () => {
+    if (performance.now() - since < 5) return;
+    pieces.push([new Error().stack?.split("\n")[2]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(performance.now() - since)]);
+    await new Promise((ok) => requestAnimationFrame(ok));
+    since = performance.now();
+  };
+  if (id === "coral") {
+    await town.coral?.build(rest);
+    draw();
+  } else await other(id, rest, pieces);
+  nextId = id;
+  building = null;
+  (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([id, Math.round(performance.now() - t), pieces.sort((a, b) => b[1] - a[1]).slice(0, 8)]);
+}
+async function other(id: Id, rest: () => Promise<void>, pieces: [string, number][]) {
+  const s = await stand(id, document.title === "done" ? rest : undefined);
+  await rest();
+  const c0 = performance.now();
+  await r.compileAsync(s.scene, cam);
+  pieces.push(["shaders, not in the way", Math.round(performance.now() - c0)]);
+  await new Promise((ok) => requestAnimationFrame(ok));
+  s.place.tick(num("t", 40));
+  const d0 = performance.now();
+  seen(s);
+  // (The screen never shows it: this is what stands on it again.)
+  if (!town.on || town.at === "hoops") draw();
+  pieces.push(["first picture", Math.round(performance.now() - d0)]);
+  next = s;
+}
+/** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
+if (town.on) {
+  await r.compileAsync(now.scene, cam);
+  now.place.tick(num("t", 40));
+  seen(now);
+  town.draw?.();
+}
+for (let i = 0; i < (town.on ? 0 : 12); i++) {
+  now.place.tick(num("t", 40) + i / 30);
+  draw();
+  if (i % 4 === 0) await new Promise((ok) => requestAnimationFrame(ok));
+}
+/** Every picture the scene holds, once each, with their smaller copies (as scripts/park/court.ts counts them). */
+const count = () => {
+  const seen = new Map<string, number>();
+  const take = (v: unknown) => {
+    const x = v as THREE.Texture | null;
+    if (!x || !(x as { isTexture?: boolean }).isTexture) return;
+    const im = x.image as { width?: number; height?: number } | undefined;
+    if (!im?.width || !im.height) return;
+    seen.set(x.uuid, im.width * im.height * 4 * (x.generateMipmaps ? 4 / 3 : 1));
+  };
+  now.scene.traverse((o) => {
+    const ms2 = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(ms2) ? ms2 : ms2 ? [ms2] : []) {
+      for (const v of Object.values(m)) take(v);
+      for (const v of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) take((v as THREE.IUniform).value);
+    }
+  });
+  Object.assign(stats, { hour: night ? "night" : "day", draws: r.info.render.calls, triangles: r.info.render.triangles, pictures: seen.size, MB: +([...seen.values()].reduce((a, b) => a + b, 0) / 1048576).toFixed(1), programs: r.info.programs?.length ?? 0, said });
+};
+if (!town.on) count();
+/** What the graphics chip holds right now. */
+(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [now.id, nextId] : [now.id], building });
+if (!town.on) document.title = "done";
+if (LIVE) {
+  let last = performance.now();
+  /** The real game is on: the street stands still and costs nothing. */
+  let inside = false;
+  const step = WALK && you ? strolls(you) : null;
+  const go = (at: number) => {
+    requestAnimationFrame(go);
+    // (Never backwards: a picture's own time can be a little before the moment this was started.)
+    const dt = Math.min(0.1, Math.max(0, (at - last) / 1000));
+    last = at;
+    if (inside || (town.on && town.at !== "hoops")) return;
+    now.place.tick(num("t", 40) + at / 1000);
+    for (const m of now.movers) m(dt);
+    step?.(dt, at / 1000);
+    draw();
+  };
+  requestAnimationFrame(go);
+
+  /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
+  function strolls(u: NonNullable<typeof you>) {
+    let map = walksOn(now.street);
+    const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
+    const round = { side: 0 };
+    const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
+    const keys = new Set<string>();
+    const el = (tag: string, css: string) => {
+      const e = document.createElement(tag);
+      e.style.cssText = "position:fixed;z-index:8;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;" + css;
+      document.body.append(e);
+      return e;
+    };
+    const ring = el("div", "width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none");
+    const knob = el("div", "width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none");
+    const enter = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)") as HTMLButtonElement;
+    enter.textContent = "Go in";
+    const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+    const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "hoops") ? "block" : "none");
+    const cv = r.domElement;
+    cv.style.touchAction = "none";
+    const move = () => {
+      const len = Math.hypot(thumb.dx, thumb.dy), k = len > 56 ? 56 / len : 1;
+      Object.assign(knob.style, { left: `${thumb.x0 + thumb.dx * k}px`, top: `${thumb.y0 + thumb.dy * k}px` });
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      if (thumb.id >= 0 || e.clientX > window.innerWidth * 0.6) return;
+      Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+      cv.setPointerCapture(e.pointerId);
+      Object.assign(ring.style, { left: `${e.clientX}px`, top: `${e.clientY}px` });
+      move();
+      show(true);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== thumb.id) return;
+      [thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0];
+      move();
+    });
+    const off = (e: PointerEvent) => {
+      if (e.pointerId === thumb.id) (thumb.id = -1), show(false);
+    };
+    cv.addEventListener("pointerup", off);
+    cv.addEventListener("pointercancel", off);
+    window.addEventListener("keydown", (e) => keys.add(e.key));
+    window.addEventListener("keyup", (e) => keys.delete(e.key));
+    window.addEventListener("blur", () => keys.clear());
+    // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
+    // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
+    const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
+    let [bend, turning, pushed, pushing] = [0, false, 0, false];
+    const corner = (to: (typeof now.street.exits)[number]) => {
+      if (turning) return;
+      turning = true;
+      blink.style.opacity = "1";
+      setTimeout(async () => {
+        // (Not standing yet, for somebody who ran: it stays dark until it does.)
+        while (next?.id !== to.to || building) (void ready(to.to), await new Promise((ok) => setTimeout(ok, 30)));
+        [now, next] = [next, now];
+        nextId = next.id;
+        map = walksOn(now.street);
+        u.into(now.scene);
+        [here, bend] = [null, turnTo(pushed, Math.atan2(to.on[1], to.on[0]))];
+        enter.style.display = sign.style.display = "none";
+        Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: Math.PI });
+        me.back = map.camBack(me.x, now.street.y(me.x, me.z), me.z, me.yaw, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
+        blink.style.opacity = "0";
+        turning = false;
+      }, 150);
+    };
+    let here: (typeof now.street.doors)[number] | null = null;
+    // Coral Street, past the top of this one: out there, and in again from there.
+    let way = "";
+    const leave = () => {
+      [here, enter.style.display, sign.style.display] = [null, "none", "none"];
+      town.cross("coral", me.x, bend || pushing ? pushed : null);
+    };
+    town.there.coral = () => nextId === "coral" && !building;
+    if (town.on)
+      town.come.hoops = (x, push2) => {
+        const size = r.getSize(new THREE.Vector2());
+        if (size.x !== W || size.y !== Ht) ([W, Ht] = [size.x, size.y]), (cam.aspect = W / Ht), cam.updateProjectionMatrix();
+        (window as unknown as { WALK: unknown }).WALK = me;
+        // (Not from there: out of a door, or put here.)
+        if (Number.isFinite(x)) {
+          // (It is Hoops Street that stands beside Coral Street, always.)
+          map = walksOn(now.street);
+          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
+          pushed = push2 ?? 0;
+        }
+        u.into(now.scene);
+        show(thumb.id >= 0);
+      };
+    const goIn = () => {
+      const at = here;
+      if (inside || !at) return;
+      inside = true;
+      thumb.id = -1;
+      keys.clear();
+      show(false);
+      enter.style.display = sign.style.display = "none";
+      const boss = BOSS.name;
+      openGame(at.id, night, () => {
+        // (He has beaten that one: another team is on the wall now. The street is built anew behind the last picture.)
+        if (at.id === "cage" && cageBoss().name !== boss) return void location.replace(`${location.pathname}?${new URLSearchParams([...q].filter(([k]) => k !== "at" && k !== "place").concat([["at", "cage"]]))}`);
+        Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
+        [here, inside] = [null, false];
+      });
+    };
+    enter.onclick = goIn;
+    window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
+    // Out of the gate again.
+    const from = now.street.doors.find((d) => d.id === q.get("at"));
+    if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
+    if (!town.on) (window as unknown as { WALK: unknown }).WALK = me;
+    return (dt: number, t: number) => {
+      const held = (k: string) => (keys.has(k) ? 1 : 0);
+      const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
+      const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
+      pushing = p.much > 0;
+      if (p.much <= 0) bend = 0;
+      else if (!bend) pushed = Math.atan2(p.y, p.x);
+      if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
+      const want = turning ? 0 : paceOf(p.much);
+      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
+      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+      const all = [...others, ...walkers];
+      [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
+      let went = 0;
+      if (want > 0 && dt > 0) {
+        const way = goes(p, me.yaw);
+        me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
+        const [x, z] = map.walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round);
+        went = Math.hypot(x - me.x, z - me.z) / dt;
+        [me.x, me.z] = [x, z];
+      }
+      const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
+      if (out) corner(out);
+      if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
+      me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
+      const y = now.street.y(me.x, me.z);
+      u.put(me.x, y, me.z, me.heading);
+      u.step(dt, went);
+      const wants = map.camBack(me.x, y, me.z, me.yaw, all);
+      me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
+      const c = map.camAt(me.x, y, me.z, me.yaw, me.back);
+      if (Ht > W) c.to[1] = -3;
+      cam.position.set(...c.from);
+      cam.lookAt(...c.to);
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.z, me.heading, true) : "";
+      if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
+      // (Which street is the nearest from here.)
+      const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));
+      const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
+      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
+      else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
+      for (const { door, gold } of now.rings) gold.material.opacity = Math.min(1, 0.45 + Math.max(0, 1 - Math.hypot(me.x - door.x, me.z - door.z) / 30) * 0.5) * (0.82 + 0.18 * Math.sin(t * 3));
+      const at = map.door(me.x, me.z);
+      if (at !== here) {
+        here = at;
+        enter.style.display = sign.style.display = at ? "block" : "none";
+        if (at) sign.textContent = doorSays(at.id);
+      }
+    };
+  }
+}

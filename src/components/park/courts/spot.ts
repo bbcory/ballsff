@@ -34,6 +34,8 @@ export interface PlaceCtx {
   scene: THREE.Scene;
   /** ONE ON ONE at the Cage: how many he has won in a row as this game opens (lib/park/court.ts). Left out = none. */
   row?: number;
+  /** After dark (a place that has only one hour doesn't look). */
+  night?: boolean;
 }
 
 export interface Lights {
