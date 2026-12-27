@@ -9,8 +9,9 @@ describe("a runner's move", () => {
     const r = new RunOne(), m = move({ way: -1 });
     expect(r.step(m, 3)!.id.endsWith("L")).toBe(true);
     expect(r.step(m, 3)).toBeNull();
-    expect(r.step({ ...m, won: true }, 3)).toBeNull();
-    expect(r.won).toEqual({ id: r.last, side: -1, at: 1 });
+    expect(r.step({ ...m, won: true }, 3, 7.5)).toBeNull();
+    // (When it was decided, not when he began: whoever misses, misses now.)
+    expect(r.won).toEqual({ id: r.last, side: -1, at: 7.5 });
   });
   it("the big ones only with a man near him, and one that beats somebody always", () => {
     expect(of("small", moveLook(move({}), 12, 0, undefined)!.id)).toBe(true);
