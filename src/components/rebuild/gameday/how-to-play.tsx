@@ -27,12 +27,12 @@ const ART: ReactNode[] = [
     <circle cx="150" cy="72" r="24" className="fill-none stroke-foreground/50" strokeWidth="2" />
     {dot(158, 62, "fill-foreground", 9)}
   </svg>,
-  // Play call: three cards.
+  // Play call: the four suggested cards.
   <svg key="c" viewBox="0 0 200 110" className="h-full w-full">
-    {[18, 76, 134].map((x, i) => (
+    {[9, 57, 105, 153].map((x, i) => (
       <g key={x}>
-        <rect x={x} y="26" width="48" height="60" rx="8" className={i === 1 ? "fill-primary/25 stroke-primary" : "fill-none stroke-foreground/40"} strokeWidth="2" />
-        <path d={i === 0 ? `M${x + 24} 74 L${x + 24} 44` : i === 1 ? `M${x + 14} 74 L${x + 14} 52 L${x + 34} 44` : `M${x + 34} 74 L${x + 34} 36`} className="fill-none stroke-foreground" strokeWidth="2" />
+        <rect x={x} y="26" width="38" height="60" rx="8" className={i === 1 ? "fill-primary/25 stroke-primary" : "fill-none stroke-foreground/40"} strokeWidth="2" />
+        <path d={i === 0 ? `M${x + 19} 74 L${x + 19} 44` : i === 1 ? `M${x + 11} 74 L${x + 11} 52 L${x + 28} 44` : i === 2 ? `M${x + 28} 74 L${x + 28} 36` : `M${x + 10} 74 L${x + 10} 56 L${x + 28} 56`} className="fill-none stroke-foreground" strokeWidth="2" />
       </g>
     ))}
   </svg>,
@@ -108,7 +108,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
   const last = i === CARDS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>
-      <div className="w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[100dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             How to play · {i + 1} of {CARDS.length}
@@ -126,7 +126,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
             </p>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="sticky -bottom-4 -mb-4 mt-1 flex items-center gap-2 bg-background pb-4 pt-2">
           <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="h-12 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-30">
             Back
           </button>
