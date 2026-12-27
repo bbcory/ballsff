@@ -198,7 +198,7 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
 
 ## Park football: over a tackler's head (Dec 26)
-`pk_fpark.py`, pack nfl-fpark. Drawn and through the bar; **no game plays it yet**, because Park football has no screen.
+`pk_fpark.py`, pack nfl-fpark. Hooked up at the Lot (stage3d.ts `overhead`): the side with the ball on fire (`sim.lit.o`) and the hurdle said clean. To see it: `lot-film.html?arcade=1&only=head`.
 - `pkOver`: a hand on the man's back, a whole turn in the air, and he runs on. `pkUnder`: the man he goes over. For a side on fire only.
 - When: the hurdle starts as `hurdle4`, whose first 8 frames it shares. On `beat:hurdle:<runner>:<tackler>:2` (clean) show `pkOver` with
   `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
@@ -267,3 +267,4 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **Up again** in B and C (`Rig.goOn`): from the moment the rules let him run he goes on from where he is seen and makes up the rest at 7 yards a second. `asame.html?arcade=1&on=1&feel=C&n=3` plays balls one after the other and lists everybody who goes farther in one picture than he runs (`leaps`: none).
 - **Room**: football's packs may be 1.5 MB together (packs.test.ts). What is drawn and asked for by nothing stands as `@rests` in its pk_ file and is not packed: `adSide`, `adBack`, `adOn`, `ldHit`, `cbWhiff`, `cbOver`.
 - **Close up** (nearer than 1.6 yards) the lunge is `ovGrab`: one step into him and both arms round him; `ovLunge` needs room.
+- In spins and jukes a foot on the grass is held like in running (athlete.ts `steps`). Letting go of it there was tried and taken out: in real downs it slid twice as far. The bar plays them at the speed they are drawn for, so it gives them more room for that. nfl-jukes2 is built by its own line at the top of pk_jukes2.py, not by build_packs.py, or its two dives are lost.

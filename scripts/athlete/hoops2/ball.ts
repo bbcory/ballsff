@@ -75,4 +75,6 @@ if (rows.length && q.get("to")) {
   await fetch(`/shot?name=hoops2/${q.get("to")}`, { method: "POST", body: await new Promise<Blob>((r) => out.toBlob((b) => r(b!), "image/png")) });
 }
 const kinds: Record<string, Any> = {}; for (const f of faults.sort((a, b) => b.bad - a.bad)) { const k = (kinds[f.what] ??= { times: 0, pictures: 0, worst: [] }); k.times++; k.pictures += f.long; if (k.worst.length < num("list", 6)) k.worst.push(`${f.at} (${f.long}) ${f.say}`); }
-(window as Any).ball = { possessions: total, seconds: +(steps / 60).toFixed(0), held, tops, kinds, say }; document.title = "done";
+// (By the move he is in: how often and for how many pictures, what the ball does in it, and where it is worst.)
+const moves: Record<string, Any> = {}; for (const f of faults) { if (!/^in |leaves the|jumps|turns/.test(f.what)) continue; const id = f.say.split(" ").at(-1)!, m = (moves[`${id} | ${f.what}`] ??= { times: 0, pictures: 0, worst: 0, at: f.at }); m.times++; m.pictures += f.long; if (f.bad > m.worst) (m.worst = +f.bad.toFixed(2)), (m.at = f.at); }
+(window as Any).ball = { moves: Object.entries(moves).sort((a, b) => b[1].pictures * b[1].worst - a[1].pictures * a[1].worst).slice(0, num("top", 30)).map(([k, m]) => `${k}: ${m.times} times, ${m.pictures} pictures, ${m.worst} at ${m.at}`), possessions: total, seconds: +(steps / 60).toFixed(0), held, tops, kinds, say }; document.title = "done";

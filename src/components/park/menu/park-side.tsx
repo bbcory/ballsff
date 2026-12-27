@@ -138,7 +138,7 @@ export function ParkSide({ next, who, court, cut, feature, doors, teams, record,
   return (
     <>
       {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
-      <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
+      <div className={`pk-page grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>

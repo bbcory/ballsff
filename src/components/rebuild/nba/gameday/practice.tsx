@@ -25,7 +25,7 @@ import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { parkBoard } from "@/lib/park/game/rules";
-import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
+import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle, setSoon, soonFill } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
@@ -816,7 +816,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && !s.arc.rules.plays && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
         setWord({ id: ev.n, text: "HE LOST YOU", good: false });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
-        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : "TOO SOON") : "REACHED", good: false });
+        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : s.park ? "EARLY" : "TOO SOON") : "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
         setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
@@ -1025,9 +1025,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           mt.dataset["grade"] = "";
           if (mt.dataset["in"] !== zone) {
             mt.dataset["in"] = zone;
-            if (shootBtn.current) shootBtn.current.dataset["in"] = zone;
+            if (shootBtn.current && !s.park) shootBtn.current.dataset["in"] = zone;
             // A tick in the thumb the moment the bar reaches gold.
             if (zone === "best") buzz("light");
+          }
+          // (Park: the button fills up to the gold as the bar does, and is gold only then. arcade-hud.tsx.)
+          if (s.park && shootBtn.current) {
+            const to = sh.ideal - Math.max(sh.pw, 1.2), is = zone === "best" || zone === "late" ? zone : sh.t < sh.ideal ? "soon" : "";
+            if (is === "soon") setSoon(shootBtn.current, soonFill(to - sh.t, to));
+            if (shootBtn.current.dataset["in"] !== is) shootBtn.current.dataset["in"] = is;
           }
           meterFill.current!.style.height = at(sh.t);
           meterGood.current!.style.bottom = at(sh.ideal - sh.gw);

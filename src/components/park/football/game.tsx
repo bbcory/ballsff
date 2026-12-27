@@ -169,7 +169,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
             <>
               <p className="max-w-xs text-[13px] text-muted-foreground">This is taking longer than it should.</p>
               <button type="button" onClick={onLeave} className="min-h-11 rounded-2xl border border-border px-5 font-bold">
-                Go back
+                Back
               </button>
             </>
           )}
@@ -424,12 +424,12 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
           </button>
           {!drive && (
             <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
-              Run it back
+              Play again
             </button>
           )}
           {next && (
             <button type="button" onClick={() => onNext(next.id)} className={`${big} bg-primary text-primary-foreground`}>
-              Next team: {next.name}
+              Next: {next.name}
             </button>
           )}
         </div>
@@ -493,6 +493,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
   return (
     <>
       <PlayField
+        park
         sim={sim}
         kit={kit}
         side={theirs ? "d" : "o"}

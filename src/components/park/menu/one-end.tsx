@@ -31,7 +31,7 @@ export const coverEnd = (score: number, was: number) => {
   return score > was ? "New best" : short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
 };
 /** Under a ball that was worth nothing: what became of it. */
-const LOST: Record<BallFacts["kind"], string> = { caught: "", saved: "", dropped: "Dropped", picked: "Picked", knocked: "Swatted", missed: "Missed" };
+const LOST: Record<BallFacts["kind"], string> = { caught: "", saved: "", dropped: "Dropped", picked: "Picked off", knocked: "Swatted", missed: "Missed" };
 
 export function OneEnd({ balls, kinds, score, was, cover = false, onAgain, onLeave }: {
   /** The points of each ball, in order. */
