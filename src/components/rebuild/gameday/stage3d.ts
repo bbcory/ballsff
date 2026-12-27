@@ -3270,8 +3270,8 @@ export class Stage {
    *  (No fireworks as in a game: the next ball is up before they would be.) */
   /** TWO ON TWO and ONE ON ONE, the ball is over: who won it shows it, who lost it takes it (arcade). Never the same one twice running. */
   private beats = { won: "", lost: "" };
-  beat(won: string | null, lost: string | null) {
-    for (const [who, list, k] of [[won, ["clArms", "clRoar", "clFlex", "clHammer", "gsPoint"], "won"], [lost, ["idKnees", "frArms", "ctDrop2", "idHips"], "lost"]] as const) {
+  beat(won: string | null, lost: string | null, /** The winner has the ball in his hand. */ holds = false) {
+    for (const [who, list, k] of [[won, holds ? ["clArms", "gsPoint", "clPump"] : ["clArms", "clRoar", "clFlex", "clHammer", "gsPoint"], "won"], [lost, ["idKnees", "frArms", "ctDrop2", "idHips"], "lost"]] as const) {
       const r = who ? this.rigs.get(who) : undefined;
       if (!r) continue;
       // (Only a drawing that is there by now; asking for one brings it for the next time.)

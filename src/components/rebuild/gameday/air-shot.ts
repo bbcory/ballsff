@@ -61,10 +61,10 @@ function beatShot(s: AirPractice, base: CamWant): CamWant {
   if (!s.beating) return base;
   const p = s.beatPair, w = p.won ? s.byId.get(p.won) : undefined, l = p.lost ? s.byId.get(p.lost) : undefined, a = w ?? l, b = l ?? w;
   if (!a || !b) return base;
-  const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), back = Math.max(6.5, Math.min(30, 4.5 + dx * 1.3 + dy * 0.5));
+  const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), back = Math.max(5, Math.min(30, 3.2 + dx * 1.3 + dy * 0.5));
   // (The nearer of the two to the camera, whichever way it looks.)
   const fy = Math.cos(base.orbit ?? 0) >= 0 ? Math.min(a.y, b.y) : Math.max(a.y, b.y);
-  return { ...base, fx: (a.x + b.x) / 2, fy, back, height: 3.1 + back * 0.17, ahead: dy / 2 + 1.5, lookUp: 0, speed: 4, pan: 1 };
+  return { ...base, fx: (a.x + b.x) / 2, fy, back, height: 2.7 + back * 0.18, ahead: dy / 2 + 1.5, lookUp: 0, speed: 4, pan: 1 };
 }
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {

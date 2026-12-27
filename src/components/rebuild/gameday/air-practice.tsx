@@ -435,7 +435,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.beating && beatOf !== s.end) {
           beatOf = s.end;
           const p = s.beatPair;
-          stage.beat(p.won, p.lost);
+          stage.beat(p.won, p.lost, !!p.won && s.free.held === p.won);
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;

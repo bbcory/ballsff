@@ -129,6 +129,8 @@ const routeFor = (rng: Rng, kind: Throw) => {
 const BEATEN = 0.9;
 /** The beat after a play (seconds). */
 export const BEAT = 1.1;
+/** After a great catch he has run with and been brought down: shorter. */
+export const BEAT_RUN = 0.8;
 /** Seconds the turn at the end of the field takes. */
 export const TURN = 2.8;
 /** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
@@ -292,11 +294,16 @@ export class AirPractice extends PlaySim {
   /** (Never where somebody runs with it: after a catch his thumb is his at once. With two phones never: a tap on one would set the two apart.) */
   protected get shows() {
     const e = this.end;
-    return this.feel !== "A" && !!e && !this.carry && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
+    // (A great catch he ran with has its beat once he is brought down; over the line he has his dance.)
+    const great = !!e && (e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over);
+    return this.feel !== "A" && !!e && (!this.carry || (great && this.carry.over === "tackled")) && (e.kind === "knocked" || e.kind === "picked" || ((e.kind === "caught" || e.kind === "saved") && (e.timed === "perfect" || e.over)));
   }
   /** It is on now. */
+  private get beat9() {
+    return this.carry ? BEAT_RUN : BEAT;
+  }
   get beating() {
-    return this.settled >= 0 && !this.skipped && this.t - this.settled < BEAT;
+    return this.settled >= 0 && !this.skipped && this.t - this.settled < this.beat9;
   }
   /** Who shows it and who takes it: the man with the ball's end of it, and the corner nearest to him if one was in it. */
   get beatPair(): { won: string | null; lost: string | null } {
@@ -311,7 +318,7 @@ export class AirPractice extends PlaySim {
     return his ? { won: m.id, lost: corner } : { won: corner, lost: m.id };
   }
   get ready() {
-    return this.allUp && (!this.shows || this.skipped || (this.settled >= 0 && this.t - this.settled >= BEAT));
+    return this.allUp && (!this.shows || this.skipped || (this.settled >= 0 && this.t - this.settled >= this.beat9));
   }
   /** The play is over and everybody in it is on his feet. */
   protected get allUp(): boolean {
