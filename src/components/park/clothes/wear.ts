@@ -680,7 +680,11 @@ function clothSheet(): THREE.Texture {
   if (sheet) return sheet;
   if (!CLOTH_FILE || typeof Image === "undefined" || typeof document === "undefined") return noSheet();
   // (Plain cloth until it is there: one black point says that nothing is printed.)
-  const t = (sheet = noSheet().clone());
+  // (A plain texture from the start: a copy of one made from raw points would expect raw points for ever, and lose the drawings.)
+  const one = document.createElement("canvas");
+  one.width = one.height = 1;
+  one.getContext("2d")?.fillRect(0, 0, 1, 1);
+  const t = (sheet = new THREE.Texture(one));
   t.needsUpdate = true;
   const im = new Image();
   im.src = `/rebuild-data/arcade/${CLOTH_FILE}`;
@@ -688,7 +692,7 @@ function clothSheet(): THREE.Texture {
     .decode()
     .then(() => {
       t.dispose();
-      Object.assign(t, { isDataTexture: false, image: im, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, flipY: false, colorSpace: THREE.NoColorSpace });
+      Object.assign(t, { image: im, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, flipY: false, colorSpace: THREE.NoColorSpace });
       t.needsUpdate = true;
     })
     .catch(() => void (sheet = null));
