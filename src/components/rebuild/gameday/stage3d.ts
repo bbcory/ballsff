@@ -28,7 +28,7 @@ import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, SLIDES } from "./run-after";
-import { RunOne } from "./run-one";
+import { RunOne, STRUT, struts } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
@@ -3101,7 +3101,13 @@ export class Stage {
     if (with_) {
       const near = Math.min(99, ...w.men.filter((x) => x.side !== m.side && x.down <= 0).map((x) => Math.hypot(x.x - m.x, x.y - m.y))), look = (this.runs ??= new RunOne()).step(move, near);
       if (look && (!r.doing || /^(juke|spin|hurdle|lnRun)/.test(r.doing))) r.show(look.id, { in: 0.06, out: 0.14, secs: look.secs, from: look.from });
-    } else if (w.held === null) this.runs?.step(null, 99);
+      // (Nobody can get him any more: knees high into the end zone.)
+      const field = sim as unknown as { goal: number; goesFor: 1 | -1 }, home = struts((field.goal - m.y) * field.goesFor, near, Math.hypot(m.vx, m.vy), !!r.runs) && has("rnHighStep", "nfl");
+      if (home !== !!r.runs) r.runs = home ? { kind: "home", at: this.now, from: this.now, ways: STRUT } : null;
+    } else {
+      if (w.held === null) this.runs?.step(null, 99);
+      r.runs = null;
+    }
     // (Over a man he is in his hurdle from the ground to the ground: not the jump for a ball.)
     if (with_ && m.leap && move?.kind === "hurdle" && r.doing.startsWith("hurdle")) return;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);

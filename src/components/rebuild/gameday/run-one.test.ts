@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
-import { LOOKS, moveLook, RunOne } from "./run-one";
+import { LOOKS, moveLook, RunOne, struts } from "./run-one";
 
 const move = (o: Partial<RunMove>): RunMove => ({ kind: "juke", at: 1, way: 1, turn: 1.5, speed: 9, foe: null, won: false, ...o });
 const of = (kind: keyof typeof LOOKS, id: string) => LOOKS[kind].some((x) => id === x.id || id === `${x.id}L` || id === `${x.id}R`);
@@ -35,6 +35,13 @@ describe("a runner's move", () => {
       }
     }
     for (const l of Object.values(LOOKS)) for (const m of l) expect(m.secs).toBeLessThan(0.8);
+  });
+  it("knees high only for the last yards with nobody near, and it doesn't flicker", () => {
+    expect(struts(9, 8, 8, false)).toBe(true);
+    expect(struts(20, 30, 8, false)).toBe(false);
+    expect(struts(9, 5, 8, false)).toBe(false);
+    expect(struts(8, 5, 8, true)).toBe(true);
+    expect(struts(8, 3, 8, true)).toBe(false);
   });
   it("the next ball begins at nought again, and he still has them", () => {
     const r = new RunOne();
