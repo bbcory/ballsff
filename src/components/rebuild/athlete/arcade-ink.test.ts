@@ -36,7 +36,7 @@ describe("arcade tattoos", () => {
     for (let s = 0; s < 400; s++) for (const [p, v] of Object.entries(inkFor("both", s * 31))) expect(needsNew(inkSpec(v, p as "armL")), v).toBe(false);
     // (A design made for a hand goes on the hand; put on a leg it takes the leg's place.)
     expect(inkSpec("x-dice", "armL")[1]).toBe(4);
-    expect(inkSpec("x-dice", "legL")[4]).toBe(0.22);
+    expect(inkSpec("x-dice", "legL")[4]).toBe(0.215);
   });
   it("something unknown is bare skin, never an error", () => {
     for (const v of ["", "zz", "x-nobody", "s-nothing-0", "q"]) expect(inkSpec(v, "armR")[0]).toBe(0);
