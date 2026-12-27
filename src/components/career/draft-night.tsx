@@ -48,7 +48,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>
-        <p>{undrafted ? "Every team passed. The calls for undrafted players start in about a minute." : `${now.pos}, ${now.from}`}</p>
+        <p>{undrafted ? "Every team passed. The calls for undrafted players start in about a minute." : [now.pos, now.from].filter(Boolean).join(", ")}</p>
         {now.traded && !undrafted && <em>{now.traded}</em>}
         {hit && now.say && <p className="cr-draft-say">{now.say}</p>}
       </div>

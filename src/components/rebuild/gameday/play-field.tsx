@@ -282,7 +282,10 @@ export function PlayField({
   career,
   opening,
   park = false,
+  throws = false,
 }: {
+  /** The passer's men have a button each, low on the right (the Lot's): no hard-or-high switch there, and what else stands there stands above them. */
+  throws?: boolean;
   /** Park's Lot: its own words for early and late (duel-hud.ts). */
   park?: boolean;
   /** A game about to start (its own key): the short scene before the first snap may play (pregame/opening.tsx). Never given online or in practice. */
@@ -1447,7 +1450,7 @@ export function PlayField({
         ) : career?.job === "qb" && phase === "run" && !mineNow ? null : phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
-            <div className="flex items-end gap-2.5">
+            <div className={`flex items-end gap-2.5 ${throws ? "mb-[88px] portrait:mb-[172px]" : ""}`}>
               {arc && arcNow.dodge && <DodgeButton sim={() => simRef.current} />}
               {/* (Arcade: never more than two things under this thumb. LOCK aim is in the settings, THROW AWAY comes when it's time.) */}
               {(!arc || (arcNow.away && !arcNow.dodge)) && <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
@@ -1459,10 +1462,10 @@ export function PlayField({
                 <span className="text-sm">{isFree ? "FREE" : "LOCK"}</span>
                 <span className="font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">aim</span>
               </button>}
-              <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
+              {!throws && <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
                 <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>
                 <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>
-              </button>
+              </button>}
             </div>
           </div>
         ) : phase === "run" ? (

@@ -19,6 +19,7 @@ import { hashId } from "@/lib/rebuild/ratings";
 import { asEnginePlayer, meId, overallNow } from "./roster";
 import type { NflWorld } from "./state";
 import { clamp, rngFor } from "./util";
+import { school } from "./schools";
 
 // ---------------------------------------------------------------- the combine
 
@@ -233,6 +234,8 @@ export function enterClass(w: NflWorld, save: RebuildSave, p: CareerPlayer, inju
   save.prospects = save.prospects.filter((x) => x.id !== id);
   const draftYear = save.draft?.y ?? save.season;
   const draftee = asProspect(p, parts, draftYear, 0);
+  // (Draft night reads out where he played: without it his own card said "WR,".)
+  if (w.col) draftee.col = school(w.col.ab).name;
   draftee.pr = { ...(draftee.pr as NonNullable<Player["pr"]>), rk: boardRank(save, draftee) };
   save.prospects.push(draftee);
   return draftee;

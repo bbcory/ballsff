@@ -123,6 +123,14 @@ export interface Pad {
   callCover(cover: Cover): void;
 }
 /** An online game handed to this screen: the game object to draw, whose thumbs these are, and what a frame does. */
+/** Career: the words of the night over all of it, and his name as he runs out through their hands (at home, where it is him who does). */
+function withWords(show: HoopShot[], s: HoopSim, o: OnlineGame["opening"]): HoopShot[] {
+  const w = o?.words?.of();
+  if (!w?.text) return show;
+  o!.words!.said();
+  const his = s.me?.()?.team === 0 && s.me()?.pl.id === w.id;
+  return show.map((x, k) => ({ ...x, say: { text: w.text, ...(his && k === 0 ? { call: w.call } : {}) } }));
+}
 export interface OnlineGame {
   sim: HoopSim;
   team: 0 | 1;
@@ -135,7 +143,7 @@ export interface OnlineGame {
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
-  opening?: { key: string; quarter: number } | undefined;
+  opening?: { key: string; quarter: number; /** Career: what there is to say before the tip, said over the scene. `said` = it has begun, nobody has to say it again. */ words?: { of: () => { id: string; text: string; call: string }; said: () => void } | undefined } | undefined;
   /** Part of a longer game: the wrapper shows its own final and between-stretch cards. */
   quiet?: boolean | undefined;
   /** A drill, with nobody watching: the arcade look plays it in the empty building. */
@@ -923,7 +931,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       // Before the tip: the scene is drawn instead of the game, which hasn't taken a step yet.
       if (c) {
         const was = introRef.current.showing();
-        const on = introRef.current.frame(c, isPaused() ? 0 : dt, s.n > 0 || !!gearRef.current || !c.canStage, () => (s.game && MOVES.every((m) => has(m, "nba")) ? basketballShow(s, o?.opening?.quarter) : null), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam!, cut));
+        const on = introRef.current.frame(c, isPaused() ? 0 : dt, s.n > 0 || !!gearRef.current || !c.canStage, () => (s.game && MOVES.every((m) => has(m, "nba")) ? withWords(basketballShow(s, o?.opening?.quarter), s, o?.opening) : null), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam!, cut));
         if (on) return;
         if (was) c.sceneOver();
       }

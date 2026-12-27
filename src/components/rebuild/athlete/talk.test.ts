@@ -28,7 +28,7 @@ describe("people who talk", () => {
     expect(isDoes("dance")).toBe(false);
   });
   it("have every one of their drawings switched on (one the bar turns down is quietly shown as another)", () => {
-    for (const m of [...HOLDS, "shrug", "open", "down"]) expect(has(`tl_${m}`, "nba"), m).toBe(true);
+    for (const m of [...HOLDS, "shrug", "open", "down", "off", "lace", "pat"]) expect(has(`tl_${m}`, "nba"), m).toBe(true);
   });
   it("are never quite still, whatever they do", () => {
     for (const w of HOLDS) {
@@ -97,5 +97,31 @@ describe("people who talk", () => {
     t.does("easy"); run(t, 2);
     expect(shown()).toBe(0);
     t.dispose();
+  });
+  it("sit through it all before a game: the towel off, a shoe laced, up and away, without a jump or standing up in between", () => {
+    const place = new THREE.Group(), a = man(), t = new Talker(a, 0.1);
+    place.add(a.root);
+    t.does("towel");
+    run(t, 0.5);
+    let was = at(a, BI.fingn), most = 0, high = 0, low = 1;
+    const look = () => { const p = at(a, BI.fingn); most = Math.max(most, p.distanceTo(was)); was = p; high = Math.max(high, at(a, BI.hips).y); low = Math.min(low, p.y); };
+    expect(t.acts("tl_off", 1.35, "sit")).toBe(true);
+    // (One thing after the other.)
+    expect(t.acts("tl_lace", 2.5, "sit")).toBe(false);
+    run(t, 1.5, look);
+    expect(t.hold).toBe("sit");
+    // (The towel lies in the place he is in now, not on him.)
+    expect(place.children.length).toBe(2);
+    expect(t.acts("tl_lace", 2.5, "sit")).toBe(true);
+    run(t, 2.7, look);
+    expect(high).toBeLessThan(0.36);
+    expect(low, "down at his shoe").toBeLessThan(0.16);
+    t.does("easy");
+    run(t, 1.5, look);
+    expect(at(a, BI.hips).y).toBeGreaterThan(0.45);
+    expect(most * H * 12).toBeLessThan(6);
+    for (let i = 0; i < 40; i++) t.frame(1 / 60, 6);
+    t.dispose();
+    expect(place.children.length).toBe(1);
   });
 });

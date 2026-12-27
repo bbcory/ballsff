@@ -1,15 +1,16 @@
 /** TWO ON TWO, the person is the quarterback: a good, an average and a random thumb.   bun scripts/air/two-qb.ts [drives] */
 import { makeRng } from "../../src/lib/games/rng";
-import { driveAfter, newDrive, twoOnTwo, type Drive } from "../../src/lib/park/football/two/drive";
+import { driveAfter, hardOf, newDrive, twoOnTwo, type Drive } from "../../src/lib/park/football/two/drive";
 import { setParkField } from "../../src/lib/park/field";
 import { YouThrow } from "../../src/lib/rebuild/play/you-throw";
-import { TOUGHER } from "../../src/lib/park/football/two/tougher";
 import { L, play } from "./feel";
 import { down, type Who } from "./two";
 /** `sees`: how late he sees that somebody is open; `needs`: how open he wants him, `waits`: so long at most; `steps`: does he step aside when the rusher throws himself at him, and how late. */
 const PASSERS = { good: { sees: 0.25, needs: 2.6, waits: 4.6, steps: 0.85, late: 0.13 }, average: { sees: 0.45, needs: 2, waits: 3.4, steps: 0.5, late: 0.26 }, random: { sees: 0, needs: 0, waits: 2.5, steps: 0, late: 0 }, first: { sees: 1, needs: 2.7, waits: 6, steps: 0.35, late: 0.32 } } as const;
 export function qbDown(s: YouThrow, who: Who | "first", seed: number, each?: (s: YouThrow) => void) {
-  const P = PASSERS[who], r = makeRng(seed * 23 + 9), film: { l: number; r: number }[] = [], when = 0.6 + r.next() * 3;
+  const r = makeRng(seed * 23 + 9), spread = makeRng(seed * 41 + 7), of = PASSERS[who], vary = who === "random" ? 0 : 1,
+    // (Nobody is a machine: every play a little sooner or later, a little bolder or shyer, round the same average.)
+    P = { ...of, sees: Math.max(0.12, of.sees * (1 + spread.normal() * 0.35 * vary)), needs: of.needs + spread.normal() * 0.35 * vary, waits: of.waits + spread.normal() * 0.7 * vary }, film: { l: number; r: number }[] = [], when = 0.6 + r.next() * 3;
   let step = -9, to = 1, dives = 0, till = 0, wild: [number, number] = [0, 0];
   s.snap();
   for (let i = 0; i < 60 * 12 && s.gone0 && !s.end; i++) {
@@ -48,11 +49,32 @@ export function qbDrives(who: Who | "first", n: number, row = 0) {
   setParkField(null);
   return { downs, ends };
 }
+/** One person who plays on, `n` drives: his row goes on as in the game. */
+export function qbRun(who: Who | "first", n: number, fixed: number | null = null, seed = 0) {
+  setParkField("lot");
+  const downs: { s: YouThrow; step: number }[] = [], ends: Drive[] = [];
+  let d = newDrive();
+  for (let k = 0; k < n; k++) {
+    if (fixed !== null) d = { ...d, n: d.n + 1, row: fixed };
+    for (let i = 0; !d.over && i < 6; i++) {
+      const s = qbDown(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(seed + k * 97 + d.down * 13 + 3) }, d, "B", "throw") as YouThrow, who, seed + k * 7 + d.down);
+      downs.push({ s, step: hardOf(d) });
+      const a = driveAfter(d, s);
+      if (!a) { console.log("NOT OVER", k, d.down, s.t, s.end, s.carry); break; }
+      d = a;
+    }
+    ends.push(d);
+    // (Ten drives a visit; the row stays on his phone.)
+    d = (k + 1) % 10 ? newDrive(d) : newDrive(null, newDrive(d).row ?? 0);
+  }
+  setParkField(null);
+  return { downs: downs.map((q) => q.s), ends };
+}
 if (import.meta.main) {
-  TOUGHER.on = true;
+  const goneAt = (s: YouThrow) => (s as unknown as { gone: number }).gone;
   const N = Number(process.argv[2]) || 100, pc = (n: number, of: number) => Math.round((100 * n) / Math.max(1, of));
-  for (const who of ["first", "good", "average", "random"] as const) for (const row of [0, 2, 4]) {
-    const { downs: o, ends } = qbDrives(who, N, row), sack = o.filter((s) => s.kept && s.passer.does === "down"), ran = o.filter((s) => s.kept && s.passer.does === "runs"), thrown = o.filter((s) => !s.kept), got = thrown.filter((s) => s.end?.kind === "caught" || s.end?.kind === "saved");
-    console.log(who.padEnd(8), `pair ${row + 1}: touchdown ${pc(ends.filter((d) => d.over === "touchdown").length, ends.length)} of 100 drives | thrown ${pc(thrown.length, o.length)} (caught ${pc(got.length, thrown.length)}, picked ${pc(thrown.filter((s) => s.end?.kind === "picked").length, thrown.length)}) | sacked ${pc(sack.length, o.length)} | ran himself ${pc(ran.length, o.length)} | slipped him ${(o.filter((s) => s.passer.slips).length / o.length).toFixed(2)} | gone at ${thrown.map((s) => s.passer.throws!.at).sort((a, b) => a - b)[thrown.length >> 1]?.toFixed(1)} | yards ${(got.reduce((a, s) => a + s.carry!.y + s.carry!.yards, 0) / o.length).toFixed(1)}`);
+  for (const who of ["first", "good", "average", "random"] as const) for (const fixed of [null, 0, 1, 2, 3]) {
+    const { downs: o, ends } = qbRun(who, N, fixed), sack = o.filter((s) => s.kept && s.passer.does === "down"), thrown = o.filter((s) => !s.kept), has = (...k: string[]) => thrown.filter((s) => k.includes(s.end?.kind ?? "")), picks = has("picked");
+    console.log(who.padEnd(8), fixed === null ? "as it goes" : `step ${fixed + 1}    `, `won ${pc(ends.filter((d) => d.over === "touchdown").length, ends.length)} of 100 | plays ${o.length}: sacked ${pc(sack.length, o.length)}, picked ${pc(picks.length, o.length)}, caught ${pc(has("caught", "saved").length, thrown.length)}, knocked ${pc(has("knocked").length, thrown.length)} | gone at ${(thrown.reduce((a, s) => a + goneAt(s), 0) / Math.max(1, thrown.length)).toFixed(1)}, sacked at ${(sack.reduce((a, s) => a + goneAt(s), 0) / Math.max(1, sack.length)).toFixed(1)}`);
   }
 }

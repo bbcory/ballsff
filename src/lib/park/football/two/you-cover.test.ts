@@ -68,4 +68,8 @@ it("the man with the ball jukes him, to the side he goes to; and the chase and t
   }
   expect([jukes > 8, tackles > 4]).toEqual([true, true]);
   expect(out / seen).toBeLessThan(0.05);
+it("the man with the ball dodges with a juke that is told, to the side he goes", () => {
+  const { downs } = coverDrives("good", 40), jukes = downs.filter((s) => s.move?.kind === "juke");
+  expect(jukes.length).toBeGreaterThan(5);
+  for (const s of jukes) expect([Math.abs(s.move!.way), s.move!.won, [s.cb1.id, s.cb2.id].includes(s.move!.foe!)]).toEqual([1, null, true]);
 }, 60000);

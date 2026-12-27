@@ -38,6 +38,12 @@ export interface Shot<V = PlaySim, C = CamWant> {
   cues: Cue[];
   cam: (t: number) => C | null;
   step: (t: number) => void;
+  /** Words over it (a career night: what there is to say before the tip, so no card has to say it after). `call`: his name, as it is called. */
+  say?: Said;
+}
+export interface Said {
+  text: string;
+  call?: string;
 }
 export type Show<V = PlaySim, C = CamWant> = Shot<V, C>[];
 
@@ -172,6 +178,8 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
   const [guard, setGuard] = useState(false);
   /** It has begun, and nothing of it could be drawn yet (seconds, on a first visit): the words stay, and no "Tap to skip". */
   const [dark, setDark] = useState(false);
+  const [said, setSaid] = useState<Said | null>(null);
+  const saying = useRef<Said | null>(null);
   const held = useRef({ on: false, for: 0, said: false });
   const run = useRef<Opening<V, C> | null>(null);
   // (Basketball's court keeps its own picture level, and says so itself.)
@@ -268,6 +276,8 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
         return false;
       }
       draw(p.shot, p.shot.cam(p.t), p.cut);
+      const words = p.shot.say ?? null;
+      if (words !== saying.current) ((saying.current = words), setSaid(words));
       const h = held.current;
       if (stage.blank && !h.said) {
         // (Not for ever: then the game opens without it.)
@@ -323,6 +333,12 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
               lift();
             }}
           >
+            {on && said && (
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-background/90 via-background/55 to-transparent px-5 pb-14 pt-12 text-center" role="status">
+                {said.call && <span className="font-display text-6xl leading-none animate-in fade-in zoom-in-95 duration-200">{said.call}</span>}
+                <span className="mt-2 block max-w-[46ch] text-[15px] font-semibold leading-snug">{said.text}</span>
+              </span>
+            )}
             {on && <span className="jp-chip pointer-events-none absolute bottom-4 right-4">Tap to skip</span>}
           </button>
         </>

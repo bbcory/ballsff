@@ -140,7 +140,7 @@ export class TwoOnTwo extends AirPractice {
   cb2: Man;
   readonly passer: Passer;
   /** What these two do. */
-  private how: Corners = PLAIN;
+  protected how: Corners = PLAIN;
   private walks = false;
   /** Who throws. (May be said until the ball is gone.) */
   arm: Arm = "calm";
@@ -378,7 +378,7 @@ export class TwoOnTwo extends AirPractice {
       // (Theirs who isn't on him: there, but not into the ball. After the catch he is after him too.)
       const Z = TWO.last2, away = Math.hypot(c1.x - m.x, c1.y - m.y), when = Math.min(1.3, away / 12), front = Math.min(this.goal + 1, m.y + Math.max(0, m.vy) * when + Math.min(Z.ahead, away * 0.4));
       const q = this.move;
-      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && this.beats(q, c1);
+      if (runs && q && q !== this.sawMove) (this.sawMove = q), (q.kind === "juke" || q.kind === "spin") && away < Z.cut && q.speed > 5 && this.me.side === "o" && this.beats(q, c1);
       if (c1 !== this.me) c1.stick = runs ? (this.t < this.stands ? [0, 0] : toward(c1, m.x + m.vx * when, away < 2.2 ? m.y + m.vy * 0.15 : front)) : !this.end ? (near > 3 || c1.y < spot.y + 2 ? toward(c1, spot.x + (near < 5 && c1.y < spot.y + 3 ? (c1.x < spot.x ? -5 : 5) : 0), Math.min(this.goal, spot.y + this.how.deep), 0.95) : [0, 0]) : [0, 0];
     }
     for (const m of [r1, c1]) {

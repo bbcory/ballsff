@@ -426,7 +426,7 @@ function lies(sport: Sport, id: string): boolean {
 const SLIGHT = new Set(["qbLookL", "qbLookR", "tl_easy", "tl_hips"]);
 /** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
  *  they must still be themselves. */
-const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"], tl_sit: ["tl_down"], tl_down: ["tl_sit"] };
+const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"], tl_sit: ["tl_down", "tl_off", "tl_lace"], tl_down: ["tl_sit"], tl_towel: ["tl_off"] };
 /** The pieces of one dive (dv the dive, dg he lies there, du up again) begin and end in each other's pose; and several dives may end in one pose he lies in. */
 const piece = (id: string) => /^d[vguq]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];

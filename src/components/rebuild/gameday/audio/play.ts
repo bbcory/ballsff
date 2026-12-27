@@ -55,6 +55,9 @@ const FENCE: readonly SoundId[] = [
   "wild",
   "fenceAww",
   "gamePoint",
+  "blockNo",
+  "anklesOoh",
+  "posterRoar",
 ];
 const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = [
@@ -134,6 +137,8 @@ function needs(v: Venue): SoundId[] {
             "oneTotal",
             "oneBest",
             "fenceRoar",
+            "sackOhh",
+            "bombWhoa",
           ] as const)
         : v === "cage" || v === "shore"
           ? [
