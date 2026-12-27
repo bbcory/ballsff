@@ -104,7 +104,7 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
               </span>
             </div>
           )}
-          {view.waiting && !d.over && <FriendWait never={view.never} carryOn={() => game.carryOn()} leave={onLeave} />}
+          {view.waiting && !d.over && <FriendWait never={view.never} passed={view.passed} carryOn={() => game.carryOn()} leave={onLeave} />}
           {d.over && (
             <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/65 animate-in fade-in duration-200">
               <p role="status" className={`font-display text-7xl leading-none ${d.over === "touchdown" ? "text-primary" : "text-foreground"}`}>

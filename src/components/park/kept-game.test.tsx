@@ -1,9 +1,28 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FriendWait, LeftGame } from "./kept-game";
+import { FriendWait, keptStep, LeftGame } from "./kept-game";
 
 const no = () => undefined;
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]);
+
+describe("the game a friend's phone holds on to", () => {
+  const game = { go: { seed: 7 } };
+  const at = (o: Partial<Parameters<typeof keptStep<typeof game>>[0]>) => keptStep({ kept: game, now: null, host: false, out: false, said: -1, ...o });
+  it("takes the game on, and keeps it when the room puts it away", () => {
+    expect(at({ kept: null, now: game }).keep).toBe(game);
+    expect(at({})).toEqual({ keep: game, game, putAway: true });
+  });
+  it("keeps it when this phone becomes the room's maker, until Back or leaving the room", () => {
+    expect(at({ host: true, said: 7 })).toEqual({ keep: game, game, putAway: true });
+    expect(at({ out: true, said: 7 }).game).toBeNull();
+  });
+  it("stays on who left when another game starts, until Back; the maker's own phone keeps none", () => {
+    const next = { go: { seed: 8 } };
+    expect(at({ now: next, said: 7 })).toEqual({ keep: game, game, putAway: true });
+    expect(at({ now: next })).toEqual({ keep: next, game: next, putAway: false });
+    expect(at({ kept: null, now: game, host: true }).keep).toBeNull();
+  });
+});
 
 describe("the two screens a friend can be left with", () => {
   it.each([
@@ -26,5 +45,8 @@ describe("the two screens a friend can be left with", () => {
     const late = renderToStaticMarkup(<FriendWait never carryOn={no} leave={no} />);
     expect(late).toContain("Waiting for your friend");
     expect(buttons(late)).toEqual(["Play with a computer teammate", "Leave"]);
+    const passed = renderToStaticMarkup(<FriendWait never passed carryOn={no} leave={no} />);
+    expect(passed).toContain("Your friend is playing on with a computer teammate");
+    expect(buttons(passed)).toEqual(["Play with a computer teammate", "Leave"]);
   });
 });
