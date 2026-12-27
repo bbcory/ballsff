@@ -3,6 +3,7 @@
  * Both sports use the same body here (he's out of his helmet), in his team's colors. One small scene, drawn only while
  * it's on screen, thrown away when it isn't.
  */
+import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surface";
 import * as THREE from "three";
 import { letGo } from "@/components/rebuild/gameday/let-go";
@@ -159,9 +160,11 @@ export class PlayerView {
       this.cam.updateProjectionMatrix();
       return;
     }
+    this.report = watchScreen("Career figure", () => ({ level: 0, sharp: r.getPixelRatio() }));
     this.size();
     this.raf = requestAnimationFrame(this.frame);
   }
+  private report: Watched | null = null;
   /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
   async snap(v: ViewOf, shot: Shot, near = 1): Promise<string | null> {
     await this.show(v);
@@ -428,6 +431,8 @@ export class PlayerView {
     this.last = t;
     if (!this.rig || !this.ent || document.hidden) return;
     this.draw(dt);
+    this.report?.up();
+    this.report?.frame(t);
     this.onDrawn?.();
     this.onDrawn = null;
   };
@@ -465,6 +470,7 @@ export class PlayerView {
   dispose() {
     // (Once only: the surface is somebody else's after that.)
     if (this.dead) return;
+    this.report?.close();
     this.dead = true;
     cancelAnimationFrame(this.raf);
     letGo(this.r, this.scene);

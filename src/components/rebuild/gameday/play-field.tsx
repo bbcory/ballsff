@@ -19,6 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
@@ -604,6 +605,11 @@ export function PlayField({
   const upSaid = useRef(false);
   /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
   const [fieldUp, setFieldUp] = useState(false);
+  const report = useRef<Watched | null>(null);
+  useEffect(() => {
+    const w = (report.current = watchScreen(() => `Football, ${cb.current.park ? "five on five" : cb.current.career ? "career" : cb.current.human ? "ranked" : "big game"}`, () => stage.current?.facts() ?? {}));
+    return () => w.close();
+  }, []);
   useEffect(() => {
     const t = setTimeout(() => ((upSaid.current = true), setFieldUp(true)), 60_000);
     return () => clearTimeout(t);
@@ -690,7 +696,8 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
-      if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), setFieldUp(true), cb.current.onShown?.());
+      if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
+      if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
       const v = view.current;
       fx.current.clock += dt;

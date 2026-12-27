@@ -2643,6 +2643,11 @@ export class Court3D {
     u.mesh.material.opacity = 0.95 * pop;
   }
   private paints: 0 | 1 | 2 = 0;
+  private paintSecs = 0;
+  /** For the phone report (lib/rebuild/phone-report.ts). */
+  facts() {
+    return { level: this.quality, sharp: this.renderer.getPixelRatio(), paint: this.paintSecs };
+  }
   /**
    * Before the first picture of a game: the players are made and every paint in the place is built, off the frame. The
    * players' paint is seconds of work for a phone the first time, and built in the first picture it froze the whole
@@ -2656,7 +2661,7 @@ export class Court3D {
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
     this.paints = 1;
-    const done = () => void (this.paints = 2);
+    const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {
       this.kitsNow = kits;
       this.sync(sim, kits);

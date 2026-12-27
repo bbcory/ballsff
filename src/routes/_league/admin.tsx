@@ -2,6 +2,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { DesignSwitch, SpeedReadoutSwitch, SpeedSwitches } from "@/components/admin/design-switch";
 import { ArcadeSwitch } from "@/components/admin/arcade-switch";
+import { PhoneReport } from "@/components/admin/phone-report";
 import { EspnFreshSwitch } from "@/components/admin/espn-fresh-switch";
 import { QuietLineupSwitch } from "@/components/admin/quiet-lineup-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
@@ -515,6 +516,7 @@ function OwnerTools() {
       </div>
 
       <ArcadeSwitch />
+      <PhoneReport />
       <DesignSwitch />
       <SpeedReadoutSwitch />
       <SpeedSwitches />
