@@ -18,6 +18,7 @@ import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { LID } from "./life";
 import { streetLife } from "./street-life";
+import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
 export const MOON: V3 = [0.06, 0.125, -0.99];
@@ -1079,6 +1080,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     tram.add(dark);
   }
   group.add(tram);
+  // Its door, and whoever gets on and off (tram-life.ts).
+  const riders = o.live ? tramLife({ group, tram, hours: H, keep, night, n: u.n, light: lit(night ? nearest(-14, -72) : 0) }) : null;
   /** Where the tram is at a moment (feet along the lane from its stop), or null while it is away: 50 seconds a round, 8 of them standing. */
   const tramAt = (t: number): number | null => {
     const p = ((t % 50) + 50) % 50;
@@ -1115,6 +1118,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
         return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
       }),
       ...life.movers(t),
+      ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
       u.t.value = t;
@@ -1156,6 +1160,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
       life.tick(t);
+      riders?.tick(t);
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },
