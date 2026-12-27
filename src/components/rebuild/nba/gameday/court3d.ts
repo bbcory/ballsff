@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import * as THREE from "three";
+import { downToo } from "./falls";
 import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
@@ -1994,6 +1995,12 @@ export class Court3D {
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
+      // (Dunked on: the ball is dead after it, so he may lie there for a moment. rules.ts puts very few of them down itself.)
+      const over = ev.k === "make" && ev.kind === "dunk" && sim.park?.rules.court && has("bk_sit", "nba") ? ev.over : undefined, it = over === undefined ? undefined : sim.ents[over];
+      if (downToo(over, sim.park?.check, !it || !!it.down)) {
+        const [him, by] = [this.rigs[over]!, this.rigs[(ev as { e: number }).e]!];
+        him.laidOut(it!.z > 0.4 ? "flat" : "sat", him.root.position.x - by.root.position.x, him.root.position.z - by.root.position.z, sim.n);
+      }
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
       if (ck.k === "check" && this.park(sim) && !this.flows(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
@@ -2288,7 +2295,7 @@ export class Court3D {
     } else if (ev.k === "wall") {
       const go = sim.ents[ev.by]?.dash;
       // (He was there already, on his own feet: it goes on his chest. Else he slides across to get there.)
-      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : "chest", ev.n);
+      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, go ? undefined : (sim.ents[ev.e]?.lock ?? 0) > 50 ? "chest long" : "chest", ev.n);
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
@@ -2615,6 +2622,7 @@ export class Court3D {
     const pop = 1 - (1 - u.in) ** 3;
     u.mesh.visible = true;
     u.mesh.position.set(this.wx(e.x), 0.03, this.wz(e.y));
+    if (this.rigs[e.i]?.laid) u.mesh.position.copy(this.rigs[e.i]!.root.position).setY(0.03);
     u.mesh.scale.setScalar((9.2 + Math.sin(this.clock * 4) * 0.3) * (1.5 - 0.5 * pop));
     u.mesh.rotation.z = Math.atan2(this.cam.position.x - u.mesh.position.x, this.cam.position.z - u.mesh.position.z);
     u.mesh.material.opacity = 0.95 * pop;
@@ -2957,7 +2965,8 @@ export class Court3D {
     let used = 0;
     if (look) {
       for (const m of sim.ents) {
-        if (m.side !== 0 || m === me || used >= this.openRings.length) continue;
+        // (Laid out by a dunk he is nobody to pass to, whatever the game has him doing.)
+        if (m.side !== 0 || m === me || used >= this.openRings.length || this.rigs[m.i]?.laid) continue;
         const far = Math.hypot(m.x - CT.rimX, m.y - CT.rimY);
         const free = (m.cut > 0 && far < 20 && sim.beatHisMan(m)) || (far < 27 && sim.openness(m) > 0.45);
         if (!free) continue;
@@ -3006,6 +3015,8 @@ export class Court3D {
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
+      // (Under him where he lies, not where the game has him on his way to.)
+      if (this.rigs[me.i]?.laid) this.mark.position.copy(this.rigs[me.i]!.root.position).setY(0.035);
       // (In a check he is drawn a step to the side.)
       this.mark.position.x += this.stepped(me.i, "x");
       this.mark.position.z += this.stepped(me.i, "z");
