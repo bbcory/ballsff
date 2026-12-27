@@ -482,7 +482,12 @@ function FriendsGame({
             gym ? GYM_KIT : { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name },
           ],
       note: one ? `One on one · first to ${sim.park?.rules.to ?? ONE.to}` : `${gym ? GYM_KIT.name : foe.name} · first to ${sim.park?.rules.to ?? 21}`,
-      final: () => sim.final(),
+      final: () => {
+        const f = sim.final();
+        // (One on one: a copy keeps no box score, and every point of a side is its one man's.)
+        if (one) f.hl.forEach((l) => (l.pts = f.hs)), f.al.forEach((l) => (l.pts = f.as));
+        return f;
+      },
       career: () => {
         const { me: m, has } = mine();
         if (!m) return null;
