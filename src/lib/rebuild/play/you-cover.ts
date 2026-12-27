@@ -65,14 +65,15 @@ export class YouCover extends TwoOnTwo {
   }
   /** The person steers him, nobody else. */
   protected override covers(m: Man) {
-    if (m !== this.me) super.covers(m);
+    if (m === this.me) return;
+    return super.covers(m);
   }
   protected override toss() {
-    super.toss();
-    const m = this.wr, c = this.me;
+    const out = super.toss(), m = this.wr, c = this.me;
     this.onHim = m === this.his && this.close;
     if (this.onHim) this.canHold();
     this.free.events.push(`read:${c.id}:${this.onHim ? "on" : m === this.his ? "lost" : "near"}`);
+    return out;
   }
   private canHold() {
     Object.assign(this.me, { slaps: { ...this.me.slaps!, holds: COVERS.on.holds, deep: COVERS.on.deep }, hands: this.me.hands * COVERS.on.hands, fights: COVERS.on.fights });
@@ -110,7 +111,7 @@ export class YouCover extends TwoOnTwo {
     const c = this.carry, m = this.wr, w = this.free;
     if (!c || c.over) return;
     c.yards = m.y - c.y;
-    const ends = (how: NonNullable<typeof c.over>) => ((c.over = how), (c.overAt = this.t), void w.events.push(`ran:${m.id}:${how}`));
+    const ends = (how: "tackled" | "out" | "touchdown" | "down") => ((c.over = how), (c.overAt = this.t), void w.events.push(`ran:${m.id}:${how}`));
     if (m.y >= this.goal) return w.events.push(`td:${m.id}`), ends("touchdown");
     if (m.down > 0) return ends("down");
     if (m.x <= w.left + 0.41 || m.x >= w.right - 0.41) return ends("out");
