@@ -677,12 +677,43 @@ function first(w: Air, m: Man): boolean {
   const mine = hyp(m.x - b.aim.x, m.y - b.aim.y);
   return w.men.every((x) => x.side === m.side || hyp(x.x - b.aim.x, x.y - b.aim.y) > mine - 0.15);
 }
+/**
+ * B and C, a receiver against the computer's corner (Cory, Dec 27: a tip should be "a mis timed jump and thats clear", or one of the two wins it): in time and at the spot, it is HIS. Only a corner who
+ * is clearly in front of him, between him and the ball, and in time himself, can still take it from him.
+ *  `spot`, `feet`: this near to where it comes down (yards), up for it or on his feet. `ahead`, `beside`: the corner is so far before him on the ball's way, and no farther from that way. `sharp`: in time, for the corner (seconds).
+ */
+const HIS = { spot: 1.4, feet: 1.1, ahead: 0.8, beside: 0.6, sharp: 0.07 } as const;
+/** Is he in time and there for it, whatever the other one does. */
+function claims(w: Air, m: Man): boolean {
+  const b = w.ball;
+  if (!quickOf(w) || !b || b.loose || m.side !== "o" || m.down > 0 || m.spent > 0 || w.men.some((x) => x.slaps || x.reads)) return false;
+  // (At his chest he needs no jump, over his head he does, and at his face either will do.)
+  if (m.leap ? m.leap.kind !== "jump" || b.aim.z < m.tall * BODY.chest.hi || Math.abs(offBy(m, b.aim.t)!) > TIMED.good : b.aim.z > m.tall * BODY.chest.over) return false;
+  const left = Math.max(0, b.aim.t - w.t);
+  return hyp(m.x + m.vx * left - b.aim.x, m.y + m.vy * left - b.aim.y) <= (m.leap ? HIS.spot : HIS.feet);
+}
+/** The corner who is clearly in front of him and in time himself; null: nobody. */
+export function inFrontOf(w: Air, m: Man): Man | null {
+  const b = w.ball;
+  if (!b || b.loose) return null;
+  const left = Math.max(0, b.aim.t - w.t), v = hyp(b.vx, b.vy) || 1, [ux, uy] = [b.vx / v, b.vy / v], high = b.aim.z > m.tall * BODY.chest.over, at = (x: Man) => [x.x + x.vx * left, x.y + x.vy * left] as const, [mx, my] = at(m);
+  return w.men.find((x) => {
+    if (x.side === m.side || x.down > 0 || (high && (x.leap?.kind !== "jump" || Math.abs(offBy(x, b.aim.t)!) > HIS.sharp))) return false;
+    const [cx, cy] = at(x);
+    return (mx - cx) * ux + (my - cy) * uy >= HIS.ahead && Math.abs((b.aim.x - cx) * uy - (b.aim.y - cy) * ux) <= HIS.beside;
+  }) ?? null;
+}
 /** The one place where it is decided. */
 function hands(w: Air) {
   const b = w.ball!;
   type Try = { m: Man; gap: number; snap: number; time: 0 | 1 | 2; took: boolean; close: boolean };
-  const tries: Try[] = [];
+  const tries: Try[] = [], owner = w.men.find((m) => claims(w, m) && !inFrontOf(w, m)) ?? null;
   for (const m of w.men) {
+    // (It is the receiver's: the corner's hand comes to nothing.)
+    if (owner && m.side !== owner.side) {
+      m.near = 9;
+      continue;
+    }
     const gap = reach(m, b, w.t);
     if (gap === null) {
       m.near = 9;
@@ -691,7 +722,7 @@ function hands(w: Air) {
     const time = m.leap ? timing(m.leap, w.t - m.leap.at) : 1;
     const snap = snapOf(m) * (m.bumped && m.bumped.hard > 0 && w.t - m.bumped.at < 0.25 ? 0.6 : 1);
     // Nobody in it but him: hands on the ball are a catch, whenever he jumped. (He waits for the better moment while there is one coming.)
-    const free = !fought(w, m);
+    const free = m === owner || !fought(w, m);
     const later = !!m.leap?.meets && time < 2 && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && gap > 0 && gap <= m.near;
     // (As it goes away from him again, and not before: until then it may still come right into his hands.)
     const far = free && !!quickOf(w) && !b.loose && gap > m.near + 1e-4 && m.near <= (m.leap ? FREE : FREE * 0.5) && gap <= FREE + 0.25;

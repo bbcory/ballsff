@@ -11,13 +11,13 @@ import { down, type Who } from "./two";
 const THUMB = { good: { sd: 0.05, off: 0.25, sees: 0.2 }, average: { sd: 0.1, off: 0.6, sees: 0.35 } } as const;
 /** The balls of ONE ON ONE as the go throws them (one/go.ts). */
 const ORDER1: Throw[] = Array.from({ length: 24 }, (_, i) => nextBall({ balls: Array.from({ length: i % 4 }, () => ({ kind: "missed" })) } as never, Math.floor(i / 4))!.kind);
-interface Tally { n: number; caught: number; timing: number; corner: number; tips: number; far: number; other: number; can: number; dive: number; why: Record<string, number> }
-const none = (): Tally => ({ n: 0, caught: 0, timing: 0, corner: 0, tips: 0, far: 0, other: 0, can: 0, dive: 0, why: {} });
+interface Tally { n: number; caught: number; timing: number; corner: number; tips: number; far: number; other: number; can: number; dive: number; /** Balls for which his jump was in time. */ goodTimed: number; why: Record<string, number> }
+const none = (): Tally => ({ n: 0, caught: 0, timing: 0, corner: 0, tips: 0, far: 0, other: 0, can: 0, dive: 0, goodTimed: 0, why: {} });
 /** Could he be there at a normal run (a quarter of a second as he runs already, then nine tenths of his best), on his feet or with a jump? */
 const reachable = (s: AirPractice) => { const b = s.free.ball!, m = s.wr, air = b.aim.t - s.free.t; return b.needs !== "dive" && Math.hypot(b.aim.x - m.x - m.vx * 0.25, b.aim.y - m.y - m.vy * 0.25) <= m.top * 0.9 * (air - 0.25) + 0.9 && b.aim.x > 1.5 && b.aim.x < FIELD_W - 1.5; };
 function end(T: Tally, s: AirPractice, can: boolean, dive: boolean) {
   const e = s.end!, ev = s.free.events.filter((x) => x.startsWith("hands:")), tip = ev.some((x) => /:(bobble|off)$/.test(x)) || (ev.some((x) => /:swat$/.test(x)) && (e.kind === "caught" || e.kind === "saved" || ev.filter((x) => !/nothing/.test(x)).length > 1));
-  T.n++; if (can) T.can++; if (dive) T.dive++;
+  T.n++; if (e.timed === "good" || e.timed === "perfect") T.goodTimed++; if (can) T.can++; if (dive) T.dive++;
   if (tip) return void (T.tips++, (T.why["tip:" + e.kind] = (T.why["tip:" + e.kind] ?? 0) + 1));
   if (e.kind === "caught" || e.kind === "saved") T.caught++;
   else if (e.kind === "picked" || e.kind === "knocked") (T.corner++, (T.why[`corner, he was ${e.timed}`] = (T.why[`corner, he was ${e.timed}`] ?? 0) + 1));
@@ -44,7 +44,7 @@ function balls(make: (n: number) => AirPractice, who: keyof typeof THUMB, N: num
   }
   return T;
 }
-const say = (name: string, T: Tally) => { const p = (n: number) => String(Math.round((1000 * n) / T.n) / 10).padStart(5); console.log(name.padEnd(30), `n ${T.n} | caught ${p(T.caught)} | his timing ${p(T.timing)} | corner wins ${p(T.corner)} | TIPS ${p(T.tips)} | other ${p(T.other)} | he can get there ${p(T.can)} (dives ${p(T.dive)})`, JSON.stringify(T.why)); };
+const say = (name: string, T: Tally) => { const p = (n: number) => String(Math.round((1000 * n) / T.n) / 10).padStart(5); console.log(name.padEnd(30), `n ${T.n} | caught ${p(T.caught)} | his timing ${p(T.timing)} | corner wins ${p(T.corner)} | TIPS ${p(T.tips)} | other ${p(T.other)} | he can get there ${p(T.can)} (dives ${p(T.dive)}) | in time ${T.goodTimed}, lost to the corner all the same ${T.why["corner, he was good"] ?? 0}`, JSON.stringify(T.why)); };
 export type Kind = "one" | "alone" | "two";
 export { balls as ball };
 export function tally(kind: Kind, who: keyof typeof THUMB, N: number, level = 0.5): Tally {

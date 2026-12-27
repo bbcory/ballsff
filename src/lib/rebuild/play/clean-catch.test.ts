@@ -32,6 +32,8 @@ it("there in time with nobody on him, it is always a catch", () => {
 it("says why it wasn't his: his timing first, then who won it", () => {
   const w = (kind: string, timed: string | null) => lostWord({ kind, timed } as Parameters<typeof lostWord>[0]);
   expect([w("missed", "early"), w("knocked", "late"), w("knocked", "good"), w("picked", null), w("missed", "good"), w("caught", "early")]).toEqual(["TOO EARLY", "TOO LATE", "KNOCKED AWAY", "PICKED OFF", "OUT OF REACH", null]);
+  expect(lostWord({ kind: "knocked", timed: "good", front: true })).toBe("HE WAS IN FRONT");
+  expect(lostWord({ kind: "knocked", timed: "late", front: true })).toBe("TOO LATE");
   void ball;
 });
 it("alone and in reach he catches it whether he jumps or not, and whenever he jumps; how well he timed it is still said", () => {
@@ -50,3 +52,10 @@ it("alone and in reach he catches it whether he jumps or not, and whenever he ju
   const T = tally("alone", "average", 60);
   expect((T.n - T.caught) / T.n).toBeLessThan(0.05);
 }, 60000);
+it("in time he loses it to the corner at most one time in six; and never without a word that is true", () => {
+  setParkField("lot");
+  for (const kind of ["one", "two"] as const) for (const who of ["average", "good"] as const) {
+    const T = tally(kind, who, 150, 0.6), lost = T.why["corner, he was good"] ?? 0;
+    expect(lost / Math.max(1, T.goodTimed), `${kind} ${who}: ${lost} of ${T.goodTimed}`).toBeLessThanOrEqual(1 / 6);
+  }
+}, 120000);
