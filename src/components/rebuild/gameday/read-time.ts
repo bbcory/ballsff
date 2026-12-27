@@ -8,7 +8,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 export const readFor = (text: string) => 0.5 + 0.3 * text.split(/\s+/).filter((w) => /\w/.test(w)).length;
 
 /** For a pop-up whose animation fades over its last fifth: long enough that the words are read before it goes. */
-export const standing = (text: string) => (arcadeOn() ? { animationDuration: `${Math.max(1.5, readFor(text) / 0.8).toFixed(2)}s` } : undefined);
+export const standing = (text: string, most = Infinity) => (arcadeOn() ? { animationDuration: `${Math.min(most, Math.max(1.5, readFor(text) / 0.8)).toFixed(2)}s` } : undefined);
 
 /** True while these words are new enough to be said (counts the saying). */
 export function saidTwice(said: Map<string, number>, text: string): boolean {

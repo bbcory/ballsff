@@ -20,6 +20,7 @@ import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sid
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { flowOn, guardOn, playsOn, readOn, stuntsOn } from "@/components/rebuild/nba/gameday/arcade-hud";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { CT } from "@/lib/rebuild/nba/play/court";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import type { GameScreenProps } from "../../slots";
@@ -45,6 +46,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [offense, setOffense] = useState(false);
   /** The coach has just left him in past his usual time. */
   const [word, setWord] = useState<{ n: number; text: string } | null>(null);
+  // (Arcade: a word goes as soon as the ball crosses half court: it was about the end it was said at.)
+  const saidAt = useRef({ n: NaN, far: false });
+  const [left, setLeft] = useState(NaN);
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
   /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
   const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false, ready: false, trips: 0, sig: ask.player.sig });
@@ -206,6 +210,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         }
         if (acc > STEP) acc = 0;
         setWord((was) => (was?.n === game.word?.n ? was : game.word));
+        if (game.word) {
+          const far = sim.ball.y > CT.half;
+          if (saidAt.current.n !== game.word.n) saidAt.current = { n: game.word.n, far };
+          else if (far !== saidAt.current.far) setLeft(game.word.n);
+        }
         const me = sim.me();
         setOffense(!!me && me.side === 0 && sim.phase === "live");
         for (; seenEv < sim.events.length; seenEv++) {
@@ -338,9 +347,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           <span style={fit} className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
         </div>
       )}
-      {word && game.leaving === null && free("word") && (
+      {word && game.leaving === null && free("word") && !(top && left === word.n) && (
         <div key={`word${word.n}`} className={at("top-[118px] text-center")}>
-          <span style={{ ...standing(word.text), ...fit }} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
+          <span style={{ ...standing(word.text, 3.5), ...fit }} className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
       {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
