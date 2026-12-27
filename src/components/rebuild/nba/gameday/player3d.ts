@@ -4506,6 +4506,13 @@ export class Rig {
     if (this.part && this.ath?.playing === this.part.id) this.ath.quit(0.16);
     this.part = null;
   }
+  /** It turns out there is nothing to be glad about: he lets it go. */
+  sobers(what = /^ef?_/) {
+    const on = this.ath?.playing;
+    if (!on || !what.test(on)) return;
+    this.ath!.quit(0.25);
+    if (this.bit && /^(cheer|three|slam)$/.test(this.bit.k)) this.bit = null;
+  }
   /** His feet are off the floor (arcade): nothing that wants them on it begins now. */
   get aloft() {
     return arcadeMoves() && this.up > 0.12;

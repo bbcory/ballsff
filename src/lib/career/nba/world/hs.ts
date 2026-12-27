@@ -186,7 +186,7 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   const { role, late } = benched(w, i, base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share });
   const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...mates.map((m) => fullMate(w.seed, m))]);
   const seed = mixSeed(w.seed, `hsg:${i}`);
-  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, late ? role.share : share, 32, seed), ...(late ? { late } : {}) };
+  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, ...(i >= 3 ? { big: true } : {}), goals: goalsFor(p, late ? role.share : share, 32, seed), ...(late ? { late } : {}) };
 }
 
 export const goingTo = (hs: HsState) => hs.offers.find((x) => x.s === hs.going)!;
