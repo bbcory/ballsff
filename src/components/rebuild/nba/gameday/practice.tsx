@@ -1076,8 +1076,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           meterGood.current!.style.height = at(sh.gw * 2);
           meterBest.current!.style.bottom = at(top - half);
           meterBest.current!.style.height = at(half * 2);
-          // (Park: and what a man on him has taken of it, hollow. shot-bar.tsx.)
-          if (s.park) lay(meterWas.current, lookOf(sh).was);
+          // (Park: the same numbers on a bar that can be read, and what a man on him has taken of the gold, hollow. shot-bar.tsx.)
+          if (s.park) {
+            const look = lookOf(sh);
+            meterFill.current!.style.height = `${(look.fill * 100).toFixed(2)}%`;
+            lay(meterGood.current, look.edge), lay(meterBest.current, look.gold), lay(meterWas.current, look.was);
+          }
           meterHold.current = now;
         } else {
           if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";
@@ -1317,7 +1321,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               </div>
             )}
             <div className="nbp-you" data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
-            <div ref={meter} className="nbp-meter" style={{ opacity: 0 }} aria-hidden>
+            <div ref={meter} className={`nbp-meter ${online?.sim.park ? "!h-[150px]" : ""}`} style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
               <div ref={meterWas} className="nbp-meter-was" style={{ opacity: 0 }} />
               <div ref={meterBest} className="nbp-meter-best" />
