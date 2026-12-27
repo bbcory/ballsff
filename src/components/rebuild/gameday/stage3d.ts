@@ -3335,16 +3335,21 @@ export class Stage {
   private tackles = 0;
   /** The down the last picture was of (standing apart after a tackle must not be carried into the next one). */
   private apartOf: PlaySim | null = null;
-  /** Free football, he has been brought down (arcade): where each upright man is drawn beside his place, so that none of them stands in another (stand-apart.ts). */
+  /** He has been brought down (arcade): where each upright man near him is drawn beside his place, so that none of them stands in another (stand-apart.ts). In the games
+   *  whose men stay where the whistle left them it is for the first moments after it; then they are on their way to the next line-up. */
   private apart(sim: PlaySim): Map<string, [number, number]> | null {
-    if (!arcadeFootball() || !sim.free || (sim as { carry?: { over?: unknown } | null }).carry?.over !== "tackled") return null;
+    if (!arcadeFootball()) return null;
+    const r9 = sim.result, down = sim.free ? (sim as { carry?: { over?: unknown } | null }).carry?.over === "tackled" : !!r9 && /^(run|pass|sack)$/.test(r9.kind) && !r9.td && this.over < 2.6;
+    if (!down) return null;
+    // (Only the men round the ball: the rest of the field is left as it is.)
+    const by9 = sim.free ? null : r9!.by;
     const lying: { x: number; y: number }[] = [], up: { id: string; x: number; y: number; first: number }[] = [];
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
-      if (!r) continue;
+      if (!r || (!sim.free && Math.hypot(e.x - sim.ball.x, e.y - sim.ball.y) > 3.5)) continue;
       // (Still in the fall or on the grass: there he stays, and the others keep off it.)
-      if (/^(ly|tk|ls|ko)/.test(r.doing)) lying.push(r.onGrass() ?? { x: e.x, y: e.y });
-      else up.push({ id: e.id, x: e.x + r.owes[0], y: e.y + r.owes[1], first: this.fell.includes(e.id) ? 0 : 1 });
+      if (/^(ly|tk|ls|ko|sack)/.test(r.doing)) lying.push(r.onGrass() ?? { x: e.x, y: e.y });
+      else up.push({ id: e.id, x: e.x + r.owes[0], y: e.y + r.owes[1], first: this.fell.includes(e.id) || e.id === by9 || e.id === sim.ball.held ? 0 : 1 });
     }
     up.sort((a, b) => a.first - b.first);
     const by = standApart(lying, up);
@@ -5572,7 +5577,7 @@ export class Stage {
       const far9 = apart9?.get(e.id);
       if (far9) (ox += far9[0]), (oy += far9[1]);
       // (A new down: everybody is where it starts, nothing left over from the last one.)
-      rig.nudge(ox, oy, this.apartOf === sim || !sim.free || !arcadeFootball() ? dt : 1);
+      rig.nudge(ox, oy, this.apartOf === sim || !arcadeFootball() ? dt : 1);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
       // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
