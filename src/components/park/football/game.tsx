@@ -220,9 +220,13 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   // (TWO ON TWO, where this week's team is switched on: they cover, with their own two men. lib/park/football/two/week.ts.)
   const week = useMemo(() => (two ? thisWeek() : null), [two]);
   const man = useMemo(() => (week ? null : (today()?.man ?? null)), [week]);
-  // (TWO ON TWO, once it is on: the pair he has come to, by his touchdowns in a row, and their team with them.)
+  // (Nobody here has his color on; in TWO ON TWO his quarterback and his mate are in one plain color of their own.)
+  const [who, setWho] = useState(() => (two ? (youThrowOn() && keptMe() ? ("me" as const) : keptPasser()) : null));
+  /** Without the ball instead: his choice, this visit's. */
+  const [covering, setCovering] = useState(false);
+  // (TWO ON TWO, and he catches: the pair he has come to, by his touchdowns in a row, and their team with them.)
   const [row, setRow] = useState(() => keptTwo().row);
-  const pair = two && tougherOn() && !week ? pairOf(row) : null;
+  const pair = two && tougherOn() && !week && who !== "me" && !covering ? pairOf(row) : null;
   /** Who comes next: their clothes are made while the ones before them still stand there. */
   const [coming, setComing] = useState(row);
   const next = pair ? pairOf(coming).team : null;
@@ -231,10 +235,6 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   // (A go has put the gold gloves on him: dressed anew at once, so their paint is here before he taps Again. The stage makes a man who has changed anew by itself
   // (stage3d's `wore`), so the screen stays as it is: made anew, the field's picture was empty for a moment.)
   const [dress, setDress] = useState(0);
-  // (Nobody here has his color on; in TWO ON TWO his quarterback and his mate are in one plain color of their own.)
-  const [who, setWho] = useState(() => (two ? (youThrowOn() && keptMe() ? ("me" as const) : keptPasser()) : null));
-  /** Without the ball instead: his choice, this visit's. */
-  const [covering, setCovering] = useState(false);
   const thrower = useMemo(() => passerOf(who === "me" ? (keptPasser() ?? passer) : (who ?? passer)), [who, passer]);
   useDressed(() => ({ ...(next && next !== foe ? lotOutfits(next, myOutfit(), game.me.id) : {}), ...lotOutfits(foe, myOutfit(), game.me.id, two ? { passer: { id: game.mates[0]!.id, look: thrower.id }, mate: game.mates[2]!.id } : {}) }), `${seed}:${dress}:${thrower.id}:${foe}:${next}`);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)

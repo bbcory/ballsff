@@ -35,8 +35,9 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
     expect(newDrive(t).row).toBe(4);
     expect(newDrive(driveAfter({ ...d, down: 4 }, seen({ end: { kind: "missed" } }))).row).toBe(0);
   });
-  it("is off as it ships: nobody stands anywhere else. On: five pairs in one order, each its team's two, the first as it always was, the last one stays", () => {
-    expect(TOUGHER.on).toBe(false);
+  it("is on, and one line turns it off: then nobody stands anywhere else. On: five pairs in one order, each its team's two, the first as it always was, the last one stays", () => {
+    expect(TOUGHER.on).toBe(true);
+    TOUGHER.on = false;
     setParkField("lot");
     const at = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row), "B"), plain = at(0).cb1.y;
     try {
@@ -57,8 +58,10 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
       expect(pairOf(9)).toBe(PAIRS[4]);
       // (The next try of the same drive: they are there.)
       expect(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, { ...newDrive(null, 1), down: 2 }, "B").cb1.y).toBe(PAIRS[1]!.how.starts);
+      // (Each step is less room and better men than the one before.)
+      for (let i = 1; i < PAIRS.length; i++) expect([PAIRS[i]!.how.late < PAIRS[i - 1]!.how.late, PAIRS[i]!.good >= PAIRS[i - 1]!.good, PAIRS[i]!.how.over < PAIRS[i - 1]!.how.over]).toEqual([true, true, true]);
     } finally {
-      TOUGHER.on = false;
+      TOUGHER.on = true;
       setParkField(null);
     }
   });

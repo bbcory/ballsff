@@ -100,7 +100,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
         }
         const busy = s.flying || !!s.carry || !!s.end || over;
         // (Who has just walked in: their names over them until the first snap, and what they do.)
-        const pair = tougherOn() && pre && d.down === 1 ? pairOf(stands.current) : null;
+        const pair = tougherOn() && !youThrow && pre && d.down === 1 ? pairOf(stands.current) : null;
         const them = pair ? { men: [s.cb1, s.cb2].map((m, i) => ({ x: m.x, y: m.y, n: menOf(pair)[i]! })), does: pair.does } : null;
         words.current?.frame({ them, me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy && !he, word, rusher: he && he.gone0 ? he.rushMan : null }, project);
       },
@@ -222,7 +222,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
               ))}
             </div>
           )}
-          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} next={tougherOn() ? nextLine(closed.row) : undefined} onAgain={again} onLeave={onLeave} />}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} next={tougherOn() && !youThrow ? nextLine(closed.row) : undefined} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
             <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
               {who === "me" ? <User className="ml-1.5 h-6 w-6 text-warning" aria-hidden /> : <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />}

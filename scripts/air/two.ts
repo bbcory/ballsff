@@ -84,10 +84,11 @@ if (import.meta.main && process.argv[3] === "row") {
   TOUGHER.on = true;
   const N = Number(process.argv[2]) || 100;
   for (const who of ["good", "average"] as const) {
+    // (And as it goes: ten drives a visit, the row stays; stopped once it is the first pair again.)
     const p = Array.from({ length: 5 }, (_, row) => drives("B", who, N, row, undefined, "calm", row).ends.filter((d) => d.over === "touchdown").length / N);
     let all = 1, mean = 0;
     const at: number[] = p.map((x) => ((all *= x), (mean += all), all));
-    console.log(who.padEnd(8), "touchdowns of 100 against pair 1 to 5:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length);
+    console.log(who.padEnd(8), "touchdowns of 100 against pair 1 to 5:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length, "| drives won as it goes", Math.round(100 * (1 - 1 / (1 + mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)))));
   }
 } else if (import.meta.main && process.argv[3] === "arms") {
   // The four who throw, beside each other.
