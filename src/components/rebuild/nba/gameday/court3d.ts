@@ -459,6 +459,8 @@ const SLAM_SEEN = 0.5;
 const GIVEN = RUN.most;
 /** How hard the picture may set off when it slides over to have you in it (feet a second, a second). */
 const SHOVE = 900;
+/** Park: the corner of the screen where the big button is, from the right and from the bottom (pixels), and over how much of the height it begins to count. */
+const THUMB = { right: 132, low: 136, soft: 0.14 } as const;
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
@@ -2183,7 +2185,7 @@ export class Court3D {
   }
 
   /** Slides the picture over so that all of `r` is in it (frame). `still`: not now, the game is only opening. (On its way round to the other end as well: that is when he was cut off most.) `at`: at once. */
-  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean) {
+  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean, corner?: readonly Rig[]) {
     this.cam.updateMatrixWorld();
     const tan = Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom;
     const { x: rx, z: rz } = r.root.position;
@@ -2204,6 +2206,20 @@ export class Court3D {
         if (i < 3) y = Math.min(y, vy + low * h);
         else if (!y) y = Math.max(0, vy - 0.98 * h);
       });
+      // (Behind the big button nobody is seen either: Park moves the picture over for him, and for the man with the ball as long as he himself stays in it.)
+      if (corner) {
+        const edge = 1 - (2 * THUMB.right) / this.w;
+        const from = -1 + (2 * THUMB.low) / this.h + THUMB.soft;
+        const under = (px: number, pz: number) => {
+          const v = this.tmp.set(px, 0.6, pz).applyMatrix4(this.cam.matrixWorldInverse);
+          const h = -v.z * tan;
+          return Math.max(0, v.x - sx - edge * h * this.cam.aspect) * clamp((from - (v.y - sy) / h) / THUMB.soft, 0, 1);
+        };
+        const his = Math.max(x, under(rx + 1.6, rz));
+        const v = this.tmp.set(rx - 2.6, 0, rz).applyMatrix4(this.cam.matrixWorldInverse);
+        const room = Math.max(0, v.x - sx + side * -v.z * tan * this.cam.aspect);
+        x = x < 0 ? x : Math.max(his, Math.min(room, ...[Math.max(0, ...corner.map((o) => under(o.root.position.x + 1.6, o.root.position.z)))]));
+      }
       return [x, y];
     };
     const [gx, gy] = still ? [0, 0] : over(0, 0, 0.8, 0.88);
@@ -2873,7 +2889,7 @@ export class Court3D {
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
     // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
     // much as that takes and back when it doesn't; it never turns.
-    if (this.loud && me && !this.staged && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt);
+    if (this.loud && me && !this.staged && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;

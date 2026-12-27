@@ -81,7 +81,8 @@ export function parkCall(ev: Ev, w: Whose): Call | null {
     case "wall":
       return mine(ev.by) ? yes("SHUT HIM DOWN") : mine(ev.e) ? no("HE CUT YOU OFF") : null;
     case "tip":
-      return mine(ev.by) ? yes("YOU TIPPED IT") : null;
+      // (Three on three: the second finger he gets on it in the same trip makes it his. `one` marks the first, so the word has to say that another counts.)
+      return mine(ev.by) ? yes("one" in ev && ev.one ? "TIP IT AGAIN, IT'S YOURS" : "YOU TIPPED IT") : null;
     case "reach":
       return mine(ev.e) && !ev.ok ? no(ev.timed ? "HE KEPT IT" : "EARLY") : null;
     case "reb":

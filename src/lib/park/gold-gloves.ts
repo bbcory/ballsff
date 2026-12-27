@@ -14,5 +14,11 @@ export const GOLD: { on: boolean; readonly at: number; readonly name: string; re
 export const goldMine = (best: number = bestOne()): boolean => GOLD.on && best >= GOLD.at;
 /** This go is the one that got them. */
 export const goldNow = (score: number, was: number): boolean => goldMine(score) && was < GOLD.at;
+/**
+ * The go that got them puts them on, so the next one is played in them: once, by that go alone (his best is at the score from then on, so it
+ * never comes again). Whatever he picks in the closet afterwards stays. `said`: the end's line, true only because they are on.
+ */
+export const goldOn = <T extends { gloves?: string | undefined }>(worn: T): T => ({ ...worn, gloves: "gold" }) as T;
+export const goldSaid = () => `${GOLD.name}. You're wearing them.`;
 /** What the card says of them. */
 export const goldPrize = () => (GOLD.on ? { name: GOLD.name, at: GOLD.at } : undefined);

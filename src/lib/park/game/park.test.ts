@@ -671,3 +671,42 @@ describe("a teammate who has won the ball back", () => {
     expect(inside).toBeGreaterThan(0);
   });
 });
+
+describe("two fingers on the ball", () => {
+  const game = (seed: number, skill: "good" | "masher") => {
+    const g = live(new ParkGame(setup(seed * 7, "deep", [0])));
+    const t = new ParkThumb(g, makeRng(seed + 1), skill);
+    const c = { first: 0, second: 0, steals: 0, late: 0 };
+    let at = g.sim.events.length;
+    let mine = false;
+    for (let k = 0; k < 60 * 60 * 5 && !g.over; k++) {
+      // (A new trip of theirs: what he had is gone.)
+      if (g.checking || g.sim.offTeam === 0) mine = false;
+      t.press();
+      g.step();
+      for (; at < g.sim.events.length; at++) {
+        const e = g.sim.events[at]!;
+        if (e.k === "tip" && g.sim.ents[e.by]!.team === 0) {
+          // (Every finger that leaves them the ball is a first one: there is never a second.)
+          expect(e.one).toBe(true);
+          if (mine) c.late++;
+          mine = true;
+          c.first++;
+        }
+        if (e.k === "steal" && g.sim.ents[e.by]!.team === 0) (c.steals++, mine && c.second++), (mine = false);
+      }
+    }
+    return c;
+  };
+  it("the second in one trip is his ball, and it is over with the trip", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "good"));
+    const sum = (k: "first" | "second" | "late") => all.reduce((a, c) => a + c[k], 0);
+    expect(sum("first")).toBeGreaterThan(15);
+    expect(sum("second")).toBeGreaterThan(2);
+    expect(sum("late")).toBe(0);
+  });
+  it("is nothing for a thumb that presses all the time", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => game(s, "masher"));
+    expect(all.reduce((a, c) => a + c.second, 0)).toBeLessThanOrEqual(1);
+  });
+});
