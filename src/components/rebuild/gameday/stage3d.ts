@@ -27,11 +27,8 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-      if (!him || !foe) return false;
-      this.runs?.beat(sim.free!.t);
-      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
-      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
-      return true;
+import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, GOT_HIM, LIES, SLIDES } from "./run-after";
+import { RunOne } from "./run-one";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
@@ -2290,11 +2287,7 @@ const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", 
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 6;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
-<<<<<<< HEAD
-const ONE_PACKS = ["nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
-=======
-const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
->>>>>>> 8ca56d9f6
+const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2976,16 +2969,11 @@ export class Stage {
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
-<<<<<<< HEAD
       if (!him || !foe) return false;
-      const flip = turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0;
-      // (In the air already: he comes down on nothing, each time another way.)
-      if (/^ov(Lunge|Grab)$/.test(foe.doing) && foe.through > 0.12 && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"])), { flip, in: 0.09, out: 0.18, speed: 1.25 });
-      return foe.show("adStumble", { flip, in: 0.07, out: 0.22 });
-=======
       this.runs?.beat(sim.free!.t);
-      return !!him && !!foe && foe.show("adStumble", { flip: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0, in: 0.07, out: 0.22 });
->>>>>>> 8ca56d9f6
+      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
+      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
+      return true;
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (this.rigs.get(x.id)?.doing === "ovLunge" || this.rigs.get(x.id)?.doing === "ovGrab") this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
@@ -3019,11 +3007,8 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
   private catchFiles: Promise<void> | null = null;
-<<<<<<< HEAD
   private passing = new PasserShow();
-=======
   private runs: RunOne | null = null;
->>>>>>> 8ca56d9f6
   private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
