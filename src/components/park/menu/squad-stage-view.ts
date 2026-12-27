@@ -33,7 +33,8 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   await Promise.all([loadAthletes("nba"), loadHero(LEVEL)]);
   const r = lendSurface();
   const canvas = r.domElement;
-  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const sharp = Math.min(2, window.devicePixelRatio || 1);
+  if (r.getPixelRatio() !== sharp) r.setPixelRatio(sharp);
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFShadowMap;
@@ -76,7 +77,7 @@ export async function openStage(LEVEL: 0 | 1 = 1, /** Built ahead in a picture n
   const size = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
-    r.setSize(w, h, false);
+    if (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp)) r.setSize(w, h, false);
     cam.aspect = w / h;
     if (seats === 1) return;
     // Far enough back for the tallest man and for a third of the width each.
