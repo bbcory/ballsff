@@ -21,3 +21,10 @@ describe("the sliders", () => {
     ]);
   });
 });
+
+describe("a finger on a slider", () => {
+  it("goes from off to the most in steps of five, the knob's half left at each end", async () => {
+    const { sliderAt } = await import("./volumes");
+    expect([-20, 8, 108, 208, 500].map((x) => sliderAt(x, 216))).toEqual([0, 0, 50, 100, 100]);
+  });
+});
