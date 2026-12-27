@@ -21,6 +21,23 @@ export const FLASH_GROUPS = [
 ] as const;
 export const FLASH: Named[] = FLASH_GROUPS.flatMap((g) => g.list);
 
+/**
+ * The second sheet of drawings (bolder ones, made to be seen from the game's camera), fetched only when somebody wears one. Each has its own place on
+ * a limb. They are kept apart from FLASH: a player's mixed ink is picked by the length of that list, and must stay what it was.
+ */
+export type InkAt = "upper" | "fore" | "hand" | "neck" | "chest" | "back" | "leg" | "calf";
+export const NEW_FLASH: (Named & { at: InkAt })[] = "octopus:Octopus:upper;hammerhead:Hammerhead:fore;whale:Whale:fore;jellyfish:Jellyfish:upper;comet:Comet:fore;planet:Ringed planet:upper;rocket:Rocket:fore;cactus:Cactus:calf;mushroom:Mushroom:calf;volcano:Volcano:calf;lighthouse:Lighthouse:leg;sailboat:Sailboat:leg;gecko:Gecko:leg;campfire:Campfire:upper;stag:Stag:chest;rook:Castle piece:fore;dice:Dice:hand;burst:Starburst:hand;bee:Bee:hand;plane:Paper plane:neck;arrowhead:Arrowhead:neck;knot:Knot:chest;thunderbird:Storm bird:back;sunburst:Rising sun:back"
+  .split(";").map((x) => { const [v, label, at] = x.split(":"); return { v: v!, label: label!, at: at as InkAt }; });
+/** Where the second sheet's drawings begin: the next whole row after the first's. */
+export const NEW_AT = Math.ceil(FLASH.length / FLASH_COLS) * FLASH_COLS;
+export const INK_ROWS = (NEW_AT + Math.ceil(NEW_FLASH.length / FLASH_COLS) * FLASH_COLS) / FLASH_COLS;
+/** [how far along it starts, how tall] for each place. */
+const PLACED: Record<InkAt, [number, number]> = { upper: [0.092, 0.17], fore: [0.218, 0.165], hand: [0.318, 0.066], neck: [0.866, 0.046], chest: [0.79, 0.14], back: [0.765, 0.19], leg: [0.215, 0.22], calf: [0.235, 0.2] };
+/** Which limbs a place is on, and what a drawing made for another limb gets there instead. */
+const ON: Record<"arm" | "leg" | "neck" | "chest", InkAt[]> = { arm: ["upper", "fore", "hand"], leg: ["leg", "calf"], neck: ["neck"], chest: ["chest", "back"] };
+/** For the paint: 1 front of him only, 2 his back only, 3 the back of a leg, 4 out on his hand, 5 turned a little to the front of an arm. */
+const SIDE: Partial<Record<InkAt, number>> = { upper: 5, fore: 5, chest: 1, back: 2, calf: 3, hand: 4 };
+
 // ── what can be picked ──────────────────────────────────────────────────────
 /** Ids: a–f old patterns, p… new patterns, s… sleeves, u… upper half, l… lower half, m… a few small ones, x-… one drawing. */
 const KINDS = [{ k: "mix", label: "Everything" }, ...FLASH_GROUPS.map(({ k, label }) => ({ k, label }))];
@@ -32,9 +49,14 @@ export const SMALLS: Named[] = KINDS.map((g) => ({ v: `m-${g.k}-5`, label: g.lab
 export const SINGLES = FLASH_GROUPS.map((g) => ({ k: g.k, label: g.label, list: g.list.map((x) => ({ v: `x-${x.v}`, label: x.label })) }));
 /** The same sleeves with scales behind the drawings. */
 export const BACKED: Named[] = KINDS.map((g) => ({ v: `s-${g.k}-2`, label: `${g.label}, scales` }));
+/** Three whole sleeves unlike each other and unlike the rest: solid black cut with waves, wide woven bands, and one of the sea. */
+export const NEW_SLEEVES: Named[] = list("p16:Black waves;p17:Wide bands;s-sea-3:Deep sea");
 /** Every pick that is drawn on him for its picture, in the order of that sheet. (New ones go at the end.) */
-export const WORN: Named[] = [...SLEEVES, ...HALVES, ...SMALLS, ...PATTERNS, ...BACKED];
-export const ALL_INKS: Named[] = [...WORN, ...SINGLES.flatMap((g) => g.list)];
+export const WORN: Named[] = [...SLEEVES, ...HALVES, ...SMALLS, ...PATTERNS, ...BACKED, ...NEW_SLEEVES];
+export const NEW_SINGLES: Named[] = NEW_FLASH.map((x) => ({ v: `x-${x.v}`, label: x.label }));
+/** This ink needs the second sheet. */
+export const needsNew = (spec: readonly number[]): boolean => spec[0]! > 1 && spec[3]! >= NEW_AT;
+export const ALL_INKS: Named[] = [...WORN, ...SINGLES.flatMap((g) => g.list), ...NEW_SINGLES];
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -61,11 +83,22 @@ export function inkSpec(id: string | undefined, place: (typeof INK_AT)[number]):
   if (name![0] === "p") return [1, 0, 0, Number(name!.slice(1)) || 0, from, to, 1, 1];
   const seed = (own ? Number(own) : hash(name! + place)) % 997;
   if (name![0] === "x") {
+    const n = NEW_FLASH.findIndex((x) => x.v === name!.slice(2));
+    if (n >= 0) {
+      const own = NEW_FLASH[n]!.at;
+      const spot = ON[part].includes(own) ? own : ON[part][0]!;
+      const [along, tall] = PLACED[spot];
+      return [3, SIDE[spot] ?? 0, 5, NEW_AT + n, along, 0, 1, tall];
+    }
     const i = FLASH.findIndex((x) => x.v === name!.slice(2));
     const [at, h] = { arm: [0.082, 0.1], leg: [0.225, 0.14], neck: [0.864, 0.04], chest: [0.795, 0.09] }[part] as [number, number];
     return i < 0 ? OFF : [3, 0, 5, i, at, 0, 1, h];
   }
   const [kind, group, fill] = name!.split("-");
+  if (group === "sea") {
+    // (The first four of the second sheet are of the sea.)
+    return [2, seed, Number(fill) || 0, NEW_AT, from, to, 4, (to - from) / Math.max(1, Math.round((to - from) / 0.1))];
+  }
   let [base, n] = [0, FLASH.length];
   if (group !== "mix") {
     base = 0;

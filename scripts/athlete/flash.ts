@@ -1,7 +1,7 @@
 // The arcade tattoos: a sheet of small drawings, all made up here. /flash.html draws them, saves two pictures in
 // BB Players/source/shots: flash.webp (what the app loads: top half how far to the nearest line, bottom half how dark)
 // and flash-look.png (to look at). Then: bun scripts/athlete/flash-pack.ts
-import { FLASH, FLASH_COLS } from "@/components/rebuild/athlete/arcade-ink";
+import { FLASH, FLASH_COLS, NEW_FLASH } from "@/components/rebuild/athlete/arcade-ink";
 type C = CanvasRenderingContext2D;
 let c!: C;
 const T = Math.PI * 2;
@@ -250,7 +250,9 @@ const DRAW: Record<string, () => void> = {
 };
 
 const [N, CELL] = [640, 160];
-const rows = Math.ceil(FLASH.length / FLASH_COLS);
+// (`?two=1`: the second sheet, the bold ones.)
+const two = new URLSearchParams(location.search).has("two"), DRAWN: readonly { v: string }[] = two ? NEW_FLASH : FLASH;
+const rows = Math.ceil(DRAWN.length / FLASH_COLS);
 /** How far each point is from the nearest one that is on (Felzenszwalb). */
 function far(on: (i: number) => boolean): Float32Array {
   const g = new Float32Array(N * N);
@@ -272,6 +274,34 @@ function far(on: (i: number) => boolean): Float32Array {
   for (let i = 0; i < g.length; i++) g[i] = Math.sqrt(g[i]!);
   return g;
 }
+// ── the second sheet: bold shapes, mostly solid, made to be seen from the game's camera ──
+const thick = (d: string, l = 13) => s(d, l);
+Object.assign(DRAW, {
+  octopus: () => { f("M0 -82C40 -82 54 -54 50 -28C47 -8 34 0 30 14L-30 14C-34 0 -47 -8 -50 -28C-54 -54 -40 -82 0 -82Z"); w(O(-17, -30, 11)); w(O(17, -30, 11)); f(O(-15, -28, 5)); f(O(15, -28, 5)); both(() => { thick("M14 12C20 44 4 62 14 86", 15); thick("M28 8C46 30 40 58 62 70C76 76 84 62 74 56", 14); thick("M36 -4C60 6 78 4 86 -16C90 -28 78 -34 72 -26", 12); }); },
+  hammerhead: () => { f("M-90 -66C-60 -86 60 -86 90 -66L86 -40C60 -50 34 -46 24 -34C30 -6 28 14 18 34L52 62L14 52C10 62 8 70 16 92C-6 78 -12 66 -12 52L-52 62L-18 34C-28 14 -30 -6 -24 -34C-34 -46 -60 -50 -86 -40Z"); w(O(-72, -62, 7)); w(O(72, -62, 7)); ws("M-9 -10C-3 -6 3 -6 9 -10M-9 4C-3 8 3 8 9 4", 5); },
+  whale: () => { f("M-84 6C-84 -38 -40 -56 6 -48C40 -42 52 -16 66 -2C68 -26 56 -44 40 -50C62 -54 76 -44 80 -32C86 -48 96 -52 98 -50C100 -20 90 0 78 10C66 44 22 62 -24 56C-64 50 -84 32 -84 6Z"); w(O(-54, -6, 8)); ws("M-80 20C-44 34 6 36 44 22", 7); thick("M-30 -58C-34 -80 -52 -84 -60 -70M-26 -58C-22 -82 -4 -84 2 -72", 9); },
+  jellyfish: () => { f("M-64 -10C-66 -62 -32 -88 0 -88C32 -88 66 -62 64 -10C44 -2 36 -18 22 -8C10 2 -10 2 -22 -8C-36 -18 -44 -2 -64 -10Z"); w(O(-22, -54, 9)); w(O(8, -66, 5)); thick("M-44 4C-58 30 -30 44 -46 82M-14 10C-4 36 -28 54 -12 92M16 10C32 34 4 56 24 90M44 4C60 28 34 48 52 78", 10); },
+  comet: () => { f(O(38, 38, 40)); w(O(38, 38, 17)); f(O(38, 38, 7)); f("M14 6L-92 -90L-8 -16ZM6 24L-96 -34L-10 4ZM30 -2L-30 -96L4 -20Z"); thick("M14 6L-70 -70M6 24L-72 -20M32 0L-14 -74", 8); },
+  planet: () => { f(O(0, 0, 50)); w("M-48 -14C-20 -2 20 -2 48 -14L50 -2C20 12 -20 12 -50 -2Z"); ws("M-82 26C-40 52 50 20 84 -30", 22); thick("M-82 26C-62 48 40 22 84 -30M-82 26C-96 10 -70 -8 -46 -16M84 -30C92 -44 70 -46 44 -42", 11); f(star(4, 14, 4, -70, -66)); f(star(4, 18, 5, 66, 62)); },
+  rocket: () => { f("M0 -96C34 -66 38 -20 30 30L-30 30C-38 -20 -34 -66 0 -96Z"); w(O(0, -36, 17)); f(O(0, -36, 9)); fm("M30 -2L62 34L58 58L28 36Z"); f("M-18 34L18 34L14 48L-14 48Z"); f("M-16 52C-26 72 -8 80 0 98C8 80 26 72 16 52Z"); },
+  cactus: () => { thick("M0 84L0 -70", 34); thick("M0 14L-40 14C-54 14 -54 4 -54 -34", 24); thick("M0 36L40 36C54 36 54 26 54 -16", 24); f("M-70 80L70 80L70 96L-70 96Z"); ws("M0 -62L0 74", 5); f(star(8, 15, 7, 0, -84)); },
+  mushroom: () => { f("M-86 6C-84 -52 -42 -84 0 -84C42 -84 84 -52 86 6C56 20 -56 20 -86 6Z"); w(O(-42, -30, 15)); w(O(18, -54, 12)); w(O(44, -16, 14)); w(O(-6, -12, 9)); f("M-30 20L30 20C24 50 30 70 40 88L-40 88C-30 70 -24 50 -30 20Z"); ws("M-10 34L-12 74M12 34L14 74", 6); },
+  volcano: () => { f("M-96 88L-30 -16L-18 -6L-6 -20L8 -4L20 -18L32 -14L96 88Z"); ws("M-4 -8C6 20 -14 40 -4 70", 8); ws("M16 -6C30 24 36 42 44 66", 7); f(O(-20, -52, 20)); f(O(8, -70, 24)); f(O(34, -48, 17)); thick("M-44 -24L-58 -40M46 -22L62 -34", 9); },
+  lighthouse: () => { f("M-30 90L-18 -44L18 -44L30 90Z"); w("M-27 54L27 54L25 34L-25 34Z"); w("M-23 8L23 8L21 -12L-21 -12Z"); f("M-24 -44L24 -44L24 -54L-24 -54Z"); f("M-16 -54L16 -54L16 -76L-16 -76Z"); f("M-22 -76L0 -96L22 -76Z"); fm("M22 -72L96 -92L96 -52Z"); thick("M-70 92C-50 80 -40 96 -20 90M20 90C40 96 50 80 70 92", 10); },
+  sailboat: () => { f("M6 -94C52 -60 74 -10 78 36L6 36Z"); f("M-6 -66L-70 36L-6 36Z"); thick("M0 -96L0 46", 9); f("M-92 46L92 46L62 78L-60 78Z"); thick("M-96 92C-74 80 -56 98 -32 90C-8 82 8 98 32 90C56 82 74 98 96 90", 10); },
+  gecko: () => { f(O(0, -62, 24, 28)); w(O(-11, -70, 6)); w(O(11, -70, 6)); thick("M0 -44L0 26", 30); thick("M0 26C2 56 30 62 40 82C46 96 70 90 66 74", 17); both(() => { thick("M10 -26C34 -26 44 -40 50 -58", 13); thick("M10 14C34 18 42 34 46 54", 13); for (const [x, y] of [[50, -58], [46, 54]] as const) for (const [dx, dy] of [[14, -8], [12, 10], [-2, -16]] as const) thick(`M${x} ${y}L${x + dx} ${y + (y < 0 ? dy : -dy)}`, 8); }); },
+  campfire: () => { f("M0 -96C16 -58 52 -38 46 4C42 36 20 46 0 46C-22 46 -46 34 -46 4C-46 -16 -34 -24 -30 -40C-20 -28 -20 -18 -20 -10C-6 -36 6 -56 0 -96Z"); w("M2 -18C14 0 24 12 20 28C16 40 6 42 0 42C-10 42 -20 34 -18 20C-16 10 -8 8 -8 -2C-2 4 0 8 0 12C6 2 6 -8 2 -18Z"); thick("M-70 54L70 90M70 54L-70 90", 20); },
+  stag: () => { both(() => { thick("M10 -20C30 -34 34 -56 30 -90", 13); thick("M26 -46C46 -46 62 -60 66 -86", 11); thick("M32 -68C40 -72 46 -80 48 -92", 9); thick("M24 -34C48 -26 72 -34 86 -56", 11); }); f("M-26 -16C-10 -26 10 -26 26 -16L38 -20L34 4L24 8C24 40 14 72 0 88C-14 72 -24 40 -24 8L-34 4L-38 -20Z"); w(O(-12, 10, 6)); w(O(12, 10, 6)); f(O(0, 70, 9)); },
+  rook: () => { f("M-52 -92L-30 -92L-30 -70L-11 -70L-11 -92L11 -92L11 -70L30 -70L30 -92L52 -92L52 -46L36 -30L40 48L56 62L56 74L-56 74L-56 62L-40 48L-36 -30L-52 -46Z"); f("M-66 80L66 80L66 96L-66 96Z"); w("M-12 -4C-12 -22 12 -22 12 -4L12 24L-12 24Z"); },
+  dice: () => { const die = (x: number, y: number, r: number, pips: [number, number][]) => at(x, y, r, 1, () => { f("M-42 -30Q-42 -42 -30 -42L30 -42Q42 -42 42 -30L42 30Q42 42 30 42L-30 42Q-42 42 -42 30Z"); for (const [px, py] of pips) w(O(px, py, 10)); }); die(-34, -38, -0.3, [[-18, -18], [0, 0], [18, 18]]); die(34, 40, 0.32, [[-18, -18], [18, -18], [-18, 18], [18, 18], [0, 0]]); },
+  burst: () => { f(star(8, 96, 34)); w(O(0, 0, 26)); f(star(8, 24, 10)); },
+  bee: () => { both(() => { f("M14 -22C34 -74 86 -76 90 -48C92 -26 58 -10 20 -10Z"); w("M30 -28C46 -56 72 -60 76 -48C74 -36 54 -24 30 -22Z"); }); f(O(0, 18, 34, 48)); w("M-36 4L36 4L36 20L-36 20Z"); w("M-34 34L34 34L32 48L-32 48Z"); f(O(0, -40, 22)); both(() => thick("M8 -56C14 -76 26 -82 36 -78", 8)); f("M-10 62L10 62L0 88Z"); },
+  plane: () => { f("M-94 -8L92 -76L36 78L2 26Z"); ws("M92 -76L2 26", 7); f("M2 26L2 74L24 46Z"); thick("M-90 46C-70 34 -52 62 -30 52M-74 76C-60 68 -48 86 -34 78", 8); },
+  arrowhead: () => { f("M0 -96L66 4L32 6L52 46L18 34L20 58L-20 58L-18 34L-52 46L-32 6L-66 4Z"); ws("M0 -76L0 44M0 -40L-26 -6M0 -40L26 -6M0 -8L-22 22M0 -8L22 22", 6); f("M-12 62L12 62L10 90L-10 90Z"); thick("M-24 74L24 74", 8); },
+  knot: () => { for (let i = 0; i < 4; i++) at(0, 0, (i * Math.PI) / 2, 1, () => { thick("M-22 -22C-60 -44 -44 -90 0 -90C44 -90 60 -44 22 -22L-22 22", 17); ws("M-13 13L13 -13", 27); thick("M-22 22L22 -22", 14); }); f(O(0, 0, 12)); },
+  thunderbird: () => { both(() => { f("M10 -12C30 -46 62 -62 98 -66L88 -44L98 -40L80 -22L90 -16L68 -2L76 6L52 14L56 22L20 20Z"); ws("M28 -14C46 -34 66 -44 84 -50M30 0C44 -12 58 -18 72 -24", 6); }); f("M-16 -30C-16 -52 16 -52 16 -30L20 30L34 78L12 62L0 92L-12 62L-34 78L-20 30Z"); f("M8 -52L34 -46L12 -34Z"); w(O(2, -40, 5)); fm("M30 40L62 58L46 62L58 82L34 66Z"); },
+  sunburst: () => { f("M-52 40A52 52 0 0 1 52 40Z"); for (let i = 0; i <= 10; i++) at(0, 40, -Math.PI / 2 + (i * Math.PI) / 10, 1, () => f(`M-8 -62L0 ${i % 2 ? -98 : -124}L8 -62Z`)); f("M-96 50L96 50L96 62L-96 62Z"); f("M-70 70L70 70L70 80L-70 80Z"); f("M-42 88L42 88L42 96L-42 96Z"); w("M-26 40A26 26 0 0 1 26 40Z"); },
+});
 async function main() {
   await Promise.all(['700 40px "Barlow Condensed"'].map((t) => document.fonts.load(t).catch(() => null)));
   const out = document.createElement("canvas");
@@ -289,9 +319,9 @@ async function main() {
   big.width = big.height = N;
   c = big.getContext("2d", { willReadFrequently: true })!;
   const miss: string[] = [];
-  for (let n = 0; n < FLASH.length; n++) {
-    const draw = DRAW[FLASH[n]!.v];
-    if (!draw) { miss.push(FLASH[n]!.v); continue; }
+  for (let n = 0; n < DRAWN.length; n++) {
+    const draw = DRAW[DRAWN[n]!.v];
+    if (!draw) { miss.push(DRAWN[n]!.v); continue; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, N, N);
     // (A margin all round, so one drawing never runs into the next when it is small.)
@@ -334,7 +364,7 @@ async function main() {
   }
   document.body.append(show);
   const send = (el: HTMLCanvasElement, name: string, type: string, k?: number) => new Promise<void>((ok) => el.toBlob(async (z) => (await fetch(`/shot?name=${name}${type === "image/webp" ? "&ext=webp" : ""}`, { method: "POST", body: z }), ok()), type, k));
-  await send(out, "flash", "image/webp", 0.72);
+  await send(out, two ? "flash2" : "flash", "image/webp", 0.72);
   // The creator's pictures of single drawings: the same sheet, small.
   const tiles = document.createElement("canvas");
   tiles.width = 1000;
@@ -342,8 +372,8 @@ async function main() {
   const X = tiles.getContext("2d")!;
   X.imageSmoothingQuality = "high";
   X.drawImage(show, 0, 0, 1000, 100 * rows);
-  await send(tiles, "ta-ink-flash", "image/webp", 0.8);
-  await send(show, "flash-look", "image/png");
+  await send(tiles, two ? "ta-ink-new" : "ta-ink-flash", "image/webp", 0.8);
+  await send(show, two ? "flash2-look" : "flash-look", "image/png");
   document.title = miss.length ? `missing ${miss.join(" ")}` : "done";
 }
 main().catch((e) => (document.title = `error ${e?.message ?? e}`));
