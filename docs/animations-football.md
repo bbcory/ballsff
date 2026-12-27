@@ -297,4 +297,9 @@ The older pairs (`tk…`) have a tackler who comes on his feet. After the corner
 - `Rig.show({ keeps: true })` (`Athlete.keeps`): a man whose hips are twisted sideways comes into a move on its own ground from where he is seen. Without it he jumped up to 1.5 yards in the first picture. Only the tackles ask for it.
 - `scripts/athlete/football/brought.html?arcade=1&game=two|lot&n=60` plays whole games and says what was seen: tackles, repeats, jumps, and how far anybody is over the side line.
 - **Near the goal line** (`shortOf`): where he would lie over it and the rules say it is no touchdown, he is stopped where he was caught (`SHORT_OF`).
-- **Up again** (`Stage.offHim`): both make room for each other while they get up (`Rig.makesRoom`, `ELBOW_ROOM`); after `tkHit` the tackler is still on his feet and only straightens up. The ring stays under him (`Rig.middle`, eased).
+- **Up again** (`Stage.offHim`): both make room for each other while they get up (`Rig.makesRoom`, `ELBOW_ROOM`); after `tkHit` the tackler is still on his feet and only straightens up. The ring stays under him (`Rig.stoodOn`, eased).
+- **Five on five, December 27, 2026** (`lotDown`): the new tackles at any speed. Counted from the rules alone (468 tackles): 44 % from behind, 26 % from in front, half with a second man within 2.6 yards, 40 % at less than 4.5 yards a second.
+  They are drawn at full speed, so only a `share` of the way is really gone: the ground slides back under all the men in it alike (`Rig.own.tow`, `onHisWay`), and every grip stays. Near a line the share is as small as it must be; none left: `SHORT_OF`.
+  `lyTwo` (runner, b round his waist, c into his ribs) is the tackle by two, `lyScoop` the one from in front at his shins; both are in TWO ON TWO as well. Sacks, knockouts and the down's big hit stay the big game's.
+- His jukes, spins and hurdles there are the ones of ONE ON ONE (`Stage.moves`, run-one.ts `moveLook`).
+- Two functions of one class with the same name join without a clash, and the later one wins. Only the types show it ("Duplicate function implementation"): check them after every join.

@@ -13,6 +13,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
+import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { twoOn } from "@/lib/park/football/two/on";
 import { dropInvite, invited, INVITE_SHUT } from "@/lib/park/net/invite";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -60,7 +61,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     const i = invited();
     if (!i) return;
     // (TWO ON TWO together has its own switch: lib/park/net/two-on.ts.)
-    if (arcadeOn() && (i.game === "hoops" || (i.two ? twoOn() && twoFriendsOn() : footFriendsOn()))) onStart({ kind: "park", sport: i.game === "foot" ? "nfl" : "nba" });
+    if (arcadeOn() && (i.game === "hoops" ? !i.one || cageTwoOn() : (i.two ? twoOn() && twoFriendsOn() : footFriendsOn()))) onStart({ kind: "park", sport: i.game === "foot" ? "nfl" : "nba" });
     else (dropInvite(), setShut(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

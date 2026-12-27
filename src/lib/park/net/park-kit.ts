@@ -11,6 +11,7 @@ import { IDEAL, LIFT, perfectHalf, SHOT, shotRating } from "@/lib/rebuild/nba/pl
 import { GuestLink, HostLink, type Snap } from "@/lib/rebuild/nba/play/net";
 import { IN, MOVES, topOf, type Ent, type Ev, type HoopSim, type MoveKind, type ShotState } from "@/lib/rebuild/nba/play/sim";
 import { AWAY, ParkGame, type ParkSave, type ParkSetup } from "@/lib/park/game/game";
+import { BUTTONS_EARLY, EarlyButtons } from "./early";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 
 export interface SquadPicture {
@@ -99,7 +100,7 @@ export class SquadGame implements LinkGame {
     readonly setup: ParkSetup,
     save: SquadSave | null,
   ) {
-    this.g = save ? ParkGame.load({ ...setup, old: true }, save.p) : new ParkGame({ ...setup, old: true });
+    this.g = save ? ParkGame.load({ ...setup, old: setup.old ?? true }, save.p) : new ParkGame({ ...setup, old: setup.old ?? true });
     this.link = new HostLink(this.g.sim, 0, 7);
     this.eye = new HostLink(this.g.sim, 0, 7);
     this.done = save?.over ? save : null;
@@ -235,6 +236,8 @@ export class SquadCopy implements LinkCopy {
   lead = LEAD.most;
   /** His own jump shot and his pass's arm begin at once on this phone (see EARLY). False: they wait for the game's word, as everything else does. */
   early = true;
+  /** His jump at a shot, his hand at the ball and his dribble moves, begun here (early.ts). */
+  readonly buttons: EarlyButtons;
   /** The pass whose arm this phone began by itself: who threw, to whom, and how long it still waits for the game's word. */
   private threw: { e: number; to: number; left: number } | null = null;
   /** The shot this phone began by itself and the host hasn't spoken of yet, and how long it still waits for that word. */
@@ -252,13 +255,14 @@ export class SquadCopy implements LinkCopy {
     readonly setup: ParkSetup,
     readonly seat: number,
   ) {
-    this.view = new ParkGame({ ...setup, old: true });
+    this.view = new ParkGame({ ...setup, old: setup.old ?? true });
     this.sim = this.view.sim;
     // On this phone the game's one player is always this seat's own man.
     // (A seat of the other team, 3 to 5, is found by its own man in `apply`: the game's one player is a squad man.)
     const mine = seat < AWAY ? setup.squad[setup.seats[seat] ?? -1] : undefined;
     if (this.sim.career && mine) this.sim.career.id = mine.id;
     this.link = new GuestLink(this.sim, 0);
+    this.buttons = new EarlyButtons(this.sim);
   }
   /** This seat's man. */
   man(): Ent | null {
@@ -302,6 +306,8 @@ export class SquadCopy implements LinkCopy {
     if (this.sim.park) this.sim.park.clear = p.c;
     this.winner = p.w;
     this.checking = p.k === 1;
+    if (this.checking) this.buttons.reset();
+    else this.buttons.over(me);
     this.asking = typeof p.a === "number" ? p.a : 0;
     if (Array.isArray(p.x)) this.stats = p.x;
     // The game's own note of who called (rules.ts `calls`), kept the same here: what the game screen lights a caller from.
@@ -330,6 +336,8 @@ export class SquadCopy implements LinkCopy {
   }
   pressed(p: Press) {
     if (this.early && p[0] === IN.pass) return this.arm(p);
+    // (Not before the way there and back has been measured, nor on a line so slow that it would be over before the game answers.)
+    if (this.early && this.timed && this.trip <= BUTTONS_EARLY.most && !this.checking && !this.mine && !this.threw) this.buttons.pressed(p, this.man(), this.trip, this.want);
     if (!this.early || p[0] !== IN.shootDown || this.mine) return;
     const sim = this.sim;
     const me = this.man();
@@ -372,6 +380,7 @@ export class SquadCopy implements LinkCopy {
     if (this.threw && (this.threw.left -= dt) <= 0) (this.earlyN.armBack++, (this.threw = null));
     if (me) [me.x, me.y] = [me.x - this.off[0], me.y - this.off[1]];
     this.link.ease(dt);
+    this.buttons.ease(dt, me, this.trip);
     if (!me) return;
     // Only while he is free to run: not in a shot, a move, the air, on the floor, or at a dead ball.
     const free =
@@ -382,7 +391,7 @@ export class SquadCopy implements LinkCopy {
       me.jump <= 0 &&
       me.stun <= 0 &&
       !me.down &&
-      me.mv <= 0;
+      (me.mv <= 0 || this.buttons.moving);
     const has = sim.ball.state === "held" && sim.ball.holder === me.i;
     const reach = free ? topOf(me.pl, has) * LEAD.part * Math.min(this.lead, this.trip) : 0;
     const [gx, gy] = [this.want[0] * reach, this.want[1] * reach];
@@ -412,9 +421,11 @@ export class SquadCopy implements LinkCopy {
       this.threw = null;
       return;
     }
+    if (ev && this.buttons.heard(ev, this.man())) return;
     this.sim.events.push(ev);
   }
   reset() {
+    this.buttons.reset();
     this.mine = null;
     this.threw = null;
     this.off = [0, 0];

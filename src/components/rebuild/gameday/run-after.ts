@@ -11,17 +11,19 @@ export const SHORT = {
   // (In TWO ON TWO: the second corner is the last man and meets him. Stopped there, or run over backwards.)
   front: [{ id: "tkFront2", speed: 1.15 }, { id: "tkHit", speed: 1.15 }, { id: "tkFront1", speed: 1.35 }, { id: "tkDrive", speed: 1.35 }],
 } as const;
+/** From in front with pack nfl-lay: also the one who throws himself at his shins. */
+const FRONT = [{ id: "lyScoop", speed: 1.1 }, ...SHORT.front] as const;
 /** The same out of the corner's dive (pack nfl-lay): he is laid out in the air when he has him, so nobody stands up beside the man first, and both go on the way they ran. */
 export const LAID = {
   behind: [{ id: "lyDrag", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
   side: [{ id: "lyBig", speed: 1.1 }, { id: "lySide", speed: 1.1 }, { id: "lyAnkle", speed: 1.1 }],
-  front: SHORT.front,
+  front: FRONT,
 } as const;
 /** On his feet, both at full speed (pack nfl-lay): nearly every second tackle. The two older ones of each side that still fit stay in between. */
 export const RUN_DOWN = {
   behind: [{ id: "lyRide", speed: 1.1 }, { id: "tkBack1", speed: 1.35 }, { id: "lyWrap", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }],
   side: [{ id: "lyWrap", speed: 1.1 }, { id: "lyWheel", speed: 1.1 }, { id: "tkTrip", speed: 1.3 }, { id: "tkSide3", speed: 1.15 }],
-  front: SHORT.front,
+  front: FRONT,
 } as const;
 /** Out of the LOW lunge, at his ankles. */
 export const LOW = { behind: [{ id: "lyAnkle", speed: 1.1 }, { id: "lyDrag", speed: 1.1 }], side: [{ id: "lyAnkle", speed: 1.1 }, { id: "lySide", speed: 1.1 }], front: SHORT.front } as const;
@@ -51,9 +53,9 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
 }
 
 /** Two men have him at once, one from each side: `c` is the second one (runner, tackler …b, helper …c). */
-export const gangDown = (from: number, last: string | undefined): { id: string; speed: number; flip: boolean } | null => {
-  const id = Math.abs(from) > 2.2 ? "tkGang3" : "tkGang1";
-  return id === last ? null : { id, speed: 1.25, flip: from > 0 };
+export const gangDown = (from: number, last: string | undefined, fresh = false): { id: string; speed: number; flip: boolean } | null => {
+  const id = fresh && last !== "lyTwo" && Math.abs(from) >= 0.8 ? "lyTwo" : Math.abs(from) > 2.2 ? "tkGang3" : "tkGang1";
+  return id === last ? null : { id, speed: id === "lyTwo" ? 1.1 : 1.25, flip: from > 0 };
 };
 /** TWO ON TWO, the last man, beaten by a cut (`air:cut`): nearer than this he has thrown himself at him, else his feet cross (yards). */
 export const DIVES = 2.5;
@@ -61,34 +63,49 @@ export const DIVES = 2.5;
 export const HELPS = 2.4;
 
 /**
- * Five on five at the Lot (arcade; the big game's own rules): the tackles of a man at full speed there too. `said` = what the big game would show. Only with both of them really running,
- * and never where he would lie past a line he didn't reach or off the field: these go on so far (`AHEAD`, yards). Null: as the big game has it.
+ * Five on five at the Lot (arcade; the big game's own rules, in which the ball lies where he was caught): the same tackles, at any speed. As drawn they carry him four yards on and more. Here only as far as he
+ * was fast, and never past a line he didn't reach: `share` = how much of the way he really goes. The rest the ground slides back under the men who are in it, all of them alike, so that every grip stays where it is.
+ * Null: as the big game has it (sacks, knockouts, its big hits).
  */
-export const AHEAD = 5.5;
 export interface LotHit {
   from: number;
-  /** Yards a second. */
+  /** Yards a second, as he was caught. */
   runner: number;
-  tackler: number;
+  tall: number;
   /** Yards from the spot up to each line that counts (behind him: below zero). */
   lines: readonly number[];
-  /** Yards to the side lines, and how much of his way goes to that side (sine of it: + = right). */
-  left: number;
-  right: number;
-  aside: number;
+  /** Another one is right there on the other side. */
+  help: boolean;
+  /** The down's big hit, or a knockout. */
+  hard: boolean;
   said: string;
 }
-export function lotDown(h: LotHit, last: string | undefined, n: number): { id: string; speed: number; flip: boolean } | null {
-  if (h.runner < 4.5 || h.tackler < 4 || Math.abs(h.from) < 0.8 || /^(tkGang|sack|ko|tkHit|tkFlip)/.test(h.said)) return null;
-  if (h.lines.some((l) => l > -0.2 && l < AHEAD) || h.left < 1 + Math.max(0, -h.aside) * AHEAD || h.right < 1 + Math.max(0, h.aside) * AHEAD) return null;
-  // (Every second one on his feet: most of them come running there, not diving.)
-  return bringDown(h.from, last, n >> 1, false, n % 2 ? "stands" : true);
+/** Which ones, by where the tackler is. From in front every other one is the big game's own. */
+export const LOT = {
+  behind: ["lyDrag", "lyRide", "lyAnkle", "lyWrap"],
+  side: ["lyWrap", "lyBig", "lyWheel", "lySide"],
+  front: ["lyScoop"],
+} as const;
+/** At this speed (yards a second) he goes the whole way; and at least this share of it, or his legs would run on the spot. */
+export const CARRIES = { full: 9, least: 0.3 } as const;
+export function lotDown(h: LotHit, last: string | undefined, n: number): { id: string; speed: number; flip: boolean; share: number } | null {
+  if (h.hard || /^(sack|ko|tkFlip)/.test(h.said)) return null;
+  const where = Math.abs(h.from) > 2.2 ? "behind" : Math.abs(h.from) < 0.8 ? "front" : "side", all: readonly string[] = h.help && last !== "lyTwo" ? ["lyTwo"] : LOT[where], list = all.filter((x) => x !== last);
+  if (!list.length || (where === "front" && !h.help && n % 2 === 1)) return null;
+  const id = list[n % list.length]!, on = GOES[id]![1], left = Math.min(99, ...h.lines.filter((l) => l > -0.2));
+  const share = Math.min(1, Math.max(CARRIES.least, h.runner / CARRIES.full), (left - 0.55 * h.tall) / (on * h.tall));
+  // (No room to go anywhere: stopped where he was caught.)
+  if (share < 0.12) return where === "front" ? null : { ...SHORT_OF[where].find((x) => x.id !== last)!, flip: h.from > 0, share: 1 };
+  return { id, speed: 1.1, flip: h.from > 0, share };
 }
+/** How much of the way on is behind him, so long after the tackle began (frames as drawn, 30 a second). */
+export const onHisWay = (frame: number) => 1 - (1 - Math.min(1, Math.max(0, frame) / 26)) ** 1.6;
 /** ...and a man who was beaten there while he ran at him (yards a second): not laid out for good, he is up again. Null: as the big game has it. */
 export const lotBeaten = (by: string, speed: number, n: number, last: string | undefined): string | null => (speed > 3.5 && /^(juke|spin)/.test(by) ? beatenBy(n, last, by) : null);
 
 /** How far the runner goes in each before he lies (his own heights): away from the tackler, and on the way he ran. As drawn (pk_lay.py). */
-const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.26, 1.6], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86] };
+const GOES: Record<string, readonly [number, number]> = { lyBig: [0.98, 0.92], lySide: [0.28, 1.29], lyWrap: [0.15, 1.63], lyWheel: [0.26, 1.6], lyRide: [0.06, 1.69], lyDrag: [0.04, 1.39], lyAnkle: [0.02, 1.86], lyTwo: [0.1, 1.68], lyScoop: [0.04, 1.57] };
+export const goesOn = (id: string) => GOES[id]?.[1] ?? 1;
 /** So far from the side line he has to lie (yards, his hips): at the Lot there is a fence. */
 const CLEAR = 1.1;
 /**

@@ -28,7 +28,7 @@ const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezNam
 const said: Record<string, number> = {}, seen: Record<string, number> = {}, beaten: Record<string, number> = {}, order: string[] = [], leaps: string[] = [], off: string[] = [], why: Record<string, number> = {}; let twice = 0, clock = 0, downs = 0, pictures = 0;
 const add = (o: Record<string, number>, k: string) => void (o[k] = (o[k] ?? 0) + 1), hips = new Map<string, THREE.Vector3>(), was = new Map<string, string>();
 const TACKLE = /^(ly|tk(?!Wh|Ready|Low|Square)|sack|ko(?!U|Flex|Stare|Truck)|rbDrag)/, BEATEN = /^(ls|adStumble|tkWh|miss|lnShed|dbLost|pkUnder|koTruck)/;
-const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; let had: { he: string; by: string; name: string; near: number } | null = null; const rooms: Record<string, number[]> = {}; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
+const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; const runs: Record<string, number> = {}; let had: { he: string; by: string; name: string; near: number } | null = null; const rooms: Record<string, number[]> = {}; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
   for (const e of ev) { const m = /^(air:(tackle|cut|lunge|td)|beat|broken|run$|pass$|sack|ko)/.exec(e); if (m) add(said, m[0] + (e.endsWith(":low") ? ":low" : "")); }
@@ -45,6 +45,7 @@ function look(s: Any, ev: string[]) {
   if (fence && st.rigs.get(fence.id)?.doing === fence.name) for (const b of st.rigs.get(fence.id).ath.bones) { b.getWorldPosition(v); const x = v.x + FIELD_W / 2; fence.out = Math.max(fence.out, -x, x - FIELD_W); } else fence = null;
   // (Getting up: how near his chest comes to the chest of the man who had him, once he is off the grass. `had` = that man, by the move.)
   if (fence && !had) { const f1 = fence; for (const [id, r] of st.rigs) if (id !== f1.id && r.doing === `${f1.name}b`) had = { he: f1.id, by: id, name: f1.name, near: 9 }; }
+  if (had && !(st.rigs.get(had.he)?.ath && st.rigs.get(had.by)?.ath)) had = null;
   if (had) { const [r1, r2] = [st.rigs.get(had.he), st.rigs.get(had.by)]; if (/^up/.test(r1.doing) && r1.upright) had.near = Math.min(had.near, r1.chest(new THREE.Vector3()).distanceTo(r2.chest(new THREE.Vector3()))); if (!/^(up|ly|tk)/.test(r1.doing) || s.phase === "pre") { if (had.near < 9) (rooms[had.name] ??= []).push(+had.near.toFixed(1)); had = null; } }
   for (const e of s.ents) {
     const r = st.rigs.get(e.id); if (!r?.ath) continue;
@@ -55,6 +56,7 @@ function look(s: Any, ev: string[]) {
     if (d > 0.45 && r.doing && s.t > 0.3) leaps.push(`${d.toFixed(2)} ${r.doing || "-"} <${had || "-"} ${r.through.toFixed(2)}`);
     if (r.doing === had || !r.doing) continue;
     if (BEATEN.test(r.doing)) add(beaten, r.doing);
+    if (/^(juke|spin|hurdle|truck|stiff|pkOver)/.test(r.doing)) add(runs, r.doing);
     // (The runner's own: …b, …c, …d are the men who have him.)
     if (TACKLE.test(r.doing) && !/[a-z0-9][bcd]$/.test(r.doing)) {
       add(seen, r.doing + ([...st.rigs.values()].some((x: Any) => x.doing === `${r.doing}c`) ? "+c" : "")); if (order.at(-1) === r.doing) twice++; order.push(r.doing);
@@ -89,4 +91,4 @@ if (two) for (let k = N("from", 0); k < N("from", 0) + N("n", 20); k++) {
 }
 if (sheet) await fetch(`/shot?name=tk/${q.get("save") ?? "brought"}`, { method: "POST", body: await new Promise<Blob>((ok) => pic.toBlob((b) => ok(b!), "image/png")) });
 const top = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]));
-(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";
+(window as Any).lot = { game: two ? "two" : "lot", downs, pictures, said, tackles: order.length, twice, seen: top(seen), beaten: top(beaten), runs: top(runs), why: top(why), edge: fences.filter((f) => Math.min(f.x, FIELD_W - f.x) < 3).map((f) => `${f.name} at ${Math.min(f.x, FIELD_W - f.x).toFixed(1)}: ${f.out.toFixed(2)} over`), rooms, heads: Object.fromEntries(Object.entries(quick).filter(([, v1]) => v1[0]! > 0.35 || v1[1]! > 0.7)), leaps: leaps.length, far: leaps.sort().reverse().slice(0, 3) }; document.title = "done";

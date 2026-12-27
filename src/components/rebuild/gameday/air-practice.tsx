@@ -9,6 +9,8 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
+import { coverQb } from "@/lib/rebuild/play/cover-qb";
+import { realQbOn } from "@/lib/park/football/one/real-qb";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
@@ -180,6 +182,8 @@ export interface OneHooks {
   make?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number] }): AirPractice;
   /** Two phones: asked in every picture; true: ask for the next ball now, whatever this one shows. */
   wants?(s: AirPractice): boolean;
+  /** Asked in every picture: a move of the catalogue his man does now (TWO ON TWO: the celebration he picked), once; null: none. */
+  dances?(s: AirPractice): string | null;
 }
 /** His thumbs and what stands at the top keep clear of the notch and of the home bar's end. (Without a notch 1.5 and 0.75 rem, as it was.) */
 const EDGES = { "--al": "max(1.5rem, calc(var(--side-l, 0px) + 0.5rem))", "--ar": "max(1.5rem, calc(var(--side-r, 0px) + 0.5rem))", "--at": "max(0.75rem, var(--side-l, 0px))", "--au": "max(0.75rem, var(--side-r, 0px))" } as CSSProperties;
@@ -270,7 +274,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), rng = makeRng(set ? 500 : freshSeed());
     // (The rules make its balls themselves: where they start, how much sooner each comes.)
-    sim.current = one && asked?.breaks ? coverOne({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
+    sim.current = one && asked?.breaks ? (realQbOn() ? coverQb : coverOne)({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
     if (was) sim.current.takes(was);
     sim.current.feel = props.current.feel;
     cut.current = true;
@@ -379,6 +383,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       told2.n = now2.events.length;
       const field = stage;
       if (!held) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
+      const dance = held ? null : props.current.one?.dances?.(now2);
+      if (dance) stage.cue(now2.me.id, dance, { flip: false, top: false, in: 0.12 });
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);

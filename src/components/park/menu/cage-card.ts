@@ -20,7 +20,7 @@ const knows = (habit: string) => `You know he ${habit}${/[←→]$/.test(habit) 
 export function cageCard(row: { won: readonly unknown[]; best: number }, next: string, onOpen: () => void, { cut, next: his, ahead, back = false }: CageKnows = {}): Feature {
   const now = row.won.length;
   const wins = (n: number) => (n === 1 ? "win" : "wins");
-  const line = "One man at the Cage, first to 7. Win and a better one comes.";
+  const line = "One man at the Cage, first to 7. After four minutes the next basket wins. Win and a better one comes.";
   const same = { name: "One on one", onOpen, ...(now ? { best: now, unit: wins(now), under: "In a row" } : { best: row.best, unit: wins(row.best), under: "Best streak" }) };
   if (cut) {
     // (Said before he taps, or he thinks a new man comes.)
