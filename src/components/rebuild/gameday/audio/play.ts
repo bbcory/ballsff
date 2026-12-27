@@ -48,6 +48,7 @@ const FENCE: readonly SoundId[] = [
   "gold",
   "contest",
   "live",
+  "chest",
   "shiver",
   "out",
   "shout",
