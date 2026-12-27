@@ -47,7 +47,7 @@ export const ONE_LOOKS: Readonly<Record<string, LookPatch>> = {
   light0: born(["short", "#77726c"], ["full", "#8f8a83"], "thick"),
   // Doc: gray hair combed back, round glasses, white gloves.
   regulars2: born(["slick", "#8f8a83"], ["none", BLACK], "natural"),
-  // Chief: the jacket with the gold sleeves, a gold cap and dark glasses.
+  // Boss: the jacket with the gold sleeves, a gold cap and dark glasses.
   regulars0: born(["waves", BLACK], ["goatee", BLACK], "vshape"),
   // Rain: a teal sun hat, bare arms, fair hair under it.
   deep1: born(["wavy", "#b48a55"], ["none", BLACK], "lean"),

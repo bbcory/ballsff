@@ -128,7 +128,7 @@ export const PARK_TEAMS: ParkTeam[] = [
     about: "This is their court. Everybody else is visiting.",
     strength: "No holes: they see everything and change what isn't working.",
     weakness: "Late and close, it is always the same man with the ball.",
-    men: [["Chief", "guard", { tp: 82, mid: 82, hnd: 88, pas: 86, us: 66 }], ["Sarge", "wing", { tp: 80, pdf: 82, ins: 80 }], ["Doc", "big", { mid: 74, pas: 72, idf: 86, ath: 72 }]],
+    men: [["Boss", "guard", { tp: 82, mid: 82, hnd: 88, pas: 86, us: 66 }], ["Sarge", "wing", { tp: 80, pdf: 82, ins: 80 }], ["Doc", "big", { mid: 74, pas: 72, idf: 86, ath: 72 }]],
     brain: { set: "pick", rate: 0.5, star: 0, feed: 0.3, closer: true },
   }),
 ];
