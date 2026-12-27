@@ -3821,6 +3821,9 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 /* Choices. */
 .rx-pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: .2rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
 .rx-pills button { min-height: 2.5rem; padding: 0 .3rem; border-radius: .92rem; font-size: .875rem; font-weight: 650; line-height: 1.1; color: var(--muted-foreground); transition: background .18s, color .18s; }
+/* (40 points tall as drawn: a thumb gets 44.) */
+.rx-pills button { position: relative; }
+.rx-pills button::before { content: ""; position: absolute; inset: -.15rem 0; }
 .rx-pills button[aria-pressed="true"] { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 16%, var(--background)); box-shadow: 0 3px 10px -4px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .1); }
 .rx-pills[data-big] button { min-height: 2.9rem; font-size: .9375rem; }
 .rx-pills-many button { padding: 0 .15rem; white-space: nowrap; font-size: clamp(.72rem, 3.3vw, .875rem); }
@@ -3855,7 +3858,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-head > div { display: flex; height: 3.4rem; max-width: 36rem; margin: 0 auto; align-items: center; justify-content: space-between; gap: .6rem; padding: 0 .8rem; }
 .rx-head[data-down] { background: color-mix(in oklab, var(--background) 90%, transparent); box-shadow: 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .rx-word.rx-word-sm { width: auto; margin: 0; gap: .055em; font-size: 1.62rem; justify-content: center; filter: none; }
-.rx-round { display: flex; height: 2.6rem; width: 2.6rem; flex: none; align-items: center; justify-content: center; border-radius: 999px; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent); transition: transform .15s, background .15s; }
+.rx-round { display: flex; height: 2.75rem; width: 2.75rem; flex: none; align-items: center; justify-content: center; border-radius: 999px; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent); transition: transform .15s, background .15s; }
 .rx-round:active { transform: scale(.9); background: color-mix(in oklab, var(--foreground) 18%, transparent); }
 /* Two sports in the header: the one that's on is lit. */
 .rx-flip { display: flex; padding: .16rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 9%, transparent); }
@@ -4416,6 +4419,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-track > i { position: absolute; left: -.3rem; right: -.3rem; top: 1.65rem; height: .45rem; border-radius: .25rem; background: linear-gradient(90deg, var(--c) var(--v), color-mix(in oklab, var(--foreground) 14%, transparent) var(--v)); }
 .cr-op-track > i::after { content: ""; position: absolute; left: var(--max); right: 0; top: 0; bottom: 0; border-radius: inherit; background: repeating-linear-gradient(135deg, var(--background) 0 .2rem, transparent .2rem .4rem); }
 .cr-op-slide .cr-op-gem { position: absolute; z-index: 1; top: -.35rem; display: grid; width: 1.7rem; height: 1.75rem; margin-left: -.85rem; place-items: end center; border-radius: .5rem; background: none; }
+/* (The gem is small; a thumb gets 44 points of it, upward, so the slider under it stays the slider.) */
+.cr-op-slide .cr-op-gem::before { content: ""; position: absolute; inset: -1rem -.55rem 0; }
 .cr-op-gem .cr-gem { width: .95rem; height: 1.08rem; }
 .cr-op-gem .cr-gem[data-off] { opacity: .5; }
 .cr-op-track input, .cr-op-size-bar input { position: absolute; left: -.7rem; width: calc(100% + 1.4rem); height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; touch-action: pan-y; cursor: pointer; }
