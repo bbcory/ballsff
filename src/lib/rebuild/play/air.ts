@@ -146,6 +146,8 @@ export interface Man {
    * around that moment, and if it comes as deep into his hands as `deep` (shares of his height). Without a press he takes none from a man who is at it.
    */
   slaps?: { late: number; wide: number; holds: number; deep: number };
+  /** He saw it coming and was off before it was thrown (you-throw.ts): with his hands on it he holds on to it, whoever is beside him. */
+  reads?: boolean;
   /** How good he is when both have a hand at it. */
   fights?: number;
   /** The computer's defender: mostly he knocks it away. */
@@ -663,7 +665,7 @@ function hands(w: Air) {
     const best = took[0]!, foe = tries.filter((t) => t.m.side !== best.m.side && (t.took || t.gap <= t.snap)).sort((p, q) => worth(q) - worth(p))[0];
     const lead = foe ? worth(best) - worth(foe) : 9;
     // The computer's corner has a hand at it too, and the better claim: he gets it away before it is in.
-    if (foe && foe.m.side === "d" && foe.m.fights !== undefined && foe.m.leap && lead < 0) return away(w, foe.m);
+    if (foe && foe.m.side === "d" && foe.m.fights !== undefined && foe.m.leap && lead < 0) return foe.m.reads && foe.took ? hold(w, foe.m, foe.time) : away(w, foe.m);
     // Two pairs of hands on it at once and nobody clearly better: up it goes again.
     // (Once. The second time the better of the two has it, however little better.)
     if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
@@ -672,6 +674,7 @@ function hands(w: Air) {
     // (A person's corner has his own rule for it.)
     const y = best.m.slaps;
     if (y && best.m.leap && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < 8)) return best.m.leap?.kind === "jump" && Math.abs((best.m.leap.meets?.t ?? w.t) - best.m.leap.at - LEAP.jump.peak - y.late) <= y.holds && (best.m.leap.meets?.gap ?? 0) <= -y.deep * best.m.tall ? hold(w, best.m, best.time) : away(w, best.m);
+    if (best.m.reads && best.m.side === "d") return hold(w, best.m, best.time);
     const beside = best.m.side === "d" && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < rule.near);
     if (best.m.side === "d" && (over || best.time < 2 || (beside && off(best.m, best.m.leap?.meets?.t ?? w.t) > rule.top)) && (best.m.leap || beside)) return away(w, best.m);
     return hold(w, best.m, best.time);
