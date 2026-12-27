@@ -88,6 +88,16 @@ def layups(C):
         right=([(0, SIDE, HIPR), (6, LOAD, HIPR), (14, LOAD, OUTR), (18, WAITER, SOFT), (22, PUSH, (-0.4, -0.4, 0.8))], 22), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 0), off="out",
         legs=[(17, "ball"), (22, "knee"), (28, "long")], hips=[(0, 0.02, -6.283, 0), (4, 0.03, -5.65, 0), (8, 0.05, -4.2, 0), (12, 0.05, -2.2, 0.03), (16, 0.02, -0.75, 0.05), (19, 0, -0.1, 0), (22, 0, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (8, 0.12, 0.1, 0), (14, 0.05, 0, 0), (22, -0.08, 0, -0.08)], chest=[(0, 0, 0, 0), (14, 0, 0.1, 0), (22, 0, 0.25, -0.08)], land="stag")
     FING = ((0, -0.92, -0.38), (0, 0.42, 0.9))
+    # the same two steps, the ball taken up early and left high on a long straight arm, a knee driven under it
+    o["l_euro3"] = F(L=16, Rl=24, N=35, E=46, lead="n", ball=[(0, (-0.09, 0.58, 0.20)), (4, (-0.18, 0.72, 0.20)), (8, (-0.24, 0.90, 0.18)), (12, (-0.22, 1.06, 0.14)), (16, (-0.21, 1.18, 0.14)), (20, (-0.18, 1.26, 0.18)), (24, (-0.12, 1.26, 0.28))],
+        right=([(0, SIDE, HIPR), (8, LOAD, OUTR), (14, WAITER, SOFT), (20, WAITER, SOFT), (24, PUSH, (-0.4, -0.4, 0.8))], 24), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 0), off="out",
+        legs=[(19, "stride"), (24, "knee"), (30, "knee"), (34, "long")], at=[(0, (0, 0, 0)), (6, (-0.10, 0, 0)), (10, (-0.05, 0, 0)), (15, (0.10, 0, 0)), (20, (0.04, 0, 0)), (35, (0, 0, 0)), (46, (0, 0, 0))],
+        hips=[(0, 0, 0, 0), (6, 0.04, -0.22, 0.14), (11, 0.04, 0.05, 0), (16, 0.02, 0.2, -0.1), (22, 0, 0.1, -0.06), (35, 0, 0, 0), (46, 0, 0, 0)], spine=[(0, 0.1, 0, 0), (6, 0.08, -0.08, 0.08), (15, -0.08, 0.1, -0.06), (24, -0.18, 0, -0.06)], chest=[(0, 0, 0, 0), (24, -0.08, 0.2, -0.06)], land="stag")
+    # the hop, then down by his hip and scooped up under the man's arm, leaning well away
+    o["l_hop3"] = F(L=14, Rl=22, N=33, E=44, lead="n", ball=[(0, (-0.08, 0.60, 0.20)), (4, (-0.18, 0.60, 0.24)), (8, (-0.32, 0.50, 0.16)), (11, (-0.34, 0.48, 0.14)), (14, (-0.38, 0.56, 0.24)), (18, (-0.34, 0.78, 0.36)), (22, (-0.24, 1.00, 0.38))],
+        right=([(0, SIDE, HIPR), (4, TRAY, (-0.6, -0.8, -0.2)), (11, TRAY, (-0.5, -0.85, -0.2)), (18, TRAY, SOFT), (22, FING, (-0.4, -0.9, 0.2))], 22), left=([(0, SIDE, OUTR)], 0), off="wing",
+        legs=[(18, "side"), (22, "side"), (27, "long")], hips=[(0, 0, 0.1, 0), (5, 0, 0.15, -0.06), (10, 0.06, 0, 0), (14, 0, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (10, 0.22, 0, -0.1), (14, 0.10, 0, -0.22), (22, -0.04, 0, -0.28)], chest=[(0, 0, 0, 0), (14, 0, 0, -0.12), (22, 0, 0.2, -0.16)], land="wide")
+    FING = ((0, -0.92, -0.38), (0, 0.42, 0.9))
     # ── only a man who really can (finishes.ts: STARLAY) ──
     # shown high in the right, brought down under the block, and in with the left
     o["l_bait"] = F(L=10, Rl=21, N=32, E=43, lead="n", ends="roll", ball=[(0, (-0.02, 0.56, 0.22)), (5, (-0.05, 0.74, 0.30)), (10, (-0.10, 0.94, 0.29)), (12, (-0.10, 1.04, 0.29)), (15, (-0.02, 0.78, 0.32)), (18, (0.24, 0.86, 0.30)), (21, (0.21, 1.12, 0.28))],
@@ -144,6 +154,8 @@ NAMES = {
     "l_inside": ("l_quick", "Inside hand"),
     "l_euro2": ("l_euro", "Wide Euro step"),
     "l_hop2": ("l_hop", "Hop step"),
+    "l_euro3": ("l_euro", "Euro step, left up high"),
+    "l_hop3": ("l_hop", "Hop step and scoop"),
     "l_spin2": ("l_spin", "Spin and up"),
     "l_360": ("l_over", "Three-sixty layup"),
     "l_bait": ("l_switch", "Shows it high, brings it under to the other hand"),
@@ -164,7 +176,7 @@ def make():
     rim.BALL = acts.BALL = BALL
     rim.rest = lambda x: tuple(flip(v) if x > 0 else v for v in READY[:3])
     try:
-        return {k: held(finish(None, None, down=LAND_OF.get(k), **v), k in BOTHFEET, hop=8 if k == "l_hop2" else 0) for k, v in layups(None).items()}
+        return {k: held(finish(None, None, down=LAND_OF.get(k), **v), k in BOTHFEET, hop=8 if k in ("l_hop2", "l_hop3") else 0) for k, v in layups(None).items()}
     finally:
         rim.BALL, acts.BALL, rim.rest = was
 
