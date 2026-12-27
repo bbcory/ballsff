@@ -23,7 +23,7 @@ export const COVER = { back: 13.5, height: 6, look: .55, most: 4.6 };
 export const PASSING = { back: 11.5, height: 8.4, ahead: 13, aside: 0.12, from: -8, follow: 0.16, most: 2.5 } as const;
 function behindHim(s: TwoOnTwo): CamWant {
   const q = s.qb, m = s.me, deep = Math.max(0, Math.min(PASSING.most, m.y * PASSING.follow));
-  return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 2.5, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
+  return { fx: q.x + (m.x - q.x) * PASSING.aside, fy: Math.min(q.y + 0.6, PASSING.from + deep), back: PASSING.back, height: PASSING.height, ahead: PASSING.ahead, speed: 4, orbit: 0, round: 2.2, flip: false, lift: 0, pan: 1 };
 }
 /** The ball is for his mate: that one, with the man on the thumb still in the picture, so that he can go and help. */
 function theirs(s: TwoOnTwo): CamWant {
