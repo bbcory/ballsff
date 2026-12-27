@@ -38,6 +38,22 @@ function takes(id: SoundId): Maker[] {
   return Array.from({ length: TAKES[id] }, (_, k) => ready(id, k));
 }
 type Loop = "surf" | "sizzle" | "music";
+/** The small life of the street (Cory: deliveries, a dog, chalk, steam, a busker): nothing of it is heard by itself, only when the picture says so (`life`). */
+export type Life = "dog" | "chalk" | "steam" | "truck" | "box" | "busker" | "door" | "hanger" | "cloth" | "gateCage" | "gateLot";
+const LIFE: Record<Life, { kinds: readonly Maker[]; vol: number }> = {
+  dog: { kinds: Array(4).fill(M.dog), vol: 0.09 },
+  chalk: { kinds: Array(4).fill(M.chalk), vol: 0.035 },
+  steam: { kinds: Array(3).fill(M.steam), vol: 0.05 },
+  truck: { kinds: Array(3).fill(M.truck), vol: 0.08 },
+  box: { kinds: Array(4).fill(M.box), vol: 0.09 },
+  busker: { kinds: Array(5).fill(M.busker), vol: 0.07 },
+  door: { kinds: Array(3).fill(M.door), vol: 0.09 },
+  hanger: { kinds: Array(4).fill(M.hanger), vol: 0.05 },
+  cloth: { kinds: Array(4).fill(M.cloth), vol: 0.06 },
+  // (The games' own: the Cage's gate of chain link, and the Lot's fence shaken.)
+  gateCage: { kinds: takes("gate"), vol: 0.1 },
+  gateLot: { kinds: takes("chainFence"), vol: 0.07 },
+};
 const LOOPS: Record<Loop, { make: Maker; rate: number; vol: number; pan: number; far: number; night?: true }> = {
   surf: { make: M.surf, rate: RATE, vol: 0.02, pan: PLACE.sea, far: 0.3 },
   sizzle: { make: M.sizzle, rate: RATE, vol: 0.055, pan: PLACE.stand, far: 0.06 },
@@ -116,6 +132,24 @@ export class CornerSound {
   tramGoes(way: -1 | 1, seconds: number = M.TRAM.goes) {
     this.rides("goes", seconds, M.TRAM.goes, PLACE.tram, way * 0.95);
   }
+  /** Something of the street's small life is seen to happen: from that side (−1 left, 1 right), so far off (0 beside you, 1 at the end of the town). */
+  life(what: Life, pan: number, far: number) {
+    const d = this.desk;
+    if (!d) return;
+    const have = LIFE[what].kinds.map((_, i) => i).filter((i) => this.has(`${what}:${i}`));
+    const other = have.length > 1 ? have.filter((i) => i !== this.lived.get(what)) : have;
+    const i = other[Math.floor(Math.random() * other.length)];
+    const b = i === undefined ? null : this.buffer(d, `${what}:${i}`);
+    if (!b || i === undefined) return;
+    this.lived.set(what, i);
+    const src = d.ctx.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    this.send(d, src, d.street, LIFE[what].vol, Math.max(-1, Math.min(1, pan)), Math.max(0, Math.min(1, far)));
+    src.start();
+    (globalThis as { __corner?: unknown[] }).__corner?.push([+d.ctx.currentTime.toFixed(2), what, LIFE[what].vol, pan]);
+  }
+  private lived = new Map<Life, number>();
   /** The page is left. */
   gone() {
     this.off();
@@ -161,7 +195,7 @@ export class CornerSound {
   /** What isn't made yet gets in the line, one of everything first: then the corner is whole early, and only grows more various. */
   private prepare() {
     const fits = (k: string) => (this.isNight ? !DAY_ONLY.has(k) : !NIGHT_ONLY.has(k));
-    const all = [...(Object.keys(LOOPS) as Loop[]).filter(fits).map((k) => [`${k}:0`, 0] as const), ...(Object.keys(KINDS) as Thing[]).filter(fits).flatMap((k) => KINDS[k].map((_, i) => [`${k}:${i}`, i] as const)), ["comes:0", 1] as const, ["goes:0", 1] as const];
+    const all = [...(Object.keys(LOOPS) as Loop[]).filter(fits).map((k) => [`${k}:0`, 0] as const), ...(Object.keys(KINDS) as Thing[]).filter(fits).flatMap((k) => KINDS[k].map((_, i) => [`${k}:${i}`, i] as const)), ["comes:0", 1] as const, ["goes:0", 1] as const, ...(Object.keys(LIFE) as Life[]).flatMap((k) => LIFE[k].kinds.map((_, i) => [`${k}:${i}`, i] as const))];
     this.line = all.filter(([k]) => !this.has(k) && this.now?.key !== k).sort((a, b) => a[1] - b[1]).map(([k]) => k);
     if (this.pumping || !this.line.length) return;
     this.pumping = true;
@@ -171,7 +205,7 @@ export class CornerSound {
     const [k = "", i = "0"] = key.split(":");
     if (k === "comes") return M.tramComes;
     if (k === "goes") return M.tramGoes;
-    return LOOPS[k as Loop]?.make ?? KINDS[k as Thing][Number(i)]!;
+    return LOOPS[k as Loop]?.make ?? LIFE[k as Life]?.kinds[Number(i)] ?? KINDS[k as Thing][Number(i)]!;
   }
   private pump = () => {
     const t0 = performance.now();
