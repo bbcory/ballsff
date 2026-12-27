@@ -5,6 +5,8 @@ import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "luc
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
+import { unlockGameSound } from "@/components/rebuild/gameday/sound";
+import { sceneSound } from "@/components/rebuild/gameday/audio/rooms";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
@@ -35,6 +37,8 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
   const [pick, setPick] = useState<string | null>(null);
   const arcade = useArcade();
   const end = useRef<HTMLDivElement>(null);
+  // (Arcade only: the phone buzzes, a door, the hum of a gym. rooms.ts.)
+  useEffect(() => (arcade ? (unlockGameSound(), sceneSound(scene.kind, scene.place)) : undefined), [arcade, scene.id, scene.kind, scene.place]);
   const lines = linesOf(scene, pick);
   // (Arcade: a talk is read as a whole, not a line a tap: what he hears, what he answers, what comes back.)
   const talk = !!arcade && ["scene", "call", "show", "press", "interview"].includes(scene.kind);

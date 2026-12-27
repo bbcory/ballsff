@@ -1,7 +1,7 @@
 // City · PACK DAY inside, drawn (a trial): pack.html. One room seen from the customer's side of a glass counter. The keeper slides a pack across; a finger across its top tears it
 // where the finger goes; five cards come out face down and each is turned with a tap. Looks only (pack-day.ts).
 import { dayOf, five, HAND, tear, TORN, waits, type Card } from "./pack-day";
-import { roomSound } from "./room-sound";
+import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}

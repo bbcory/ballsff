@@ -1,9 +1,10 @@
 /**
  * The sounds of the City's rooms (Pack Day, the Shoe Wall, Fresh Cuts) and of the story's scenes: a few soft ones, each only when the page says so.
  * Nothing before the first touch, and quiet when the phone is on silent.
- *   import { roomSound } from "./room-sound";  roomSound("tear")
+ *   import { roomSound } from "@/components/rebuild/gameday/audio/rooms";  roomSound("tear")
  */
-import { dice, RATE } from "@/components/rebuild/gameday/audio/bodies";
+import { dice, RATE } from "./bodies";
+import { appEngine } from "./play";
 import * as M from "./room-makers";
 
 export type Room = keyof typeof SOUNDS;
@@ -26,10 +27,15 @@ let ctx: AudioContext | null = null;
 let touched = false;
 const made = new Map<string, AudioBuffer>();
 const last = new Map<Room, { at: number; take: number }>();
-if (typeof window !== "undefined") for (const e of ["pointerup", "touchend", "click", "keydown", "pointerdown"]) window.addEventListener(e, () => (touched = true), { capture: true, passive: true });
+if (typeof window !== "undefined")
+  for (const e of ["pointerup", "touchend", "click", "keydown", "pointerdown"])
+    window.addEventListener(e, () => (touched = true), { capture: true, passive: true });
 
 function engine(): AudioContext | null {
   if (typeof window === "undefined" || !touched) return null;
+  // (In the app its own engine, which obeys the Sound setting; a City page on its own makes one.)
+  const app = appEngine();
+  if (app !== undefined) return app;
   if (!ctx) {
     ctx = new AudioContext();
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
@@ -56,13 +62,16 @@ export function roomSound(what: Room, pan = 0) {
   const was = last.get(what);
   if (was && c.currentTime - was.at < GAP) return;
   // (Three of each, and never the same one twice running.)
-  const take = was ? (was.take + 1 + Math.floor(Math.random() * 2)) % 3 : Math.floor(Math.random() * 3);
+  const take = was
+    ? (was.take + 1 + Math.floor(Math.random() * 2)) % 3
+    : Math.floor(Math.random() * 3);
   last.set(what, { at: c.currentTime, take });
-  const src = c.createBufferSource(), g = c.createGain();
+  const src = c.createBufferSource(),
+    g = c.createGain();
   src.buffer = buffer(c, what, take);
   g.gain.value = SOUNDS[what].vol;
   const p = c.createStereoPanner ? c.createStereoPanner() : null;
-  if (p) (p.pan.value = pan), src.connect(g).connect(p).connect(c.destination);
+  if (p) ((p.pan.value = pan), src.connect(g).connect(p).connect(c.destination));
   else src.connect(g).connect(c.destination);
   src.start();
 }
@@ -74,7 +83,8 @@ export function gymHum(): () => void {
   const o = M.hum(dice(3));
   const b = c.createBuffer(1, o.length, RATE);
   b.getChannelData(0).set(o);
-  const src = c.createBufferSource(), g = c.createGain();
+  const src = c.createBufferSource(),
+    g = c.createGain();
   [src.buffer, src.loop] = [b, true];
   g.gain.value = 0;
   g.gain.setTargetAtTime(0.06, c.currentTime, 0.6);
@@ -84,4 +94,15 @@ export function gymHum(): () => void {
     g.gain.setTargetAtTime(0, c.currentTime, 0.25);
     src.stop(c.currentTime + 1.2);
   };
+}
+
+/** A story scene opens: the phone for what comes by phone, two knocks at home or in an office, a gym's hum round one that happens in a gym. Returns what stops it. */
+export function sceneSound(kind: string, place?: string): () => void {
+  if (kind === "text" || kind === "group" || kind === "call")
+    return (roomSound("buzz"), () => undefined);
+  if (kind !== "scene") return () => undefined;
+  if (place === "home" || place === "office") return (roomSound("knock"), () => undefined);
+  if (place === "locker" || place === "training") return (roomSound("door"), gymHum());
+  if (place === "gym" || place === "tunnel") return gymHum();
+  return () => undefined;
 }

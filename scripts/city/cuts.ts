@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { loadFull, person } from "./full";
-import { roomSound } from "./room-sound";
+import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 
 const still = new URLSearchParams(location.search).has("still");

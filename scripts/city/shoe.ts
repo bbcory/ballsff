@@ -14,7 +14,7 @@ import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
 import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
-import { roomSound } from "./room-sound";
+import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 
 localStorage.setItem("bb-arcade", "1");
