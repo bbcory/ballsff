@@ -102,7 +102,8 @@ export function guysAfterGame(w: NflWorld, p: CareerPlayer, box: { us: BoxLine[]
     links[l.id] = Math.round(((links[l.id] ?? 0) + v) * 10) / 10;
     const g = live(w).find((x) => x.src === l.id && x.at.with);
     if (!g) continue;
-    g.bond = clamp(Math.round(g.bond + v * 0.7 + (grade - 60) / 20), 0, 100);
+    // (How near the new story's friend is, is the story's to say: tale/doors.ts.)
+    if (g.id !== FRIEND) g.bond = clamp(Math.round(g.bond + v * 0.7 + (grade - 60) / 20), 0, 100);
     if (g.at.stage === "hs" && g.kind === "mate" && g.id !== FRIEND) {
       // His stock: scouts who came for one of them leave with two names.
       const was = g.stars ?? 2;
@@ -451,6 +452,6 @@ export function guysProSeason(w: NflWorld, save: RebuildSave, myTeam: number | n
     g.ovr = pl.ovr;
     g.line = line || "Didn't play";
     say(g, year, `${year}: ${g.line}, ${tm?.n ?? ""}`);
-    if (g.at.with) g.bond = clamp(g.bond + 3, 0, 100);
+    if (g.at.with && g.id !== FRIEND) g.bond = clamp(g.bond + 3, 0, 100);
   }
 }

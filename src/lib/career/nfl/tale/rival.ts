@@ -88,7 +88,7 @@ export const RIVAL_MOMENTS: Moment[] = [
       see("He has two towels over his arm. He holds one out."),
     ],
     choices: [
-      { id: "hand", t: "Shake his hand. He earned it.", lines: [emory("I'd like to think so. Thank you."), see("He looks at his hand for a moment afterwards.")], do: [...nearerTo(2, 1), mark("tull.shook-hands")] },
+      { id: "hand", t: "Shake his hand. He earned it.", lines: [emory("I'd like to think so. Thank you."), see("He looks at his hand for a moment afterwards.")], do: [...nearerTo(2, 1)] },
       { id: "knew", t: "Did you know before today?", lines: [emory("I knew it was close. I told you it was close. I told you in August, with the coffee.")], do: [...nearerTo(-2), mark("tull.accused")] },
       { id: "back", t: "I'm taking it back.", lines: [emory("I know. I'd hurry."), emory("I mean that nicely.")], do: [...nearerTo(0, 2), mark("tull.taking-it-back")] },
     ],
@@ -103,7 +103,7 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "keep", t: "Keep the envelope.", lines: [see("It's heavier than a list ought to be.")], do: [...nearerTo(1), mark("tull.kept-the-envelope"), { world: "tull.leaves" }] },
-      { id: "bin", t: "Give it back. I won't need it.", lines: [emory("No. I don't think you will either.")], do: [...nearerTo(0, 2), mark("tull.gave-it-back"), { world: "tull.leaves" }] },
+      { id: "bin", t: "Give it back. I won't need it.", lines: [emory("No. I don't think you will either.")], do: [...nearerTo(0, 2), { world: "tull.leaves" }] },
       { id: "stay", t: "Stay. It's better with you here.", lines: [emory("You're the first person who's asked me that. Anywhere."), see("He goes all the same. He leaves you the coins for the machine.")], do: [...nearerTo(3), mark("tull.asked-to-stay"), { world: "tull.leaves" }] },
     ],
   },
@@ -118,9 +118,9 @@ export const RIVAL_MOMENTS: Moment[] = [
       emory("They won't change it. But I wanted there to be a letter."),
     ],
     choices: [
-      { id: "deserve", t: "You had the better year.", lines: [emory("I had the easier schedule. But thank you. I'm going to read that again later.")], do: [...nearerTo(2, 1), mark("tull.better-year")] },
-      { id: "why", t: "Why would you copy me in?", lines: [emory("So you'd know I had.")], do: [...nearerTo(-1, 1), mark("tull.copied-in")] },
-      { id: "nothing", t: "Don't answer.", lines: [see("An hour later he sends the letter again, in case it didn't come through.")], do: [...nearerTo(-2), mark("tull.no-answer")] },
+      { id: "deserve", t: "You had the better year.", lines: [emory("I had the easier schedule. But thank you. I'm going to read that again later.")], do: [...nearerTo(2, 1)] },
+      { id: "why", t: "Why would you copy me in?", lines: [emory("So you'd know I had.")], do: [...nearerTo(-1, 1)] },
+      { id: "nothing", t: "Don't answer.", lines: [see("An hour later he sends the letter again, in case it didn't come through.")], do: [...nearerTo(-2)] },
     ],
   },
   {
@@ -132,9 +132,9 @@ export const RIVAL_MOMENTS: Moment[] = [
       emory("I said me."),
     ],
     choices: [
-      { id: "how-long", t: "How long did it take you?", lines: [emory("No time at all."), see("The door opens before he can say if that was the right answer.")], do: [...nearerTo(1, 1), mark("tull.no-time-at-all")] },
-      { id: "his", t: "I'd say you too.", lines: [emory("Oh, good. Then at least we agree.", { mood: "easy" })], do: [...nearerTo(1), mark("tull.said-him")] },
-      { id: "why", t: "Why are you telling me?", lines: [emory("Somebody told me.")], do: [...nearerTo(0, 1), mark("tull.somebody-told-me")] },
+      { id: "how-long", t: "How long did it take you?", lines: [emory("No time at all."), see("The door opens before he can say if that was the right answer.")], do: [...nearerTo(1, 1)] },
+      { id: "his", t: "I'd say you too.", lines: [emory("Oh, good. Then at least we agree.", { mood: "easy" })], do: [...nearerTo(1)] },
+      { id: "why", t: "Why are you telling me?", lines: [emory("Somebody told me.")], do: [...nearerTo(0, 1)] },
     ],
   },
   {
@@ -154,8 +154,8 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "congrats", t: "Congratulations, Emory.", lines: [emory("Congratulations. I'd typed that already. We must have sent it at the same time.")], do: [...nearerTo(1)] },
-      { id: "door", t: "How do you know about the doors?", if: all(fact("draft.pick", 6), inLeague), lines: [emory("I went and looked. I went and looked at all of them.")], do: [...nearerTo(0, 1), mark("tull.looked-at-all-of-them")] },
-      { id: "read", t: "Leave it on read.", lines: [emory("No rush.")], do: [...nearerTo(-1), mark("tull.no-rush")] },
+      { id: "door", t: "How do you know about the doors?", if: all(fact("draft.pick", 6), inLeague), lines: [emory("I went and looked. I went and looked at all of them.")], do: [...nearerTo(0, 1)] },
+      { id: "read", t: "Leave it on read.", lines: [emory("No rush.")], do: [...nearerTo(-1)] },
     ],
   },
   {
@@ -169,8 +169,8 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "keep", t: "Keep the gloves.", lines: [emory("I'll look after them. They're better than mine.")], do: [...nearerTo(2, 1), mark("tull.kept-the-gloves")] },
-      { id: "send", t: "Send them back.", lines: [see("They come the next morning, overnight, in tissue paper. There are two pairs.")], do: [...nearerTo(0, 1), mark("tull.sent-the-gloves")] },
-      { id: "wait", t: "Were you waiting for me to go?", lines: [emory("Not for you to go. No."), emory("I was waiting, though. I'll give you that.")], do: [...nearerTo(-1, 2), mark("tull.was-waiting")] },
+      { id: "send", t: "Send them back.", lines: [see("They come the next morning, overnight, in tissue paper. There are two pairs.")], do: [...nearerTo(0, 1)] },
+      { id: "wait", t: "Were you waiting for me to go?", lines: [emory("Not for you to go. No."), emory("I was waiting, though. I'll give you that.")], do: [...nearerTo(-1, 2)] },
     ],
   },
   {
@@ -191,8 +191,8 @@ export const RIVAL_MOMENTS: Moment[] = [
       ),
     ],
     choices: [
-      { id: "fix", t: "Fix it. Say thank you.", lines: [emory("It's nothing. It's an inch.")], do: [...nearerTo(2), mark("tull.fixed-the-inch")] },
-      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order quite a lot.")], do: [...nearerTo(0, 2), mark("tull.told-first")] },
+      { id: "fix", t: "Fix it. Say thank you.", lines: [emory("It's nothing. It's an inch.")], do: [...nearerTo(2)] },
+      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order quite a lot.")], do: [...nearerTo(0, 2)] },
       { id: "watch", t: "Send him one of his own.", lines: [see("He blinks. Right before he goes, both eyes. It takes you most of a night to find."), emory("Nobody has ever sent me anything back."), emory("Is it both eyes?")], do: [...nearerTo(2, 3), mark("tull.both-eyes")] },
     ],
   },
@@ -207,7 +207,7 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "sit", t: "Sit down for a bit.", lines: [see("He looks for the second chair. There's only one. He stands there for a while with nothing in his hands.")], do: [...nearerTo(2), mark("tull.one-chair")] },
-      { id: "reps", t: "Enjoy my reps.", if: tullHere, lines: [emory("I'll keep them warm. I'll put them back where I found them.")], do: [...nearerTo(-1, 1), mark("tull.kept-warm")] },
+      { id: "reps", t: "Enjoy my reps.", if: tullHere, lines: [emory("I'll keep them warm. I'll put them back where I found them.")], do: [...nearerTo(-1, 1)] },
       { id: "why", t: "Why do you always have two?", lines: [emory("In case somebody needs the other one."), see("He says it as if everybody did that.")], do: [...nearerTo(1, 1), mark("tull.asked-why-two")] },
     ],
   },
@@ -227,8 +227,8 @@ export const RIVAL_MOMENTS: Moment[] = [
       ),
     ],
     choices: [
-      { id: "close", t: "And? Now you've seen it up close.", lines: [emory("It's mostly getting up early."), emory("I could have done that at home.", { mood: "easy" })], do: [...nearerTo(2, 2), mark("tull.up-close")] },
-      { id: "mean", t: "Did you mean any of it? The coffee?", lines: [emory("I've wondered. I bought it every day for a year. I think at some point that's the same thing.")], do: [...nearerTo(2, 1), mark("tull.meant-it")] },
+      { id: "close", t: "And? Now you've seen it up close.", lines: [emory("It's mostly getting up early."), emory("I could have done that at home.", { mood: "easy" })], do: [...nearerTo(2, 2)] },
+      { id: "mean", t: "Did you mean any of it? The coffee?", lines: [emory("I've wondered. I bought it every day for a year. I think at some point that's the same thing.")], do: [...nearerTo(2, 1)] },
       { id: "table", t: "Swap the card. Sit somewhere else.", lines: [see("You look over once. He has moved your card back to where it was, and he's talking to the empty chair's other neighbor.")], do: [...nearerTo(-3), mark("tull.swapped-the-card")] },
     ],
   },

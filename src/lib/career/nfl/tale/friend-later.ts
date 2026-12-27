@@ -104,8 +104,18 @@ export const FRIEND_LATER: Moment[] = [
     ],
     choices: [
       { id: "letter", t: "Write him a letter. On paper.", lines: [see("You write it four times. You send the second one."), mom("IT CAME. HE TOOK IT OUTSIDE. HE HAS BEEN OUTSIDE FOR AN HOUR")], do: [...nearer(2), { silent: "friend", is: false }, mark("friend.letter")] },
-      { id: "drive", t: "Drive there. Miss a practice.", lines: [see("Four hours. The shop door is up. There's a truck, and two shoes sticking out from under it. You know the shoes."), him("We're closed."), see("Nothing, for a while."), him("Hand me the nine-sixteenths.")], do: [...nearer(3), { trust: -3 }, { silent: "friend", is: false }, mark("friend.drove")] },
+      { id: "drive", t: "Drive there. Miss a practice.", lines: [see("You leave before it's light. You don't tell anybody where you're going.")], do: [...nearer(3), { trust: -3 }, { silent: "friend", is: false }, mark("friend.drove")] },
       { id: "wait", t: "Tell him I'm here when he wants.", lines: [mom("HE HEARD. HE IS PRETENDING HE DID NOT")], do: [mark("friend.left-it")] },
+    ],
+  },
+  {
+    id: "nfl.friend.the-shop", thread: "friend.college", kind: "talk", when: "event", stage: ["college"], place: "training", title: "Four hours",
+    if: has("friend.drove"),
+    lines: [
+      see("The shop door is up. There's a truck, and two shoes sticking out from under it. You know the shoes."),
+      him("We're closed."),
+      see("Nothing, for a while."),
+      him("Hand me the nine-sixteenths."),
     ],
   },
   {
@@ -215,9 +225,18 @@ export const FRIEND_LATER: Moment[] = [
       see("The last time he was quiet, it was about you. You go through everything you've said since the summer.", { group: "since" }),
     ],
     choices: [
-      { id: "go", t: "Get on a plane. Tonight.", lines: [see("Nobody comes to the door, so you go round the back. The kitchen light is on. He looks at you as if you're late."), him("She's asleep. Don't ring the bell.")], do: [...nearer(2), { trust: -4 }, mark("friend.got-on-a-plane")] },
+      { id: "go", t: "Get on a plane. Tonight.", lines: [see("There's one seat left. It's in the middle, at the back. You take it.")], do: [...nearer(2), { trust: -4 }, mark("friend.got-on-a-plane")] },
       { id: "write", t: "Keep writing. Every day. Don't ask anything.", lines: [see("Scores. Weather. A dog you saw. Under every one of them: Delivered.")], do: [...nearer(1), mark("friend.kept-writing")] },
       { id: "fine", t: "Fine. Be like that.", lines: [see("Read.")], do: [...nearer(-2), mark("friend.be-like-that")] },
+    ],
+  },
+  {
+    id: "nfl.friend.the-back-door", thread: "friend.quiet", kind: "talk", when: "event", stage: ["pro"], place: "home", title: "The back door",
+    if: has("friend.got-on-a-plane"),
+    lines: [
+      see("Nobody comes to the door, so you go round the back. The kitchen light is on. He looks at you as if you're late."),
+      him("She's asleep. Don't ring the bell."),
+      see("He pushes a chair out with his foot. That's all either of you says until it gets light."),
     ],
   },
   {
