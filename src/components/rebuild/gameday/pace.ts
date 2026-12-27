@@ -65,6 +65,14 @@ export class Pace {
   private mark = SLOW;
   private gap = false;
   constructor(public level = 0) {}
+  /** It is still loading: how slow that is says nothing about how it will play. Counts from the start again afterwards. */
+  skip() {
+    this.last = -1;
+    this.slow = 0;
+    this.gap = false;
+    if (this.from < 0) this.avg = 16;
+    this.wait = Math.max(this.wait, SETTLE);
+  }
   tick(now: number): number | null {
     let dt = now - this.last;
     const first = this.last < 0;
