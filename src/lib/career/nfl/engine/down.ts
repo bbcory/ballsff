@@ -43,6 +43,8 @@ export interface DownSetup {
   chem: number;
   /** How well fed he is already today, 1 = his fair share of the throws (session.ts `fed`). */
   fed?: number | undefined;
+  /** Past so many times his fair share, a raised arm alone doesn't bring the ball (session.ts `most`). */
+  most?: number | undefined;
   /** Plays his side has already called, newest first (the defense remembers). */
   seen?: readonly string[] | undefined;
   /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
@@ -221,7 +223,7 @@ export class CareerDown {
     // (Receiver against corner, he the corner: the passer looks at the man he has, and tries him.)
     else if (this.job === "def" && sim.oo?.guard && sim.phase === "live") cpuQuarterback(sim, sim.byId.get(sim.oo.me)!, 70);
     else if (this.job === "def") botStep(sim);
-    else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);
+    else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0, this.s.most);
     else if (sim.phase === "run" && !this.mine) {
       if (sim.o.play.kind !== "pass") botStep(sim);
       else botRun(sim);
@@ -633,7 +635,7 @@ export function duelWon(sim: PlaySim): boolean {
  * open and calling, he's getting it. Covered and calling, the quarterback looks, sees it, and moves on.
  * Never uses the down's dice.
  */
-export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
+export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, most = 99) {
   const play = sim.o.play;
   if (play.kind !== "pass") return botStep(sim);
   const quick = play.cat === "short";
@@ -675,7 +677,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   // He asked for it. With a window he gets it (a tight one gets a beat to open up first). Blanketed, the quarterback
   // holds the ball for him a moment, and one who trusts him gives him a chance at it anyway.
   // (A back or a tight end is open underneath on nearly every snap: once he has had plenty he waits his turn.)
-  const plenty = two || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
+  const plenty = two || (sim.o.rated === me.id && fed > most) || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
   if (since < CALL_LASTS && i >= 0 && !plenty && sim.pressure < 0.8) {
     const p = sim.open[me.id] ?? 0;
     // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.
