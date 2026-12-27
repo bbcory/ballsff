@@ -2994,9 +2994,11 @@ export class Stage {
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
       if (!him || !foe) return false;
-      // (Which of the runner's moves it was is known as he is next seen: only then does the corner go, by that move and to that side.)
-      this.losing = { who: b, to: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])), at: sim.free!.t };
-      return true;
+      // (By the move the rules say it was, and to that side; the runner begins it in this very picture.)
+      const mv = moveOf(sim), won = mv?.won && mv.foe === b ? mv : null, flip = won ? won.way > 0 : turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0;
+      // (In the air already: he comes down on nothing, each time another way.)
+      if (LUNGES.test(foe.doing) && foe.through > 0.12 && has("lsFace", "nfl")) return foe.show((foe.last["beaten"] = beatenBy(this.beaten++, foe.last["beaten"], won?.kind)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
+      return foe.show("adStumble", { flip, in: 0.07, out: 0.22 });
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (LUNGES.test(this.rigs.get(x.id)?.doing ?? "")) this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
@@ -3087,19 +3089,6 @@ export class Stage {
   private slides = 0;
   /** The stiff arm that has been seen already. */
   private heldOff: MoveSeen | null = null;
-  /** The corner a cut has just lost, on which side the runner was, and when. */
-  private losing: { who: string; to: number; at: number } | null = null;
-  private loses(r: Rig, now: number) {
-    const l = this.losing!, w = this.runs?.won, won = w && w.at >= l.at && w.at <= now ? w : null;
-    // (He made none of his moves of it: the corner is beaten all the same, two pictures later.)
-    if (!won && now >= l.at && now - l.at < 0.04) return;
-    this.losing = null;
-    if (now < l.at || now - l.at > 0.3) return;
-    const flip = won ? won.side > 0 : l.to > 0;
-    // (In the air already: he comes down on nothing, each time another way.)
-    if (LUNGES.test(r.doing) && r.through > 0.12 && has("lsFace", "nfl")) r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], won?.id)), { flip, in: 0.09, out: 0.18, speed: 1.25 });
-    else r.show("adStumble", { flip, in: 0.07, out: 0.22 });
-  }
   /** The corner whose lunge got nothing as the run ended, and since when he slides (0: he is still in the air). */
   private slider: { who: string; at: number } | null = null;
   private airBall = new AirBall();
@@ -3165,7 +3154,6 @@ export class Stage {
     // (Over a man he is in his hurdle from the ground to the ground: not the jump for a ball.)
     if (with_ && m.leap && move?.kind === "hurdle" && r.doing.startsWith("hurdle")) return;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
-    if (this.losing?.who === e.id) this.loses(r, w.t);
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;
