@@ -3268,6 +3268,19 @@ export class Stage {
   }
   /** Free football: the place is glad with him. `big` = a touchdown (paper, lights, the word on the boards; `way` = the way he ran, 1 or -1), else a catch worth getting up for: only the people.
    *  (No fireworks as in a game: the next ball is up before they would be.) */
+  /** TWO ON TWO and ONE ON ONE, the ball is over: who won it shows it, who lost it takes it (arcade). Never the same one twice running. */
+  private beats = { won: "", lost: "" };
+  beat(won: string | null, lost: string | null) {
+    for (const [who, list, k] of [[won, ["gsPoint", "gsClap", "clFlex", "clPump", "clRoar"], "won"], [lost, ["frArms", "idHips", "idKnees", "ctDrop2"], "lost"]] as const) {
+      const r = who ? this.rigs.get(who) : undefined;
+      if (!r) continue;
+      // (Only a drawing that is there by now; asking for one brings it for the next time.)
+      const can = list.filter((id) => id !== this.beats[k] && has(id, "nfl") && ready(id, "nfl") === id);
+      const id = can[Math.floor(Math.random() * can.length)];
+      if (id && r.show(id, { in: 0.14, out: 0.25, secs: 1.1 })) this.beats[k] = id;
+    }
+  }
+
   cheer(sim: PlaySim, big: boolean, way = 1) {
     this.hype = Math.max(this.hype, big ? 1 : 0.6);
     if (!big) return;
