@@ -51,6 +51,8 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const DRAWN = 35 / 30, DOWN = 0.75;
 /** So far apart two are drawn who are laid out side by side (yards, middle to middle). */
 const APART = 1.3;
+/** And one laid out from one on his feet. */
+const PAST = 1.15;
 /** From his chest to where he carries it. */
 const AWAY = 0.2;
 
@@ -172,7 +174,7 @@ export class AirMan {
       const far = Math.hypot(...this.less), q = Math.max(0, 1 - (4 * dt) / Math.max(1e-3, far));
       this.less = q < 0.01 ? [0, 0] : [this.less[0] * q, this.less[1] * q];
     }
-    if ((w.feel ?? "A") !== "A") this.parts(m, foe, dt);
+    if ((w.feel ?? "A") !== "A") this.parts(m, foe, dt, r.doing);
     // One at the top of his jump, nobody up there with him: it has a drawing of its own.
     const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
     // (Not one of his last two: then it is one of his other jumps.)
@@ -286,7 +288,8 @@ export class AirMan {
   }
   /** The corner, laid out for the same ball: the game may have the two in one place. He is drawn beside the other one, on the side he is on, until they get up. */
   private beside: [number, number] = [0, 0];
-  private parts(m: Man, foe: Man | null, dt: number) {
+  private flew = 0;
+  private parts(m: Man, foe: Man | null, dt: number, doing: string) {
     const laid = (x: Man) => x.leap?.kind === "dive" || (x.down > 0 && x.leap === null);
     let to: [number, number] = [0, 0];
     if (m.side === "d" && foe && laid(m) && laid(foe)) {
@@ -296,8 +299,14 @@ export class AirMan {
         const side = Math.abs(this.beside[0] * k - this.beside[1] * s) > 0.05 ? Math.sign(this.beside[0] * k - this.beside[1] * s) : off < 0 ? -1 : 1, by = side * APART - off;
         to = [k * by, -s * by];
       }
+    } else if (m.side === "d" && foe && !foe.leap && foe.down <= 0 && laid(m) && !/^(tk|br)/.test(doing)) {
+      // (He is on his feet: past him, not through his legs. Along the way he flew, for as long as he lies there.)
+      if (m.leap) this.flew = m.leap.way;
+      const s = Math.sin(this.flew), k = Math.cos(this.flew), dx = m.x - foe.x, dy = m.y - foe.y, on = dx * s + dy * k, off = dx * k - dy * s, now = this.beside[0] * k - this.beside[1] * s;
+      const near = Math.max(0, Math.min(1, (1.3 * m.tall - Math.abs(on)) / (0.5 * m.tall))), side = Math.abs(now) > 0.05 ? Math.sign(now) : off < 0 ? -1 : 1, by = Math.max(0, Math.min(1.3, PAST - side * off)) * near * side;
+      to = [k * by, -s * by];
     }
-    const ox = to[0] - this.beside[0], oy = to[1] - this.beside[1], far = Math.hypot(ox, oy), q = far > 5 * dt ? (5 * dt) / far : 1;
+    const ox = to[0] - this.beside[0], oy = to[1] - this.beside[1], far = Math.hypot(ox, oy), q = far > 8 * dt ? (8 * dt) / far : 1;
     this.beside = [this.beside[0] + ox * q, this.beside[1] + oy * q];
     this.owes = [this.less[0] + this.beside[0], this.less[1] + this.beside[1]];
   }
