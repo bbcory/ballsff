@@ -1330,6 +1330,90 @@ export const MAKERS = {
     hands: 5,
   }),
   /** The lot goes up: a touchdown in front of the few who are there. */
+  // ── the five things the street's people answer by name (Lot and Cage) ──
+  /** A sack: they feel it with him. A deep "ohhh" that drops away, and somebody's hand comes down on the fence. */
+  sackOhh: function* (r) {
+    const o = yield* crowd({
+      T: 1.5,
+      people: 11,
+      over: 0.12,
+      hold: [0.6, 1.2],
+      line: [230, 175, 118],
+      mouth: [
+        ["oh", "oo"],
+        ["oh", "oh"],
+      ],
+    })(r);
+    onFence(o, r, 0.05, 0.5);
+    return o;
+  },
+  /** A deep ball come down in his hands: they rise with it, "ohh" turning into "yeah", higher and higher. */
+  bombWhoa: function* (r) {
+    const o = yield* crowd({
+      T: 2.2,
+      people: 13,
+      over: 0.45,
+      hold: [0.8, 1.6],
+      line: [170, 290, 310],
+      mouth: [
+        ["oh", "ah"],
+        ["oo", "ah"],
+        ["eh", "ah"],
+      ],
+      hands: 6,
+    })(r);
+    return o;
+  },
+  /** A block: quick and sharp, "AH!", over at once, and the fence rattles. */
+  blockNo: function* (r) {
+    const o = yield* crowd({
+      T: 0.95,
+      people: 10,
+      over: 0.07,
+      hold: [0.3, 0.6],
+      line: [300, 330, 215],
+      mouth: [
+        ["ah", "oh"],
+        ["eh", "ah"],
+      ],
+    })(r);
+    onFence(o, r, 0.02, 0.8);
+    return o;
+  },
+  /** Ankles: a long "oooo" that goes up and comes down on him, and two of them can't leave it at that. */
+  anklesOoh: function* (r) {
+    const o = yield* crowd({
+      T: 2,
+      people: 10,
+      over: 0.2,
+      hold: [0.9, 1.5],
+      line: [185, 305, 160],
+      mouth: [
+        ["oo", "oo"],
+        ["oo", "oh"],
+      ],
+    })(r);
+    for (let k = 0; k < 2; k++) shout(o, r, between(r, 0.55, 0.95), Math.floor(r() * 4), 0.45);
+    return o;
+  },
+  /** A dunk on somebody: everybody at once, long, and they shake the whole fence. */
+  posterRoar: function* (r) {
+    const o = yield* crowd({
+      T: 2.8,
+      people: 16,
+      over: 0.16,
+      hold: [1.2, 2.3],
+      line: [240, 350, 230],
+      mouth: [
+        ["ah", "ah"],
+        ["oh", "ah"],
+        ["eh", "ah"],
+      ],
+      hands: 7,
+    })(r);
+    for (let k = 0; k < 5; k++) onFence(o, r, 0.08 + k * 0.17 + r() * 0.06, between(r, 0.3, 0.55));
+    return o;
+  },
   fenceRoar: crowd({
     T: 2.4,
     people: 14,
@@ -1488,6 +1572,11 @@ export const TAKES: Record<SoundId, number> = {
   fence: 3,
   fenceOoh: 2,
   murmur: 1,
+  sackOhh: 4,
+  bombWhoa: 4,
+  blockNo: 4,
+  anklesOoh: 4,
+  posterRoar: 4,
 };
 
 /** Brought to one height, so that a volume means the same for every sound: its loudest is `PEAK`. */

@@ -117,6 +117,42 @@ describe("what may be heard", () => {
   });
 });
 
+describe("the five the street answers by name", () => {
+  const play = (word: string, kind: string, yards: number, venue: "lot" | "stadium" = "lot") => {
+    const ear = new FootEar(venue, dice(3));
+    const s = {
+      result: { kind, yards, note: "" },
+      byId: new Map(),
+      ball: { x: 26, y: 20, held: null },
+      qb: null,
+      ents: [],
+    } as unknown as PlaySim;
+    ear.event(word, s, false, null);
+    return ids(ear.take());
+  };
+  it("a sack and a deep one come down have their own at the Lot; a short one and a full stadium have the usual", () => {
+    expect(play("sack", "sack", -6)).toContain("sackOhh");
+    expect(play("pass", "pass", 31)).toContain("bombWhoa");
+    expect(play("td", "pass", 40)).toContain("bombWhoa");
+    expect(play("pass", "pass", 8)).not.toContain("bombWhoa");
+    expect(play("run", "run", 40)).not.toContain("bombWhoa");
+    expect(play("sack", "sack", -6, "stadium")).not.toContain("sackOhh");
+  });
+  it("never the same take twice running, and all five make a sound", () => {
+    for (const id of ["sackOhh", "bombWhoa", "blockNo", "anklesOoh", "posterRoar"] as const) {
+      expect(TAKES[id], id).toBeGreaterThan(2);
+      const ear = new Ear("cage", dice(4));
+      const takes: number[] = [];
+      for (let k = 0; k < 40; k++) {
+        ear.now = k * 4;
+        ear.say(id, 0.5);
+        takes.push(ear.take()[0]!.take);
+      }
+      for (let i = 1; i < takes.length; i++) expect(takes[i], id).not.toBe(takes[i - 1]);
+    }
+  });
+});
+
 describe("two on two", () => {
   const men = {
     wr: { id: "wr", x: 20, y: 20, side: "o" as const },
@@ -434,7 +470,7 @@ describe("basketball", () => {
     const dunk = gaps({ k: "make", e: 0, pts: 2, swish: false, kind: "dunk", grade: "good" });
     expect(dunk.ids).toEqual(["jam", "chainNet", "chainFence"]);
     const down = gaps({ k: "down", e: 5, by: 0, how: "ankles", dx: 0, dy: 1, T: 60 });
-    expect(down.ids).toEqual(["fallStreet", "fenceOoh"]);
+    expect(down.ids).toEqual(["fallStreet", "anklesOoh"]);
     expect(down.least).toBeGreaterThan(0.1);
   });
   describe("one on one at the Cage", () => {
@@ -564,10 +600,10 @@ describe("basketball", () => {
     });
     it("the fence goes wild only for a man put on the floor, whatever the game calls it", () => {
       expect(ids(at("cage", dunk(200)))).toEqual(["jam", "chainNet", "chainFence"]);
-      expect(ids(at("cage", put(185, "stumble"), dunk(200)))).not.toContain("wild");
-      expect(ids(at("cage", put(20), dunk(200)))).not.toContain("wild");
+      expect(ids(at("cage", put(185, "stumble"), dunk(200)))).not.toContain("posterRoar");
+      expect(ids(at("cage", put(20), dunk(200)))).not.toContain("posterRoar");
       const c = at("cage", put(185), dunk(200));
-      expect(ids(c)).toEqual(["fallStreet", "jam", "chainNet", "wild", "fenceHands"]);
+      expect(ids(c)).toEqual(["fallStreet", "jam", "chainNet", "posterRoar"]);
       expect(c[1]!.vol).toBeGreaterThan(at("cage", dunk(200))[0]!.vol * 1.2);
       expect(ids(at("shore", put(185), dunk(200)))).not.toContain("fenceHands");
       expect(ids(at("arena", put(185), dunk(200)))).toContain("roar");
@@ -589,7 +625,7 @@ describe("basketball", () => {
       expect(c.filter((x) => x === "chainPerfect").length).toBe(3);
     });
     it("what the game says it was goes before what is worked out here", () =>
-      expect(ids(at("cage", make(100, { call: "over", kind: "dunk" })))).toContain("wild"));
+      expect(ids(at("cage", make(100, { call: "over", kind: "dunk" })))).toContain("posterRoar"));
   });
   it("a shoe never squeaks beside something else", () => {
     const ear = new Ear("arena", dice(2));
