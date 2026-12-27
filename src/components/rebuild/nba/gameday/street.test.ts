@@ -88,6 +88,28 @@ describe("the check up top", () => {
       expect(who).toBe("aba");
       expect(low < 0.6).toBe(CHECKS[id]!.how === "bounce");
     });
+  it("takes its time over a hand-over between two who stand far apart, in half a second too", () => {
+    const wide = b.map(([x, y]) => [x, y, 4.6] as const) as unknown as typeof b;
+    const c = new Check(0, 3, "firm", 30);
+    let was = c.ball(a, wide, R);
+    while (!c.over) {
+      c.on(1 / 60);
+      const at = c.ball(a, wide, R);
+      expect(Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])).toBeLessThan(1.45);
+      was = at;
+    }
+  });
+  it("throws it to him from further off, over the whole time there is, and it is there before he gives it away", () => {
+    const c = new Check(0, 3, "firm", 84, [9, 0.4, 6]);
+    let was = [9, 0.4, 6];
+    while (c.f < 7.5) {
+      c.on(1 / 60);
+      const at = c.ball(a, b, R);
+      expect(Math.hypot(at[0] - was[0]!, at[1] - was[1]!, at[2] - was[2]!)).toBeLessThan(1.3);
+      was = [...at];
+    }
+    expect(Math.hypot(was[0]!, was[1]! - 3, was[2]!)).toBeLessThan(0.6);
+  });
   it("is never the same twice running, and has all three", () => {
     let last = "";
     const seen = new Set<string>();
