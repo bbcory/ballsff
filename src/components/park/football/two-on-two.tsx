@@ -22,7 +22,7 @@ type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
-export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, onRow, onLeave }: { /** His touchdowns in a row have changed: who covers him next goes by it. */ onRow?: (row: number) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
   const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
@@ -93,6 +93,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
           const was = keptTwo(), now = countTwo(a.drive.over === "touchdown");
           first.on = false;
           words.current?.frame(null, project0);
+          rows.current?.(now.row);
           setClosed({ row: now.row, was: was.row, best: was.best });
         }
       },
@@ -100,6 +101,8 @@ export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["
     [first],
   );
   const closing = useRef(false);
+  const rows = useRef(onRow);
+  rows.current = onRow;
   const again = useCallback(() => {
     at.current.drive = newDrive(at.current.drive);
     setDrive(at.current.drive);
