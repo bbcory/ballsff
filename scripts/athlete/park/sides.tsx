@@ -6,10 +6,13 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { Solo } from "@/components/gameday/solo";
 import { edges } from "./edges";
 const q = new URLSearchParams(location.search), sport = q.get("sport") as "nba" | "nfl", kind = (q.get("kind") ?? "cpu") as "cpu", wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+if (q.has("rects")) { const v = Number(q.get("rects")) / 10; Math.random = () => v; crypto.getRandomValues = ((a: Uint32Array) => a.fill(Math.floor(v * 1e6))) as never; } // (The same toss and the same calls each time.)
 const root = createRootRoute({ component: () => <Solo start={{ kind, sport, team: 1, foe: 2 } as never} onClose={() => undefined} onPractice={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
 const name = q.get("name") ?? "sd"; let n = 0; const all = Number(q.get("for") ?? 20) * 2;
 Element.prototype.setPointerCapture = () => undefined;
+// (&rects=1: only where every button stands, once it is there: to compare before and after, to a hundredth of a pixel.)
+if (q.has("rects")) { for (let i = 0; i < 80 && document.querySelectorAll("button").length < 3; i++) await wait(250); await wait(2500); const out = [...document.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return `${(b.getAttribute("aria-label") ?? b.textContent ?? "").trim().slice(0, 14)} ${[r.x, r.y, r.width, r.height].map((v) => v.toFixed(2)).join(",")}`; }).filter((t) => !/ 0.00,0.00,0.00/.test(t)); console.log(`RECTS ${sport} arcade ${q.get("arcade")} ${innerWidth}x${innerHeight}: ${out.join(" | ")}`); document.title = "done"; await wait(1e6); }
 for (let i = 0; i < all; i++) {
   await wait(500); edges(`${i / 2} s`);
   if (i % 8 === 7) { document.title = `snap:${name}-${++n}`; while (document.title !== "snapped") await wait(20); }

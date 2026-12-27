@@ -29,6 +29,9 @@ describe("Park's big words: whose is it?", () => {
     expect([over({ k: "steal", by: 2, e: 4, how: "strip" }), over({ k: "make", e: 1, kind: "dunk" }), over({ k: "block", by: 1, e: 5 })]).toEqual([{ who: 2, text: "Steal" }, { who: 1, text: "Dunk" }, { who: 1, text: "Block" }]);
     for (const ev of [{ k: "steal", by: 0, e: 4 }, { k: "steal", by: 4, e: 2 }, { k: "make", e: 4, kind: "dunk" }, { k: "make", e: 1, kind: "jumper" }, { k: "dive", e: 1, ok: false }]) expect(over(ev)).toBeNull();
   });
+  it("after his first finger on the ball says that the next one makes it his, where that is the rule", () => {
+    expect([says({ k: "tip", by: 0, e: 4, one: true }), says({ k: "tip", by: 0, e: 4 }), says({ k: "tip", by: 1, e: 4, one: true })]).toEqual(["TIP IT AGAIN, IT'S YOURS", "YOU TIPPED IT", null]);
+  });
   it("writes Pops' ankles, not Pops's", () => {
     expect(says({ k: "down", by: 0, e: 4, how: "ankles" }, { name: () => "POPS" })).toBe("BROKE POPS' ANKLES");
   });
