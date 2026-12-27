@@ -1,6 +1,10 @@
 /** TWO ON TWO: a good, an average and a random thumb as the receiver.   bun scripts/air/two.ts [drives] */
 import { makeRng } from "../../src/lib/games/rng";
 import { driveAfter, newDrive, twoOnTwo, type Drive } from "../../src/lib/park/football/two/drive";
+import { footballCrew } from "../../src/lib/park/football/brain/men";
+import { lineupOf } from "../../src/lib/park/football/down";
+import { footballTeam } from "../../src/lib/park/football/teams";
+import { pairOf } from "../../src/lib/park/football/two/pairs";
 import { TOUGHER } from "../../src/lib/park/football/two/tougher";
 import { setParkField } from "../../src/lib/park/field";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
@@ -13,6 +17,8 @@ export const RECEIVERS = {
   random: { hard: false, works: false, sd: 0.3, off: 3, at: 9, sees: 0, cuts: 0 },
 } as const;
 export type Who = keyof typeof RECEIVERS;
+/** The pair he meets with so many touchdowns in a row, lined up as the screen does. */
+export const pairLine = (row: number) => lineupOf(footballCrew(footballTeam(pairOf(row).team), 5));
 /** Plays one down to its end. */
 export function down(s: TwoOnTwo, who: Who, seed: number, each?: (s: TwoOnTwo) => void) {
   const T = RECEIVERS[who], r = makeRng(seed * 41 + 5), press = 0.27 + r.normal() * T.sd, ox = r.normal() * T.off, oy = r.normal() * T.off;
@@ -62,7 +68,7 @@ export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTw
   for (let k = 0; k < n; k++) {
     let d: Drive = { ...newDrive(null, row), n: k, tds };
     for (let i = 0; !d.over && i < 6; i++) {
-      const s = down(Object.assign(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), { arm }), who, k * 7 + d.down, each);
+      const s = down(Object.assign(twoOnTwo({ off: L[0]!, def: TOUGHER.on ? pairLine(row) : L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), { arm }), who, k * 7 + d.down, each);
       downs.push(s);
       const a = driveAfter(d, s);
       if (!a) { ends.push({ ...d, over: "stopped" }); console.log("NOT OVER", k, d.down, s.t, s.end, s.carry); break; }
@@ -78,10 +84,10 @@ if (import.meta.main && process.argv[3] === "row") {
   TOUGHER.on = true;
   const N = Number(process.argv[2]) || 100;
   for (const who of ["good", "average"] as const) {
-    const p = Array.from({ length: 9 }, (_, row) => drives("B", who, N, row, undefined, "calm", row).ends.filter((d) => d.over === "touchdown").length / N);
+    const p = Array.from({ length: 5 }, (_, row) => drives("B", who, N, row, undefined, "calm", row).ends.filter((d) => d.over === "touchdown").length / N);
     let all = 1, mean = 0;
     const at: number[] = p.map((x) => ((all *= x), (mean += all), all));
-    console.log(who.padEnd(8), "touchdowns of 100 at 0, 1, 2 .. in a row:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[8]!) / Math.max(0.05, 1 - p[8]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length);
+    console.log(who.padEnd(8), "touchdowns of 100 against pair 1 to 5:", p.map((x) => Math.round(100 * x)).join(" "), "| a row of", (mean + (all * p[4]!) / Math.max(0.05, 1 - p[4]!)).toFixed(1), "on average, half get", at.filter((x) => x >= 0.5).length);
   }
 } else if (import.meta.main && process.argv[3] === "arms") {
   // The four who throw, beside each other.
