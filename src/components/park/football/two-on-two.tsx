@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { User } from "lucide-react";
 import { footballTeam } from "@/lib/park/football/teams";
 import { pairOf, type Pair } from "@/lib/park/football/two/pairs";
-import { tougherOn } from "@/lib/park/football/two/tougher";
 import { isNewTo, taught, throwWord } from "@/lib/park/football/two/sides";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
 import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
@@ -39,10 +38,10 @@ const whySaid = (x: unknown): boolean => {
   return s.wr === s.me && !s.thrownAway;
 };
 
-export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = false, onCover, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | "me" | null; onWho: (id: PasserId | "me") => void; /** He can choose to throw it himself; and the door to covering. */ canMe?: boolean; onCover?: (() => void) | undefined; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = false, canMe = false, onCover, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** He catches against the pairs (pairs.ts): each says from where, and in how many tries. */ pairs?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | "me" | null; onWho: (id: PasserId | "me") => void; /** He can choose to throw it himself; and the door to covering. */ canMe?: boolean; onCover?: (() => void) | undefined; onLeave: () => void }) {
   /** He is choosing again, after a drive. */
   const [choosing, setChoosing] = useState(false);
-  const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row));
+  const [drive, setDrive] = useState<Drive>(() => newDrive(null, keptTwo().row, pairs));
   /** The drive is over, and he stands again: his row before it and after it. */
   const [closed, setClosed] = useState<{ row: number; was: number; best: number } | null>(null);
   /** A ball is in the air: nothing at the top, that is where it is seen. */
@@ -100,7 +99,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
         }
         const busy = s.flying || !!s.carry || !!s.end || over;
         // (Who has just walked in: their names over them until the first snap, and what they do.)
-        const pair = tougherOn() && !youThrow && pre && d.down === 1 ? pairOf(stands.current) : null;
+        const pair = d.from !== undefined && pre && d.down === 1 ? pairOf(stands.current) : null;
         const them = pair ? { men: [s.cb1, s.cb2].map((m, i) => ({ x: m.x, y: m.y, n: menOf(pair)[i]! })), does: pair.does } : null;
         words.current?.frame({ them, me: s.me, passer: s.qb, way: s.ways.you[1] ?? null, you: !busy && (first.on || pre), open: s.seesMe && !busy && !he, word, rusher: he && he.gone0 ? he.rushMan : null }, project);
       },
@@ -152,7 +151,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
   stands.current = row;
   const again = useCallback(() => {
     rows.current?.(wanted.current, true);
-    at.current.drive = newDrive(at.current.drive);
+    at.current.drive = newDrive(at.current.drive, 0, at.current.drive.from !== undefined);
     setDrive(at.current.drive);
     setTried(null);
     closing.current = false;
@@ -160,7 +159,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
     setAsks(false);
     setClosed(null);
   }, []);
-  const left = DRIVE.downs - drive.down + 1;
+  const tries = drive.tries ?? DRIVE.downs, left = tries - drive.down + 1;
   const pick = (id: PasserId | "me") => {
     // (Changing between throwing and catching starts the screen anew: those who belong to the next drive come first.)
     if ((id === "me") !== youThrow) rows.current?.(wanted.current, true);
@@ -194,16 +193,16 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
           {!closed && <FirstWords word={ball} spot={spot} push={push} />}
           {!closed && (
             <div className="absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex -translate-x-1/2 flex-col items-center gap-1.5">
-              <div role="status" aria-label={`${drive.toGo} yards to go, ${triesLeft(drive.down, DRIVE.downs)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+              <div role="status" aria-label={`${drive.toGo} yards to go, ${triesLeft(drive.down, tries)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
                 <span key={drive.toGo} className="min-w-[1.6ch] text-right font-display text-[26px] leading-none tabular-nums text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
                 <span className="text-[13px] font-bold leading-none text-foreground/85">{drive.toGo === 1 ? "yard" : "yards"} to go</span>
                 <i className="h-5 w-px bg-foreground/30" aria-hidden />
                 <span className="flex items-center gap-1.5" aria-hidden>
-                  {Array.from({ length: DRIVE.downs }, (_, i) => (
+                  {Array.from({ length: tries }, (_, i) => (
                     <i key={i} className={`block h-3 w-3 rounded-full ${i < left ? "bg-foreground" : "border-2 border-foreground/35"}`} />
                   ))}
                 </span>
-                <span className={`text-[13px] font-bold leading-none ${left === 1 ? "text-warning" : "text-foreground/85"}`}>{triesLeft(drive.down, DRIVE.downs)}</span>
+                <span className={`text-[13px] font-bold leading-none ${left === 1 ? "text-warning" : "text-foreground/85"}`}>{triesLeft(drive.down, tries)}</span>
               </div>
               {tried && !drive.over && <span key={tried.id} role="status" className="rounded-xl bg-background/85 px-3.5 py-1.5 font-display text-2xl leading-none text-foreground animate-in fade-in zoom-in-90 duration-150">{tried.text}</span>}
             </div>
@@ -222,7 +221,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, canMe = 
               ))}
             </div>
           )}
-          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} next={tougherOn() && !youThrow ? nextLine(closed.row) : undefined} onAgain={again} onLeave={onLeave} />}
+          {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} week={week} next={pairs ? nextLine(closed.row) : undefined} onAgain={again} onLeave={onLeave} />}
           {closed && !choosing && (
             <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
               {who === "me" ? <User className="ml-1.5 h-6 w-6 text-warning" aria-hidden /> : <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />}

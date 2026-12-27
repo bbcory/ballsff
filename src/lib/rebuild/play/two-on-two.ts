@@ -84,6 +84,13 @@ export interface Corners {
   long: number;
   deep: number;
   blocked: number;
+  /** Against them the passer throws it to a man who is so much less open (yards): it is decided at the catch, not by never getting a ball. */
+  trusts?: number;
+  /** Once it is caught: a cut costs them so much of the usual time, and they come so many times as fast. */
+  recovers?: number;
+  chases?: number;
+  /** How often he looks to the person first (0 to 1; not said: as often as to the mate). */
+  looks?: number;
 }
 const PLAIN: Corners = { starts: 3.6, over: 1.3, late: 1, short: 1, long: 1, deep: 6, blocked: 0.7 };
 const SHORT = 12;
@@ -158,7 +165,10 @@ export class TwoOnTwo extends AirPractice {
   private mateLeg = 0;
   protected film: { you: number; mate: number }[] = [];
   private paste: Seen[] = [];
-  private readonly first: "you" | "mate";
+  private readonly coin: number;
+  private get first(): "you" | "mate" {
+    return this.coin < (this.how.looks ?? 0.5) ? "you" : "mate";
+  }
   private lookFor = 0;
   private mateCuts = -9;
   private mateTo = 1;
@@ -198,9 +208,15 @@ export class TwoOnTwo extends AirPractice {
     // (Near the end zone the ways are shorter, and never past its end.)
     const deep = this.goal + 7, k = Math.min(1, Math.max(0.45, deep / 30)), on = (w: Way, x: number, s: number): [number, number][] => [[x, 0], ...w.map(([a, b]) => [Math.max(2, Math.min(FIELD_W - 2, x + a * s)), Math.min(deep, b * k)] as [number, number])];
     this.ways = { you: on(W.you, x1, side), mate: on(W.mate, x2, -side) };
-    this.first = rng.next() < 0.5 ? "you" : "mate";
+    this.coin = rng.next();
     this.throwAt0 = Infinity;
     this.passer = { who: this.qb.id, does: "waits", since: 0, looks: null, looksSince: 0, throws: null, fakes: null, begs: false, open: [] };
+  }
+  protected override get recovers() {
+    return this.how.recovers ?? 1;
+  }
+  protected override get chasesBy() {
+    return this.how.chases ?? 1;
   }
   override get feel(): Feel {
     return this.free.feel ?? "A";
@@ -268,8 +284,8 @@ export class TwoOnTwo extends AirPractice {
     const p = this.passer, e = this.qb, t = this.t, does = (d: Passer["does"]) => p.does !== d && ((p.does = d), (p.since = t));
     this.film.push({ you: this.freeBy(this.first1), mate: this.freeBy(this.mate) });
     const look = (id: string) => p.looks !== id && ((p.looks = id), (p.looksSince = t), (this.lookFor = TWO.looks[0] + this.o.rng!.next() * (TWO.looks[1] - TWO.looks[0])));
-    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], need = A.open - Math.max(0, t - 2.4) * TWO.settles;
-    p.open = [...(saw.you > ARMS[this.arm].open ? [this.first1.id] : []), ...(saw.mate > ARMS[this.arm].open ? [this.mate.id] : [])];
+    const till = Math.max(1, this.film.length - Math.round(TWO.sees * 60)), film = this.film.slice(Math.max(0, till - Math.round(TWO.holds * 60)), till), saw = { you: Math.min(...film.map((q) => q.you)), mate: Math.min(...film.map((q) => q.mate)) }, A = ARMS[this.arm], trusts = this.how.trusts ?? 0, opens = Math.max(0.6, A.open - trusts), need = opens - Math.max(0, t - 2.4) * TWO.settles;
+    p.open = [...(saw.you > opens ? [this.first1.id] : []), ...(saw.mate > opens ? [this.mate.id] : [])];
     // His feet: three steps back, then he stands and shuffles.
     const u = Math.max(0, Math.min(1, (t - TWO.snap) / TWO.drop)), back = TWO.from + (TWO.to - TWO.from) * (1 - (1 - u) ** 1.6), vy = (back - e.y) / dt;
     if (this.gone < 0) {
@@ -305,7 +321,7 @@ export class TwoOnTwo extends AirPractice {
       if (t > A.late) {
         // Nobody: to the one who has at least a chance, or away with it.
         const best = saw.you >= saw.mate ? this.first1 : this.mate, g = Math.max(saw.you, saw.mate);
-        if (g > A.last) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
+        if (g > A.last - trusts) return best.id === p.looks ? goes(best) : since >= TWO.looks[0] ? look(best.id) : undefined;
         // (To the side he is looking at.)
         this.thrownAway = true;
         return goes(you ? this.first1 : this.mate);

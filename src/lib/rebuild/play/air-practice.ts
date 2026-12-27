@@ -643,7 +643,7 @@ export class AirPractice extends PlaySim {
     const off = d ? (d.x - m.x) * this.goesFor : 0, lean = Math.atan2(tx * this.goesFor, ty * this.goesFor), by = Math.abs(lean), to: 1 | -1 = lean > 0 ? 1 : -1;
     if (!lunges || v < 0.5 || by < MOVES.stiff.from || by > MOVES.stiff.to || (this.leansAt !== null && to !== this.leansTo)) this.leansAt = null;
     else if (this.leansAt === null && (Math.abs(off) < 0.6 || off > 0 === to > 0)) [this.leansAt, this.leansTo] = [this.t, to];
-    if (d) d.rush = lunges ? RUNS.lunge.times : this.lunged || l.n ? RUNS.rush : RUNS.first;
+    if (d) d.rush = lunges ? RUNS.lunge.times : (this.lunged || l.n ? RUNS.rush : RUNS.first) * this.chasesBy;
     // (Off his balance no longer: from standing.)
     if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
     // (Every hard cut is told, whether it beats anybody or not.)
@@ -653,7 +653,7 @@ export class AirPractice extends PlaySim {
     if (d && up && turns && !l.turned && this.t - this.swung > 0.35 && (winds ? answers : far < q.near) && (first || winds || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (first || winds || (!lunges && this.t > l.until + q.rests - q.loses))) {
       // (Hardly going yet: he starts the way the man was going.)
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
-      this.lost = { until: this.t + (first ? q.less[f] : winds ? (1 - Math.max(0, into / tells - 0.82) * q.falls) * (q.early * (tells - into) + Math.max(0.02, q.beats[f] + q.yard[f] * ((this.goal - m.y) * this.goesFor - 17))) : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
+      this.lost = { until: this.t + this.recovers * (first ? q.less[f] : winds ? (1 - Math.max(0, into / tells - 0.82) * q.falls) * (q.early * (tells - into) + Math.max(0.02, q.beats[f] + q.yard[f] * ((this.goal - m.y) * this.goesFor - 17))) : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
       if (lunges) this.leans = this.t;
       this.brush = this.low ? { at: this.t + MOVES.low.brushes.after, near: far } : null;
       this.low = false;
@@ -689,6 +689,13 @@ export class AirPractice extends PlaySim {
     }
     // (On a long field nobody has to watch him all the way.)
     if (since > (d ? RUNS.most : 1.6) && (this.goal - m.y) * this.goesFor > 8) ends("free");
+  }
+  /** After the catch: how long a cut costs this corner, and how fast he comes (1: as everybody). */
+  protected get recovers() {
+    return 1;
+  }
+  protected get chasesBy() {
+    return 1;
   }
   /** On the ground for so long, and up again. */
   private lies(d: Man, secs: number) {

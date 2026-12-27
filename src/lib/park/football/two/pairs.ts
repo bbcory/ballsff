@@ -1,7 +1,7 @@
 /**
  * TWO ON TWO: who covers. After a touchdown another, better pair of the Lot's men walks in, always in this order, for everybody; stopped once, it is the first again. Nothing rises
  * unseen: whoever stands there is somebody else, says what he does, and does it (`how`: rebuild/play/two-on-two.ts). Each pair is a team's two (teams.ts).
- * Harder is less room and quicker men, never another rule: in time and at the spot the ball stays his. Its switch: tougher.ts.
+ * Harder is a tighter corner at the catch, less time after it, a try less and more yards to go, all of it to be seen. The passer still throws it to him (`trusts`), and in time and at the spot it stays his. Its switch: tougher.ts.
  */
 import type { Corners } from "@/lib/rebuild/play/two-on-two";
 
@@ -14,18 +14,21 @@ export interface Pair {
   how: Corners;
   /** How good the two are at all (0 to 1). */
   good: number;
+  /** The drive against them: so many yards to the end zone, in so many tries. */
+  from: number;
+  tries: number;
 }
 export const PAIRS: readonly Pair[] = [
   // Chalk and Detention.
-  { team: "night", men: ["night3", "night4"], does: "They give you room", how: { starts: 3.6, over: 1.3, late: 1, short: 1, long: 1, deep: 6, blocked: 0.7 }, good: 0.5 },
+  { team: "night", men: ["night3", "night4"], does: "They give you room", how: { starts: 3.6, over: 1.3, late: 1, short: 1, long: 1, deep: 6, blocked: 0.7, looks: 0.85 }, good: 0.5, from: 35, tries: 4 },
   // Top Floor and Bubble Wrap.
-  { team: "moving", men: ["moving3", "moving4"], does: "They start right in your face", how: { starts: 1.5, over: 0.85, late: 0.58, short: 0.85, long: 0.9, deep: 5.2, blocked: 0.62 }, good: 0.75 },
+  { team: "moving", men: ["moving3", "moving4"], does: "They start right in your face", how: { starts: 1.6, over: 1.1, late: 0.85, short: 0.9, long: 1, deep: 5, blocked: 0.6, trusts: 0.5, recovers: 0.75, chases: 1.03, looks: 0.85 }, good: 0.6, from: 31, tries: 3 },
   // Overtime and Exact Change.
-  { team: "bus", men: ["bus3", "bus4"], does: "They pounce on short throws", how: { starts: 2.5, over: 0.75, late: 0.42, short: 0.05, long: 0.85, deep: 4.7, blocked: 0.55 }, good: 0.85 },
+  { team: "bus", men: ["bus3", "bus4"], does: "They pounce on short throws", how: { starts: 2.8, over: 1, late: 0.71, short: 0.45, long: 1, deep: 4.5, blocked: 0.5, trusts: 0.9, recovers: 0.5, chases: 1.08, looks: 0.85 }, good: 0.68, from: 36, tries: 3 },
   // Black Ice and Popsicle.
-  { team: "cold", men: ["cold3", "cold4"], does: "Turn, and they turn with you", how: { starts: 2, over: 0.6, late: 0.22, short: 0.4, long: 0.4, deep: 3.5, blocked: 0.4 }, good: 1 },
+  { team: "cold", men: ["cold3", "cold4"], does: "Turn, and they turn with you", how: { starts: 2.5, over: 0.95, late: 0.64, short: 0.8, long: 0.9, deep: 4, blocked: 0.45, trusts: 1.1, recovers: 0.3, chases: 1.12, looks: 0.85 }, good: 0.73, from: 40, tries: 3 },
   // Gatepost and Deadbolt.
-  { team: "keys", men: ["keys3", "keys4"], does: "All of that, and they help each other", how: { starts: 1.4, over: 0.45, late: 0.12, short: 0.1, long: 0.2, deep: 2, blocked: 0.2 }, good: 1 },
+  { team: "keys", men: ["keys3", "keys4"], does: "All of that, and they help each other", how: { starts: 1.8, over: 0.9, late: 0.58, short: 0.7, long: 0.8, deep: 3, blocked: 0.35, trusts: 1.3, recovers: 0.2, chases: 1.15, looks: 0.85 }, good: 0.78, from: 44, tries: 3 },
 ];
 /** Against whom, with so many touchdowns in a row. (Whoever beats the last pair meets it again.) */
 export const pairOf = (row: number): Pair => PAIRS[Math.max(0, Math.min(PAIRS.length - 1, row))]!;

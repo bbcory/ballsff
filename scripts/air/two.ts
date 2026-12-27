@@ -66,7 +66,7 @@ export function drives(f: Feel, who: Who, n: number, tds = 0, each?: (s: TwoOnTw
   setParkField("lot");
   const downs: TwoOnTwo[] = [], ends: Drive[] = [];
   for (let k = 0; k < n; k++) {
-    let d: Drive = { ...newDrive(null, row), n: k, tds };
+    let d: Drive = { ...newDrive(null, row, TOUGHER.on), n: k, tds };
     for (let i = 0; !d.over && i < 6; i++) {
       const s = down(Object.assign(twoOnTwo({ off: L[0]!, def: TOUGHER.on ? pairLine(row) : L[1]!, play, rng: makeRng(k * 97 + d.down * 13 + 3) }, d, f), { arm }), who, k * 7 + d.down, each);
       downs.push(s);
@@ -83,6 +83,8 @@ if (import.meta.main && process.argv[3] === "row") {
   // How many touchdowns in a row, with the corners getting better: each step of it by itself, and the row that makes.
   TOUGHER.on = true;
   const N = Number(process.argv[2]) || 100;
+  const ps = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b));
+  for (const who of ["good", "average"] as const) console.log(who.padEnd(8), "each pair:", [0, 1, 2, 3, 4].map((row) => { const o = drives("B", who, N, row, undefined, "calm", row).downs, him = o.filter((s) => s.wr === s.me && !s.thrownAway && s.end), t = him.filter((s) => s.end!.timed === "good" || s.end!.timed === "perfect"); return `to him ${ps(him.length, o.length)} (to somebody ${ps(o.filter((s) => !s.thrownAway).length, o.length)}), in time and lost ${ps(t.filter((s) => s.end!.kind === "picked" || s.end!.kind === "knocked").length, t.length)}`; }).join(" | "));
   for (const who of ["good", "average"] as const) {
     // (And as it goes: ten drives a visit, the row stays; stopped once it is the first pair again.)
     const p = Array.from({ length: 5 }, (_, row) => drives("B", who, N, row, undefined, "calm", row).ends.filter((d) => d.over === "touchdown").length / N);

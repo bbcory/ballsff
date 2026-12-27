@@ -39,13 +39,13 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
     expect(TOUGHER.on).toBe(true);
     TOUGHER.on = false;
     setParkField("lot");
-    const at = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row), "B"), plain = at(0).cb1.y;
+    const at = (row: number) => twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, newDrive(null, row, TOUGHER.on), "B"), plain = at(0).cb1.y;
     try {
       expect(at(3).cb1.y).toBe(plain);
       TOUGHER.on = true;
       for (const [row, p] of PAIRS.entries()) {
         expect(pairOf(row)).toBe(p);
-        const crew = footballCrew(footballTeam(p.team), 5), s = twoOnTwo({ off: L[0]!, def: lineupOf(crew), play, rng: makeRng(5) }, newDrive(null, row), "B");
+        const crew = footballCrew(footballTeam(p.team), 5), s = twoOnTwo({ off: L[0]!, def: lineupOf(crew), play, rng: makeRng(5) }, newDrive(null, row, true), "B");
         expect([s.cb1.id, s.cb2.id]).toEqual([...p.men]);
         // (They walk in: far up the field at first, and at their places before the snap.)
         expect(s.cb1.y).toBeGreaterThan(10);
@@ -57,7 +57,12 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
       expect(pairOf(0).how.starts).toBe(plain);
       expect(pairOf(9)).toBe(PAIRS[4]);
       // (The next try of the same drive: they are there.)
-      expect(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, { ...newDrive(null, 1), down: 2 }, "B").cb1.y).toBe(PAIRS[1]!.how.starts);
+      expect(twoOnTwo({ off: L[0]!, def: L[1]!, play, rng: makeRng(5) }, { ...newDrive(null, 1, true), down: 2 }, "B").cb1.y).toBe(PAIRS[1]!.how.starts);
+      // (From where, in how many tries; and stopped, from the first pair's place again.)
+      const second = newDrive({ ...newDrive(null, 0, true), over: "touchdown" }, 0, true);
+      expect([second.row, second.toGo, second.tries]).toEqual([1, PAIRS[1]!.from, PAIRS[1]!.tries]);
+      expect(driveAfter({ ...second, down: PAIRS[1]!.tries }, seen({ end: { kind: "missed" } }))!.over).toBe("stopped");
+      expect(newDrive({ ...second, over: "stopped" }, 0, true)).toMatchObject({ row: 0, toGo: DRIVE.toGo });
       // (Each step is less room and better men than the one before.)
       for (let i = 1; i < PAIRS.length; i++) expect([PAIRS[i]!.how.late < PAIRS[i - 1]!.how.late, PAIRS[i]!.good >= PAIRS[i - 1]!.good, PAIRS[i]!.how.over < PAIRS[i - 1]!.how.over]).toEqual([true, true, true]);
     } finally {
