@@ -10,8 +10,19 @@ export interface Bed {
   from: number;
   long: number;
 }
-/** Against the file, packed at a fixed height (−20 dB): some 30 dB under a dribble. */
-export const BED = 0.07;
+/**
+ * How high each place's bed stands, against its file. Set so that its quiet moments come out at −39 dBFS (the 20th percentile of 50 ms
+ * RMS), which Cory picked by ear: "a little under soft". 0 makes a place silent.
+ */
+export const BED: Record<Venue, number> = {
+  cage: 0.145,
+  lot: 0.145,
+  arena: 0.132,
+  gym: 0.132,
+  stadium: 0.135,
+  empty: 0,
+  shore: 0,
+};
 export const BEDS: Partial<Record<Venue, Bed>> = {
   cage: { file: "/sounds/bed-street-070bad17.m4a", from: 0.25, long: 45 },
   lot: { file: "/sounds/bed-street-070bad17.m4a", from: 0.25, long: 45 },
