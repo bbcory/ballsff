@@ -40,7 +40,7 @@ import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo } fr
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
 const PAGE = !!(window as unknown as { CITY_PAGE?: boolean }).CITY_PAGE;
-if (PAGE) for (const k of ["fit", "live", "arcade"]) if (!q.has(k)) q.set(k, "1");
+if (PAGE) for (const k of ["fit", "meter", "live", "arcade"]) if (!q.has(k)) q.set(k, "1");
 const waiting = document.getElementById("wait");
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 // (fit=1: as large as the screen it is opened on, for a phone.)
@@ -875,7 +875,7 @@ if (LIVE) {
   if (q.get("meter") === "1") {
     const BOX = "position:fixed;z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border:0;border-radius:8px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;";
     const badge = document.createElement("div");
-    badge.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));font-size:9px;line-height:1.35;padding:4px 7px;white-space:pre";
+    badge.style.cssText = BOX + "left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));font-size:9px;line-height:1.35;padding:4px 7px;white-space:pre;display:none";
     const other = document.createElement("button");
     other.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:8px 12px";
     const label = () => (other.textContent = now.night ? "Day" : "Night");
