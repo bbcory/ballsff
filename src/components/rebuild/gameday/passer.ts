@@ -158,6 +158,14 @@ export class PasserShow {
   }
 }
 
+/** Five on five at the Lot: the big game's own rules, which have a quarterback without telling what he does. Between the snap and the throw he is seen as TWO ON TWO's is: his shoulders and helmet on the man he looks at,
+ *  and his arms out if nobody gets open. (His drop, his pump and his throw were his before.) `ring`: how open the best of his men is (2 = open). */
+export const BEGS = { from: 2.4, clear: 4.5 } as const;
+export const lotPasser = (q: { id: string; eyes: string | null; t: number; best: number; near: number; speed: number }): Passer => ({
+  who: q.id, does: "stands", since: 0, looks: q.eyes, looksSince: 0, throws: null, fakes: null, open: [],
+  begs: q.t > BEGS.from && q.best < 2 && q.near > BEGS.clear && q.speed < 1.2,
+});
+
 /** ONE ON ONE's rules, as far as they are read here (rebuild/play/air-practice.ts). */
 export interface OneRules {
   t: number;

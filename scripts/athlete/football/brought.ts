@@ -31,6 +31,8 @@ const TACKLE = /^(ly|tk(?!Wh|Ready|Low|Square)|sack|ko(?!U|Flex|Stare|Truck)|rbD
 const cols = 9, CW = 220, CH = 170, pic = Object.assign(document.createElement("canvas"), { width: cols * CW, height: Math.max(1, sheet) * CH }), x2 = pic.getContext("2d")!; const runs: Record<string, number> = {}; let had: { he: string; by: string; name: string; near: number } | null = null; const rooms: Record<string, number[]> = {}; const parts = new Map<string, THREE.Vector3[]>(), quick: Record<string, number[]> = {}; let fence: { id: string; name: string; x: number; out: number } | null = null; const fences: { name: string; x: number; out: number }[] = []; let row = 0, shot: { id: string; name: string; at: number; n: number } | null = null;
 /** One step of a game: what it says, and what is seen. */
 function look(s: Any, ev: string[]) {
+  // (&qb=1: the quarterback instead, from the snap on.)
+  if (q.get("qb") && !shot && row < sheet && s.phase === "live" && s.t < 0.05 && s.o.play.kind !== "run") shot = { id: s.qb.id, name: "qb", at: clock, n: 0 };
   for (const e of ev) { const m = /^(air:(tackle|cut|lunge|td)|beat|broken|run$|pass$|sack|ko)/.exec(e); if (m) add(said, m[0] + (e.endsWith(":low") ? ":low" : "")); }
   st.events(s, two ? ev.filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)) : ev);
   const f = s.byId.get(s.ball.held) ?? s.qb; st.aim({ fx: f.x, fy: f.y + 3, back: 11, height: 5, ahead: 2, flip: false, lift: 0, speed: 99, orbit: 0, lookUp: 1.4 }, g, clock === 0);
@@ -62,7 +64,7 @@ function look(s: Any, ev: string[]) {
       add(seen, r.doing + ([...st.rigs.values()].some((x: Any) => x.doing === `${r.doing}c`) ? "+c" : "")); if (order.at(-1) === r.doing) twice++; order.push(r.doing);
       fence = { id: e.id, name: r.doing, x: e.x, out: 0 }; fences.push(fence);
       // (&edge=1: only the ones beside the fence.)
-      if (sheet && !shot && row < sheet && (!q.get("only") || q.get("only")!.split(",").includes(r.doing)) && (!q.get("edge") || Math.min(e.x, FIELD_W - e.x) < 3)) shot = { id: e.id, name: r.doing, at: clock, n: 0 };
+      if (sheet && !q.get("qb") && !shot && row < sheet && (!q.get("only") || q.get("only")!.split(",").includes(r.doing)) && (!q.get("edge") || Math.min(e.x, FIELD_W - e.x) < 3)) shot = { id: e.id, name: r.doing, at: clock, n: 0 };
       off.push(`${r.doing}|${e.id}|${s.o.los}|${downs}`);
     }
   }
