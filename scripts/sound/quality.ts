@@ -19,7 +19,8 @@ const rms = (o: Float32Array, a: number, b: number) => {
 };
 const peak = (o: Float32Array, a: number, b: number) => {
   let top = 0;
-  for (let i = Math.max(0, Math.round(a)); i < Math.min(o.length, Math.round(b)); i++) top = Math.max(top, Math.abs(o[i]!));
+  for (let i = Math.max(0, Math.round(a)); i < Math.min(o.length, Math.round(b)); i++)
+    top = Math.max(top, Math.abs(o[i]!));
   return top;
 };
 /** How loud one tone is in a stretch (Goertzel). */
@@ -40,7 +41,7 @@ export function voiced(o: Float32Array, a: number, n: number): number {
   const at: [lag: number, how: number][] = [];
   for (let lag = Math.floor(R / 1200); lag <= R / 90; lag++) {
     let [s, e] = [0, 0];
-    for (let i = a; i < a + n - lag; i += 2) (s += o[i]! * o[i + lag]!), (e += o[i + lag]! ** 2);
+    for (let i = a; i < a + n - lag; i += 2) ((s += o[i]! * o[i + lag]!), (e += o[i + lag]! ** 2));
     at.push([lag, s / (Math.sqrt((own / 2) * e) + 1e-12)]);
   }
   // (Past the first dip: right beside itself everything is alike.)
@@ -80,15 +81,24 @@ export function judge(o: Float32Array, from: number, long: number, how: Judge = 
   const bad: string[] = [];
   const top = peak(o, a, b);
   const n = Math.round(R * 0.01);
-  const all = Array.from({ length: Math.floor(o.length / n) }, (_, i) => rms(o, i * n, i * n + n)).sort((x, y) => x - y);
+  const all = Array.from({ length: Math.floor(o.length / n) }, (_, i) =>
+    rms(o, i * n, i * n + n),
+  ).sort((x, y) => x - y);
   const quiet = all[Math.floor(all.length * 0.1)] ?? 0;
-  let flat = 0;
-  for (let i = a + 2; i < b; i++) if (Math.abs(o[i]!) > 0.985 && Math.abs(o[i - 1]!) > 0.985 && Math.abs(o[i - 2]!) > 0.985) flat++;
-  if (flat > 3) bad.push("clipped");
-  // Hum: listened for where nothing else is, a fifth of a second before the take.
-  const before = Math.max(0, a - Math.round(R * 0.25));
-  if (a - before > R * 0.15) {
-    const mains = Math.max(...[50, 60, 100, 120, 150, 180].map((hz) => tone(o, before, a - before, hz)));
+  // (A few samples flat at a slap's tip can't be heard; a top held flat for a quarter of a millisecond can.)
+  let [flat, run] = [0, 0];
+  for (let i = a; i < b; i++)
+    ((run = Math.abs(o[i]!) > 0.985 ? run + 1 : 0), (flat = Math.max(flat, run)));
+  if (flat > 12) bad.push("clipped");
+  // Hum belongs to the whole recording: listened for in the quietest quarter second of it, where nothing else is.
+  const span = Math.round(R * 0.25);
+  if (o.length > span) {
+    let [still, low] = [0, Infinity];
+    for (let i = 0; i + span <= o.length; i += span >> 1) {
+      const v = rms(o, i, i + span);
+      if (v < low) [still, low] = [i, v];
+    }
+    const mains = Math.max(...[50, 60, 100, 120, 150, 180].map((hz) => tone(o, still, span, hz)));
     if (db(mains) > db(top) - 36) bad.push("hum");
   }
   const lead = rms(o, a - R * 0.05, a - R * 0.005);
@@ -96,7 +106,9 @@ export function judge(o: Float32Array, from: number, long: number, how: Judge = 
   while (rise < b && Math.abs(o[rise]!) < top * 0.1) rise++;
   let at = rise;
   while (at < b && Math.abs(o[at]!) < top * 0.6) at++;
-  if (db(lead) > db(top) - 26 || (!how.goes && at - rise > R * 0.04)) bad.push("start");
+  // (A file that begins on the hit has nothing before it to judge.)
+  if ((a > R * 0.04 && db(lead) > db(top) - 26) || (!how.goes && at - rise > R * 0.04))
+    bad.push("start");
   if (!how.goes) {
     let fell = false;
     for (let i = at; i + n <= b; i += n) {
@@ -109,9 +121,16 @@ export function judge(o: Float32Array, from: number, long: number, how: Judge = 
     }
   }
   const stretch = Math.round(R * 0.12);
-  const talk = (s: number) => s >= 0 && s + stretch <= o.length && db(rms(o, s, s + stretch)) > db(top) - 34 && voiced(o, s, stretch) > 0.6;
+  const talk = (s: number) =>
+    s >= 0 &&
+    s + stretch <= o.length &&
+    db(rms(o, s, s + stretch)) > db(top) - 34 &&
+    voiced(o, s, stretch) > 0.6;
   // (After it, only what doesn't die away: a hit's own ring does, a voice over it need not.)
-  const holds = !how.goes && b - a > R * 0.3 && rms(o, b - stretch, b) > rms(o, b - 2 * stretch, b - stretch) * 0.8;
+  const holds =
+    !how.goes &&
+    b - a > R * 0.3 &&
+    rms(o, b - stretch, b) > rms(o, b - 2 * stretch, b - stretch) * 0.8;
   if (talk(a - stretch - Math.round(R * 0.02)) || (holds && talk(b - stretch))) bad.push("voice");
   if (how.body !== undefined && body(o, a, b) < how.body) bad.push("thin");
   return { bad, clean: db(top) - db(quiet) };

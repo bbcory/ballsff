@@ -18,10 +18,11 @@ describe("the ready plans for the recordings", () => {
         expect(STAND_IN[w.id]).toBeUndefined();
       }
   });
-  it("the dribble has six to eight takes, everything else two to four", () => {
+  // (One, where the recordings hold only one of that thing.)
+  it("the dribble has six to eight takes, everything else one to four", () => {
     for (const p of plans)
       for (const w of p.sounds) {
-        const [from, to] = w.id === "woodHard" || w.id === "stoneHard" ? [6, 8] : [2, 4];
+        const [from, to] = w.id === "woodHard" || w.id === "stoneHard" ? [6, 8] : [1, 4];
         expect(w.takes >= from && w.takes <= to, `${p.sport} ${w.id}`).toBe(true);
       }
   });
