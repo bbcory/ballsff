@@ -80,7 +80,8 @@ export function lotAhead(): () => void {
     stop = () => {
       if (over) return;
       over = true;
-      lent.back();
+      // (He may look at the menu for a while: after three quarters of a minute it was thrown away, and he waited for all of it again.)
+      lent.back(180_000);
       worn.off();
       field.setParkField(null);
     };
