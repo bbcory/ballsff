@@ -3465,6 +3465,8 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .nbp-meter { position: absolute; left: calc(50% + 34px); top: calc(100% - 4px); width: 24px; height: 132px; border-radius: 8px; overflow: hidden; background: color-mix(in oklab, var(--background) 92%, transparent); border: 3px solid var(--foreground); box-shadow: 0 3px 14px color-mix(in oklab, var(--background) 80%, transparent); transition: opacity .12s; }
 .nbp-meter-good { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--success) 60%, transparent); }
 .nbp-meter-best { position: absolute; inset-inline: 0; background: var(--primary); box-shadow: 0 0 0 2px var(--background), 0 0 10px var(--primary); z-index: 1; }
+/* (Park: the gold a man on him has taken away: its old size, hollow.) */
+.nbp-meter-was { position: absolute; inset-inline: 0; border: 2px dashed color-mix(in oklab, var(--primary) 80%, transparent); border-radius: 3px; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--primary) 22%, transparent) 4px 7px); }
 .nbp-meter-fill { position: absolute; inset-inline: 0; bottom: 0; z-index: 2; background: color-mix(in oklab, var(--foreground) 45%, transparent); border-top: 5px solid var(--foreground); }
 .nbp-meter[data-in="good"] { border-color: var(--success); }
 .nbp-meter[data-in="good"] .nbp-meter-fill { border-top-color: var(--success); }
