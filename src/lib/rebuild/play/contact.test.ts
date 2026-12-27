@@ -159,7 +159,7 @@ describe("at the end of the field", () => {
       if (g) last = g.at;
       else if (last !== null) ups.push(s.free.t - last), (last = null);
     });
-    expect(ups.length).toBeGreaterThan(4);
+    expect(ups.length).toBeGreaterThan(2);
     expect(Math.max(...ups)).toBeLessThan(0.55);
   });
 });

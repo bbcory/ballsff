@@ -649,9 +649,11 @@ function hands(w: Air) {
     // Nobody in it but him: hands on the ball are a catch, whenever he jumped. (He waits for the better moment while there is one coming.)
     const free = !fought(w, m);
     const later = !!m.leap?.meets && time < 2 && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && gap > 0 && gap <= m.near;
+    // (As it goes away from him again, and not before: until then it may still come right into his hands.)
+    const far = free && !!quickOf(w) && !b.loose && gap > m.near + 1e-4 && m.near <= (m.leap ? FREE : FREE * 0.5) && gap <= FREE + 0.25;
     // With a man at it too: at the top, his whole reach and a bit more; near it, only what his hands are really on; on the way up or down he only gets fingers to it.
     const slap = m.slaps !== undefined && m.leap?.kind === "jump" && Math.abs(w.t - m.leap.at - LEAP.jump.peak - m.slaps.late) <= m.slaps.wide;
-    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? gap <= (quickOf(w) ? Math.max(snap, FREE) : snap) && !later : gap <= (quickOf(w) && !b.loose ? FREE * 0.5 : 0)) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= (quickOf(w) ? snap * 0.5 : -snap * 0.3) : false) : gap <= 0;
+    const took = !free && m.slaps !== undefined && !m.leap ? false : slap && !free ? gap <= snap : free ? (m.leap ? (gap <= snap && !later) || far : gap <= 0 || far) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= (quickOf(w) ? snap * 0.5 : -snap * 0.3) : false) : gap <= 0;
     // It is going away from him again: that was as near as it gets.
     const past = gap > m.near + 1e-4;
     m.near = Math.min(m.near, gap);

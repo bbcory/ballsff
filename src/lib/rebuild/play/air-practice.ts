@@ -372,7 +372,7 @@ export class AirPractice extends PlaySim {
       e.dir = faces(e.dir, fast > 0.8 ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y), dt);
     }
     // Where the next ball will find him: past this one's ring, or on this side of it if he turns there.
-    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * this.led.lead) };
+    const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * this.leadsHim.lead) };
     const left = W > 0 ? w.far - at.y : at.y - w.near, on = left < ROOM[this.soon ?? this.kind] && w.far - w.near - left > left ? -W : W;
     const spot = Math.max(w.near + 2, Math.min(w.far - 2, at.y + on * 12)), aside = at.x > this.mid ? -2.5 : 2.5, x = Math.max(w.left + 2, Math.min(w.right - 2, at.x + aside));
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
@@ -527,13 +527,13 @@ export class AirPractice extends PlaySim {
     }
   }
   /** When this ball was meant to be there (the clock of free football). */
-  private due = 0;
+  private meantAt = 0;
   /** When he jumped for this ball, and when it was nearest to him. */
   private times() {
     const m = this.me, b = this.free.ball;
     if (this.end || !this.flying || !b || b.loose) return;
     if (m.leap && this.jumped?.at !== m.leap.at) this.jumped = { at: m.leap.at, kind: m.leap.kind };
-    this.due = b.aim.t;
+    this.meantAt = b.aim.t;
     const far = Math.hypot(b.x - m.x, b.y - m.y);
     if (far < this.passes.far) this.passes = { far, t: this.free.t };
   }
@@ -543,7 +543,7 @@ export class AirPractice extends PlaySim {
     const perfect = his && w.events.slice(this.n0).some((e) => e.startsWith(`hands:${m.id}:`) && e.endsWith(":2"));
     if (this.jumped === null) return { timed: null, perfect: false, off: 0, over };
     // (B and C: against the moment it was due. A corner who got to it before that doesn't make a good jump a late one.)
-    const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.due ? this.due : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
+    const off = (his ? w.t : this.feel !== "A" && this.jumped.kind === "jump" && this.meantAt ? this.meantAt : this.passes.t) - this.jumped.at - LEAP[this.jumped.kind].peak;
     return { timed: perfect ? "perfect" : Math.abs(off) <= TIMED.good ? "good" : off > 0 ? "early" : "late", perfect, off, over };
   }
   /** Who has it and runs, who is after him, and which way his end zone is. (Cover-one.ts has it the other way round after an interception.) */
@@ -685,11 +685,11 @@ export class AirPractice extends PlaySim {
     [d.down, d.ground] = [secs, { at: t, from: t + Math.max(0.05, secs - LEAP.rises), up: t + secs, why: "knock" }];
   }
   /** How far this throw leads him. */
-  private get led(): { lead: number; out: number } {
+  private get leadsHim(): { lead: number; out: number } {
     return (this.feel !== "A" && this.mode !== "corner" && LED[this.kind]) || THROWS[this.kind];
   }
   protected toss() {
-    const w = this.free, m = this.wr, k = THROWS[this.kind], led = this.led, v = Math.hypot(m.vx, m.vy);
+    const w = this.free, m = this.wr, k = THROWS[this.kind], led = this.leadsHim, v = Math.hypot(m.vx, m.vy);
     // He leads him where he is running; a man who has stopped gets it a little up the field of him.
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45 * this.way], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
     // (To the outside while there is ground there, else to the inside.)
@@ -853,7 +853,7 @@ export const toward = (m: Man, x: number, y: number, k = 1): [number, number] =>
 };
 
 /** ONE ON ONE at the Lot: where its balls start (the game's yard and how far the field goes on from there), and how much sooner each comes so that he has it 20 to 30 yards from the end zone. */
-export const ONE = { los: 52, far: 56, sooner: { A: 0.6, B: 0.6, C: 0.75 } } as const;
+export const ONE = { los: 52, far: 56, sooner: { A: 0.6, B: 0.6, C: 0.95 } } as const;
 /** One ball of it, lined up. The only place that makes one, so that no screen can forget what belongs to it. (The Lot's field has to be on: `setParkField("lot")`.) */
 export function oneOnOne(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; play: Play; rng: Rng }, kind: Throw, side: -1 | 1, level: number, feel: Feel): AirPractice {
   const s = new AirPractice({ ...o, los: ONE.los }, "covered", kind, side, level, { left: 0, right: FIELD_W, far: ONE.far });
