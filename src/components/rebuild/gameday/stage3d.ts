@@ -29,7 +29,7 @@ import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { standApart } from "./stand-apart";
-import { beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -883,7 +883,7 @@ export class Rig {
     return !!this.ath && this.ath.bones[0]!.getWorldPosition(_b1).y > 0.36 * this.tall;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false, /** On his belly, whatever it looks like. */ belly = false) {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false, /** On his belly, whatever it looks like. */ belly = false, /** Which drawing, and in how long (run-after.ts getUp). */ as?: GetUp) {
     if (!this.ath) return;
     const { face: down, x, y, heading } = this.lies(), face = down || belly;
     const heap = this.doing.startsWith("lbPile");
@@ -894,7 +894,7 @@ export class Rig {
     this.risen = true;
     this.fall = 0;
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
-    this.show(after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : belly ? 0.18 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(as ? as.id : after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ...(as ? { secs: as.secs } : {}), ground: { x, y, face: heading }, in: heap ? 0.24 : belly ? 0.18 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Free football: getting up he is where he lay, and by the rules he may be on his way already. He goes on from where he is seen, and makes up the rest running. */
   private behind: { x: number; y: number } | null = null;
@@ -3333,6 +3333,8 @@ export class Stage {
   /** The two of that tackle: who had the ball, who has him. */
   private fell: [string, string] = ["", ""];
   private tackles = 0;
+  private ups = 0;
+  private lastUp: string | undefined;
   /** The down the last picture was of (standing apart after a tackle must not be carried into the next one). */
   private apartOf: PlaySim | null = null;
   /** He has been brought down (arcade): where each upright man near him is drawn beside his place, so that none of them stands in another (stand-apart.ts). In the games
@@ -3377,7 +3379,14 @@ export class Stage {
     const has_ = /[bc]$/.test(r.doing), other = this.rigs.get(this.fell[has_ ? 0 : 1]), flat = belly || r.lies().face, a = r.standsUpAt(flat), b = other?.chest(_b2.clone());
     // (The big hit from in front: he is on his feet still, bent over him, and only straightens up.)
     if (r.doing === "tkHitb") return r.goOn(e);
-    r.getsUp(quick, e, speed, undefined, false, belly);
+    // (Arcade, free football: more than the two ways there were, by how he went down and what he gained.)
+    let as: GetUp | undefined;
+    if (arcadeFootball() && this.sim?.free) {
+      const fell = r.doing, runner = !has_, carry = (this.sim as unknown as { carry?: { yards: number } | null }).carry;
+      const g = getUp(flat, runner && HARD.test(fell), runner && !HARD.test(fell) && (carry?.yards ?? 0) >= 8, this.lastUp, this.ups++);
+      if (has(g.id, "nfl")) (as = g), (this.lastUp = g.id);
+    }
+    r.getsUp(quick, e, speed, undefined, false, belly, as);
     if (a && b) r.makesRoom(a.x - (b.x + HALF), a.y + b.z, ELBOW_ROOM.yards, ELBOW_ROOM.secs);
   }
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
@@ -3420,7 +3429,7 @@ export class Stage {
     if ((sim as { passer?: Passer | null }).passer || this.threw1) void want("nfl-quarterback");
     // (The beat after a play: its drawings have to be there by the first one.)
     if (sim.free) (void want("nfl-after"), void want("nfl-big"), void want("nfl-cheer"), void want("nfl-dive"), void want("nfl-catches"));
-    if (sim.free && arcadeFootball()) void want("nfl-tackles");
+    if (sim.free && arcadeFootball()) void want("nfl-tackles"), void want("nfl-knockouts"), void want("nfl-stars");
     if (!m) {
       const gone1 = this.airMen.get(e.id);
       gone1?.away(r, w.t, dt);
