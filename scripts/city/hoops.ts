@@ -26,7 +26,8 @@ const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
-const night = q.get("hour") === "night";
+/** (In one town it is the hour of Coral Street, which is there first.) */
+let night = town.on && town.night !== undefined ? town.night : q.get("hour") === "night";
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
 const stats: Record<string, unknown> = {};
@@ -262,12 +263,47 @@ if (town.on) {
     (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([part, Math.round(performance.now() - t), Math.round(worst)]);
   };
 }
+if (town.on)
+  town.turned = async () => {
+    while (building) await new Promise((ok) => setTimeout(ok, 30));
+    if (night === town.night || town.at !== "coral") return;
+    night = !!town.night;
+    // (What stands there is of the old hour: gone, and the same part again. Nobody can cross over meanwhile.)
+    const part = beside;
+    if (part === "hoops") {
+      building = "street";
+      const old = now;
+      let since = performance.now();
+      const s = await stand("street", async () => {
+        if (performance.now() - since < 5) return;
+        await new Promise((ok) => requestAnimationFrame(ok));
+        since = performance.now();
+      });
+      await r.compileAsync(s.scene, cam);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      s.place.tick(num("t", 40));
+      seen(s);
+      now = s;
+      old.gone();
+      if (town.at === "coral") town.draw?.();
+      building = null;
+    } else {
+      // (The football side: let go here, built again when he walks toward it.)
+      building = "street";
+      town.field?.gone();
+      await town.field?.build(async () => void (await new Promise((ok) => requestAnimationFrame(ok))));
+      if (town.at === "coral") town.draw?.();
+      building = null;
+    }
+  };
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
   now.place.tick(num("t", 40));
   seen(now);
   town.draw?.();
+  // (Turned while this was still coming.)
+  void town.turned?.();
 }
 for (let i = 0; i < (town.on ? 0 : 12); i++) {
   now.place.tick(num("t", 40) + i / 30);

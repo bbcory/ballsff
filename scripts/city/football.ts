@@ -178,7 +178,7 @@ const loop = (at: number) => {
 if (town.on) {
   town.field = {
     async build(rest) {
-      now = await stand(q.get("hour") === "night", rest);
+      now = await stand(town.night ?? q.get("hour") === "night", rest);
       await rest();
       await r.compileAsync(now.scene, now.cam);
       await new Promise((ok) => requestAnimationFrame(ok));
