@@ -72,3 +72,20 @@
   .ct-face > .ct-one { width: 44%; }
 }
 @media (prefers-reduced-motion: reduce) { .ct-one, .ct-one > *, .ct-face > .ct-one, .ct-face p { animation: none !important; } .ct-time i { animation: none; } }
+
+/* The start on one page: him on top, what there is to choose under him, everything in reach of a thumb. */
+.ct-start { display: flex; flex-direction: column; gap: .9rem; }
+.ct-start-man { position: relative; flex: none; height: clamp(8.5rem, calc(100dvh - 34.5rem - var(--safe-top, 0px) - var(--safe-bottom, 0px)), 26rem); overflow: hidden; border-radius: 1.4rem; isolation: isolate; background: radial-gradient(80% 70% at 50% 40%, color-mix(in oklab, var(--primary) 24%, transparent), transparent), color-mix(in oklab, var(--foreground) 5%, transparent); }
+.ct-start-fig { position: absolute !important; inset: 0 0 -4%; }
+.ct-shuffle { position: absolute; z-index: 2; right: .7rem; bottom: .7rem; display: flex; align-items: center; gap: .45rem; }
+.ct-start-side { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.ct-start .cr-input { height: 3rem; margin-top: .25rem; }
+.ct-pos { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.9rem, 1fr)); gap: .4rem; margin-top: .3rem; }
+.ct-pos button { min-height: 2.9rem; border-radius: .95rem; font-size: 1rem; font-weight: 700; background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.ct-pos button[aria-checked="true"] { color: var(--background); background: var(--foreground); }
+.ct-pos button:disabled { opacity: .4; }
+.ct-skins { display: flex; justify-content: space-between; gap: .3rem; margin-top: .3rem; }
+.ct-skins button { width: 2.75rem; min-width: 0; flex: 0 1 2.75rem; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+.ct-skins button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--foreground); transform: scale(.82); }
+@media (max-height: 700px) and (orientation: portrait) { .ct-start { gap: .6rem; } .ct-start-side { gap: .55rem; } }
+@media (orientation: landscape) and (max-height: 560px) { .ct-start { flex-direction: row; } .ct-start-man { flex: 0 0 36%; height: auto; } .ct-start-side { flex: 1; min-width: 0; align-content: start; } .ct-start .cr-input { height: 2.6rem; } }

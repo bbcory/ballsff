@@ -1,6 +1,6 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { askOnTap } from "@/components/rebuild/gameday/turn";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
@@ -33,6 +33,7 @@ import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
 import { SeasonTab } from "./season-tab";
+import { takeFirst } from "./tale/start-step";
 import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
@@ -106,6 +107,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
   }, [sport]);
   useEffect(() => void window.scrollTo({ top: 0 }), [view]);
+  /** Made with "Play your first game": what his coach has to say about it, and then the floor. */
+  const [straight, setStraight] = useState<"talk" | "play" | null>(null);
+  useEffect(() => {
+    if (open && takeFirst(open.save.seed)) setStraight("talk");
+  }, [open]);
+  const goPlay = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    if (straight && !reading) goPlay.current();
+  }, [straight, reading]);
   // The app closed (or the page was loaded again) in the middle of a game: nothing of that game was kept, and he is told so once.
   const [cut, setCut] = useState(() => playing()?.startsWith(`${sport}:${slot}:`) ?? false);
   useEffect(() => {
@@ -222,6 +232,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setTodo(null);
     playing(`${sport}:${slot}:${t.id}`);
     setGame({ ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen });
+  };
+  goPlay.current = () => {
+    if (straight === "talk" && scene) return void (setReading(true), setStraight("play"));
+    setStraight(null);
+    const t = now.todos.find((x) => x.kind === "game");
+    // The short way to play: he has the ball a lot in it, and it's over in a few minutes. Every other game asks him how he wants it.
+    if (t) void play(t, "moments");
   };
   const readAll = () => {
     let s = save;
@@ -435,7 +452,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </div>
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
-      {tour && view === "home" && !reading && !todo && !after && !night && !game && !drill && (
+      {tour && view === "home" && !straight && !reading && !todo && !after && !night && !game && !drill && (
         <TabTour
           say={SAY}
           last="Got it"
