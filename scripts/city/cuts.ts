@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { loadFull, person } from "./full";
+import { roomSound } from "./room-sound";
 import { type FullPerson, wear } from "./people";
 
 const still = new URLSearchParams(location.search).has("still");
@@ -224,12 +225,14 @@ async function put(kind: "hair" | "beard", id: string) {
   speak("");
   await stand(-1.3);
   for (const c of capes) c.visible = true;
+  roomSound("cape");
   cutting = performance.now();
+  roomSound("clippers");
   await wait(1000);
   cutting = -1;
   self.gone();
   self = both(you(), 0, Z, Math.PI + spin);
-  if (kind === "hair") sweep();
+  if (kind === "hair") (sweep(), roomSound("snips"));
   await wait(150);
   for (const c of capes) c.visible = false;
   await stand(-2.3);

@@ -1,6 +1,7 @@
 // City · PACK DAY inside, drawn (a trial): pack.html. One room seen from the customer's side of a glass counter. The keeper slides a pack across; a finger across its top tears it
 // where the finger goes; five cards come out face down and each is turned with a tap. Looks only (pack-day.ts).
 import { dayOf, five, HAND, tear, TORN, waits, type Card } from "./pack-day";
+import { roomSound } from "./room-sound";
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -121,10 +122,13 @@ function lay() {
     const r = pack.getBoundingClientRect();
     // (Anywhere on the upper half of it, or a little over: a thumb is not a knife.)
     if (e.clientY > r.top + r.height * 0.55 || e.clientY < r.top - 40) return;
+    const was = torn;
     torn = tear(torn, (e.clientX - r.left) / r.width);
+    if (torn > was) roomSound("tear", (torn - 0.5) * 0.6);
     show();
   };
   pack.onpointerdown = (e) => {
+    if (!torn) roomSound("slide");
     pack.setPointerCapture(e.pointerId);
     at(e);
   };
@@ -144,6 +148,7 @@ function deal(cards: Card[]) {
     b.onclick = () => {
       if (taken) return;
       taken = true;
+      roomSound("flip", (i - 2) / 4);
       const wait = waits(turned++);
       setTimeout(() => {
         b.classList.add("up");

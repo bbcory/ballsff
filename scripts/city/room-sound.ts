@@ -1,0 +1,87 @@
+/**
+ * The sounds of the City's rooms (Pack Day, the Shoe Wall, Fresh Cuts) and of the story's scenes: a few soft ones, each only when the page says so.
+ * Nothing before the first touch, and quiet when the phone is on silent.
+ *   import { roomSound } from "./room-sound";  roomSound("tear")
+ */
+import { dice, RATE } from "@/components/rebuild/gameday/audio/bodies";
+import * as M from "./room-makers";
+
+export type Room = keyof typeof SOUNDS;
+const SOUNDS = {
+  slide: { make: M.slide, vol: 0.18 },
+  tear: { make: M.tear, vol: 0.2 },
+  flip: { make: M.flip, vol: 0.2 },
+  shoeOn: { make: M.shoeOn, vol: 0.22 },
+  cape: { make: M.cape, vol: 0.14 },
+  clippers: { make: M.clippers, vol: 0.1 },
+  snips: { make: M.snips, vol: 0.14 },
+  buzz: { make: M.phone, vol: 0.2 },
+  knock: { make: M.knock, vol: 0.22 },
+  door: { make: M.roomDoor, vol: 0.2 },
+} as const;
+/** So long between two of the same (seconds): a finger that moves says `tear` many times. */
+const GAP = 0.11;
+
+let ctx: AudioContext | null = null;
+let touched = false;
+const made = new Map<string, AudioBuffer>();
+const last = new Map<Room, { at: number; take: number }>();
+if (typeof window !== "undefined") for (const e of ["pointerup", "touchend", "click", "keydown", "pointerdown"]) window.addEventListener(e, () => (touched = true), { capture: true, passive: true });
+
+function engine(): AudioContext | null {
+  if (typeof window === "undefined" || !touched) return null;
+  if (!ctx) {
+    ctx = new AudioContext();
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "ambient";
+  }
+  if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
+  return ctx;
+}
+function buffer(c: AudioContext, what: Room, take: number): AudioBuffer {
+  const key = `${what}:${take}`;
+  let b = made.get(key);
+  if (!b) {
+    const o = SOUNDS[what].make(dice(take * 31 + 7));
+    b = c.createBuffer(1, o.length, RATE);
+    b.getChannelData(0).set(o);
+    made.set(key, b);
+  }
+  return b;
+}
+/** `pan`: −1 left … 1 right. */
+export function roomSound(what: Room, pan = 0) {
+  const c = engine();
+  if (!c) return;
+  const was = last.get(what);
+  if (was && c.currentTime - was.at < GAP) return;
+  // (Three of each, and never the same one twice running.)
+  const take = was ? (was.take + 1 + Math.floor(Math.random() * 2)) % 3 : Math.floor(Math.random() * 3);
+  last.set(what, { at: c.currentTime, take });
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buffer(c, what, take);
+  g.gain.value = SOUNDS[what].vol;
+  const p = c.createStereoPanner ? c.createStereoPanner() : null;
+  if (p) (p.pan.value = pan), src.connect(g).connect(p).connect(c.destination);
+  else src.connect(g).connect(c.destination);
+  src.start();
+}
+
+/** A gym a long way off round you: its hum, very low. Returns what stops it. */
+export function gymHum(): () => void {
+  const c = engine();
+  if (!c) return () => undefined;
+  const o = M.hum(dice(3));
+  const b = c.createBuffer(1, o.length, RATE);
+  b.getChannelData(0).set(o);
+  const src = c.createBufferSource(), g = c.createGain();
+  [src.buffer, src.loop] = [b, true];
+  g.gain.value = 0;
+  g.gain.setTargetAtTime(0.06, c.currentTime, 0.6);
+  src.connect(g).connect(c.destination);
+  src.start();
+  return () => {
+    g.gain.setTargetAtTime(0, c.currentTime, 0.25);
+    src.stop(c.currentTime + 1.2);
+  };
+}

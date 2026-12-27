@@ -14,6 +14,7 @@ import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
 import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
+import { roomSound } from "./room-sound";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 
 localStorage.setItem("bb-arcade", "1");
@@ -210,6 +211,7 @@ function step(dt: number, snap = false) {
 }
 /** A pair on, or his own back. Made anew where he sits, all in this one picture. */
 function putOn(next: number | null) {
+  roomSound("shoeOn");
   const t = performance.now();
   const up = !standing ? since > DOES.turn + DOES.up && doing(since, false) !== "sit" : doing(since, true) !== "sit";
   was = on;
