@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
-import { LOOKS, moveLook, RunOne, struts } from "./run-one";
+import { flatWay, freeArm, LOOKS, moveLook, RunOne, struts } from "./run-one";
 
 const move = (o: Partial<RunMove>): RunMove => ({ kind: "juke", at: 1, way: 1, turn: 1.5, speed: 9, foe: null, won: false, ...o });
 const of = (kind: keyof typeof LOOKS, id: string) => LOOKS[kind].some((x) => id === x.id || id === `${x.id}L` || id === `${x.id}R`);
@@ -43,6 +43,20 @@ describe("a runner's move", () => {
     expect(struts(9, 5, 8, false)).toBe(false);
     expect(struts(8, 5, 8, true)).toBe(true);
     expect(struts(8, 3, 8, true)).toBe(false);
+  });
+  it("the stiff arm goes to the side the corner is on, and he nearly goes down the other way round too", () => {
+    for (const kind of ["stiff", "stumble"] as const) for (const way of [-1, 1] as const) expect(moveLook(move({ kind, way }), 1, 0, undefined)).toMatchObject({ id: kind === "stiff" ? "stiff4" : "truck5", flip: way > 0 });
+    expect(moveLook(move({ way: 1 }), 3, 0, undefined)!.flip).toBe(false);
+  });
+  it("the ball is in the arm away from whoever comes, and stays where it is for anybody else", () => {
+    expect(freeArm({ far: 4, side: 2, ahead: 3 }, 1)).toBe(0);
+    expect(freeArm({ far: 4, side: -2, ahead: 3 }, 0)).toBe(1);
+    for (const c of [null, { far: 9, side: 4, ahead: 8 }, { far: 4, side: 0.3, ahead: 4 }, { far: 4, side: 3, ahead: -3 }]) expect(freeArm(c, 1)).toBe(1);
+  });
+  it("flat out he looks back at who is after him, and digs with a man on his heels", () => {
+    expect(flatWay(2, 0)).toBe("spLean");
+    expect(flatWay(5, 0)).toBe("spLook");
+    expect([flatWay(99, 0), flatWay(99, 1)]).toEqual(["", "spHigh"]);
   });
   it("the next ball begins at nought again, and he still has them", () => {
     const r = new RunOne();
