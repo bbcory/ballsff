@@ -9,6 +9,8 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
+import { coverQb } from "@/lib/rebuild/play/cover-qb";
+import { realQbOn } from "@/lib/park/football/one/real-qb";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { YouThrow } from "@/lib/rebuild/play/you-throw";
@@ -295,7 +297,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), rng = makeRng(set ? 500 : freshSeed());
     // (The rules make its balls themselves: where they start, how much sooner each comes.)
-    sim.current = one && asked?.breaks ? coverOne({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
+    sim.current = one && asked?.breaks ? (realQbOn() ? coverQb : coverOne)({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
     if (was) sim.current.takes(was);
     sim.current.feel = props.current.feel;
     cut.current = true;
