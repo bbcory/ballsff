@@ -61,9 +61,9 @@ def lySide():
     # (He slides on out of the arms: getting up he would stand in the man under him.)
     a = limbs(runner(n, [(0, 2.9), (3, 2.4), (n - 1, 2.0)], [(0, 0.2), (4, 0.30)], [(0, 0.52), (4, 0.50)]), "split", [(0, 0), (3, 0.3), (9, 0.6), (18, 0.55), (n - 1, 0.55)])
     flung(a, 3, 14, 0.07, ((0.62, 0, 0.78), 1.40), (-0.95, 2.1), low=0.15, snap=1.3)
-    b = diver(n, [(0, 3.1), (4, 2.5), (12, 1.7), (17, 0.4), (21, 0)], (0.42, -0.36), -0.62, hit=2)
+    b = diver(n, [(0, 3.1), (4, 2.5), (12, 1.7), (17, 0.4), (21, 0)], (0.42, -0.36), -0.62, hit=3)
     a, b = fight([a, b], [PIN(n, 15, 2), PIN(n, 12, 3)], [LAID, LAID], grips=[(1, "handp", 0, "thighp", 0.12, 4, 13), (1, "handn", 0, "thighn", 0.13, 5, 13)], size=[1, 1.15], ground_mu=0.42)
-    return [apart(a, 0.35, [(0, 0), (8, 0), (18, 0.8), (37, 1)]), clear(apart(b, 0.20, [(0, 0), (4, 0), (9, 0.6), (22, 1)]), 2, 8)]
+    return [reach(apart(a, 0.35, [(0, 0), (8, 0), (18, 0.8), (37, 1)]), ((0, 0), (12, 0), (22, 1)), at=(0.36, 0.84, 0.14), sides="p", up=(0.5, 0.7, 0.4)), clear(apart(b, 0.20, [(0, 0), (4, 0), (9, 0.6), (22, 1)]), 2, 8)]
 
 
 @one("tkSide2", "The big one from the side: off both feet, two yards through the air with the corner on his ribs, and they skid", hit=True)
