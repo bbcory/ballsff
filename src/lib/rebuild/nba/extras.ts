@@ -12,6 +12,7 @@ import { buildSide } from "./rotation";
 import { isUser, byId, lastYear, per, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
 import { minSalary, ROSTER_MAX } from "./cba";
 import { BX, type NGame, type NPlayer } from "./types";
+import { ownSort } from "./own-sort";
 
 /** Cup dates: group games between these days, then the knockout week. */
 export const CUP = { from: 32, to: 63, gap: [66, 78] as [number, number], qf: 69, sf: 73, final: 77, fill: [70, 75] as [number, number] };
@@ -88,7 +89,7 @@ export function cupTable(save: NbaSave, grp: number[]): CupRow[] {
     L.l++;
     h2h.set(`${W.t}:${L.t}`, 1);
   }
-  return rows.sort((a, b) => b.w - a.w || a.l - b.l || (h2h.get(`${b.t}:${a.t}`) ?? 0) - (h2h.get(`${a.t}:${b.t}`) ?? 0) || b.pd - a.pd);
+  return ownSort(rows, (a, b) => b.w - a.w || a.l - b.l || (h2h.get(`${b.t}:${a.t}`) ?? 0) - (h2h.get(`${a.t}:${b.t}`) ?? 0) || b.pd - a.pd);
 }
 
 function addGames(save: NbaSave, list: Omit<NGame, "id">[]) {
