@@ -18,7 +18,7 @@ describe("Park's big words: whose is it?", () => {
     ]) expect([ev.k, says(ev)]).toEqual([ev.k, null]);
   });
   it("tells doing from being done to", () => {
-    expect([says({ k: "steal", by: 0, e: 4, how: "pass" }), says({ k: "steal", by: 4, e: 0, how: "pass" })]).toEqual(["STOLE THE PASS", "HE STOLE YOUR PASS"]);
+    expect([says({ k: "steal", by: 0, e: 4, how: "pass" }), says({ k: "steal", by: 4, e: 0, how: "pass" })]).toEqual(["YOU STOLE THE PASS", "HE STOLE YOUR PASS"]);
     expect([says({ k: "block", by: 0, e: 4 }), says({ k: "block", by: 4, e: 0 })]).toEqual(["BLOCKED HIM", "HE BLOCKED YOU"]);
     expect([says({ k: "down", by: 0, e: 4, how: "ankles" }), says({ k: "down", by: 4, e: 0, how: "ankles" })]).toEqual(["BROKE MAN4'S ANKLES", "HE DROPPED YOU"]);
     expect([says({ k: "make", e: 0, call: "over", under: 4 }), says({ k: "make", e: 4, call: "over", under: 0 })]).toEqual(["POSTERIZED MAN4", "HE DUNKED ON YOU"]);

@@ -41,7 +41,7 @@ export function parkCall(ev: Ev, w: Whose): Call | null {
     case "fire":
       return ev.team === w.team ? yes(w.solo ? "YOU'RE ON FIRE" : "YOUR TEAM IS ON FIRE") : no(`${they}'RE ON FIRE`.replace("HE'RE", "HE'S"));
     case "steal":
-      if (mine(ev.by)) return yes(ev.how === "pass" ? "STOLE THE PASS" : "STOLE IT");
+      if (mine(ev.by)) return yes(ev.how === "pass" ? "YOU STOLE THE PASS" : "YOU STOLE IT");
       return mine(ev.e) ? no(ev.how === "pass" ? "HE STOLE YOUR PASS" : "HE STOLE IT FROM YOU") : null;
     case "block":
       if (mine(ev.by)) return yes(ev.how === "pin" ? "PINNED IT" : ev.chase ? "CHASED HIM DOWN" : "BLOCKED HIM");
@@ -57,7 +57,7 @@ export function parkCall(ev: Ev, w: Whose): Call | null {
       return mine(ev.e) ? no(ev.how === "ankles" ? "HE DROPPED YOU" : "HE LAID YOU OUT") : null;
     case "lob":
       if (ev.how !== "blown" && ev.how !== "tipped") return null;
-      if (ev.how === "tipped" && mine(ev.by)) return yes("BROKE IT UP");
+      if (ev.how === "tipped" && mine(ev.by)) return yes("YOU BROKE IT UP");
       return mine(ev.e) ? no(ev.how === "tipped" ? "HE BROKE IT UP" : "OFF YOUR HANDS") : null;
     case "dive":
       return mine(ev.e) ? (ev.ok ? yes("YOU GOT IT") : no("YOU MISSED THE BALL")) : null;
@@ -71,7 +71,7 @@ export function parkCall(ev: Ev, w: Whose): Call | null {
     case "wall":
       return mine(ev.by) ? yes("SHUT HIM DOWN") : mine(ev.e) ? no("HE CUT YOU OFF") : null;
     case "tip":
-      return mine(ev.by) ? yes("TIPPED IT") : null;
+      return mine(ev.by) ? yes("YOU TIPPED IT") : null;
     case "reach":
       return mine(ev.e) && !ev.ok ? no(ev.timed ? "HE KEPT IT" : "EARLY") : null;
     case "reb":
