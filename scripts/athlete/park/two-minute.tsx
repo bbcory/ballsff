@@ -22,6 +22,7 @@ const root = createRootRoute({ component: () => <FootballPark onClose={() => und
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
 const card = () => [...document.querySelectorAll("button")].find((b) => /^Two on two/i.test(b.getAttribute("aria-label") ?? "")); for (let i = 0; !card() && i < 400; i++) await wait(50); await wait(1500);
 await snap("the page"); if (q.has("page")) { document.title = "done"; await wait(1e6); } card()!.click();
+const face = () => [...document.querySelectorAll("button")].find((b) => b.hasAttribute("aria-pressed")); for (let i = 0; !face() && i < 100; i++) await wait(50); if (face()) { await wait(600); await snap("who throws"); face()!.click(); }
 const read = () => [...document.querySelectorAll<HTMLElement>("[role=status], .one-word, [data-way]")].filter((e) => { const c = getComputedStyle(e); return c.visibility !== "hidden" && e.getBoundingClientRect().width > 2; }).map((e) => (e.textContent ?? "").trim().replace(/\s+/g, " ")).filter(Boolean);
 const seen = new Set<string>(), t0 = performance.now(); let stood = false, gold = false, opened = false, later = 0;
 while (performance.now() - t0 < upTo * 1000) {

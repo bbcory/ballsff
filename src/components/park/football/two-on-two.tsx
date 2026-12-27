@@ -5,12 +5,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DRIVE, driveAfter, newDrive, twoOnTwo, type Drive } from "@/lib/park/football/two/drive";
+import { passerOf, type PasserId } from "@/lib/park/football/lot-looks";
 import { countTwo, keptTwo } from "@/lib/park/football/two/kept";
 import { triedFor, triesLeft, TWO_SAYS, twoWord } from "@/lib/park/football/two/words";
 import { firstWord, isFirst, nothingDone, type FirstWord } from "@/lib/park/football/one/first";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
 import type { TwoOnTwo as Down } from "@/lib/rebuild/play/two-on-two";
+import { GameScreen } from "@/components/rebuild/gameday/sideways";
+import { TwoPasser } from "./two-passer";
 import { TwoEnd } from "@/components/park/menu/two-end";
 import { FirstWords, pushTo, standAt } from "./first-words";
 import { TwoWords, type TwoWordsHandle } from "./two-words";
@@ -19,7 +22,9 @@ type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** What a try has brought stands so long (milliseconds). */
 const TRIED = 1300;
 
-export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; onLeave: () => void }) {
+export function TwoOnTwo({ off, def, kit, who, onWho, onLeave }: { off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | null; onWho: (id: PasserId) => void; onLeave: () => void }) {
+  /** He is choosing again, after a drive. */
+  const [choosing, setChoosing] = useState(false);
   const [drive, setDrive] = useState<Drive>(() => newDrive());
   /** The drive is over, and he stands again: his row before it and after it. */
   const [closed, setClosed] = useState<{ row: number; was: number; best: number } | null>(null);
@@ -97,6 +102,16 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
     setClosed(null);
   }, []);
   const left = DRIVE.downs - drive.down + 1;
+  const pick = (id: PasserId) => (onWho(id), setChoosing(false));
+  if (!who)
+    return (
+      <GameScreen>
+        <TwoPasser who={null} onPick={pick} />
+        <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-50 h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground">
+          Done
+        </button>
+      </GameScreen>
+    );
   return (
     <AirPracticeScreen
       off={off}
@@ -135,6 +150,13 @@ export function TwoOnTwo({ off, def, kit, onLeave }: { off: Screen["off"]; def: 
             </button>
           )}
           {closed && drive.over && <TwoEnd over={drive.over} short={drive.toGo} tries={drive.down} row={closed.row} was={closed.was} best={closed.best} onAgain={again} onLeave={onLeave} />}
+          {closed && !choosing && (
+            <button type="button" onClick={() => setChoosing(true)} className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom,0px))] left-[max(0.75rem,var(--side-l,0px))] z-10 flex h-11 items-center gap-2 rounded-xl bg-background/85 pl-1 pr-3 text-[13px] font-bold text-foreground">
+              <img src={`/park/qb/${who}.webp`} alt="" width={36} height={36} className="h-9 w-9 rounded-lg" />
+              {passerOf(who).n}. Change
+            </button>
+          )}
+          {closed && choosing && <TwoPasser who={who} onPick={pick} />}
         </div>
         </>
       }
