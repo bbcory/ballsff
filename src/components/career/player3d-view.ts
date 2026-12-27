@@ -19,6 +19,7 @@ import { heroLook } from "@/lib/career/hero-look";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import type { Held } from "./holds";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet" | "face";
@@ -201,6 +202,7 @@ export class PlayerView {
     if (this.dead || n !== this.seq) return;
     await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0, v.sport === "nfl").catch(() => undefined)]);
     if (this.arcade && v.sport === "nfl") this.dresser ??= await import("./nfl/world/arcade-gear").then((m) => ((this.paintOn = m.gearPaintOn), m.dressArcadePlayer), () => null);
+    const has = v.sport === "nba" ? v.wear?.["holds"] : undefined, holds = has ? await import("./holds").catch(() => null) : null;
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
@@ -222,6 +224,12 @@ export class PlayerView {
       if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
     }
+    // (The story's people: a ball under the arm, an apron.)
+    if (holds && rig.body) {
+      const skins: THREE.SkinnedMesh[] = [];
+      rig.root.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && o.visible && skins.push(o as THREE.SkinnedMesh)));
+      this.held = holds.hold(has!, rig.body, skins);
+    }
     if (this.arcade && this.clock > 0.5) this.pop = 0;
     this.fresh = true;
     rig.root.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
@@ -229,9 +237,13 @@ export class PlayerView {
     this.sideA.color.set(v.colors.c).lerp(new THREE.Color("#ffffff"), 0.35);
     this.sideB.color.set(v.colors.c2).lerp(new THREE.Color("#ffffff"), 0.35);
   }
+  /** What he has with him (holds.ts). */
+  private held: Held | null = null;
   /** The last man, kept one more frame so his paint isn't thrown away and mixed again. */
   private old: (() => void) | null = null;
   private retire() {
+    this.held?.dispose();
+    this.held = null;
     this.old?.();
     this.old = null;
     const { rig, pads } = this;
@@ -246,6 +258,8 @@ export class PlayerView {
     };
   }
   private drop() {
+    this.held?.dispose();
+    this.held = null;
     this.old?.();
     this.old = null;
     if (!this.rig) return;
@@ -330,6 +344,7 @@ export class PlayerView {
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
     standTall(ath);
+    this.held?.step();
     this.fresh = false;
   }
   look(at: Shot) {

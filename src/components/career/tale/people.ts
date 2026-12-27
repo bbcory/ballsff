@@ -121,7 +121,11 @@ export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = f
     const { face, outfit } = w.who;
     const model = figurePlayer(face) as unknown as Model;
     const own = outfit ?? (street ? (face.wear["usual"] ?? ownClothes(w.seed)) : undefined);
-    if (own) return { id: w.id, model: dressed(model, own), colors: shirt };
+    if (own) {
+      const m = dressed(model, own);
+      // (Junie's ball, Coach Amos's book, Lou's apron.)
+      return { id: w.id, model: face.holds ? { ...m, gear: { home: { ...m.gear["home"], holds: face.holds } } } : m, colors: shirt };
+    }
     const num = face.game ? Object.values(face.game)[0]! : face.num || String((w.seed % 54) + 1);
     return { id: w.id, model: { ...model, sport: me.sport, num: num === me.num ? "8" : num }, colors: shirt };
   }
