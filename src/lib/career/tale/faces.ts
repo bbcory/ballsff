@@ -102,7 +102,7 @@ const MANNY: TaleFace = {
     home: wear(["hoodie", CORAL, SUN], ["joggers", ASH, CORAL], ["slides", SUN, WHITE, SUN], ["none", CORAL, SUN]),
   },
   game: { game: "27" },
-  moods: { brave: { smile: 0.9, mouth: 0.3, browy: 0.8, browa: -1, eyea: -0.6, lids: 0.4 }, proud: { smile: 1, open: 1, mouth: 1, cheeks: 0.9, browy: 1, lids: -0.6 }, worst: { smile: -1, mouth: -0.4, lids: 0.8, browy: 0.6, browa: -1, eyea: -0.8 } },
+  moods: { brave: { smile: 0.9, mouth: 0.3, browy: 0.8, browa: -0.6, lids: 0.4 }, proud: { smile: 1, open: 1, mouth: 1, cheeks: 0.9, browy: 1, lids: -0.6 }, worst: { smile: -1, mouth: -0.4, lids: 0.8, browy: 0.6, browa: -1, eyea: -0.8 } },
 };
 
 // ── Tay: your friend. A voice on the phone for now, and somebody who is there years later. ──
@@ -130,7 +130,7 @@ const AMOS: TaleFace = {
 };
 
 // ── Junie: eleven, always at the gym with a ball. ──
-const junie = (more: Partial<Outfit> = {}) => wear(["tank", SUN, CORAL], ["shorts", TEAL, CREAM], ["hightop", CORAL, WHITE, WHITE], ["none", CORAL, CREAM], { band: "wide", bandC: CORAL, socks: "high", sockC: WHITE, wrist: "left", wristC: CORAL, ...more });
+const junie = (more: Partial<Outfit> = {}) => wear(["tank", SUN, CORAL], ["shorts", TEAL, CREAM], ["hightop", CORAL, WHITE, WHITE], ["none", CORAL, CREAM], { band: "thin", bandC: TEAL, socks: "high", sockC: WHITE, wrist: "left", wristC: CORAL, ...more });
 const JUNIE: TaleFace = {
   id: "junie", name: "Junie", ht: 57, wt: 82, num: "43",
   look: born({
@@ -140,7 +140,7 @@ const JUNIE: TaleFace = {
     shape: { shoulders: 0.8, chest: 0.86, waist: 0.94, arms: 0.9, legs: 0.92, neck: 0.8 },
   }),
   wear: { usual: junie({ front: "wave", printC: TEAL }), numbered: junie({ number: true }) },
-  moods: { serious: { smile: -1, lids: 0.7, browy: -0.7, browa: 0.5 } },
+  moods: { serious: { smile: -0.3, lids: 0.5, browy: -0.7, browa: 0.5 } },
 };
 
 // ── Ms. Reyes: Manny's mother, in the stands with a sign. ──
@@ -193,7 +193,7 @@ const HOME_MOM = [
   wear(["polo", ROSE, CREAM], ["cargo", OLIVE, SAND], ["boots", BROWN, INK, SAND], ["none", ROSE, CREAM]),
 ] as const;
 const HOME_DAD = [
-  wear(["ltee", SEA, TEAL], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM], { gloves: "both", gloveC: SUN }),
+  wear(["ltee", SEA, TEAL], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
   wear(["polo", "#a5533c", CREAM], ["cargo", "#4a4f5c", INK], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
   wear(["zipped", NAVY, CREAM], ["jeans", DENIM, SAND], ["boots", INK, BROWN, SAND], ["none", TEAL, CREAM]),
 ] as const;
