@@ -111,5 +111,40 @@ def _():
     return bench(n, keys, a, a, feet=([(0, 0.13, FL, -0.035, 0), (5, 0.13, FL, -0.035, 0), (9, 0.14, 0.07, -0.02, 0), (13, *FOOT)], [(0, 0.13, FL, 0.035, 0), (13, 0.13, FL, 0.035, 0), (17, 0.14, 0.065, 0.02, 0), (21, *FOOT)]), live=0.5)
 
 
+
+# ── his seat before a game (career): the towel comes off, a shoe is laced, the coach stops by ──
+@P("tl_off", "i_hips", "Pulls the towel off his head and lays it beside him", tags=["bench"])
+def _():
+    # his right hand goes up to it, takes it over his head and down, and puts it on the bench; he comes up with it
+    n = 45
+    low = dict(BENT, B=T(SEAT, -0.225, 0.44), s=(0.34, 0, 0), c=(0.17, 0, 0))
+    keys = [(0, low), (9, dict(low, B=T(SEAT, -0.225, 0.40))), (19, dict(B=T(SEAT, -0.225, 0.20, -0.04), s=(0.16, -0.06, 0), c=(0.06, -0.04, 0), e=(0, 0.6, 2))), (29, dict(B=T(SEAT, -0.225, 0.10, -0.10), s=(0.08, -0.14, -0.05), c=(0.0, -0.08, -0.02), e=(-0.6, 0.6, 1.5))), (n - 1, dict(UPRIGHT))]
+    r = [hung(0), (9, (-0.105, 0.640, 0.060), (0.30, 0.80, 0.52), (0.72, -0.30, -0.62), (-0.90, 0.10, 0.2)), (12, (-0.080, 0.690, 0.075), (0.45, 0.72, 0.52), (0.55, -0.45, -0.70), (-0.90, 0.20, 0.2)), (20, (-0.160, 0.610, 0.170), (0.05, 0.10, 0.99), (0.55, -0.80, 0.05), (-0.85, -0.40, -0.2)), (30, (-0.315, 0.370, -0.120), (-0.15, -0.55, 0.82), (0.20, -0.82, -0.52), (-0.80, 0.30, -0.5)), (34, (-0.315, 0.345, -0.125), (-0.10, -0.40, 0.91), (0.15, -0.90, -0.40), (-0.80, 0.30, -0.5)), thigh(n - 1)]
+    return bench(n, keys, r, [hung(0, -0.050, 0.306, 0.108), hung(8, -0.060, 0.310, 0.100), thigh(22), thigh(n - 1)], live=0.6)
+
+
+@P("tl_lace", "i_hips", "Laces his right shoe", tags=["bench"])
+def _():
+    # down over it, two pulls, over and through, and one last tug before he sits up again
+    n = 78
+    deep = lambda b, y=0.0: dict(B=T(SEAT, -0.215, b, 0.16 + y, 0.0), s=(0.44, 0.12, 0.02), c=(0.26, 0.08, 0), e=(-0.145, 0.05, 0.10))
+    keys = [(0, dict(UPRIGHT)), (3, dict(UPRIGHT)), (14, deep(0.66)), (22, deep(0.62, 0.02)), (30, deep(0.67)), (39, deep(0.63, -0.02)), (50, deep(0.67)), (59, deep(0.60)), (n - 1, dict(UPRIGHT))]
+    r = lambda f, o=0.0, y=0.0, z=0.0: (f, (-0.180 - o, 0.118 + y, 0.040 + z), (0.42, -0.55, 0.72), (0.86, 0.10, -0.42), (-0.85, 0.45, -0.25))
+    l = lambda f, o=0.0, y=0.0, z=0.0: (f, (0.095 - o, 0.118 + y, 0.050 + z), (0.25, -0.60, 0.76), (0.92, 0.05, -0.36), (-0.55, 0.75, -0.25))
+    # (Out round his knee, not through it.)
+    over = lambda f, up=0.0: (f, (-0.300, 0.300 + up, 0.080 - up * 0.6), (0.25, -0.62, 0.74), (0.80, -0.35, -0.48), (-0.92, 0.25, -0.3))
+    path = [(15, 0, 0, 0), (21, 0.045, 0.055, 0), (28, 0, 0, 0), (36, 0.045, 0.060, -0.01), (43, 0.005, 0.015, 0.02), (50, -0.012, 0, 0.01), (57, 0.055, 0.050, 0), (62, 0.02, 0.03, 0)]
+    return bench(n, keys, [thigh(0), over(4, 0.09), over(9), *[r(*p) for p in path], over(68), over(72, 0.09), thigh(n - 1)], [thigh(0), *[l(*p) for p in path], thigh(n - 1)], live=0.5)
+
+
+@P("tl_pat", "i_talk", "Stops by somebody who sits: a hand on his shoulder, one word, on he goes", tags=["talk"])
+def _():
+    # leans down to him, his hand comes down on the shoulder twice, and he straightens up
+    n = 54
+    on = arm(-0.105, 0.600, 0.330, (0.10, -0.25, 0.96), (0.15, -0.95, -0.25), (-0.80, -0.45, -0.3))
+    knee = arm(-0.150, 0.400, 0.120, (0.15, -0.55, 0.82), (0.10, -0.85, -0.52), (-0.88, 0.0, -0.45))
+    lean = lambda k: dict(B=T(0.530 - 0.030 * k, -0.02 - 0.03 * k, 0.05 + 0.34 * k, 0.08 * k), s=(0.16 * k, 0.05 * k, 0), c=(0.06 * k, 0, 0), e=(-0.1, 0.62, 0.8))
+    return draw(n, [(9, dict(lean(0.8), R=at(on, 0, 0.09, -0.02))), (14, dict(lean(1), R=on, L=knee)), (18, dict(R=at(on, 0, 0.045))), (22, dict(R=on)), (36, dict(lean(0.95), R=at(on, 0, 0.002), L=knee)), (44, dict(lean(0.35), R=at(on, -0.05, 0.03, -0.10)))], start=EASY, end=EASY, wide=0.13, stag=0.035, knees=0.3, look=0.8)
+
 if __name__ == "__main__":
     P.write()

@@ -29,7 +29,9 @@ import { Farewell } from "./farewell";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { GameShell } from "./game-shell";
-import { Ride } from "./ride";
+import { RideAndSeat } from "./seat";
+import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
+import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
@@ -79,7 +81,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
-  const [ride, setRide] = useState<{ ask: GameAsk; open: () => void } | null>(null);
+  const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   const [draft, setDraft] = useState(false);
@@ -289,7 +291,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const next = { ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen };
     const open = () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next));
     // (Arcade: the ride there and his seat first.)
-    if (arcade) setRide({ ask: next.ask, open });
+    if (arcade) {
+      // (One message on the way, never the same twice running; what an answer moves is handed out by the screen and not yet counted.)
+      const career = `${sport}:${slot}`, message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career)));
+      if (message) keepSeen(career, message.id);
+      setRide({ ask: next.ask, message, open });
+    }
     else open();
   };
   goPlay.current = () => {
@@ -506,7 +513,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </Page>
       )}
-      {ride && <Ride ask={ride.ask} onDone={ride.open} />}
+      {ride && <RideAndSeat ask={ride.ask} message={ride.message} onDone={ride.open} />}
       {game && (
         <GameShell what="game" onLeave={() => (playing(null), setGame(null))}>
         <game.Screen

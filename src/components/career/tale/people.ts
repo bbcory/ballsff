@@ -80,17 +80,25 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
     view.dispose();
   }
 }
-/** The pictures of these players, as they get ready. `null` = this phone can't draw him, and he is drawn flat instead. */
+/** The pictures of these players, all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
 export function useStills(list: { id: string; model: Model; colors: Colors }[]): Record<string, string | null> {
-  const [pics, setPics] = useState<Record<string, string | null>>(() => Object.fromEntries(list.flatMap((x) => (drawn.has(keyOf(x.model, x.colors)) ? [[x.id, drawn.get(keyOf(x.model, x.colors))!]] : []))));
+  const [pics, setPics] = useState<Record<string, string | null>>(() => {
+    const had = list.map((x) => [x.id, drawn.get(keyOf(x.model, x.colors))] as const);
+    return had.every(([, pic]) => pic) ? Object.fromEntries(had as [string, string][]) : {};
+  });
   const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors)}`).join("|");
   useEffect(() => {
     let gone = false;
-    for (const x of list) {
+    const jobs = list.map((x) => {
       const job = line.then(() => (gone ? null : still(x.model, x.colors).catch(() => null)));
       line = job;
-      void job.then((pic) => !gone && setPics((was) => ({ ...was, [x.id]: pic })));
-    }
+      return job.then(async (pic) => {
+        // (Unpacked too, or the biggest picture would still come a moment after the others.)
+        if (pic && !gone) await Object.assign(new Image(), { src: pic }).decode().catch(() => undefined);
+        return [x.id, pic] as const;
+      });
+    });
+    void Promise.all(jobs).then((all) => !gone && setPics(Object.fromEntries(all)));
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -121,7 +129,11 @@ export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = f
     const { face, outfit } = w.who;
     const model = figurePlayer(face) as unknown as Model;
     const own = outfit ?? (street ? (face.wear["usual"] ?? ownClothes(w.seed)) : undefined);
-    if (own) return { id: w.id, model: dressed(model, own), colors: shirt };
+    if (own) {
+      const m = dressed(model, own);
+      // (Junie's ball, Coach Amos's book, Lou's apron.)
+      return { id: w.id, model: face.holds ? { ...m, gear: { home: { ...m.gear["home"], holds: face.holds } } } : m, colors: shirt };
+    }
     const num = face.game ? Object.values(face.game)[0]! : face.num || String((w.seed % 54) + 1);
     return { id: w.id, model: { ...model, sport: me.sport, num: num === me.num ? "8" : num }, colors: shirt };
   }

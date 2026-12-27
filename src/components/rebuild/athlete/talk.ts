@@ -52,6 +52,7 @@ export class Talker {
   private clock = 0;
   private first = true;
   private talking = 0;
+  private pace = 0;
   private loud = false;
   private once: { id: Once; t: number; side: number } | null = null;
   /** Going down or getting up: seconds left, and what he does then. */
@@ -61,8 +62,13 @@ export class Talker {
   private hand: number;
   /** Since when he has been standing or sitting this way. */
   private since = -1;
+  /** The towel is on its way from his head to the bench, or lies there. */
+  private off = false;
+  /** A move of its own drawing is on: what comes after it follows at once. */
+  private acting = false;
   private phone: THREE.Mesh | null = null;
   private towel: THREE.Mesh | null = null;
+  private laid: THREE.Mesh | null = null;
 
   /** `seed` 0…1: two people never do it in time with each other. */
   constructor(readonly ath: Athlete, private readonly seed = 0) {
@@ -82,6 +88,17 @@ export class Talker {
   speaks(on: boolean) {
     if (on && !this.loud) this.hand = this.clock + 0.5 + this.seed;
     this.loud = on;
+  }
+
+  /** A move of his own drawing, done once, and how he stands or sits after it (career's seat before a game: the towel off, a shoe laced). False if it isn't there. */
+  acts(move: string, T: number, then: Hold): boolean {
+    if (this.moving > 0 || !has(move, "nba")) return false;
+    this.ath.play(move as AnyMove, T, { in: 0.16, out: 0.24 });
+    this.moving = T - 0.24;
+    this.then = then;
+    this.off ||= move === "tl_off";
+    this.acting = true;
+    return true;
   }
 
   private holds(h: Hold) {
@@ -104,15 +121,16 @@ export class Talker {
     this.ath.base(ready(`tl_${this.hold}`, "nba") as AnyMove, false, this.seed);
   }
 
-  /** One picture of him. */
-  frame(dt: number) {
+  /** One picture of him. `speed`: he walks (feet a second; whoever calls moves him). */
+  frame(dt: number, speed = 0) {
     const { ath } = this;
     this.clock += dt;
     if (this.moving > 0 && (this.moving -= dt) <= 0 && this.then) {
       const h = this.then;
       this.then = null;
       // (He may have been told something else on the way: first he arrives, then he does that.)
-      const down = ath.playing !== null && SEATED(h) === SEATED(this.hold);
+      const down = !this.acting && ath.playing !== null && SEATED(h) === SEATED(this.hold);
+      this.acting = false;
       this.hold = down ? (SEATED(h) ? "easy" : "sit") : h;
       this.stand();
       if (down) this.holds(h);
@@ -121,7 +139,8 @@ export class Talker {
       this.hand = this.clock + 2.4 + 1.7 * Math.abs(Math.sin(this.clock * 7.3 + this.seed * 9));
       if (this.hold === "easy" && !this.once && !ath.playing && this.moving <= 0) this.does("open");
     }
-    ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.first, clock: this.clock + this.seed * 7, seed: this.seed });
+    this.pace += (speed - this.pace) * Math.min(1, dt * 7);
+    ath.move({ dt, vf: this.pace < 0.05 ? 0 : this.pace / ath.H, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.first, clock: this.clock + this.seed * 7, seed: this.seed });
     this.d.look = 0;
     ath.finish(this.d, dt, this.first);
     this.head(dt);
@@ -172,16 +191,35 @@ export class Talker {
     }
     if (this.phone) this.phone.visible = this.hold === "phone" && this.clock - this.since > 0.22;
     if (this.hold === "towel") this.towel ??= thing(ath.headAnchor, cloth(H), 0xf1ede2);
-    if (this.towel) this.towel.visible = this.hold === "towel";
+    if (this.towel) this.towel.visible = (this.hold === "towel" || this.off) && !this.laid;
+    // (Pulled off: from his head into his hand, and out of it on the bench beside him, where it stays.)
+    if (this.towel && this.off && (ath.playing as string | null) === "tl_off") {
+      const u = ath.through, t = this.towel;
+      if (u > 0.27 && u < 0.74) {
+        if (t.parent !== ath.root) ath.root.add(t);
+        ath.root.worldToLocal(ath.bones[BI.fingn]!.getWorldPosition(t.position));
+        const k = Math.min(1, (u - 0.27) / 0.2);
+        t.position.y -= (0.13 - 0.06 * k) * H;
+        t.rotation.set(0.3 * k, 0.6 * k, 0.5 * k);
+        t.scale.set(1 - 0.45 * k, 1 - 0.35 * k, 1 - 0.5 * k);
+      } else if (u >= 0.74 && !this.laid) {
+        // (Let go: folded once, on the seat beside him.)
+        t.visible = false;
+        // (It stays there when he goes: it lies in the place he is in, not on him.)
+        this.laid = thing(ath.root.parent ?? ath.root, new THREE.BoxGeometry(0.15 * H, 0.022 * H, 0.1 * H), 0xf1ede2);
+        this.laid.position.copy(ath.root.localToWorld(_a.set(-0.3 * H, 0.222 * H, -0.2 * H)));
+        this.laid.rotation.y = ath.root.rotation.y + 0.35;
+      }
+    }
   }
 
   dispose() {
-    for (const m of [this.phone, this.towel]) {
+    for (const m of [this.phone, this.towel, this.laid]) {
       m?.removeFromParent();
       m?.geometry.dispose();
       (m?.material as THREE.Material | undefined)?.dispose();
     }
-    this.phone = this.towel = null;
+    this.phone = this.towel = this.laid = null;
   }
 }
 
