@@ -62,6 +62,8 @@ export class PasserShow {
   private did = "";
   private of: object | null = null;
   private arm = "";
+  /** He had to wait with his arm back: from there it comes through once the ball goes. */
+  private late = false;
   private way: number | null = null;
   /** Once a picture, before he is drawn. `at` = where a man is, `me` = where he is himself (map); `ahead` = the way the attack goes (radians, 0 = up the field). */
   step(r: PasserRig, q: Passer, t: number, dt: number, me: { x: number; y: number }, at: (id: string) => { x: number; y: number } | undefined, m: Man, down: number, ahead = 0, /** His legs are running under it. */ moves = false) {
@@ -84,13 +86,15 @@ export class PasserShow {
       r.toBall = see && !q.throws ? { at: [...see], k: [0, 0], palm: 0, trunk: [0, Math.max(-RIGHT, Math.min(LEFT, -to * TWIST))], look: [...see], eyes: 1 } : null;
     } else [this.way, r.toBall] = [null, null];
     // (The ball goes later than was settled: he waits with his arm back, it never comes through empty.)
-    if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) r.seek?.(BACK / 30 / lengthOf(this.arm as AnyMove));
+    if (q.throws && q.throws === this.of && q.does === "winds" && t > q.throws.at - 1 / 120 && r.doing === this.arm) (this.late = true), r.seek?.(BACK / 30 / lengthOf(this.arm as AnyMove));
+    else if (this.late && q.does === "threw" && r.doing === this.arm) r.seek?.(Math.min(1, (BACK / 30 + (t - q.since)) / lengthOf(this.arm as AnyMove)));
     // The wind-up: slowed or hurried so that his arm comes through in the picture in which the ball goes.
     if (q.throws && q.throws !== this.of && q.does === "winds") {
       this.of = q.throws;
+      this.late = false;
       const left = Math.max(0.1, q.throws.at - t);
       this.arm = ready(q.throws.high ? "thLob" : "thBullet", "nfl");
-      r.show(this.arm, { in: 0.07, top: moves, out: 0.25, speed: RELEASE / 30 / left });
+      r.show(this.arm, { in: 0.07, top: moves, hold: true, out: 0.25, speed: RELEASE / 30 / left });
     } else if (q.fakes && q.fakes !== this.of && q.does === "stands") {
       this.of = q.fakes;
       r.show(ready("qbPumpBig", "nfl"), { in: 0.06, out: 0.2, speed: PUMPED / 30 / Math.max(0.1, q.fakes.at - t) });
@@ -112,6 +116,8 @@ export interface OneRules {
   /** When the ball went (below zero: not yet), and when it is meant to go. */
   gone: number;
   throwAt0: number;
+  /** When it will really go, as far as one can tell by now: he waits for the corner to be right. */
+  likely?: number;
   /** The last ball is on its way back to him. */
   flicked: boolean;
   high: boolean;
@@ -131,14 +137,14 @@ export class OnePasser {
   /** `back` = the last ball is still in the air to him. Null: he has nothing to do with a ball. */
   says(s: OneRules, back: boolean): { passer: Passer; has: boolean } | null {
     const has = s.gone < 0 && !s.held && (!s.ball || s.flicked) && !back;
-    const does = s.gone >= 0 ? (s.t - s.gone < AFTER ? "threw" : null) : (has || back) && s.t >= s.throwAt0 - WINDS ? "winds" : has ? "stands" : null;
+    const does = s.gone >= 0 ? (s.t - s.gone < AFTER ? "threw" : null) : (has || back) && (s.t >= (s.likely ?? s.throwAt0) - WINDS || (this.did === "winds" && !!this.throws)) ? "winds" : has ? "stands" : null;
     if (!does || (does === "threw" && !this.throws)) return (this.throws = null);
     if (does !== this.did) {
       // (Straight from one throw into the next: that is another one, with a wind-up of its own.)
       if (does === "winds") this.throws = null;
       [this.did, this.since] = [does, s.t];
     }
-    if (does === "winds") this.throws ??= { at: Math.max(s.throwAt0, s.t + 0.12), to: s.wr.id, high: s.high };
+    if (does === "winds") this.throws ??= { at: Math.max(s.likely ?? s.throwAt0, s.t + 0.12), to: s.wr.id, high: s.high };
     else if (does === "stands") this.throws = null;
     return { has, passer: { who: s.qb.id, does, since: this.since, looks: s.wr.id, looksSince: 0, throws: this.throws, fakes: null, begs: false, open: [] } };
   }
