@@ -362,7 +362,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
   const mates = role.list.filter((x) => x.p === me.p || x.id === me.id).sort((x, y) => (role.mins[y.id] ?? 0) - (role.mins[x.id] ?? 0) || y.ovr - x.ovr).map((x) => ({ name: x.n, ovr: x.ovr, ...(x.id === me.id ? { me: true } : {}) }));
   const now = earn ? roleTonight(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
   const share = now.share;
-  return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
+  return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, ...(g.k === "po" || g.k === "pi" || g.k === "cupko" ? { big: true } : {}), goals: goalsFor(p, share, 48, seed) };
 }
 
 const MARKS: [string, number, string][] = [["pts", 1000, "1,000 points"], ["pts", 5000, "5,000 points"], ["pts", 10_000, "10,000 points"], ["pts", 15_000, "15,000 points"], ["pts", 20_000, "20,000 points"], ["pts", 25_000, "25,000 points"], ["pts", 30_000, "30,000 points"], ["reb", 5000, "5,000 rebounds"], ["reb", 10_000, "10,000 rebounds"], ["ast", 2500, "2,500 assists"], ["ast", 5000, "5,000 assists"], ["ast", 10_000, "10,000 assists"], ["tpm", 500, "500 threes"], ["tpm", 1000, "1,000 threes"], ["tpm", 2000, "2,000 threes"], ["tpm", 3000, "3,000 threes"]];

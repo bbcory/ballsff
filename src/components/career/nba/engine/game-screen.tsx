@@ -11,6 +11,7 @@ import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/g
 import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
 import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
+import { BX } from "@/lib/rebuild/nba/types";
 import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
 import { withWatched } from "@/lib/career/nba/tale/floor";
 import { asThemselves, theirWay } from "@/lib/career/tale/cast";
@@ -25,7 +26,7 @@ import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/pref
 import type { GameScreenProps } from "../../slots";
 import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
 import { CutOver, type CutWords } from "./cut-over";
-import { LOOK, looked, runOn } from "./last-look";
+import { lastHorn, LOOK, looked, runOn } from "./last-look";
 import { small } from "@/components/rebuild/gameday/small";
 import { readFor, saidTwice, standing } from "@/components/rebuild/gameday/read-time";
 
@@ -34,9 +35,14 @@ const Q = ["first", "second", "third", "fourth"];
 const qName = (per: number) => (per >= 4 ? (per > 4 ? `overtime ${per - 3}` : "overtime") : `the ${Q[per]}`);
 const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
 
+/** A thumb that was still on SHOOT as the horn went doesn't tap the end away (ms). */
+const STILL_ON_IT = 400;
+const OVER = '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
+
 /** "bench" = he is sitting and the game goes by; "ready" = he is about to play. */
 /** "cut" = the ball is dead and there is something to see. */
-type Stage = "bench" | "ready" | "play" | "cut" | "final";
+/** "end" = it is over and in the books: seen for a moment before the card, unless he taps it away. */
+type Stage = "bench" | "ready" | "play" | "cut" | "end" | "final";
 
 export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const ref = useRef<CareerGame | null>(null);
@@ -64,6 +70,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [onBench, setOnBench] = useState<boolean | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const last = useRef<HoopSim | null>(null);
+  const horn = useRef<(ReturnType<typeof lastHorn> & { sim: HoopSim; at: number }) | null>(null);
   const kits = useMemo<[CourtKit, CourtKit]>(() => {
     const kit = (s: typeof ask.us): CourtKit => ({ c: s.c, c2: s.c2, ab: s.ab, city: s.name, name: s.name });
     return ask.home ? [kit(ask.us), kit(ask.them)] : [kit(ask.them), kit(ask.us)];
@@ -150,6 +157,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     };
     let acc = 0;
     let after = -1;
+    let more = false;
+    let ended = 0;
     // (A trip that follows straight on: the men stand until the camera has come round to their basket.)
     let hold = game.now?.on ? COMES_ROUND : 0;
     let seen = game.grader.notes.length;
@@ -166,9 +175,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
       under: () => (ownNow.current && sim.n < sim.sigUntil ? (groundArt(ownNow.current.icon, ownNow.current.i) ?? null) : null),
+      ending: () => (horn.current?.sim === sim ? horn.current : null),
       career: () => {
         const { me, has } = mine();
-        if (!me) return { big: "", top: "", low: "", cards: false };
+        if (!me || horn.current?.sim === sim) return { big: "", top: "", low: "", cards: false };
         if (me.side === 1) return { big: sim.arc ? "BLOCK" : "CONTEST", top: "STEAL", low: sim.arc && sim.handler()?.man !== me.i ? "TAKE" : "", cards: false };
         if (sim.phase === "ft") return { big: "SHOOT", top: "", low: "", cards: false };
         return has ? { big: "SHOOT", top: "PASS", low: "MOVE", cards: ask.trust >= 55 } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
@@ -176,6 +186,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       frame(dt, there) {
         if (there) setFloor(true);
         if (goNow.current && there && !isPaused() && (told.current || (read.current -= Math.min(dt, 0.1)) <= 0)) return goNow.current();
+        if (stage === "end" && !isPaused()) {
+          for (acc = Math.min(acc + dt, 6 * STEP); acc >= STEP; acc -= STEP) runOn(sim);
+          if ((ended += dt) >= (horn.current?.secs ?? 0)) setStage("final");
+          return;
+        }
         if (stage !== "play" || isPaused()) return;
         if (after >= 0) {
           // The stretch is over and in the books: let the last play breathe, then hand the game back to the engine.
@@ -183,7 +198,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           for (acc = Math.min(acc + dt, 6 * STEP); acc >= STEP; acc -= STEP) runOn(sim);
           if (!looked(sim, after)) return;
           after = -99;
-          move(game.carry());
+          move(more);
           return;
         }
         if (game.hoop !== sim) return;
@@ -204,6 +219,17 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
             if (game.coach && sim.phase === "final" && !(sim.q >= 4 && sim.score[0] !== sim.score[1])) return show({ k: "break", q: sim.q });
             after = game.coach && !sim.me() ? LOOK : 0;
             game.settle();
+            more = game.carry();
+            if (!more && arcadeOn() && sim.me()) {
+              // The last horn: the result first, then how they take it.
+              const r = game.result();
+              setResult(r);
+              const best = Math.max(...game.eng.sides[game.side].st.map((l) => l[BX.pts] ?? 0));
+              horn.current = { sim, at: performance.now(), ...lastHorn(sim, [game.eng.sides[0].score, game.eng.sides[1].score], !!ask.big, { id: game.id, led: (r.stats["pts"] ?? 0) >= best }) };
+              after = -99;
+              setStage("end");
+              return;
+            }
             break;
           }
         }
@@ -314,6 +340,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         }}
         onLeave={onQuit}
       />
+    ) : stage === "end" ? (
+      <>
+        {/* (Nothing is left to press on the court.) */}
+        <style>{OVER}</style>
+        <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
+      </>
     ) : stage === "final" && result ? (
       <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(withWatched(ask, game.eng, result))} />
     ) : null;

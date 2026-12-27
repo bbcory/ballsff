@@ -419,6 +419,8 @@ export interface GameAsk {
   chem: number;
   /** One line for the screen before kick-off ("Rivalry week", "Scouts from 9 teams here"). */
   stakes?: string;
+  /** It means more than most: a rival, a knock-out game, the play-offs, a title. */
+  big?: boolean;
   /** Per-game targets the story or the coach set ("Throw for 250"). Stat key → number. */
   goals?: { k: string; v: number; t: string }[];
 }
