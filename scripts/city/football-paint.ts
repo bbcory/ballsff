@@ -61,12 +61,10 @@ export function fieldGround(): Atlas {
     chalkFront(c, "field");
     // Behind where one arrives (he stands at z 33), the lower half of an upright picture: the end of a playing field painted
     // on the tar, big enough for a phone. A yard line, its number, hash marks; an iron drain and leaves. Worn.
-    c.fillStyle = "rgba(239,232,214,0.82)";
+    c.fillStyle = "rgba(239,232,214,0.55)";
     c.fillRect(-11.4, 35, 22.8, 0.9);
     for (let z = 36.6; z <= 48; z += 1.8) for (const x of [-4.4, 4.8]) c.fillRect(x, z, 2.2, 0.55);
-    big("40", 1.5, 39.6, 7, "rgba(239,232,214,0.82)");
-    c.fillStyle = "rgba(63,57,55,0.75)";
-    for (let i = 0; i < 260; i++) c.fillRect(-6 + rnd() * 15, 35 + rnd() * 9, 0.2 + rnd() * 0.5, 0.15 + rnd() * 0.3);
+    big("40", 1.5, 39.8, 6, "rgba(239,232,214,0.5)");
     c.fillStyle = "#121014";
     c.fillRect(7.4, 29, 2.6, 3.6);
     c.fillStyle = "#6a635a";
