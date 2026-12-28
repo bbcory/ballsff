@@ -13,7 +13,7 @@
  * Each run has a time budget and does the most recently opened copies first.
  */
 import { isDailySport } from "./fantasy-sports";
-import { OPENED_WITHIN_MS, pickCopies, type Row } from "./fantasy-prebuild";
+import { missingCopies, OPENED_WITHIN_MS, pickCopies, type Row } from "./fantasy-prebuild";
 import { rebuildCopy, signalLeague } from "./fantasy-copy.server";
 import { leagueSportCached, specFromRow } from "./fantasy-copy-builders.server";
 
@@ -120,4 +120,54 @@ export async function refreshCopies(opts: { group: "nfl" | "daily"; changedPlaye
   // Out of time with some of a league's copies still to do: tell its screens about the ones that were rebuilt.
   if (batchSignal) await Promise.all([...touched].map((id) => signalLeague(id, { force: true }).catch(() => null)));
   return { rebuilt, considered: picked.length };
+}
+
+/**
+ * Make the copies a new week doesn't have yet (fantasy-prebuild.ts `missingCopies`), a few a run, until none are missing.
+ * Called from the once-a-minute job while no game is on. A copy made here counts as opened 25 hours ago: the live
+ * refresh (opened within a day) leaves it alone until a person opens it, and the weekly clean-up doesn't take it.
+ */
+export async function seedWeekCopies(opts: { budgetMs?: number } = {}): Promise<{ built: number; missing: number }> {
+  const started = Date.now();
+  const budget = opts.budgetMs ?? 20_000;
+  const db = await conn();
+  const { data, error } = await db
+    .from("fantasy_copies")
+    .select("league_id, kind, team_id, week, read_at")
+    .gte("read_at", new Date(started - 7 * 86_400_000).toISOString())
+    .order("read_at", { ascending: false })
+    .limit(1_000);
+  if (error || !data?.length) return { built: 0, missing: 0 };
+  const rows = data as { league_id: string; kind: string; team_id: string | null; week: number | null }[];
+  const leagues = [...new Set(rows.map((r) => r.league_id))].slice(0, 40);
+  const sports = new Map<string, string>(), weeks = new Map<string, number | undefined>(), teams = new Map<string, string[]>();
+  const [, teamRows] = await Promise.all([
+    Promise.all(leagues.map(async (id) => {
+      const sport = await leagueSportCached(id).catch(() => "");
+      sports.set(id, sport);
+      weeks.set(id, sport ? await weekInProgress(id, sport) : undefined);
+    })),
+    db.from("teams_v2").select("id, league_id").in("league_id", leagues).limit(1_000),
+  ]);
+  for (const t of ((teamRows as { data?: { id: string; league_id: string }[] | null }).data ?? [])) teams.set(t.league_id, [...(teams.get(t.league_id) ?? []), t.id]);
+  // Every copy of these leagues for their week in progress, opened or not (the read above only has opened ones).
+  const current = await db.from("fantasy_copies").select("league_id, kind, team_id, week").in("league_id", leagues).limit(5_000);
+  const want = missingCopies([...rows, ...(((current as { data?: typeof rows | null }).data) ?? [])], { sportOf: (id) => sports.get(id) || undefined, currentWeekOf: (id) => weeks.get(id), teamsOf: (id) => teams.get(id) ?? [] });
+  let next = 0, built = 0;
+  const worker = async () => {
+    while (next < want.length && Date.now() - started < budget) {
+      const w = want[next++]!;
+      try {
+        const spec = await specFromRow(w);
+        if (spec) {
+          await rebuildCopy(spec, { fromRead: false, unopened: true, readAt: Date.now() - OPENED_WITHIN_MS - 3_600_000, signal: false });
+          built += 1;
+        }
+      } catch {
+        // One copy failing never stops the rest.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return { built, missing: Math.max(0, want.length - built) };
 }
