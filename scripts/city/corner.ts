@@ -12,6 +12,7 @@ import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
+import { throwOut } from "./room-ready";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -599,8 +600,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
-      // (In one town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-      for (const o of trash) if (!town.on || !(o as { isMaterial?: boolean }).isMaterial) o.dispose();
+      // (In one town the materials stay: room-ready.ts.)
+      throwOut(trash, town.on);
     },
     async later(rest) {
       for (const job of jobs.splice(0)) await job(rest);
