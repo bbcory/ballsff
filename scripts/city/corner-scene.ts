@@ -786,8 +786,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(x - r, x + r, y0, y1, z1 - r, z1 + r, c, more);
   };
   tubes(0.06, col("#b9a6ac"));
-  const neonT = own(() => tubes(0.085, c3(1.0, 0.4, 0.5), { glow: c3(5.5, 1.3, 2.2), dayGlow: c3(1.45, 0.55, 0.7) }));
-  if (night) halos.push({ at: [-23.2, 5.2, -50.6], size: 10, kind: 0, c: c3(0.3, 0.07, 0.12) });
+  const neonT = own(() => tubes(0.085, c3(1.0, 0.4, 0.5), { glow: c3(3.8, 0.9, 1.5), dayGlow: c3(1.45, 0.55, 0.7) }));
+  if (night) halos.push({ at: [-23.2, 5.2, -50.6], size: 10, kind: 0, c: c3(0.17, 0.04, 0.07) });
   await rest();
   // DRIP SHOP's door: a glass leaf on the wall line that swings out over the step now and then, as if somebody had just gone in.
   const HINGE: V3 = [-23.92, 0, -18 - (DRIP.panes[1]![0] + DRIP.panes[1]![2]) / 20];
