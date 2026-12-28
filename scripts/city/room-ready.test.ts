@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { forgetful, roomShaders } from "./room-ready";
+import { forgetful, roomShaders, throwOut } from "./room-ready";
 
 describe("a room that has been left", () => {
   const shared = new THREE.Texture();
@@ -39,4 +39,16 @@ describe("a mirror's shaders", () => {
     await all;
     expect(done).toBe(true);
   });
+});
+
+it("a thrown street's kept materials let go of its own pictures, and of no others", () => {
+  const [own, shared] = [new THREE.Texture(), new THREE.Texture()];
+  const m = new THREE.ShaderMaterial({ uniforms: { paint: { value: own }, sky: { value: shared }, n: { value: 1 } } });
+  let [gone, kept] = [false, true];
+  own.addEventListener("dispose", () => (gone = true));
+  m.addEventListener("dispose", () => (kept = false));
+  throwOut([own, m], true);
+  expect([gone, kept, m.uniforms["paint"]!.value, m.uniforms["sky"]!.value, m.uniforms["n"]!.value]).toEqual([true, true, null, shared, 1]);
+  throwOut([m], false);
+  expect(kept).toBe(false);
 });

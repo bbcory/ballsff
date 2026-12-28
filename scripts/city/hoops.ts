@@ -7,6 +7,7 @@ import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
+import { throwOut } from "./room-ready";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -118,7 +119,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
+    // (`back`: only off the graphics chip for now, to be drawn again: its materials keep their pictures.)
+    gone: (back = false) => (back ? trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) : throwOut(trash, true)) };
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
@@ -454,7 +456,7 @@ if (LIVE) {
         if (gone || town.at !== "coral" || building || nextId !== "coral") return;
         gone = beside;
         if (gone === "field") town.field?.gone();
-        else now.gone();
+        else now.gone(true);
       };
       town.back = () => {
         const was = gone;
