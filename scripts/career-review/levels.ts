@@ -20,10 +20,16 @@ const [pos = "QB", at = "hs", n0 = "4", thumb = "0.55", first = "0"] = process.a
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
 const WM = await import("@/lib/career/nfl/world"), k: Kit = { engine: (await import("@/lib/career/nfl/engine")).engine!, world: WM.world!, scenes: [] };
 await WM.ready().catch(() => {}); (await import("@/lib/career/nfl/world/world")).setPack(pack);
+/** Throws at the man he covers (a corner's other half: the balls that never come). */
+let at_ = 0;
 /** A passer by the thumb that can be lazy; everybody else by the career's own, which reads the hole, the corner and the release as a person does. */
 function play(d: CareerDown, rng: ReturnType<typeof makeRng>) {
   if (d.job === "qb") return thumbDown(d, SKILL, rng);
-  for (let i = 0; i < 2400 && !d.sim.result; i++) autoStep(d, SKILL, rng), d.step();
+  for (let i = 0; i < 2400 && !d.sim.result; i++) {
+    autoStep(d, SKILL, rng), d.step();
+    const s = d.sim as any, to = s.ball.air?.to;
+    if (to && !(s as any).counted && ((s.counted = true), d.me.man === to)) at_++;
+  }
   return d.report();
 }
 // EASE=-0.5: another lean for this position's job (session.ts TUNE).
@@ -50,8 +56,9 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   }
   const g: any = new CareerSession(ask, at === "hs" ? { rotate: true } : {}), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   let snaps = 0, lit = 0;
+  at_ = 0;
   for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) { if (b.ready && g.takeOver()) { lit++; b = g.next(); if (!b) break; } g.done(play(b.down, rng)); snaps++; }
   const r = g.result(), low = attrs.map((a) => [a, ask.player.now[a]] as const).filter(([a]) => !t.open.idle?.includes(a)).sort((x, y) => x[1] - y[1]);
-  console.log(JSON.stringify({ pos, at, ease: process.env["EASE"] ?? "", thumb: SKILL, i, role: role.skill.join("+") || "even", ovr: ovrOf(k, { ...s.player, ...ask.player }), us: ask.us.ovr, them: ask.them.ovr, grade: r.grade, won: r.won, score: r.score, snaps, lit, stats: r.stats, low: low.slice(0, 4), high: low.slice(-3), sec: Math.round((Date.now() - T0) / 1000) }));
+  console.log(JSON.stringify({ pos, at, ease: process.env["EASE"] ?? "", thumb: SKILL, i, role: role.skill.join("+") || "even", ovr: ovrOf(k, { ...s.player, ...ask.player }), us: ask.us.ovr, them: ask.them.ovr, grade: r.grade, won: r.won, score: r.score, snaps, lit, stats: { ...r.stats, ...(pos === "CB" ? { at: at_ } : {}) }, low: low.slice(0, 4), high: low.slice(-3), sec: Math.round((Date.now() - T0) / 1000) }));
 }
 void tableOf; process.exit(0);

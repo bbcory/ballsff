@@ -26,8 +26,8 @@ import { aimMet } from "../../aim";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GameStory, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
-import { RATED, STAR, star } from "@/lib/rebuild/play/rated";
-import { keenOf } from "./keen";
+import { craft, RATED, STAR, star } from "@/lib/rebuild/play/rated";
+import { keenOf, keepOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
@@ -308,6 +308,10 @@ export class CareerSession {
   private get duels(): boolean {
     return DUELS.on && !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
+  /** The same, and how far along he is (0 to 1). */
+  private get grown(): number | undefined {
+    return (this.me as Player & { grown?: number }).grown;
+  }
   /** Of the builder in which every build goes from 60 to 95. */
   private get made(): boolean {
     return (this.me as Player & { worth?: number }).worth !== undefined;
@@ -537,7 +541,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -548,9 +552,13 @@ export class CareerSession {
     if (this.job !== "skill") return 0;
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
-    // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
-    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
+    const due = this.due;
     return thrown < 5 || this.forgotten ? 0 : his / thrown / due;
+  }
+
+  /** The share of the throws his quarterback's trust earns him. (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.) */
+  private get due(): number {
+    return (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) + craft(this.me, "due") : 0);
   }
 
   /** Arcade career: nobody forgets the best receiver there is. A while without a ball, and the next play is drawn up for him and the passer looks at him first. */
@@ -568,6 +576,8 @@ export class CareerSession {
    * today, the more: it is earned with the thumb, and it ends near the best season anybody ever had. Nobody else has such a limit.
    */
   private get most(): number | undefined {
+    // (Of the new builder: by asking he gets to about this share of all the throws, whatever he is built like, and to more while he isn't finished.)
+    if (this.arcade && this.pos === "WR" && this.grown !== undefined) return (STAR.share + (1 - clamp(this.grown, 0, 1)) * 0.4) / this.due;
     if (!this.arcade || this.job !== "skill" || !RATED.has(this.pos) || !star(this.me)) return undefined;
     const passes = this.reports.filter((r) => r.result.kind !== "run"), cuts = passes.filter((r) => (r.feats["rec.cut"] ?? 0) > 0).length;
     return clamp(STAR.most + ((cuts + STAR.cuts * 5) / (passes.length + 5) - STAR.cuts) * STAR.thumb, STAR.least, STAR.top) + (1 - star(this.me)) * STAR.fade;
