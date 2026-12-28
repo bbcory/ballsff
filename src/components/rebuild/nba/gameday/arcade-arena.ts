@@ -802,7 +802,7 @@ export class ArcadeArena {
           chairs.push({ x, y, z: z + MID, turn });
           if (o.quiet || rnd() < 0.05) continue;
           const up = rnd() < (b.k > 0.95 ? 0.4 : 0.12) ? 1 : 0;
-          (d === LOW && r > 1 ? far : list).push({
+          (d === LOW && r > 2 ? far : list).push({
             x: x + (rnd() - 0.5) * 0.35,
             y,
             z: z + MID + (rnd() - 0.5) * 0.35,
@@ -879,7 +879,8 @@ export class ArcadeArena {
         });
     }
 
-    const mat = this.crowdMat();
+    const mat = this.crowdMat(false);
+    const flatMat = this.crowdMat(true);
     // Three casts, so no two neighbors are cut from the same mold.
     const deal = (all: Fan[], fine: boolean) => {
       const hands: Fan[][] = [[], [], []];
@@ -891,7 +892,7 @@ export class ArcadeArena {
           const q = Math.floor(rnd() * (j + 1));
           [h[j], h[q]] = [h[q]!, h[j]!];
         }
-        if (h.length) this.cast(this.fan(i, fine), mat, h, rnd);
+        if (h.length) this.cast(fine ? this.fan(i, true) : this.flatFan(i), fine ? mat : flatMat, h, rnd);
       });
     };
     deal(near, true);
@@ -1059,9 +1060,87 @@ export class ArcadeArena {
     return g;
   }
 
-  private crowdMat() {
+  /**
+   * A fan from the fourth row up: a flat shape of the same man, some forty triangles for two hundred. Round in the light (his normals lean
+   * out to his edges), three kinds by his hair, and the same arms, towel, foam hand and board.
+   */
+  private flatFan(cast: number): THREE.BufferGeometry {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const part: number[] = [];
+    const arm: number[] = [];
+    /** A many-cornered flat piece round (cx, cy), at depth z. */
+    const fan = (pts: readonly (readonly [number, number])[], cx: number, cy: number, z: number, p: number, side = 0) => {
+      for (let i = 0; i < pts.length; i++)
+        for (const [x, y] of [[cx, cy], pts[i]!, pts[(i + 1) % pts.length]!] as const) {
+          pos.push(x, y, z);
+          const [dx, dy] = [x - cx, y - cy];
+          const d = Math.hypot(dx, dy);
+          const out = d > 0 ? 0.75 / Math.max(d, 0.6) : 0;
+          const len = Math.hypot(dx * out, dy * out, 1);
+          nor.push((dx * out) / len, (dy * out) / len, 1 / len);
+          part.push(p);
+          arm.push(side);
+        }
+    };
+    const ring = (x: number, y: number, rx: number, ry: number, n: number, from = 0, to = TAU) =>
+      Array.from({ length: to - from >= TAU ? n : n + 1 }, (_, i) => {
+        const a = from + ((to - from) * i) / n;
+        return [x + Math.cos(a) * rx, y + Math.sin(a) * ry] as const;
+      });
+    const bar = (x0: number, y0: number, x1: number, y1: number, w: number, z: number, p: number, side = 0) => {
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      const [nx, ny] = [(-(y1 - y0) / d) * w, ((x1 - x0) / d) * w];
+      const c = [
+        [x0 + nx, y0 + ny],
+        [x0 - nx, y0 - ny],
+        [x1 - nx, y1 - ny],
+        [x1 + nx, y1 + ny],
+      ] as const;
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        pos.push(c[i]![0], c[i]![1], z);
+        nor.push(0, 0, 1);
+        part.push(p);
+        arm.push(side);
+      }
+    };
+    fan([[-0.62, 0.95], [0.62, 0.95], [0.9, 2.1], [0.72, 2.56], [0.32, 2.75], [-0.32, 2.75], [-0.72, 2.56], [-0.9, 2.1]], 0, 1.9, 0, 0);
+    fan(ring(0, 3.2, 0.6, 0.64, 8), 0, 3.2, 0.04, 1);
+    if (cast === 1) {
+      // Big hair, round the back of the head.
+      fan(ring(0, 3.42, 0.86, 0.8, 9), 0, 3.42, -0.02, 2);
+      // The few who brought a board.
+      bar(-1.05, 3.1, 1.05, 3.1, 0.68, 0.2, 7);
+      const at = [[-0.93, 2.5], [0.93, 2.5], [0.93, 3.7], [-0.93, 3.7]] as const;
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        pos.push(at[i]![0], at[i]![1], 0.22);
+        nor.push(0, 0, 1);
+        part.push(8);
+        arm.push(0);
+      }
+    } else {
+      const cap = cast === 2;
+      fan(ring(0, cap ? 3.34 : 3.3, 0.66, cap ? 0.62 : 0.6, 6, 0, Math.PI), 0, 3.5, 0.06, cap ? 4 : 2);
+      if (cap) bar(-0.5, 3.38, 0.5, 3.38, 0.07, 0.08, 4);
+    }
+    for (const s of [-1, 1]) {
+      bar(s * 0.74, 2.5, s * 0.98, 1.85, 0.22, -0.01, 0, s);
+      bar(s * 0.98, 1.9, s * 0.92, 1.05, 0.17, 0.01, 1, s);
+    }
+    if (cast === 2) bar(0.92, 1.1, 0.95, 0.15, 0.3, 0.03, 4, 1);
+    if (cast === 0) bar(0.95, 1.1, 1.05, -0.3, 0.5, 0.03, 6, 1);
+    const g = this.keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+    g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
+    return g;
+  }
+
+  private crowdMat(flat: boolean) {
     return this.keep(
       new THREE.ShaderMaterial({
+        defines: flat ? { FLAT: "" } : {},
         uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
         uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform vec3 foam;
@@ -1095,12 +1174,21 @@ export class ArcadeArena {
           if (aArm != 0.0) {
             // Arms swing up over the head, each a little differently.
             float a = up * (0.75 + 0.25 * sin(t * 7.0 + ph)) * (aMood.y > 0.75 && aArm < 0.0 ? 0.35 : 1.0) * 2.1;
+#ifdef FLAT
+            vec2 pv = vec2(aArm * 0.78, 2.42);
+            float cs = cos(aArm * a * 1.2), sn = sin(aArm * a * 1.2);
+            p.xy -= pv;
+            p.xy = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+            n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs);
+            p.xy += pv;
+#else
             vec3 pv = vec3(aArm * 0.86, 2.42, 0.08);
             float cs = cos(-a), sn = sin(-a);
             p -= pv;
             p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
             n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
             p += pv;
+#endif
           }
           // Somebody is away with it: they come forward off their seats.
           float fwd = lean * (0.55 + 0.45 * aMood.x);
@@ -1110,9 +1198,19 @@ export class ArcadeArena {
           float sway = sin(t * 1.5 + ph) * 0.05 * (1.0 - hush * 0.7) + sin(t * 4.0 + aMood.w) * 0.09 * up;
           p.x += p.y * sway;
           p.y += beat * (0.07 * aMood.x + jump * 0.95) + max(stand, jump) * 0.85;
+#ifdef FLAT
+          // A flat man always shows the camera his face of it, so he never goes thin from the side.
+          vec2 to = normalize(cameraPosition.xz - seat.xz);
+          vec3 fwd3 = vec3(to.x, 0.0, to.y), right = vec3(to.y, 0.0, -to.x);
+          float wide = length(instanceMatrix[0].xyz), tall = length(instanceMatrix[1].xyz);
+          vec4 w = vec4(seat + right * (p.x * wide) + vec3(0.0, p.y * tall, 0.0) + fwd3 * (p.z * wide), 1.0);
+          vW = w.xyz;
+          vN = normalize(right * n.x + vec3(0.0, n.y, 0.0) + fwd3 * n.z);
+#else
           vec4 w = instanceMatrix * vec4(p, 1.0);
           vW = w.xyz;
           vN = normalize(mat3(instanceMatrix) * n);
+#endif
           // The floor is the lamp they are lit by.
           vL = normalize(vec3(clamp(w.x, -14.0, 14.0), 9.0, clamp(w.z, 18.0, 76.0)) - w.xyz);
           vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : aPart < 8.5 ? vec3(0.6, 0.62, 0.72) : vec3(0.7, 0.66, 0.62);
