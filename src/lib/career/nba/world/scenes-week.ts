@@ -243,7 +243,7 @@ export const WEEKS_OF: Scene[] = [
     [["narrator", "The kid has packed. Nobody's told him anything. He has a duffel bag by his locker with everything he owns in it, zipped, just in case."],
      ["rookie", "I read a thing that said I might be in something. Do I leave it packed, or is that bad luck?"]],
     [["unpack", "Help him unpack", [["narrator", "Socks, a charger, a framed picture of a dog. You put the dog on the shelf. At 3:01 he's still here, and so is the dog."]], rel("rookie", 15), xp("mentor", 16), me(-6)],
-     ["packed", "Leave it. I did, for six years", [["rookie", "When did you stop?"], ["narrator", "You have to think about it."]], rel("rookie", 11), xp("mentor", 9)],
+     ["packed", "Leave it. I did, my first year", [["rookie", "When did you stop?"], ["narrator", "You have to think about it."]], rel("rookie", 11), xp("mentor", 9)],
      ["read", "Stop reading things", [["rookie", "Yes sir."], ["narrator", "He's reading before you've sat down."]], rel("rookie", 3), loud(-2)]],
     { place: "locker", rank: 2 }),
   sc("pro.break-couch", "text", "friend", [now("break"), { noFact: "allstar", within: 40 }, { me: "age", lte: 27 }],
