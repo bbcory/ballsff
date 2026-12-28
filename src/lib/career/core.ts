@@ -3,6 +3,7 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
 import { followersFrom, isWeek, moreFans, moved } from "./week";
@@ -131,7 +132,11 @@ export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryN
 function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step: TaleStep = {}): CareerSave {
   // (What comes of a step is headed with the week it was done in: by now the world is a week on.)
   const now = { ...storyNow(k, s, last), ...(step.when ? { when: step.when } : {}) };
-  if (s.tale && k.tale) return tellTale(k.tale, k, s, now, one, step);
+  if (s.tale && k.tale) {
+    if (!spreads(k.tale, s)) return tellTale(k.tale, k, s, now, one, step);
+    const out = tellTale(k.tale, k, gathered(s), now, one, step);
+    return spread(k.tale, s, out, { games: step.games ?? 0, inSeason: gameAhead(k, out) });
+  }
   return { ...s, story: advance(k.scenes, s, now, one) };
 }
 
@@ -234,7 +239,9 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
 /** A game in the new story's words. */
 const taleGame = (r: GameResult, started = r.role?.starter ?? false) => ({ won: r.won, margin: r.score[0] - r.score[1], stats: r.stats, started });
 /** He is about to play: what the new story has to say before this game, in the queue. */
-export const beforeGame = (k: Kit, s: CareerSave, todo: string): CareerSave => (s.tale && k.tale ? taleBefore(k.tale, k, s, todo) : s);
+export const beforeGame = (k: Kit, s: CareerSave, todo: string): CareerSave =>
+  !s.tale || !k.tale ? s : !spreads(k.tale, s) ? taleBefore(k.tale, k, s, todo) : spread(k.tale, s, taleBefore(k.tale, k, gathered(s), todo), { games: 0, inSeason: true });
+const gameAhead = (k: Kit, s: CareerSave): boolean => k.world.now(s.world, s.player).todos.some((t) => t.kind === "game");
 
 /** How well he's taught: his staff, and how much film he watches. */
 function coachingOf(k: Kit, s: CareerSave): Record<string, number> {
@@ -305,7 +312,10 @@ export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolea
 
 /** He read a scene, and answered it if it asked something. */
 export function reply(k: Kit, s: CareerSave, id: string, pick?: string): CareerSave {
-  if (s.tale && k.tale && isTale(s.story.queue.find((q) => q.id === id))) return answerTale(k.tale, k, s, id, pick);
+  if (s.tale && k.tale && isTale(s.story.queue.find((q) => q.id === id))) {
+    if (!spreads(k.tale, s)) return answerTale(k.tale, k, s, id, pick);
+    return spread(k.tale, s, answerTale(k.tale, k, gathered(s), id, pick), { games: 0, inSeason: gameAhead(k, s) });
+  }
   const a = answer(k.scenes, s.story, id, pick);
   let p = s.player;
   let world = s.world;
