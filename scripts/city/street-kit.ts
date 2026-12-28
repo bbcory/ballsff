@@ -3,6 +3,7 @@
  * and glued into a few draws (corner-kit.ts). The corner of Coral Street has its own inside corner-scene.ts; every later part takes these.
  */
 import * as THREE from "three";
+import { growPalm } from "./palm";
 import { at, chunk, col, cones, dots, TAU, type Keep } from "@/components/park/courts/kit";
 import { Atlas, Faces, Twin, type Box, type Hours, type UV, type V3 } from "./corner-kit";
 import type { Caster } from "./corner-ground";
@@ -62,29 +63,7 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
   };
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number]) => {
-    const top: V3 = [x + lean[0], h, z + lean[1]];
-    const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 11; i++) {
-      // (Ring over ring, as on Coral Street.)
-      const r = 0.56 - i * 0.025;
-      bar(at2(i / 11), at2((i + 1) / 11), r * 0.86, col(i % 2 ? "#b0906c" : "#9a7b5c"), r * 1.08);
-    }
-    bar([x, 0.3, z], at2(0.045), 0.85, col("#8d7054"), 0.56);
-    ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
-    for (let i = 0; i < 11; i++) {
-      const an = (i / 11) * TAU + rnd() * 0.4;
-      const len = 10 + rnd() * 4;
-      const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
-      const w = new THREE.Vector3().crossVectors(dir, UP).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
-      const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(...top).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.5) * len * 0.62, 0));
-      const young = i % 3 === 0;
-      const tint = c3((young ? 1.45 : 0.85) + rnd() * 0.3, (young ? 1.35 : 0.95) + rnd() * 0.25, 0.7 + rnd() * 0.3);
-      for (let k = 0; k < 3; k++) {
-        const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
-        C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
-      }
-    }
+    growPalm(T, C, K.frond, rnd, x, z, h, lean);
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
   };
   /** A line of small lamps slung from a to b; `flags` hangs pennants on it instead. */
