@@ -80,9 +80,8 @@ export function roadArt(c: C2, roll: () => number) {
   word(c, "CORAL ST", 0, -16, 19, 8.5);
   chevrons(c, -60);
   middle(c, 0, -134, 8.6);
-  word(c, "THE BAY", 0, -112, 19, 8);
   // (Worn where the wheels and feet go: flecks of the road come through the paint.)
   c.fillStyle = "rgba(59,53,51,0.55)";
-  for (const [z0, d] of [[-43, 22], [-61, 12], [-118, 12], [-145, 22]] as const)
+  for (const [z0, d] of [[-43, 22], [-61, 12], [-145, 22]] as const)
     for (let i = 0; i < d * 9; i++) c.fillRect(-10 + roll() * 20, z0 + roll() * d, 0.15 + roll() * 0.5, 0.15 + roll() * 0.7);
 }

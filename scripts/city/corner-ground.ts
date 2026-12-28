@@ -223,7 +223,7 @@ function painting(p: GroundPlan): Atlas {
       }
     }
     // Puddles from the morning's hosing: the sky lies in them.
-    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [8.4, -30, 2.6, 4.2], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
+    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
       c.fillStyle = "rgba(24,30,40,0.6)";
       c.beginPath();
       c.ellipse(x, z, rx * 1.12, rz * 1.12, 0.2, 0, 7);
@@ -582,6 +582,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
         float graze = pow(1.0 - V.y, 3.0);
         vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
+        // (What is painted on the road keeps some of its color after dark, more under a lamp.)
+        night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
