@@ -34,6 +34,7 @@ import { hisRoom } from "./his-room";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
+import { Body } from "./you-body";
 import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
@@ -210,7 +211,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   if (town.on && kept) you = kept;
   else if (q.get("man") !== "0")
     try {
-      const { dressed, d } = await (early ?? makeHim());
+      const { dressed } = await (early ?? makeHim());
       let [ath, man] = firstOf ?? dressed();
       const his = town.on ? <T,>(o: T) => o : keep;
       his({ dispose: () => man.dispose() });
@@ -221,7 +222,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
       if (walking) {
-        let [clock, pace, first] = [0, 0, true];
+        let body = new Body(ath);
         let home = scene;
         you = {
           into: (s) => void (home = s).add(ath.root, dark),
@@ -231,15 +232,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             ath.root.rotation.y = heading;
             dark.position.set(px, py + 0.06, pz);
           },
-          step(dt, speed) {
-            clock += dt;
-            const was = pace;
-            pace += (speed - pace) * Math.min(1, dt * 8);
-            ath.move({ dt, vf: pace / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-            ath.finish(d, dt, first);
-            first = false;
-            ath.root.updateMatrixWorld(true);
-          },
+          step: (dt, speed) => body.step(dt, speed),
           // What he has on has changed: made again in it, where he stands.
           async dress() {
             await loadStreet(1, piecesOf(wear)).then(loadPrints);
@@ -250,7 +243,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             home.remove(ath.root);
             man.dispose();
             home.add(a.root);
-            [ath, man, first] = [a, m, true];
+            [ath, man, body] = [a, m, new Body(a)];
           },
         };
         if (town.on) kept = you;
