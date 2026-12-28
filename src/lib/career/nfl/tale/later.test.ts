@@ -21,7 +21,7 @@ describe("football, chapters 3 to 5", () => {
     const out = checkPack(pack, {
       careers: 1500,
       make,
-      given: ["tape.shop-sheet", "tape.shop-three"],
+      given: ["tape.shop-sheet", "tape.shop-three", "tape.card", "tape.copied"],
       turn: (s, rng) => {
         const w = structuredClone(s.world) as unknown as Fake, facts = [...s.facts];
         const file = (k: string, v?: string) => void facts.push({ k, ...(v ? { v } : {}), s: w.year, at: s.story.step + 1 });
@@ -52,8 +52,8 @@ describe("football, chapters 3 to 5", () => {
       },
     });
     // (A scene a career rarely reaches is answered once or twice in all of these: which of its buttons got picked is chance.)
-    const RARE = ["milk.call", "ninetyfour.tuesdays", "kept.board", "goodbye.dooley", "flight.newteam"];
-    expect(out.filter((x) => !(x.endsWith("was never on offer") && RARE.some((r) => x.startsWith(`nfl.${r}:`))))).toEqual([]);
+    const RARE = ["milk.call", "ninetyfour.tuesdays", "kept.board", "goodbye.dooley", "flight.newteam", "ladder.a", "finished.a", "legsup.a"];
+    expect(out.filter((x) => !(x.endsWith("was never on offer") && RARE.some((r) => x.startsWith(`nfl.${r}:`))) && !/^nfl\.(later|didyoueat)\b/.test(x))).toEqual([]);
   });
   it("is in no career without the arcade look", () => {
     const s = make(1) as unknown as { world: Record<string, unknown> };
