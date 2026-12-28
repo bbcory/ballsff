@@ -19,6 +19,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
+import { Feet, floorAt, followSetting, type Body as Walking } from "./city-steps";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
@@ -98,7 +99,7 @@ interface Stand {
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
-  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** His body as it is drawn now (for his steps). */ body?(): Walking; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
   /** `near`: nothing nearer to the camera than this is drawn (feet). */
   view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
   /** Where a place in the world is on the screen (dots), or null when it is not in the picture. */
@@ -235,6 +236,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         let home = scene;
         you = {
           into: (s) => void (home = s).add(ath.root, dark),
+          body: () => ath,
           at: [x, y, z, turn],
           put(px, py, pz, heading) {
             ath.root.position.set(px, py, pz);
@@ -540,6 +542,13 @@ if (LIVE) {
   let late: [number, number, number][] = [];
   let was = hour();
   const sound = new CornerSound();
+  const feet = new Feet();
+  if (town.on) followSetting(sound, () => now.night);
+  /** His steps, from his feet as they are drawn. */
+  const treads = (u: NonNullable<Stand["you"]>, speed: number, dt: number, shop: boolean) => {
+    const b = u.body?.();
+    if (b) for (const s of feet.see(b, speed, dt)) sound.foot(floorAt(me.x, me.z, shop), s.hard, s.pan);
+  };
   /** Everything that moves, moved on to this moment. */
   const move = (t: number) => {
     // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
@@ -603,6 +612,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     u.put(me.x, y, me.z, me.heading);
     u.step(dt, went);
     him(me.x, y, me.z);
+    treads(u, went, dt, false);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
     const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
     me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
@@ -646,6 +656,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     if (away) return;
     away = true;
     tellWithin(true);
+    sound.life("door", 0, 0.1);
     [me.wait, me.door, sign.style.opacity] = [true, null, "0"];
     hand!.release();
     hush();
@@ -814,6 +825,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     u.put(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z, me.heading);
     him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
     u.step(dt, went);
+    treads(u, went, dt, true);
     const c = roomCam(Ht > W);
     now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = rackAt(me.x, me.z);
