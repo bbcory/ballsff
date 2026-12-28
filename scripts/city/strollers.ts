@@ -32,7 +32,7 @@ export interface Body2 {
   vx?: number;
   vz?: number;
 }
-type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; look: number; side: number; seen: number; away?: boolean };
+type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; reach: number; look: number; side: number; seen: number; away?: boolean };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -43,6 +43,9 @@ const OFF = 3.4;
 const RIGHT = 0.85;
 /** Half of him, and a hand's width. */
 const HIM = 1.15;
+
+/** How quick (of the plain pace) and how long a step (of the whole one). */
+const GAITS: readonly (readonly [number, number])[] = [[1, 1], [1, 0.8], [1, 1.12], [1, 0.9], [1, 1]];
 
 /** So near already that it holds him no more: he can always walk away. (0.95: half of him, walk-map.ts.) */
 export const touching = (w: { x: number; z: number; r: number }, me: { x: number; z: number }): boolean => Math.hypot(w.x - me.x, w.z - me.z) < w.r + 0.95;
@@ -61,7 +64,9 @@ export class Strollers {
     const back = m >= w.far;
     const along = back ? 2 * w.far - m : m;
     const [fx, fz] = [Math.sin(w.turn), Math.cos(w.turn)];
-    this.all.push({ ...w, px: w.x + fx * along, pz: w.z + fz * along, vx: 0, vz: 0, back, h: w.turn + (back ? Math.PI : 0), went: w.off, wait: 0, rest: 0, how: 1, look: 0, side: 0, seen: 0 });
+    // Not all at one gait: some stroll in short steps, some have somewhere to be.
+    const [quick, reach] = GAITS[w.i % GAITS.length]!;
+    this.all.push({ ...w, pace: w.pace * quick, reach, px: w.x + fx * along, pz: w.z + fz * along, vx: 0, vz: 0, back, h: w.turn + (back ? Math.PI : 0), went: w.off, wait: 0, rest: 0, how: 1, look: 0, side: 0, seen: 0 });
   }
   /** He is out, or not at this hour: then nobody has to go round him. */
   here(figs: Figs, i: number, on: boolean) {
@@ -177,14 +182,19 @@ export class Strollers {
     const v = Math.hypot(mx, mz) / dt;
 
     // ── his legs, the way he faces, his head ──
-    const how = v < 0.25 ? 0 : clamp(v / w.pace, 0.35, 1);
-    w.how += clamp(how - w.how, -4.5 * dt, 4.5 * dt);
-    w.went += (v * dt) / Math.max(0.35, w.how);
     const face = v > 0.5 ? Math.atan2(mx, mz) : w.rest > 0 ? w.h : Math.atan2(fx, fz);
     // (He goes a little sideways round somebody: he doesn't turn his back on where he is going.)
     const mean = Math.atan2(fx, fz) + clamp(near(face - Math.atan2(fx, fz)), -0.9, 0.9);
     const round = near(mean - w.h);
-    w.h += clamp(round * Math.min(1, dt * 7), -4 * dt, 4 * dt);
+    // (Coming about where he stands he steps round: nobody swivels on two still feet.)
+    const most = 4 * dt;
+    const swung = clamp(round * Math.min(1, dt * 7), -most, most);
+    w.h += swung;
+    const about = v < 0.25 && Math.abs(swung) > 0.4 * dt;
+    const how = about ? 0.35 : v < 0.25 ? 0 : clamp(v / w.pace, 0.35, 1) * w.reach;
+    w.how += clamp(how - w.how, -4.5 * dt, 4.5 * dt);
+    // (The legs go round by the ground covered, at the step's own length: the feet stay where they touch.)
+    w.went += (about ? Math.abs(swung) * 0.9 : v * dt) / Math.max(0.35, w.how);
     let look = 0;
     if (him) {
       const [dx, dz] = [him.x - w.px, him.z - w.pz];
