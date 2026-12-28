@@ -246,10 +246,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([x + 0.4, 0.5, g0 + 0.7], [x + 5.8, 0.5, g0 - 1.2], 9, 9);
     S.fence([x + 0.4, 0.5, g1 - 0.7], [x + 5.8, 0.5, g1 + 1.2], 9, 9);
     // (Where the town stops, a fence one sees: the empty backs of the houses past the car lot, the bare ground past the Lot, the near end.)
-    S.fence([-80, 0.5, -102], [-59, 0.5, -102], 7);
-    S.fence([-80, 0.5, -34], [-59, 0.5, -34], 7);
-    S.fence([243, 0.5, -218], [262.5, 0.5, -218], 7);
+    S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
+    S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
+    S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
     S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
+    S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
