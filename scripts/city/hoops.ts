@@ -3,8 +3,9 @@
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
 import { sunPass } from "./sun";
+import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -14,6 +15,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull, person } from "./full";
+import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
@@ -28,6 +30,7 @@ import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
 import { touching } from "./strollers";
+import { cityYou } from "./city-you";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -35,6 +38,7 @@ const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 /** (In one town it is the hour of Coral Street, which is there first.) */
 let night = town.on && town.night !== undefined ? town.night : q.get("hour") === "night";
+if (!town.on) setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(night));
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
 const stats: Record<string, unknown> = {};
@@ -65,11 +69,12 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.
   const rings = (WALK ? street.doors : []).map((door) => {
-    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false })));
+    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false })));
+    const shine = () => void gold.material.color.setRGB(1.5, 0.95, 0.2).lerp(new THREE.Color(3.6, 2.3, 0.6), daylight.n.value);
+    shine(), daylight.told.add(shine), own({ dispose: () => void daylight.told.delete(shine) });
     gold.position.set(door.x, street.y(door.x, door.z) + 0.12, door.z);
     scene.add(gold);
     return { door, gold };
@@ -99,6 +104,14 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   // (Kept off until it is good enough to join: ball=1 in the address.)
   const ball = id === "street" && WALK && q.get("ball") === "1" ? streetBall({ light: place.light, keep: own, night }) : null;
   if (ball) scene.add(ball.group);
+  // Everybody else who is near is in full too (near-far.ts).
+  if (LIVE && q.get("four") !== "0")
+    try {
+      const rig = await nearFar(place.swaps, night, own, scene, () => cam, rest);
+      movers.push((dt) => rig(0, dt));
+    } catch (e) {
+      tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
     gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
 }
@@ -129,7 +142,7 @@ else if (q.get("man") !== "0")
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
     const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
     const ath = new Athlete(6.5, ap.build, "arcade", true);
-    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
     const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
     keep(man);
     // (Walking, his own legs take him.)
@@ -164,11 +177,11 @@ else if (q.get("man") !== "0")
 const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000);
 cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
-const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? new Picture(4, finish(grade)) : null;
+const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? graded(new Picture(4, FINISH)) : null;
 if (!town.on) picture?.resize(r);
 const draw = () => {
-  r.toneMappingExposure = night ? 1.12 : 1.0;
+  r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+  now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
   r.info.reset();
   sunPass(r, now.scene, cam, night);
   if (picture) picture.render(r, now.scene, cam);
@@ -270,38 +283,8 @@ if (town.on) {
   };
 }
 if (town.on)
-  town.turned = async () => {
-    while (building) await new Promise((ok) => setTimeout(ok, 30));
-    if (night === town.night || town.at !== "coral") return;
-    night = !!town.night;
-    // (What stands there is of the old hour: gone, and the same part again. Nobody can cross over meanwhile.)
-    const part = beside;
-    if (part === "hoops") {
-      building = "street";
-      const old = now;
-      let since = performance.now();
-      const s = await stand("street", async () => {
-        if (performance.now() - since < 5) return;
-        await new Promise((ok) => requestAnimationFrame(ok));
-        since = performance.now();
-      });
-      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
-      await new Promise((ok) => requestAnimationFrame(ok));
-      s.place.tick(num("t", 40));
-      seen(s);
-      now = s;
-      old.gone();
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    } else {
-      // (The football side: let go here, built again when he walks toward it.)
-      building = "street";
-      town.field?.gone();
-      await town.field?.build(async () => void (await new Promise((ok) => requestAnimationFrame(ok))));
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    }
-  };
+  // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
+  town.turned = async () => void (night = !!town.night);
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);

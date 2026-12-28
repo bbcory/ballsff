@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -28,6 +28,9 @@ import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { nightAt } from "./hour";
+import { leaveAt } from "./town-clock";
+import { setWeather, weather } from "./rain";
+import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
@@ -35,7 +38,9 @@ import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
+import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
+import { TALK } from "@/lib/city/talk-words";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -118,7 +123,7 @@ interface Stand {
   screen(x: number, y: number, z: number): [number, number] | null;
   /** Where the street's people who speak have their heads just now. */
   voices(): { id: string; x: number; y: number; z: number }[];
-  home(): FromHome | null;
+  home(): (FromHome & { told?: Told | null }) | null;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
   inside(on: boolean, theirs?: THREE.Object3D): void;
@@ -218,7 +223,6 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   street.add(place.group);
   scene.add(street, ...place.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   /** Somebody and the dark under them, at the place the view gives them. */
   const both = (id: string, root: THREE.Object3D, dark: THREE.Object3D | null, lift = 0) => {
     inStreet.add(id);
@@ -289,6 +293,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   town.mark("he himself");
   // Dad (or Mom) on the way home says what really happened last in the career on this phone (city-home.ts). No career: as before.
   let home: FromHome | null = null;
+  place.dry.more = () => rovers.map((o) => ({ x: o.position.x, y: o.position.y, z: o.position.z, turn: o.rotation.y, size: 1.06 }));
   place.about.more = () => rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }));
   // The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
@@ -345,7 +350,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           rovers.push(one.ath.root);
           // (By day she turns short of the kids and their chalk.)
           roverOf[p.id] = one.ath.root;
-          // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street.)
+          // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street. By day and by night each has another.)
+          const goesRound = (x: number, z: number, turn: number, night: boolean, begin?: number) => {
           const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, night ? 20 : 15, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
           const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
           const round = 2 * long + 2 * Math.PI * rad;
@@ -364,7 +370,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             return [x + fx * f + nx * n, z + fz * f + nz * n, turn + h * side];
           };
           // (They stop before they walk into anybody, and go round: strollers.ts.)
-          const loop = new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))]);
+          return new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))], 1.1, begin);
+          };
+          let loop = goesRound(x, z, turn, night);
+          // (With the hour onto the other round, from where it begins: never while either end can be seen.)
+          const two = place.hours[p.id];
+          if (two) {
+            const began = (n: boolean) => two[n ? 1 : 0];
+            let on = night;
+            place.comings.add({
+              at: () => [one.ath.root.position.toArray(), [began(!on)[0], 0, began(!on)[2]]],
+              turn: (n) => {
+                on = n;
+                loop = goesRound(began(n)[0], began(n)[2], began(n)[3], n, 0);
+                place.spots[p.id]!.splice(0, 4, ...began(n));
+              },
+            }, night);
+          }
           const step = spared(one.step);
           movers.push((t, dt) => {
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
@@ -373,10 +395,25 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
             dark?.position.set(px, y + 0.06, pz);
           });
-        } else if (LIVE)
+        } else if (LIVE) {
+          const two = place.hours[p.id];
+          if (two) {
+            let on = night;
+            place.comings.add({
+              at: () => [two[0], two[1]].map(([x, y, z]) => [x, y, z] as const),
+              turn: (n) => {
+                const [x, y, z, turn] = two[n ? 1 : 0];
+                one.ath.root.position.set(x, y, z), (one.ath.root.rotation.y = turn), one.ath.root.updateMatrixWorld(true);
+                dark?.position.set(x, y + 0.06, z);
+                place.spots[p.id]!.splice(0, 4, x, y, z, turn);
+                on = n;
+              },
+            }, on);
+          }
           movers.push((_t, dt) => {
             if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, 0);
           });
+        }
       }
       // Whoever plain comes near is made in full (near-far.ts).
       if (LIVE) movers.push(await nearFar(place.swaps, night, (o) => void keep(o), street, () => cam, rest));
@@ -423,8 +460,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 
   // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
-  const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-  const picture = town.picture ?? (Picture.can(r) ? (town.on ? new Picture(PHONE ? 2 : 4, finish(grade)) : keep(new Picture(4, finish(grade)))) : null);
+  const picture = town.picture ?? (Picture.can(r) ? (town.on ? graded(new Picture(PHONE ? 2 : 4, FINISH)) : keep(graded(new Picture(4, FINISH)))) : null);
   stats["glow"] = !!picture;
   Object.assign(town, { picture, scene });
   const frame = () => {
@@ -438,11 +474,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     picture?.resize(r);
     for (const f of places) f(!wide);
   };
-  const shades = new Shades(street);
+  // (For the measurements: how many are still as they were before the hour turned.)
+  Object.assign(window, { LATE: () => place.comings.late(daylight.n.value > 0.5), HOUR: () => clock.hour });
+  const shades = new Shades(street), spot = new THREE.Vector3();
   keep({ dispose: () => shades.gone() });
   const draw = () => {
     shades.sync();
-    r.toneMappingExposure = night ? 1.12 : 1.0;
+    r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+    scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
     r.info.reset();
     sunPass(r, scene, cam, night);
     if (picture) picture.render(r, scene, cam);
@@ -450,7 +489,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   frame();
   return {
-    night,
+    // (Not what it was built at: what it is now.)
+    get night() {
+      return daylight.n.value > 0.5;
+    },
     scene,
     draw,
     frame,
@@ -459,6 +501,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     move(t, dt) {
       looking(cam);
       place.tick(t);
+      // (While he is in a room or another street nobody sees any of this one.)
+      place.comings.tick(dt, daylight.n.value > 0.5, (at) => street.visible && inSight(spot.set(...at), cam, 4));
       for (const m of movers) m(t, dt);
     },
     ...(you ? { you } : {}),
@@ -532,7 +576,11 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
 if (town.on) town.night = nightAt(q.get("hour"));
-let now = await stand(nightAt(q.get("hour")));
+// (&clock=19.2: the town at that hour, standing; &runs=1: and its day goes on from there.)
+setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
+// (&rain=1: it rains and goes on raining.)
+if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
+let now = await stand(daylight.n.value > 0.5);
 /** A scene of his career that waits on this street, and its mark over the door (tale-town.ts). */
 let tale: TaleTown = { scene: null, soap: false }, mark: TaleMark | null = null;
 let ms = 0;
@@ -605,6 +653,13 @@ if (LIVE) {
     const b = u.body?.();
     if (b) for (const s of feet.see(b, speed, dt)) sound.foot(floorAt(me.x, me.z, shop), s.hard, s.pan);
   };
+  if (q.get("runs") === "1") {
+    daylight.turned = (night) => {
+      if (sound.playing) sound.night(night);
+      if (town.on) (town.night = night), void town.turned?.();
+    };
+    runDay(town.hour ?? num("clock", daylight.n.value > 0.5 ? 22 : 10), town.on ? leaveAt : undefined);
+  }
   /** Everything that moves, moved on to this moment. */
   const move = (t: number) => {
     // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
@@ -828,6 +883,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   (window as unknown as { AWAY: unknown }).AWAY = () => away;
   // ── what people say as he walks by (src/lib/city/says.ts): a bubble by them, a tap on it for more ──
   const heard: Record<string, Heard> = {};
+  // (Which lines: talk.ts. What was said this visit, what was ever said on this phone, and an answer somebody owes.)
+  let kept = recall();
+  const thisVisit = new Set<string>();
+  const answers: Record<string, string> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
   const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
@@ -861,13 +920,33 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         b.style.display = "none";
         continue;
       }
-      const key = h.show + h.turn;
+      const key = h.show + h.turn + (answers[v.id] ? "a" : "");
       if (b.dataset["show"] !== key) {
         b.dataset["show"] = key;
         const how = h.show === "tap" ? "tap" : "pass", turn = Math.max(0, h.turn);
-        const own = v.id === "city-dad" ? now.home() : null;
-        // (What happened, and the next time by something for the hour, so it isn't said twice running.)
-        const line = h.show === "chip" ? "" : own && turn % 2 === 0 ? own[how] : saysNext(v.id, { night: now.night }, how, turn);
+        const home = now.home();
+        const who = v.id === "city-dad" && home?.name === "Mom" ? "mom" : v.id;
+        let line = "";
+        if (h.show === "chip") line = "";
+        else if (answers[v.id]) {
+          line = answers[v.id]!;
+          delete answers[v.id];
+        } else if (!TALK[who]) line = saysNext(v.id, { night: now.night }, how, turn);
+        else {
+          const near = how === "pass" ? at.filter((o) => o.id !== v.id && Math.hypot(o.x - v.x, o.z - v.z) < 14).map((o) => o.id) : [];
+          // (Their first call of a visit is their own; after that, a word to whoever stands by.)
+          const to = turn > 0 ? exchange(who, near, kept, thisVisit) : null;
+          const got = to ?? talkPick(who, { hour: hourOf(new Date().getHours(), now.night), told: home?.told ?? null }, kept, thisVisit, how === "pass", turn, v.id === "city-dad" ? home?.[how] : undefined);
+          if (got) {
+            kept = noted(kept, thisVisit, got.id);
+            keep(kept);
+            line = got.t;
+          } else line = "…";
+          if (to) {
+            answers[to.to] = to.reply;
+            heard[to.to] = { near: true, turn: heard[to.to]?.turn ?? 0, show: "pass", until: t + HEAR.pass + 1.5 };
+          }
+        }
         b.innerHTML = h.show === "chip" ? "…" : `<span style="display:block;font-size:10px;font-weight:700;color:#e8735a;letter-spacing:.04em">${((v.id === "city-dad" && now.home()?.name) || nameOf[v.id]!).toUpperCase()}</span>${line}`;
         b.style.padding = h.show === "chip" ? "1px 9px 5px" : "6px 10px";
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
@@ -1005,8 +1084,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (How many draws the last picture took: asked for by the looks without a window.)
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
+  let [rained, rainNext] = [0, 0];
   const step = (at: number) => {
     sound.at(town.on ? town.at : "coral");
+    if (weather.fall.value !== rained || (rained > 0 && at > rainNext)) (rainNext = at + 500), sound.rain((rained = weather.fall.value));
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();
@@ -1063,6 +1144,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       other.textContent = "…";
       await new Promise((ok) => setTimeout(ok, 30));
       try {
+        clock.hour = now.night ? 12 : 0;
+        setDay(plain(!now.night));
         const next = await stand(!now.night);
         if (me.shop) next.inside(true, me.home ? home?.group : undefined);
         next.move(hour(), 0);
