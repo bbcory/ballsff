@@ -5,6 +5,7 @@
  */
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
+import { surfaceArrays, surfacesReady } from "./surface";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT, roadArt } from "./corner-road";
@@ -533,10 +534,15 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   // (Light and the stuff it lies on are numbers, not colors.)
   light.colorSpace = THREE.NoColorSpace;
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
+  // The road's own tar and stones are the kit's (surface.ts): a colour and a bump, mipmapped, so nothing glitters.
+  await surfacesReady(rest);
+  const kit = surfaceArrays(aniso);
   const m = keep(
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
+        kitC: { value: kit.colour },
+        kitR: { value: kit.relief },
         n: l.n,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
@@ -562,7 +568,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
-      uniform float uT;
+      uniform float uT; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6];
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -581,8 +587,14 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         // (The finest grain is gone by thirty feet, and sooner where a dot is smaller than the screen can hold: nothing glitters as he walks.)
         float near = 1.0 - smoothstep(16.0, 30.0, d);
         float g1 = vn(vW.xz * 7.0), g2 = mix(0.5, vn(vW.xz * 29.0), near * (1.0 - smoothstep(0.35, 1.0, length(fwidth(vW.xz * 29.0)))));
-        c *= 1.0 + ((g1 - 0.5) * 0.2 + (g2 - 0.5) * 0.34) * fine * (road + stone * 0.45);
-        c += step(0.93, g2) * 0.035 * road * near;
+        c *= 1.0 + ((g1 - 0.5) * 0.2 * (1.0 - hi * road * 0.6) + (g2 - 0.5) * 0.34 * (1.0 - hi * road)) * fine * (road + stone * 0.45);
+        c += step(0.93, g2) * 0.035 * road * near * (1.0 - hi);
+        // Coral Street's tar: the kit's asphalt laid over the paint, its tone against its own average, gone even further off.
+        vec3 tar = vec3(vW.x / 8.0, -vW.z / 8.0, 3.0);
+        float onRoad = hi * road * (1.0 - smoothstep(30.0, 70.0, d));
+        float grit = texture(kitC, tar).g / max(textureLod(kitC, tar, 9.0).g, 0.001);
+        vec2 bend = texture(kitR, tar).xy * 2.0 - 1.0;
+        c *= mix(1.0, clamp(grit, 0.55, 1.6), onRoad * 0.55);
         // Cracks in the road, and where it has sunk a little.
         float cr = abs(vn(vW.xz * 0.36 + 3.7) + (vn(vW.xz * 2.3) - 0.5) * 0.16 + (vn(vW.xz * 9.0) - 0.5) * 0.05 - 0.5);
         float crack = (1.0 - smoothstep(0.0, 0.004 + fwidth(cr) * 1.1, cr)) * smoothstep(0.42, 0.7, vn(vW.xz * 0.06 + 9.0));
@@ -604,15 +616,11 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
           float top = road * flat0;
           float lum = max(pt.r, max(pt.g, pt.b));
           float g3 = vn(vW.xz * 2.6), g4 = vn(vW.xz * 0.7 + 11.0);
-          // Stones in the tar: pale and dark chips, each its own, gone to an even tone further off.
-          vec2 cell = vW.xz * 11.0; float ch = h2(floor(cell));
-          float chip = (1.0 - smoothstep(0.2, 0.46, length(fract(cell) - 0.5 - (vec2(h2(floor(cell) + 5.0), h2(floor(cell) + 9.0)) - 0.5) * 0.5))) * (1.0 - smoothstep(0.25, 0.7, fwidth(cell.x)));
-          c += top * chip * near * (ch > 0.95 ? 0.04 : ch < 0.07 ? -0.05 : 0.0);
           // Paint worn as paint is: thin where wheels run, flaked off in patches, the tar coming through its pits.
           float paintOn = top * smoothstep(0.42, 0.6, lum);
           float flake = smoothstep(0.66, 0.82, vn(vW.xz * 1.7) * 0.42 + vn(vW.xz * 6.3) * 0.36 + g4 * 0.34);
           float wheel = 1.0 - smoothstep(0.4, 1.5, min(abs(abs(vW.x) - 3.4), abs(abs(vW.x) - 8.6)));
-          float wear = clamp(flake * 0.6 + wheel * g3 * 0.42 + step(0.76, g2) * 0.26, 0.0, 0.8);
+          float wear = clamp(flake * 0.6 + wheel * g3 * 0.42 + smoothstep(1.08, 1.35, grit) * 0.26, 0.0, 0.8);
           c = mix(c, vec3(0.235, 0.21, 0.2) * (0.9 + 0.3 * g2), paintOn * wear);
           // Squares of newer, blacker tar with a shine to their edge.
           vec2 pq = vW.xz / vec2(5.5, 8.5); vec2 pf = abs(fract(pq) - 0.5);
@@ -654,19 +662,27 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
           for (int i = 0; i < ${GRATES.length}; i++) {
             vec2 o = vW.xz - grates[i].xy; vec2 m = abs(o) / grates[i].zw;
             if (max(m.x, m.y) < 1.0 && flat0 > 0.5) {
-              float bar = fract(o.y * 2.6);
-              float slot = step(0.45, bar) * step(m.x, 0.8) * step(m.y, 0.86);
-              c = mix(vec3(0.24, 0.22, 0.2) + (1.0 - smoothstep(0.05, 0.2, bar)) * 0.14, vec3(0.03), slot);
-              iron = 1.0 - slot; lip = (1.0 - smoothstep(0.05, 0.2, bar)) * (1.0 - slot);
+              // Bars with a round top: lit on the side toward the sun, dark on the other, black down between them; a frame round.
+              float at = fract(o.y * 2.6);
+              float inside = step(m.x, 0.8) * step(m.y, 0.86);
+              float across = clamp((at - 0.06) / 0.46, 0.0, 1.0);
+              float iron1 = step(0.06, at) * step(at, 0.52);
+              vec3 top1 = vec3(0.27, 0.25, 0.23) * (0.45 + 1.15 * sin(across * 3.14159) * (1.0 - across * 0.55)) * (0.85 + 0.3 * g1);
+              vec3 down = vec3(0.012) + vec3(0.07, 0.06, 0.05) * smoothstep(0.8, 1.0, at);
+              vec3 open1 = mix(down, top1, iron1) * (0.55 + 0.45 * smoothstep(0.8, 0.6, m.x));
+              float edge = max(m.x, m.y);
+              vec3 frame1 = vec3(0.24, 0.22, 0.2) + (smoothstep(0.93, 0.97, edge) - smoothstep(0.97, 1.0, edge)) * 0.14;
+              c = mix(frame1, open1, inside);
+              iron = mix(1.0, iron1, inside); lip = inside * iron1 * (1.0 - smoothstep(0.1, 0.35, abs(across - 0.3)));
             }
           }
           // Where water lies: a soaked dark edge round it.
           for (int i = 0; i < ${PUDDLES.length}; i++) {
-            float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.55 + (vn(vW.xz * 3.1) - 0.5) * 0.16;
-            water = max(water, (1.0 - smoothstep(0.92, 1.0, dd)) * flat0);
-            soak = max(soak, (1.0 - smoothstep(1.0, 1.4, dd)) * flat0);
+            float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.4 + (vn(vW.xz * 3.1) - 0.5) * 0.07;
+            water = max(water, (1.0 - smoothstep(0.86, 1.02, dd)) * flat0);
+            soak = max(soak, smoothstep(0.82, 0.96, dd) * (1.0 - smoothstep(1.04, 1.14, dd)) * flat0);
           }
-          c *= 1.0 - soak * (1.0 - water) * 0.3;
+          c *= 1.0 - soak * 0.5;
         }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         float sh = lt.a;
@@ -689,18 +705,22 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         if (hi > 0.5) {
           float low = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
           // The road's shine at a low angle: each stone turns a little its own way, and some throw the sun back.
-          vec3 bump = normalize(vec3((vn(vW.xz * 9.0 + 5.0) - 0.5) * 0.7, 1.0, (vn(vW.xz * 9.0 + 19.0) - 0.5) * 0.7));
+          vec3 bump = normalize(vec3(bend.x, 1.0, -bend.y));
+          day *= 1.0 + dot(bump.xz, normalize(sun.xz)) * 0.6 * onRoad * (1.0 - sh) * (1.0 - water);
           float spark = pow(max(dot(reflect(-V, bump), sun), 0.0), 90.0) * near;
-          day += (sunC * spark * 0.055 * road + vec3(0.5, 0.66, 0.85) * low * 0.13 * road) * (1.0 - sh * 0.8);
+          day += (sunC * spark * 0.03 * road + vec3(0.5, 0.66, 0.85) * low * 0.13 * road) * (1.0 - sh * 0.8);
           day += sunC * iron * (0.04 + lip * 0.3) * (0.35 + 2.0 * pow(max(dot(reflect(-V, bump), sun), 0.0), 8.0)) * (1.0 - sh);
           night += pools * iron * lip * 0.25;
           if (water > 0.001) {
             // Water gives back what is over it: the sky, the house fronts either side, the lamps.
-            // (A slow ripple crosses it.)
-            vec3 N = normalize(vec3((vn(vW.xz * 2.2 + vec2(uT * 0.22, uT * 0.13)) - 0.5) * 0.075, 1.0, (vn(vW.xz * 2.2 + vec2(8.0 - uT * 0.17, uT * 0.2)) - 0.5) * 0.075));
+            // (A small slow ripple crosses it.)
+            vec3 N = normalize(vec3((vn(vW.xz * 6.0 + vec2(uT * 0.5, uT * 0.3)) - 0.5) * 0.018, 1.0, (vn(vW.xz * 6.0 + vec2(8.0 - uT * 0.4, uT * 0.45)) - 0.5) * 0.018));
             vec3 R = reflect(-V, N); float up = clamp(R.y, 0.0, 1.0);
-            vec3 skyD = mix(vec3(0.82, 0.9, 0.94), vec3(0.22, 0.48, 0.84), smoothstep(0.02, 0.55, up));
-            skyD = mix(skyD, vec3(0.92, 0.93, 0.95), smoothstep(0.7, 0.86, vn(R.xz / (up + 0.25) * 2.4)) * 0.35);
+            // A clear sky with a white cloud or two lying in it.
+            vec3 skyD = mix(vec3(0.74, 0.87, 0.98), vec3(0.34, 0.6, 0.92), smoothstep(0.05, 0.7, up));
+            vec2 high = R.xz / (up + 0.35) * 1.5 + vW.xz * 0.05;
+            float cloud = smoothstep(0.42, 0.66, vn(high) * 0.7 + vn(high * 2.7 + 4.0) * 0.3);
+            skyD = mix(skyD, vec3(0.98, 0.97, 0.95), cloud * 0.85);
             vec3 skyN = mix(vec3(0.2, 0.17, 0.3), vec3(0.03, 0.04, 0.1), smoothstep(0.02, 0.6, up));
             float t = ((R.x > 0.0 ? 24.0 : -24.0) - vW.x) / (abs(R.x) < 0.001 ? 0.001 : R.x);
             float hy = R.y * t, hz = vW.z + R.z * t;
@@ -710,7 +730,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
             vec2 wn = fract(vec2(hz / 3.6, hy / 7.0)) - 0.5;
             float pane = (1.0 - smoothstep(0.12, 0.38, abs(wn.x))) * (1.0 - smoothstep(0.14, 0.42, abs(wn.y)));
             vec3 front = mix(vec3(0.62, 0.3, 0.22), vec3(0.86, 0.76, 0.56), h2(vec2(floor(hz / 14.0), R.x > 0.0 ? 1.0 : 0.0)));
-            vec3 seenD = mix(skyD, mix(front, vec3(0.16, 0.24, 0.36), pane) * 0.8, house);
+            vec3 seenD = mix(skyD, mix(front, vec3(0.3, 0.42, 0.58), pane), house * 0.45);
             vec3 seenN = mix(skyN, mix(front * 0.09, vec3(1.1, 0.78, 0.4), pane * step(0.45, h2(floor(vec2(hz / 3.6, hy / 7.0))))), house);
             for (int i = 0; i < 6; i++) {
               float a = max(dot(R, normalize(lampAt[i] - vW)), 0.0);
@@ -720,8 +740,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
             // (Seen from low down it is mostly the sky that lies in it.)
             seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94), 0.5), low * 0.6);
             seenN = mix(seenN, max(seenN, skyN), low * 0.6);
-            float mirror = 0.34 + 0.46 * low;
-            day = mix(day, mix(c * 0.2, seenD * 0.82, mirror), water);
+            float mirror = 0.62 + 0.3 * low;
+            day = mix(day, mix(c * 0.35, seenD * 0.95, mirror), water);
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }

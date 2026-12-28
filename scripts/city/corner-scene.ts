@@ -1102,8 +1102,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [bx, bz] = [-10.6, -37];
     const [tyre, frame] = [col("#20242c"), col("#c8423a")];
     for (const z of [bz - 1.9, bz + 1.9]) {
-      T.add(new THREE.TorusGeometry(1.05, 0.11, 4, 16).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
-      T.add(new THREE.TorusGeometry(0.93, 0.035, 3, 14).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(1.05, 0.11, 4, 22).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(0.93, 0.035, 3, 20).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
       for (let i = 0; i < 4; i++) {
         const an = (i / 4) * Math.PI + 0.3;
         bar([bx, 1.1 - Math.sin(an) * 0.92, z - Math.cos(an) * 0.92], [bx, 1.1 + Math.sin(an) * 0.92, z + Math.cos(an) * 0.92], 0.018, col("#aeb4bc"), 0.018, undefined, 3);
