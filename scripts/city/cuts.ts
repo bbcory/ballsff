@@ -193,8 +193,13 @@ let spin = 0, want = 0;
 let self = both(you(), 0, Z, Math.PI);
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY));
+// (One at a time, a picture between two: all four in one go held the game 0.25 s at the door.)
+const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+await breathe();
 const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75);
+await breathe();
 both(OLD, -5.2, Z, Math.PI);
+await breathe();
 both(KID, 8.4, 9.6, Math.PI * 1.15, -0.1);
 // The cape, his clippers, and what falls on the floor.
 const capes = [real, glass].map((room) => {
