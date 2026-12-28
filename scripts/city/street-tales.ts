@@ -39,7 +39,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
-      tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 6.6, 2], to: [15.4, 6.2, 0], deg: 62 } },
+      tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
       board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
     },
   },

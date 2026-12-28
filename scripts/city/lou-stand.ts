@@ -24,17 +24,17 @@ export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx
   // The big screen at Lou's, hung under the roof at the front corner of the counter: a set, and on it a man at a desk (nobody: a drawn shape)
   // with the words' bar under him. It gives its own light, day and night. (The story's man on the TV talks from here: street-tales.ts.)
   {
-    const x = sx0 - 0.1, z0 = -2.6, z1 = 0.6, y0 = 6.95, y1 = 8.5;
+    const x = sx0 - 0.1, z0 = -2.6, z1 = 0.6, y0 = 6.75, y1 = 8.3;
     const lit = (xa: number, ya: number, yb: number, za: number, zb: number, hex: string, deep = 0.04) => {
       const c = new THREE.Color(hex);
       slab(xa - deep, xa, ya, yb, za, zb, c, { glow: c.clone().multiplyScalar(0.95), dayGlow: c });
     };
     slab(x, x + 0.22, y0 - 0.12, y1 + 0.12, z0 - 0.12, z1 + 0.12, new THREE.Color("#171b24"));
     lit(x, y0, y1, z0, z1, "#2c7fc4");
-    lit(x - 0.04, y0 + 0.42, y0 + 1.05, -1.65, -0.35, "#232a44");
-    lit(x - 0.04, y0 + 1.05, y0 + 1.6, -1.27, -0.73, "#c98a62");
-    lit(x - 0.08, y0 + 1.5, y0 + 1.68, -1.3, -0.7, "#3a2a22");
-    lit(x - 0.08, y0 + 0.5, y0 + 1.0, -1.08, -0.92, "#f0b84a");
+    lit(x - 0.04, y0 + 0.4, y0 + 0.78, -1.65, -0.35, "#232a44");
+    lit(x - 0.04, y0 + 0.78, y0 + 1.2, -1.27, -0.73, "#c98a62");
+    lit(x - 0.08, y0 + 1.12, y0 + 1.28, -1.3, -0.7, "#3a2a22");
+    lit(x - 0.08, y0 + 0.44, y0 + 0.74, -1.08, -0.92, "#f0b84a");
     lit(x - 0.08, y0 + 0.05, y0 + 0.4, z0 + 0.1, z1 - 0.1, "#f3e6cc");
     lit(x - 0.12, y0 + 0.14, y0 + 0.3, z0 + 0.25, z0 + 1.7, "#c8423a");
     for (const z of [z0 + 0.5, z1 - 0.5]) slab(x + 0.06, x + 0.14, y1, 8.6, z - 0.05, z + 0.05, new THREE.Color("#2b2f36"));
