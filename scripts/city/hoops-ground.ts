@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { shines } from "./lamp-light";
 import * as THREE from "three";
 import { standIns } from "./sun";
 import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
@@ -314,6 +315,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["shines"] = shines(p);
   mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }

@@ -10,6 +10,7 @@
  * material came by its colour, so whoever changes one needn't think of this. No file: the street is as it was.
  */
 import * as THREE from "three";
+import { lampLight } from "./lamp-light";
 import { airNow, dust, dustNow, type Sun } from "./air";
 
 /** What a street's file says of itself, before the bytes. */
@@ -137,6 +138,7 @@ export function softStreet(scene: THREE.Scene, street: string | (() => string), 
       u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
       eye.value.setFromMatrixPosition(c.matrixWorld);
       if (sun) airNow(sun, u.uSoftNight.value > sun.now().look.n + 0.01 ? 1 : 0);
+      if (sun && !(u.uSoftNight.value > sun.now().look.n + 0.01)) lampLight(scene, u.uSoftNight.value);
       if (specks) dustNow(specks, r.getDrawingBufferSize(size).y);
     }
     if (!u.uSoftOn.value) return;

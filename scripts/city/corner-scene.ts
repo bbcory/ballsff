@@ -1577,6 +1577,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
   const key = new THREE.DirectionalLight("#ffe2b4", DAY.key), fill = new THREE.HemisphereLight("#cfe0ff", "#b08a6a", 1.25), back = new THREE.DirectionalLight("#ffd6a0", 0.8);
+  key.userData["key"] = true;
   {
     const [sunC, lampC, skyD, skyN, lowD, lowN, backD, backN] = ["#ffe2b4", "#ffc58a", "#cfe0ff", "#5f7fc0", "#b08a6a", "#3a2a30", "#ffd6a0", "#7fa0e0"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
     // (The sun moves over to the lamp while neither shines.)

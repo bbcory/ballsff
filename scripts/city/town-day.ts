@@ -214,4 +214,6 @@ void main() {
   gl_FragColor = vec4(clamp(v, 0.0, 1.0), 1.0);
 }`;
 /** The picture maker gets the two numbers its last pass asks for. */
-export const graded = <P extends object>(picture: P): P => (Object.assign((picture as unknown as { last: THREE.ShaderMaterial }).last.uniforms, { dark: daylight.n, gold: daylight.gold }), picture);
+/** By day nothing glows that only stands in the sun, cloth and shoes above all: what glows is far brighter than white. After dark the lamps glow as they did. */
+export const glowsFrom = (n: number): number => 1 + 1.4 * (1 - Math.min(1, n * 1.6));
+export const graded = <P extends object>(picture: P): P => (Object.defineProperty(picture, "cut", { get: () => glowsFrom(daylight.n.value) }), Object.assign((picture as unknown as { last: THREE.ShaderMaterial }).last.uniforms, { dark: daylight.n, gold: daylight.gold }), picture);
