@@ -303,6 +303,7 @@ return () => {
     for (const t of things) t.dispose();
     things = [];
     man.dispose();
+    keeper.gone();
     env.dispose();
     r.dispose();
     r.forceContextLoss();
@@ -310,6 +311,5 @@ return () => {
     // (A lost picture's canvas and the pairs' pictures keep their full size for as long as anything points at them.)
     for (const c of [r.domElement, art]) c.width = c.height = 1;
   });
-
 };
 }
