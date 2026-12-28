@@ -29,7 +29,7 @@ type Line = { who: string; name: string; t: string };
 /** Everything said so far: the scene, then his answer, then what came back. */
 function linesOf(p: Played, pick: string | null): Line[] {
   const c = p.choices?.find((x) => x.id === pick);
-  return [...p.beats, ...(c ? [{ who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [])];
+  return [...p.beats, ...(c ? [c.act ? { who: "narrator", name: "", t: c.act } : { who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [])];
 }
 
 /** Where he'd be in uniform, so he can stand in the picture. */

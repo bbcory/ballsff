@@ -5,6 +5,7 @@
  * What it keeps for itself in `tale.notes` starts with "base.": the stage it saw last, the games in it, his head coach (college and pro), the last game, the last game it opened.
  */
 import type { CareerSave, Stage, WorldKit } from "../contract";
+import { apartFrom, theirs } from "../story/namesake";
 import { advance } from "../story/engine";
 import type { Played, Role, Scene, StoryNow } from "../story/types";
 import { ROLES } from "../story/types";
@@ -101,13 +102,19 @@ const SCRIPTED: Record<string, string> = { Tay: "tay" };
 const called = (t: string, n: TaleNow): string =>
   t.replace(/\b(Marcus )?Bell\b/g, (x, first: string | undefined) => { const own = n.tale.people["bell"]?.name; return !own ? x : first ? own : own.slice(own.lastIndexOf(" ") + 1); })
     .replace(/\bTay\b/g, (x) => n.tale.people[SCRIPTED[x]!]?.name || x).replace(/\b[Yy]our parent\b/g, (x) => n.tale.people["parent"]?.name || x);
+/** A line as this career says it: the script's names filled in, and nobody of the story's own sharing the player's name (namesake.ts). */
+const written = (raw: string | ((n: TaleNow) => string), n: TaleNow): string =>
+  apartFrom(n.save.player, (me) => {
+    const as = me === n.save.player ? n : { ...n, save: { ...n.save, player: { ...n.save.player, ...me } } };
+    return called(typeof raw === "string" ? raw : raw(as), as);
+  });
 function speak(lines: TaleLine[], n: TaleNow): Said[] {
   const out: Said[] = [], had = new Set<string>();
   let waits = false;
   for (const l of lines) {
     if (l.group && had.has(l.group)) continue;
     if (l.if && !l.if(n)) continue;
-    const t = called(typeof l.t === "string" ? l.t : l.t(n), n);
+    const t = written(l.t, n);
     if (!t) continue;
     if (l.group) had.add(l.group);
     if (l.who === "narrator" && t.trim() === PAUSE) {
@@ -121,15 +128,15 @@ function speak(lines: TaleLine[], n: TaleNow): Said[] {
   return out;
 }
 function nameOf(who: string, n: TaleNow): string {
-  const at = who.replace(FAR, ""), name = n.tale.people[at]?.name ?? at;
+  const at = who.replace(FAR, ""), name = theirs(n.tale.people[at]?.name ?? at, n.save.player);
   return who.endsWith(".text") ? `${name} (text)` : who.endsWith(".phone") ? `${name} (on the phone)` : name;
 }
 const KIND: Record<Moment["kind"], Played["kind"]> = { talk: "scene", faceoff: "scene", moment: "scene", phone: "text", headline: "headline" };
 export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const beats = speak(m.lines, n);
   const who = voices(m);
-  const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
-  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
+  const title = written(m.title ?? "", n);
+  const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: written(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
   // (Whoever speaks first, now or in an answer to him. Somebody who would have said something in another career isn't whose message this is.)
   const from = [...beats, ...(choices ?? []).flatMap((c) => c.then ?? [])].find((b) => b.who === "anon")?.name ?? "";
   return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when: m.date ?? when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
@@ -203,6 +210,15 @@ function window(k: TaleKit, s: CareerSave, games: number) {
   const key = `${now.stage}:${now.season}:${/^[A-Z][a-z]{2} \d/.test(now.when) ? "season" : now.when}`;
   const same = !games && n["base.window"] === key;
   return { key, came: same ? Number(n["base.came"] ?? 0) : 0, asked: same ? Number(n["base.asked"] ?? 0) : 0 };
+}
+
+/** The queue without what he put off and can't happen any more (`drops`). */
+function inTime(packs: TalePack[], s: CareerSave): CareerSave {
+  if (!s.tale) return s;
+  const late = new Set(Object.keys(s.tale.seen).flatMap((id) => momentOf(packs, id)?.drops ?? []));
+  const gone = new Set(s.story.queue.filter((q) => isTale(q) && q.tale.brief && late.has(q.id)).map((q) => q.id));
+  if (!gone.size) return s;
+  return { ...s, tale: { ...s.tale, open: s.tale.open.filter((id) => !gone.has(id)) }, story: { ...s.story, queue: s.story.queue.filter((q) => !gone.has(q.id)) } };
 }
 
 /** After a step of the career: the moments that belong here now, put in the queue. How many came is what today's scenes leave room for. */
@@ -285,7 +301,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   }
   // Threads that went on without asking anything: a line or two each. (On light they are only in his phone.)
   if (!light) for (const { said, q } of missed.values()) if (said.length) add({ ...q, beats: said, tale: { ...q.tale, brief: true } });
-  return { save: s, came };
+  return { save: inTime(packs, s), came };
 }
 
 /** Before a game: at most one moment for it. Called when he is about to go and play, so it is on screen before the game is. */
@@ -325,7 +341,7 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
   if (q.choices && !said) {
     const open = save.tale.open.includes(id) ? save.tale.open : [...save.tale.open, id];
     const waits: TaleShow = { ...q, tale: { ...q.tale, brief: true } };
-    return { ...save, tale: { ...save.tale, open }, story: { ...save.story, queue: [...rest, waits] } };
+    return inTime(packs, { ...save, tale: { ...save.tale, open }, story: { ...save.story, queue: [...rest, waits] } });
   }
   const pack = packOf(packs, id), m = momentOf(packs, id);
   let s: CareerSave = { ...save, story: { ...save.story, queue: rest } };

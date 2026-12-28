@@ -2,6 +2,8 @@
  * Career mode — the story engine. It looks at what has happened, finds the scenes whose conditions are true,
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
+import { ACTS, told } from "./acts";
+import { apartFrom, theirs } from "./namesake";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";
@@ -102,6 +104,9 @@ export function holds(c: Cond, s: StorySave, now: StoryNow): boolean {
  *   {s:stat}  a stat from his last game ("{s:pts}"), and {s:grade}
  */
 export function fill(text: string, s: StorySave, now: StoryNow): string | null {
+  return apartFrom(s.player, (me) => filled(text, me === s.player ? s : { ...s, player: { ...s.player, ...me } }, now));
+}
+function filled(text: string, s: StorySave, now: StoryNow): string | null {
   const cast = castOf(s.story, now);
   const p = s.player;
   let ok = true;
@@ -138,7 +143,7 @@ export function fill(text: string, s: StorySave, now: StoryNow): string | null {
 
 function play(sc: Scene, s: StorySave, now: StoryNow): Played | null {
   const cast = castOf(s.story, now);
-  const nameOf = (v: Voice) => (v === "me" ? s.player.first : v === "anon" || v === "narrator" ? "" : (cast[v] ?? ""));
+  const nameOf = (v: Voice) => (v === "me" ? s.player.first : v === "anon" || v === "narrator" ? "" : theirs(cast[v] ?? "", s.player));
   let bad = false;
   const say = (b: Beat) => {
     const t = fill(b.t, s, now);
@@ -151,7 +156,10 @@ function play(sc: Scene, s: StorySave, now: StoryNow): Played | null {
   const beats = said.map(say);
   const choices = sc.choices
     ?.filter((c) => (c.if ?? []).every((x) => holds(x, s, now)))
-    .map((c) => ({ id: c.id, t: say({ who: "me", t: c.t }).t, ...(c.then ? { then: c.then.map(say) } : {}) }));
+    .map((c) => {
+      const t = say({ who: "me", t: c.t }).t;
+      return { id: c.id, t, ...(ACTS.has(c.t) && t ? { act: told(c.t, t) } : {}), ...(c.then ? { then: c.then.map(say) } : {}) };
+    });
   if (bad || title === null || (sc.choices && !choices?.length)) return null;
   return { id: sc.id, kind: sc.kind, from: sc.from, name: nameOf(sc.from), ...(sc.place ? { place: sc.place } : {}), ...(title ? { title } : {}), at: s.story.step, when: now.when, beats, ...(choices?.length ? { choices } : {}) };
 }

@@ -229,7 +229,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("chair", "knee", "talk", "between", all(rookie, g(3), metDez), {
-    place: "gym", must: true, do: [{ world: "dez-knee" }],
+    place: "gym", must: true, do: [{ world: "dez-knee" }], drops: ["nba.chair.young-man", "nba.chair.young-man-star"],
     lines: [
       narr("Full-court practice, Dez on you. You go left, he goes with you, and his knee doesn't. He's down on the floor."),
       renner("Get. Somebody get somebody. Not you."), narr("Later, in the training room, his leg's wrapped up to the hip."),

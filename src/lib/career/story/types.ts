@@ -134,7 +134,7 @@ export interface Played {
   at: number;
   when: string;
   beats: { who: Voice; name: string; t: string }[];
-  choices?: { id: string; t: string; then?: { who: Voice; name: string; t: string }[] }[];
+  choices?: { id: string; t: string; /** Something he does: how the narrator tells it once it is picked (acts.ts). */ act?: string; then?: { who: Voice; name: string; t: string }[] }[];
   pick?: string;
   read?: boolean;
 }
