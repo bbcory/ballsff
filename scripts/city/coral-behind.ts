@@ -162,7 +162,7 @@ export function laneEnds(k: BehindKit): void {
     for (let i = 0; i < 20; i++) {
       const [x, z] = [side * (-78 + 132 * ((i * 0.618) % 1)), -(far + 10 + 62 * t.rnd())], y = up(x, z);
       // (Not before a house.)
-      if (y > 7 && ![[-58, 46], [-26, 50], [-44, 74]].some(([a, b]) => Math.abs(side * a! - x) < 13 && -z - far < b! + 6)) t.tree(x, z, y - 0.6, 2.6 + 2.4 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
+      if (y > 7 && ![[-58, 46], [-26, 50], [-44, 74]].some(([a, b]) => Math.abs(side * a! - x) < 10 && -z - far < b! + 2 && -z - far > b! - 26)) t.tree(x, z, y - 0.6, 2.6 + 2.4 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
     }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
   }
