@@ -23,7 +23,7 @@ export const loadFull = (levels: readonly Level[] = [0, 1, 2], pieces?: readonly
 
 /** Somebody of the corner, standing as they stand there. */
 /** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */
-function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): () => void {
+function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean, made?: THREE.Mesh[]): () => void {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
@@ -51,7 +51,41 @@ function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): ()
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   root.add(mesh);
+  made?.push(mesh);
   return () => (g.dispose(), mat.dispose());
+}
+/**
+ * Several of those pieces, each hanging from its own part of him, in one draw: every point goes with the part its piece hung from, as if
+ * it hung there still. (A walker's hands, head, hips and back were up to five draws each.)
+ */
+function asOne(under: THREE.Object3D, H: number, pieces: readonly THREE.Mesh[]): () => void {
+  if (pieces.length < 2) return () => undefined;
+  const [p, n, c, i, w] = [[] as number[], [] as number[], [] as number[], [] as number[], [] as number[]];
+  const hung = pieces.map((m) => m.parent!);
+  pieces.forEach((m, k) => {
+    const g = m.geometry;
+    for (const v of g.getAttribute("position").array) p.push(v);
+    for (const v of g.getAttribute("normal").array) n.push(v);
+    for (const v of g.getAttribute("color").array) c.push(v);
+    for (let j = 0; j < g.getAttribute("position").count; j++) (i.push(k, 0, 0, 0), w.push(1, 0, 0, 0));
+    m.removeFromParent();
+    g.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(i, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(w, 4));
+  const mat = pieces[0]!.material as THREE.MeshStandardMaterial;
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  under.add(mesh);
+  const skeleton = new THREE.Skeleton(hung as THREE.Bone[], hung.map(() => new THREE.Matrix4()));
+  mesh.bind(skeleton, new THREE.Matrix4());
+  // (Said once, round all of him: it is not worked out again as he moves.)
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H * 0.5, 0), H * 1.2);
+  return () => (g.dispose(), skeleton.dispose());
 }
 /** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2).
  * `look`: how much further to the left they turn their head, in degrees (- = right), to look at somebody; chest and neck go along. At most 75. */
@@ -245,15 +279,17 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.0), "#a5533c", new THREE.Vector3(0, seat - 0.14, -0.4));
     for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
   }
+  const pieces: THREE.Mesh[] = [];
   if (goes) {
     // What is in a hand goes with the hand, what is on the head with the head: a piece for each that has something.
     ath.root.updateMatrixWorld(true);
     for (const o of [...ath.root.children]) if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !alone.has(o)) ath.bones[p.holds === "spatula" ? BI.handn : BI.handp]!.attach(o);
-    for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o)));
+    for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o), pieces));
   } else if (live) {
     // What is on the head goes with the head; the rest stays where it is, a breath is less than one sees.
-    bits.push(joined(ath.bones[BI.head]!), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }));
+    bits.push(joined(ath.bones[BI.head]!, undefined, pieces), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }, pieces));
   } else bits.push(joined(ath.root));
+  bits.push(asOne(ath.root, ath.H, pieces));
   ath.root.updateMatrixWorld(true);
   let [clock, far, pace, first] = [0, 0, 0, true];
   const still = [BI.spine, BI.chest, BI.neck, BI.head].map((b) => ath.bones[b]!.quaternion.clone());
