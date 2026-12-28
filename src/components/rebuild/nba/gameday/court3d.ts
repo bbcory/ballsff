@@ -14,6 +14,7 @@ import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { EDGE } from "@/components/rebuild/athlete/edge";
 import { finish } from "@/components/rebuild/athlete/finish";
+import { sway } from "@/components/rebuild/athlete/sway";
 import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -1410,7 +1411,8 @@ export class Court3D {
         this.rigs[i] = rig;
       };
       // (Cloth, skin and shoes: athlete/finish.ts. Not for a phone that is already being spared.)
-      if (arcadeOn() && !this.lite) finish(rig.root);
+      // (And hems and long hair that come along a moment later: athlete/sway.ts.)
+      if (arcadeOn() && !this.lite) (finish(rig.root), (rig.sway = sway(rig.root)));
       // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
       if (!old || !arcadeOn()) return enter();
       const come = (this.coming[i] = { rig });
@@ -2890,6 +2892,7 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
+      this.rigs[i]!.sway?.step(dt, this.snap);
     }
     this.showGuest(sim, cx);
 
