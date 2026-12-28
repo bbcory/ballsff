@@ -288,7 +288,7 @@ function FootGameOn({
   // What the field is handed: always this one object; only its door changes (football/game.tsx, LotDrive).
   // (The thumb as last said, and how far ahead of the game it may draw him: net/own-lead.ts.)
   const [own] = useState(() => ({ lead: new OwnLead(), thumb: [0, 0] as [number, number] }));
-  const drive = useMemo<LotDrive>(
+  const drive: LotDrive = useMemo<LotDrive>(
     () => ({
       door: null,
       seat: k,
@@ -307,9 +307,9 @@ function FootGameOn({
         own.thumb = [x, y];
         phone.stick(x, y);
       },
-      ahead: (sim, dt) => {
-        const id = (drive.seat ? drive.door?.game.other : drive.door?.game.me)?.id;
-        const played = phone.role === "host" ? null : (phone.copy as FootCopy<LotDoor>).stickOf(drive.seat);
+      ahead: (sim, dt): (() => void) | null => {
+        const id: string | undefined = (drive.seat ? drive.door?.game.other : drive.door?.game.me)?.id;
+        const played: [number, number] | null = phone.role === "host" ? null : (phone.copy as FootCopy<LotDoor>).stickOf(drive.seat);
         return ownLeadOn() && id && played ? aheadPlay(own.lead, sim, id, own.thumb, played, performance.now() / 1000, dt) : null;
       },
     }),
