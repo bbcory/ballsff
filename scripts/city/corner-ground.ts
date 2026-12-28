@@ -799,6 +799,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
         day *= mix(vec3(1.0), SUN_SHADE, real);
+        day *= mix(vec3(1.0), CLOUDED, cloudOver(vW) * (1.0 - real));
         day = mix(day, sunEdge(day, clamp(sh, 0.0, 1.0)), 0.4);
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;

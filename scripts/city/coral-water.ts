@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
 import { SEA_TILT } from "./corner-ground";
+import { LIVING } from "./living";
 import { daylight } from "./town-day";
 
 export interface Streak {
@@ -21,9 +22,9 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
   const s = Array.from({ length: STREAKS }, (_, i) => o.streaks[i] ?? { at: [0, -1e6] as [number, number], wide: 0.001, c: new THREE.Color(0, 0, 0) });
   const m = keep(
     new THREE.ShaderMaterial({
-      uniforms: { n: o.n, t: o.t, gold: daylight.gold, sun: { value: o.sun }, sunC: { value: o.sunC }, tint: o.tint ?? { value: new THREE.Vector3(1, 1, 1) }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
+      uniforms: { n: o.n, t: o.t, living: { value: LIVING }, gold: daylight.gold, sun: { value: o.sun }, sunC: { value: o.sunC }, tint: o.tint ?? { value: new THREE.Vector3(1, 1, 1) }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
       vertexShader: `varying vec3 vW; varying float vE; void main() { vE = -position.z; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform float n; uniform float t; uniform float gold; uniform vec3 sun; uniform vec3 sunC; uniform vec3 tint; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
+      fragmentShader: `uniform float n; uniform float t; uniform float living; uniform float gold; uniform vec3 sun; uniform vec3 sunC; uniform vec3 tint; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
       varying vec3 vW; varying float vE;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -50,22 +51,30 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
         float side = a - atan(sun.x, -sun.z); side = abs(atan(sin(side), cos(side)));
         float path = exp(-side * side / mix(0.5, 0.035, gold)), glow = exp(-side * side / 0.02) * gold;
         vec2 g = vec2(a * 130.0 + row * 0.7, row * 3.1);
-        float many = 0.02 + 0.3 * path;
+        // (Living: the glitter lies in one broad path under the sun, a little inward of it so the street sees it.)
+        float off = a - atan(sun.x, -sun.z) * 0.6, lane = exp(-off * off / 0.03);
+        float many = mix(0.02 + 0.3 * path, 0.004 + 0.3 * lane, living);
         // (Toward the horizon a cell gets smaller than a dot of the screen and would flicker: fewer and larger ones take over there.)
         float small = smoothstep(0.75, 0.3, px * 3.1);
         vec2 g2 = vec2(a * 46.0 + row * 0.3, row * 0.9);
         day += sunC * (glint(g, many) * small + glint(g2 + 71.0, many * 0.45) * (1.0 - small) * 0.7 + glint(g * 1.7 + 31.0, many * 0.8) * fine) * (0.18 + 0.5 * path) * (0.35 + 0.65 * lean);
         day += sunC * glow * (0.05 + 0.3 * crest + 0.1 * lean);
+        // (Living: larger sparks that wink on the crests, thickest under the sun.)
+        day += vec3(1.0, 0.93, 0.78) * living * glint(vec2(a * 50.0 + row * 0.3 + 13.0, row * 1.2), 0.55 * lane) * lane * 2.2 * (0.5 + 0.5 * lean) * small;
         // What stands on the far shore lies in it upside down, pulled long and torn by the waves: by day the pale arena and the towers' dark, at night their lights.
         float tear = (swell - 0.5) * 0.05 + (w2 - 0.5) * 0.02;
         vec3 night = mix(vec3(0.006, 0.014, 0.038), vec3(0.014, 0.028, 0.068), far) * (0.55 + 0.9 * lean);
+        // (Living: the sparks each lamp breaks into, winking and sliding down its streak.)
+        float spark = living * glint(vec2(a * 70.0 + row * 0.2, row * 1.3 - t * 0.7), 0.55) * small;
         for (int i = 0; i < ${STREAKS}; i++) {
           vec2 l = sA[i].xy - cameraPosition.xz;
-          float wide = sA[i].z, b = a - atan(l.x, -l.y) + tear * min(1.0, 0.35 + wide * 18.0);
+          float wide = sA[i].z, b = a - atan(l.x, -l.y) + tear * min(1.0, 0.35 + wide * 18.0) + living * wide * 0.9 * sin(row * 1.7 + t * 1.2 + float(i) * 2.0);
           float under = step(d, length(l)), k = exp(-b * b / (wide * wide)) * under;
           // (Broken into pieces that wander, brighter and closer together toward the shore they come from.)
           float broken = smoothstep(0.34, 0.62, swell + 0.12 * far), soft = 0.22 * mix(0.3, 1.0, far);
-          night += sC[i] * k * (broken * mix(0.55, 1.15, far) + soft);
+          // (Living: brighter pieces travel down each streak toward him.)
+          broken *= 1.0 + living * 0.9 * sin(row * 2.3 - t * 1.8 + float(i) * 1.7);
+          night += sC[i] * k * (broken * mix(0.55, 1.15, far) + soft + spark * 5.0) * (1.0 + living * 0.7);
           if (i == 0) day = mix(day, vec3(0.62, 0.46, 0.47), exp(-b * b / (wide * wide * 3.0)) * under * broken * 0.34 * far);
           // Downtown: a column for every row of lit windows, each its own length and warmth.
           if (i == 4) {
