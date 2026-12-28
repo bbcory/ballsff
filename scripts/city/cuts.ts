@@ -247,7 +247,7 @@ const ask = () => void r.compile(scene, camera);
 ask();
 await loading;
 // (A scene of his career looks at him up close from its first word on, and holds on to who sits there.)
-if (tale || still) await finest.catch(() => undefined);
+if (tale || still) await Promise.race([finest.catch(() => undefined), new Promise((ok) => setTimeout(ok, 6000))]);
 let spin = 0, want = 0;
 const coarse = !fine;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
@@ -361,7 +361,8 @@ async function put(kind: "hair" | "beard", id: string) {
  * they are painted by the very shaders the room has, and none is made for them.
  */
 const poster = async () => {
-  await finest;
+  // (From his finest, if that comes soon: at this size one hardly sees which. A slow line never leaves the buttons empty.)
+  await Promise.race([finest.catch(() => undefined), wait(3000)]);
   if (left) return;
   const shot = new THREE.Scene();
   shot.background = new THREE.Color(CREAM);
@@ -379,7 +380,7 @@ const poster = async () => {
     do await wait(still ? 0 : 120);
     while (busy && !left);
     if (left) return;
-    const o = made(() => person(you(c.id), false, false, 0));
+    const o = made(() => person(you(c.id), false, false, fine ? 0 : 1));
     shot.add(o.ath.root);
     o.ath.root.updateMatrixWorld(true);
     const at = o.ath.headAnchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.75, 0));
@@ -478,9 +479,10 @@ let mine = !told;
 cover.gone();
 /** Him at his finest, once that is there: made and got ready out of sight, then in his place. */
 const finer = async () => {
+  if (!coarse || tale) return;
   await finest;
   while (busy && !left) await wait(100);
-  if (left || !coarse) return;
+  if (left) return;
   busy = true;
   const next = both(you(), 0, Z, Math.PI + spin), roots = next.two.map((o) => o.ath.root);
   for (const o of roots) o.visible = false;
@@ -491,7 +493,10 @@ const finer = async () => {
   busy = false;
 };
 if (still) await poster();
-else void finer().then(poster).catch(() => (busy = false));
+else {
+  void finer().catch(() => (busy = false));
+  void poster().catch(() => undefined);
+}
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
