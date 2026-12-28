@@ -29,7 +29,9 @@ import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
-import { facedSpot, CityFigures, strideOf, type Spot } from "./figures";
+import { facedSpot, CityFigures, standsAs, strideOf, type Spot } from "./figures";
+import type { WayName } from "./stances";
+import { SPEAKER } from "./corner-speaker";
 import { Comings } from "./comings";
 import { ofWalkers, weather, type Under } from "./rain";
 import { shower } from "./day-parts";
@@ -48,8 +50,12 @@ export const SUN: V3 = [0.5, 0.27, -0.83];
 // (Beside the arena and higher, not behind it: two bright round things on one spot were one white blob.)
 export const MOON: V3 = [0.36, 0.3, -0.88];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+/** Who does what together (stances.ts), by where they stand: one tells and the other laughs, one shows the phone and the other looks, one waits for the tram. */
+const TOGETHER: readonly [number, number, WayName][] = [[-18, -106, "tells"], [-16, -104.5, "laughs"], [15.4, -98.4, "shows"], [17.5, -98.1, "peeks"], [-19.4, -67.9, "waits"]];
+/** After dark: the twins' hand game, somebody with a phone, somebody with a cup. */
+const LATE_WAY: Record<string, WayName> = { "twin-a": "claps", "twin-b": "claps", teen: "dances", hooper: "dances", shopkeeper: "cup" };
 /** Who of those who only stand has nothing over them when it rains: these put up an umbrella. */
-const OPEN = [[15, -98], [17.5, -99], [-5, -196]] as const;
+const OPEN = [[15.4, -98.4], [17.5, -98.1], [-19.4, -67.9]] as const;
 
 export interface Corner {
   group: THREE.Group;
@@ -1114,10 +1120,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   ];
   const late: Seen[] = [
     ["skater", -14.6, -38, 0.1, 0.5, "walk"],
-    ["twin-a", -12.4, -75.4, R, 0.5],
-    ["twin-b", -10.4, -76.6, R + 0.5, 0.5],
+    // (The twins play a hand game while their mother is not looking.)
+    ["twin-a", -12.6, -75.6, R, 0.5],
+    ["twin-b", -10.2, -75.6, -R, 0.5],
     ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"],
-    ["teen", 15.4, -45, R, 0.5],
+    // (Two dance by the speaker at the court.)
+    ["teen", 19.8, -41.0, 0.5, 0.5],
+    ["hooper", 19.2, -36.8, 2.4, 0.5],
     ["shopkeeper", -19, -106, 0.2, 0.5],
   ];
   const seen: Seen[] = [
@@ -1138,19 +1147,30 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const swaps: Swap[] = [];
   for (const [[id, x, z, turn, y, pose], when] of [...seen.map((s) => [s, undefined] as const), ...(o.live || !night ? day : []).map((s) => [s, false] as const), ...(o.live || night ? late : []).map((s) => [s, true] as const)]) {
     const f = FIGURES.find((q) => q.id === id)!;
-    spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(when === undefined ? {} : { night: when }) });
-    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", ...(when === undefined ? {} : { away: when !== night }) });
+    const way = pose ? undefined : LATE_WAY[id];
+    spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}), ...(when === undefined ? {} : { night: when }) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   await rest();
+  // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
+  {
+    const { x, z } = SPEAKER;
+    slab(x - 0.7, x + 0.7, 0.5, 1.5, z - 0.95, z + 0.95, col("#9a6f42"));
+    slab(x - 0.6, x + 0.6, 1.5, 4.1, z - 0.8, z + 0.8, col("#20262e"));
+    for (const [y, r] of [[2.25, 0.56], [3.4, 0.34]] as const) T.add(new THREE.CylinderGeometry(r, r, 0.08, 14).rotateZ(Math.PI / 2), col("#4a5564"), at(x - 0.62, y, z)), T.add(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.1, 10).rotateZ(Math.PI / 2), col("#e8735a"), at(x - 0.64, y, z), { glow: c3(1.5, 0.6, 0.35) });
+    slab(x - 0.08, x + 0.08, 4.1, 4.25, z - 0.5, z + 0.5, col("#4a5564"));
+    casters.push({ pole: [x, z], h: 4.2, r: 0.8 });
+  }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
   stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
   stand(-16, 0.5, -104.5, -1.8, "#f3e6cc", "#27324f", 0, 1.0);
-  stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
-  stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9);
-  stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
+  // (One shows the other something on the phone. And one at the stop, who looks down the track.)
+  stand(15.4, 0.5, -98.4, 0.2, "#1f8f95", "#d8c39a", 0, 0.96);
+  stand(17.5, 0.5, -98.1, -0.6, "#f0b84a", "#3c4466", 0, 0.9);
+  stand(-19.4, 0.5, -67.9, Math.PI, "#f4f4f0", "#4a6f9e", 0, 0.96);
   await rest();
   // ── the small things that make it somebody's street ──
   await rest();
@@ -1238,9 +1258,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (let i = cast.length - 1, n = 0; i >= 0; i--) {
     const p = cast[i]!;
     if (Math.abs(p.x) >= 60) continue;
-    const sp = facedSpot(p, n++);
+    const sp = facedSpot(p, n++), with_ = TOGETHER.find(([x, z]) => Math.hypot(p.x - x, p.z - z) < 0.6);
+    if (with_) sp.way = with_[2];
     spots.push(sp);
-    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose });
+    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose, way: standsAs(sp) });
     cast.splice(i, 1);
   }
   // The sixteen, in groups by the lamp nearest to them: after dark each group stands in the light of its own.
@@ -1582,7 +1603,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const k = goerSpot.indexOf(spots.indexOf(sp)), w = k < 0 ? null : goers.all[k];
       return w ? [w.px, sp.y ?? 0, w.pz] : [sp.x, sp.y ?? 0, sp.z];
     };
-    for (const [id, , , , , ] of day) {
+    for (const id of new Set([...day, ...late].map(([who]) => who))) {
       const both = spots.filter((q) => q.look.id === id && q.night !== undefined);
       comings.add({
         at: () => both.map(placeOf),
@@ -1603,7 +1624,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const HOURS_AT: Corner["hours"] = {
     "city-dad": [[-6.5, 0, -36, 0.9], [4.5, 0, -44, -0.9]],
     "city-renata": [[-18.4, 0.5, -4.6, R], [QUEUE.renata[0], 0, QUEUE.renata[1], -R]],
-    "city-moe": [[-15.6, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
+    "city-moe": [[-14.9, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
     "city-pell": [[9.4, 0, -22, 0.12], [-8.5, 0, -30, 0.12]],
   };
   const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];

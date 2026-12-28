@@ -7,22 +7,27 @@ import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
 import { inSight } from "./fewer";
-import { loadFull, walker, wardrobe } from "./full";
+import { alive, loadFull, walker, wardrobe } from "./full";
+import type { WayName } from "./stances";
 import { ghostly } from "./ghost";
-import { HERS, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
+import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
-export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean }
+export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** How he stands (figures.ts standsAs): the full one stands the same way. */ way?: WayName | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean }
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
 const WOMEN = new Set(["sunhat", "student", "twin-b", "teen"]);
 
 /** The same person, in full. */
-export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false): FullPerson {
+export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false, way?: WayName): FullPerson {
   const her = WOMEN.has(l.id), small = l.size < 0.8;
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
-  const o = wear([l.bare && !night ? "tee" : "ltee", shirt, second], [l.shorts ? "shorts" : "jeans", l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt]);
+  // (Which of these somebody is, from their name: the same one near or far, today and tomorrow.)
+  const { n, bag } = styleOf(l.id);
+  const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
+  const over = l.id === "porter" ? "vest" : l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
+  const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag ? { bag: "yes" as const, bagC: second } : {}) });
   const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,
@@ -33,7 +38,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
-    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : null,
+    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : way ? { pose: "i_tall" as const, way } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : null, arms: ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
     ...(small ? { head: 1.2 } : her ? { head: 1.08, hands: 0.85, feet: 0.88, close: 0.06 } : { head: 1.04 }),
   };
 }
@@ -43,7 +48,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
   const all: { s: Swap; one: ReturnType<typeof walker>; on: boolean; last: THREE.Vector3 }[] = [];
   // (Who has one place by day and another by night is one body for both.)
   const made = new Map<string, ReturnType<typeof walker>>();
-  const all3 = list.map((s) => fullOf(s.look, night, s.box, !!s.pose?.startsWith("sit")));
+  const all3 = list.map((s) => fullOf(s.look, night, s.box, !!s.pose?.startsWith("sit"), s.way));
   if (list.length) await loadFull([2], [...new Set(all3.flatMap((p) => piecesOf(p.day)))]);
   for (const [n, s] of list.entries()) {
     const had = s.away === undefined ? undefined : made.get(s.look.id);
@@ -55,7 +60,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     // (The town says beforehand which clothes its shaders paint; these say theirs for the one moment they are made.)
     const was = wardrobe.who;
     wardrobe.who = was && all3.map((p) => p.day);
-    const one = walker(all3[n]!, night, 2);
+    const one = all3[n]!.way ? alive(all3[n]!, night, 2) : walker(all3[n]!, night, 2);
     wardrobe.who = was;
     if (s.away !== undefined) made.set(s.look.id, one);
     keep({ dispose: one.gone });

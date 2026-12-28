@@ -39,11 +39,15 @@ def head(q):
 # ---- hand: a thick palm, four fat fingers a little curled, a fat thumb. [along, away from the thumb, out of the palm]
 FING=[[[.0300,-.0250,.0120],[.0480,-.0420,.0250],[.0640,-.0490,.0370]],[[.0640,-.0205,.0030],[.0860,-.0225,.0090],[.1000,-.0230,.0240]],[[.0670,-.0010,.0030],[.0905,-.0005,.0095],[.1050,.0000,.0255]],[[.0640,.0180,.0030],[.0850,.0205,.0090],[.0985,.0215,.0235]],[[.0580,.0345,.0040],[.0740,.0390,.0095],[.0850,.0410,.0210]]]
 FR=[.0115,.0104,.0108,.0104,.0094]
+# Near, four fingers one can count and a thumb of their own; far off (the light version) the old round hand.
+FINE=True
 def hand(q):
     r=frame(AL,WD,OUT); d=box(q,hp(.036,.0055,-.0005),(.0300*HB,.0300*HB,.0150*HB),.0145*HB,r)
     d=add(d,cone(q,hp(.012,-.012,.004),hp(.034,-.026,.012),.0135*HB,.0120*HB),.012)
     for i,(f,rr) in enumerate(zip(FING,FR)):
-        k=path(q,[hp(*f[0]),hp(*f[1]),hp(*f[2])],[rr*HB*1.04,rr*HB,rr*HB*.92]); d=add(d,k,.0075 if i else .012)
+        if FINE and i: rr*=.82
+        # (a knuckle a shade thicker than the finger, so it bends softly there)
+        k=path(q,[hp(*f[0]),hp(*f[1]),hp(*f[2])],[rr*HB*1.04,rr*HB*(.96 if FINE else 1),rr*HB*.92],*([.003] if FINE else [])); d=add(d,k,(.0016 if i else .009) if FINE else (.0075 if i else .012))
     return d
 def limbs(q):
     ua=E-S; fa=W_-E

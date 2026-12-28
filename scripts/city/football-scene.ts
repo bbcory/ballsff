@@ -17,7 +17,7 @@ import { ground, wetFor } from "./corner-ground";
 import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { CityFigures, strideOf, type Spot, standsAs } from "./figures";
 import { ofWalkers } from "./rain";
 import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
@@ -524,7 +524,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     shown.set(i, figs);
     group.add(figs.group);
-    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose }));
+    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
