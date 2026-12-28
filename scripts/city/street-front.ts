@@ -295,22 +295,17 @@ export function one(k: Kit, t: Thing, street: Street): void {
       const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), long = d.length();
       add(new THREE.CylinderGeometry(r, r, long, 6, 1, true), METAL, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())), 0.9);
     };
-    const plate = (r: number, w: number, c: string, x: number) => add(new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2), c, x, 3.9, -3.2, undefined, undefined, 0.75);
     soft(1.6, 0.5, 4.6, "#e2483a", 0, 1.9, -1.4, 0.15);
     block(1.65, 0.1, 4.65, CREAM, 0, 1.68, -1.4);
     for (const z of [-3.3, 0.5]) add(new THREE.BoxGeometry(1.2, 1.7, 0.35), METAL, 0, 0.85, z, undefined, undefined, 0.8);
     for (const x of [-1.5, 1.5]) steel([x, 0, -3.4], [x, 4, -3.4], 0.16);
-    steel([-3.1, 3.9, -3.2], [3.1, 3.9, -3.2], 0.13);
-    for (const s of [-1, 1]) {
-      plate(1.05, 0.42, "#f2b632", s * 2.15);
-      plate(0.8, 0.36, "#2fb3a8", s * 2.6);
-      plate(0.24, 0.2, METAL, s * 2.95);
-    }
-    for (const x of [-1.8, 1.8]) steel([x, 0, 3], [x, 3.2, 3], 0.14);
-    for (const y of [1.1, 2.6]) {
+    // (The bar and its plates belong to who trains here: street-scenes.ts.)
+    // (Low: who comes along the street sees the bench and the press over it.)
+    for (const x of [-1.8, 1.8]) steel([x, 0, 3], [x, 1.8, 3], 0.14);
+    for (const y of [0.3, 1.2]) {
       steel([-1.8, y, 3], [1.8, y, 3], 0.1);
       for (let i = 0; i < 3; i++) {
-        const c = ["#e2483a", "#f2b632", "#2fb3a8"][(i + (y > 2 ? 1 : 0)) % 3]!;
+        const c = ["#e2483a", "#f2b632", "#2fb3a8"][(i + (y > 1 ? 1 : 0)) % 3]!;
         add(new THREE.IcosahedronGeometry(0.5, 1), c, -1.1 + i * 1.1, y + 0.5, 3, undefined, undefined, 0.7);
         add(new THREE.TorusGeometry(0.28, 0.08, 4, 8), METAL, -1.1 + i * 1.1, y + 1.05, 3, undefined, undefined, 0.9);
       }
