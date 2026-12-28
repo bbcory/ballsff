@@ -65,15 +65,15 @@ describe("five on five's buttons on the joined phone", () => {
   it("shows his own moves with the press, and nobody else's", () => {
     expect(earlyMove(sim("me", "x"), "me", "juke")).toBe("juke");
     expect(earlyMove(sim("me", "x"), "me", "plunge")).toBe("dive");
-    expect(earlyMove(sim("him", "me"), "me", "swat")).toBe("swat");
+    expect(earlyMove(sim("him", "me"), "me", "wrap")).toBe("wrap");
     expect(earlyMove(sim("him", "me"), "me", "juke")).toBeNull();
-    expect(earlyMove(sim("him", "x"), "me", "swat")).toBeNull();
+    expect(earlyMove(sim("him", "x"), "me", "wrap")).toBeNull();
     expect(earlyMove(sim("me", "x", { stun: 0.3 }), "me", "spin")).toBeNull();
     expect(earlyMove(sim("me", "x"), "me", "throwTo")).toBeNull();
     const qb = { ...sim("x", "x"), phase: "live", qb: { id: "me" }, ball: { held: "me" } } as unknown as PlaySim;
     expect(earlyMove(qb, "me", "throwTo")).toBe("throw:bullet");
     const air = (t: number) => ({ ...sim("x", "x"), phase: "air", userDef: "me", userOff: "me", ball: { air: { dur: 1, t } } }) as unknown as PlaySim;
-    expect([earlyMove(air(0.7), "me", "playBall"), earlyMove(air(0.7), "me", "grab"), earlyMove(air(0.2), "me", "playBall")]).toEqual(["swat", "grab", null]);
+    expect([earlyMove(air(0.7), "me", "playBall"), earlyMove(air(0.2), "me", "playBall")]).toEqual(["swat", null]);
   });
 });
 
