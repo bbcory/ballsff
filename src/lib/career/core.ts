@@ -223,7 +223,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, when: k.world.now(s.world, s.player).when, ...(final ? { last: taleGame(final) } : {}) }));
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
-    notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
+    notes.push(`${n === 1 ? "A game" : `${n} games`} went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
   }
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
