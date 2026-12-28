@@ -43,7 +43,7 @@ export const OPEN = {
   /** A tight one: how often he gets in front of his man (the worst and the best), so many yards of the ball's way before it. */
   fronts: [0.1, 0.7] as const, /** (With the slower legs he gets there less often: he tries it oftener.) */ slower: 1.45, before: 1.4,
   /** His feet go from under him when a fake had him: this long, and so much, he is slower. */
-  slips: { long: 0.85, pace: 0.5 },
+  slips: { long: 0.85, pace: 0.5, /** So long he goes on the way he had bitten, on past his man and out of his way: there it is seen. */ on: 0.45 },
 } as const;
 const between = (a: readonly [number, number], k: number) => a[0] + (a[1] - a[0]) * k;
 
@@ -72,6 +72,8 @@ export class OpenOne extends AirPractice {
   private slowFrom: number | null = null;
   private sat = false;
   private slipped = -9;
+  /** The way he had bitten, as he stumbles on. */
+  private on9: [number, number] = [0, 0];
   private sits: { at: number; side: number } | null = null;
   private readonly dice: { believes: number; fronts: number };
   /** For the counting and the film. */
@@ -175,6 +177,7 @@ export class OpenOne extends AirPractice {
     w.ball!.needs = run ? "feet" : "jump";
     // (From here on he goes by the ball, and sees that late too.)
     this.react = between(OPEN.ball, this.level);
+    if (this.cb) this.cb.yields = false;
     if (this.sawOpen && this.cb) this.cb.rush = OPEN.chases;
     this.qb.pose = "throw";
     this.events.push("throw:touch");
@@ -186,6 +189,8 @@ export class OpenOne extends AirPractice {
     if (this.sat) return;
     this.fooled = true;
     this.slipped = this.t;
+    const v = Math.hypot(...this.weight) || 1;
+    this.on9 = [this.weight[0] / v, this.weight[1] / v];
     m.slow = Math.max(m.slow, OPEN.slips.long);
     this.free.events.push(`cut:${this.wr.id}:${m.id}`);
   }
@@ -254,8 +259,12 @@ export class OpenOne extends AirPractice {
     if (this.end) return void (this.weight = [m.stick[0], m.stick[1]]);
     if (this.gone < 0) {
       this.bites(m);
-      if (this.t - this.slipped < OPEN.slips.long) m.rush = OPEN.slips.pace;
+      const since = this.t - this.slipped;
+      if (since < OPEN.slips.long) m.rush = OPEN.slips.pace;
       else delete m.rush;
+      // (Nobody gets stuck on a man he has shaken.)
+      m.yields = since < OPEN.slips.long;
+      if (since < OPEN.slips.on) m.stick = [this.on9[0], this.on9[1]];
     }
     // His weight comes round, it isn't round.
     const k = 1 - Math.exp(-1 / 60 / (between(OPEN.weight, this.level) / 2.2)), [x, y] = m.stick;
