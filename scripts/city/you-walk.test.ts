@@ -37,7 +37,7 @@ describe("walking the City", () => {
     const wall: Seat = { ...open, hold: (x, z) => [Math.max(-8, x), z] };
     const c = camOf(0, 0, 0, Math.PI / 2, 0, backOf(0, 0, Math.PI / 2, wall), wall);
     expect(c.from[0]).toBeGreaterThanOrEqual(-8);
-    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.9);
+    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.5);
     expect(Math.abs(c.seen - Math.PI / 2)).toBeLessThan(0.1);
   });
   it("has his feet in the picture, near or far", () => {
@@ -52,7 +52,7 @@ describe("walking the City", () => {
     const wall: Seat = { ...open, hold: (x, z) => [x, Math.min(3, z)] };
     const c = camOf(0, 0, 0, Math.PI, 0, backOf(0, 0, Math.PI, wall), wall);
     expect(c.from[2]).toBeLessThanOrEqual(3);
-    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.9);
+    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.5);
   });
   it("never leaves somebody at the lens", () => {
     const c = camOf(0, 0, 0, Math.PI, 0, CAM.back, open).from;

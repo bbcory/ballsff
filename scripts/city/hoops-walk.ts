@@ -83,7 +83,8 @@ export function walksOn(m: StreetMap) {
   const seat = {
     hold: (cx: number, cz: number): [number, number] => [Math.min(m.bounds.x1 - 1.5, m.hold.x1 - 3, Math.max(m.bounds.x0 + 1.5, m.hold.x0 - 4, cx)), Math.min(m.hold.z1, Math.max(m.bounds.z0 + 1, cz))],
     tall: inStand,
-    posts: m.posts,
+    // (Poles and palms never move the camera: they thin away, ghost.ts.)
+    posts: [] as readonly Post[],
   };
   /**
    * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)

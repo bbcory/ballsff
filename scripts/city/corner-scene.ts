@@ -1218,7 +1218,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
   const life = await streetLife({ rest, group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
-  group.add(T.mesh(keep, u.n));
+  group.add(T.mesh(keep, u.n, true));
   await rest();
   group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
