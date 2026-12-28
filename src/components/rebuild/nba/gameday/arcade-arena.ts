@@ -147,6 +147,10 @@ export class ArcadeArena {
   private u = {
     t: { value: 0 },
     loud: { value: 0 },
+    /** Seconds since the home side's last big play (a dunk, a block, a basket on the buzzer): the rows rise for it. */
+    surge: { value: 99 },
+    /** 1 while the visitors are on a run: everybody sits still. */
+    still: { value: 0 },
     wave: { value: 9 },
     night: { value: NIGHT },
     haze: { value: new THREE.Color() },
@@ -1143,7 +1147,7 @@ export class ArcadeArena {
         defines: flat ? { FLAT: "" } : {},
         uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
-        uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform vec3 foam;
+        uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform float surge; uniform float still; uniform vec3 foam;
         ${ROOM}
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
@@ -1157,6 +1161,20 @@ export class ArcadeArena {
           float jump = clamp(aMood.x * loud * 1.25 + exp(-d * d * 9.0) * step(wave, 8.0), 0.0, 1.25) * (1.0 - hush);
           float beat = abs(sin(t * (2.6 + loud * 3.4) + aMood.w * 1.3 + aMood.y * (0.7 + loud))) * (1.0 - hush * 0.95);
           float stand = aMood.z * (1.0 - hush * 0.6);
+          float lit = 0.0;
+          // A big play: up row by row, the front first, hold three seconds, and down again the same way.
+          if (surge < 6.0) {
+            float since = surge - min(ringOut(seat.xz) * 0.09, 1.9) - aMood.y * 0.14;
+            float rise = smoothstep(0.0, 0.28, since) * (1.0 - smoothstep(3.0, 3.5, since));
+            jump = rise;
+            stand = rise * 1.35;
+            // (Everybody waits in his seat for his row's turn, and the ones on their feet catch the light: that is what makes it a wave to look at.)
+            lit = rise;
+          }
+          // The visitors are running: nobody moves.
+          jump *= 1.0 - still;
+          stand *= 1.0 - still;
+          beat *= 1.0 - still * 0.9;
           float up = clamp(max(jump, stand * 0.35), 0.0, 1.0);
           if (aPart > 5.5 && aPart < 6.5) {
             // Towels: only some have one, and it whips.
@@ -1224,6 +1242,7 @@ export class ArcadeArena {
           vC *= 0.45 + 0.55 * smoothstep(0.7, 2.1, position.y);
           // From the third row up they sit further back in the dark, so the play and the faces near it stand out.
           vC *= mix(1.0, 0.62, smoothstep(4.2, 5.2, seat.y));
+          vC *= 1.0 + 0.8 * lit * (1.0 - still);
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
         fragmentShader: `
@@ -1679,10 +1698,21 @@ export class ArcadeArena {
     }
   }
 
+  /** A dunk, a block or a basket on the buzzer by the home side: the stands come up row by row from the front, and sit again. */
+  surge() {
+    this.rose = this.u.t.value;
+    this.u.surge.value = 0;
+  }
+  /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
+  private rose = -99;
+  /** The visitors' points since the home side last scored. */
+  private theirs = 0;
+
   setScore(home: number, away: number, q: number, time: string) {
     const text = `${home}|${away}|${q}|${time}`;
     if (text === this.scoreText) return;
     this.scoreText = text;
+    this.theirs = home > this.score.home || away < this.score.away ? 0 : this.theirs + (away - this.score.away);
     this.score = { home, away, q, time };
     if (!this.call) this.paintScreen();
   }
@@ -1736,6 +1766,8 @@ export class ArcadeArena {
     u.dark.value = ease(u.dark.value, low, 3);
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
+    u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
+    u.still.value = ease(u.still.value, this.theirs >= 6 ? 1 : 0, 2.5);
     const rm = this.o.room;
     // (The stands sit in the dusk, so the floor is the bright thing in the room.)
     rm.uHouse.value = (1 - u.dark.value * 0.86) * 0.27;
