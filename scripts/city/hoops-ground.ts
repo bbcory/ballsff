@@ -10,7 +10,7 @@ import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT } from "./corner-road";
+import { ASPHALT, roadPatches, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers. */
@@ -117,7 +117,9 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       for (let i = 0; i < 7; i++) c.lineTo((x += r() * 3 - 1.5), (z += 2 + r() * 4));
       c.stroke();
     }
+    roadPatches(c, roll(31), 14);
     p.paint.road(c, r, kind);
+    roadWear(c, roll(37), 14);
     for (const s of p.walks) {
       c.fillStyle = "#b9ad9c";
       c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -125,7 +127,8 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       c.strokeStyle = "#d6cfc2";
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
-      for (let i = 0; i < 40; i++) {
+      walkWear(c, s);
+      for (let i = 0; i < 80; i++) {
         c.fillStyle = `rgba(40,36,34,${0.12 + r() * 0.16})`;
         c.fillRect(s.x0 + 1 + r() * (s.x1 - s.x0 - 2), s.z0 + 1 + r() * (s.z1 - s.z0 - 2), 0.3 + r() * 0.3, 0.4 + r() * 0.5);
       }

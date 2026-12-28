@@ -3,7 +3,7 @@
  * Old Gym's front with its doors open, the chalk board, Shootaround's floor, the arena far off. The second sheet says what shines at night.
  */
 import type { Atlas, UV } from "./corner-kit";
-import { brick, CREAM, HAND, INK, plaster, rr, SIGN, streaks, SUN, TEAL, text, TEXT, worn } from "./corner-paint";
+import { brick, CREAM, HAND, INK, joints, plaster, rr, SIGN, streaks, SUN, TEAL, text, TEXT, worn } from "./corner-paint";
 import { word } from "@/components/park/courts/kit";
 
 type C2 = CanvasRenderingContext2D;
@@ -116,6 +116,7 @@ export function signs(a: Atlas): Signs {
     c.fillRect(-w * 0.47, -h * 0.12, w * 0.94, h * 0.23);
     word(c, BOSS.name, 0, 0, h * 0.2, "#fff", { out: BOSS.a, outW: 0.16 });
     c.restore();
+    joints(c, w, h, 47);
     worn(c, w, h, 43, 0.9);
     streaks(c, 0, 0, w, 70, 45, 0.12);
   });

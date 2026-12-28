@@ -138,6 +138,7 @@ const _c = new THREE.Color();
  * Flat pictures standing in the world, lit for both hours, one draw. A picture's see-through channel says how much of
  * it shines at night (windows, signs); `glow` is the color of that shine for one piece.
  */
+const DIRT = new THREE.Color(0.74, 0.7, 0.66);
 export class Faces {
   private pos: number[] = [];
   private uv: number[] = [];
@@ -154,6 +155,7 @@ export class Faces {
     const [nx, ny] = [Math.max(1, Math.ceil(wide / cell)), Math.max(1, Math.ceil(tall / cell))];
     _n.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).cross(_p.set(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2])).normalize();
     const n = _n.clone();
+    const foot = p0[1] <= 1 && tall >= 4 && Math.abs(n.y) < 0.3 && !o.glow;
     const [day, night] = this.h.paints(o.tint ?? WHITE, o.k ?? 1);
     const g = o.glow ?? NONE;
     const [s0, s1] = o.sway ?? [0, 0];
@@ -166,6 +168,8 @@ export class Faces {
       if (o.flat) this.day.push(o.flat.r, o.flat.g, o.flat.b);
       else {
         day(_p, n, _c);
+        // (Dirt rises a few feet up whatever stands on the ground: no more triangles, only the bottom row of its light.)
+        if (j === 0 && foot) _c.multiply(DIRT);
         this.day.push(_c.r, _c.g, _c.b);
       }
       if (o.flatNight) this.night.push(o.flatNight.r, o.flatNight.g, o.flatNight.b);
