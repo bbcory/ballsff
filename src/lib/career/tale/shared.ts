@@ -15,7 +15,7 @@ const all = (...ts: Test[]): Test => (n) => ts.every((t) => t(n));
 const after = (id: string, gap: number): Test => (n) => !!n.tale.seen[id] && n.step - n.tale.seen[id]!.at >= gap;
 const games = (at: number): Test => (n) => n.games >= at;
 /** (A short school's senior year is two games: what waits for the third comes with the second.) */
-const third: Test = (n) => n.games >= (n.stage === "hs" && (n.save.world as { short?: true }).short ? 2 : 3);
+const third: Test = (n) => n.games >= (n.stage === "hs" && (n.save.world as { short?: true } | undefined)?.short ? 2 : 3);
 const age = (at: number): Test => (n) => n.save.player.age >= at;
 /** It has happened in his career, at most `within` steps ago. */
 const fact = (k: string, within = Infinity): Test => (n) => n.save.facts.some((f) => f.k === k && n.step - f.at <= within);
