@@ -107,7 +107,10 @@ vec3 sunLit(vec3 c, vec3 w) {
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
   float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
   float dim = max(thrown, 1.0 - face);
-  vec3 lit = sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
+  vec3 shaded = min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown);
+  // (At high sun the shade is bright, town-day.ts, but nothing in it glares.)
+  if (duskShade.r > 1.05) shaded *= min(1.0, 0.72 / max(0.001, max(shaded.r, max(shaded.g, shaded.b))));
+  vec3 lit = sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), shaded, dim), dim);
   float over = cloudOver(w);
   return over > 0.0 ? mix(lit, min(lit, vec3(1.0)) * CLOUDED, over) : lit;
 }
