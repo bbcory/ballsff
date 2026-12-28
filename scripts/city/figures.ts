@@ -261,8 +261,11 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
       float tt = uStand * st.y + float(i) * 2.37 + me.x * 0.7 + me.y * 0.3, limb = aWho.y;
       if (abs(limb) > 1.5) bend(p, n, 4.72, 0.05, st.x * (0.055 * sin(tt * 1.7 + limb) + 0.03 * sin(tt * 3.1)));
       p.x += st.x * 0.16 * smoothstep(0.3, 3.2, position.y) * sin(tt * 0.62 + 0.35 * sin(tt * 0.31));
-      float beat = max(0.0, st.y - 2.0);
-      p.y -= beat * 0.05 * st.x * abs(sin(tt * 1.7)) * smoothstep(0.4, 2.6, position.y);
+      // (Who dances: hips to the beat, down on it, arms along.)
+      float beat = max(0.0, st.y - 3.2) * 5.0;
+      p.x += beat * 0.3 * sin(tt * 1.75) * smoothstep(0.3, 2.9, position.y) * (1.0 - 0.7 * smoothstep(3.4, 5.4, position.y));
+      if (abs(limb) > 1.5) bend(p, n, 4.72, 0.05, beat * 0.3 * sin(tt * 1.75 + (limb > 0.0 ? 0.0 : 3.14159)));
+      p.y -= beat * 0.17 * abs(cos(tt * 1.75)) * smoothstep(0.4, 2.6, position.y);
       round_(p, n, 0.1, 0.32 * min(1.0, st.x) * sin(floor(tt * 0.21) * 2.4) * smoothstep(0.0, 0.25, fract(tt * 0.21)) * smoothstep(1.0, 0.75, fract(tt * 0.21)) * smoothstep(4.92, 5.16, position.y) * step(abs(aWho.y), 0.5));
     }
     // His shoulders go against his hips.
