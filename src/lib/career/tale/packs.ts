@@ -12,8 +12,8 @@ const SPORT: Record<CareerSport, Load | null> = {
   nfl: () => import("../nfl/tale").then((m) => m.PACK),
 };
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
-/** Chapters 2 and 3 of the new league story: basketball, the arcade look only (the site admin's) until Cory has read it. Only a career started with it plays it. */
-const CHAPTER: Partial<Record<CareerSport, Load[]>> = { nba: [() => import("../nba/tale/chair").then((m) => m.CHAIR), () => import("../nba/tale/somebody").then((m) => m.SOMEBODY)] };
+/** Chapters 2 to 7 of the new league story: basketball, the arcade look only (the site admin's) until Cory has read it. Only a career started with it plays it. */
+const CHAPTER: Partial<Record<CareerSport, Load[]>> = { nba: [() => import("../nba/tale/chair").then((m) => m.CHAIR), () => import("../nba/tale/somebody").then((m) => m.SOMEBODY), () => import("../nba/tale/name").then((m) => m.NAME), () => import("../nba/tale/turn").then((m) => m.TURN), () => import("../nba/tale/again").then((m) => m.AGAIN), () => import("../nba/tale/last").then((m) => m.LAST)] };
 
 /** The sport's own story first, then the people both sports share. */
 export async function loadPacks(sport: CareerSport): Promise<TalePack[]> {

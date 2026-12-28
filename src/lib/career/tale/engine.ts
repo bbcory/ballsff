@@ -159,10 +159,11 @@ type When = Moment["when"];
  * other. A moment that `must` comes first of all, and though its thread waits: what a stretch of the story ends on is never lost behind a call he hasn't answered.
  */
 function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>): { pack: TalePack; m: Moment; n: TaleNow } | null {
-  const lets = gate(packs, s);
+  const nows = new Map<TalePack, TaleNow>(), look = (p: TalePack) => { let n = nows.get(p); if (!n) nows.set(p, (n = taleNow(k, p, s, step))); return n; };
+  const lets = gate(packs, s, (m) => { const p = when.includes(m.when) && (m.must || !skip.has(m.thread)) ? packs.find((x) => x.moments.includes(m)) : undefined; return !!p && taleCan(m, look(p)); });
   for (const must of [true, false])
     for (const pack of packs) {
-      const n = taleNow(k, pack, s, step);
+      const n = look(pack);
       for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && lets(m) && taleCan(m, n)) return { pack, m, n };
     }
   return null;

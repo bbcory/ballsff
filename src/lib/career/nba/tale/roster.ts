@@ -8,12 +8,12 @@ import type { GameAsk } from "../../contract";
 import { MATES } from "./floor";
 import type { Chair } from "./world";
 
-const NAMES = { dz: "Dez Hollis", nk: "Sunny Reyes" } as const;
+const NAMES = { dz: "Dez Hollis", nk: "Sunny Reyes", dl: "Dell Amory", jn: "Junie Ellis" } as const;
 
 export function withMates(ask: GameAsk, chair: Chair | undefined, day: number, mine: string, pos: string, /** The two teams, as the league numbers them. */ who?: { us: number; them: number }): GameAsk {
   if (!chair) return ask;
   const roster = [...(ask.us.roster as PPlayer[])];
-  if (roster.some((p) => p.id === MATES.dz || p.id === MATES.nk)) return ask;
+  if (roster.some((p) => Object.values(MATES).some((id) => id === p.id))) return ask;
   const taken = new Set<number>();
   /** The last man on the list at a spot (the list is in the coach's order), or the last man of all. */
   const seat = (spot?: string) => {
@@ -31,6 +31,12 @@ export function withMates(ask: GameAsk, chair: Chair | undefined, day: number, m
   if (day >= (chair.back ?? 0) && !chair.dez) put("dz", seat(pos));
   // (Sunny is the ninth man: deep enough to be cut, high enough to get on.)
   if (chair.nt === undefined ? !chair.cut : chair.nt === who?.us) put("nk", roster.length > 8 && roster[8]!.id !== mine && !taken.has(8) ? 8 : seat());
+  // (Dell, and later Junie: your spot, off the bench. The night Junie starts she has the place of the one who would have.)
+  if (who && chair.dl?.t === who.us) put("dl", seat(pos));
+  if (who && chair.jn?.t === who.us && day >= (chair.jn.out ?? 0)) {
+    const front = roster.findIndex((p, i) => i < 5 && p.p === pos && p.id !== mine);
+    put("jn", chair.jn.st && front >= 0 && !ask.role.starter ? front : seat(pos));
+  }
   // (With another team by now: the last man of theirs at that spot, on the same terms.)
   const theirs = [...(ask.them.roster as PPlayer[])];
   const over = (k: keyof typeof MATES, skip: number) => {

@@ -82,6 +82,25 @@ export interface Chair {
   /** Renner's team, and the season it let him go. */
   rt?: number;
   fired?: number;
+  /** The summer Mr. Pike's own club let him go. */
+  pf?: number;
+  /** Bell has stopped playing: the team he helps coach. */
+  bt?: number;
+  /** Dell (chapter 4) and Junie (chapter 6), the first-year men at your spot. */
+  dl?: Kid;
+  jn?: Kid;
+  /** What was on the table the day Vance laid it out: the first one, and the most a season that anybody offered. */
+  table?: { t: number; first: number; most: number; s: number };
+}
+/** A first-year team-mate of the story: his team, the season he came, that he starts, how long he is out, and his season as your games saw it. */
+export interface Kid {
+  t: number;
+  s: number;
+  st?: true;
+  out?: number;
+  /** The season that is said of. */
+  os?: number;
+  y?: { s: number; gp: number; pts: number };
 }
 
 export const taleOf = (s: CareerSave): TaleState | undefined => (s as CareerSave & { tale?: TaleState }).tale;
@@ -162,6 +181,12 @@ export function keep(w: HoopsWorld, stage: string, r: GameResult) {
     const was = c.ny?.s === w.season ? c.ny : { s: w.season, gp: 0, pts: 0 };
     t.chair = { ...c, ny: { s: w.season, gp: was.gp + 1, pts: was.pts + (nk["nkPts"] ?? 0) } };
   }
+  for (const k of ["dl", "jn"] as const) {
+    const x = t.chair?.[k];
+    if (!x || stage !== "pro" || !nk || !((nk[`${k}Min`] ?? 0) > 0)) continue;
+    const was = x.y?.s === w.season ? x.y : { s: w.season, gp: 0, pts: 0 };
+    t.chair = { ...t.chair!, [k]: { ...x, y: { s: w.season, gp: was.gp + 1, pts: was.pts + (nk[`${k}Pts`] ?? 0) } } };
+  }
   if (stage === "hs") {
     t.nights.push(n);
     if (late) delete t.sits;
@@ -200,7 +225,9 @@ export const youIn = (w: HoopsWorld) => w.lg.players.find((x) => x.id === w.id);
 export function follow(w: HoopsWorld) {
   const b = w.tale?.bell;
   if (!b || w.stage !== "pro") return;
-  const me = youIn(w), tw = w.tale!;
+  const me = youIn(w), tw = w.tale!, kid = tw.chair?.jn;
+  // (A new season: whoever was out, or sent down, is back.)
+  if (kid?.os !== undefined && kid.os < w.season) { const { out: _out, os: _os, ...back } = kid; tw.chair = { ...tw.chair!, jn: back }; }
   if (me && me.t >= 0) {
     if (tw.mine !== undefined && tw.mine !== me.t) tw.went = { from: tw.mine, to: me.t, s: w.season };
     tw.mine = me.t;

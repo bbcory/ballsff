@@ -4,6 +4,7 @@
  */
 import type { Chair } from "./world";
 import type { TaleNow, Test } from "../../tale/types";
+import { seasonOf } from "../../tale/season";
 import { W, proYears } from "./read";
 import { bellIn, youIn } from "./world";
 
@@ -19,8 +20,11 @@ export interface League {
   /** Regular games left, and those of them at home. */
   left: number;
   homeLeft: number;
-  /** A lost next one ends the season. */
+  /** A lost next one ends the season; a won one ends the series. */
   edge: boolean;
+  ends: boolean;
+  /** The last series of this season you are in or were: its round (4 = the title), your wins, theirs. */
+  po?: { rd: number; opp: number; me: number; them: number };
   /** Bell's team; whether next is against it; whether both of you still need the wins late in the year. */
   bell?: number;
   meets: boolean;
@@ -53,12 +57,15 @@ export function L(n: TaleNow): League | null {
     const avg = (p: typeof me) => (p.s.gp >= 5 ? p.s.pts / p.s.gp : 0), [a, b] = rec.get(t) ?? [0, 0], [c, d] = (bell !== undefined && rec.get(bell)) || [0, 0];
     const series = lg.po?.series.filter((x) => x.hi === t || x.lo === t) ?? [], mine = (x: (typeof series)[number]) => (x.hi === t ? [x.w[0], x.w[1]] : [x.w[1], x.w[0]]) as [number, number];
     const now = series.find((x) => Math.max(...x.w) < 4), done = series.find((x) => bell !== undefined && (x.hi === bell || x.lo === bell) && Math.max(...x.w) >= 4);
+    const latest = [...series].sort((x, y) => y.rd - x.rd)[0];
     const opp = next ? (next.h === t ? next.a : next.h) : undefined, po = next?.k === "po", close = (x: number, y: number) => x + y >= 60 && Math.abs(x - y) <= 14;
     out = {
-      t, w: a, l: b, gp: me.s.gp, left, homeLeft, deal: me.c?.y.length ?? 0, out: me.inj?.d ?? 0,
+      t, w: a, l: b, gp: me.s.gp, left, homeLeft, deal: me.c ? Math.max(0, me.c.s + me.c.y.length - w.lg.season) : 0, out: me.inj?.d ?? 0,
       ...(next && opp !== undefined ? { next: { opp, home: next.h === t, po, day: next.d } } : {}),
       ...(me.s.gp >= 10 ? { rank: lg.players.filter((p) => p.t === t && p !== me && avg(p) > avg(me)).length } : {}),
       edge: !!now && po && mine(now)[1] === 3,
+      ends: !!now && po && mine(now)[0] === 3,
+      ...(latest ? { po: { rd: latest.rd, opp: latest.hi === t ? latest.lo : latest.hi, me: mine(latest)[0], them: mine(latest)[1] } } : {}),
       ...(bell !== undefined ? { bell } : {}),
       meets: bell !== undefined && opp === bell && bell !== t && (po || (close(a, b) && close(c, d))),
       ...(done ? { series: mine(done) } : {}),
@@ -76,6 +83,11 @@ export const sunnyHere: Test = (n) => { const c = chair(n), l = L(n); return !!l
 export const sunnyTeam = (n: TaleNow) => { const c = chair(n); return c.nt !== undefined && c.nt >= 0 ? c.nt : undefined; };
 /** What he has scored a night this season, in the games you were in. Nothing before ten of them. */
 export const sunnyAvg = (n: TaleNow): number | undefined => { const y = chair(n).ny; return y && y.s === W(n).season && y.gp >= 10 ? y.pts / y.gp : undefined; };
+/** Dell, or Junie, is on your team. */
+export const crewIn = (n: TaleNow, k: "dl" | "jn") => { const x = chair(n)[k], l = L(n); return !!x && !!l && x.t === l.t; };
+/** The club he started with: the one Coral Street is behind. */
+export const homeClub = (n: TaleNow) => chair(n).rt ?? L(n)?.t;
+export const atHome: Test = (n) => { const l = L(n); return !!l && homeClub(n) === l.t; };
 /** Dez can speak to you in that building: on your bench, or beside your coach. */
 export const dezNear: Test = (n) => { const c = chair(n), l = L(n); return !!l && c.dez !== "other" && (c.rt === undefined || c.rt === l.t); };
 /** Renner is your coach. */
@@ -94,3 +106,17 @@ export const hot = (k: number, at: number): Test => (n) => { const g = (W(n).pro
 /** So many league seasons behind him. */
 export const years = (a: number, b = 99): Test => (n) => { const y = proYears(n); return y >= a && y <= b; };
 export const phase = (...p: string[]): Test => (n) => p.includes(W(n).pro?.ph ?? "");
+
+// ---- his own numbers
+/** Points a game in every season that is over, oldest first (twenty games at least), and in this one. */
+export const seasonsAvg = (n: TaleNow, k = "pts") => W(n).hist.filter((h) => h.stage === "pro" && h.gp >= 20).map((h) => (h.stats[k] ?? 0) / h.gp);
+export const nowAvg = (n: TaleNow): number | undefined => { const m = youIn(W(n)); return m && (m.s?.gp ?? 0) >= 25 ? m.s.pts / m.s.gp : undefined; };
+/** This season so far, next to his own best one. */
+export const ofBest = (n: TaleNow): number | undefined => { const best = Math.max(0, ...seasonsAvg(n)), a = nowAvg(n); return a === undefined || best < 8 ? undefined : a / best; };
+export const slump: Test = (n) => (ofBest(n) ?? 1) <= 0.82;
+/** This year's pay, as a share of what a whole team may spend. */
+export const pay = (n: TaleNow) => { const w = W(n), c = youIn(w)?.c, y = c && c.y[Math.max(0, w.lg.season - c.s)]; return y && w.lg.cap ? y / w.lg.cap : 0; };
+/** How the last seasons ended, newest last. */
+export const finishes = (n: TaleNow, k: number) => W(n).hist.filter((h) => h.stage === "pro").slice(-k).map((h) => h.finish ?? "");
+export const chapterYears = (n: TaleNow) => { const d = seasonOf(n.tale); return d ? d.n - d.since + 1 : 0; };
+export const chapterIs = (...ch: string[]): Test => (n) => ch.includes(seasonOf(n.tale)?.ch ?? "");
