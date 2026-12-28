@@ -326,3 +326,25 @@ describe("football Park through the link", () => {
     },
   );
 });
+
+describe("five on five with a friend: a line gone for fifteen seconds (the maker's game counts)", () => {
+  it.each([["the friend's", 3], ["the maker's", 0]] as const)("%s: the maker stays the one who runs it, his score never goes down, and both show the same", (_, gone) => {
+    const { line, phones, run } = field([0, 3], 75, 0.03), a = phones.get(0)!, b = phones.get(3)!;
+    let most = 0, fell = false;
+    const one = chooser(a), two = chooser(b, 1);
+    const each = (now: number) => {
+      one.tick(now), two.tick(now);
+      const all = (doorOf(a)?.picture().score ?? [0, 0]).reduce((x, y) => x + y, 0);
+      if (all < most) fell = true;
+      most = Math.max(most, all);
+    };
+    run(30, each);
+    line.cut(gone, true);
+    run(15, each);
+    line.cut(gone, false);
+    run(12, each);
+    expect([a.role, b.role, fell]).toEqual(["host", "guest", false]);
+    run(2, each);
+    expect(doorOf(b)!.picture().score).toEqual(doorOf(a)!.picture().score);
+  }, 120_000);
+});

@@ -83,3 +83,15 @@ describe("ONE ON ONE for two on two pretend phones", () => {
     expect(r.points[0]!.length + r.points[1]!.length).toBe(8);
   });
 });
+
+describe("the maker's game counts: a line gone for fifteen seconds", () => {
+  it.each([["the friend's", 1], ["the maker's", 0]] as const)("%s: the game stands, nothing is taken back, and it ends the same on both", (_, who) => {
+    let most = 0, dropped = 0;
+    const r = playTwo({ seed: 4, ms: 60, lost: 0.03, cut: [600, 1500], who, each: (phones) => {
+      const n = (phones[0] as unknown as { duel: { goes: { balls: unknown[] }[] } }).duel.goes.reduce((a, g) => a + g.balls.length, 0);
+      if (n < most) dropped++;
+      most = Math.max(most, n);
+    } });
+    expect([dropped, r.over, r.same]).toEqual([0, true, true]);
+  }, 120_000);
+});

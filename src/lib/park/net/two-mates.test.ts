@@ -118,3 +118,17 @@ describe("TWO ON TWO for two friends on two pretend phones", () => {
     expect(r.behindMost).toBeLessThanOrEqual(6);
   }, 60_000);
 });
+
+describe("the maker's game counts: fifteen seconds gone", () => {
+  it.each([["the friend", 1], ["the maker", 0]] as const)("%s is put away: nobody takes the game over, the maker's drive never goes back, and both end the same", (_, who) => {
+    let most = 0, dropped = 0, alone = false;
+    const r = playMates({ seed: 4, ms: 100, lost: 0.03, who, away: [600, 1500], each: (phones) => {
+      const d = phones[0]!.game.view();
+      alone ||= d.alone || phones[1]!.game.view().alone;
+      const n = d.drive.n * 1000 + d.drive.tds * 10 + d.drive.down;
+      if (n < most) dropped++;
+      most = Math.max(most, n);
+    } });
+    expect([alone, dropped, r.over, r.same, r.wrong]).toEqual([false, 0, true, true, 0]);
+  }, 120_000);
+});
