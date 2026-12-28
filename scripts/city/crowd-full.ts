@@ -59,10 +59,10 @@ export const MORE: readonly FullPerson[] = [
     HOOPER, over(HOOPER, NAVY, SUN), { tilt: [0.05, -0.08, 0.3] }),
   // FRESH CUTS: the barber, and somebody in the middle chair under the cape.
   who("city-barber", "The barber", "Talks while he cuts", 44, 1.01, { skin: "#8d5a3c", build: { shoulders: 1, chest: 1, waist: 1.04, arms: 1, legs: 0.98, neck: 1.02 },
-    hero: { head: "h", face: { age: 0.5, smile: 0.3 }, frame: "soft", flesh: { belly: 0.2 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "beard", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } } },
+    hero: { head: "h", face: { age: 0.5, smile: 0.3 }, frame: "soft", flesh: { belly: 0.2 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "beard", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } },
     BARBER, BARBER, { apron: NAVY, reach: [[0.1, 0.7, 0.3], [-0.06, 0.74, 0.3]], tilt: [-0.1, 0, 0] }),
   who("city-client", "In the chair", "Holds very still", 31, 0.96, { skin: "#c48a62", build: { shoulders: 0.94, chest: 0.94, waist: 0.96, arms: 0.92, legs: 0.98, neck: 0.95 },
-    hero: { head: "n", face: { brow: -0.3 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "stubble", color: "#35231a" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: {} } } },
+    hero: { head: "n", face: { brow: -0.3 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "stubble", color: "#35231a" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: {} } },
     CLIENT, CLIENT, { pose: "b_sit", pack: "nba-offball", apron: WHITE }),
 ];
 
