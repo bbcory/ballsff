@@ -82,11 +82,13 @@ interface Paint {
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** Pure: those numbers for one moment. `talk` (0 to 1): he is speaking, `say` how his mouth is just then. All zero: his own face. */
 export function painted(n: Features, talk = 0, say = { open: 0, wide: 0 }) {
+  const wide = n.wide * (1 - 0.4 * talk) + say.wide * talk;
   return {
     mouth: [0, 0, n.inner * (n.inner < 0 ? 0.9 : 1), n.brow] as const,
     eyes: [1 + 0.3 * n.eyes, 1 - 0.42 * n.under + 0.12 * Math.max(0, n.eyes)] as const,
+    // (No teeth in a mouth drawn small: of a row only two corners would be seen.)
     // (While he talks the mood's own opening gives way to the words; its corners stay.)
-    lips: [clamp(n.open * (1 - 0.45 * talk) + say.open * talk, 0, 1), clamp(n.smile * (1 - 0.15 * talk), -1, 1), Math.max(n.teeth, clamp(1.4 * say.open - 0.5, 0, 0.6) * talk), n.wide * (1 - 0.4 * talk) + say.wide * talk] as const,
+    lips: [clamp(n.open * (1 - 0.45 * talk) + say.open * talk, 0, 1), clamp(n.smile * (1 - 0.15 * talk), -1, 1), Math.max(n.teeth, clamp(1.4 * say.open - 0.5, 0, 0.6) * talk) * clamp(1 + 4 * (wide + 0.1), 0, 1), wide] as const,
     lines: [n.fold, n.frown, n.skew, n.press * (1 - talk)] as const,
     more: [0.0052 * n.one, 0.0046 * n.left, 0.0034 * n.up] as const,
   };

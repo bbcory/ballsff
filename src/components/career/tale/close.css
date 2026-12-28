@@ -10,7 +10,8 @@
 .ct[data-close] .ct-one { --s: 100vw; bottom: auto; width: var(--s); height: var(--s); aspect-ratio: auto; }
 .ct[data-close] .ct-one[data-quiet] { filter: brightness(.7); }
 .ct[data-close] .ct-one[data-spot="off"] { display: none; }
-.ct[data-close] .ct-one[data-spot="edge"] { z-index: 1; filter: brightness(.55); }
+/* (He stands nearest to us, his back in the picture: in front of whoever talks to him, and dark.) */
+.ct[data-close] .ct-one[data-spot="edge"] { z-index: 4; filter: brightness(.66) saturate(.85); }
 .ct[data-close] .ct-one[data-spot="near"] { z-index: 3; }
 
 /* Upright: head and shoulders in the upper two thirds, the words under them. */
@@ -18,12 +19,12 @@
 .ct[data-close] .ct-one[data-spot="near"] { --s: min(156vw, 74dvh); top: calc(9dvh + var(--safe-top, 0px)); left: 45%; }
 .ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="near"] { left: 55%; }
 .ct[data-close] .ct-cam[data-side="left"] { --fx: 45%; } .ct[data-close] .ct-cam[data-side="right"] { --fx: 55%; }
-.ct[data-close] .ct-one[data-spot="edge"] { --s: min(170vw, 80dvh); top: calc(27dvh + var(--safe-top, 0px)); left: 112%; }
-.ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="edge"] { left: -12%; }
+.ct[data-close] .ct-one[data-spot="edge"] { --s: min(190vw, 90dvh); top: calc(29dvh + var(--safe-top, 0px)); left: 103%; }
+.ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="edge"] { left: -3%; }
 .ct[data-close] .ct-one[data-spot="l"], .ct[data-close] .ct-one[data-spot="m"], .ct[data-close] .ct-one[data-spot="r"] { --s: min(114vw, 54dvh); top: calc(29dvh + var(--safe-top, 0px)); }
 .ct[data-close] .ct-one[data-spot="l"] { left: 25%; } .ct[data-close] .ct-one[data-spot="r"] { left: 75%; }
 .ct[data-close] .ct-one[data-spot="m"] { --s: min(84vw, 40dvh); top: calc(23dvh + var(--safe-top, 0px)); left: 50%; z-index: 0; }
-.ct[data-close] .ct-one[data-kid][data-spot="l"], .ct[data-close] .ct-one[data-kid][data-spot="m"] { --s: min(74vw, 36dvh); top: calc(37dvh + var(--safe-top, 0px)); z-index: 2; }
+.ct[data-close] .ct-one[data-kid][data-spot="l"], .ct[data-close] .ct-one[data-kid][data-spot="m"] { --s: min(88vw, 42dvh); top: calc(42dvh + var(--safe-top, 0px)); z-index: 2; }
 .ct[data-close] .ct-say { position: absolute; z-index: 6; inset: auto 0 0; min-height: 0; max-height: calc(100% - 4.4rem - var(--safe-top, 0px)); overflow-y: auto; overscroll-behavior: contain; padding-top: 1.1rem; }
 .ct[data-close] .ct-say .ct-bubble { margin-top: 0; }
 .ct[data-close] .ct-say .ct-next { align-self: flex-start; min-height: 2.1rem; margin-top: .45rem; padding: 0 .8rem; border-radius: 1.1rem; color: var(--foreground); background: color-mix(in oklab, var(--background) 72%, transparent); }
@@ -35,17 +36,17 @@
   .ct[data-close] .ct-set::after { inset: 0 0 0 auto; width: 62%; height: auto; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--background) 30%, transparent) 70%); }
   .ct[data-close] .ct-set[data-side="right"]::after { inset: 0 auto 0 0; background: linear-gradient(270deg, transparent, color-mix(in oklab, var(--background) 30%, transparent) 70%); }
   .ct[data-close] .ct-set[data-side="wide"]::after { inset: auto 0 0; width: auto; height: 50%; background: linear-gradient(transparent, color-mix(in oklab, var(--background) 55%, transparent)); }
-  .ct[data-close] .ct-one[data-spot="near"] { --s: 152dvh; top: 1dvh; left: 27%; }
-  .ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="near"] { left: 73%; }
-  .ct[data-close] .ct-cam[data-side="left"] { --fx: 27%; } .ct[data-close] .ct-cam[data-side="right"] { --fx: 73%; }
-  .ct[data-close] .ct-one[data-spot="edge"] { --s: 196dvh; top: 20dvh; left: calc(100% + 8dvh); }
-  .ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="edge"] { left: -8dvh; }
+  .ct[data-close] .ct-one[data-spot="near"] { --s: 152dvh; top: 1dvh; left: 23%; }
+  .ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="near"] { left: 77%; }
+  .ct[data-close] .ct-cam[data-side="left"] { --fx: 23%; } .ct[data-close] .ct-cam[data-side="right"] { --fx: 77%; }
+  .ct[data-close] .ct-one[data-spot="edge"] { --s: 158dvh; top: 10dvh; left: 100%; }
+  .ct[data-close] .ct-cam[data-side="right"] .ct-one[data-spot="edge"] { left: 0; }
   .ct[data-close] .ct-one[data-spot="l"], .ct[data-close] .ct-one[data-spot="m"], .ct[data-close] .ct-one[data-spot="r"] { --s: 122dvh; top: 6dvh; }
   .ct[data-close] .ct-one[data-spot="l"] { left: 21%; } .ct[data-close] .ct-one[data-spot="r"] { left: 79%; }
   .ct[data-close] .ct-one[data-spot="m"] { --s: 92dvh; top: 6dvh; left: 50%; }
   .ct[data-close] .ct-one[data-kid][data-spot="l"], .ct[data-close] .ct-one[data-kid][data-spot="m"] { --s: 88dvh; top: 34dvh; }
-  .ct[data-close]:not([data-kind="faceoff"]) .ct-say { inset: auto calc(1rem + env(safe-area-inset-right)) 0 auto; width: 45%; max-height: calc(100% - 3.4rem); padding: 1.1rem 0 calc(.8rem + env(safe-area-inset-bottom)); justify-content: flex-start; }
-  .ct[data-close]:not([data-kind="faceoff"]) .ct-say[data-side="right"] { inset: auto auto 0 calc(1rem + env(safe-area-inset-left)); }
+  .ct[data-close]:not([data-kind="faceoff"]) .ct-say { inset: auto calc(13% + env(safe-area-inset-right)) 0 auto; width: 44%; max-height: calc(100% - 3.4rem); padding: 1.1rem 0 calc(.8rem + env(safe-area-inset-bottom)); justify-content: flex-start; }
+  .ct[data-close]:not([data-kind="faceoff"]) .ct-say[data-side="right"] { inset: auto auto 0 calc(13% + env(safe-area-inset-left)); }
   .ct[data-close]:not([data-kind="faceoff"]) .ct-say[data-side="wide"] { inset: auto 27% 0; width: auto; }
   .ct[data-close] .ct-say .ct-next { min-height: 1.9rem; }
   /* The places are drawn upright: across the screen the part with something in it, from under the ceiling. */
