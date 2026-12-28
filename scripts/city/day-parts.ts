@@ -54,7 +54,7 @@ export class Passing {
     // (The low sun lies on the road longest; its long shadows fade before it goes.)
     this.tell((l) => {
       const tint = new THREE.Color(...l.tint);
-      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.7 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
+      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.3 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
       g.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
       g.hazeDay.copy(DAY.haze).multiply(tint);
     });

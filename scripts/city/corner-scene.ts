@@ -7,7 +7,6 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
-import { lanes, shafts as sunShafts } from "./shafts";
 import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
@@ -1366,7 +1365,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.7 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.3 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
     groundLight.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
@@ -1571,10 +1570,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   if (!o.lite) {
     sweep.add(air([{ from: [0, 0, 0], to: [900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }, { from: [0, 0, 0], to: [-900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }]));
     group.add(sweep);
-  }
-  if (!o.lite) {
-    const fall = sunShafts(lanes(H.onRoad, 14, -90), H.sun, keep);
-    if (fall) group.add(fall);
   }
   const shafts = beams.length && !o.lite ? air(beams) : null;
   if (shafts) group.add(shafts);

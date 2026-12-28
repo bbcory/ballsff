@@ -111,7 +111,7 @@ export class Speech {
     this.el.className = `bbs ${this.kind}`;
     this.tab.textContent = this.kind === "ask" ? `${name} ?` : name;
     this.tab.style.background = colorOf(id);
-    this.words.replaceChildren(...(line === null ? ["•••"] : line.split(" ").flatMap((word, i) => [Object.assign(document.createElement("i"), { textContent: word, style: `animation-delay:${i * 55}ms` }), " "])));
+    this.words.replaceChildren(...(line === null ? ["•••"] : line.split(" ").flatMap((word, i) => [Object.assign(document.createElement("i"), { textContent: word, style: i < 4 ? "animation:none" : `animation-delay:${(i - 3) * 55}ms` }), " "])));
     // (The pop again for new words.)
     this.body.style.animation = "none";
     this.show();

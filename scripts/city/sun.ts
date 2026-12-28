@@ -66,7 +66,12 @@ const vec3 SUN_SHADE = vec3(0.48, 0.57, 0.82);
 const vec3 SUN_DEEP = vec3(0.34, 0.39, 0.58);
 /** Where the sun lands, warmer and brighter; what looks away from it, cooler. */
 const vec3 SUN_WARM = vec3(1.42, 1.2, 0.9);
-const vec3 SUN_COOL = vec3(0.56, 0.66, 0.96);
+const vec3 SUN_COOL = vec3(0.52, 0.62, 0.86);
+/** Color is strongest right where light turns to shade: `dim` 0 in the sun, 1 in the shade. */
+vec3 sunEdge(vec3 c, float dim) {
+  float edge = 4.0 * dim * (1.0 - dim);
+  return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.6 * edge), vec3(0.0)) * mix(vec3(1.0), vec3(1.06, 0.95, 0.88), edge);
+}
 // (The paint can be far brighter than white: shade is laid on what the screen would have shown, or it would not be seen.)
 vec3 sunLit(vec3 c, vec3 w) {
   if (sunOn < 0.5) return c;
@@ -76,9 +81,8 @@ vec3 sunLit(vec3 c, vec3 w) {
   // (Two tones to a house from any distance, by which way a wall looks; the real shadow only near him.)
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
   float thrown = k > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
-  // (The sunny road throws light back up at whatever stands in the shade: warm at its foot, blue higher up.)
-  vec3 back = vec3(1.0) + vec3(1.7, 0.95, 0.12) * exp(-max(w.y, 0.0) / 6.5) * (1.0 - abs(n.y));
-  return mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown) * back, max(thrown, 1.0 - face));
+  float dim = max(thrown, 1.0 - face);
+  return sunEdge(mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
 }
 `;
 

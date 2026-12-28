@@ -3,7 +3,6 @@
  * fences and hoops as on the first corner (corner-scene.ts, whose makers these are), and what every place ends with: its people, the dark under
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
-import { lanes, shafts as sunShafts } from "./shafts";
 import { FINE } from "./pace";
 import * as THREE from "three";
 import { type Surf, Surfaces } from "./surface";
@@ -373,11 +372,6 @@ export async function finishPlace(k: Tools, o: {
   for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight, "whole"), () => k.G.mesh(ownTex, "solid", keep, u, daylight, "whole"), () => k.C.mesh(cutTex, "cut", keep, u, daylight, "whole"), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
     await o.rest();
-  }
-  // (By day the sun between the houses: no lamp's light.)
-  {
-    const fall = sunShafts(lanes(k.H.onRoad, -6, -170), k.H.sun, keep);
-    if (fall) group.add(fall);
   }
   if (halos.length) group.add(pass.glows(halos, u.t));
   const shafts = beams.length ? pass.air(beams, u.t) : null;

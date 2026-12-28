@@ -673,7 +673,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
         // (By day the road a step up, so that he and his shadow stand on something.)
-        vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
+        vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
@@ -736,6 +736,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
         day *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
+        day = sunEdge(day, clamp(sh, 0.0, 1.0));
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;
         night *= 1.0 - 0.4 * under;

@@ -10,7 +10,7 @@
  * material came by its colour, so whoever changes one needn't think of this. No file: the street is as it was.
  */
 import * as THREE from "three";
-import { AIR_HEAD, airNow, AIRU, dust, dustNow, type Sun } from "./air";
+import { airNow, dust, dustNow, type Sun } from "./air";
 
 /** What a street's file says of itself, before the bytes. */
 export interface SoftHead {
@@ -45,7 +45,7 @@ const u = {
 const VERT = `uniform mat4 uSoftCam; uniform vec2 uSoftEye; varying vec3 vSoft;\n`;
 // (Where it is in the world, from where it is on the screen: so it is right for whatever moved the point, bones and wind too.)
 const VERT_END = `\nvSoft = (uSoftCam * vec4(gl_Position.x * uSoftEye.x, gl_Position.y * uSoftEye.y, -gl_Position.w, 1.0)).xyz;\n`;
-const FRAG = `${AIR_HEAD}uniform sampler2D uSoft; uniform vec4 uSoftAt; uniform vec3 uSoftN; uniform vec3 uSoftM; uniform vec4 uSoftRow; uniform vec2 uSoftSize; uniform vec2 uSoftCut; uniform float uSoftOn; uniform float uSoftNight; uniform vec3 uSoftFrom; uniform vec3 uSoftDark; uniform vec3 uSoftBack; uniform float uSoftGlow;
+const FRAG = `uniform sampler2D uSoft; uniform vec4 uSoftAt; uniform vec3 uSoftN; uniform vec3 uSoftM; uniform vec4 uSoftRow; uniform vec2 uSoftSize; uniform vec2 uSoftCut; uniform float uSoftOn; uniform float uSoftNight; uniform vec3 uSoftFrom; uniform vec3 uSoftDark; uniform vec3 uSoftBack; uniform float uSoftGlow;
 varying vec3 vSoft;
 // (Two slices, one over the other, mixed by hand. Half a dot from each slice's edge at least, or its neighbour would shine in.)
 vec4 softAt(vec3 p, vec3 n, float row, float down) {
@@ -78,8 +78,7 @@ vec3 softly(vec3 c, vec3 N) {
 `;
 // (Which way the face looks is worked out first, before anything is thrown away or branches.)
 const FRAG_START = `void main() {\n  vec3 softN = normalize(cross(dFdx(vSoft), dFdy(vSoft)));`;
-// (And last of all the air between it and the eye.)
-const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb, softN);\ngl_FragColor.rgb = aired(gl_FragColor.rgb, vSoft, uSoftFrom);\n`;
+const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb, softN);\n`;
 /** The streets and rooms whose pictures are here: which one is read is said before each picture (`softStreet`). */
 const here = new Map<string, { picture: THREE.DataTexture; set(): void }>();
 /** What each renderer read last: when it is another street's turn, the one before gives its memory back. */
@@ -110,7 +109,7 @@ export function softly(root: THREE.Object3D): void {
       m.onBeforeCompile = function (sh, r) {
         was.call(this, sh, r);
         [sh.vertexShader, sh.fragmentShader] = softened(sh.vertexShader, sh.fragmentShader);
-        Object.assign(sh.uniforms, u, AIRU, { uSoftFrom: eye });
+        Object.assign(sh.uniforms, u, { uSoftFrom: eye });
       };
       m.customProgramCacheKey = () => key + "soft";
       m.needsUpdate = true;
@@ -120,7 +119,7 @@ export function softly(root: THREE.Object3D): void {
 /** What wants to know where the camera is, once before each picture of a street (ghost.ts). */
 export const eachPicture = new Set<(cam: THREE.PerspectiveCamera) => void>();
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
-export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number), /** Its sun: then it has air (air.ts). */ sun?: Sun): void {
+export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number), /** Its sun: then dust drifts in it (air.ts). */ sun?: Sun): void {
   if (typeof location !== "undefined" && new URLSearchParams(location.search).get("air") === "0") sun = undefined; // (?air=0: without it, for measuring.)
   const specks = sun && !NONE ? dust() : null;
   if (specks) scene.add(specks);
@@ -137,15 +136,14 @@ export function softStreet(scene: THREE.Scene, street: string | (() => string), 
       u.uSoftCam.value.copy(c.matrixWorld);
       u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
       eye.value.setFromMatrixPosition(c.matrixWorld);
-      if (sun) airNow(sun, c, u.uSoftNight.value > sun.now().look.n + 0.01 ? 1 : 0);
-      else AIRU.uAir.value = 0;
+      if (sun) airNow(sun, u.uSoftNight.value > sun.now().look.n + 0.01 ? 1 : 0);
       if (specks) dustNow(specks, r.getDrawingBufferSize(size).y);
     }
     if (!u.uSoftOn.value) return;
     if (last.get(r) !== its!.picture) (last.get(r)?.dispose(), last.set(r, its!.picture));
     its!.set();
   };
-  scene.onAfterRender = () => void ((u.uSoftOn.value = 0), (AIRU.uAir.value = 0));
+  scene.onAfterRender = () => void (u.uSoftOn.value = 0);
 }
 /** The widest a picture may be on any phone. */
 const WIDEST = 2048;
