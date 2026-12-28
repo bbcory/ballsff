@@ -280,6 +280,8 @@ export function gate(packs: readonly TalePack[], s: CareerSave): (m: Moment) => 
 export function tookPlace(s: CareerSave, m: Moment): CareerSave {
   const d = seasonOf(s.tale);
   if (!d || !isLed(s.tale) || !m.stage.includes("pro")) return s;
+  // (What only settles something and says nothing takes nobody's place.)
+  if (!m.lines.length && !m.choices) return s;
   const slot = m.tag?.then ? null : due(s, d);
   return keep(s, { ...d, ...(!slot && m.tag?.day ? { extra: (d.extra ?? 0) + 1 } : {}), slots: d.slots.map((x) => (slot && x.at === slot.at ? { ...x, by: m.id } : x)), got: d.got + (m.tag?.for === "chapter" ? 1 : 0), th: m.tag && d.th[m.thread] === undefined ? { ...d.th, [m.thread]: d.n } : d.th });
 }
