@@ -173,6 +173,10 @@ export function FootFriends({
         wire={g.wire}
         {...(to ? { to } : {})}
         onDone={kept.done}
+        onAgain={(result) => {
+          kept.done(result);
+          room.again();
+        }}
         onScore={kept.tally}
       />
     );
@@ -210,6 +214,7 @@ function FootGameOn({
   wire,
   to,
   onDone,
+  onAgain,
   onScore,
 }: {
   code: string;
@@ -225,6 +230,7 @@ function FootGameOn({
   wire: Wire;
   to?: number;
   onDone: ParkRoomView["done"];
+  onAgain: (result: NonNullable<Parameters<ParkRoomView["done"]>[0]>) => void;
   /** The score and whether it is over, as they change (kept-game.tsx). */
   onScore?: (score: readonly number[], over: boolean) => void;
 }) {
@@ -304,6 +310,7 @@ function FootGameOn({
         if (ownLeadOn() && phone.role !== "host") own.pressed.push(what);
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
       },
+      again: () => again.current(),
       stick: (x, y) => {
         own.thumb = [x, y];
         phone.stick(x, y);
@@ -376,6 +383,8 @@ function FootGameOn({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, wire]);
+  // (For the button the field draws: the result is read at the tap, and the newest hands are the ones used.)
+  const again = useRef(() => {});
   // The link is closed when the game leaves the screen, and only then.
   useEffect(() => () => phone.close(), [phone]);
   const result = () => {
@@ -387,6 +396,7 @@ function FootGameOn({
       stats: null,
     };
   };
+  again.current = () => onAgain(result());
   return (
     <>
       <Suspense fallback={null}>

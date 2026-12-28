@@ -424,6 +424,9 @@ const _eu = new THREE.Euler();
 const XA = new THREE.Vector3(1, 0, 0);
 
 /** One player: a skinned body on thirteen joints, posed every frame from what the sim says he's doing. */
+/** A move shown early is known again by this: any throw is the throw. */
+const early = (ev: string) => (ev.startsWith("throw:") ? "throw" : ev);
+
 export class Rig {
   root = new THREE.Group();
   private body = new THREE.Group();
@@ -3054,17 +3057,17 @@ export class Stage {
   /** Moves shown with the press, before the game has said so (two phones): the game's own word for one is not shown a second time. */
   private shownEarly = new Map<string, number>();
   early(sim: PlaySim, ev: string) {
-    const at = this.shownEarly.get(ev);
+    const at = this.shownEarly.get(early(ev));
     if (at !== undefined && sim.t >= at && sim.t - at < 0.9) return;
     this.events(sim, [ev]);
-    this.shownEarly.set(ev, sim.t);
+    this.shownEarly.set(early(ev), sim.t);
   }
   events(sim: PlaySim, events: string[]) {
     if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
-      const shown = this.shownEarly.get(ev);
+      const shown = this.shownEarly.get(early(ev));
       if (shown !== undefined) {
-        this.shownEarly.delete(ev);
+        this.shownEarly.delete(early(ev));
         if (sim.t >= shown && sim.t - shown < 1.2) continue;
       }
       this.arena?.event(ev, sim);
