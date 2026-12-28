@@ -11,6 +11,7 @@ import { type Piece, windowThings } from "./corner-windows";
 import { recordThings, shoeThings } from "./corner-shoes";
 import { COURT_WORDS, COURT_X, courtMural } from "./court-mural";
 import { louFine } from "./lou-fine";
+import { laneFronts } from "./lane-fronts";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -42,8 +43,8 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   const M = new THREE.Matrix4();
   /** A rounded block: `out` feet off the wall, at (y, z), `tall` by `wide`, `deep` thick. */
   const block = (out: number, y: number, z: number, deep: number, tall: number, wide: number, s: Surf, tint: THREE.Color, r = 0.08, turn = 0, foot?: number) => {
-    // (Above 25 feet nobody sees a cut edge: a plain box, a quarter of the triangles.)
-    const g = y > 25 ? new THREE.BoxGeometry(deep, tall, wide) : rounded(deep, tall, wide, r);
+    // (Above 25 feet, and on the thinnest pieces, nobody sees a cut edge: a plain box, a quarter of the triangles.)
+    const g = y > 25 || r <= 0.04 ? new THREE.BoxGeometry(deep, tall, wide) : rounded(deep, tall, wide, r);
     M.makeRotationX(turn).setPosition(X + out, y, z);
     S.add(g, s, tint, M, { shift: [(z * 0.37) % 1, (y * 0.23) % 1], ...(foot === undefined ? {} : { foot }) });
     g.dispose();
@@ -142,6 +143,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   S.wall([COURT_X, 0.5, -80], [COURT_X, 0.5, 0], 36.9, "brick", col("#fff2ee").multiplyScalar(1.35), { cell: 6, foot: 0.5 });
 
   const lou = louFine(S);
+  const lane = laneFronts(S);
 
   // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
   const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
@@ -226,7 +228,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou])];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou, ...lane])];
 }
 
 /**
