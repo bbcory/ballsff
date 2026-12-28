@@ -122,7 +122,7 @@ function lineAt(a: number): number {
 }
 /** A cap of hair from the crown to the line. `out`: how far off the skull; `from`, `to`: which part of the way down (1 = the line). */
 function hairCap(out: number, from: number, to: number, curl: number): THREE.BufferGeometry {
-  const half = [0, 0.45, 0.8, 1.05, 1.22, 1.4, 1.52, 1.95, 2.3, Math.PI];
+  const half = [0, 0.45, 0.8, 1.05, 1.22, 1.4, 1.52, 1.95, 2.3, 2.72, Math.PI];
   const around = [...half.slice(1).map((a) => -a).reverse(), ...half];
   const rows = 4, pos: number[] = [];
   for (let j = 0; j < rows; j++)
@@ -177,7 +177,7 @@ export function plainHead({ skin, hair, age, stern, hat, cut, n }: Face): Piece[
   const grey = age > 55;
   const brow = hair.clone().lerp(dark, 0.6);
   if (grey) brow.lerp(new THREE.Color("#8f8984"), 0.55);
-  const beardy = grey ? hair.clone().lerp(new THREE.Color("#a8a29c"), 0.3) : hair.clone().lerp(dark, 0.15).lerp(skin, 0.12);
+  const beardy = grey ? hair.clone().lerp(new THREE.Color("#6f6862"), 0.5) : hair.clone().lerp(dark, 0.15).lerp(skin, 0.12);
   for (const s of [-1, 1]) {
     add(lay(new THREE.CircleGeometry(0.108 * big, 7).scale(1, 0.7 * open, 1), s * gap, eyeY, 0.006), white);
     add(lay(new THREE.CircleGeometry(0.084 * big, 8).scale(1, open, 1), s * gap, eyeY - 0.002, 0.012), iris);
@@ -235,11 +235,11 @@ export function plainHead({ skin, hair, age, stern, hat, cut, n }: Face): Piece[
   if (who.beard) for (const s of [-1, 1]) add(lay(new THREE.PlaneGeometry(0.14, who.beard === "mustache" ? 0.065 : 0.042, 3, 1).rotateZ(-s * 0.3), s * 0.07, -0.232, 0.026), beardy);
   if (cut) {
     const before = out.length;
-    const k = cut === "full" ? 1.16 : who.fade ? 1.035 : 1.075, curl = cut === "full" ? 0.07 : 0;
+    const k = cut === "full" ? 1.16 : 1.095, curl = cut === "full" ? 0.07 : 0;
     if (who.fade && cut === "short") {
-      add(hairCap(1.075, 0, 0.6, 0.012), hair);
-      add(hairCap(1.028, 0.6, 0.82, 0), hair.clone().lerp(skin, 0.35));
-      add(hairCap(1.012, 0.82, 1, 0), hair.clone().lerp(skin, 0.68));
+      add(hairCap(1.095, 0, 0.6, 0.012), hair);
+      add(hairCap(1.075, 0.5, 0.82, 0), hair.clone().lerp(skin, 0.35));
+      add(hairCap(1.06, 0.74, 1, 0), hair.clone().lerp(skin, 0.68));
     } else add(hairCap(k, 0, 1, curl), hair);
     for (const p of out.slice(before)) p.hair = true;
   }
