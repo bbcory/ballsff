@@ -628,9 +628,9 @@ if (LIVE) {
       sign.style.opacity = door || on ? "1" : "0";
     }
     // At DRIP SHOP's door, walking at it: in.
-    if (p.much > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
+    if (p.much > 0 && !me.wait && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
     // At FRESH CUTS' door, or off the kerb toward PACK DAY: that room, as a screen of its own.
-    const room = p.much > 0 ? roomAt(me.x, me.z, goes(p, me.yaw), true) : null;
+    const room = p.much > 0 && !me.wait ? roomAt(me.x, me.z, goes(p, me.yaw), true) : null;
     if (room) visit(room);
   };
   /**
@@ -818,7 +818,7 @@ if (LIVE) {
       cards(rack);
       if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
-    if (p.much > 0 && goesOut(me.x, me.z, way, true)) through(false);
+    if (p.much > 0 && !me.wait && goesOut(me.x, me.z, way, true)) through(false);
   };
   if (walking || PAGE) {
     sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
