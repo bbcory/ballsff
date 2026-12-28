@@ -251,7 +251,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         if (game.word) {
           const far = sim.ball.y > CT.half;
           if (saidAt.current.n !== game.word.n) saidAt.current = { n: game.word.n, far };
-          else if (far !== saidAt.current.far) setLeft(game.word.n);
+          // (The story's own line, n -1e6, is about nobody's end: it stays its few seconds.)
+          else if (far !== saidAt.current.far && game.word.n !== -1e6) setLeft(game.word.n);
         }
         const me = sim.me();
         setOffense(!!me && me.side === 0 && sim.phase === "live");
