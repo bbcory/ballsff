@@ -10,7 +10,7 @@ type V3 = [number, number, number];
 const END = 77;
 
 export function closeStart(k: ReturnType<typeof tools>, right: number): void {
-  const { F, U, L, flats, ledge, palm } = k;
+  const { F, G, M, U, L, flats, ledge, palm } = k;
   const stone = col("#d9cdb8");
   const brick = col("#fff2ee").multiplyScalar(1.15);
   /** `a` to `b`: left to right as you face it. */
@@ -29,5 +29,10 @@ export function closeStart(k: ReturnType<typeof tools>, right: number): void {
   house([-24, 0, END], [-24, 0, 40], 2, L.brickPlain, L.brickBay, true);
   house([right, 0, 40], [right, 0, END], 2, L.coralPlain, L.coralBay, false);
   house([right, 0, END], [-24, 0, END], 1, L.brickPlain, L.brickBay, true);
+  // On the far wall's bare brick: a roll-up garage door with a poster each side (both already on the street's sheets).
+  const mid = (right - 24) / 2;
+  const front = END - 0.15;
+  G.wall([mid + 7, 0.5, front], [mid - 7, 0.5, front], 9.5, M.shutter, { cell: 4 });
+  for (const [dx, i] of [[11.5, right > 28 ? 1 : 4], [-11.5, right > 28 ? 2 : 5]] as const) F.wall([mid + dx + 1.9, 3, front], [mid + dx - 1.9, 3, front], 5.6, L.posters[i]!, { cell: 9 });
   for (const [x, z, h] of [[-33, END + 9, 34], [4, END + 12, 38], [right + 8, END + 8, 31]] as const) palm(x, z, h, [1.5, -1], false);
 }
