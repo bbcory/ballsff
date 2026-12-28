@@ -3,6 +3,7 @@
  * A door that has nothing to do gives the save back as it was, so a late or a repeated answer can't break anything. Pure.
  *
  * arcade           this career was made with the arcade look
+ * agent.signed     the story's agent takes the name of the one he signed with
  * begin            the friend and the fast sophomore are on the team (safe to call twice; scene 1 calls it as well)
  * friend.bond n    the teammate the world follows moves with the story's closeness (one point = ten)
  * friend.star      half a star
@@ -18,6 +19,7 @@
 import type { CareerSave, Fact } from "../../contract";
 import { doVisit } from "../world/hs";
 import { friendSchool, seatGuys } from "../world/guys";
+import { castName } from "../world/run";
 import { signMe } from "../world/pro";
 import { school, schoolsIn } from "../world/schools";
 import type { NflWorld } from "../world/state";
@@ -34,11 +36,19 @@ type Say = string | number | boolean | undefined;
 export function door(s: CareerSave, name: string, value?: Say): CareerSave {
   if (name === "begin") return begin(s);
   if (!worldOf(s).tale) return s;
+  if (name === "agent.signed") return signedWith(s);
   const w = structuredClone(worldOf(s));
   const facts: Fact[] = [];
   if (!open(w, s, name, value, facts)) return s;
   if (name === "arcade") return { ...s, world: w, story: { ...s.story, seen: { ...s.story.seen, ...Object.fromEntries(HAD.map((id) => [id, { at: 0 }])) } } };
   return { ...s, world: w, ...(facts.length ? { facts: [...s.facts, ...facts.map((f) => ({ ...f, s: w.year, at: s.story.step }))] } : {}) };
+}
+
+/** He signed with somebody else than the one in the booth (call.ts): from here on "the agent" is the one he signed with. */
+function signedWith(s: CareerSave): CareerSave {
+  const id = worldOf(s).pre?.agent, p = s.tale?.people["agent"];
+  if (!id || !s.tale || !p) return s;
+  return { ...s, tale: { ...s.tale, people: { ...s.tale.people, agent: { ...p, name: castName(worldOf(s).seed, "agent", id) } } } };
 }
 
 function begin(s: CareerSave): CareerSave {
