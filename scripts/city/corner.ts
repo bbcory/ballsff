@@ -637,6 +637,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
+    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
+    if (town.on && leaves("coral", me.z)) {
+      const over = wayTo("coral", me.x);
+      if (!town.come[over] || town.there[over]?.() === false) me.z = MEET.coral.out + 0.01;
+    }
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
@@ -659,7 +664,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
-    const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
+    const on = town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);

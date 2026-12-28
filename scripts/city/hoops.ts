@@ -249,7 +249,7 @@ if (town.on) {
       town.field.gone();
       const s = await stand("street", rest);
       await rest();
-      await r.compileAsync(s.scene, cam);
+      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
       seen(s);
@@ -277,7 +277,7 @@ if (town.on)
         await new Promise((ok) => requestAnimationFrame(ok));
         since = performance.now();
       });
-      await r.compileAsync(s.scene, cam);
+      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
       seen(s);
