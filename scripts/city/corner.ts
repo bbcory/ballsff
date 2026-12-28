@@ -309,7 +309,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, walks: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
         keep({ dispose: one.gone });
         const [x, y, z, turn] = spot;
-        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" ? y : 1.7) - one.seat : y, z);
+        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" || p.id.startsWith("city-chair") ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
         ghostly(one.ath.root);
