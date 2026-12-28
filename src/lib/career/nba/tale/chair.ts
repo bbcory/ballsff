@@ -216,7 +216,7 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("town", "two-chairs", "talk", "between", all(rookie, g(2)), {
     place: "home",
     lines: [
-      narr("Fresh Cuts. The whole shop is arguing about whether you'll last."), say(BARBER, "Sit down and don't talk. They're talking."),
+      narr("Fresh Cuts. The shop is arguing about whether you'll last."), say(BARBER, "Sit down and don't talk. They're talking."),
       // (Chair two is always for him, chair three never is.)
       ...first("two", say(CHAIR2, (n) => `That's my boy! ${pts(n)} points, and it's only his first month.`, (n) => pts(n) >= 15), say(CHAIR2, "Nah, he's feeling it out. That's smart, he's supposed to.", (n) => pts(n) > 0), say(CHAIR2, "They're saving him, that's all. You don't show everything in month one.")),
       ...first("three", say(CHAIR3, "Man, anybody can score before the other team knows him.", (n) => pts(n) >= 15), say(CHAIR3, "He stood around out there. He stood around in here too.", (n) => pts(n) > 0), say(CHAIR3, "Oh, they've seen him. That's why he's sitting.")),
