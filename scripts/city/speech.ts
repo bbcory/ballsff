@@ -4,13 +4,15 @@
  * Shouted is jagged, whispered is dashed and small, asked has a "?" on its tab; far off there is only a small one with three dots.
  * HTML and SVG over the picture: no draw, and a frame costs no more than moving it. `split`, `kindOf`, `readTime`, `place` are pure.
  */
+import { colorOf } from "@/lib/city/tab-colors";
 import { HAND, SIGN } from "./corner-paint";
+
+// (Who has which color: one table for the street, its stories and the career's pages.)
+export { colorOf };
 
 export type Kind = "say" | "shout" | "whisper" | "ask" | "chip";
 export type Box = readonly [number, number, number, number];
 const INK = "#1b2233", PAPER = "#fff5df";
-const TABS = ["#d94f3d", "#12807f", "#c0731a", "#5b4aa8", "#2f7a46", "#b23a78", "#2c5f9e", "#8a4b2a"];
-export const colorOf = (id: string) => TABS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TABS.length]!;
 export const kindOf = (s: string): Kind => (/^\s*(\(|psst)/i.test(s) ? "whisper" : /!["”]?\s*$/.test(s) ? "shout" : /\?["”]?\s*$/.test(s) ? "ask" : "say");
 /**
  * Up to three short lines stay one bubble. Longer: two, one after the other, cut where one would breathe (after a sentence or a comma,

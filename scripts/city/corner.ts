@@ -49,7 +49,7 @@ import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type T
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { type Box, Speech, readTime, split } from "./speech";
-import { freshCuts } from "./cuts";
+import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { packReady } from "./pack-shop";
@@ -831,6 +831,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
+    if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
     const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
@@ -914,6 +915,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (asked > 0.6) begin();
     return true;
   };
+  let cutsAsked = false;
   let ended = () => {}, dressHim: ((ath: Athlete, dt: number) => void) | undefined;
   /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
   let home: Home | null = null, homing = false, shopAsked: Stand | null = null;

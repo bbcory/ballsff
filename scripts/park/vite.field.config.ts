@@ -1,3 +1,5 @@
+// NO RELOADING (hmr: false): a server that is already running can keep serving a file as it first read it. To compare two
+// versions, start a NEW server after every change, or you compare a file with itself.
 // The Park fields' bench: today's football on a Park field, or on the arena, from the football bench's own page
 // (scripts/athlete/football/field.html), so the two are pictured and timed the same way. Never shipped.
 //   bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.field.config.ts

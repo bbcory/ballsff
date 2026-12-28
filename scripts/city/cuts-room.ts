@@ -43,9 +43,10 @@ export function leatherSeat(c: THREE.Object3D, y: number) {
 
 /**
  * The wall with its mirrors and everything on it and on the counter (in the room only: what is behind it is the room in the glass), and
- * the light on both floors. `faces`: the poster's own pictures of the cuts, hung up as photos.
+ * the light on both floors. `shots`: the poster's own pictures of the cuts, hung up as photos (they may still be empty: drawn later, say so with
+ * `needsUpdate`).
  */
-export async function dressRoom(scene: THREE.Object3D, rooms: THREE.Object3D[], faces: readonly string[]): Promise<void> {
+export function dressRoom(scene: THREE.Object3D, rooms: THREE.Object3D[], shots: readonly THREE.Texture[]): void {
   // The wall, with three holes to see into the glass.
   const holes = [-6.5, 0, 6.5].map((x) => ({ x, y: 5.5, w: x ? 4.4 : 4.6, h: 5.7, r: 1.7 }));
   const shape = new THREE.Shape();
@@ -80,14 +81,11 @@ export async function dressRoom(scene: THREE.Object3D, rooms: THREE.Object3D[], 
   }
 
   // Photos of the house's own cuts: two between each pair of mirrors, one at each end, and three by the door behind you.
-  const loader = new THREE.TextureLoader();
-  const shots = await Promise.all(faces.map((url) => loader.loadAsync(url)));
   const photo = (to: THREE.Object3D, i: number, x: number, y: number, z: number, size: number, lean: number, back = false) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.set(0, back ? Math.PI : 0, lean);
     const t = shots[i % shots.length]!;
-    t.colorSpace = THREE.SRGBColorSpace;
     put(g, rounded(size + 0.16, size + 0.16, 0.1, 0.04, 2), std(back ? NAVY : WOOD, { roughness: 0.4 }), 0, 0, 0);
     put(g, new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, 0, 0.056);
     to.add(g);

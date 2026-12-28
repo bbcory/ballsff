@@ -2,6 +2,20 @@
 import type { Scene } from "./types";
 
 export const NFL_CHAPTER: Scene[] = [
+  // (Nobody picked where he comes from: his play says what he is, later.)
+  {
+    id: "nfl.hs.open-paper", kind: "scene", stage: ["hs"], sport: "nfl", from: "hsCoach", place: "field", rank: 3,
+    if: [{ origin: ["open"] }, { count: "game.win", lte: 0 }, { count: "game.loss", lte: 0 }],
+    beats: [
+      { who: "narrator", t: "The paper printed the whole roster this morning. You're in it, between the punter and an ad for tires. They spelled your name right." },
+      { who: "hsCoach", t: "Two colleges called about you this summer. They both asked how tall you are. That's all they asked." },
+    ],
+    choices: [
+      { id: "said", t: "What did you tell them?", then: [{ who: "hsCoach", t: "To come and measure. One of them laughed. The other one wrote down the date." }], do: [{ rel: "hsCoach", by: 7 }] },
+      { id: "two", t: "Two's a start.", then: [{ who: "hsCoach", t: "It is. Last year the phone rang once, and it was the tire place." }], do: [{ rel: "hsCoach", by: 6 }] },
+      { id: "again", t: "They'll have better questions soon.", then: [{ who: "hsCoach", t: "Good. Get me some answers." }], do: [{ persona: "loud", by: 6 }, { rel: "hsCoach", by: 3 }] },
+    ],
+  },
   {
     id: "nfl.hs.qb-huddle", kind: "scene", stage: ["hs"], sport: "nfl", from: "teammate", place: "field", rank: 2,
     if: [{ pos: ["QB"] }, { last: "won", gte: 1 }, { last: "margin", lte: 8 }],

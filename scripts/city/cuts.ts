@@ -11,7 +11,7 @@ import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { dressRoom, leatherSeat } from "./cuts-room";
-import { alive, loadFull, person } from "./full";
+import { alive, loadFull, person, wardrobe } from "./full";
 import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
@@ -25,12 +25,15 @@ const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;
   #bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:rgba(20,12,10,.72)}
   .row{display:flex;gap:6px;max-width:100%;overflow-x:auto}
   button{font:inherit;color:#20242c;background:#f3e6cc;border:3px solid transparent;border-radius:12px;padding:0;min-width:56px;min-height:48px;cursor:pointer}
-  button img{display:block;width:56px;height:56px}
+  button canvas{position:static;display:block;width:56px;height:56px;border-radius:8px;opacity:.55;transition:opacity .35s}
+  button canvas.there{opacity:1}
   button span{display:block;font-size:10px;padding:1px 2px 2px;white-space:nowrap}
   button[aria-pressed="true"]{border-color:#e8735a;background:#fff}
   #beards button{padding:4px 10px;min-height:44px}
   #out{position:absolute;left:8px;top:8px;min-width:64px;min-height:44px}
-  @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button img{width:48px;height:48px}button{min-width:48px}}`;
+  @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button canvas{width:48px;height:48px}button{min-width:48px}}`;
+/** He stands at the door: what only the chair needs (him at his finest) is asked for now, not once he has tapped. */
+export const cutsAhead = (wear: Outfit): void => void loadFull([0], piecesOf(wear)).catch(() => undefined);
 /**
  * The room, opened inside `host` (a page of its own: cuts-page.ts; from the street: corner.ts). It lives in a sealed box, so its looks touch
  * nothing outside. `out(me)`: he tapped Out, with what is on his head now, if that was changed. The answer closes the room again.
@@ -56,15 +59,16 @@ const me = { hair: "curls", beard: "none", ...has };
 /** Something was cut in here: until then he has the head he came with. */
 let cut = !!has.hair;
 const his = more.own?.look?.hero;
-const you = (): FullPerson => {
-  const plain = plainYou(), hero = plain.look.hero!;
+/** `as`: with that cut instead, for its picture. */
+const you = (as?: string): FullPerson => {
+  const plain = plainYou(as), hero = plain.look.hero!, cut_ = cut || !!as;
   if (!more.own || !his) return plain;
   const bare = { ...more.own.wear, hat: "none" as const };
-  return { ...plain, look: { ...more.own.look, hero: { ...his, hair: cut ? { ...hero.hair, color: his.hair?.color ?? "#1d1512" } : his.hair, beard: cut ? { ...hero.beard, color: his.hair?.color ?? "#1d1512" } : his.beard } } as FullPerson["look"], day: bare, night: bare };
+  return { ...plain, look: { ...more.own.look, hero: { ...his, hair: cut_ ? { ...hero.hair, color: his.hair?.color ?? "#1d1512" } : his.hair, beard: cut_ ? { ...hero.beard, color: his.hair?.color ?? "#1d1512" } : his.beard } } as FullPerson["look"], day: bare, night: bare };
 };
-const plainYou = (): FullPerson => ({
+const plainYou = (as = me.hair): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
-  look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
+  look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === as)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
   // (What you walk the street in, not a shirt of the room's own.)
   // (The cap comes off in the chair, or nobody sees the haircut.)
   day: { ...myOutfit(), hat: "none" }, night: { ...myOutfit(), hat: "none" },
@@ -85,7 +89,22 @@ const [BARBER, TWO, OLD] = [seen("city-barber", "barber"), seen("city-chair1", "
 const tale = more.tale ?? null;
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
 // (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
-await loadFull([0, 1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
+const wears = [you(), BARBER, OLD, TWO, KID].map((p) => p.day);
+const loading = loadFull([1], [...new Set(wears.flatMap(piecesOf))]);
+// (He himself at his finest is four megabytes: he sits there as the others do until they have come, and is swapped then.)
+let fine = false;
+const finest = loadFull([0], piecesOf(wears[0]!)).then(() => void (fine = true));
+finest.catch(() => undefined);
+/** Their paint has only what these five wear in it, not everything there is: ready in a part of the time. */
+const made = <T>(f: () => T): T => {
+  const was = wardrobe.who;
+  wardrobe.who = wears;
+  try {
+    return f();
+  } finally {
+    wardrobe.who = was;
+  }
+};
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -161,6 +180,9 @@ function room() {
   for (const x of [6.8, 10.4]) box(g, [0.2, 1.5, 1], [x, 0.75, 9.6], INK);
   return { g, pole, seats };
 }
+// (One thing at a time, a picture between two: all in one go held the game 0.25 s at the door.)
+const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+await breathe();
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
 r.debug.checkShaderErrors = false;
 const forget = forgetful(r);
@@ -171,6 +193,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color("#7a4438");
 scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
+await breathe();
 const sun = new THREE.DirectionalLight("#fff0d6", 2.2);
 sun.position.set(5, 12, 7);
 sun.castShadow = true;
@@ -179,6 +202,7 @@ Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -6 });
 sun.shadow.normalBias = 0.03;
 scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
 const real = room(), glass = room();
+await breathe();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
 // The mirrors' counter, the jar of blue water and its combs; the wall round them and what hangs on it: cuts-room.ts. In the room only
@@ -197,9 +221,9 @@ front.add(pane);
 /** Somebody in the room and in the glass at once. */
 function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = false) {
   // (The one in the chair is looked at from arm's length: built the finest, curls and all.)
-  const level = p.name === you().name ? 0 : 1;
+  const level = p.name === you().name && fine ? 0 : 1;
   const two = [real, glass].map((room) => {
-    const o = lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, level) : person(p, false, false, level);
+    const o = made(() => (lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, level) : person(p, false, false, level)));
     o.ath.root.position.set(x, y, z);
     o.ath.root.rotation.y = turn;
     room.g.add(o.ath.root);
@@ -207,12 +231,35 @@ function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = 
   });
   return { two, seat: two[0]!.seat, gone: () => two.forEach((o) => (o.ath.root.removeFromParent(), o.gone())), at: (nx: number, nz: number, t: number) => two.forEach((o) => (o.ath.root.position.set(nx, y, nz), (o.ath.root.rotation.y = t))) };
 }
+// (The street's window has shown him the room: what is in it stands before those who sit in it are loaded.)
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+/** The pictures of the cuts: empty at first, drawn one by one once the door is open. Each is on its button and on the walls. */
+const SIDE = 112;
+const pictures = CUTS.map(() => {
+  const c = Object.assign(document.createElement("canvas"), { width: SIDE, height: SIDE }), x = c.getContext("2d")!;
+  x.fillStyle = CREAM;
+  x.fillRect(0, 0, SIDE, SIDE);
+  x.filter = "blur(5px)";
+  x.fillStyle = "#d9c4a0";
+  for (const [cy, rx, ry] of [[50, 24, 30], [118, 48, 32]] as const) (x.beginPath(), x.ellipse(SIDE / 2, cy, rx, ry, 0, 0, 7), x.fill());
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return { c, t };
+});
+dressRoom(front, [real.g, glass.g], pictures.map((p) => p.t));
+/** Every shader of what stands here by now: asked for while the next is being made, and waited for only at the end. */
+const ask = () => void r.compile(scene, camera);
+await breathe();
+ask();
+await loading;
+// (A scene of his career looks at him up close from its first word on, and holds on to who sits there.)
+if (tale || still) await Promise.race([finest.catch(() => undefined), new Promise((ok) => setTimeout(ok, 6000))]);
 let spin = 0, want = 0;
+const coarse = !fine;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
-// (One at a time, a picture between two: all of them in one go held the game 0.25 s at the door.)
-const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+ask();
 await breathe();
 const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75, 0, !!tale);
 await breathe();
@@ -256,7 +303,6 @@ const sweep = () => {
   while (flecks.length > 104) flecks.shift()!.removeFromParent();
 };
 
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
 const head = new THREE.Vector3();
 const framed = () => {
   const [w, h] = [innerWidth, innerHeight];
@@ -313,64 +359,69 @@ async function put(kind: "hair" | "beard", id: string) {
   busy = false;
 }
 
-// The poster: a head for each cut, taken once from the man himself.
-const faces = await (async () => {
+/**
+ * The poster: a head for each cut, taken once from the man himself, one at a time while he already sits there. In a corner of the picture,
+ * before the room is drawn over it, so nobody sees it and the picture's size never changes. The lamp has a shadow of no strength: with it
+ * they are painted by the very shaders the room has, and none is made for them.
+ */
+const poster = async () => {
+  // (From his finest, if that comes soon: at this size one hardly sees which. A slow line never leaves the buttons empty.)
+  await Promise.race([finest.catch(() => undefined), wait(3000)]);
+  if (left) return;
   const shot = new THREE.Scene();
+  shot.background = new THREE.Color(CREAM);
   shot.environment = scene.environment;
   shot.environmentIntensity = scene.environmentIntensity; // (The room's own light, or his skin is paler in the pictures than on him.)
   const lamp = new THREE.DirectionalLight("#fff0d6", 2.2);
   lamp.position.set(5, 12, 7);
+  lamp.castShadow = true;
+  lamp.shadow.intensity = 0;
+  lamp.shadow.mapSize.set(16, 16);
   shot.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), lamp);
   const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
-  const side = 112;
-  r.setPixelRatio(1);
-  r.setSize(side, side, false);
-  // (The head's shaders, waited for in the background: room-ready.ts.)
-  const first = person(you(), false, false, 0);
-  shot.add(first.ath.root);
-  await r.compileAsync(shot, cam);
-  shot.remove(first.ath.root);
-  first.gone();
-  const was = me.hair;
-  const out: string[] = [], before = cut;
-  cut = true;
-  for (const c of CUTS) {
-    // (A picture between two heads, so the game never stands still.)
-    await new Promise((ok) => setTimeout(ok, 0));
-    me.hair = c.id;
-    const o = person(you(), false, false, 0);
+  for (const [i, c] of CUTS.entries()) {
+    // (Never while he is being cut: that is a moment to look at.)
+    do await wait(still ? 0 : 120);
+    while (busy && !left);
+    if (left) return;
+    const o = made(() => person(you(c.id), false, false, fine ? 0 : 1));
     shot.add(o.ath.root);
     o.ath.root.updateMatrixWorld(true);
     const at = o.ath.headAnchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.75, 0));
     cam.position.set(at.x + 0.85, at.y + 0.15, at.z + 3.1);
     cam.lookAt(at);
-    r.setClearColor("#f3e6cc", 1);
+    const k = SIDE / r.getPixelRatio();
+    r.setScissorTest(true);
+    r.setScissor(0, 0, k, k);
+    r.setViewport(0, 0, k, k);
     r.render(shot, cam);
-    const url = r.domElement.toDataURL("image/png");
+    const { c: to, t } = pictures[i]!, x = to.getContext("2d")!;
+    x.filter = "none";
+    x.drawImage(r.domElement, 0, r.domElement.height - SIDE, SIDE, SIDE, 0, 0, SIDE, SIDE);
+    r.setScissorTest(false);
+    r.setViewport(0, 0, innerWidth, innerHeight);
+    r.render(scene, camera);
+    to.className = "there";
+    t.needsUpdate = true;
     shot.remove(o.ath.root);
     o.gone();
-    out.push(url);
   }
-  me.hair = was;
-  cut = before;
-  r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-  return out;
-})();
-await dressRoom(front, [real.g, glass.g], faces);
-const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
+};
+const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly HTMLCanvasElement[]) => {
   const el = sh.getElementById(id)!;
   for (const [i, c] of list.entries()) {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset["kind"] = kind;
     b.dataset["id"] = c.id;
-    b.innerHTML = art ? `<img alt="" src="${art[i]}"><span>${c.name}</span>` : c.name;
+    if (art) b.append(art[i]!, Object.assign(document.createElement("span"), { textContent: c.name }));
+    else b.textContent = c.name;
     b.addEventListener("click", () => void put(kind, c.id));
     el.append(b);
   }
 };
 const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String((cut || !his) && me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
-row("cuts", CUTS, "hair", faces);
+row("cuts", CUTS, "hair", pictures.map((p) => p.c));
 row("beards", CHIN, "beard");
 press();
 let going = false;
@@ -401,6 +452,23 @@ if (more.soap) {
   front.add(w.mesh);
 }
 await roomShaders(r, scene, camera, false);
+// (Everything goes up to the graphics chip under the cover, one of them after the other: all in the first picture, it stood still half a second.)
+{
+  // (Somebody is one step; of the room's own things a handful is.)
+  const all = [...front.children, ...real.g.children, ...glass.g.children].filter((o) => o.visible), steps: THREE.Object3D[][] = [[]];
+  for (const o of all) (o.children.length > 3 || steps.at(-1)!.length > 9 ? steps.push([o]) : steps.at(-1)!.push(o));
+  for (const o of all) o.visible = false;
+  r.setScissorTest(true);
+  r.setScissor(0, 0, 2, 2);
+  for (const some of steps) {
+    for (const o of some) o.visible = true;
+    r.render(scene, camera);
+    await breathe();
+    if (left) break;
+  }
+  for (const o of all) o.visible = true;
+  r.setScissorTest(false);
+}
 // A scene of his career first: the room's own buttons come when it is over.
 const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
 const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.transition = "opacity .4s")));
@@ -413,6 +481,26 @@ const told = tale ? new CutsTale({
 const inGlass = told ? [self, barber, old, two].map((p) => () => p.two[0]!.ath.bones.forEach((b, i) => { const g = p.two[1]!.ath.bones[i]!; g.quaternion.copy(b.quaternion); g.position.copy(b.position); })) : [];
 let mine = !told;
 cover.gone();
+/** Him at his finest, once that is there: made and got ready out of sight, then in his place. */
+const finer = async () => {
+  if (!coarse || tale) return;
+  await finest;
+  while (busy && !left) await wait(100);
+  if (left) return;
+  busy = true;
+  const next = both(you(), 0, Z, Math.PI + spin), roots = next.two.map((o) => o.ath.root);
+  for (const o of roots) o.visible = false;
+  await r.compileAsync(scene, camera);
+  for (const o of roots) o.visible = true;
+  self.gone();
+  self = next;
+  busy = false;
+};
+if (still) await poster();
+else {
+  void finer().catch(() => (busy = false));
+  void poster().catch(() => undefined);
+}
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -438,11 +526,15 @@ const frame = (now: number) => {
 };
 frame(last);
 // (For pictures: put something on him, spin him, and draw.)
-Object.assign(window, { cuts: { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) }, READY: true });
+const hands = { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) };
+Object.assign(window, { cuts: hands, READY: true });
 
 return () => {
   left = true;
   off.abort();
+  // (They reach everything in here: left on the window, the closed room stayed in memory, some 70 MB, until the next visit.)
+  const w = window as { cuts?: unknown };
+  if (w.cuts === hands) delete w.cuts;
   (globalThis as { ARCADE_STILL?: boolean | undefined }).ARCADE_STILL = stillWas;
   r.dispose();
   r.forceContextLoss();
