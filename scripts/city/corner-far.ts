@@ -22,7 +22,7 @@ export interface FarKit {
   farBlock: UV[];
   tower: UV;
   cloud: UV;
-  bar: (a: V3, b: V3, r: number, c: THREE.Color, r2?: number) => void;
+  bar: (a: V3, b: V3, r: number, c: THREE.Color, r2?: number, glow?: THREE.Color) => void;
 }
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Where the lighthouse's lamp is (the scene turns its beam). */
@@ -84,8 +84,10 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     const ring = (r0: number, r1: number, y0: number, y1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
       T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 36, 1, true), c, new THREE.Matrix4().compose(new THREE.Vector3(ax, ay + (y0 + y1) / 2, az), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.72)), more);
     // The bowl: a coral foot, pale stands that lean out, a roof edge that is lit on game nights.
-    ring(172, 176, 14, 44, col("#27324f"));
-    ring(176, 212, 44, 104, col("#e8735a"));
+    ring(172, 176, 14, 44, col("#27324f"), { glow: c3(0.02, 0.034, 0.06) });
+    // (After dark its own band lights it from above: else the band is a ring that floats.)
+    ring(176, 205, 44, 88, col("#e8735a"), { glow: c3(0.035, 0.075, 0.1) });
+    ring(205, 212, 88, 104, col("#e8735a"), { glow: c3(0.03, 0.12, 0.13) });
     // (After dark one band of teal round it, the one Hoops Street sees from near; the stands and their ribs stay to be seen.)
     ring(212, 226, 105.5, 114, col("#27324f"), { glow: c3(0.12, 1.55, 1.3) });
     ring(226, 196, 114, 121, col("#f6efe2"), { glow: c3(0.05, 0.075, 0.12) });
@@ -93,7 +95,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2;
       const [x0, z0, x1, z1] = [ax + Math.cos(a) * 178, az + Math.sin(a) * 178 * 0.72, ax + Math.cos(a) * 215, az + Math.sin(a) * 215 * 0.72];
-      if (Math.sin(a) > -0.15) k.bar([x0, ay + 44, z0], [x1, ay + 105, z1], 3.4, col("#f6efe2"));
+      if (Math.sin(a) > -0.15) k.bar([x0, ay + 44, z0], [x1, ay + 105, z1], 3.4, col("#f6efe2"), undefined, c3(0.06, 0.15, 0.17));
       if (night && Math.sin(a) > 0.1 && i % 2) halos.push({ at: [ax + Math.cos(a) * 175, ay + 26, az + Math.sin(a) * 175 * 0.72 + 2], size: 20, kind: 2, c: c3(1.0, 0.75, 0.4) });
     }
     // Four masts of floodlights, the thing you see from every street.
