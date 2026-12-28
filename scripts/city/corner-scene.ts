@@ -1279,7 +1279,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + Object.keys(MORE_AT).length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...life.sits, ...cast.map((c): [number, number] => [c.x, c.z]), ...Object.values(MORE_AT).map(([x, , z]): [number, number] => [x, z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood: [...life.sits, ...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 
