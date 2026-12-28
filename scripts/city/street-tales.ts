@@ -11,7 +11,7 @@ import { asParent } from "./city-home";
 import { ghostly } from "./ghost";
 import { alive } from "./full";
 import { setLou } from "./lou-stand";
-import { turnIn } from "./notice";
+import { setArm } from "./stances";
 import { type FullPerson, FULL, wear } from "./people";
 import { PANEL, type Panel, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
@@ -119,6 +119,22 @@ export function phone(ath: Athlete, head = false): THREE.Mesh {
   m.rotation.set(0.35, 0, -0.12);
   return m;
 }
+/** Where the wrist is for it, from the head's own joint (heights): before the jaw, not at the ear itself, or the arm would have to fold shut. */
+const WRIST = new THREE.Vector3(-0.142, -0.035, 0.092);
+const _at = new THREE.Vector3();
+/**
+ * The right arm up with the phone, `k` of the way from how it hangs: the elbow down and a little forward, the turn of the palm spread along the forearm, the fingers up behind the
+ * phone. (Pulled there by the wrist alone the elbow folded into a corner, and the sleeve and the wrist stood open.)
+ */
+export function toEar(ath: Athlete, k = 1): void {
+  if (k <= 0) return;
+  const arm = [BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => ath.bones[i]!), was = arm.map((b) => b.quaternion.clone());
+  ath.root.updateMatrixWorld(true);
+  ath.root.worldToLocal(ath.bones[BI.head]!.localToWorld(_at.copy(WRIST).multiplyScalar(ath.H))).divideScalar(ath.H);
+  setArm(ath, 1, { at: [_at.x, _at.y, _at.z], elbow: [-0.45, -1, 0.35], palm: [1, 0.05, -0.25], along: [0.2, 0.94, -0.28] });
+  if (k < 1) arm.forEach((b, i) => b.quaternion.copy(was[i]!.slerp(b.quaternion, k)));
+  ath.root.updateMatrixWorld(true);
+}
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
 export interface Cast { room: TownRoom; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
 const [CREAM, CORAL, SAND, TEAL] = ["#f3e6cc", "#e8735a", "#d8c39a", "#1f8f95"];
@@ -150,7 +166,7 @@ export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D,
   one.ath.root.position.set(x, y, z);
   one.ath.root.rotation.y = turn;
   one.step(1 / 60, 0);
-  if (p.reach?.[1] === EAR) phone(one.ath);
+  if (p.reach?.[1] === EAR) toEar(one.ath), phone(one.ath);
   ghostly(one.ath.root);
   const thing = c.with?.();
   if (thing) {
@@ -208,13 +224,7 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
         k = Math.min(1, Math.max(0, k + (over ? -dt : dt) * 2));
         it ??= phone(ath, true);
         it.visible = k > 0.9;
-        ath.stretch(1, ath.bones[BI.head]!.localToWorld(BY_HEAD.clone().multiplyScalar(ath.H)), k * k * (3 - 2 * k));
-        // (Fingers up along the phone, not across his mouth.)
-        ath.root.updateMatrixWorld(true);
-        const hand = ath.bones[BI.handn]!, a = hand.getWorldPosition(new THREE.Vector3()), b = ath.bones[BI.fingn]!.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
-        const up = new THREE.Vector3(0.15, 1, 0.12).transformDirection(ath.bones[BI.head]!.matrixWorld);
-        const by = new THREE.Vector3().crossVectors(b, up);
-        if (by.length() > 0.01) turnIn(hand, by.normalize(), b.angleTo(up) * k);
+        toEar(ath, k * k * (3 - 2 * k));
         if (over && k === 0) it.removeFromParent();
       },
       ends: () => void ((over = true), it?.removeFromParent()),
