@@ -3,6 +3,7 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { thin } from "./tale/waiting";
 import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
@@ -251,14 +252,16 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
   const look = (x: CareerSave) => ({ people: k.world.people(x.world), points: x.player.points, ...(k.world.toward ? { toward: k.world.toward(x.world) } : {}) });
-  return { save: tellGear(k, save, notes), notes, facts: step.facts, ...(drill ? { practice: practiceOf(look(s), look(mid), input?.score ?? SKIPPED, input?.score !== undefined && !o?.skipped) } : {}), points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
+  return { save: waitingThin(k, tellGear(k, save, notes), n > 0), notes, facts: step.facts, ...(drill ? { practice: practiceOf(look(s), look(mid), input?.score ?? SKIPPED, input?.score !== undefined && !o?.skipped) } : {}), points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
 }
 
 /** A game in the new story's words. */
 const taleGame = (r: GameResult, started = r.role?.starter ?? false) => ({ won: r.won, margin: r.score[0] - r.score[1], stats: r.stats, started });
 /** He is about to play: what the new story has to say before this game, in the queue. */
 export const beforeGame = (k: Kit, s: CareerSave, todo: string): CareerSave =>
-  !s.tale || !k.tale ? s : !spreads(k.tale, s) ? taleBefore(k.tale, k, s, todo) : spread(k.tale, s, taleBefore(k.tale, k, gathered(s), todo), { games: 0, inSeason: true });
+  !s.tale || !k.tale ? s : waitingThin(k, !spreads(k.tale, s) ? taleBefore(k.tale, k, s, todo) : spread(k.tale, s, taleBefore(k.tale, k, gathered(s), todo), { games: 0, inSeason: true }), false);
+/** No more than three scenes wait to be read (tale/waiting.ts). */
+const waitingThin = (k: Kit, s: CareerSave, game: boolean): CareerSave => (s.tale && k.tale ? thin(k.tale, s, k.world.now(s.world, s.player).stage, game) : s);
 const gameAhead = (k: Kit, s: CareerSave): boolean => k.world.now(s.world, s.player).todos.some((t) => t.kind === "game");
 
 /** How well he's taught: his staff, and how much film he watches. */
@@ -321,7 +324,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   mid2 = { ...mid2, story: { ...mid2.story, last: { won: r.won, score: r.score, stats: r.stats, stage: now.stage, foe: ask.them.name, started: ask.role.starter, at: mid2.facts.length } } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];
-  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), ...(o?.show && s.player.climb ? { overall: { from: ovrOf(k, s.player), to: ovrOf(k, save.player), toward: save.player.climb?.f ?? 0 } } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
+  return { save: waitingThin(k, tellGear(k, save, notes), true), ...(goalPay ? { goalPay } : {}), ...(o?.show && s.player.climb ? { overall: { from: ovrOf(k, s.player), to: ovrOf(k, save.player), toward: save.player.climb?.f ?? 0 } } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean; show?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);

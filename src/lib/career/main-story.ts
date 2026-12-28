@@ -20,7 +20,7 @@ export function mainStory(save: CareerSave, history: SeasonLine[], stage: string
   const fact = (k: string) => save.facts.some((f) => f.k === k);
   if (fact("hof")) return { pct: 100, chapter: "The whole story" };
   const league = barOf(save, stage === "retired");
-  if (stage === "retired") return { pct: league ? league.pct : 90, chapter: "The goodbye" };
+  if (stage === "retired") return { pct: league ? league.pct : 90, chapter: "The Last One" };
   // (In the league before its first season has been opened: the rookie's chapter, at its start.)
   if (stage === "pro") return league ? { pct: league.pct, chapter: league.name } : { pct: barAt("chair", 0).pct, chapter: barAt("chair", 0).name };
   // (No further than the season left it: a basketball player can still pull out and go back.)
