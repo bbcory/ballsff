@@ -41,7 +41,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
+import { CAM, OUT_VIEW, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
@@ -741,8 +741,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       town.back?.();
       sound.room(null);
       const [x, z, heading] = ROOMS[room];
-      Object.assign(me, { x, z, heading, yaw: heading, back: CAM.back, door: null, wait: true });
-      hand!.look(heading);
+      Object.assign(me, { x, z, heading, yaw: OUT_VIEW, back: CAM.back, door: null, wait: true });
+      hand!.look(OUT_VIEW);
       away = false;
       tellWithin(false);
       stride(0, hour());
@@ -826,9 +826,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const [x, z, heading] = inn ? (his ? HOME_IN : IN_AT) : leaving ? ROOMS["YOUR PLACE"] : OUT_AT;
     sound.life("door", 0, 0.1);
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
-    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
+    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : OUT_VIEW, back: CAM.back, door: null, rack: "", wait: true });
     // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
-    hand!.look(inn ? heading : Math.PI + 1.2);
+    hand!.look(inn ? heading : OUT_VIEW);
     now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();
