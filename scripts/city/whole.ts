@@ -77,7 +77,8 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   // Those that touch are one thing, as long as together they stay one: a bench's boards, legs and back.
   const up = Int32Array.from(box, (_, i) => i), whole = box.map((b) => [...b] as B6), cells = new Map<string, number[]>(), CELL = 4;
   const stands = parked.map((p) => [p.x0, p.x1, 0, 10, p.z0, p.z1] as B6), parkedAs: number[] = [];
-  const inParked = (b: B6) => stands.findIndex((p) => mid(b, 0) > p[0] - 1 && mid(b, 0) < p[1] + 1 && mid(b, 4) > p[4] - 1 && mid(b, 4) < p[5] + 1 && b[3] - b[2] > 0.3 && b[2] < OVER && across(b) < 16);
+  // (Flat on the ground is the street's; thin but up off it, a mirror's stalk or a door's handle, is the car's: left behind, it hung in the air.)
+  const inParked = (b: B6) => stands.findIndex((p) => mid(b, 0) > p[0] - 1 && mid(b, 0) < p[1] + 1 && mid(b, 4) > p[4] - 1 && mid(b, 4) < p[5] + 1 && (b[3] - b[2] > 0.3 || b[2] > 0.5) && b[2] < OVER && across(b) < 16);
   const of_ = box.map(inParked);
   const order = box.map((_, i) => i).filter((i) => of_[i]! < 0 && small(box[i]!)).sort((i, j) => size(box[j]!) - size(box[i]!));
   for (const i of order) {
