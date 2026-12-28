@@ -650,7 +650,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       sign.style.opacity = door || on ? "1" : "0";
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
-    const at = p.much > 0 ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
+    const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
     me.knock = at ? me.knock + dt : 0;
     if (at && me.knock >= 0.25) enter(at);
   };
@@ -846,7 +846,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       cards(rack);
       if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
-    if (p.much > 0 && goesOut(me.x, me.z, way, true)) through(false);
+    if (p.much > 0 && !me.wait && goesOut(me.x, me.z, way, true)) through(false);
   };
   if (walking || PAGE) {
     sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";

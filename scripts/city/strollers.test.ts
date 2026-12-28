@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { gone, he } from "./notice";
-import { Loop, Strollers, WIDE } from "./strollers";
+import { Loop, Patience, Strollers, WIDE } from "./strollers";
 
 const figs = { walker: () => undefined };
 /** People on a pavement and across a road, each on a way of their own. */
@@ -74,5 +74,20 @@ describe("those who walk in the City", () => {
     }
     expect(least).toBeGreaterThan(1.7);
     expect(z).toBeGreaterThan(35);
+  });
+  it("the porter waits with his truck while he is in the way, and is on time again afterwards", () => {
+    const at = (t: number) => ({ x: 0, z: t * 4, turn: 0 });
+    const p = new Patience(at, 2.4);
+    put(0, 30);
+    let least = 99;
+    let t = 0;
+    for (; t < 14; t += 1 / 60) {
+      p.time(t);
+      least = Math.min(least, Math.abs(30 - at(p.now).z));
+    }
+    expect(least).toBeGreaterThan(3.5);
+    put(9, 30);
+    for (; t < 40; t += 1 / 60) p.time(t);
+    expect(t - p.now).toBeLessThan(0.05);
   });
 });

@@ -5,6 +5,7 @@ import { type Hours, Twin } from "./corner-kit";
 import { CityFigures, strideOf } from "./figures";
 import { FIGURES, type FigureLook } from "./people";
 import { DOOR, doorAt, riderAt, RIDERS } from "./ride";
+import { Patience } from "./strollers";
 
 const like = (id: string, o: Partial<FigureLook>): FigureLook => ({ ...FIGURES.find((f) => f.id === id)!, ...o });
 const LOOKS: readonly FigureLook[] = [
@@ -29,6 +30,8 @@ export async function tramLife(o: { rest?: () => Promise<void> | void; group: TH
   const figs = await CityFigures.of(LOOKS.map((look) => ({ look, x: 0, z: 900, turn: 0, pose: "walk" as const })), o.light, o.keep, o.night, true, o.rest ?? (() => undefined));
   o.group.add(figs.group);
   const steps = LOOKS.map(strideOf);
+  // (With somebody in their way they wait, a moment: the tram doesn't.)
+  const each = LOOKS.map((_, i) => new Patience((t) => { const p = riderAt(i, t); return p && p.z > DOOR.z + 1.5 ? p : null; }, 0, 3));
   return {
     tick(t: number) {
       const k = doorAt(t), e = k * k * (3 - 2 * k);
@@ -36,12 +39,12 @@ export async function tramLife(o: { rest?: () => Promise<void> | void; group: TH
       left.position.set(x - half / 2 - e * (half - 0.15), y, z + 0.2);
       right.position.set(x + half / 2 + e * (half - 0.15), y, z + 0.2);
       LOOKS.forEach((_, i) => {
-        const p = riderAt(i, t);
+        const p = riderAt(i, each[i]!.time(t));
         if (!p) return figs.walker(i, 0, 900, 0, -1);
         figs.walker(i, p.x, p.z, p.turn, p.gone / (steps[i]! * (RIDERS[i]!.runs ? 1.5 : 1)), p.how);
         figs.lift(i, p.y);
       });
     },
-    movers: (t: number): [number, number][] => RIDERS.flatMap((_, i) => { const p = riderAt(i, t); return p && p.z > DOOR.z ? [[p.x, p.z] as [number, number]] : []; }),
+    movers: (_t: number): [number, number][] => RIDERS.flatMap((_, i) => { const p = riderAt(i, each[i]!.now); return p && p.z > DOOR.z ? [[p.x, p.z] as [number, number]] : []; }),
   };
 }
