@@ -522,7 +522,7 @@ export function make(
           for (int i = 0; i < 2; i++) {
             vec2 mid = (vFl.xz - vec2(0.0, -uSize.y * (float(i) * 0.5 + 0.25))) * vec2(0.8, 1.0);
             float m2 = dot(mid, mid) / (uSize.x * uSize.x * 0.14);
-            pools = max(pools, 0.62 / (1.0 + m2 * m2 * m2));
+            pools = max(pools, 0.72 / (1.0 + m2 * m2 * m2));
           }` : ""}
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
@@ -534,7 +534,7 @@ export function make(
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
           float under = min(pools, ${S ? "0.95" : "1.15"}) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
-          outgoingLight += (paint + ${S ? "0.028" : "0.022"}) * ${S ? "vec3(2.0, 1.12, 0.36)" : "vec3(1.85, 1.15, 0.45)"} * under;
+          outgoingLight += (paint + ${S ? "0.036" : "0.022"}) * ${S ? "vec3(2.75, 1.6, 0.52)" : "vec3(1.85, 1.15, 0.45)"} * under;
           // The painted lines and numbers come up clean white where a lamp stands over them.
           float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
           outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under${S ? " * 0.7" : ""} + spot * 0.6, 0.0, 1.0));
