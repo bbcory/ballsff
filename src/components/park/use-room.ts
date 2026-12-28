@@ -201,6 +201,7 @@ export function useParkRoom({
   );
   const wire = useRef<ParkWire | null>(null);
   const room = useRef<ParkRoom | null>(null);
+  const known = useRef(new Map<string, string>());
   const [st, setSt] = useState<RoomState | null>(null);
   /** The game this phone has already played, so a finished game doesn't start again by itself. */
   const [played, setPlayed] = useState(-1);
@@ -377,6 +378,10 @@ export function useParkRoom({
     ? [...go.ids, ...(go.away ? [...Array(ROOM.seats - go.ids.length).fill(""), ...go.away] : [])]
     : [];
   const member = (id: string) => st?.members.findIndex((m) => m.id === id) ?? -1;
+  // Names as last heard: the list can lose somebody in the middle of a game (his phone put away, or this one), and a game's
+  // screen must go on calling him by his name.
+  for (const [k, m] of (st?.members ?? []).entries()) if (shown[k]) known.current.set(m.id, shown[k]!);
+  const called = (id: string) => shown[member(id)] ?? known.current.get(id) ?? "A player";
   return {
     at: st ? st.at : "door",
     code: st?.code ?? "",
@@ -394,7 +399,7 @@ export function useParkRoom({
             code: st.code,
             go,
             me,
-            names: seatIds.map((id) => (id ? (shown[member(id)] ?? "A player") : "Computer")),
+            names: seatIds.map((id) => (id ? called(id) : "Computer")),
             outfits: seatIds.map((id) => (id ? st.members[member(id)]?.outfit : undefined)),
             cards: seatIds.map((id) => (id ? st.members[member(id)]?.card : undefined)),
             seat: seatIds.indexOf(me.id),
@@ -534,7 +539,7 @@ export function useParkRoom({
                       ? [
                           {
                             id,
-                            name: shown[member(id)] ?? "A player",
+                            name: called(id),
                             mine: (k >= ROOM.seats ? 1 : 0) === myTeam,
                             s,
                           },
