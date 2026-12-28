@@ -7,7 +7,7 @@ import { col } from "@/components/park/courts/kit";
 import type { tools } from "./hoops-tools";
 
 type V3 = [number, number, number];
-const END = 86;
+const END = 77;
 
 export function closeStart(k: ReturnType<typeof tools>, right: number): void {
   const { F, U, L, flats, ledge, palm } = k;
