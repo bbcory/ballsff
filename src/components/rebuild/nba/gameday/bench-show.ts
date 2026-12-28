@@ -13,7 +13,7 @@ import type { Ent, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { has, want } from "../../athlete/packs";
 import type { Guest } from "./court3d";
 import { standIn, type HoopShot } from "./pregame/basketball-show";
-import { benchLook } from "./scene-faces";
+import { awayAt, benchLook, type SceneLooks } from "./scene-faces";
 
 /** A basket that went in while he sat: which team, how many points, and when in the scene (0…1). */
 export interface AsidePlay {
@@ -77,7 +77,7 @@ export function shownPlays(plays: AsidePlay[], T: number, until = T - RISE - WAL
 }
 
 /** `null` when he can't be shown (he isn't one of the ten, or there is no move to sit him down with). */
-export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
+export function benchShow(sim: HoopSim, a: Aside): (HoopShot & { faces?: () => SceneLooks }) | null {
   // (His night is over: he isn't one of the ten any more, so he is shown in place of one of his own.)
   const me = sim.ents.find((e) => e.pl.id === a.id) ?? sim.ents.find((e) => e.team === a.team) ?? null;
   const his = sim.rosters[a.team].find((p) => p.id === a.id);
@@ -187,7 +187,11 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
     cues,
     cam,
     // (The lead as the board has it: nothing on his face against what is happening.)
-    faces: () => new Map([[me.i, { f: benchLook(now, { ...onFace, lead: sim.score[a.team] - sim.score[a.team ? 0 : 1] }), ball: true }]]),
+    faces: () => {
+      const lead = sim.score[a.team] - sim.score[a.team ? 0 : 1];
+      const away = awayAt(now, { ...onFace, lead });
+      return new Map([[me.i, { f: benchLook(now, { ...onFace, lead }), ball: away < 0.2, away }]]);
+    },
     step(t) {
       now = t;
       const face = -Math.PI / 2;

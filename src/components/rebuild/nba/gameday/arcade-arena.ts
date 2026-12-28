@@ -852,9 +852,10 @@ export class ArcadeArena {
         [19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)],
         [75, k.main],
       ] as const) {
-        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts.)
+        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts. And the one beside it: a
+        // figure there was a great dark head right behind his.)
         for (let i = 0; i < 9; i++)
-          if (i !== (z === 19 ? 8 : 0)) near.push({
+          if (i !== (z === 19 ? 8 : 0) && i !== (z === 19 ? 7 : 1)) near.push({
             x: 32.3,
             y: 0.45,
             z: z - 11.2 + i * 2.8,
@@ -1165,6 +1166,9 @@ export class ArcadeArena {
         void main() {
           vec3 p = position; vec3 n = normal;
           vec3 seat = instanceMatrix[3].xyz;
+          // (On the bench, close to the camera beside real players, their heads are a player's size, not the crowd's.)
+          if (step(30.5, seat.x) * step(seat.y, 0.6) > 0.5 && position.y > 2.55 && abs(aArm) < 0.5 && aPart < 5.5 && (aPart > 0.5 || position.y > 2.8)) p = vec3(0.0, 2.7, 0.04) + (p - vec3(0.0, 2.7, 0.04)) * 0.72;
+          if (step(30.5, seat.x) * step(seat.y, 0.6) > 0.5 && aPart > 8.5) p = vec3(0.0, 2.7, 0.04) + (p - vec3(0.0, 2.7, 0.04)) * 0.72;
           float ph = aMood.y * 6.2832;
           // Loud, or the wave coming round: up they go.
           float turn = atan(seat.x, seat.z - 47.0);

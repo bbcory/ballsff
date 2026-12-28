@@ -9,7 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
-import { SceneFaces } from "./scene-faces";
+import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
@@ -2662,7 +2662,7 @@ export class Court3D {
     return !!this.arc && !!this.arena && this.quality <= 1;
   }
   /** One picture of it, drawn with the scene's own stand-in for the game. */
-  before(shot: HoopShot, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
+  before(shot: HoopShot & { faces?: () => SceneLooks }, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
     const view = shot.view;
     this.staged = cam;
     if (cut) {
@@ -3338,6 +3338,7 @@ export class Court3D {
     }
 
     if (!draw) return;
+    if (this.staged) this.faces.heads(this.cam.position);
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
     if (this.picture) {

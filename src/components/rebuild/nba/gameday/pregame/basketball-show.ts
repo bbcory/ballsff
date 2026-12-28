@@ -5,7 +5,6 @@
  * never touched: the court draws a stand-in with the same ten men (court3d.ts `before`), and the game then starts as it always
  * does. The team that wins the tip is the one the game has already given the ball.
  */
-import { huddleLook, lineLook, starLook, type SceneLooks } from "../scene-faces";
 import type { Cue, Shot } from "@/components/rebuild/gameday/pregame/opening";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
@@ -25,10 +24,7 @@ export interface ShowCam {
   /** Whether there is a ball to see. */
   ball: boolean;
 }
-export type HoopShot = Shot<HoopSim, ShowCam> & {
-  /** Who wears what face at the moment last stepped to (arcade). */
-  faces?: () => SceneLooks;
-};
+export type HoopShot = Shot<HoopSim, ShowCam>;
 
 interface Place {
   x: number;
@@ -96,9 +92,7 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
   const spots = line.map((i, k) => ({ i, side: k % 2 ? 1 : -1, z: MID - 3 + Math.floor(k / 2) * 5.4 + (k % 2) * 0.5 }));
   const wide = feet(sim.ents[star]!) * 0.41;
   const one = standIn(sim, quarter);
-  let inAt = 0;
   const hands: HoopShot = {
-    faces: () => new Map([[star, { f: starLook(inAt, TIMES.hands) }], ...line.map((i, k) => [i, lineLook(k, inAt, TIMES.hands)] as const)]),
     T: TIMES.hands,
     view: one.view,
     cues: [
@@ -109,7 +103,6 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
     ],
     cam: (t) => ({ at: [2.6 - t * 0.7, 3.4 + t * 0.25, MID + 19 + t * 2.2], look: [0, 4.1, MID - 3 + t * 5], men: 0.95, down: 1, ball: false }),
     step(t) {
-      inAt = t;
       const z = FROM + RUN * t;
       put(one.ents[star]!, { x: 0, z, vz: RUN, yaw: 0 });
       for (const s of spots) {
@@ -124,9 +117,7 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
 
   // ── hands in, and break ───────────────────────────────────────────────────
   const two = standIn(sim, quarter);
-  let inHuddle = 0;
   const huddle: HoopShot = {
-    faces: () => new Map([home, road].flatMap((men, t) => men.map((i, k) => [i, { f: huddleLook(k, t === 0, inHuddle, TIMES.huddle, i === star) }] as const))),
     T: TIMES.huddle,
     view: two.view,
     cues: [...home.map((i) => cue(i, "pg_hands", 0, { from: 12 / 61, in: 0.01 })), ...road.map((i) => cue(i, "pg_huddle", 0, { in: 0.01 }))],
@@ -136,8 +127,7 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
       // (From above at first, so the hands are seen; down among them as they break.)
       return { at: [Math.sin(a) * r, 11.2 - t * 3.4, MID + Math.cos(a) * r], look: [0, 4.0 + t * 0.9, MID], men: 0.95, down: 1, ball: false };
     },
-    step(t) {
-      inHuddle = t;
+    step() {
       home.forEach((i, k) => put(two.ents[i]!, ring(5, k, 2.95, 0, MID)));
       road.forEach((i, k) => put(two.ents[i]!, ring(5, k, 2.95, -4, MID - 27, 0.3)));
       setBall(two.ball, 0, 3, MID);
