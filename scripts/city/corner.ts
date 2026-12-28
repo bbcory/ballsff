@@ -34,6 +34,7 @@ import { hisRoom } from "./his-room";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
+import { drawnOnly } from "./drawn";
 import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
@@ -183,7 +184,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
   }
   town.mark("walls and signs are painted");
-  const place = await corner({ ...(rest ? { rest } : {}), ...(waits ? { later: (job) => void jobs.push(job) } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
+  // (Only what is drawn blocks: drawn.ts.)
+  let folkIn = !waits;
+  const inStreet = new Set<string>();
+  const place = await corner({ ...(rest ? { rest } : {}), ...(waits ? { later: (job) => void jobs.push(async (rest) => (await job(rest), void (folkIn = true))) } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
   Object.assign(stats, place.counts);
@@ -195,6 +199,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   scene.environmentIntensity = night ? 0.12 : 0.3;
   /** Somebody and the dark under them, at the place the view gives them. */
   const both = (id: string, root: THREE.Object3D, dark: THREE.Object3D | null, lift = 0) => {
+    inStreet.add(id);
     const two = place.both[id];
     if (two)
       places.push((upright) => {
@@ -443,12 +448,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         frame();
       }
     },
-    others: [
-      ...Object.entries(place.spots)
+    get others() {
+      const named = Object.entries(place.spots)
         .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
-        .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 })),
-      ...place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })),
-    ],
+        .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 }));
+      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (id) => inStreet.has(id), () => folkIn);
+    },
     walkers: (t) => [...rovers.map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
       // (In one town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
@@ -518,7 +523,8 @@ if (q.get("save")) {
   await fetch(`/shot?name=${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((b2) => ok(b2!))) }).catch(() => undefined);
 }
 if (!town.on) document.title = "done";
-waiting?.remove();
+// (In one town the cover stays until the people are there too: town-page.ts takes it away.)
+if (!town.on) waiting?.remove();
 town.mark("first picture drawn");
 
 // ── moving, and measured ─────────────────────────────────────────────────
@@ -818,8 +824,8 @@ if (LIVE) {
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
     Object.assign(town, {
-      // (Each of them waits for a picture to spare: town-page.ts says when. Till then they stay as they are.)
-      later: () => now.later(async () => void (await town.calm?.())),
+      // (One picture drawn between two of them, whatever the thumb does.)
+      later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.coral = {

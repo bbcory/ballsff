@@ -37,8 +37,6 @@ export interface Town {
   field?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
   /** Beside Coral Street stands Hoops Street or the football part: the one he walks toward (hoops.ts builds it, and lets the other go). */
   beside?: (part: Part) => Promise<void>;
-  /** Comes back when there is a picture to spare: the thumb off the screen and pictures coming quickly (pace.ts). */
-  calm?: () => Promise<void>;
   /** He is walking up toward this part: its code is fetched now, and not before. */
   fetch?: (part: Part) => void;
   /** Coral Street's eight people in full: after he can walk. */
