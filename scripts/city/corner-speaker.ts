@@ -2,7 +2,7 @@
  * The loudspeaker on Coral Street, by the court's gate: after dark two people dance beside it (stances.ts, Groove). Where it stands, how much of it
  * reaches him and from which side, and where its loop has to be for their feet to fall on its beat.
  */
-export const SPEAKER = { x: 16.9, z: -32.6 };
+export const SPEAKER = { x: 24.3, z: -39 };
 /** Their beat: 1.9 steps a second (114 a minute), on the page's own clock. A step lands at (k + 0.5) / BEATS seconds. */
 export const BEATS = 1.9;
 /** Eight bars of four. */

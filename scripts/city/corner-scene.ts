@@ -31,6 +31,7 @@ import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
 import { facedSpot, CityFigures, standsAs, strideOf, type Spot } from "./figures";
 import type { WayName } from "./stances";
+import { SPEAKER } from "./corner-speaker";
 import { Comings } from "./comings";
 import { ofWalkers, weather, type Under } from "./rain";
 import { shower } from "./day-parts";
@@ -1156,7 +1157,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
   {
-    const [x, z] = [24.3, -39];
+    const { x, z } = SPEAKER;
     slab(x - 0.7, x + 0.7, 0.5, 1.5, z - 0.95, z + 0.95, col("#9a6f42"));
     slab(x - 0.6, x + 0.6, 1.5, 4.1, z - 0.8, z + 0.8, col("#20262e"));
     for (const [y, r] of [[2.25, 0.56], [3.4, 0.34]] as const) T.add(new THREE.CylinderGeometry(r, r, 0.08, 14).rotateZ(Math.PI / 2), col("#4a5564"), at(x - 0.62, y, z)), T.add(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.1, 10).rotateZ(Math.PI / 2), col("#e8735a"), at(x - 0.64, y, z), { glow: c3(1.5, 0.6, 0.35) });
