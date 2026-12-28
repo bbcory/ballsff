@@ -107,7 +107,7 @@ const round = (n: number): [number, number, number][] => Array.from({ length: n 
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 });
 
-export async function bake(root: THREE.Object3D, area: Area, sun: readonly [number, number, number] | null, /** How fine, in feet, and how far something still darkens: a room is smaller than a street. */ [CELL, NEAR]: readonly [number, number] = [0.75, 8]): Promise<{ bytes: Uint8Array; says: Record<string, unknown> }> {
+export async function bake(root: THREE.Object3D, area: Area, sun: readonly [number, number, number] | null, /** How fine, in feet, and how far something still darkens: a room is smaller than a street. */ [CELL, NEAR]: readonly [number, number] = [0.75, 8], /** Lamps in a room: a spot of light each, how strong in each colour. */ lamps: readonly { p: [number, number, number]; c: [number, number, number] }[] = []): Promise<{ bytes: Uint8Array; says: Record<string, unknown> }> {
   root.updateMatrixWorld(true);
   const tris: number[] = [], shines: { p: [number, number, number]; c: [number, number, number]; n: [number, number, number] }[] = [];
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], one = new THREE.Matrix4(), all = new THREE.Matrix4();
@@ -234,6 +234,17 @@ export async function bake(root: THREE.Object3D, area: Area, sun: readonly [numb
       if (l > REACH || cos < 0.05) continue;
       if (F.cast(X, Y, Z, dx / l, dy / l, dz / l, l - 0.4, true) < l - 0.45) continue;
       const w = ((cos + 0.25) / 1.25) * (1 - (l / REACH) ** 2) ** 2 / (Math.PI * Math.max(2.2, l * l));
+      for (let k = 0; k < 3; k++) glow[((z * m[1] + y) * m[0] + x) * 3 + k]! += e.c[k]! * w;
+    }
+    await breathe();
+  }
+  for (const e of lamps) {
+    for (let z = 0; z < m[2]; z++) for (let y = 0; y < m[1]; y++) for (let x = 0; x < m[0]; x++) {
+      const [dx, dy, dz] = [area.x0 + (x + 0.5) * WIDE - e.p[0], area.y0 + (y + 0.5) * WIDE - e.p[1], area.z0 + (z + 0.5) * WIDE - e.p[2]], l = Math.hypot(dx, dy, dz) || 0.1;
+      // (A lamp is as big as a head: seen from three spots of it, its shadows have soft edges.)
+      let see = 0;
+      for (const [a, b] of [[0, 0], [0.5, 0.3], [-0.5, -0.3]] as const) see += F.cast(e.p[0] + a, e.p[1], e.p[2] + b, dx / l, dy / l, dz / l, l - 0.5, true) >= l - 0.55 ? 1 / 3 : 0;
+      const w = (see * (dy < 0 ? 1 : 0.35)) / (1 + (l / 5) ** 2);
       for (let k = 0; k < 3; k++) glow[((z * m[1] + y) * m[0] + x) * 3 + k]! += e.c[k]! * w;
     }
     await breathe();
