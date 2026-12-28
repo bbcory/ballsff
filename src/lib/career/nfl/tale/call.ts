@@ -377,6 +377,7 @@ export const CALL: Moment[] = [
   }),
   scene("signed-other", {
     kind: "phone", title: (n) => n.tale.people["agent"]?.name ?? "A text", if: all(done("agent"), seen("booth"), (n) => pre(n).agent !== booth(n)),
+    do: [{ world: "agent.signed" }],
     lines: [agent("Heard."), agent("Good people. Read page nine."), agent("Keep the napkin.")],
   }),
   scene("two-of-everything", {
