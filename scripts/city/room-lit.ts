@@ -48,14 +48,16 @@ export function slabOf(keep: Keep, s: Surf, tint: string, a: readonly [number, n
 }
 
 export interface Lamp { at: readonly [number, number, number]; /** What it points at. */ to: readonly [number, number, number]; color?: string; much?: number }
-/** The room's lamps, each with its shadow, and the little light that is everywhere. */
+/** Do the lamps throw shadows? They look better with them, but each shop's shaders then take half as long again to make, the first time through its door. */
+const SHADOWS = false;
+/** The room's lamps, each with its shadow (SHADOWS), and the little light that is everywhere. */
 export function roomLamps(scene: THREE.Object3D, r: THREE.WebGLRenderer, lamps: readonly Lamp[], night: boolean, o: { sky?: string; ground?: string; all?: number } = {}): void {
-  r.shadowMap.enabled = true;
+  r.shadowMap.enabled = SHADOWS;
   for (const l of lamps) {
     const s = new THREE.SpotLight(l.color ?? "#ffd9a0", l.much ?? 260, 0, 1.18, 0.85, 1.7);
     s.position.set(...l.at);
     s.target.position.set(...l.to);
-    s.castShadow = true;
+    s.castShadow = SHADOWS;
     s.shadow.mapSize.set(1024, 1024);
     s.shadow.radius = 5;
     s.shadow.normalBias = 0.04;
