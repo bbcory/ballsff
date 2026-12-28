@@ -18,6 +18,8 @@ import { asThemselves, theirWay } from "@/lib/career/tale/cast";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
+import { stretchEnd } from "./stretch-sound";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { flowOn, guardOn, playsOn, readOn, stuntsOn } from "@/components/rebuild/nba/gameday/arcade-hud";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -132,6 +134,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     setN((v) => v + 1);
   }, []);
 
+  // The night is over and the last horn was never heard (it ended without him on the floor): it sounds with the result.
+  useEffect(() => {
+    if (stage === "final" && !horn.current && arcadeOn()) hoopSfx.horn();
+  }, [stage]);
+
   /** The opening tip (arcade): its words are read while the floor stands ready, then the night begins by itself. */
   const goNow = useRef<(() => void) | null>(null);
   const said = useRef(new Map<string, number>());
@@ -233,6 +240,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
             setShut(true);
             game.settle();
             more = game.carry();
+            // (His trips are short and often end with nothing called: the referee's whistle hands the floor back.)
+            if (stretchEnd(sim, more, !!game.now?.on)) sfx.whistle();
             if (!more && arcadeOn() && sim.me()) {
               // The last horn: the result first, then how they take it.
               const r = game.result();
