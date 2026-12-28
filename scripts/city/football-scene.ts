@@ -141,7 +141,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     box(-24.2, -23.5, 12.1, 12.7, z1, z0, col(trim));
     block({ x0: -60, x1: -24, y0: 0, y1: top, z0: z1, z1: z0 });
     // (A shop instead, where there is one: street-doors.ts.)
-    if (FIELD_DOORS.some((d) => Math.abs(d.z - (z0 + z1) / 2) < 1)) return;
+    if (FIELD_DOORS.some((d) => d.z < z0 && d.z > z1)) return;
     // A door with two steps, a lamp over it.
     const dz = (z0 + z1) / 2;
     S.F.wall([-23.9, 1.5, dz + 2.1], [-23.9, 1.5, dz - 2.1], 8.6, L.door, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
@@ -266,7 +266,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
     S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
     S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
-    for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
+    for (const [a, b] of [[-23.9, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
     S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.

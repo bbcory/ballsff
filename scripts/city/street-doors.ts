@@ -39,6 +39,7 @@ const SHOPS = {
   cafe: { name: "SIXTH MAN", says: "coffee for who waits", wall: "#f1e2c2", wood: "#b23a48", ink: "#fff6e2", in: "cups" },
   wheels: { name: "SPOKES", says: "bikes lent, bring it back", wall: "#e58a6e", wood: "#3b5a7a", ink: "#f6efe2", in: "bikes" },
   radio: { name: "RADIO 88", says: "the whole street's scores", wall: "#8a6a86", wood: "#3b2a22", ink: "#ffe7b0", in: "radio" },
+  cleats: { name: "CLEAT WORKS", says: "mud is extra", wall: "#8fae7a", wood: "#2d4a34", ink: "#f6efe2", in: "shoes" },
 } satisfies Record<string, Shop>;
 export type ShopKey = keyof typeof SHOPS;
 const KEYS = Object.keys(SHOPS) as ShopKey[];
@@ -264,8 +265,9 @@ export const GYM_DOORS: Door[] = [
 ];
 /** Field Street: these stand where a house had a bare door (football-scene.ts leaves that one out). */
 export const FIELD_DOORS: Door[] = [
-  { shop: "cafe", x: -24, z: 42, out: 1, cloth: "coral", by: "bench" },
-  { shop: "soles", x: -24, z: 10, out: 1, by: "board" },
+  // (Not in the middle of its house: the fence across the pavement's end stands there.)
+  { shop: "cafe", x: -24, z: 34, out: 1, cloth: "coral", by: "bench" },
+  { shop: "cleats", x: -24, z: 10, out: 1, by: "board" },
   { shop: "wash", x: -24, z: -148, out: 1, cloth: "teal", by: "plants" },
   { shop: "radio", x: -24, z: -189, out: 1, by: "crate" },
   { shop: "joy", x: -24, z: -238, out: 1, cloth: "teal", by: "crate" },

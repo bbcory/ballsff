@@ -56,7 +56,8 @@ export function fieldFine(U: Surfaces, z0: number, z1: number, look: "brick" | "
 const TONES = ["#e8735a", "#1f8f95", "#f4f4f0", "#f0b84a", "#27324f"];
 /** The window of a shop front (its place in the picture: 4.5 feet wide from just right of the door), with what is in it standing out. */
 export function shelves(U: Surfaces, d: Door) {
-  if (d.shop !== "soles" && d.shop !== "joy" && d.shop !== "cafe") return;
+  const shoes = d.shop === "soles" || d.shop === "cleats";
+  if (!shoes && d.shop !== "joy" && d.shop !== "cafe") return;
   const M = new THREE.Matrix4();
   const add = (g: THREE.BufferGeometry, along: number, y: number, deep: number, c: string, s: "wood" | "metal" = "metal") => {
     U.add(g, s, col(c), M.makeTranslation(d.x + d.out * deep, y, d.z - d.out * along));
@@ -67,7 +68,7 @@ export function shelves(U: Surfaces, d: Door) {
     add(new THREE.BoxGeometry(0.6, 0.16, 4.4), 1.95, y, 0.45, "#8a5a3a", "wood");
     for (let i = 0; i < 4; i++) {
       const along = 0.35 + i * 1.06, tone = TONES[(i + r * 2) % TONES.length]!;
-      if (d.shop === "soles") {
+      if (shoes) {
         add(new THREE.BoxGeometry(0.42, 0.26, 0.85), along, y + 0.22, 0.45, tone);
         add(new THREE.BoxGeometry(0.4, 0.26, 0.42), along - 0.2, y + 0.46, 0.45, tone);
       } else {
