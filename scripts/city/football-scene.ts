@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { coralSky } from "./coral-sky";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { takeSolids } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground } from "./corner-ground";
@@ -243,6 +244,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     G.wall([x - 0.95, 10.2, g0 - 0.4], [x - 0.95, 10.2, g1 + 0.4], 5.1, W.lot, { cell: 3, glow: c3(2.3, 1.75, 0.95) });
     S.fence([x + 0.4, 0.5, g0 + 0.7], [x + 5.8, 0.5, g0 - 1.2], 9, 9);
     S.fence([x + 0.4, 0.5, g1 - 0.7], [x + 5.8, 0.5, g1 + 1.2], 9, 9);
+    // (Where the town stops, a fence one sees: the empty backs of the houses past the car lot, the bare ground past the Lot, the near end.)
+    S.fence([-80, 0.5, -102], [-59, 0.5, -102], 7);
+    S.fence([-80, 0.5, -34], [-59, 0.5, -34], 7);
+    S.fence([243, 0.5, -218], [262.5, 0.5, -218], 7);
+    S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
@@ -575,6 +581,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(group, FIELD_GROUND);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
     const p = (q: number): V3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * high, a[2] + (b[2] - a[2]) * q];
     const [n, e] = [p(k), p(Math.min(1, k + 0.02))];
