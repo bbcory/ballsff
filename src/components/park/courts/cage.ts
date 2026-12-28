@@ -822,14 +822,15 @@ const SIX = `
   // A warm side and a cool side, and the chain link's own shadow thrown in across the wings by the lamp beyond it.
   outgoingLight *= mix(vec3(0.8, 0.9, 1.22), vec3(1.22, 1.0, 0.76), smoothstep(-26.0, 26.0, vFl.x));
   if (inPaint) {
-    float wing = smoothstep(9.0, 24.0, -vFl.x) + 0.7 * smoothstep(22.0, 34.0, vFl.x);
-    if (wing > 0.0) {
-      vec2 q = vec2(vFl.x * 0.8 + vFl.z * 0.55, vFl.z * 0.8 - vFl.x * 0.55);
-      vec2 w = abs(fract(q / 2.3) - 0.5);
-      float link = smoothstep(0.37, 0.47, max(w.x, w.y));
-      float post = 1.0 - smoothstep(0.3, 0.6, abs(fract((vFl.z + vFl.x * 0.45) / 13.0) - 0.5) * 13.0);
-      outgoingLight *= 1.0 - min(wing, 1.0) * max(link * 0.34, post * 0.45);
-    }
+    // (All across the court, a little stronger out on the wings. Its edges are widened by what one pixel covers, and
+    // it is gone before it gets finer than that, so it holds still when the camera moves.)
+    float wing = 0.72 + 0.28 * smoothstep(9.0, 24.0, abs(vFl.x));
+    vec2 q = vec2(vFl.x * 0.8 + vFl.z * 0.55, vFl.z * 0.8 - vFl.x * 0.55) / 1.9;
+    vec2 w = abs(fract(q) - 0.5);
+    float aa = max(fwidth(q.x), fwidth(q.y));
+    float link = smoothstep(0.39 - aa, 0.46 + aa, max(w.x, w.y)) * clamp(1.5 - aa * 3.5, 0.0, 1.0);
+    float post = 1.0 - smoothstep(0.3, 0.6, abs(fract((vFl.z + vFl.x * 0.45) / 13.0) - 0.5) * 13.0);
+    outgoingLight *= 1.0 - wing * max(link * 0.4, post * 0.3);
     float rough = sn(vFl.xz * 4.5) - 0.5;
     outgoingLight *= 1.0 + rough * 0.22 * clamp(1.6 - distance(cameraPosition, vFl) / 90.0, 0.0, 1.0);
     outgoingLight += paint * vec3(1.5, 0.95, 0.5) * 0.55 * exp(-far * far / 260.0) * sun;
@@ -841,6 +842,15 @@ const SIX = `
       if (uReflK > 0.0) { vec3 rf = mirror(0.0); water = mix(water, rf, uReflK * 0.55 * smoothstep(0.02, 0.25, max(rf.r, max(rf.g, rf.b)))); }
       outgoingLight = mix(outgoingLight, water, pud * 0.85);
     }
+    // The two signs lying long in the wet paint: the deli's yellow on the left, HOT SLICE's red on the right. Never
+    // over a painted line.
+    float x1 = vFl.x + sin(vFl.z * 0.45) * 0.4;
+    float left = exp(-pow((x1 + 19.0) / 1.7, 2.0)) + 0.6 * exp(-pow((x1 + 12.5) / 0.9, 2.0));
+    float right = exp(-pow((x1 - 17.0) / 1.7, 2.0)) + 0.6 * exp(-pow((x1 - 23.5) / 0.9, 2.0));
+    float broke = 0.45 + 0.55 * sn(vec2(vFl.x * 0.5, vFl.z * 1.3));
+    float chalk = smoothstep(0.3, 0.55, dot(paint, vec3(0.299, 0.587, 0.114)));
+    float reach = smoothstep(-40.0, -4.0, e) * 0.7 + 0.3;
+    outgoingLight += (vec3(1.0, 0.62, 0.08) * left + vec3(1.0, 0.07, 0.04) * right) * 0.3 * broke * reach * (1.0 - chalk);
   }
 `;
 const groundBody = (lite: boolean, warm = false) => `
@@ -1983,7 +1993,7 @@ export function make(ctx: PlaceCtx): Made {
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
       key: six()
-        ? { c: rowStep(ctx.row) >= 2 ? "#ffb468" : "#ffc98a", i: 4.3, at: [34, 26, 12] }
+        ? { c: rowStep(ctx.row) >= 2 ? "#ffb468" : "#ffc98a", i: 5.3, at: [34, 26, 12] }
         : { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.9, at: [24, 36, 15] },
       fixed: false,
       sky: { up: "#8f9cff", down: "#ffb27a", i: six() ? 0.85 : 1.1 },
