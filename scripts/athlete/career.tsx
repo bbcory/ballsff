@@ -19,6 +19,7 @@ import { askFor, newCareer, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
+import { HomeLook } from "./home-looks";
 import { writeCareer, cardOf, deleteCareer } from "@/lib/career/store";
 
 const q = new URLSearchParams(location.search);
@@ -68,7 +69,8 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
     const todo = kit.world.now(save.world, me).todos.find((t) => t.kind === "game");
     return todo ? askFor(kit, save, todo.id, go === "game" ? "full" : "moments") : null;
   }, [kit, save, me]);
-  if (go === "home" || go === "player" || go === "season") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
+  if (go === "lookA" || go === "lookB") return <HomeLook kit={kit} save={save} which={go === "lookA" ? "A" : "B"} />;
+  if (go === "home" || go === "player" || go === "phone" || go === "season" || go === "legacy") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
   if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
   if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} save={save} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
   if (go === "draft") {
