@@ -19,6 +19,8 @@ import type { TaleAsk, TaleResult } from "./floor";
 export const BELL = "bell";
 /** The two games of the five that are against him. */
 export const HIS = [0, 4];
+/** (The short school has the first and the last of the five.) */
+export const hisNights = (w: HoopsWorld) => (w.short ? [0, 1] : HIS);
 
 /** One night in high school, or a night against him later. */
 export interface Night {
@@ -55,9 +57,60 @@ export interface TaleWorld {
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];
   /** Chapter 2 (chair.ts) started with this career: its two team-mates play in its pro games. `back` = the league day Dez is well again. */
-  chair?: { back?: number; cut?: true; /** The team whose head coach is Renner. */ renner?: number; /** The teams of the three who interviewed him. */ rooms?: number[] };
+  chair?: Chair;
+  /** Nights you had more than he had, nights he had more, since the first one. */
+  vs?: [number, number];
+  /** The season he said was his last. */
+  bye?: number;
+  /** You had the most points a game on your team, this season so far (or the one just over). */
+  top?: boolean;
+  /** Your club when last looked at, and the last time it changed. */
+  mine?: number;
+  went?: { from: number; to: number; s: number };
   /** The last game played, of any kind. */
   last?: Night & { stats: Record<string, number> };
+}
+
+/** The league story's own two (chair.ts, somebody.ts). A team is a number of the league's; -1: nobody's. Left out: on yours, as in the first season. */
+export interface Chair {
+  back?: number;
+  cut?: true;
+  /** Where Dez is after it: beside your coach, with another team, or still on your bench (left out). */
+  dez?: "coach" | "other";
+  dt?: number;
+  /** Sunny's team; his season as your games saw it; the season he is asked back for. */
+  nt?: number;
+  ny?: { s: number; gp: number; pts: number };
+  safe?: number;
+  room?: number;
+  /** Renner's team, and the season it let him go. */
+  rt?: number;
+  fired?: number;
+  /** The team whose head coach is Renner, as the draft made it; the teams of the three who interviewed him. */
+  renner?: number;
+  rooms?: number[];
+  /** Who coached his team when the story began, and the season somebody else did: from then on he is nobody's coach. */
+  hc?: string;
+  let?: number;
+  /** The summer Mr. Pike's own club let him go. */
+  pf?: number;
+  /** Bell has stopped playing: the team he helps coach. */
+  bt?: number;
+  /** Dell (chapter 4) and Junie (chapter 6), the first-year men at your spot. */
+  dl?: Kid;
+  jn?: Kid;
+  /** What was on the table the day Vance laid it out: the first one, and the most a season that anybody offered. */
+  table?: { t: number; first: number; most: number; s: number };
+}
+/** A first-year team-mate of the story: his team, the season he came, that he starts, how long he is out, and his season as your games saw it. */
+export interface Kid {
+  t: number;
+  s: number;
+  st?: true;
+  out?: number;
+  /** The season that is said of. */
+  os?: number;
+  y?: { s: number; gp: number; pts: number };
 }
 
 export const taleOf = (s: CareerSave): TaleState | undefined => (s as CareerSave & { tale?: TaleState }).tale;
@@ -76,12 +129,12 @@ export function begin(w: HoopsWorld, o: { you: string; pos: NPos; friend?: strin
   // The friend from home plays on his team.
   const mate = hs.mates[1] ?? hs.mates[0];
   if (mate && o.friend) (mate.n = o.friend), (w.tale.mate = mate.id);
-  const [first, , , fourth, last] = hs.games;
-  if (!first || !fourth || !last || hs.games.some((g) => g.res)) return;
+  const first = hs.games[0], last = hs.games.at(-1), fourth = hs.games.length > 2 ? hs.games[3] : undefined;
+  if (!first || !last || (!w.short && !fourth) || hs.games.some((g) => g.res)) return;
   // The same school twice, a little better in spring. The rivalry is the final now.
   first.str = 48 + Math.round((first.str - 44) / 2);
   Object.assign(last, { opp: first.opp, ab: first.ab, c: first.c, c2: first.c2, str: first.str + 4, note: "Regional final, in their gym. The same team you opened with." });
-  fourth.note = "The last home game before the final. The front row is all seniors.";
+  if (fourth) fourth.note = "The last home game before the final. The front row is all seniors.";
 }
 
 /** How good he is, next to you, in school: a step better, so his nights look like yours. */
@@ -91,11 +144,11 @@ export function bellMate(w: HoopsWorld, mine: number): Mate {
   return { ...m, n: w.tale!.bell.name, ovr: Math.round(clamp(mine + 4, 40, 80)) };
 }
 /** His team in games one and five: made from the school's name, so it is the same people both times. */
-export const oppSeed = (w: HoopsWorld, i: number, opp: string) => (w.tale && HIS.includes(i) ? `tale:opp:${opp}` : `hsopp:${i}`);
-export const oppId = (w: HoopsWorld, i: number, k: number) => (w.tale && HIS.includes(i) ? `ob-${k}` : `o${i}-${k}`);
+export const oppSeed = (w: HoopsWorld, i: number, opp: string) => (w.tale && hisNights(w).includes(i) ? `tale:opp:${opp}` : `hsopp:${i}`);
+export const oppId = (w: HoopsWorld, i: number, k: number) => (w.tale && hisNights(w).includes(i) ? `ob-${k}` : `o${i}-${k}`);
 /** Puts him in the seat of the man at his spot. */
 export function seatHs(w: HoopsWorld, i: number, mine: number, them: Mate[]): Mate[] {
-  if (!w.tale || !HIS.includes(i)) return them;
+  if (!w.tale || !hisNights(w).includes(i)) return them;
   const k = them.findIndex((m) => m.p === w.tale!.bell.pos);
   const him = bellMate(w, mine);
   return them.map((m, j) => (j === k ? { ...him, j: m.j } : m));
@@ -114,7 +167,7 @@ export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
   if (!w.tale) return plain;
   if (w.tale.note) plain = { ...plain, note: w.tale.note };
   // (And who looks like whom, for the arcade game: him and the friend, wherever they are.)
-  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"]]);
+  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"], ["ch-junie", "junie-grown"], ["ch-dell", "dell"]]);
   const them = ask.them.roster as { id: string }[];
   const id = [BELL, w.tale.bell.lg].find((x) => x && them.some((p) => p.id === x));
   return id ? ({ ...ask, watch: id } as TaleAsk) : ask;
@@ -128,6 +181,22 @@ export function keep(w: HoopsWorld, stage: string, r: GameResult) {
   const late = stage === "hs" && t.sits === t.nights.length;
   const n: Night = { won: r.won, margin: r.score[0] - r.score[1], pts: r.stats["pts"] ?? 0, started: stage === "hs" ? !late : r.role ? r.role.starter : true, ...(his ? { his } : {}) };
   t.last = { ...n, stats: { ...r.stats, ...(r as TaleResult).keys } };
+  // (Made before there was a count: what is still written down of it.)
+  if (his) {
+    const [a, b] = t.vs ?? [...t.nights, ...t.met].reduce<[number, number]>((v, x) => (x.his ? [v[0] + +(x.pts > (x.his["pts"] ?? 0)), v[1] + +(x.pts < (x.his["pts"] ?? 0))] : v), [0, 0]);
+    t.vs = [a + +(n.pts > (his["pts"] ?? 0)), b + +(n.pts < (his["pts"] ?? 0))];
+  }
+  const nk = (r as TaleResult).keys, c = t.chair;
+  if (c && stage === "pro" && nk && (nk["nkMin"] ?? 0) > 0) {
+    const was = c.ny?.s === w.season ? c.ny : { s: w.season, gp: 0, pts: 0 };
+    t.chair = { ...c, ny: { s: w.season, gp: was.gp + 1, pts: was.pts + (nk["nkPts"] ?? 0) } };
+  }
+  for (const k of ["dl", "jn"] as const) {
+    const x = t.chair?.[k];
+    if (!x || stage !== "pro" || !nk || !((nk[`${k}Min`] ?? 0) > 0)) continue;
+    const was = x.y?.s === w.season ? x.y : { s: w.season, gp: 0, pts: 0 };
+    t.chair = { ...t.chair!, [k]: { ...x, y: { s: w.season, gp: was.gp + 1, pts: was.pts + (nk[`${k}Pts`] ?? 0) } } };
+  }
   if (stage === "hs") {
     t.nights.push(n);
     if (late) delete t.sits;
@@ -166,6 +235,22 @@ export const youIn = (w: HoopsWorld) => w.lg.players.find((x) => x.id === w.id);
 export function follow(w: HoopsWorld) {
   const b = w.tale?.bell;
   if (!b || w.stage !== "pro") return;
+  const me = youIn(w), tw = w.tale!, kid = tw.chair?.jn;
+  // (A new season: whoever was out, or sent down, is back.)
+  if (kid?.os !== undefined && kid.os < w.season) { const { out: _out, os: _os, ...back } = kid; tw.chair = { ...tw.chair!, jn: back }; }
+  if (me && me.t >= 0) {
+    if (tw.mine !== undefined && tw.mine !== me.t) tw.went = { from: tw.mine, to: me.t, s: w.season };
+    tw.mine = me.t;
+    if ((me.s?.gp ?? 0) >= 15) {
+      const avg = (x: NPlayer) => ((x.s?.gp ?? 0) >= 10 ? x.s.pts / x.s.gp : 0);
+      tw.top = !w.lg.players.some((x) => x.t === me.t && x !== me && avg(x) >= avg(me));
+    }
+  }
+  const c = tw.chair, cn = w.pro?.cn;
+  if (c && cn && c.let === undefined && cn[0] === (c.rt ?? tw.went?.from ?? tw.mine)) {
+    if (c.hc === undefined) tw.chair = { ...c, hc: cn[1] };
+    else if (c.hc !== cn[1]) tw.chair = { ...c, let: w.season };
+  }
   const id = b.lg ?? w.lg.players.find((x) => x.n === b.name)?.id;
   if (id) b.lg = id;
   const x = bellIn(w);
@@ -215,7 +300,8 @@ export function world(save: CareerSave, door: string): CareerSave {
   if (door === "begin") begin(w, { you: save.player.last, pos: save.player.pos as NPos, friend: save.story.cast.friend, others: Object.values(save.story.cast) });
   else if (!w.tale) return save;
   else if (door === "sit-next") w.tale.sits = w.tale.nights.length;
-  else if (door.startsWith("note:")) w.tale.note = door.slice(5);
+  else if (door.startsWith("note:")) w.tale.note = door.slice(5).replace(/\bBell\b/g, lastName(w.tale.bell.name));
+  else if (door === "bye") w.tale.bye = w.season;
   else if (door === "bell-hurt") {
     w.tale.bell.knee = w.season;
     const x = bellIn(w);

@@ -89,6 +89,7 @@ export function preAct(w: NflWorld, p: CareerPlayer, todo: string, option: strin
     notes.push(`Combine grade: ${g.letter}`);
   } else if (todo.startsWith("pre:interview:")) {
     const ab = todo.slice("pre:interview:".length);
+    (pre.said ??= {})[ab] = option ?? "team";
     const taste = roomTaste(w.seed, ab);
     const steady = pre.agent === "steady" ? 1.25 : 1;
     pre.interviews[ab] = Math.round(Math.max(20, Math.min(100, 60 + (taste[option ?? "team"] ?? 0) * steady)));

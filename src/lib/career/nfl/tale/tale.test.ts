@@ -17,6 +17,8 @@ import { tables } from "../engine/tables";
 import type { NflWorld } from "../world/state";
 import { footballWorld as FW, setPack } from "../world/world";
 import { friendIn, rivalIn } from "./friend";
+import { FAR } from "../../tale/engine";
+import { CALL_VOICES } from "./call";
 import { game, PACK } from "./index";
 import { namesFor } from "./names";
 import { play, start, type Shown, type TaleSave } from "./runner";
@@ -271,11 +273,13 @@ describe("a thousand whole careers", () => {
       // He takes one thing at most.
       expect(["tull.took-the-spot", "tull.took-the-honor", "tull.took-the-team"].filter((m) => s.tale.marks[m]).length).toBeLessThanOrEqual(1);
     }
-    expect(PACK.moments.filter((m) => !seen.has(m.id)).map((m) => m.id)).toEqual([]);
-    expect(PACK.moments.flatMap((m) => (m.choices ?? []).map((c) => `${m.id}/${c.id}`)).filter((x) => !picked.has(x))).toEqual([]);
-    expect(PACK.moments.flatMap((m) => (m.end ? [`${m.thread}/${m.end}`] : [])).filter((x) => !ends.has(x))).toEqual([]);
+    // (Chapter 1 and the rookie season are only in arcade careers: call.test.ts and rookie.test.ts play them.)
+    const OLD = PACK.moments.filter((m) => !m.id.startsWith("nfl.tape.") && !m.id.startsWith("nfl.call."));
+    expect(OLD.filter((m) => !seen.has(m.id)).map((m) => m.id)).toEqual([]);
+    expect(OLD.flatMap((m) => (m.choices ?? []).map((c) => `${m.id}/${c.id}`)).filter((x) => !picked.has(x))).toEqual([]);
+    expect(OLD.flatMap((m) => (m.end ? [`${m.thread}/${m.end}`] : [])).filter((x) => !ends.has(x))).toEqual([]);
     // Every plain line in the pack has been said by somebody.
-    const plain = PACK.moments.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.t)).filter((t): t is string => typeof t === "string");
+    const plain = OLD.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.t)).filter((t): t is string => typeof t === "string");
     expect(plain.filter((t) => !said.has(t))).toEqual([]);
     expect(Math.min(...counts)).toBeGreaterThan(12);
   });
@@ -308,14 +312,14 @@ describe("two players who choose differently", () => {
 describe("the pack", () => {
   it("has one id per scene, answers short enough to press, and only people it hands over", () => {
     expect(new Set(PACK.moments.map((m) => m.id)).size).toBe(PACK.moments.length);
-    const known = new Set([...PACK.people(make("WR", 1)).map((p) => p.id), "you", "narrator", "parent", "Dad", "Your coach", "The reporter"]);
+    const known = new Set([...PACK.people(make("WR", 1)).map((p) => p.id), "you", "narrator", "parent", "Dad", "Your coach", "The reporter", ...CALL_VOICES]);
     for (const m of PACK.moments) {
       for (const c of m.choices ?? []) expect(c.t.length, `${m.id} ${c.t}`).toBeLessThan(90);
-      for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) expect(known.has(l.who), `${m.id}: ${l.who}`).toBe(true);
+      for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) expect(known.has(l.who.replace(FAR, "")), `${m.id}: ${l.who}`).toBe(true);
     }
   });
   it("reads every mark it sets somewhere else, or says who will", () => {
-    const src = ["five", "friend-later", "rival", "read"].map((f) => readFileSync(`src/lib/career/nfl/tale/${f}.ts`, "utf8")).join("\n");
+    const src = ["five", "call", "rookie", "friend-later", "rival", "read"].map((f) => readFileSync(`src/lib/career/nfl/tale/${f}.ts`, "utf8")).join("\n");
     const set = new Set(PACK.moments.flatMap((m) => [...(m.do ?? []), ...(m.choices ?? []).flatMap((c) => c.do ?? [])]).flatMap((e) => ("mark" in e ? [e.mark] : [])));
     const read = [...set].filter((m) => new RegExp(`(has|echo)\\([^)]*"${m.replace(".", "\\.")}"`).test(src));
     expect([...set].filter((m) => !read.includes(m) && !PACK.later?.[m])).toEqual([]);
@@ -423,5 +427,13 @@ describe("a real career, nothing made up", () => {
     expect(out.filter((m) => m.id.startsWith("nfl.friend")).length).toBeGreaterThan(10);
     expect(out.some((m) => m.id === "nfl.tull.two-coffees")).toBe(true);
     expect(JSON.parse(JSON.stringify([s.tale, W(s).tale, friendIn(W(s))]))).toEqual([s.tale, W(s).tale, friendIn(W(s))]);
+  });
+});
+
+describe("the rookie season's door", () => {
+  it("marks a career made with the arcade look, and only when asked", () => {
+    const s = PACK.world!(make("WR", 4), "begin");
+    expect(W(s).tale!.arcade).toBeUndefined();
+    expect(W(PACK.world!(s, "arcade")).tale!.arcade).toBe(true);
   });
 });

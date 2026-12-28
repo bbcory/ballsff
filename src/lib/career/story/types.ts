@@ -119,6 +119,9 @@ export interface StoryState {
   log: Played[];
   /** Scenes waiting to be shown. */
   queue: Played[];
+  /** Scenes that wait for their gap, and how many have come in this one (tale/gap.ts). */
+  held?: Played[];
+  gap?: number;
 }
 
 export interface Played {

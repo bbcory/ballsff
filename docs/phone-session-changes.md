@@ -2,6 +2,20 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-27 — Nightly check: 12-27 changes not logged below
+
+- About 640 commits (roughly 360 of them work, the rest joins), batches 20 to 41, almost all in Gameday's Park, the arcade games and Career. Same as before: Park and the arcade look open only for the site admin, Career is admin only, and many new modes sit behind their own switches.
+- Fantasy: Trade HQ opens at once from saved player values, refreshed just after the reply, instead of rebuilding first (`0906d047`). Lineup editing is instant: a quick move panel, saves never wait (`47268120`). Saved fantasy screens now start their rebuild just after the answer goes out, not beside it, so the answer isn't slowed.
+- Park football: TWO ON TWO grew a lot. You can be the quarterback (`845fce69`, switched on `9178b59f`), catch with a passer who reads who's open, or cover (on); harder pairs walk in with each touchdown in a row. Football with a friend and ONE ON ONE at the Cage against a friend are on for the arcade look (`95d7b4c5`, `3b8caf48`). Catching rules rewritten (in time and in reach is a catch; the corner wins only when clearly in front). A beat after a big play, a crowd that keeps its distance after a tackle, and a gear menu with sound, two volume sliders, camera and Leave (`0a31aa9e`). Several extras (celebration pick, this week's team, Cage TWO ON TWO, the passer's buttons) are behind switches that are off.
+- Park and the City: the town screen is switched on behind the arcade look (`6d70075d`, `a72f1f2d`); park teams remember him; the Shore after dark; his own place at Number 14.
+- Career (admin only): a ride to the game and his seat before it, story scenes with everyone drawn in 3D and in their own clothes, the end of a game is shown (winners celebrate, losers walk off) in both sports, basketball stops cleanly after his stretch, the pros' draft card names his school, a crash on opening a career fixed (`c05eb38c`).
+- Sound: real recordings for both games from CC0 takes, a quiet background per place, "Game" and "Background" volume sliders, sounds stripped back to the ones everybody knows; iPhone sound comes back after a call or the app closing (`0e149281`).
+- Safari memory fixes: games in a row reuse one drawing surface instead of piling up (`711e1829`, `616ac503`, `a34132c6`).
+- Phone report for the site admin (3D screens and games with a friend), kept on that phone only and copied by hand; nothing is sent anywhere (`b57a022a`, `a4b7da68`).
+- Set aside for Cory to decide: ranked football waiting up to a minute for a field still loading before the first down (`8f507ba5`).
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files. No migrations, no new tables. No secrets in code, no Node-only code in the app (`node:fs` only in tests), no auto sign-out, no new notifications, no hardcoded colors in screens, no betting wording shown to users ("fish-bet" is an internal tag on a story line about buying fish). Name comparisons are only between made-up game players.
+- Type check passes. Tests: 6,080 pass, 13 fail in 4 files, and all 13 failed the same way on the code from before today, so nothing new broke. `same.test.ts` (8) is the known one from 12-25 (fix on `nightly-fix/2026-12-25`); `flow.test.ts` (1) is a basketball "how often play stops" number just over its limit (3.27 vs 3.2); `run-on.test.ts` (3) and `cover-one.test.ts` (1) run past the 5-second test limit on a slow computer. GitHub's CI is manual-only since Dec 18 and wasn't run on today's code.
+
 ## 2026-12-26 — Nightly check: 12-26 changes not logged below
 
 - Already logged further down: App Spotlight's 17 features and the promo videos' private account (`17865f5`, `632e74e`, `bfca5eb`; it earns no BB Points and its pack rolls are never saved), Post Agent's TikTok template rotation (`713b5d8`), rookie landing spots no longer comparing a rookie to himself.
@@ -3433,3 +3447,10 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 
 ### App Spotlight: which features (Dec 26, 2026)
 - Rotation cut to the 12 that people play along with or argue about, 14 days a round; Perfect Season and Blind Ladder go twice. On the bench (`SPOT_BENCH`): Prospect Board, Injury Report, Mock Draft, Stat Leaders, Game Page. Why, with numbers, is in the comment on `SPOT_ORDER`. Small sample (32 videos, none over 900 views): check again after two weeks.
+
+### Glitchy TikToks (Dec 28, 2026)
+- All five Dec 27 videos had it: between cards the screen went black for 1 to 6 frames, and Go Nuclear laid a white flash over a near-black screen (it came out gray). Now a card change is one clean cut (`swap_script` in lib/frame.py, `deck_script` in lib/info.py) and a hit lights up a gold glow behind the content.
+- Never fade one card out before the next is on screen, and never cross-fade two cards (the text doubles). Things that come in at the start of a scene slide or scale; they don't start invisible.
+- Perfect Season: the invite no longer lands on the roster, empty rows line up, names fit. Would You Rather: the note sits under the card. Go Nuclear: no ceiling shown when it's under the projection. App Spotlight films the season being played, and takes every picture with animations finished.
+- `render.sh` now stops a bad video: `lib/layoutcheck.py` (words covered or cut off) before the render, `lib/videocheck.py` (black gaps, flashes, an empty first second) after it. The post then shows the reason as its error and isn't posted.
+- App: `.g-sweep` left a gray streak on every game result card (the animation snapped back to its start); Perfect Season's score box jumped whenever a win streak started or ended.

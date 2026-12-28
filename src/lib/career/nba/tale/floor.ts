@@ -49,8 +49,8 @@ export function sitFirst(ask: GameAsk, side: SideInput, i: number) {
   if (!five.includes(i)) five[4] = i;
 }
 
-/** The two made-up team-mates of the new league story (roster.ts). */
-export const MATES = { dz: "ch-dez", nk: "ch-nickel" } as const;
+/** The made-up team-mates of the new league story (roster.ts). */
+export const MATES = { dz: "ch-dez", nk: "ch-nickel", dl: "ch-dell", jn: "ch-junie" } as const;
 /**
  * What happened between him and the story's team-mates, in the game's own numbers: their minutes and points, his passes to each that went in and
  * that didn't, and who took the last shot. `seen`: what was watched on the floor in the stretches played by hand (nba/engine/told.ts); the engine's
@@ -63,9 +63,15 @@ export function storyIn(ask: GameAsk, eng: NGameSim, meId: string, seen?: GameSt
   for (const [s, side] of eng.sides.entries()) {
     const at = (id: string) => side.inp.pl.findIndex((p) => p.id === id);
     const me = at(meId);
-    if (me < 0 || Object.values(MATES).every((id) => at(id) < 0)) continue;
+    if (me < 0 || Object.values(MATES).every((id) => at(id) < 0 && eng.sides[1 - s]!.inp.pl.every((p) => p.id !== id))) continue;
     const out: Record<string, number> = { ...mine };
     const last = eng.lastShot?.s === s ? eng.lastShot : undefined;
+    if (seen?.last) out["lastIn"] = seen.last.made ? 1 : 0;
+    // (One of the two on the other side tonight: that he played, and what he had.)
+    for (const [k, id] of Object.entries(MATES)) {
+      const o = eng.sides[1 - s]!, j = o.inp.pl.findIndex((p) => p.id === id);
+      if (j >= 0) Object.assign(out, { [`${k}OMin`]: line(o.st[j]!, true)["min"], [`${k}OPts`]: line(o.st[j]!, true)["pts"] });
+    }
     out["lastMine"] = (seen?.last ? seen.last.mine : last?.p === me) ? 1 : 0;
     for (const [k, id] of Object.entries(MATES)) {
       const i = at(id);
@@ -74,6 +80,8 @@ export function storyIn(ask: GameAsk, eng: NGameSim, meId: string, seen?: GameSt
       const fed = eng.fed[`${s}:${me}>${i}`] ?? [0, 0];
       const hand = seen?.to?.find((x) => x.id === id);
       Object.assign(out, { [`${k}Min`]: row["min"], [`${k}Pts`]: row["pts"], [`${k}Fed`]: fed[0] + (hand?.scored ?? 0), [`${k}Missed`]: fed[1] + (hand?.missed ?? 0) });
+      // (And the baskets that came off a pass of theirs to him, as the engine counted them.)
+      if (k === "jn") out["jnTo"] = eng.fed[`${s}:${i}>${me}`]?.[0] ?? 0;
       out[`${k}Last`] = (seen?.last ? seen.last.id === id && seen.last.fromMe : last?.p === i && last.p2 === me) ? 1 : 0;
     }
     return { keys: out };

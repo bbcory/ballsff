@@ -81,6 +81,8 @@ export interface Moment {
   thread: string;
   kind: "talk" | "phone" | "headline" | "faceoff" | "moment";
   when: "before-game" | "after-game" | "between" | "event";
+  /** When it plays in the short school instead, where two games leave no room for it at `when`. */
+  short?: "between";
   stage: Stage[];
   place?: Place;
   title?: string | ((n: TaleNow) => string);
@@ -106,6 +108,8 @@ export interface TalePack {
   moments: Moment[];
   /** A story with a pace of its own: at most two things between two games, one of them a question (three on a turning point). */
   pace?: true;
+  /** A later chapter of the league story: only a career begun with the league story plays it, so that one already running goes on as it was. */
+  chapter?: true;
   /** While this is so, today's scenes say nothing: the new story has the floor (the days between the draft and opening night). */
   hush?: (save: CareerSave) => boolean;
   /** Ids of today's scenes (`src/lib/career/story`, world scenes) that stay quiet in a career that has the new story. */

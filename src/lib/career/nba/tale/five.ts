@@ -5,8 +5,7 @@
 import type { Moment, TaleLine } from "../../tale/types";
 import {
   act, after, all, AMOS, another, any, B, b, BB, bell, close, COACH, coach, DAD, door, fans, first, full, has, his, hisAvg, hisSchool, inWeek, JUNIE, LOU, mark, myAvg, mySchool, near, night, not, note, num, PAPER, pick,
-  PRUITT, pts, quiet, rate, respect, say, silent, talking, tays, UNKNOWN, versions, W, won, yours,
-} from "./read";
+  PRUITT, pts, quiet, rate, respect, say, silent, talking, tays, UNKNOWN, versions, W, won, yours, third, fifth } from "./read";
 import type { Test } from "../../tale/types";
 
 const T = "nba.bell";
@@ -169,7 +168,7 @@ const answers: Moment[] = [
   },
   {
     id: "nba.bell.game-five", thread: T, kind: "headline", when: "between", stage: HS, title: PAPER, if: all(inWeek(2), chose, talking, mark("promised")),
-    lines: [act((n) => `"${BB(n)} ON THE WIN: 'GAME FIVE.' ${BB(n)} ON THE WEATHER: 'GAME FIVE.'"`)],
+    lines: [act((n) => `"${BB(n)} ON THE WIN: '${fifth(n)}.' ${BB(n)} ON THE WEATHER: '${fifth(n)}.'"`)],
   },
   {
     id: "nba.bell.hood-up", thread: T, kind: "talk", when: "before-game", stage: HS, place: "gym", if: all(inWeek(2), chose, talking, mark("needle"), not(mark("promised"))),
@@ -204,7 +203,7 @@ const chair: Moment = {
     pick("easier", "Tell Pruitt: \"Guess Friday got easier.\"", [act("Tomorrow's page is one word, in quotes: EASIER."), tays("that one wasn't you")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
   ],
 };
-const goesQuiet: TaleLine = act((n) => `The paper, by Pruitt: "ONE GOOD NIGHT? THE NEW KID GOES QUIET". Under it, your line from game three: ${pts(n, 3)} points.`);
+const goesQuiet: TaleLine = act((n) => `The paper, by Pruitt: "ONE GOOD NIGHT? THE NEW KID GOES QUIET". Under it, your line from ${third(n)}: ${pts(n, 3)} points.`);
 const warm: Test = (n) => close(n) >= 1 && !silent(n);
 const elbow: Moment = {
   id: "nba.bell.your-elbow", thread: T, kind: "phone", when: "between", stage: HS, title: "One good night",
@@ -219,7 +218,7 @@ const elbow: Moment = {
 const noWords: Moment = {
   id: "nba.bell.no-words", thread: T, kind: "phone", when: "between", stage: HS, title: "One good night",
   if: all(inWeek(3), yours, not(warm), not(after("nba.bell.your-elbow"))),
-  lines: [goesQuiet, act((n) => `${B(n)} has posted your line from game three. No words.`, talking), act((n) => `${B(n)} has posted your line from game three. One word under it: "volume."`, silent)],
+  lines: [goesQuiet, act((n) => `${B(n)} has posted your line from ${third(n)}. No words.`, talking), act((n) => `${B(n)} has posted your line from ${third(n)}. One word under it: "volume."`, silent)],
   choices: [
     pick("fair", "Text him: \"Fair.\"", [act("Three dots. For a long time. Then, from him: \"ok\"")], [near(1), note("owned-it"), quiet(false)]),
     pick("leave", "Leave it.", [], [note("let-it-go")]),

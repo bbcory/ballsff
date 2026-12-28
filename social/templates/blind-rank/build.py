@@ -53,7 +53,7 @@ scene = f'''<template>
 #root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
 #bg1 {{ position:absolute; left:-300px; top:-250px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.22), rgba(0,0,0,0) 60%); }}
 #bg2 {{ position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 70px); }}
-#flash {{ position:absolute; inset:0; background:#fff; opacity:0; }} #redflash {{ position:absolute; inset:0; background:#e5484d; opacity:0; }}
+#flash {{ position:absolute; inset:0; background:radial-gradient(circle at 42% 38%, rgba(255,214,102,.95), rgba(212,175,55,.4) 34%, rgba(212,175,55,0) 66%); opacity:0; }} #redflash {{ position:absolute; inset:0; background:#e5484d; opacity:0; }}
 #hdr {{ position:absolute; left:120px; top:298px; width:660px; }}
 #eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:.92; margin-top:4px; }}

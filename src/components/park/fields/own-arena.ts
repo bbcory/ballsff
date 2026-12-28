@@ -9,6 +9,7 @@
  * goalposts, the chain crew and the officials (their groups are still handed over, empty, for the stage to move about).
  */
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
 import { HOURS, type Hour, type HourId } from "@/components/rebuild/gameday/arcade-hours";
 import {
   ArcadeRibbons,
@@ -274,6 +275,8 @@ export function ownArena(
       this.shared.uTime.value = clock;
       this.shared.uHype.value = hype;
       this.parkT.value = clock;
+      // (The stage keeps these at the camera's focus: yards along the field, and across at 0.6 of the way.)
+      this.place.play?.((this.across / 0.6) * 3, -(this.focus - (size.from ?? 0)) * 3);
       this.place.tick?.(clock, hype);
       if (this.rain > 0) {
         this.rain -= dt;
@@ -333,6 +336,18 @@ export function ownArena(
       l.hemi.intensity = fill.k + flash * 0.9;
       l.rim.color.set(rim.color);
       l.rim.intensity = rim.k;
+      // The Lot at night: warm light on the men from the lamps overhead, a bright cool edge behind them and a little
+      // more in their shadows. (Only they take these lights: the place is lit by its own paint.)
+      if (id === "lot") {
+        l.sun.color.set("#ffe0b0");
+        l.sun.intensity = key.k * 0.98;
+        l.rim.color.set("#cfe0ff");
+        l.rim.intensity = rim.k * 1.35;
+        l.hemi.intensity *= 1.2;
+        // (A quarter weaker than the Cage's, athlete/edge.ts.)
+        EDGE.uEdge.value.setRGB(0.45, 0.55, 0.75);
+        EDGE.uEdgeDark.value = 0.67;
+      }
       scene.environmentIntensity = 0.36;
       this.shared.uFlash.value.copy(color).multiplyScalar(flash * flash * 0.55);
       scene.fog = this.fog;
@@ -352,6 +367,8 @@ export function ownArena(
     }
 
     private dispose() {
+      EDGE.uEdge.value.setRGB(0, 0, 0);
+      EDGE.uEdgeDark.value = 1;
       for (const root of [this.over])
         root.traverse((o) => {
           const m = o as THREE.Mesh;

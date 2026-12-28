@@ -21,6 +21,8 @@ export type Road = "came" | "bags" | "away" | "stopped" | "left";
 /** The story's part of the football world. */
 export interface TaleWorld {
   names: Names;
+  /** The career was made with the arcade look: it has the rookie season (rookie.ts). */
+  arcade?: true;
   /** His number in high school, never the player's. */
   num: string;
   /** His roster id in high school, and the fast sophomore's. */
