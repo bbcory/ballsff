@@ -18,6 +18,8 @@ export interface EndTools {
 /** Where the barriers stand (walk-map.ts's near end is just short of it) and where the hoarding stands behind them. */
 export const NEAR_END = 39.6;
 const HOARDING = 46;
+/** Low enough that the roofs of the town behind (coral-behind.ts) show over it. */
+const TALL = 8;
 
 export function closedEnds(t: EndTools): void {
   const { slab, bar, col } = t;
@@ -33,10 +35,10 @@ export function closedEnds(t: EndTools): void {
   for (let x = -20.8; x <= 23; x += 6.25) barrier(x);
   // The hoarding: painted boards with a cap, from the house fronts across and round beside Lou's.
   const paint = [teal, cream, teal, coral];
-  for (let i = 0; i < 12; i++) slab(-25 + i * 4.75, -25 + (i + 1) * 4.75 - 0.1, 0, 11, HOARDING, HOARDING + 0.4, paint[i % 4]!);
-  slab(-25, 32, 11, 11.5, HOARDING - 0.2, HOARDING + 0.5, steel);
-  for (let i = 0; i < 12; i++) slab(31.6, 32, 0, 11, -10 + i * 4.75, -10 + (i + 1) * 4.75 - 0.1, paint[i % 4]!);
-  slab(31.4, 32.2, 11, 11.5, -10, HOARDING + 0.5, steel);
+  for (let i = 0; i < 12; i++) slab(-25 + i * 4.75, -25 + (i + 1) * 4.75 - 0.1, 0, TALL, HOARDING, HOARDING + 0.4, paint[i % 4]!);
+  slab(-25, 32, TALL, TALL + 0.5, HOARDING - 0.2, HOARDING + 0.5, steel);
+  for (let i = 0; i < 12; i++) slab(31.6, 32, 0, TALL, -10 + i * 4.75, -10 + (i + 1) * 4.75 - 0.1, paint[i % 4]!);
+  slab(31.4, 32.2, TALL, TALL + 0.5, -10, HOARDING + 0.5, steel);
   slab(26, 31.6, 0.2, 0.5, -10, HOARDING, col("#8d8578"));
   // The court's fence, carried on.
   t.fence([26, 0.5, -10], [26, 0.5, HOARDING], 6);
@@ -59,13 +61,13 @@ export function closedEnds(t: EndTools): void {
   g.fillText("BUILDING THE NEXT BLOCK", 256, 102);
   const map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.PlaneGeometry(14, 3.5);
+  const face = new THREE.PlaneGeometry(11, 2.75);
   const skin = new THREE.MeshBasicMaterial({ map, color: t.night ? 0x8a8a8a : 0xffffff });
   t.keep(map);
   t.keep(face);
   t.keep(skin);
   const sign = new THREE.Mesh(face, skin);
-  sign.position.set(0, 7, HOARDING - 0.12);
+  sign.position.set(0, 5.6, HOARDING - 0.12);
   sign.rotation.y = Math.PI;
   t.group.add(sign);
 }

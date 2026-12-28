@@ -702,6 +702,12 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       },
     },
     spills: [
+      // (Under each lamp a warm pool, and weaker ones between: from light to light, as on Coral Street.)
+      { at: [-9, 4], rx: 15, rz: 13, c: c3(2.2, 1.36, 0.6) },
+      { at: [9, -92], rx: 15, rz: 13, c: c3(2.2, 1.36, 0.6) },
+      { at: [-9, -118], rx: 15, rz: 13, c: c3(2.0, 1.24, 0.55) },
+      { at: [-2, -20], rx: 14, rz: 9, c: c3(1.25, 0.78, 0.34) },
+      { at: [-2, -68], rx: 14, rz: 10, c: c3(1.25, 0.78, 0.34) },
       // Yellow out of the doors, right across the street.
       { at: [16, -44], rx: 24, rz: 12, c: c3(2.4, 1.55, 0.66) },
       { at: [22, -44], rx: 10, rz: 10, c: c3(2.0, 1.3, 0.55) },
