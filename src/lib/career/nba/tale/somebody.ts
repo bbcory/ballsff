@@ -80,7 +80,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     place: "office",
     lines: [
       narr("Renner's office. He's sitting with the lights off."), renner("They're booing out there. Not. Not at you. More like around you."),
-      renner("So I can give you the ball, all of it. Every time. Or they learn. If they learn, we lose more first. And me, I don't got more first."),
+      renner("I can give you the ball every time down. Or the other guys learn, and we lose a bunch first. I don't got time for a bunch."),
     ],
     choices: [
       pick("ball", "\"Then give me the ball.\"", [renner("Yeah. Okay."), narr("He writes your name down and draws a box around it."), renner("God help me, yeah.")], [rate(1, RENNER), note("the-box")]),
@@ -99,13 +99,13 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     place: "bus", end: "said",
     lines: [
       narr("You're on the plane, next to a guy you've been sitting beside for a whole month."),
-      ...first("who", dez("You know what your problem is? You're good on this team. Good here, you know?", dezNear), say(VET, () => "You know what your problem is? You're good on this team. Good here, you know?")),
-      dez("Young man, there's a bad team out there somewhere that would let you be just wonderful. You might think about which one you want to be.", dezNear),
+      ...first("who", dez("Can I be honest? You're good on a team like this one. I don't know about a better one.", dezNear), say(VET, () => "Can I be honest? You're good on a team like this one. I don't know about a better one.")),
+      dez("Young man, a bad team would let you shoot it thirty times. Is that what you want? Or do you want to win? Which?", dezNear),
     ],
     choices: [
-      pick("win", "\"Honestly? I wanna win.\"", [...first("a", dez("Then you'd better learn to love the corner. I hear it's lovely this time of year.", dezNear), say(VET, () => "Then you'd better learn to love the corner. I hear it's lovely this time of year."))], [note("wants-win")]),
-      pick("ball", "\"I want the ball, man.\"", [...first("a", dez("So tell that to Vance. Just maybe not out loud on an airplane.", dezNear), say(VET, () => "So tell that to Vance. Just maybe not out loud on an airplane."))], [note("wants-ball")]),
-      pick("know", "\"I really don't know yet.\"", [...first("a", dez("Good. That's the first sensible thing I've heard out of your row all month.", dezNear), say(VET, () => "Good. That's the first sensible thing I've heard out of your row all month."))], [rate(1, DEZ)]),
+      pick("win", "\"Honestly? I wanna win.\"", [...first("a", dez("Then somebody else gets the ball and you stand in the corner. Can you live with that?", dezNear), say(VET, () => "Then somebody else gets the ball and you stand in the corner. Can you live with that?"))], [note("wants-win")]),
+      pick("ball", "\"I want the ball, man.\"", [...first("a", dez("Then tell Vance that. Quietly! The coach is two rows up.", dezNear), say(VET, () => "Then tell Vance that. Quietly! The coach is two rows up."))], [note("wants-ball")]),
+      pick("know", "\"I really don't know yet.\"", [...first("a", dez("Good, don't know yet. Ask me again when we land.", dezNear), say(VET, () => "Good, don't know yet. Ask me again when we land."))], [rate(1, DEZ)]),
     ],
   }),
   scene("traded", "gift", "talk", "between", some(["open", "turn", "end"], { day: true, is: ["traded"] }), all(filed(1, "trade"), (n) => W(n).tale?.went?.s === W(n).season && W(n).tale?.went?.from === homeClub(n) && chair(n).pf === undefined), {
@@ -156,7 +156,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     do: [door("renner-fired")],
     lines: [
       narr("Your phone rings at seven in the morning."), renner("It sold. The. My house."),
-      renner("That's not why. I'm calling. Last year, you, in the hallway.", seen("coach.house")),
+      renner("That's not why I'm calling. It's, last year, you, in the hallway.", seen("coach.house")),
       ...first("then",
         renner("You took half a step back. Nobody ever does that.", chose("coach.house", "me")),
         renner("You asked was I okay, and I told you go lift. That was. Wrong.", chose("coach.house", "ok")),
@@ -189,7 +189,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   scene("boats", "leg", "talk", "between", some(["open", "turn", "end"], { day: true, is: ["hurt"] }), all(hurt(30), any(dezNear, sunnyHere)), {
     place: "training",
     lines: [
-      ...first("who", dez("Don't watch the screen. Watch your leg do nothing, it's real good at it.", dezNear), sunny("So I brought you the worst magazine they had. It's about boats, man. You're gonna get so into boats.")),
+      ...first("who", dez("Quit staring at the screen, man, you're making your leg jealous.", dezNear), sunny("So I brought you the worst magazine they had. It's about boats, man. You're gonna get so into boats.")),
     ],
     choices: [
       pick("who", "\"Who's getting my minutes?\"", [narr((n) => `${stand(n)}.`), ...first("a", dez("He's doing okay, man. You're the one that asked.", dezNear), sunny(() => "He's doing okay, man. You're the one that asked."))], [note("asked-minutes")]),
@@ -241,7 +241,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
       pick("long", "\"Yeah, long. I'm staying.\"", [vance("You're staying? Good. Should Coral Street hear about it tonight? Oh, they should.")], [near(1, VANCE)]),
       pick("short", "\"Short. I'll be worth more later.\"", [vance("Will you, though?"), narr("She takes a look at your knees."), vance("Probably. Do I like probably? Not for free, I don't.")], [rate(1, VANCE)]),
       pick("go", "\"I wanna get out of here.\"", [vance("And go where? Someplace that wants you to be the guy? I've got two of those. Is one of them awful? One is very awful.")], [near(-1, VANCE)]),
-      pick("you", "\"What would you do?\"", [vance("What would I do?"), narr("It takes her a long time."), vance("I wouldn't sign today. Don't sign anything today. Go eat something.")], [near(2, VANCE), note("said-wait")]),
+      pick("you", "\"What would you do?\"", [vance("What would I do?"), narr("It takes her a long time."), vance("Don't sign anything today, all right? Go eat, and call me after.")], [near(2, VANCE), note("said-wait")]),
     ],
   }),
   // (Signed the same day after all: nothing happened then. It comes up when his name does.)
@@ -406,7 +406,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     place: "gym",
     lines: [dez("Well done, young man. Truly, very nice. Everybody says so."), dez("And you've quit looking before you shoot."), narr("Then he goes back to his newspaper, and that's the whole conversation.")],
     choices: [
-      pick("since", "\"Since when?\"", [dez("Since people started telling you how wonderful you are.")], [rate(1, DEZ)]),
+      pick("since", "\"Since when?\"", [dez("Since everybody started telling you you're great. I heard 'em.")], [rate(1, DEZ)]),
       pick("quiet", "Don't say anything.", [narr("Next game, he doesn't watch the ball at all. He watches where your head goes.")], [near(1, DEZ)]),
     ],
   }),
@@ -415,10 +415,10 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   scene("paint", "board", "talk", "between", town("stand", ["turn", "end"]), all(years(2), season, not(lostRow(4)), any(not(mark("off-board")), seen("town.earned-back")), (n) => (L(n)?.w ?? 0) + (L(n)?.l ?? 0) >= 20), {
     place: "home",
     lines: [
-      narr("Your sandwich is painted on Lou's board now, not just chalked."), lou("I only use paint on a fish that's not going anywhere."), lou("You going somewhere?"),
+      narr("Your sandwich is painted on Lou's board now, not just chalked."), lou("Paint costs me money. I only paint the ones who're staying."), lou("You going somewhere?"),
       ...first("deal", me("No, I'm not.", (n) => (L(n)?.deal ?? 0) >= 3), me("I don't know, Lou.")),
       ...first("lou", lou("Good, 'cause that was an expensive brush.", (n) => (L(n)?.deal ?? 0) >= 3), narr("Lou stares at that paint for a long time.")),
-      lou("Well, the fish don't care.", (n) => (L(n)?.deal ?? 0) < 3),
+      lou("Well. I'm not taking it down yet.", (n) => (L(n)?.deal ?? 0) < 3),
     ],
     do: [note("painted")],
   }),
@@ -473,7 +473,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     place: "gym", end: "begun",
     lines: [
       narr("The fence. There's a sign up with a picture of a parking garage and a family smiling at it, and the man's got his tape measure out again."),
-      say(TAPE, "Nothing personal, okay? It's a very good rectangle."), lou("He says I can put my stand up on level two."),
+      say(TAPE, "Nothing personal, okay? It's just a really good size for parking."), lou("He says I can put my stand up on level two."),
     ],
     choices: [
       pick("who", "\"So who do I talk to about this?\"", [narr("He hands you a card."), say(TAPE, "Oh, they love it when somebody calls. I mean, somebody will pick up.")], [note("card")]),
