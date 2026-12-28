@@ -46,7 +46,9 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   piece(0, N, 24, 28, r * 0.9, r * 0.9, cream);
   piece(0, N, 28, 38, r * 0.87, r * 0.88, dark, { glow: c3(0.5, 0.36, 0.18) });
   // (Folded like a fan: a sunny and a shady side to each fold, for it stands against the light.)
-  k.T.add(pleats({ x: sx, z: sz, flat: f }, FROM, TO, 26, [38, 84], [r * 0.9, r * 1.02], r * 0.075), teal, undefined, { dayGlow: folded(col("#f2d9ac").lerp(col("#99b8e0"), 0.08), col("#2f6f94").lerp(col("#99b8e0"), 0.2), 0.7, 38, 34), glow: uplit(c3(0.95, 0.62, 0.24), 36, 46) });
+  // (Not over the gate: there it is flat, with the board and its ball before it.)
+  for (const [a, b, folds] of [[FROM, -0.32, 11], [0.32, TO, 11]] as const) k.T.add(pleats({ x: sx, z: sz, flat: f }, a, b, folds, [38, 84], [r * 0.9, r * 1.02], r * 0.075), teal, undefined, { dayGlow: folded(col("#e3cfae").lerp(col("#8fb0d6"), 0.22), col("#3f7ba0").lerp(col("#8fb0d6"), 0.28), 0.74, 38, 34), glow: uplit(c3(0.95, 0.62, 0.24), 36, 46) });
+  for (let i = 18; i < 26; i++) piece(i, i + 1, 38, 84, r * 0.9, r * 1.06, i % 4 < 2 ? navy : teal, { shade: i % 2 ? 1.1 : 1, glow: afterDark(i % 4 < 2 ? navy : teal, AIR, 1.4) });
   for (let i = 0; i <= N; i += 2) piece(i - 0.1, i + 0.1, 36, 88, r * 0.93, r * 1.09, cream, { glow: c3(0.09, 0.1, 0.12) });
   piece(0, N, 84, 90, r * 1.07, r * 1.08, cream, { glow: c3(1.5, 1.15, 0.55) });
   piece(0, N, 90, 97, r * 1.12, r * 1.12, coral, { glow: c3(0.1, 0.05, 0.04) });

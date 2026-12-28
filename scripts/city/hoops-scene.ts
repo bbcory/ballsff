@@ -300,7 +300,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
   // The bowl over the glass folded like a fan, a lit side and a shady side to each fold; its foot in teal; over it the roof's edge, tilted up into the sun.
   const bowl = { x: 0, z: -560, flat: 0.62 };
-  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#f6dcae", 0.05), pale("#5f7fae", 0.25), 0.72, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
+  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#ead6b2", 0.22), pale("#6f8db8", 0.3), 0.76, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
   round(200, 192, 48.5, 53, pale("#1f8f95", 0.1), { glow: c3(0.3, 1.5, 1.5) }, -1.3, 2.6);
   round(196, 206, 83, 93, pale("#fff0d0", 0.03), { dayGlow: c3(1.25, 1.08, 0.8), glow: c3(1.5, 1.05, 0.55) }, -1.6, 3.2);
   round(206, 204, 80, 83.2, pale("#27324f", 0.2), { glow: c3(0.03, 0.05, 0.08) }, -1.6, 3.2);

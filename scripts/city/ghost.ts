@@ -101,7 +101,7 @@ interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boole
 export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
 const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
 const known = new WeakMap<THREE.Object3D, One>();
-const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [], calm: number[] = [];
+const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [], calm: number[] = [], back: number[] = [];
 /** A trunk or a pole that has gone comes back only when it has been out of the way this long (seconds): a thumb that swings the camera to and fro would make it come and go. */
 const STAYS = 1.6;
 export const crowd = (m: Many): void => void crowds.add({ of: new WeakRef(m), gone: [] });
@@ -112,7 +112,7 @@ export function pieces(list: readonly Box[]): { first: number[]; free(): void } 
   for (const b of list) {
     while (i < PIECES && boxes[i]) i++;
     if (i >= PIECES) (mine.push(0));
-    else (boxes[i] = b), (goneThing[i] = false), (barThing[i] = false), (calm[i] = 9), (there[i * 4] = 255), mine.push(i);
+    else (boxes[i] = b), (goneThing[i] = false), (barThing[i] = false), (calm[i] = back[i] = 9), (there[i * 4] = 255), mine.push(i);
   }
   THINGS.value.needsUpdate = true;
   return { first: mine, free: () => void mine.forEach((n) => n && ((boxes[n] = undefined), (there[n * 4] = 255))) };
@@ -158,7 +158,9 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
-    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i])), slim = b[2] <= 1.5 && b[3] - b[2] >= 8 && Math.max(b[1] - b[0], b[5] - b[4]) <= 6;
+    // (Just back: it stands a moment before it goes again, unless it is right between.)
+    back[i] = was === 255 ? (back[i] ?? 9) + dt : 0;
+    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i]) && (was < 255 || back[i]! > 0.7)), slim = b[2] <= 1.5 && b[3] - b[2] >= 8 && Math.max(b[1] - b[0], b[5] - b[4]) <= 6;
     calm[i] = gone || bar ? 0 : (calm[i] ?? 9) + dt;
     const away = gone || bar || (slim && was < 255 && calm[i]! < STAYS && dt < 0.9);
     if (was === (away ? 0 : 255)) continue;
