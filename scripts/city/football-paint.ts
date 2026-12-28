@@ -6,6 +6,7 @@ import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
 import { pigskin, word } from "./corner-road";
 import { chalkPlays } from "./street-catch";
+import { chalkFront } from "./street-front";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
@@ -57,6 +58,7 @@ export function fieldGround(): Atlas {
     word(c, "FIELD ST", 0, -16, 19, 8);
     pigskin(c, 0, -52, 8.4);
     chalkPlays(c);
+    chalkFront(c, "field");
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
     // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
