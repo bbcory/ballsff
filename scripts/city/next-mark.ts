@@ -54,18 +54,20 @@ function make() {
   document.body.append(line, go);
   return { at: next.at, mark, line, go };
 }
-/** Each picture, from the street he is walking: `here` is the spot that street has. */
-export function nextAt(here: Spot, scene: THREE.Object3D, x: number, z: number, t: number): void {
+/** Each picture, from the street he is walking: `here` is the spot that street has. True: its button is up, and the door's own stands aside. */
+export function nextAt(here: Spot, scene: THREE.Object3D, x: number, z: number, t: number): boolean {
   if (made === undefined) made = make();
-  if (!made) return;
+  if (!made) return false;
   const p = SPOT[made.at], on = made.at === here, inside = document.documentElement.dataset["within"] === "1";
   made.line.style.display = inside ? "none" : "";
-  if (!on) return void (made.go.style.display = "none");
+  if (!on) return ((made.go.style.display = "none"), false);
   if (made.mark.parent !== scene) scene.add(made.mark);
   const far = Math.hypot(x - p.x, z - p.z);
   made.mark.position.set(p.x, 11 + Math.sin(t * 2.1) * 0.3, p.z);
   // (The same size on the screen near and far, or he loses it down the street.)
   made.mark.scale.setScalar(Math.max(2.2, Math.min(9, far * 0.075)));
   made.mark.visible = far > 4;
-  made.go.style.display = far < p.r && !inside ? "" : "none";
+  const up = far < p.r && !inside;
+  made.go.style.display = up ? "" : "none";
+  return up;
 }
