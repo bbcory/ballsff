@@ -166,7 +166,7 @@ export const PRO: Scene[] = [
   // ---------------------------------------------------------------- trades
   sc("pro.traded", "scene", "agent", [now("trade"), { count: "trade", lte: 1 }],
     [["narrator", "You're in a grocery store. You're holding a cantaloupe. The man stacking the cantaloupes looks at his phone, and then at you, and then very slowly puts his hand over his heart."],
-     ["agent", "Put it down, whatever you're holding. I've been trying to call you for six minutes. It's {team}. It's done."]],
+     ["agent", "Put it down, whatever you're holding. I've been trying to call you for six minutes. It's the {team}. It's done."]],
     [["buy", "Buy the cantaloupe", [["narrator", "\"On me,\" says the cantaloupe man. You eat it standing up in a kitchen that's going to be somebody else's by the weekend."]], loud(-4), flag("cantaloupe"), brand(-3)],
      ["why", "Who did they get for me?", [["narrator", "{agent} tells you. You do the math in the produce aisle. Everyone does the math."]], me(6), xp("ice", 9), flag("cantaloupe")],
      ["mates", "I need to call the guys", [["narrator", "You start at the top of the list. The third one's already crying. He's the one who filled your car with peanuts, or he knows who did."]], rel("teammate", 8), me(-6), flag("cantaloupe")]],

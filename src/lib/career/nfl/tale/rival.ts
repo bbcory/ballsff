@@ -9,6 +9,7 @@ import type { Moment, TaleLine, TaleNow, Test } from "../../tale/types";
 import { school } from "../world/schools";
 import { rivalSchool } from "./doors";
 import { rivalIn } from "./friend";
+import { hadTheNight } from "./call";
 import { all, any, calm, emory, fact, has, him, mark, names, not, onTeam, pros, road, saw, see, silent, starts, tull, tullAhead, tullHere, W, week, year } from "./read";
 
 const r = (n: TaleNow) => rivalIn(W(n));
@@ -126,7 +127,8 @@ export const RIVAL_MOMENTS: Moment[] = [
   },
   {
     id: "nfl.tull.brown-jacket", thread: "tull.pro", kind: "talk", when: "between", stage: ["predraft"], place: "tunnel", title: "The man in the brown jacket",
-    if: (n) => W(n).stage === "predraft" && !!r(n) && !r(n)!.done,
+    // (Not where chapter 1 plays: it has its own Tull, and these weeks are full.)
+    if: (n) => W(n).stage === "predraft" && !W(n).tale?.arcade && !!r(n) && !r(n)!.done,
     lines: [
       see("A hotel corridor, eleven doors, a team behind every one. Emory is coming out of the one you're going into. He has two bottles of water."),
       emory("Brown jacket, on the left. He'll ask you which teammate you'd cut. He asks everybody. He doesn't want a name, he wants to see how long it takes."),
@@ -139,11 +141,12 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
   },
   {
-    id: "nfl.tull.four-minutes", thread: "tull.pro", kind: "phone", when: "event", stage: ["pro"], title: "Emory Tull",
-    if: all(pro, (n) => pros(n) === 0 && !!r(n), any(fact("draft.pick", 6), fact("draft.undrafted", 6))),
+    id: "nfl.tull.four-minutes", thread: "tull.pro", kind: "phone", when: "event", stage: ["pro"], title: "Emory Tull", must: true,
+    // (Chapter 1 tells the night itself where it played: call.ts.)
+    if: all(pro, not(hadTheNight), (n) => n.games === 0 && pros(n) === 0 && !!r(n), any(fact("draft.pick", 6), fact("draft.undrafted", 6))),
     lines: [
       ...first("order",
-        emory((n) => `${picks(n).his! < picks(n).mine! ? "I've gone" : "I'm still waiting, and you've gone"}. I had us the other way round, on paper. I had it written down.`, { if: both }),
+        emory((n) => `${picks(n).his! < picks(n).mine! ? "I've gone" : "I'm still waiting, and you've gone"}. I had us the other way around, on paper. I had it written down.`, { if: both }),
         emory((n) => `The ${r(n)!.at.team}. I'd told them they should call you as well. I gave them the number.`, { if: all(inLeague, fact("draft.undrafted", 6)) }),
         emory("Nobody called me. That's all right. I've had your name on the television since the second you were picked, and I turned it up.", { if: all((n) => !!r(n)!.done, fact("draft.pick", 6)) }),
         emory("Neither of us, then. I bought two cakes. I'm looking at them."),
@@ -193,7 +196,7 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "fix", t: "Fix it. Say thank you.", lines: [emory("It's nothing. It's an inch.")], do: [...nearerTo(2)] },
-      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order quite a lot.")], do: [...nearerTo(0, 2)] },
+      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order a lot.")], do: [...nearerTo(0, 2)] },
       { id: "watch", t: "Send him one of his own.", lines: [see("He blinks. Right before he goes, both eyes. It takes you most of a night to find."), emory("Nobody has ever sent me anything back."), emory("Is it both eyes?")], do: [...nearerTo(2, 3), mark("tull.both-eyes")] },
     ],
   },

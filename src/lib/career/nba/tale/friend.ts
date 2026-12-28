@@ -3,12 +3,15 @@
  * smaller road, and what you do decides which: still playing somewhere far away, coaching, or out of the game.
  * Tay is never described, so nothing here says he or she.
  */
+import type { HoopsWorld } from "../world/state";
 import type { Moment, Test } from "../../tale/types";
 import {
   act, after, age, all, any, atMost, b, calm, close, coach, coachTrust, DAD, drafted, first, has, hall, mark, myClub, myRec, near, not, note, pick, proYears, say, seasonWord, seasons, since, starting, summer, TAY, talking,
   tays, W, week, year,
 } from "./read";
 
+/** 1st, 2nd, 3rd, 11th. */
+const nth = (p: number) => `${p}${p % 100 > 10 && p % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][p % 10] ?? "th")}`;
 const T = "nba.tay";
 const COLLEGE: Moment["stage"] = ["college"];
 const PRO: Moment["stage"] = ["pro"];
@@ -82,9 +85,10 @@ const fork: Moment = {
 
 const kitchen: Moment = {
   id: "nba.tay.the-kitchen", thread: T, kind: "talk", when: "between", stage: PRO, place: "home", title: "That night",
-  if: all((n) => proYears(n) === 0, calm(1)),
+  // Draft night is June's: told before the summer is over, or not at all.
+  must: true, turn: true, date: "June", if: all((n) => proYears(n) === 0, (n) => n.save.tale !== undefined && (n.save.world as HoopsWorld).pro?.ph === "summer"),
   lines: [
-    act((n) => (drafted(n) ? `The kitchen at home, after. They said your name at ${drafted(n)!.pick}, and everybody has gone out into the yard to shout. There are eleven kinds of potato salad.` : "The kitchen at home, after. They read sixty names and none was yours, and then the phone rang anyway. There are eleven kinds of potato salad.")),
+    act((n) => (drafted(n) ? `The kitchen at home, after. You went ${nth(drafted(n)!.pick)}, and everybody has gone out into the yard to shout. There are eleven kinds of potato salad.` : "The kitchen at home, after. They read sixty names and none was yours, and then the phone rang anyway. There are eleven kinds of potato salad.")),
     ...first("tay",
       act("Tay is doing the dishes. All of them. In a suit.", (n) => cl(n) >= 2),
       act("Tay is by the door with a coat on.")),
@@ -134,7 +138,7 @@ const jv: Moment = {
 const yard: Moment = {
   id: "nba.tay.the-yard", thread: T, kind: "phone", when: "between", stage: PRO, if: all(left, small),
   lines: [
-    say(DAD, "i gave tay a job at the yard. good with the sander. doesn't say much. sings"),
+    say(DAD, "i gave Tay a job at the yard. good with the sander. doesn't say much. sings"),
     act("Then, an hour later, from Tay:"),
     tays("your family is my boss now. it's fine. i get yelled at in your voice"),
     tays("i haven't touched a ball since the bus. my hands feel weird. like they forgot to put something down", not(mark("said-you-can-stop"))),

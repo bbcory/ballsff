@@ -104,6 +104,8 @@ export interface CollegeState {
   hurtWhat?: string;
   awards: string[];
   lastRole: "starter" | "bench" | null;
+  /** Games running in a role that isn't `lastRole` yet. */
+  swap?: number;
   bench: number;
   portal?: Offer[];
   form?: Form;
@@ -122,6 +124,8 @@ export interface PreState {
   met?: number[];
   says: number;
   work: number[];
+  /** The score of his last private workout. */
+  lastWork?: number;
   worked: number;
   tv: Record<number, number>;
   show?: number;
@@ -151,6 +155,8 @@ export interface ProState {
   honSeen: number;
   grades: number[];
   starter: boolean | null;
+  /** Games running in a role that isn't `starter` yet. */
+  swap?: number;
   asked?: 1;
   waits: number;
   retireAsk?: 1;
@@ -162,6 +168,8 @@ export interface ProState {
 }
 
 export interface HoopsWorld {
+  /** Made with the short school (arcade): two high school games, and the story goes on at the draft. */
+  short?: true;
   v: 1;
   seed: number;
   /** The season's year (it ends in it), the same year the league is in. */
@@ -189,6 +197,8 @@ export interface HoopsWorld {
   mins?: Minutes;
   /** Which line each day-off choice gave last, so none comes around early. */
   said?: Record<string, number>;
+  /** Lines already said, as [times, the season of the last]. Only careers begun with the arcade look keep count. */
+  lines?: Record<string, [number, number]>;
   /** Interview questions he has already been asked. */
   heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */
@@ -235,6 +245,9 @@ export class Log {
     }
   }
   note(t: string) {
-    if (!this.notes.includes(t)) this.notes.push(t);
+    if (t && !this.notes.includes(t)) this.notes.push(t);
   }
 }
+
+/** The two the new story names on every screen, in a career that has its chapters: the coach of the team that takes him, and his agent. */
+export const CHAPTER_COACH = "Coach Renner", CHAPTER_AGENT = "Vance";
