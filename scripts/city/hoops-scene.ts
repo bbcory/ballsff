@@ -12,6 +12,7 @@ import { farShore } from "./corner-far";
 import { sea, seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
+import { chevrons, middle, word } from "./corner-road";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -354,6 +355,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
         dashes(c, -134, -230);
         crossing(c, -34);
         crossing(c, -110);
+        word(c, "HOOPS ST", 0, -20, 19, 8);
+        middle(c, 0, -60, 8.6);
+        chevrons(c, -103);
         // A ball's own path: footprints of paint from the gate to the Cage.
         c.fillStyle = "rgba(232,128,58,0.8)";
         for (let i = 0; i < 15; i++) {
@@ -628,7 +632,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       road(c, r) {
         // A whole court worn into the road, long after its paint was new.
         c.save();
-        c.globalAlpha = 0.62;
+        c.globalAlpha = 0.88;
         c.strokeStyle = "#f4ead2";
         c.lineWidth = 0.45;
         const [z0, z1] = [-86, -4];
@@ -637,9 +641,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
         c.moveTo(-12.4, (z0 + z1) / 2);
         c.lineTo(12.4, (z0 + z1) / 2);
         c.stroke();
-        c.beginPath();
-        c.ellipse(0, (z0 + z1) / 2, 6, 6, 0, 0, 7);
-        c.stroke();
+        middle(c, 0, (z0 + z1) / 2, 7);
         for (const [z, s] of [[z1, -1], [z0, 1]] as const) {
           c.fillStyle = "rgba(224,122,74,0.55)";
           c.fillRect(-6, Math.min(z, z + s * 19), 12, 19);
@@ -650,7 +652,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
         }
         c.restore();
         // (Worn through where the tyres and the shoes go.)
-        c.fillStyle = "rgba(74,74,79,0.55)";
+        word(c, "GYM ST", 0, -108, 18, 8);
+        c.fillStyle = "rgba(59,53,51,0.55)";
         for (let i = 0; i < 260; i++) c.fillRect(-13 + r() * 26, -88 + r() * 86, 0.4 + r() * 2.2, 0.3 + r() * 1.6);
         crossing(c, -132);
       },
