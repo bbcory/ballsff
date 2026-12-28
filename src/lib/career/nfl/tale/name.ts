@@ -2,7 +2,7 @@
  * Career · Football, chapter 4, "Your Name Up": the best years. Written from BB Players/STORY-CHAPTER-4-FOOTBALL.md (numbers below are its scenes).
  * Waiting for the game: 4 (a club asking for a smaller number), 5 (captains) and 15 (which offer he took). Pure.
  */
-import { all, not } from "./read";
+import { all, mark, not } from "./read";
 import type { Moment } from "../../tale/types";
 import * as L from "./later";
 
@@ -16,15 +16,15 @@ export const NAME: Moment[] = [
     choices: [
       a("right", "Junie's right.", [L.painter("Then stand on something.")]),
       a("big", "Leave me big.", [L.junie("Okay. I'll just know.")]),
-      a("her", "Paint Junie in.", [L.painter("Has Junie happened?"), see("Junie thinks about this for a long time.")]),
+      a("her", "Paint Junie in.", [L.painter("Has Junie happened?"), see("Junie thinks about this for a long time.")], { do: [mark("name.girl")] }),
     ],
   }),
   scene("jersey.window", ch("open"), () => true, {
     place: "tunnel", title: "The jersey", end: "done",
-    lines: [see("Your number in the team store window, in four sizes. A man buys the smallest and holds it against his dog."), L.dooley("Three hundred and eighteen pounds. Nine years. They don't make mine."), L.dooley("I asked. She said there's no call.")],
+    lines: [see("Your number in the team store window, in four sizes. A man buys the smallest and holds it against his dog."), L.dooley("Three hundred and eighteen pounds. Nine years. They don't make mine."), L.dooley("I asked. The woman at the store says there's no call.")],
     choices: [
       a("buy", "I'll buy one.", [L.dooley("You can't buy what there isn't.")]),
-      a("take", "Take mine.", [see("He holds it up to one arm."), L.dooley("Thank you. I'll keep it flat.")]),
+      a("take", "Take mine.", [see("He holds it up to one arm."), L.dooley("Thank you. I'll keep it flat.")], { do: [mark("name.jersey")] }),
       a("shout", "Do you want people shouting at you?", [see("He answers honestly."), L.dooley("Once.")]),
     ],
   }),
@@ -32,10 +32,10 @@ export const NAME: Moment[] = [
     place: "home", title: "The big one", end: "chosen",
     lines: [L.agent("I'll say the bad one now. The number is large. About a third of it is yours. The rest is weather."), L.agent("Three of them. One pays, one wins, one is home. Don't answer while you're eating.")],
     choices: [
-      a("most", "The most.", [L.agent("Then I'll fight them for the guaranteed part, not the pretty part.")]),
-      a("win", "The team that wins.", [L.agent("For less?"), see("A napkin."), L.agent("Write it down yourself. I can't.")]),
-      a("home", "Home.", [L.agent("Banner Bay."), see("Your agent turns to page nine and leaves it open.")]),
-      a("take", "What can they take back?", [see("A long pause."), L.agent("Nearly all of it. You're the first to ask before.")]),
+      a("most", "The most.", [L.agent("Then I'll fight them for the guaranteed part, not the pretty part.")], { do: [mark("name.money")] }),
+      a("win", "The team that wins.", [L.agent("For less?"), see("A napkin."), L.agent("Write it down yourself. I can't.")], { do: [mark("name.title")] }),
+      a("home", "Home.", [L.agent("Banner Bay."), see("Your agent turns to page nine and leaves it open.")], { do: [mark("name.home")] }),
+      a("take", "What can they take back?", [see("A long pause."), L.agent("Nearly all of it. You're the first to ask before.")], { do: [mark("name.asked-back")] }),
     ],
   }),
   scene("mercer.asks", ch("turn"), L.vickeryHere, {
@@ -43,9 +43,9 @@ export const NAME: Moment[] = [
     lines: [see("After practice, in the dark, by your truck."), L.vickery("Can I ask one thing. And then a second thing."), L.vickery("I told my dad I'm starting by October."), see("A breath."), L.vickery("This October."),
       byJob(L.vickery, { qb: "How do you read them before the snap?", rb: "How do you see the hole?", wr: "How do you get open late?", db: "How do you stay with a man?", front: "What's your second move?" })],
     choices: [
-      a("yes", "Five thirty tomorrow.", [L.vickery("Is that a time people have?")]),
-      a("job", "That's Mulgrew's job.", [L.vickery("He answered with a question. For an hour.")]),
-      a("after", "Ask me when you're not after mine.", [see("A long time."), L.vickery("When would that be?")]),
+      a("yes", "Five thirty tomorrow.", [L.vickery("Is that a time people have?")], { do: [mark("name.drafted-yes")] }),
+      a("job", "That's Mulgrew's job.", [L.vickery("He answered with a question. For an hour.")], { do: [mark("name.drafted-coach")] }),
+      a("after", "Ask me when you're not after mine.", [see("A long time."), L.vickery("When would that be?")], { do: [mark("name.drafted-not")] }),
     ],
   }),
   // (He was told no: nothing more comes of it.)
@@ -64,14 +64,14 @@ export const NAME: Moment[] = [
     place: "locker", title: "Quiet at your table", end: "done",
     lines: [see("You sit down. A story stops. Somebody moves his tray."), L.dooley("We weren't saying anything. We were saying you got a parking spot with a roof."), L.dooley("I park in the gravel. I'm three hundred and eighteen pounds and I walk through gravel.")],
     choices: [
-      a("spot", "Use my spot.", [L.dooley("I'd be seen."), see("He takes it on Friday.")]),
+      a("spot", "Use my spot.", [L.dooley("Thank you."), L.dooley("I will.")]),
       a("story", "Finish your story.", [see("He starts over, louder, and you are in it.")]),
-      a("away", "Eat somewhere else.", [see("Nobody stops you. That's the worst part.")]),
+      a("away", "Eat somewhere else.", [see("Nobody stops you.")]),
     ],
   }),
   scene("upstairs.asks", ch("end", { role: ["star"], team: ["even", "losing"] }), () => true, {
     place: "office", title: "The man upstairs asks", end: "done",
-    lines: [L.gm("We can keep your line or add a man for you to share it with. Not both. Which?")],
+    lines: [L.gm("We can keep your line or add a man for you to share it with. Not both. Which? Briefly.")],
     choices: [
       a("line", "Keep the line.", [see("He writes."), L.gm("The line. People never say the line.")]),
       a("help", "Get me help.", [L.gm("Then somebody's lunch is free. Guess whose.")]),
@@ -109,7 +109,7 @@ export const NAME: Moment[] = [
     choices: [
       a("right", "It's right.", [L.tull("Then I wish you hadn't said.")]),
       a("all", "They all count.", [see("A long breath out."), L.tull("Thank you. I needed the small ones.")]),
-      a("emory", "Go to bed, Emory.", [L.tull("You've never used it. The name.")]),
+      a("emory", "Go to bed, Emory.", [L.tull("You've never used it. The name.")], { do: [mark("name.emory")] }),
     ],
   }),
   scene("milk.after", then, L.just("nfl.milk.call"), {
@@ -126,7 +126,7 @@ export const NAME: Moment[] = [
   scene("final.after", then, L.just("nfl.final.before"), {
     must: true, when: "after-game", place: "locker", title: "After the last drive", end: "played",
     lines: [...firstOf("how",
-      see("Dooley lifts you, then has to put you down. He says: back.", { if: all(L.won, L.scored) }),
+      see("Dooley lifts you, then has to put you down. It's his back.", { if: all(L.won, L.scored) }),
       L.crandall("You've got one. It doesn't ask who did what.", { if: L.won }),
       L.mulgrew("Did we do enough? You did."))],
   }),
@@ -143,9 +143,9 @@ export const NAME: Moment[] = [
     kind: "phone", title: "Sut, late",
     lines: [L.sut("Can I tell you something and you don't do anything."), L.sut("Ninety-four dollars till Friday. That's all right. I've done it on sixty.")],
     choices: [
-      a("let", "Let me.", [L.sut("You said you wouldn't do anything.")]),
+      a("let", "Let me.", [L.sut("No. Thank you. I'm all right till Friday.")]),
       a("need", "What do you need, not money?", [see("A long while."), L.sut("Somebody to run routes against. Tuesdays.")]),
-      a("dinner", "Say nothing, and buy him dinner.", [see("He writes it down."), L.sut("I pay these.")]),
+      a("dinner", "Say nothing, and buy him dinner.", [L.sut("Thank you. That was good.")]),
     ],
   }),
   scene("ninetyfour.tuesdays", who("sut", "end"), all(L.chose("nfl.ninetyfour.sut", "need"), L.sutOn), {
@@ -167,7 +167,7 @@ export const NAME: Moment[] = [
   }),
   scene("grass.less", ch("summer"), L.chose("nfl.number.big", "win"), {
     place: "office", title: "Less", end: "done",
-    lines: [L.gm("You left money on the table, so we used it."), see("He shows you a new practice field. There is no new player.")],
+    lines: [L.gm("Briefly: you left money on the table, so we used it."), see("He shows you a new practice field. There is no new player.")],
     choices: [
       a("man", "Where's the man?", [L.gm("He cost more than the grass.")]),
       a("nice", "Nice grass.", [L.gm("Thank you. It's very fast.")]),
@@ -193,7 +193,7 @@ export const NAME: Moment[] = [
   }),
   scene("goodbye.dooley", ch("summer"), all(L.seen("nfl.jersey.window"), L.chose("nfl.upstairs.asks", "help")), {
     place: "home", title: "Dooley goes", end: "shouted",
-    lines: [L.dooley("They called at nine. I was having the second breakfast."), L.dooley("I'd like to have had one somebody shouted.")],
+    lines: [L.dooley("They called at nine. I was having the second breakfast."), L.dooley("Nine years and nobody shouted my name. I'd have liked one.")],
     choices: [
       a("shout", "DOOLEY!", [see("You shout it, in the parking lot. He stands very still."), L.dooley("Again.")]),
       a("best", "I'll tell them you were the best.", [L.dooley("Say I had him.")]),
@@ -211,7 +211,7 @@ export const NAME: Moment[] = [
   }),
   scene("free.lou", town("stand", "end", { is: ["title"] }), L.thisYear("title"), {
     place: "home", title: "Before it is light", end: "done",
-    lines: [L.lou("I don't do free."), see("He puts it in front of you and turns his back to scrape the grill, for a very long time.")],
+    lines: [L.lou("I don't do free."), see("He puts your sandwich in front of you and turns his back to scrape the grill, for a very long time.")],
     choices: [
       a("money", "Leave the money.", [see("It is in your pocket again by noon. You don't know how.")]),
       a("eat", "Just eat.", [see("He keeps scraping. The grill is clean."), you("It's good.")]),
