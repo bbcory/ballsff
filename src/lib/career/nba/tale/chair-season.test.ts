@@ -39,7 +39,7 @@ function season(seed: number, pos: HoopsPos, playsThem: boolean) {
     if (t.kind === "game") {
       const r = simGame(k, s, t.id);
       s = r.save;
-      const st = (r.result as { story?: Record<string, number> }).story;
+      const st = (r.result as { keys?: Record<string, number> }).keys;
       nights.games++;
       if (st && st["dzMin"]! > 0) nights.dz++, (nights.dzPts += st["dzPts"]!);
       if (st && st["nkMin"]! > 0) nights.nk++, (nights.nkPts += st["nkPts"]!);
@@ -80,7 +80,7 @@ describe("a night played by hand", () => {
     expect(ids).toContain(MATES.nk);
     const g = new CareerGame(ask, {});
     while (g.carry()) g.simRest();
-    const out = storyIn(ask, g.eng, meId(ask.player)).story!;
+    const out = storyIn(ask, g.eng, meId(ask.player)).keys!;
     expect(Object.keys(out).sort()).toEqual(["dzFed", "dzLast", "dzMin", "dzMissed", "dzPts", "lastMine", "nkFed", "nkLast", "nkMin", "nkMissed", "nkPts"]);
   }, 200_000);
 });

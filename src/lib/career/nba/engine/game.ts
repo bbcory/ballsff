@@ -742,6 +742,8 @@ export class CareerGame {
       s.run = 0;
       s.slot = -1;
     }
+    // (A "last shot" the engine saw before this stretch is not the last any more: what was watched here says so, or nothing does.)
+    if (this.tune.arcade && h.q >= 4) delete e.lastShot;
     e.n += h.trips;
     e.left = Math.max(0, h.gclock / HZ);
     // (The engine plays on from here: whatever was the last shot so far is not the last.)

@@ -4,12 +4,12 @@
  */
 import type { NGameSim, SideInput } from "@/lib/rebuild/nba/engine";
 import { BX } from "@/lib/rebuild/nba/types";
-import type { GameAsk, GameResult } from "../../contract";
+import type { GameAsk, GameResult, GameStory } from "../../contract";
 
 /** `watch`: whose line the story wants. `late`: he sits the first quarter. */
 export type TaleAsk = GameAsk & { watch?: string; late?: true };
 /** That man's line, from the game that was really played. */
-export type TaleResult = GameResult & { watched?: Record<string, number>; story?: Record<string, number> };
+export type TaleResult = GameResult & { watched?: Record<string, number>; keys?: Record<string, number> };
 
 /** One engine row in the keys everybody reads. */
 const line = (r: ArrayLike<number>, sec = false): Record<string, number> => {
@@ -53,25 +53,30 @@ export function sitFirst(ask: GameAsk, side: SideInput, i: number) {
 export const MATES = { dz: "ch-dez", nk: "ch-nickel" } as const;
 /**
  * What happened between him and the story's team-mates, in the game's own numbers: their minutes and points, his passes to each that went in and
- * that didn't, and who took the last shot. Nothing when neither of them is on his roster.
+ * that didn't, and who took the last shot. `seen`: what was watched on the floor in the stretches played by hand (nba/engine/told.ts); the engine's
+ * own count is of the stretches it played. His first shot and his drives are known only from the floor, and left out otherwise.
  */
-export function storyIn(ask: GameAsk, eng: NGameSim, meId: string): Pick<TaleResult, "story"> {
+export function storyIn(ask: GameAsk, eng: NGameSim, meId: string, seen?: GameStory): Pick<TaleResult, "keys"> {
+  const mine: Record<string, number> = {};
+  if (seen?.first) Object.assign(mine, { shot1: seen.first.made ? 1 : 0, shot1Open: seen.first.open ? 1 : 0 });
+  if (seen?.drives) Object.assign(mine, { drvL: seen.drives.left, drvR: seen.drives.right });
   for (const [s, side] of eng.sides.entries()) {
     const at = (id: string) => side.inp.pl.findIndex((p) => p.id === id);
     const me = at(meId);
     if (me < 0 || Object.values(MATES).every((id) => at(id) < 0)) continue;
-    const out: Record<string, number> = {};
+    const out: Record<string, number> = { ...mine };
     const last = eng.lastShot?.s === s ? eng.lastShot : undefined;
-    out["lastMine"] = last?.p === me ? 1 : 0;
+    out["lastMine"] = (seen?.last ? seen.last.mine : last?.p === me) ? 1 : 0;
     for (const [k, id] of Object.entries(MATES)) {
       const i = at(id);
       if (i < 0) continue;
       const row = line(side.st[i]!, true);
       const fed = eng.fed[`${s}:${me}>${i}`] ?? [0, 0];
-      Object.assign(out, { [`${k}Min`]: row["min"], [`${k}Pts`]: row["pts"], [`${k}Fed`]: fed[0], [`${k}Missed`]: fed[1] });
-      out[`${k}Last`] = last?.p === i && last.p2 === me ? 1 : 0;
+      const hand = seen?.to?.find((x) => x.id === id);
+      Object.assign(out, { [`${k}Min`]: row["min"], [`${k}Pts`]: row["pts"], [`${k}Fed`]: fed[0] + (hand?.scored ?? 0), [`${k}Missed`]: fed[1] + (hand?.missed ?? 0) });
+      out[`${k}Last`] = (seen?.last ? seen.last.id === id && seen.last.fromMe : last?.p === i && last.p2 === me) ? 1 : 0;
     }
-    return { story: out };
+    return { keys: out };
   }
-  return {};
+  return Object.keys(mine).length ? { keys: mine } : {};
 }

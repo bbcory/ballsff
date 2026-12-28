@@ -126,7 +126,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("night", "opening-star", "faceoff", "before-game", all(opener, star, seen("chair.good-stall")), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Dez: take an open one first" }],
     lines: [
       nick("They're all here for you. So, don't look at them. Do not look at the top rows."),
       dez("Young man. They paid to see you. Give them the open one first."),
@@ -147,7 +147,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     do: [near(1, DEZ)],
   }),
   scene("night", "last-home-star", "faceoff", "before-game", all(rookie, star, g(12), lastHome, metDez), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Play the last minutes with Dez" }],
     lines: [renner("Last five. It's yours, the, the team. Him, let him. He gets to walk off.")],
   }),
   scene("night", "last-home-star-after", "talk", "after-game", all(rookie, just("night.last-home-star")), {
@@ -168,7 +168,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("night", "opening", "faceoff", "before-game", all(opener, not(star), seen("chair.first-day")), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Dez: take an open one first" }],
     lines: [
       nick("Don't look at the top rows. First time, you look up there, your legs go. Mine went. I ran into a referee."),
       dez("Young man. Your first shot. Wait for an open one, not the one you've been dreaming about."), dez("I'll be watching that one. Just that one."),
@@ -178,9 +178,12 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("night", "opening-after", "talk", "after-game", all(rookie, any(just("night.opening"), just("night.opening-star")), g(1)), {
     place: "locker", must: true,
     lines: [
-      // (The game doesn't keep the first shot yet: how the night's shooting went stands in for it.)
+      // (His first shot, when it was watched; how the night's shooting went when it was not.)
       ...first("shot",
         dez("You didn't take one. I'd like you to take one. You're allowed.", (n) => stat(n, "fga") === 0),
+        dez("Your first one had a man on it. I'd like the next first one not to.", (n) => n.last?.stats["shot1Open"] === 0),
+        dez("Your first one was open and it went in. I'd like to think you waited.", (n) => n.last?.stats["shot1"] === 1),
+        dez("Your first one was a good one. It didn't go. Take that one again.", (n) => n.last?.stats["shot1Open"] === 1),
         dez("You shot it well. I'd like to think you waited.", (n) => stat(n, "fgm") >= stat(n, "fga") * 0.45),
         dez("Not much went in. Saturday, wait a beat longer.")),
       ...first("how",
@@ -312,7 +315,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("night", "corner", "faceoff", "before-game", all(rookie, g(11), seen("nickel.tenth")), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Nickel is in the corner" }],
     lines: [nick("Don't look for me. Play regular. If you play weird they'll know."), nick("My mom's watching. She doesn't know it's, I didn't tell her it's a thing. So. Regular."), narr("Passing to the corner is his night.")],
   }),
   scene("night", "corner-after", "talk", "after-game", all(rookie, just("night.corner")), {
@@ -331,7 +334,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     do: [near(1, NICKEL)],
   }),
   scene("night", "november", "faceoff", "before-game", all(rookie, g(6), not(star), starts, seen("chair.young-man")), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Dez: a quiet first quarter" }],
     lines: [
       narr("Your shoes are under a real stall. Dez is in the folding chair by the door. Nobody put him there. He carried it over himself."),
       dez("Young man."), ...first("when", dez("It's November.", (n) => n.games <= 14), dez("You were very patient. I was hoping you'd be more patient.")),
@@ -427,7 +430,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     do: [near(1, TAY)],
   }),
   scene("night", "number", "faceoff", "before-game", all(rookie, g(20)), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Dez is near a milestone" }],
     lines: [dez("Someone's been telling you a number."), nick("It's me. I told everybody."), nick("He'd have had it by now, without the knee.", mark("knee")), dez("Please play your own game."), narr("He tears his tape."), dez("The second half of it could be near me.")],
   }),
   scene("night", "number-after", "talk", "after-game", all(rookie, just("night.number")), {
@@ -460,7 +463,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     end: "counted",
   }),
   scene("night", "last-home", "faceoff", "before-game", all(rookie, g(12), not(star), lastHome, seen("chair.young-man")), {
-    place: "tunnel", must: true,
+    place: "tunnel", must: true, do: [{ world: "note:Play the last minutes with Dez" }],
     lines: [renner("You two. Last five minutes. Don't. Just the two of you, don't."), narr("He points at you and then at Dez, and walks off before finishing.")],
   }),
   scene("night", "last-home-after", "talk", "after-game", all(rookie, just("night.last-home")), {
