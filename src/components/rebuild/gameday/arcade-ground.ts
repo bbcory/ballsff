@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 import { HALF } from "./arcade-paint";
 import { HAZE } from "./arcade-people";
+import { SUN_EDGE } from "./arcade-six";
 
 export const GROUND_VERT = `varying vec2 vP; varying vec3 vW; varying float vFar;
 #include <common>
@@ -39,6 +40,9 @@ float bands( float t, float f ) { return clamp( ( 0.25 - abs( fract( t * 0.5 ) -
 float ink( float a ) { return clamp( ( a - 0.5 ) / max( fwidth( a ), 0.02 ) + 0.5, 0.0, 1.0 ); }
 float hash2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.y * 17.0 ); }
 float soft2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash2( i ), hash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash2( i + vec2( 0.0, 1.0 ) ), hash2( i + 1.0 ), f.x ), f.y ); }
+#ifdef SIX
+${SUN_EDGE}
+#endif
 void main() {
   vec2 p = vP, f = max( fwidth( vP ), vec2( 1e-4 ) );
   vec3 V = normalize( cameraPosition - vW );
@@ -60,6 +64,13 @@ void main() {
   grass *= vec3( 1.0 + tone * 0.62, 1.0 + tone * 0.3, 1.0 - tone * 0.16 );
   float worn = smoothstep( 0.02, 0.3, tone + 0.1 * exp( - ax * ax / 60.0 ) ) * exp( - ax * ax / 190.0 ) * inside;
   grass = mix( grass, vec3( 0.155, 0.185, 0.062 ), worn * 0.3 );
+  #ifdef SIX
+  // Round 6: the strips further apart, and grass that has been played on: thin and dry between the hashes and before the goals.
+  grass *= 1.0 + lean * 0.075;
+  float tread = max( exp( - ax * ax / 34.0 ), exp( - ax * ax / 90.0 ) * smoothstep( 14.0, 4.0, min( abs( p.y - 5.0 ), abs( p.y - 95.0 ) ) ) );
+  float bare = smoothstep( 0.4, 0.78, tread * 0.62 + tone * 0.9 + ( thick - 0.5 ) * 0.35 ) * inside;
+  grass = mix( grass, vec3( 0.27, 0.235, 0.105 ), bare * 0.5 );
+  #endif
   // The blades: lit tips, dark between them. The strips that lean away show more tip.
   // (Close by one sees into it: the roots go deep and cool, the tips warm.)
   float deep = calm * smoothstep( 46.0, 12.0, vFar );
@@ -120,12 +131,26 @@ void main() {
   // The brightest of it is where the game is, like a camera set for the ball.
   vec2 from = ( p - uPlay ) * vec2( 0.05, 0.042 );
   pool *= 0.68 + 0.68 * exp( - dot( from, from ) * 0.8 );
+  #ifdef SIX
+  // Under the lamps: each bank throws its own pool, the grass between them and by the walls falls off cool.
+  float dark = 1.0 - smoothstep( 0.0, 0.5, uSunCol.r ), lit6 = 0.5 + 0.5 * cos( ( p.y - 50.0 ) * 0.2094 );
+  pool *= 1.0 - dark * 0.52 * ( 1.0 - 0.9 * lit6 * lit6 ) * smoothstep( 3.0, 17.0, ax );
+  #endif
   vec3 light = vec3( pool );
+  #ifdef SIX
+  light *= mix( vec3( 1.0 ), mix( mix( vec3( 0.62, 0.86, 1.34 ), vec3( 0.86, 0.94, 1.1 ), max( zone, over( out_, fo ) ) ), vec3( 1.05, 1.02, 0.94 ), smoothstep( 0.45, 1.15, pool ) ), dark );
+  #endif
   float shadow = getShadowMask();
   if ( uSunCol.r > 0.6 ) {
     // Low sun: the west stand's own long shadow lies across one side, its edge stepped like the rim.
     float edge = p.x + 13.0 + 2.2 * floor( 2.0 * sin( p.y * 0.11 ) ) + p.y * 0.05; float sunny = smoothstep( -0.9, 0.9, edge );
+    #ifdef SIX
+    // Round 6: a real edge, cool under the stand and warm out in the sun.
+    float se = sunEdge( p.x, p.y ); sunny = clamp( se / max( 0.5, f.x * 1.5 ) + 0.5, 0.0, 1.0 );
+    light *= mix( vec3( 0.27, 0.42, 0.74 ), vec3( 1.34, 1.12, 0.72 ), sunny ); shadow = mix( 0.45 + 0.55 * shadow, shadow, sunny );
+    #else
     light *= mix( vec3( 0.66, 0.7, 0.95 ), vec3( 1.12, 0.98, 0.78 ), sunny );
+    #endif
   }
   c *= light * mix( uShade * vec3( 0.62, 0.7, 0.86 ), vec3( 1.0 ), shadow );
   // Screens and signs color what is in front of them.

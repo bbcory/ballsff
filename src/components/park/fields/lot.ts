@@ -36,6 +36,7 @@ import {
   type Person,
 } from "../courts/kit";
 import type { FieldPieces, FieldPlace, FieldSize } from "./field-scene";
+import { six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
 const EZ = 30;
@@ -410,6 +411,8 @@ export function make(
 ): FieldPlace {
   const [L, W] = [size.len * 3, size.wid * 3];
   const H = W / 2;
+  /** Round 6: pools of light with cool night between them, neon on the ground, faces at the fence. Off: every number as it was. */
+  const S = six();
   const where = lotPieces(size);
   const [fenceOn, carsOn] = [pieces.fence !== false, !!pieces.cars];
   /** The fence stands right at the sideline; the people have their fingers in it; the cars are nosed in behind them. */
@@ -421,15 +424,15 @@ export function make(
   for (const s of [-1, 1]) for (const z of [4, -L / 2, -L - 4]) floods.push([s * (H + 7), 21, z]);
   const lamps: Lamp[] = floods.map((f) => ({
     at: f,
-    c: col("#ffe3b8").multiplyScalar(0.7),
+    c: col("#ffe3b8").multiplyScalar(S ? 1.25 : 0.7),
     r: 34,
   }));
   for (const s of [-1, 1])
     for (let z = 40; z > -L - 70; z -= 60)
-      lamps.push({ at: [s * (SHOP - 6), 7, z], c: col("#ffb060").multiplyScalar(0.4), r: 22 });
+      lamps.push({ at: [s * (SHOP - 6), 7, z], c: col("#ffb060").multiplyScalar(S ? 0.85 : 0.4), r: 22 });
   const bk = new Baker({
-    shade: col("#14121f"),
-    top: col("#0d0c18"),
+    shade: col(S ? "#1b2042" : "#14121f"),
+    top: col(S ? "#141a3a" : "#0d0c18"),
     lamps,
     haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
     thick: 0.002,
@@ -502,7 +505,7 @@ export function make(
         `{
           // The stones, at two sizes so no tile is seen to repeat.
           float stone = texture2D(uGrain, vFl.xz * 0.11).r + texture2D(uGrain, vFl.zx * 0.031 + 0.37).r - 1.0;
-          vec3 paint = diffuseColor.rgb * clamp(1.0 + stone * 0.62, 0.65, 1.4);
+          vec3 paint = diffuseColor.rgb * clamp(1.0 + stone * ${S ? "0.95, 0.5, 1.6" : "0.62, 0.65, 1.4"});
           float wet = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0);
           float sun = getShadowMask();
           vec3 v = normalize(vEye);
@@ -512,27 +515,33 @@ export function make(
           for (int i = 0; i < 6; i++) {
             // (Aimed in over the field, long along it: the lamps' pools run nearly into one another.)
             vec2 dd = (vFl.xz - vec2(uLamp[i].x * 0.52, uLamp[i].z)) * vec2(1.0, 0.82);
-            pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 0.12));
+            ${S ? "float far2 = dot(dd, dd) / (uSize.x * uSize.x * 0.16); pools += 1.0 / (1.0 + far2 * far2 * far2);" : "pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 0.12));"}
             ${lite ? "" : "vec3 d = normalize(uLamp[i] - vFl); streak += pow(max(dot(r, d), 0.0), 110.0) + 0.12 * pow(max(dot(r, d), 0.0), 12.0);"}
           }
+          ${S ? `// (Where the floods of both sides cross, in the middle of the field between two pairs of them: that is where the plays are run.)
+          for (int i = 0; i < 2; i++) {
+            vec2 mid = (vFl.xz - vec2(0.0, -uSize.y * (float(i) * 0.5 + 0.25))) * vec2(0.8, 1.0);
+            float m2 = dot(mid, mid) / (uSize.x * uSize.x * 0.14);
+            pools = max(pools, 0.72 / (1.0 + m2 * m2 * m2));
+          }` : ""}
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
-          float wash = 0.48 * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
-          float on = clamp(wash + spot * 0.6, 0.0, 1.3) * (1.0 - uDip * 0.3);
-          vec3 shade = vec3(0.13, 0.17, 0.36);
+          float wash = ${S ? "0.1" : "0.48"} * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
+          float on = clamp(wash + spot * ${S ? "0.38" : "0.6"}, 0.0, 1.3) * (1.0 - uDip * 0.3);
+          vec3 shade = ${S ? "vec3(0.1, 0.17, 0.52)" : "vec3(0.13, 0.17, 0.36)"};
           float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
           vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
-          float under = min(pools, 1.15) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
-          outgoingLight += (paint + 0.022) * vec3(1.85, 1.15, 0.45) * under;
+          float under = min(pools, ${S ? "0.95" : "1.15"}) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
+          outgoingLight += (paint + ${S ? "0.036" : "0.022"}) * ${S ? "vec3(2.75, 1.6, 0.52)" : "vec3(1.85, 1.15, 0.45)"} * under;
           // The painted lines and numbers come up clean white where a lamp stands over them.
           float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
-          outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under + spot * 0.6, 0.0, 1.0));
+          outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under${S ? " * 0.7" : ""} + spot * 0.6, 0.0, 1.0));
           // The shops' light lying across the pavement and out onto the lot's edge.
-          float edge = exp(-max(uSize.z + 14.0 - abs(vFl.x), 0.0) * 0.07);
+          float edge = exp(-max(uSize.z + 14.0 - abs(vFl.x), 0.0) * ${S ? "0.042" : "0.07"});
           vec3 neon = mix(vec3(1.0, 0.62, 0.22), mix(vec3(0.3, 0.95, 0.9), vec3(1.0, 0.32, 0.62), step(0.5, fract(vFl.z / 120.0))), step(0.5, fract(vFl.z / 60.0 + 0.25)));
-          outgoingLight += (paint + 0.03) * neon * edge * 0.9;
+          outgoingLight += (paint + 0.03) * neon * edge * ${S ? "1.7" : "0.9"};
           float beam = step(uSize.x - 4.0, abs(vFl.x)) * step(abs(vFl.x), uSize.x + 16.0) * step(-uSize.y - 30.0, vFl.z) * step(vFl.z, 30.0);
           float pair = pow(0.5 + 0.5 * cos((vFl.z - 30.0) * 6.2831853 / 11.5), 6.0) * step(0.3, fract(floor((vFl.z - 30.0) / -11.5 + 0.5) * 0.37));
           outgoingLight += (paint + 0.05) * vec3(1.3, 1.15, 0.85) * beam * pair * smoothstep(uSize.x - 4.0, uSize.x + 12.0, abs(vFl.x)) * 1.3;
@@ -566,7 +575,7 @@ export function make(
         #include <opaque_fragment>`,
       );
   };
-  gm.customProgramCacheKey = () => `park-lot-ground${lite ? "-lite" : ""}`;
+  gm.customProgramCacheKey = () => `park-lot-ground${lite ? "-lite" : ""}${S ? "-6" : ""}`;
   // The sheet: its middle is the paint; past the paint its edge color carries on to the shops and far beyond.
   const [x0, x1, z0, z1] = [-H - APRON, H + APRON, EZ + APRON, -L - EZ - APRON];
   const far = 900;
@@ -597,7 +606,7 @@ export function make(
   g.add(ground);
 
   // ── what stands on it ──
-  const paints = ["#a6adc2", "#86293a", "#22605f", "#353d78", "#5d627a", "#264f80", "#3c3f50"];
+  const paints = S ? ["#c9ced8", "#c23b3b", "#2f9e8f", "#4a64d8", "#8a90a8", "#e0a03a", "#5a6078"] : ["#a6adc2", "#86293a", "#22605f", "#353d78", "#5d627a", "#264f80", "#3c3f50"];
   /** Where somebody sits on a car: the spot, and which way he faces. */
   const seats: [number, number, number, number][] = [];
   const pics = new Sheet();
@@ -926,8 +935,8 @@ export function make(
             [s * FENCE, 0.5 + r * H3, s > 0 ? p : q],
             H3,
             [(za - p) / 1.5, (r * H3) / 1.5, (za - q) / 1.5, ((r + 1) * H3) / 1.5],
-            tone.clone().multiplyScalar(0.42 + r * 0.04),
-            tone.clone().multiplyScalar(0.46 + r * 0.04),
+            tone.clone().multiplyScalar((S ? 0.6 : 0.42) + r * 0.04),
+            tone.clone().multiplyScalar((S ? 0.66 : 0.46) + r * 0.04),
           );
       }
     const lm = keep(
@@ -1001,7 +1010,7 @@ export function make(
   const all: Person[] = [];
   const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, farOne: boolean, front = false) => {
     // (A few strong colors, held dim, in little bunches: shapes a player stands out from, not a brown mix.)
-    const shirt = front && rnd() < 0.62
+    const shirt = (front && rnd() < (S ? 0.9 : 0.62)) || (S && !front && (Math.floor(Math.abs(x * 7 + z * 3)) % 5) < 2)
       ? col(FRONT[Math.floor(rnd() * FRONT.length)]!)
       : col(CROWD[Math.floor(Math.abs(z) / 9 + Math.abs(x) / 11 + (rnd() < 0.2 ? rnd() * 6 : 0)) % CROWD.length]!);
     const legs2 = col("#171826");
@@ -1012,7 +1021,7 @@ export function make(
       turn: turn + (rnd() - 0.5) * 0.5,
       shirt,
       legs: legs2,
-      k: front ? 0.9 + rnd() * 0.5 : 0.45 + rnd() * 0.55,
+      k: (front ? 0.9 + rnd() * 0.5 : 0.45 + rnd() * 0.55) * (S ? 1.25 : 1),
       pose,
       size: 0.88 + rnd() * 0.24,
       far: farOne,
@@ -1062,10 +1071,11 @@ export function make(
     lite ? all.filter((_, i) => i % 2 === 0) : all,
     {
       key: new THREE.Vector4(0, 16, -6, 1),
-      keyC: col("#cfd6ff").multiplyScalar(0.78),
-      reach: 34,
-      shade: col("#171a38"),
-      rim: col("#7f9cff").multiplyScalar(0.34),
+      // (Round 6: the floods' warm light reaches the fence, so one sees faces there; the night between them is blue, not black.)
+      keyC: S ? col("#ffd9a8").multiplyScalar(1.5) : col("#cfd6ff").multiplyScalar(0.78),
+      reach: S ? 58 : 34,
+      shade: col(S ? "#2c376e" : "#171a38"),
+      rim: S ? col("#8fd8ff").multiplyScalar(0.5) : col("#7f9cff").multiplyScalar(0.34),
       haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
       thick: 0.012,
       fade: [3.5, 10],
