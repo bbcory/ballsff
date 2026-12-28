@@ -140,4 +140,17 @@ describe("the bar", () => {
     expect(CHAPTERS.reduce((a, c) => a + c.share, 0)).toBe(100);
     expect([barAt("before", 0).pct, barAt("before", 1).pct, barAt("call", 0).pct, barAt("last", 1).pct]).toEqual([0, 10, 10, 100]);
     const p = packOf(full()), pcts: number[] = [];
-    pla
+    play(p, begin(p), 14, { ovr: (y) => (y < 9 ? 90 : 84), each: (s) => pcts.push(barOf(s)!.pct) });
+    expect(pcts.every((x, i) => !i || x >= pcts[i - 1]!)).toBe(true);
+    expect(pcts.at(-1)!).toBeGreaterThan(80);
+    const none = packOf([]), still: number[] = [];
+    play(none, begin(none), 1, { each: (s) => still.push(barOf(s)!.pct) });
+    expect(new Set(still).size).toBe(1);
+    expect(barOf({ ...begin(p), tale: undefined } as never)).toBeNull();
+  });
+  it("reads the truth of a season", () => {
+    const p = packOf([]), { s, seasons } = play(p, begin(p), 1, { ovr: () => 92, facts: { "0:5": "injury" } });
+    expect(truth(s, seasons[0]!)).toMatchObject({ role: "star", is: ["rookie", "hurt"] });
+    expect(isTale(undefined)).toBe(false);
+  });
+});

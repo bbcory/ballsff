@@ -281,4 +281,10 @@ const FULL = 6;
 /** The MAIN STORY bar. `part`: how far through that chapter, 0 to 1. It moves by story, never by games. */
 export function barAt(ch: Chapter, part: number): { chapter: Chapter; name: string; n: number; pct: number } {
   const i = CHAPTERS.findIndex((c) => c.id === ch), c = CHAPTERS[i]!;
-  return { chapter: ch, name: c.name, n: i, pct: Math.round(CHAPTERS.slice(0
+  return { chapter: ch, name: c.name, n: i, pct: Math.round(CHAPTERS.slice(0, i).reduce((a, x) => a + x.share, 0) + c.share * Math.max(0, Math.min(1, part))) };
+}
+/** Where the league's story stands. Null: he isn't in the league yet, or it is a career from before this. */
+export function barOf(s: Pick<CareerSave, "tale">, over = false): ReturnType<typeof barAt> | null {
+  const d = isLed(s.tale) ? seasonOf(s.tale) : null;
+  return d ? (over ? barAt("last", 1) : barAt(d.ch, Math.min(0.95, d.got / FULL))) : null;
+}
