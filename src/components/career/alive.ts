@@ -271,11 +271,12 @@ export class Alive {
     on(BI.head, 0.31 + a.head[0] * 0.6 + 0.012 * breath, a.head[1] * 0.6, -a.head[2] * 0.6 + w * 0.02);
     for (const s of [0, 1] as const) {
       const m = s ? -1 : 1, g = this.hang[s]!;
+      // (Shoulders up: his arms stay down at his sides, or his hands would leave the picture. His left a little closer: the edge is there.)
       // Each arm hangs: it stays behind when he goes over, and swings out.
       g.v += (-34 * g.at - 5 * g.v - acc * 0.32) * dt;
       g.at += g.v * dt;
       on(s ? BI.clavn : BI.clavp, 0, -m * a.fore[s], m * (a.up[s] + 0.085 * breath));
-      on(s ? BI.armn : BI.armp, 0.03 * Math.sin(t * 0.8 + s * 2) * k - 0.02 * breath, 0, clamp(g.at, -0.16, 0.16) + m * (0.03 * breath - 0.03 * Math.max(0, m * w)));
+      on(s ? BI.armn : BI.armp, 0.03 * Math.sin(t * 0.8 + s * 2) * k - 0.02 * breath, 0, clamp(g.at, -0.16, 0.16) - (s ? 0 : 0.05) - m * 0.85 * Math.max(0, a.up[s]) * (1 - a.k[s]) + m * (0.03 * breath - 0.03 * Math.max(0, m * w)));
       on(s ? BI.foren : BI.forep, -0.05 * Math.max(0, -m * w) + 0.02 * Math.sin(t * 0.63 + s) * k, 0, 0);
     }
     // ── feet ──

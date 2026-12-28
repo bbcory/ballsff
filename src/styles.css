@@ -4964,7 +4964,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-stall[data-arcade]::after { height: 16%; }
 .cr-stall[data-arcade] > .cr-ap { z-index: -2; }
 .cr-stall[data-arcade] .cr-stall-num { left: 4.3rem; top: 4.7rem; opacity: 1; color: color-mix(in oklab, var(--cr-b) 88%, white); text-shadow: .3rem .3rem 0 rgb(20 8 40 / .4); -webkit-mask-image: none; mask-image: none; font-size: min(46vw, 30dvh, 14rem); }
-.cr-stall[data-arcade] .cr-stall-fig { inset: 3.4rem -6% 1.4rem 10%; }
+.cr-stall[data-arcade] .cr-stall-fig { inset: 3.4rem -9% 1.4rem -3%; }
 .cr-stall[data-arcade] :is(.cr-stall-ovr, .cr-stall-fans) { bottom: .5rem; padding: .5rem .8rem .45rem; border-radius: 1rem; color: var(--foreground); background: color-mix(in oklab, var(--background) 84%, transparent); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--foreground) 14%, transparent); }
 .cr-stall[data-arcade] .cr-stall-ovr { left: .9rem; } .cr-stall[data-arcade] .cr-stall-fans { right: .9rem; }
 
