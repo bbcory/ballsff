@@ -67,6 +67,27 @@ const measure = async (name: string) => { await Bun.sleep(1500); await clear(); 
 console.log(`${hour}, processor ${slower} times slower`);
 await measure("start, standing");
 console.log("  scenes: " + (await things()));
+// "what": what one picture at the start draws, biggest first (what-draws.js).
+if (profile === "what") {
+  await Bun.sleep(30000);
+  const got = JSON.parse(await js(require("node:fs").readFileSync(import.meta.dir + "/what-draws.js", "utf8")));
+  console.log("draws", got.calls, "tris", got.tris, "renderer says", await js("JSON.stringify(DRAWS())"));
+  const kinds = {} as Record<string, number[]>, places = {} as Record<string, number[]>;
+  for (const r of got.rows) {
+    const k = (kinds[r.kind] ??= [0, 0]);
+    (k[0] += 1), (k[1] += r.tris);
+    for (const [p, [n, lost]] of Object.entries(r.where) as [string, number[]][]) {
+      const at = (places[r.kind + " · " + p] ??= [0, 0]);
+      (at[0] += n), (at[1] += lost!);
+    }
+  }
+  console.log("kind: draws, triangles", JSON.stringify(kinds));
+  for (const r of got.rows.filter((q) => q.kind !== "person (skinned)").slice(0, 24)) console.log(r.tris, r.kind, r.col ?? "", r.map ?? "", r.box, "off", r.off, "tiny", r.tiny);
+  for (const n of ["TW", "TP"]) console.log(n, await js(`JSON.stringify(Object.entries(window.${n}||{}).sort((a,b)=>b[1][1]-a[1][1]).slice(0,28))`));
+  console.log("place: triangles, unseen");
+  for (const [p, [n, lost]] of Object.entries(places).sort((a, b) => b[1][0]! - a[1][0]!)) console.log(n, lost, p);
+  ws.close(); chrome.kill(); stop(); process.exit(0);
+}
 // "one": a whole picture with the chip's share (drawn and waited for, `live.one`), at the start and up the street, with the draws; pictures of both.
 if (profile === "one") {
   await Bun.sleep(20000);
