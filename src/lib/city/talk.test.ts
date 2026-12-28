@@ -41,7 +41,7 @@ describe("what the people of Coral Street have to say", () => {
       heard = said(heard, visit, l.id);
     }
     expect(new Set(got).size).toBe(got.length);
-    expect(got[0]).toBe("Good.");
+    expect(got[0]).toBe("Hey. Good game.");
     expect(got.length).toBe(7);
   });
 

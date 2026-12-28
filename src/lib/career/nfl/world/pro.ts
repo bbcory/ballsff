@@ -505,8 +505,8 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
 
 function retireNote(p: CareerPlayer, me: Player | undefined): string {
   if (!me || me.t < 0) return "No team has you under contract.";
-  if (p.wear >= 85) return "Your body is telling you something.";
-  return `You're ${p.age}. The body goes before the skill.`;
+  if (p.wear >= 85) return "You hurt every morning now, and it takes longer to go away.";
+  return `You're ${p.age}, and it gets a little harder every year.`;
 }
 
 const money = (k: number) => (k >= 1000 ? `$${(k / 1000).toFixed(k >= 10000 ? 0 : 1)}M` : `$${k}K`);

@@ -29,10 +29,10 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     who: { lou: "lou", quade: "tv" },
     body: { lou: "city-lou" },
     seen: [
-      { says: /wiped off Lou's board|back on the board/, shot: "board" },
-      { says: /^It's the same fish/, shot: "fish" },
+      { says: /wiped off Lou's board|back (up )?on the board/, shot: "board" },
+      { says: /the same (fish|sandwich), I swear|^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
-      { says: /^The big screen/, shot: "tv" },
+      { says: /^The (big )?screen/, shot: "tv" },
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
@@ -54,7 +54,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: R,
     who: { junie: "junie" },
     body: { junie: "tale-junie" },
-    seen: [{ says: /^She shows you|^She is still there|^She waits/, shot: "play" }],
+    seen: [{ says: /^She shows you|^She('s| is) still there|^She waits/, shot: "play" }],
     shots: {
       all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { to: [9.8, 3.6, -17.3], deg: 72 } },
       junie: { from: [6, 5.5, -20.3], to: [13.2, 4.3, -17.5], deg: 26 },
@@ -90,7 +90,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: -R,
     who: { parent: "parent" },
     body: { parent: "tale-parent" },
-    seen: [{ says: /^The night before/, shot: "all" }, { says: /pot lid|long pause/, shot: "parent" }],
+    seen: [{ says: /^(It's the|The) night before/, shot: "all" }, { says: /pot lid|long pause/, shot: "parent" }],
     shots: {
       all: { from: [-2.4, 6.6, -38], to: [-19.6, 9.6, -24.6], deg: 46, up: { from: [2, 7, -36], deg: 66 } },
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },

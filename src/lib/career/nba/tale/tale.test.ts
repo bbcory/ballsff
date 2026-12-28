@@ -200,8 +200,8 @@ describe("in the real world", () => {
         if (him) {
           const real = (o.result as TaleResult).watched!["pts"]!;
           expect(w.nights[g]!.his!["pts"]).toBe(real);
-          if (g === 0) expect(r.said.slice(said).some((x) => x.t.startsWith(`${real}`))).toBe(true);
-        } else if (g === 1) expect(r.said.slice(said).some((x) => x.t.includes(`had ${drawn(r.save.seed, 2)}. You had ${o.result.stats["pts"]}`))).toBe(true);
+          if (g === 0) expect(r.said.slice(said).some((x) => x.t.startsWith(`${real}`) || x.t.startsWith(`I had ${real},`))).toBe(true);
+        } else if (g === 1) expect(r.said.slice(said).some((x) => x.t.includes(`had ${drawn(r.save.seed, 2)} and you had ${o.result.stats["pts"]}`))).toBe(true);
         g++;
       }
       expect(five[0]).toEqual(five[1]);

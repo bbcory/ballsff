@@ -25,17 +25,17 @@ export function fromHome(save: Save | null | undefined): FromHome | null {
 
   for (let i = save.facts.length - 1; i >= 0; i--) {
     const f = save.facts[i]!;
-    if (f.k === "game.win") return said("Heard you won.", `${friend} came round to tell me. I had it on already. I let ${friend} tell it anyway.`);
-    if (f.k === "game.loss") return said("Heard about the game.", `${friend} asked how you are. I said ask you. Eat first.`);
+    if (f.k === "game.win") return said("Heard you won.", `${friend} came running over to tell me. I had it on already, but I let ${friend} tell it anyway.`);
+    if (f.k === "game.loss") return said("Heard about the game.", `${friend} asked how you're doing. I said go ask. You eat anything yet?`);
     if (f.k === "commit") {
       const school = /^Signed with (.+)$/.exec(f.t ?? "")?.[1];
-      return said("You signed.", `${school ? `${school}. ` : ""}I told the whole yard, and then I told the man who sells the rope.`);
+      return said("You signed.", `${school ? `${school}. ` : ""}I told everybody at the yard, and then I told the guy who sells us rope.`);
     }
-    if (f.k === "draft.pick") return said("Drafted.", `Pick ${f.v}. I wrote it on the lid of the toolbox so I'd stop asking.`);
-    if (f.k === "draft.undrafted") return said("Come here.", "No name called. All right. They're allowed to be wrong for a while. Eat.");
-    if (f.k === "contract") return said("You signed the papers.", `${friend} wants to know if this means dinner is on you. I said yes.`);
-    if (f.k === "trade") return said("They moved you.", "New town. Your shoes stay by my door until you come for them. Call when you land.");
-    if (f.k === "cut") return said("I heard.", "They can do that. It doesn't make them right. Come and eat.");
+    if (f.k === "draft.pick") return said("Drafted.", `Pick ${f.v}! I wrote it inside my toolbox lid, so I can quit asking people.`);
+    if (f.k === "draft.undrafted") return said("Come here.", "They didn't call you. Okay. They're allowed to be wrong for a while. Sit and eat something.");
+    if (f.k === "contract") return said("You signed the papers.", `${friend} wants to know if you're buying dinner now. I already said yes, sorry.`);
+    if (f.k === "trade") return said("They moved you.", "Okay, new town. Your shoes stay by my door till you come get them. Call me when you land.");
+    if (f.k === "cut") return said("I heard.", "They're allowed to do that. Doesn't make 'em right. Come home and eat.");
   }
-  return said(`${friend} was by.`, "Asked if you still live here. I said on paper.");
+  return said(`${friend} was by.`, "They asked if you still live here. I said, well, on paper.");
 }

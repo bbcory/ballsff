@@ -79,7 +79,7 @@ describe("the rest", () => {
     const b = fakeCareer(1, "nfl");
     const n = (sight: boolean) => ({ save: { ...b, player: { ...b.player, ...(sight ? { sight: true } : {}) } } }) as never as TaleNow;
     // (Who reads the paper he has signed, and what they say of it.)
-    const paper = (lines: { if?: (x: TaleNow) => boolean; t: unknown }[], sight: boolean) => lines.filter((l) => String(l.t).includes("spelled it right") && (!l.if || l.if(n(sight)))).length;
+    const paper = (lines: { if?: (x: TaleNow) => boolean; t: unknown }[], sight: boolean) => lines.filter((l) => String(l.t).includes("spelled your name right") && (!l.if || l.if(n(sight)))).length;
     const signs = table.choices!.flatMap((c) => c.lines ?? []);
     expect(paper(signs, false)).toBeGreaterThan(0);
     expect(paper(signs, true)).toBe(0);

@@ -22,18 +22,18 @@ const WHO: Record<string, Who> = { "The barber": "barber", "Man in chair two": "
 export const whoOf = (b: Pick<Said, "id">): Who | null => WHO[b.id] ?? null;
 
 /** What they do with a line of this scene. A line that isn't in here is only said. */
-const ACTS: { says: RegExp; do: Beat }[] = [
-  { says: /^Fresh Cuts\./, do: { shot: "all" } },
-  { says: /^Sit\. Don't talk/, do: { act: "nod" } },
-  { says: /^(He's feeling it out|They're saving him)/, do: { act: "shrug" } },
-  { says: /^(He stood around|They've seen him)/, do: { act: "away" } },
-  { says: /^Anybody scores/, do: { act: "shrug" } },
+export const ACTS: { says: RegExp; do: Beat }[] = [
+  { says: /^(Fresh Cuts\.|Back at Fresh Cuts, the)/, do: { shot: "all" } },
+  { says: /^Sit, sit\. These two/, do: { act: "nod" } },
+  { says: /^(Nah, he's still feeling it out|They're saving him)/, do: { act: "shrug" } },
+  { says: /^(He just stood around|Oh, they know who he is)/, do: { act: "away" } },
+  { says: /^Man, anybody can score/, do: { act: "shrug" } },
   { says: /^(Ask him|That's my boy)/, do: { act: "point" } },
-  { says: /^All right\. Write/, do: { act: "away" } },
+  { says: /^"All right," he says/, do: { act: "away" } },
   { says: /writes it on the mirror/, do: { shot: "mirror", write: true } },
-  { says: /^The clippers stop/, do: { shot: "you", stops: true } },
+  { says: /^The clippers shut off/, do: { shot: "you", stops: true } },
   { says: /^Nobody argues/, do: { shot: "all" } },
-  { says: /^Well\. He said it/, do: { act: "nod" } },
+  { says: /^Well, at least he said it/, do: { act: "nod" } },
   { says: /^He turns your head/, do: { shot: "you", turn: true } },
 ];
 export const actOf = (t: string): Beat => ACTS.find((a) => a.says.test(t))?.do ?? {};
