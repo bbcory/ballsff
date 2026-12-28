@@ -94,6 +94,25 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   glass.push(drip(186, 82, 186, 152), drip(392, 74, 70, 178), cuts(28, 84, 290, 144));
   glassAt.push(-0.08, -0.08, -0.08);
 
+  // Number 14's door: its four panels stand out, with a brass knob.
+  const brass = col("#d9a441");
+  for (const [px, py, pw, ph] of [[50, 134, 30, 50], [92, 134, 30, 50], [50, 194, 30, 54], [92, 194, 30, 54]] as const) {
+    const r = drip(px, py, pw, ph);
+    frame(r, 0.13, 0.22, "metal", teal);
+    block(0.07, (r[2] + r[3]) / 2, (r[0] + r[1]) / 2, 0.14, r[3] - r[2] - 0.35, r[0] - r[1] - 0.35, "wood", col("#3fb3a8"), 0.06);
+  }
+  block(0.3, fy(196), -18 - 120 / 20, 0.22, 0.24, 0.24, "metal", brass, 0.11);
+
+  // Pilasters between the fronts, each on a stone foot under a stone head.
+  for (const [z, w, tint] of [[-18.35, 0.7, stoneT], [-42.05, 0.75, teal], [-65.65, 0.7, teal]] as const) {
+    block(0.19, 6.7, z, 0.38, 11.2, w, "metal", tint, 0.12, 0, 0.5);
+    block(0.3, 1.0, z, 0.6, 1.0, w + 0.24, "stone", stoneT, 0.1, 0, 0.5);
+    block(0.3, 12.55, z, 0.6, 0.5, w + 0.3, "stone", stoneT, 0.12);
+    shade.push({ r: [z - w / 2, z - w / 2 - 0.55, 1.5, 12.3], x: 0.075, up: true, k: 0.18 });
+  }
+  // A cornice over DRIP SHOP's name.
+  block(0.36, fy(8) + 0.12, -18 - 324 / 20, 0.72, 0.22, 312 / 20, "metal", col("#2aa7d8"), 0.1);
+
   // A moulded band between the shops and the flats.
   for (let z = -18; z > -65.9; z -= 3) block(0.32, 13.05, z - 1.5, 0.64, 0.5, 2.97, "stone", stoneT, 0.14);
   shade.push({ r: [-18, -66, 12.1, 12.8], x: 0.075, up: true, k: 0.45 });
