@@ -13,6 +13,7 @@ import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances"
 import { plainHead } from "./plain-head";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
+import { clothes, shoulderBall } from "./figure-clothes";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -59,13 +60,17 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const goes = as in STEPS && live;
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
+  // (Every third walker has a hand in the pocket, and that arm doesn't swing.)
+  const whose = [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
+  const pocketed = waysOn && goes && as === "walk" && whose % 3 === 0;
+  const cut = pocketed ? { ...pose, right: POSES["pocket"]!.right } : pose;
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   // (Heads with their own hair on show: ours has a hairline and sideburns, in place of the courts' cap of hair.)
   const cutOf = (h: string) => (h === "big" ? "full" : h === "short" || h === "bun" || h === "tail" || h === "long" ? "short" : undefined);
   const bare = !!l.bare && !night;
   const from = out.p.length;
-  const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
+  const g = shape(cut, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
   const sh = 4.72 - pose.drop;
   const [hy, hz] = [sh + 1.02, pose.lean + 0.06];
@@ -104,7 +109,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     out.c.push(c.r, c.g, c.b);
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
     out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
-    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) ? limb : 0);
+    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
@@ -116,6 +121,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
     if (head === "bald" && part === 2) continue;
     if (cutOf(head) && part === 2 && A.getX(t) === 0 && P.getY(t) > hy - 0.9) continue;
+    if (waysOn && part === 0 && A.getX(t) === 0 && shoulderBall(xs, [0, 1, 2].map((i) => P.getY(t + i)), [0, 1, 2].map((i) => P.getZ(t + i)), sh, pose.lean)) continue;
     // (The strip of a shirt under an open top looks like a tie this near.)
     if (part === 7 && y < sh + 0.3) continue;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
@@ -130,7 +136,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // Which leg (1) or arm (2) this is, - = the one on the side of -x.
     const side = xs[0]! + xs[1]! + xs[2]! < 0 ? -1 : 1;
     const limb = A.getX(t) !== 0 ? 2 * Math.sign(A.getX(t)) : y < 3.6 && part !== 0 ? side : 0;
-    printed = part === 0 && A.getX(t) === 0 && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
+    // (The pattern goes on into the sleeves.)
+    printed = part === 0 && (waysOn || A.getX(t) === 0) && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
     for (let i = 0; i < 3; i++) {
       const j = t + i;
       put(P.getX(j), P.getY(j), P.getZ(j), N.getX(j), N.getY(j), N.getZ(j), part, limb);
@@ -153,9 +160,16 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     if (piece.hair) hairy.add(i);
     add(piece.g.translate(0, hy, hz), i);
   }
+  if (waysOn)
+    for (const piece of clothes(cut, whose, bare, !!l.shorts, as === "walk")) {
+      const i = piece.c === "top" ? 0 : piece.c === "legs" ? 3 : paint.push(piece.c) - 1;
+      printed = piece.c === "top" ? dress.paint : 0;
+      add(piece.g, i, piece.limb);
+    }
+  printed = 0;
   // Fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
   for (const s of [-1, 1]) {
-    const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
+    const arm = s > 0 ? cut.right : (cut.left ?? cut.right);
     const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
     const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
     const out_ = new THREE.Vector3(0, 0, 1).addScaledVector(on, -on.z).normalize();

@@ -54,11 +54,14 @@ export function settle(out: { p: number[]; n: number[] }, from: number, m: THREE
   for (let i = from; i < out.p.length; i += 3) {
     p.set(out.p[i]!, out.p[i + 1]!, out.p[i + 2]!).applyMatrix4(inv);
     n.set(out.n[i]!, out.n[i + 1]!, out.n[i + 2]!).applyMatrix3(own).normalize();
+    // Shoulders that slope from the neck, not two balls set on: the higher a point out there, the more it is brought down.
+    const wide = Math.abs(p.x), floor = sh - 0.14;
+    if (wide > 0.5 && wide < 1.6 && p.y > floor && p.y < sh + 0.5) p.y = floor + (p.y - floor) * (1 - 0.72 * clamp((wide - 0.5) / 0.45));
     const above = p.y > sh + 0.35 && (Math.abs(p.x) < 0.8 || p.y > sh + 0.75);
     if (hat && above && p.y > hy + 0.18) {
       const r = Math.hypot(p.x, p.z - hz);
       if (head === "sun" && r > 0.7) p.y += -0.34 * (r - 0.66) ** 2 * (p.z > hz ? 0.15 : 1) + 0.07 * Math.sin(3 * Math.atan2(p.x, p.z - hz) + 6 * dice(4)) * (r - 0.7);
-      if (head === "beanie" && p.y > hy + 0.55) p.z -= (p.y - hy - 0.55) * 0.55;
+      if (head === "beanie" && p.y > hy + 0.55) p.z -= (p.y - hy - 0.55) * 0.22;
       if (head === "sun") p.y += 0.12;
       // Worn pushed to one side, or back.
       spin(crown, -Math.abs(tip) * 0.6, 0, tip);
