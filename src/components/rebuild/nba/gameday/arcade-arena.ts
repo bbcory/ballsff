@@ -123,7 +123,7 @@ export interface Mood {
   run: boolean;
 }
 
-/** What the fans' boards say, one under the other: the game's own word and three names from the story. */
+/** What the fans' boards say, one under the other: words that fit any game (no names: nobody's career is this one, as far as the building knows). */
 function signWords(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 128;
@@ -134,8 +134,8 @@ function signWords(): THREE.CanvasTexture {
   x.fillStyle = "#fff";
   x.textAlign = "center";
   x.textBaseline = "middle";
-  ["HIM", "AMOS", "JUNIE", "LOU'S"].forEach((w, i) => {
-    x.font = `900 ${w.length > 3 ? 38 : 52}px Impact, "Arial Black", sans-serif`;
+  ["LET'S GO", "LOUD", "HI MOM", "DEFENSE"].forEach((w, i) => {
+    x.font = `900 ${w.length > 4 ? 34 : 52}px Impact, "Arial Black", sans-serif`;
     x.fillText(w, 64, i * 64 + 34, 116);
   });
   return new THREE.CanvasTexture(c);

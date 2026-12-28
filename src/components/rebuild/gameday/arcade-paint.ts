@@ -1033,7 +1033,7 @@ export function paintFans(): HTMLCanvasElement {
         c.fill();
         c.fillStyle = A(1);
         c.fillRect(-42, 4, 84, 28);
-        blockText(c, k === 13 ? "VICK" : "TULL", 0, 18, { tall: 21, max: 76, heavy: 1.6 }, [[INK, 0]]);
+        blockText(c, k === 13 ? "LOUD" : "HI MOM", 0, 18, { tall: 21, max: 76, heavy: 1.6 }, [[INK, 0]]);
       } else if (up && k === 12) {
         // A towel swung over his head.
         c.fillStyle = INK;
