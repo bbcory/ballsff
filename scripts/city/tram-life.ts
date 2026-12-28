@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { at, col, type Keep, type PeopleLight } from "@/components/park/courts/kit";
 import { type Hours, Twin } from "./corner-kit";
 import { CityFigures, strideOf } from "./figures";
-import { FIGURES, type FigureLook } from "./people";
-import { DOOR, doorAt, riderAt, RIDERS } from "./ride";
+import { FIGURES, type FigureLook, type FigurePose } from "./people";
+import { DOOR, doorAt, riderAt, RIDERS, ROUND } from "./ride";
 import { Patience } from "./strollers";
 
 const like = (id: string, o: Partial<FigureLook>): FigureLook => ({ ...FIGURES.find((f) => f.id === id)!, ...o });
@@ -27,7 +27,7 @@ export async function tramLife(o: { rest?: () => Promise<void> | void; group: TH
   const open = inside.mesh(o.keep, o.n), left = leaf.mesh(o.keep, o.n), right = new THREE.Mesh(left.geometry, left.material);
   right.frustumCulled = false;
   o.tram.add(open, left, right);
-  const figs = await CityFigures.of(LOOKS.map((look) => ({ look, x: 0, z: 900, turn: 0, pose: "walk" as const })), o.light, o.keep, o.night, true, o.rest ?? (() => undefined));
+  const figs = await CityFigures.of(LOOKS.map((look, i) => ({ look, x: 0, z: 900, turn: 0, pose: (["walk-phone", "walk-pockets", "walk", "walk-pockets", "walk", "walk"] as unknown as readonly FigurePose[])[i]! })), o.light, o.keep, o.night, true, o.rest ?? (() => undefined));
   o.group.add(figs.group);
   const steps = LOOKS.map(strideOf);
   // (With somebody in their way they wait, a moment: the tram doesn't.)
@@ -43,6 +43,11 @@ export async function tramLife(o: { rest?: () => Promise<void> | void; group: TH
         if (!p) return figs.walker(i, 0, 900, 0, -1);
         figs.walker(i, p.x, p.z, p.turn, p.gone / (steps[i]! * (RIDERS[i]!.runs ? 1.5 : 1)), p.how);
         figs.lift(i, p.y);
+        // (Who waits looks down the track, one after the other, longer the nearer it is; the one with the phone only at the last moment.)
+        const at = ((t % ROUND) + ROUND) % ROUND, long = at > 22 ? 0.75 : 0.32, u = (at * 0.19 + i * 0.37) % 1;
+        const toTrack = p.how > 0.02 ? 0 : i === 0 && at < 28 ? 0 : Math.min(1, Math.max(0, Math.min(u * 6, (long - u) * 6)));
+        const round = Math.atan2(Math.sin(-Math.PI / 2 - p.turn), Math.cos(-Math.PI / 2 - p.turn));
+        figs.glance(i, Math.max(-1.15, Math.min(1.15, round)) * toTrack);
       });
     },
     movers: (_t: number): [number, number][] => RIDERS.flatMap((_, i) => { const p = riderAt(i, each[i]!.now); return p && p.z > DOOR.z ? [[p.x, p.z] as [number, number]] : []; }),

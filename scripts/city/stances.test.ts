@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asBuilt, beatAt, blend, farPose, idleArm, wayFor, WAYS, type Way, type WayName } from "./stances";
+import { asBuilt, beatAt, blend, farPose, idleArm, stirOf, wayFor, WAYS, type Way, type WayName } from "./stances";
 
 const names = Object.keys(WAYS) as WayName[];
 describe("how people stand", () => {
@@ -47,6 +47,11 @@ describe("how people stand", () => {
     expect(old.sway!).toBeLessThan(man.sway!), expect(kid.sway!).toBeGreaterThan(man.sway!);
     expect(big.free[0]).toBeGreaterThan(man.free[0]);
     for (const n of names) for (const [age, wide] of [[74, 1], [8, 0.95], [41, 1.18]] as const) asBuilt(WAYS[n], age, wide).arms.forEach((a, s) => expect(Math.hypot(a.at[0] - (s ? -0.13 : 0.13), a.at[1] - 0.81, a.at[2]), `${n} ${age}`).toBeLessThan(0.38));
+  });
+  it("nobody small is frozen, children least of all, old people hardly stir", () => {
+    expect(stirOf("easy", 8)[0]).toBeGreaterThan(stirOf("easy", 35)[0]);
+    expect(stirOf("easy", 74)[0]).toBeLessThan(stirOf("easy", 35)[0]);
+    for (const n of names) expect(stirOf(n, 74)[0]).toBeGreaterThan(0);
   });
   it("only an arm with nothing to do talks along", () => {
     expect(idleArm(WAYS.folded)).toBeNull();

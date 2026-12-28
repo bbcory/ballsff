@@ -13,7 +13,7 @@ import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape 
 import { Notice } from "./notice";
 import { stand, swingIn } from "./stance";
 import { mouth } from "./talk-mouth";
-import { asBuilt, beatAt, blend, idleArm, OWN_WAYS, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
+import { asBuilt, beatAt, blend, idleArm, Groove, OWN_WAYS, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
 import type { FullPerson } from "./people";
 import { finish } from "./people-finish";
 
@@ -219,10 +219,10 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const [s, phone] = [way.holds.hand, way.holds.what === "phone"], [mid, out] = [new THREE.Vector3(), new THREE.Vector3()];
     ath.palm(s, mid, out);
     const along = ath.bones[s ? BI.fingn : BI.fingp]!.getWorldPosition(new THREE.Vector3()).sub(ath.bones[s ? BI.handn : BI.handp]!.getWorldPosition(new THREE.Vector3())).normalize();
-    const m = new THREE.Mesh(phone ? new THREE.BoxGeometry(0.36, 0.7, 0.05) : new THREE.CylinderGeometry(0.17, 0.13, 0.5, 12), new THREE.MeshStandardMaterial({ color: phone ? "#1b2027" : "#f3ead8", roughness: 0.5 }));
+    const m = new THREE.Mesh(phone ? new THREE.BoxGeometry(0.4, 0.8, 0.06) : new THREE.CylinderGeometry(0.17, 0.13, 0.5, 12), new THREE.MeshStandardMaterial({ color: phone ? "#1b2027" : "#f3ead8", roughness: 0.5 }));
     if (phone) {
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.62), new THREE.MeshStandardMaterial({ color: "#9fd8e8", roughness: 0.3 }));
-      glass.position.z = 0.027;
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.72), new THREE.MeshStandardMaterial({ color: "#9fd8e8", roughness: 0.3 }));
+      glass.position.z = 0.032;
       m.add(glass);
       m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(out), along, out));
     } else {
@@ -230,7 +230,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       lid.position.y = 0.26;
       m.add(lid, band);
     }
-    m.position.copy(mid).addScaledVector(out, phone ? 0.05 : 0.17).addScaledVector(along, phone ? 0.24 : 0.02);
+    m.position.copy(mid).addScaledVector(out, phone ? 0.05 : 0.17).addScaledVector(along, phone ? 0.34 : 0.02);
     m.castShadow = true;
     ath.root.parent?.add(m);
     ath.root.updateMatrixWorld(true);
@@ -340,6 +340,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // What his way of standing does now and then: a sip, a gesture, a look down the track. The arms start from how they stand, each time.
   const armsOf = way?.then?.arms ? [BI.armp, BI.forep, BI.twistp, BI.handp, BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => [ath.bones[i]!, ath.bones[i]!.quaternion.clone()] as const) : [];
   let did = 0;
+  const groove = way?.beat === "dance" ? new Groove(ath, own) : null;
   const does = (t: number) => {
     if (!way?.then || !way.beat) return;
     const k = beatAt(way.beat, way.beat === "clap" || way.beat === "dance" ? performance.now() / 1000 : t, own);
@@ -354,12 +355,12 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   };
   const breathe = (t: number) => {
     const b = Math.sin(t * 1.55 + own) * 0.011;
-    // Every few seconds the head goes somewhere else, a little.
-    const n = Math.floor(t / 2.7 + own * 0.13);
+    // Every few seconds the head goes somewhere else, a little. (A child's sooner and further, and all of him goes along: never quite still.)
+    const child = way && p.age < 14 ? 1 : 0, n = Math.floor(t / (2.7 - 1.5 * child) + own * 0.13);
     const h = (k: number) => ((Math.imul(n * 7 + k + own, 2246822519) >>> 21) / 2048 - 0.5) * 2;
-    glance += (h(1) * 0.11 - glance) * 0.045;
+    glance += (h(1) * (0.11 + 0.3 * child) - glance) * (0.045 + 0.05 * child);
     nod += (h(2) * 0.05 - nod) * 0.045;
-    const turns = [[b, 0], [-b * 1.6, 0], [b * 0.6 + nod * 0.4, glance * 0.4], [nod * 0.6, glance * 0.6]] as const;
+    const turns = [[b + child * 0.02 * Math.sin(t * 2.3 + own), child * (glance * 0.35 + 0.05 * Math.sin(t * 1.9 + own))], [-b * 1.6, child * glance * 0.3], [b * 0.6 + nod * 0.4, glance * 0.4], [nod * 0.6, glance * 0.6]] as const;
     [BI.spine, BI.chest, BI.neck, BI.head].forEach((q, i) => ath.bones[q]!.quaternion.copy(still[i]!).multiply(little.setFromEuler(new THREE.Euler(turns[i]![0], turns[i]![1], 0))));
   };
   // A player's walk is low, ready to go. Somebody on the way home stands taller: hips up, and each leg reaches for the place its foot already has.
@@ -399,7 +400,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // (He comes by: they look, and who talks to him talks with a hand too. notice.ts)
   const idle = way ? idleArm(way) : ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
   const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
-  const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
+  const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack && !groove, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
   // (A ball that is played with: up and down from the hand, not held.)
   const game = dribbles ? new THREE.Mesh(new THREE.SphereGeometry(0.39, 28, 18), new THREE.MeshStandardMaterial({ color: "#c8622b", roughness: 0.6 })) : null;
   if (game) {
@@ -413,6 +414,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     if (!goes) {
       clock += dt;
       breathe(clock);
+      groove?.step(performance.now() / 1000);
       does(clock);
       notice?.step(dt);
       return;

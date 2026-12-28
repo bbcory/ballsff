@@ -9,7 +9,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
-import { asBuilt, farPose, wayFor, WAYS, type WayName } from "./stances";
+import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -37,11 +37,15 @@ const STEPS: Record<string, (typeof POSES)[string]> = {
 STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.12, right: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 }, left: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 } };
 /** Both arms in the air: somebody cheering (street-catch.ts). */
 const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
+for (const n of ["walk-phone", "walk-pockets"]) STEPS[n] = STEPS["walk"]!;
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
   walk: { ...STEPS["walk"]!, right: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 } },
   carry: STEPS["carry"]!,
   push: STEPS["push"]!,
+  // (For those who come, wait and go: a phone in one hand, or both in the pockets, whether they stand or walk.)
+  "walk-phone": { ...STEPS["walk"]!, right: { elbow: [0.98, 3.72, 0.12], hand: [0.42, 3.86, 1.0], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, phone: true },
+  "walk-pockets": { ...STEPS["walk"]!, right: { elbow: [1.16, 3.72, -0.3], hand: [0.8, 3.12, 0.1], raise: 1 }, left: { elbow: [1.16, 3.72, -0.3], hand: [0.8, 3.12, 0.1], raise: 1 } },
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
@@ -182,11 +186,13 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
 }
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
-const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body: THREE.Vector4[]; look: number[] }) => new THREE.ShaderMaterial({
+/** Seconds, for those who stand: told by whichever of them is drawn first in a picture. */
+const STANDT = { value: 0 };
+const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body: THREE.Vector4[]; look: number[]; stir: THREE.Vector2[] }) => new THREE.ShaderMaterial({
   vertexColors: true,
   defines: { ...(live ? { WALK: "" } : {}), MANY: Math.max(1, whole.length) },
   uniforms: {
-    ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look } } : {}),
+    ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look }, stir: { value: live.stir }, uStand: STANDT } : {}),
     whole: { value: whole },
     ...SUNU,
     key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
@@ -203,6 +209,8 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
   uniform vec4 at[MANY]; uniform vec4 body[MANY];
   // How far his head is turned.
   uniform float look[MANY];
+  // Somebody who stands: how much they stir, and how quickly (stances.ts STIR).
+  uniform vec2 stir[MANY]; uniform float uStand;
   void bend(inout vec3 p, inout vec3 n, float cy, float cz, float a) {
     float c = cos(a), k = sin(a);
     p.yz = vec2(cy + (p.y - cy) * c + (p.z - cz) * k, cz - (p.y - cy) * k + (p.z - cz) * c);
@@ -236,6 +244,16 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
       }
       // Never higher than the leg that stands lets them be.
       p.y -= ${LEG.toFixed(3)} * (1.0 - cos(asin(${SWING.toFixed(3)} * k * (1.0 - 4.0 * mod(me.w, 0.5)))));
+    }
+    else {
+      // (Never quite still: the arms give a little from the shoulder, the weight goes over from one leg to the other, a glance now and then. All from one clock, each in a time of their own.)
+      vec2 st = stir[i];
+      float tt = uStand * st.y + float(i) * 2.37 + me.x * 0.7 + me.y * 0.3, limb = aWho.y;
+      if (abs(limb) > 1.5) bend(p, n, 4.72, 0.05, st.x * (0.055 * sin(tt * 1.7 + limb) + 0.03 * sin(tt * 3.1)));
+      p.x += st.x * 0.16 * smoothstep(0.3, 3.2, position.y) * sin(tt * 0.62 + 0.35 * sin(tt * 0.31));
+      float beat = max(0.0, st.y - 2.0);
+      p.y -= beat * 0.05 * st.x * abs(sin(tt * 1.7)) * smoothstep(0.4, 2.6, position.y);
+      round_(p, n, 0.1, 0.32 * min(1.0, st.x) * sin(floor(tt * 0.21) * 2.4) * smoothstep(0.0, 0.25, fract(tt * 0.21)) * smoothstep(1.0, 0.75, fract(tt * 0.21)) * smoothstep(4.92, 5.16, position.y) * step(abs(aWho.y), 0.5));
     }
     // His shoulders go against his hips.
     round_(p, n, 0.0, 0.11 * k * cos(6.28318 * me.w) * smoothstep(3.2, 4.4, position.y) * (1.0 - smoothstep(4.9, 5.2, position.y)));
@@ -316,6 +334,7 @@ export class CityFigures {
   /** How much of each is there: ghost.ts. */
   readonly whole: number[] = [];
   private look: number[] = [];
+  private stir: THREE.Vector2[] = [];
   private looks: FigureLook[] = [];
   constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live = false, made?: THREE.BufferGeometry) {
     const moves = live && !!light;
@@ -324,11 +343,13 @@ export class CityFigures {
       this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
       this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
       this.look.push(0);
+      this.stir.push(new THREE.Vector2(...stirOf(standsAs(s), s.look.age, (s.pose ?? s.look.pose).startsWith("sit"))));
       this.whole.push(1);
       this.looks.push(s.look);
     }
     const g = keep(made ?? CityFigures.shape(list, night, moves));
-    const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    if (moves) mesh.onBeforeRender = () => void (STANDT.value = (performance.now() / 1000) % 3600);
     mesh.castShadow = mesh.receiveShadow = !moves;
     // (They are wherever the numbers put them.)
     mesh.frustumCulled = !moves;

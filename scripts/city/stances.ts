@@ -64,7 +64,7 @@ export const WAYS = {
   /** Looks at the phone in one hand, the other in the pocket. */
   phone: {
     on: 1, free: [0.045, 0.05, 0.38], trunk: [0.05, 0, 0], head: [0.38, 0.03, -0.12], holds: { hand: 1, what: "phone" }, beat: "scroll",
-    arms: [pocket(1), { at: [-0.05, 0.675, 0.205], elbow: [-0.7, -1, -0.1], palm: [0.1, 0.55, -0.85], along: [0.18, 0.8, 0.5] }],
+    arms: [pocket(1), { at: [-0.06, 0.628, 0.215], elbow: [-0.7, -1, -0.1], palm: [0.25, 0.7, -0.7], along: [0.3, 0.62, 0.72] }],
     then: { head: [0.2, 0, 0.3] },
   },
   /** A paper cup before the chest, a sip now and then. */
@@ -153,7 +153,7 @@ export const OWN_WAYS: readonly WayName[] = ["easy", "pockets", "folded", "hip",
 export function asBuilt(w: Way, age: number, wide: number): Way {
   const old = Math.max(0, Math.min(1, (age - 54) / 16)), young = age < 15 ? Math.min(1, (15 - age) / 5) : 0, big = Math.max(0, Math.min(1, (wide - 1.06) / 0.1));
   const [t, h, f] = [w.trunk ?? [0, 0, 0], w.head ?? [0, 0, 0], w.free], more = 1 - 0.45 * old + 0.4 * young, out = 0.012 * big;
-  const arm = (a: Arm, s: 1 | -1): Arm => ({ ...a, at: [a.at[0] + (a.at[1] < 0.6 ? s * out * 1.4 : 0), a.at[1] - 0.012 * old, a.at[2] + (a.at[2] > 0.1 ? 0.03 * big : 0) + 0.018 * old] });
+  const arm = (a: Arm, s: 1 | -1): Arm => ({ ...a, at: [a.at[0] + (a.at[1] < 0.6 ? s * out * 1.4 : 0), a.at[1] - 0.012 * old - (a.at[2] > 0.18 ? 0.015 * big : 0), a.at[2] + (a.at[2] > 0.1 ? 0.03 * big : 0) + 0.018 * old] });
   const then = w.then?.arms ? { ...w.then, arms: w.then.arms.map((a, i) => (a?.at ? { ...a, at: arm({ ...w.arms[i]!, at: a.at }, i ? -1 : 1).at } : a)) as unknown as NonNullable<NonNullable<Way["then"]>["arms"]> } : w.then;
   return {
     ...w,
@@ -277,6 +277,48 @@ export function takeStance(ath: Athlete, w: Way): void {
   });
   if (ath.hasFingers) legs.fingers(1);
   root.updateMatrixWorld(true);
+}
+
+/** How much a small one stirs where he stands, and how quickly (the shader in figures.ts). Children never quite still, old people hardly; who tells or dances, most. */
+export const stirOf = (way: WayName | undefined, age: number, sits = false): [much: number, quick: number] => {
+  if (sits) return [0.12, 0.8];
+  if (way === "dances") return [1.5, 3.4];
+  if (way === "claps") return [0.9, 3];
+  if (way === "tells" || way === "laughs") return [1, 1.7];
+  return age < 13 ? [0.9, 1.9] : age > 60 ? [0.3, 0.6] : [0.5, 0.9];
+};
+/** Somebody who dances: hips from side to side and down on the beat, feet where they are, the shoulders against them. `base`: how he stood before it. */
+export class Groove {
+  private readonly hips: THREE.Vector3;
+  private readonly was: [THREE.Object3D, THREE.Quaternion][];
+  private readonly feet: { at: THREE.Vector3; way: THREE.Quaternion }[];
+  constructor(private readonly ath: Athlete, private readonly own: number) {
+    const b = ath.bones;
+    ath.root.updateMatrixWorld(true);
+    this.hips = b[BI.hips]!.position.clone();
+    this.was = LEGS.flatMap(([t]) => [0, 1, 2].map((k): [THREE.Object3D, THREE.Quaternion] => [b[t + k]!, b[t + k]!.quaternion.clone()]));
+    const inv = ath.root.matrixWorld.clone().invert(), over = ath.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    this.feet = LEGS.map(([, f]) => ({ at: b[f]!.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv), way: over.clone().multiply(b[f]!.getWorldQuaternion(new THREE.Quaternion())) }));
+  }
+  step(t: number): void {
+    const { ath } = this, b = ath.bones, H = ath.H, w = t * Math.PI * 1.9 + (this.own % 2) * Math.PI, side = Math.sin(w), down = Math.abs(Math.sin(w));
+    b[BI.hips]!.position.copy(this.hips);
+    b[BI.hips]!.position.x += side * 0.036 * H;
+    b[BI.hips]!.position.y -= (0.012 + 0.024 * (1 - down)) * H;
+    for (const [o, q] of this.was) o.quaternion.copy(q);
+    ath.root.updateMatrixWorld(true);
+    const legs = ath as unknown as { bend(i: number, to: THREE.Vector3, foot: boolean, end: number): void }, over = ath.root.getWorldQuaternion(new THREE.Quaternion());
+    LEGS.forEach(([l, f], k) => {
+      legs.bend(l, ath.root.localToWorld(this.feet[k]!.at.clone()), true, 2);
+      ath.root.updateMatrixWorld(true);
+      b[f]!.quaternion.copy(b[f]!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(over.clone().multiply(this.feet[k]!.way)));
+    });
+    const fwd = FWD.clone().applyQuaternion(over);
+    turn(b[BI.spine]!, new THREE.Quaternion().setFromAxisAngle(fwd, side * 0.09));
+    turn(b[BI.chest]!, new THREE.Quaternion().setFromAxisAngle(UP, side * 0.16));
+    turn(b[BI.neck]!, new THREE.Quaternion().setFromAxisAngle(fwd, -side * 0.12));
+    ath.root.updateMatrixWorld(true);
+  }
 }
 
 /** On top of how the head stands (each picture, after breathing): as far as `k` toward where `then` has it. */
