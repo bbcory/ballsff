@@ -48,7 +48,7 @@ float underFeet(vec3 w) {
 float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
   vec3 p = (m * vec4(w, 1.0)).xyz;
   if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
-  float z = p.z - 0.0006, s = 0.0016;
+  float z = p.z - 0.0006, s = 0.0024;
   return (texture(map, vec3(p.xy, z)) * 2.0 + texture(map, vec3(p.xy + vec2(s, s * 0.4), z)) + texture(map, vec3(p.xy - vec2(s, s * 0.4), z))
     + texture(map, vec3(p.xy + vec2(-s * 0.4, s), z)) + texture(map, vec3(p.xy - vec2(-s * 0.4, s), z))) / 6.0;
 }
@@ -96,11 +96,14 @@ export function standIns(casters: readonly Caster[], keep: Keep): THREE.BufferGe
         put(new THREE.IcosahedronGeometry(k.h * 0.12, 0), k.pole[0], k.h * 0.9, k.pole[1]);
       } else put(new THREE.CylinderGeometry(k.r * 0.7, k.r, k.h, 6), k.pole[0], k.h / 2, k.pole[1]);
     } else if ("crown" in k && k.r > 2) {
-      // (A palm's head: leaves round a middle, gaps between them.)
-      for (let i = 0; i < 9; i++) {
-        const [a, b] = [(i / 9) * Math.PI * 2, ((i + 0.55) / 9) * Math.PI * 2];
-        const [x, z] = k.crown;
-        pos.push(x, k.h, z, x + Math.cos(a) * k.r, k.h - 2, z + Math.sin(a) * k.r, x + Math.cos(b) * k.r, k.h - 2, z + Math.sin(b) * k.r);
+      // (A palm's head: long leaves of uneven length that arch out and droop, each widest half way, so its shadow reads as leaves.)
+      const [x, z] = k.crown;
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 13) * Math.PI * 2 + 0.23 * Math.sin(i * 7.3);
+        const len = k.r * (0.7 + 0.35 * Math.abs(Math.sin(i * 3.1)));
+        const at = (far: number, side: number, y: number) => [x + Math.cos(a) * len * far - Math.sin(a) * side, y, z + Math.sin(a) * len * far + Math.cos(a) * side] as const;
+        const [root, l, r, tip] = [at(0, 0, k.h), at(0.5, 1.1, k.h - 0.4), at(0.5, -1.1, k.h - 0.4), at(1, 0.6, k.h - 2.6)];
+        pos.push(...root, ...l, ...r, ...l, ...tip, ...r);
       }
     }
   }
