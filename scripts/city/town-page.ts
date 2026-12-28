@@ -4,7 +4,8 @@ import { comesOut, town, type Part } from "./town";
 import { beginsAt, lastLeft } from "./town-clock";
 import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
-import { pacer, sharpen, type Sharp } from "./pace";
+import { pacer, sharpen, startRatio, type Sharp } from "./pace";
+import { weather } from "./rain";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
 // (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
@@ -74,6 +75,8 @@ const tick = (at: number) => {
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
+  // (Twice less sharp already: this phone has enough to do without a shower.)
+  if (next.ratio < startRatio(true, window.devicePixelRatio) - 0.15) weather.weak = true;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);

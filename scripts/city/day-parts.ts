@@ -7,8 +7,20 @@ import { cones, dots, type Keep, type Lamp, type PeopleLight } from "@/component
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
 import { daylight, peopleNow, skyNow, whenDark, type DayLook } from "./town-day";
+import { drops, Umbrellas, weather, type Under } from "./rain";
 
 type Three = [number, number, number];
+/** What falls and the umbrellas, in this street. */
+export function shower(group: THREE.Group, keep: Keep, max: number, who: () => readonly Under[]): (t: number) => void {
+  const [d, up] = [drops(keep, daylight.n), new Umbrellas(max, keep, daylight.n, daylight.tint)];
+  d.visible = weather.fall.value > 0;
+  group.add(d, up.mesh);
+  return (t) => {
+    weather.t.value = t;
+    d.visible = weather.fall.value > 0;
+    up.tick(t, who);
+  };
+}
 export class Passing {
   private readonly tells: ((l: DayLook) => void)[] = [];
   /** Not drawn while no lamp is on. */
@@ -33,7 +45,7 @@ export class Passing {
       skyNow(l, this.sun, this.moon, look);
       // (The sun is only looked at while it is low and red.)
       big.value = l.n < 0.5 ? 0.9993 : 0.99985;
-      disc.value = l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45);
+      disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * (1 - (l.gray ?? 0));
     });
     return coralSky(look, t, this.keep, disc, big);
   }
@@ -42,7 +54,7 @@ export class Passing {
     // (The low sun lies on the road longest; its long shadows fade before it goes.)
     this.tell((l) => {
       const tint = new THREE.Color(...l.tint);
-      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar(0.25 + 0.75 * l.sun ** 0.5);
+      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.6 * (l.gray ?? 0)));
       g.dayAmb.copy(amb).multiply(tint);
       g.hazeDay.copy(DAY.haze).multiply(tint);
     });
@@ -86,6 +98,10 @@ export class Passing {
       back.intensity = 0.8 + 0.1 * l.n;
     });
     return [key, fill, back];
+  }
+  /** The shower: what falls, and an umbrella for whoever walks. `tick` once a picture. */
+  rain(group: THREE.Group, max: number, who: () => readonly Under[]): (t: number) => void {
+    return shower(group, this.keep, max, who);
   }
   done(): void {
     this.tell((l) => {

@@ -9,6 +9,8 @@ export interface Coming {
   turn(night: boolean): void;
   /** Not just now (the porter in the middle of his round). */
   busy?(): boolean;
+  /** He goes by more than the hour (the kids by the rain too): whether he is to be as at night. */
+  want?(night: boolean): boolean;
 }
 export class Comings {
   private readonly all: { who: Coming; night: boolean }[] = [];
@@ -20,7 +22,7 @@ export class Comings {
   }
   /** How many are still as it was before. */
   late(night: boolean): number {
-    return this.all.filter((c) => c.night !== night).length;
+    return this.all.filter((c) => c.night !== (c.who.want?.(night) ?? night)).length;
   }
   /** Once a picture. `seen`: could any of somebody who stands there be seen? At most one of them each quarter of a second, so no picture has more than one to do. */
   tick(dt: number, night: boolean, seen: (at: readonly [number, number, number]) => boolean): void {
@@ -29,9 +31,10 @@ export class Comings {
     this.waits = 0.25;
     for (let k = 0; k < this.all.length; k++) {
       const c = this.all[(this.next + k) % this.all.length]!;
-      if (c.night === night || c.who.busy?.() || c.who.at().some(seen)) continue;
-      c.night = night;
-      c.who.turn(night);
+      const to = c.who.want?.(night) ?? night;
+      if (c.night === to || c.who.busy?.() || c.who.at().some(seen)) continue;
+      c.night = to;
+      c.who.turn(to);
       this.next = (this.next + k + 1) % this.all.length;
       return;
     }

@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { SkyLook } from "./coral-sky";
 import { DAY, NIGHT, skyOf } from "./town-light";
+import { setWeather, weather, weatherAt } from "./rain";
 
 /** Seconds of play for one day of the town. */
 export const DAY_LONG = 20 * 60;
@@ -23,7 +24,12 @@ export interface DayLook {
   /** The golden or rosy sky: 0 none of it, 1 all; and which: 0 evening, 1 morning. */
   glow: number;
   morning: number;
+  /** How gray it is before and in a shower (rain.ts): 0 not at all. */
+  gray?: number;
 }
+/** The same hour under a gray sky: the sun gives less and has no color, and what is gold or rose goes too. */
+export const under = (l: DayLook, gray: number): DayLook =>
+  gray <= 0 ? l : { ...l, gray, glow: l.glow * (1 - 0.75 * gray), tint: l.tint.map((v, i) => v + ((l.tint[0] * 0.3 + l.tint[1] * 0.5 + l.tint[2] * 0.2) * [0.62, 0.7, 0.8][i]! - v) * gray * 0.85) as Three };
 const step = (a: number, b: number, x: number) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -92,20 +98,25 @@ export function setDay(l: DayLook): void {
   for (const f of daylight.told) f(l);
 }
 /** The town's clock: what hour it is now, and whether it runs. `next`: an hour somebody has asked for (a morning after a game), which waits until nobody can see it change. */
-export const clock = { hour: 12, runs: false, next: null as number | null };
+export const clock = { hour: 12, runs: false, next: null as number | null, /** It rains and goes on raining (`rain=1`, for pictures and measurements). */ wet: false };
 /** The town's clock runs from this hour on, whichever street he is in. It looks ten times a second; where nothing changes (most of day and night) nobody is told anything.
  *  A page put away stands still, and so does its day. `keeps`: told now and then, for the next visit. */
 export function runDay(from: number, keeps?: (hour: number) => void): void {
   let [last, late, said, kept] = [performance.now(), daylight.n.value > 0.5, "", 0];
   clock.hour = hourAt(0, from);
   clock.runs = true;
+  // (Another moment for the shower at every visit.)
+  const seed = Math.floor(Date.now() / 60000) % 10000;
+  let played = 0;
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     if (now - last < 100) return;
+    played += Math.min(0.5, (now - last) / 1000);
+    if (!clock.wet) setWeather(weatherAt(played, seed));
     clock.hour = hourAt(Math.min(0.5, (now - last) / 1000), clock.hour);
     last = now;
     if (keeps && now - kept > 5000) (kept = now), keeps(clock.hour);
-    const l = lookAt(clock.hour), as = [l.n, l.lamps, l.sun, l.glow, ...l.tint].map((v) => v.toFixed(4)).join();
+    const l = under(lookAt(clock.hour), weather.gray), as = [l.n, l.lamps, l.sun, l.glow, l.gray ?? 0, ...l.tint].map((v) => v.toFixed(4)).join();
     if (as === said) return;
     said = as;
     setDay(l);
@@ -118,21 +129,29 @@ export function takeHour(): boolean {
   if (clock.next === null) return false;
   clock.hour = hourAt(0, clock.next);
   clock.next = null;
-  setDay(lookAt(clock.hour));
+  setDay(under(lookAt(clock.hour), weather.gray));
   return true;
 }
 export const plain = (night: boolean): DayLook => lookAt(night ? 0 : 12);
 
+const GRAY = new THREE.Color();
 /** One sky that goes through all four. The sun sinks as one looks at it; the moon takes its place while neither gives any light. */
 export function skyNow(l: DayLook, sun: Three, moon: Three, out: SkyLook): void {
   const [day, night, between] = [skyOf(false, sun, moon), skyOf(true, sun, moon), l.morning ? MORNING : EVENING];
   for (const c of ["low", "mid", "high", "orbC", "lit", "belly"] as const) out[c].copy(day[c]).lerp(night[c], l.n).lerp(between[c], l.glow * 0.92);
   out.much = day.much;
+  // (Gray: one thick cover of cloud, lighter low down, and nothing of the sun.)
+  const g = l.gray ?? 0;
+  if (g > 0) {
+    const k = 1 - 0.93 * l.n;
+    for (const [c, r, gr, b] of [["low", 0.62, 0.68, 0.74], ["mid", 0.46, 0.52, 0.6], ["high", 0.34, 0.4, 0.49], ["lit", 0.56, 0.62, 0.69], ["belly", 0.36, 0.42, 0.5]] as const) out[c].lerp(GRAY.setRGB(r * k, gr * k, b * k * (1 + 0.5 * l.n)), g * 0.92);
+    out.much += (0.62 - out.much) * g;
+  }
   const [o, sunUp] = [l.n < 0.5 ? sun : moon, l.n < 0.5];
   out.orb[0] = o[0];
   out.orb[1] = sunUp ? 0.012 + (o[1] - 0.012) * l.sun : o[1];
   out.orb[2] = o[2];
-  out.orbC.multiplyScalar(sunUp ? 1 - step(0.3, 0.5, l.n) : step(0.5, 0.85, l.n));
+  out.orbC.multiplyScalar(sunUp ? 1 - step(0.3, 0.5, l.n) : step(0.5, 0.85, l.n)).multiplyScalar(1 - 0.92 * g);
 }
 
 /** The light on people: the sun as long as there is one, then the lamp they stand by; neither while the one goes and the other isn't on. */

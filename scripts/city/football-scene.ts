@@ -17,6 +17,7 @@ import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
@@ -628,6 +629,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   const lights = pass.lights([-9, 12, -24]);
   pass.done();
+  const rains = pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0));
   stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
@@ -638,6 +640,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      rains(t);
       for (const [j, [x, z]] of goers.at().entries()) {
         const spot = goerSpot[j]!;
         const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];

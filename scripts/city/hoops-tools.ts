@@ -12,6 +12,7 @@ import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
@@ -370,6 +371,7 @@ export async function finishPlace(k: Tools, o: {
   for (const m of o.more ?? []) group.add(m);
   const lights = pass.lights(o.key as [number, number, number]);
   pass.done();
+  const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
   const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
@@ -386,6 +388,7 @@ export async function finishPlace(k: Tools, o: {
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      rains?.(t);
       for (const [k, [x, z]] of goers.at().entries()) {
         const [spot, at] = [goerSpot[k]!, spots[goerSpot[k]!]!];
         const r = 1.7 * at.look.size;

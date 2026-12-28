@@ -4,6 +4,7 @@
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
 import * as THREE from "three";
+import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT } from "./corner-road";
@@ -295,6 +296,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
       side: THREE.DoubleSide,
       uniforms: {
         n: l.n,
+        ...WET,
         paint: { value: paint },
         light: { value: light },
         sun: { value: p.sun },
@@ -311,7 +313,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
       },
       vertexShader: `attribute float aSide; varying vec3 vW; varying float vSide;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
+      fragmentShader: wetted(`uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       varying vec3 vW; varying float vSide;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -367,7 +369,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
         gl_FragColor = vec4(col, 1.0);
-      }`,
+      }`),
     }),
   );
   const mesh = new THREE.Mesh(g, m);

@@ -27,7 +27,8 @@ import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { leaveAt } from "./town-clock";
-import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay } from "./town-day";
+import { setWeather } from "./rain";
+import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
@@ -276,6 +277,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   town.mark("he himself");
   // Dad (or Mom) on the way home says what really happened last in the career on this phone (city-home.ts). No career: as before.
   let home: FromHome | null = null;
+  place.dry.more = () => rovers.map((o) => ({ x: o.position.x, y: o.position.y, z: o.position.z, turn: o.rotation.y, size: 0.98 }));
   place.about.more = () => rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }));
   // The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
@@ -545,6 +547,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 if (town.on) town.night = nightAt(q.get("hour"));
 // (&clock=19.2: the town at that hour, standing; &runs=1: and its day goes on from there.)
 setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
+// (&rain=1: it rains and goes on raining.)
+if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
 let now = await stand(daylight.n.value > 0.5);
 let ms = 0;
 if (town.on) {

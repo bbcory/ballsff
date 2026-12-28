@@ -25,6 +25,8 @@ import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { Comings } from "./comings";
+import { ofWalkers, weather, type Under } from "./rain";
+import { shower } from "./day-parts";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
@@ -40,6 +42,8 @@ export const SUN: V3 = [0.5, 0.27, -0.83];
 // (Beside the arena and higher, not behind it: two bright round things on one spot were one white blob.)
 export const MOON: V3 = [0.36, 0.3, -0.88];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+/** Who of those who only stand has nothing over them when it rains: these put up an umbrella. */
+const OPEN = [[15, -98], [17.5, -99], [-5, -196]] as const;
 
 export interface Corner {
   group: THREE.Group;
@@ -62,6 +66,8 @@ export interface Corner {
   /** Those who walk, and who else they have to go round. */
   strollers: Strollers;
   about: { more: () => readonly Body2[] };
+  /** Those made in full who are out walking: an umbrella for each of them too. */
+  dry: { more: () => readonly Under[] };
   /** Who comes and goes with the hour. Once a picture `tick` it; whoever else changes puts himself in. */
   comings: Comings;
 }
@@ -1188,7 +1194,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar(0.25 + 0.75 * l.sun ** 0.5);
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.6 * (l.gray ?? 0)));
     groundLight.dayAmb.copy(amb).multiply(tint);
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
@@ -1409,11 +1415,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
         },
       }, night);
     }
-    comings.add({ at: () => life.sits.map(([x, z]): V3 => [x, 0, z]), turn: (dark) => ((kids = !dark), life.kids?.(kids), restand()) }, night);
+    comings.add({ at: () => life.sits.map(([x, z]): V3 => [x, 0, z]), want: (dark) => dark || weather.fall.value > 0.3 || (!kids && weather.soak.value > 0.1), turn: (dark) => ((kids = !dark), life.kids?.(kids), restand()) }, night);
     comings.add({ at: () => [], busy: () => !!life.porter?.out(), turn: (dark) => life.porter?.here(!dark) }, night);
     life.kids?.(kids), life.porter?.here(!night);
   }
   restand();
+  const dry: Corner["dry"] = { more: () => [] }, open = cast.filter((c) => c.pose === 0 && c.y < 2 && OPEN.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 1)).map((c): Under => ({ x: c.x, y: c.y, z: c.z, turn: c.turn, size: c.size }));
+  const rains = o.live ? shower(group, keep, 32, () => [...open, ...ofWalkers(goers.all, (k) => spots[goerSpot[k]!]?.y ?? 0), ...dry.more()]) : null;
   back.position.set(8, 6, 12);
   const HOURS_AT: Corner["hours"] = {
     "city-dad": [[-6.5, 0, -36, 0.9], [4.5, 0, -44, -0.9]],
@@ -1434,6 +1442,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     group,
     lights: [key, fill, back],
     about,
+    dry,
     comings,
     strollers: goers,
     walkers: (t) => [
@@ -1444,6 +1453,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      rains?.(t);
       for (const [k, { px: x, pz: z, away }] of goers.all.entries()) {
         if (away) continue;
         foot(goerSpot[k]!, x, z, true);
