@@ -3,6 +3,7 @@
  * smaller road, and what you do decides which: still playing somewhere far away, coaching, or out of the game.
  * Tay is never described, so nothing here says he or she.
  */
+import type { HoopsWorld } from "../world/state";
 import type { Moment, Test } from "../../tale/types";
 import {
   act, after, age, all, any, atMost, b, calm, close, coach, coachTrust, DAD, drafted, first, has, hall, mark, myClub, myRec, near, not, note, pick, proYears, say, seasonWord, seasons, since, starting, summer, TAY, talking,
@@ -82,7 +83,8 @@ const fork: Moment = {
 
 const kitchen: Moment = {
   id: "nba.tay.the-kitchen", thread: T, kind: "talk", when: "between", stage: PRO, place: "home", title: "That night",
-  if: all((n) => proYears(n) === 0, calm(1)),
+  // Draft night is June's: told before the summer is over, or not at all.
+  must: true, turn: true, date: "June", if: all((n) => proYears(n) === 0, (n) => n.save.tale !== undefined && (n.save.world as HoopsWorld).pro?.ph === "summer"),
   lines: [
     act((n) => (drafted(n) ? `The kitchen at home, after. They said your name at ${drafted(n)!.pick}, and everybody has gone out into the yard to shout. There are eleven kinds of potato salad.` : "The kitchen at home, after. They read sixty names and none was yours, and then the phone rang anyway. There are eleven kinds of potato salad.")),
     ...first("tay",

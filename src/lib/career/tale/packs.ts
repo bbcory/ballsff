@@ -2,6 +2,7 @@
  * Career — which stories a sport has, in the order they get to speak. Each sport's own pack is
  * `src/lib/career/<sport>/tale/index.ts` and exports `PACK`.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { CareerSport } from "../contract";
 import type { TalePack } from "./types";
 
@@ -11,8 +12,10 @@ const SPORT: Record<CareerSport, Load | null> = {
   nfl: () => import("../nfl/tale").then((m) => m.PACK),
 };
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
+/** Chapter 2 of the new league story: basketball, the arcade look only (the site admin's) until Cory has read it. Only a career started with it plays it. */
+const CHAPTER: Partial<Record<CareerSport, Load>> = { nba: () => import("../nba/tale/chair").then((m) => m.CHAIR) };
 
 /** The sport's own story first, then the people both sports share. */
 export async function loadPacks(sport: CareerSport): Promise<TalePack[]> {
-  return Promise.all([SPORT[sport], SHARED].filter((x): x is Load => !!x).map((x) => x()));
+  return Promise.all([SPORT[sport], SHARED, arcadeOn() ? CHAPTER[sport] : undefined].filter((x): x is Load => !!x).map((x) => x()));
 }

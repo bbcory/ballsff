@@ -23,8 +23,9 @@ import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps
 import { dripRoom } from "./drip-room";
 import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
-import { cityYou } from "./city-you";
+import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
+import { TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
@@ -90,6 +91,8 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 town.mark("light for the players");
 Object.assign(town, { r, env });
 
+/** The player he made, as Park knows them. */
+let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
 let barber: { hair: string; beard: string } | null = null;
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
@@ -153,7 +156,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const breathe = () => new Promise<void>((ok) => void requestAnimationFrame(() => ok()));
   const waits = town.on && !rest, jobs: ((rest: () => Promise<void>) => Promise<void>)[] = [];
   const makeHim = async () => {
-    const own = await cityYou();
+    own = await cityYou();
     // (The closet's clothes: what they wear in Park.)
     wear = own.wear;
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
@@ -511,6 +514,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
 if (town.on) town.night = nightAt(q.get("hour"));
 let now = await stand(nightAt(q.get("hour")));
+/** A scene of his career that waits on this street, and its mark over the door (tale-town.ts). */
+let tale: TaleTown = { scene: null, soap: false }, mark: TaleMark | null = null;
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -591,6 +596,7 @@ if (LIVE) {
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
     const gone = Math.max(0, t - was), dt = Math.min(0.1, gone);
     now.move(t, dt);
+    if (mark) (mark.into(now.scene), mark.step(t));
     was = t;
     if (walking) {
       // (He goes by the clock however far apart the pictures come, in steps no wall can be walked through. Not after the page has slept.)
@@ -678,7 +684,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     }
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scene?.room === door ? `${door} · ${tale.scene.line}` : `${door} · walk in, or tap`) : on;
       // (A door's sign is also its handle: a tap goes in.)
       sign.style.pointerEvents = door ? "auto" : "none";
       sign.onclick = () => door && enter(door);
@@ -730,6 +736,15 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
    * it; its Out or Back button shuts it and he stands outside the door, facing the street.
    */
   let away = false;
+  // (A scene of his career that waits behind a door of this street: read again each time he comes out.)
+  const tales = async () => {
+    tale = await taleTown();
+    mark?.gone();
+    mark = tale.scene ? new TaleMark(tale.scene.room) : null;
+    // (He may stand at that door: its sign is written anew.)
+    me.door = null;
+  };
+  void tales();
   const visit = (room: Room) => {
     if (away) return;
     away = true;
@@ -759,6 +774,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         await now.you?.dress();
       }
       town.back?.();
+      if (room === "FRESH CUTS") void tales();
       sound.room(null);
       const [x, z, heading] = ROOMS[room];
       Object.assign(me, { x, z, heading, yaw: OUT_VIEW, back: CAM.back, door: null, wait: true });
@@ -777,7 +793,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(host, () => void back());
       else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
-      else void freshCuts(host, (c) => void back(c), barber ?? {}).then(opened, failed);
+      else {
+        const waits = tale.scene?.room === room ? tale.scene : null;
+        void freshCuts(host, (c) => void back(c), barber ?? {}, { tale: waits && { show: waits.show, said: (pick) => answered(waits, pick) }, soap: tale.soap, own: { look: own?.look, wear } }).then(opened, failed);
+      }
     } catch (e) {
       failed(e);
     }
