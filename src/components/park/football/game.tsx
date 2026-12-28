@@ -90,8 +90,9 @@ export interface LotDrive {
    * stage, in the field's frame: so it turns with the field whichever way the phone is held. Empty or left out: nothing is drawn.
    */
   note?: string | undefined;
-  /** Told once this phone's field is there to be seen. */
+  /** Told when this phone's field is there to be seen; and when it is gone again in the middle of the game (the phone dropped the graphics), until `shown`. */
   shown?: (() => void) | undefined;
+  dark?: (() => void) | undefined;
 }
 /**
  * The camera of free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and
@@ -606,6 +607,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         locked={stage !== "play"}
         ready={go && !drive}
         onShown={onShown}
+        onDark={drive?.dark}
         toGo={stage === "play" ? game.need : 0}
         onResult={sync}
         bug={bug}
