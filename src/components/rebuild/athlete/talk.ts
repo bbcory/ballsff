@@ -85,6 +85,10 @@ export class Talker {
     if (move && !SEATED(this.hold) && this.hold !== "phone" && this.moving <= 0 && has(move, "nba")) this.ath.play(move as AnyMove, undefined, { in: 0.2, out: 0.3 });
   }
   /** He is the one speaking: his head goes with the words, and now and then a hand. */
+  /** He is saying something just now. */
+  get speaking() {
+    return this.loud;
+  }
   speaks(on: boolean) {
     if (on && !this.loud) this.hand = this.clock + 0.5 + this.seed;
     this.loud = on;
