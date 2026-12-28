@@ -16,6 +16,8 @@ export interface StreetMap {
   /** Where one leaves it: into which street, where one stands there and which way one faces, and which way on the screen the way goes on there (x right, y up). */
   exits: readonly { from: { x0: number; x1: number; z0: number; z1: number }; to: "street" | "gym"; at: readonly [number, number, number]; on: readonly [number, number] }[];
 }
+/** Out of the Cage's gate the camera looks from the street side. */
+export const CAGE_VIEW = Math.PI / 2 - 0.35;
 export function walksOn(m: StreetMap) {
   /** Inside the street's own walls? */
   const inside = (x: number, z: number): boolean => x >= m.bounds.x0 + BODY && x <= m.bounds.x1 - BODY && z >= m.bounds.z0 + BODY && z <= m.bounds.z1 - BODY;
