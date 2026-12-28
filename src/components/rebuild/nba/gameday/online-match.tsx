@@ -27,6 +27,8 @@ export interface HoopRoom {
   quarter: number;
   /** The arcade game: set on the match itself, never by a phone. */
   arcade?: boolean | undefined;
+  /** How the match was made. */
+  mode?: string | undefined;
 }
 /** How the two phones reach each other. The app uses a realtime broadcast channel; tests can pass anything. */
 export interface HoopTransport {
@@ -96,8 +98,8 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
       sim.n = kept.n + 600;
       for (const t of [0, 1] as const) sim.box[t].forEach((b, k) => Object.assign(b, kept.box[t]?.[k] ?? {}));
     }
-    return { sim, hostLink: host ? new HostLink(sim, 1, 7) : null, guestLink: host ? null : new GuestLink(sim, 1) };
-  }, [pack, room.id, room.seed, room.teams, room.quarter, room.arcade, host]);
+    return { sim, hostLink: host ? new HostLink(sim, 1, 7) : null, guestLink: host ? null : new GuestLink(sim, 1, !!room.arcade && !!room.mode && room.mode !== "ranked") };
+  }, [pack, room.id, room.seed, room.teams, room.quarter, room.arcade, room.mode, host]);
   /** The score only ever goes up. If the other phone's game goes backwards, this one says so and nothing is rated. */
   const top = useRef<[number, number]>([0, 0]);
   const wrong = useRef(false);

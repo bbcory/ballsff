@@ -12,6 +12,34 @@ const roster = (v: number, tag: string): PPlayer[] =>
 const opts = (human: [boolean, boolean]) => ({ seed: 44, off: [], teams: [roster(78, "h"), roster(77, "a")] as [PPlayer[], PPlayer[]], mode: "game" as const, quarter: 1, human });
 
 describe("two phones", () => {
+  it("the ball goes on between pictures only when asked: otherwise it is where the last picture had it, to the last bit", () => {
+    const host = new HoopSim(opts([false, false]));
+    const link = new HostLink(host);
+    const still = new GuestLink(new HoopSim(opts([false, true])));
+    const gliding = new GuestLink(new HoopSim(opts([false, true])), 1, true);
+    let moved = 0;
+    let inAir = 0;
+    for (let k = 0; k < 60 * 120; k++) {
+      host.step();
+      if (!link.due()) continue;
+      const snap = JSON.parse(JSON.stringify(link.snap()));
+      still.apply(snap);
+      gliding.apply(snap);
+      for (let i = 0; i < 4; i++) {
+        still.ease(1 / 60);
+        gliding.ease(1 / 60);
+        const b = still.sim.ball;
+        if (b.state === "held") continue;
+        inAir++;
+        expect([b.x, b.y, b.z]).toEqual([snap.b[1] / 20, snap.b[2] / 20, snap.b[3] / 20]);
+        const g = gliding.sim.ball;
+        if (g.x !== b.x || g.y !== b.y) moved++;
+      }
+    }
+    expect(inAir).toBeGreaterThan(100);
+    expect(moved).toBeGreaterThan(50);
+  });
+
   it("the guest's copy follows the host's game through a whole game, lost snaps and all", () => {
     const host = new HoopSim(opts([false, false]));
     const link = new HostLink(host);

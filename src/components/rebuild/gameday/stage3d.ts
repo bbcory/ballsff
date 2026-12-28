@@ -3051,9 +3051,22 @@ export class Stage {
     const back = (1 - t.share) * goesOn(t.id) * tall;
     return back > 0.05 ? { x: -Math.sin(face) * back, z: Math.cos(face) * back, speed: t.speed } : undefined;
   }
+  /** Moves shown with the press, before the game has said so (two phones): the game's own word for one is not shown a second time. */
+  private shownEarly = new Map<string, number>();
+  early(sim: PlaySim, ev: string) {
+    const at = this.shownEarly.get(ev);
+    if (at !== undefined && sim.t >= at && sim.t - at < 0.9) return;
+    this.events(sim, [ev]);
+    this.shownEarly.set(ev, sim.t);
+  }
   events(sim: PlaySim, events: string[]) {
     if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
+      const shown = this.shownEarly.get(ev);
+      if (shown !== undefined) {
+        this.shownEarly.delete(ev);
+        if (sim.t >= shown && sim.t - shown < 1.2) continue;
+      }
       this.arena?.event(ev, sim);
       const car = sim.carrier();
       const rig = (id: string | undefined | null) => (id ? this.rigs.get(id) : undefined);

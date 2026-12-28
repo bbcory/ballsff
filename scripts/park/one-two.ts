@@ -59,7 +59,7 @@ function own(s: TwoBall): string {
   return b.end?.kind ?? "none";
 }
 
-export function playTwo(o: { seed: number; ms: number; lost: number; most?: number; /** Called every frame with both phones. */ each?: (phones: Phone[], now: number) => void; /** From this frame to that one phone 1 hears and reaches nobody. */ cut?: [number, number] }): TwoRun {
+export function playTwo(o: { seed: number; ms: number; lost: number; most?: number; /** Called every frame with both phones. */ each?: (phones: Phone[], now: number) => void; /** Whose line `cut` takes away (left out: the friend's). */ who?: 0 | 1; /** From this frame to that one phone 1 hears and reaches nobody. */ cut?: [number, number] }): TwoRun {
   const line = new PretendLine(makeRng(o.seed * 131 + 7), { ms: o.ms, lost: o.lost, joinMs: 0 });
   let now = 0, n = o.seed * 1000;
   const phones: Phone[] = ([0, 1] as const).map((seat) => {
@@ -81,7 +81,7 @@ export function playTwo(o: { seed: number; ms: number; lost: number; most?: numb
   };
   for (let f = 0; f < (o.most ?? 60 * 240); f++) {
     now += 1000 / 60;
-    if (o.cut) line.cut(1, f >= o.cut[0] && f < o.cut[1]);
+    if (o.cut) line.cut(o.who ?? 1, f >= o.cut[0] && f < o.cut[1]);
     line.advance(now);
     for (const p of phones) {
       if (!p.sim) p.duel.next(), (p.sim = p.duel.make());
