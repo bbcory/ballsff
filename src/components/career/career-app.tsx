@@ -516,19 +516,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, next: cityNext(next, sport) }}
+            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
             onBack={() => {
               setCity(false);
               setFromCity(false);
               heard();
             }}
-            onGo={() => {
+            onGo={(game) => {
               setCity(false);
               heard();
-              if (!next) return;
+              const t = game ? now.todos.find((x) => x.kind === "game") : next;
+              if (!t) return;
               setFromCity(true);
-              if (drills(next)) void practise(next);
-              else start(next);
+              if (drills(t)) void practise(t);
+              else start(t);
             }}
           />
         </Suspense>
