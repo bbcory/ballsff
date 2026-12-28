@@ -36,6 +36,7 @@ import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./
 import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
+import { packReady } from "./pack-shop";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
@@ -645,6 +646,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
     now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
+    // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
+    if (door === "PACK DAY") void packReady().catch(() => undefined);
     const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
