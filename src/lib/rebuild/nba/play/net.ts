@@ -209,6 +209,10 @@ export class HostLink {
  * The guest: a game object that never steps, written over by snaps. The screen draws it like any other game and
  * sends its thumbs through `out`.
  */
+/** A pass's speed for its first picture, feet a second; and the longest a ball goes on by itself, in steps. */
+const PASSING = 40;
+const STALE = 10;
+
 export class GuestLink {
   private last = -1;
   /** Where each player is going (from the latest snap); positions ease toward it between snaps. */
@@ -225,6 +229,7 @@ export class GuestLink {
   apply(s: Snap): boolean {
     if (s.k <= this.last) return false;
     const sim = this.sim;
+    const gap = this.last < 0 ? 0 : (s.k - this.last) / HZ;
     const turned = sim.offTeam !== s.off;
     this.last = s.k;
     this.since = 0;
@@ -306,10 +311,26 @@ export class GuestLink {
       }
     }
     const b = sim.ball;
-    b.state = BALL[s.b[0]] ?? "held";
-    b.x = s.b[1] / 20;
-    b.y = s.b[2] / 20;
-    b.z = s.b[3] / 20;
+    const state = BALL[s.b[0]] ?? "held";
+    // The same pass or shot as the last picture's: how fast it is going is known from the two of them.
+    const same = state !== "held" && this.ball !== null && b.state === state && b.to === s.b[5] && gap > 0 && gap < 0.5;
+    const at: [number, number, number] = [s.b[1] / 20, s.b[2] / 20, s.b[3] / 20];
+    let v: [number, number, number] = [0, 0, 0];
+    if (same) v = [(at[0] - this.ball![0]) / gap, (at[1] - this.ball![1]) / gap, (at[2] - this.ball![2]) / gap];
+    else if (state === "pass") {
+      // Its first picture: on its way to the man it is for.
+      const t = sim.ents[s.b[5]];
+      const d = t ? Math.hypot(t.x - at[0], t.y - at[1]) : 0;
+      if (t && d > 1) v = [((t.x - at[0]) / d) * PASSING, ((t.y - at[1]) / d) * PASSING, 0];
+    }
+    // Drawn where it was, the difference closed over the next few frames: no snap back and forth.
+    this.err = same ? [b.x - at[0], b.y - at[1], b.z - at[2]] : [0, 0, 0];
+    this.ball = state === "held" ? null : at;
+    this.ballV = v;
+    b.state = state;
+    b.x = at[0] + this.err[0];
+    b.y = at[1] + this.err[1];
+    b.z = at[2] + this.err[2];
     b.holder = s.b[4];
     b.to = s.b[5];
     if (stunting(sim)) {
@@ -344,6 +365,16 @@ export class GuestLink {
       p.x = Math.max(1, Math.min(CT.w - 1, p.x));
       if (p.shot && p.shot.rel < 0) p.shot.t += dt * HZ;
     }
+    // A ball in the air goes on between pictures (a picture is only one in seven frames), for as long as one is due.
+    if (this.ball && sim.ball.state !== "held") {
+      const b = sim.ball;
+      const on = Math.min(this.since, STALE) / HZ;
+      const fade = Math.exp(-dt * 18);
+      this.err = [this.err[0] * fade, this.err[1] * fade, this.err[2] * fade];
+      b.x = this.ball[0] + this.ballV[0] * on + this.err[0];
+      b.y = this.ball[1] + this.ballV[1] * on + this.err[1];
+      b.z = Math.max(0, this.ball[2] + this.ballV[2] * on + this.err[2]);
+    }
     if (sim.ball.fl) sim.ball.fl.t += dt * HZ;
     if (stunting(sim) && sim.ball.state === "pass" && sim.ball.lob) sim.ball.pt = Math.min(sim.ball.pT, sim.ball.pt + dt * HZ);
   }
@@ -351,6 +382,10 @@ export class GuestLink {
   // ── the guest's thumbs ──────────────────────────────────────────────────
 
   private since = 0;
+  /** The ball in the air: where the last picture had it, how fast it was going, and what is left of the difference from where it was drawn. */
+  private ball: [number, number, number] | null = null;
+  private ballV: [number, number, number] = [0, 0, 0];
+  private err: [number, number, number] = [0, 0, 0];
   /** Arcade: say which moment of the game this press answers. What he sees is as old as the last picture (only a shot's own clock runs on here, and a release carries that). */
   private stamp(now = true) {
     if (this.sim.arc && now) this.urgent = true;
