@@ -8,6 +8,7 @@
  */
 import { oldInk } from "./arcade-ink";
 import * as THREE from "three";
+import { EDGE, EDGE_GLSL } from "./edge";
 import type { GearPick } from "@/lib/career/contract";
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
 import { type Athlete, type Build, shaper, fingerSkin, hostOf } from "./athlete";
@@ -246,14 +247,14 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
     padded: { value: l.football ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, EDGE, u);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 ); vPlace = int( aR.w + 0.5 );");
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace; float isSkin = 0.0;
-        uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK, padded; uniform vec3 pantsC, stripeC;
+        uniform vec3 uEdge; uniform float uEdgeDark; uniform float uFade; uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK, padded; uniform vec3 pantsC, stripeC;
         ${NOISE}${HAIR_GLSL}
         float under( float x, float e, float w ) { return 1.0 - smoothstep( e - w, e + w, x ); }`,
       )
@@ -352,7 +353,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       .replace("#include <normal_fragment_maps>", "mapNn.z = sqrt( max( 0.05, 1.0 - dot( mapNn.xy, mapNn.xy ) ) );\n normal = normalize( tbn * mapNn );")
       // Loose threads catch the light at the rim of cloth.
-      .replace("#include <opaque_fragment>", "if ( kind == 2 || kind == 4 || kind == 5 || kind == 7 ) { float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * rim * 0.2; }\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", "if ( kind == 2 || kind == 4 || kind == 5 || kind == 7 ) { float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ); outgoingLight += diffuseColor.rgb * rim * 0.2; }\n" + EDGE_GLSL + "#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "hero-body-2";
   return m;

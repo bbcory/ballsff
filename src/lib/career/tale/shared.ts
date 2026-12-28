@@ -22,6 +22,21 @@ const fact = (k: string, within = Infinity): Test => (n) => n.save.facts.some((f
 const won: Test = (n) => !!n.last?.won;
 const lost: Test = (n) => !!n.last && !n.last.won;
 const sat: Test = (n) => !!n.last && !n.last.started;
+/** What these four ask of football's world, in a career whose league story is told with the later chapters (NflWorld.tale.mended). */
+type League = { tale?: { mended?: true }; pro?: { role?: { now: string }; lines?: Record<string, { gp: number; gs: number }>; league?: { season: number; players: { id: string; t: number }[] } } };
+const league = (n: TaleNow): League["pro"] | null => { const w = n.save.world as League | undefined; return n.save.sport === "nfl" && w?.tale?.mended ? w.pro : null; };
+/**
+ * Football's league story: the kid only has the job when it is really gone (told so for two weeks, and most of the season's games not started), and when it isn't the story's
+ * own drafted man who is there for it. Everywhere else, as it always was.
+ */
+const gone: Test = (n) => {
+  const pro = league(n), l = pro?.league;
+  if (pro === null) return true;
+  const me = l?.players.find((x) => x.id.startsWith("me-")), book = l ? pro?.lines?.[String(l.season)] : undefined;
+  return pro?.role?.now === "backup" && !!me && !!book && book.gs * 2 < book.gp && !l!.players.some((x) => x.id === "g-story-vickery" && x.t === me.t);
+};
+/** Football's league story: he had it to the end. */
+const kept: Test = (n) => league(n)?.role?.now !== "backup";
 const started: Test = (n) => !!n.last?.started;
 const called = (id: string) => (n: TaleNow) => n.tale.people[id]!.name;
 const parent = called("parent"), writer = called("writer");
@@ -425,7 +440,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-your-seat", {
-    kind: "talk", when: "after-game", stage: ["pro"], place: "tunnel", end: "his turn", do: [{ trust: 2 }], if: all(sat, after("all.kid.two-stalls-down", 6), mark("kid.taught", "kid.raced")),
+    kind: "talk", when: "after-game", stage: ["pro"], place: "tunnel", end: "his turn", do: [{ trust: 2 }], if: all(sat, gone, after("all.kid.two-stalls-down", 6), mark("kid.taught", "kid.raced")),
     lines: [
       l("narrator", "They called his name in the lineup tonight and not yours. Now he's standing in the hallway in his socks, waiting for you."),
       l("kid", "I didn't know what to do with my hands."),
@@ -440,7 +455,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-strangers", {
-    kind: "talk", when: "after-game", stage: ["pro"], place: "locker", end: "strangers", if: all(sat, after("all.kid.two-stalls-down", 6), mark("kid.nodded")),
+    kind: "talk", when: "after-game", stage: ["pro"], place: "locker", end: "strangers", if: all(sat, gone, after("all.kid.two-stalls-down", 6), mark("kid.nodded")),
     lines: [
       l("narrator", "He started in your spot tonight. He nods at you on his way to the shower, the way you'd nod at a man on an elevator."),
       l("narrator", "He got that nod from you."),
@@ -454,7 +469,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-still-yours", {
-    kind: "phone", when: "event", stage: ["retired"], end: "he never got it", if: all(after("all.kid.two-stalls-down", 1)),
+    kind: "phone", when: "event", stage: ["retired"], end: "he never got it", if: all(after("all.kid.two-stalls-down", 1), kept),
     lines: [
       l("kid", "they just told me im starting next year because you quit"),
       l("kid", "i didnt want it like that. i wanted to take it off you"),

@@ -75,7 +75,7 @@ export const TURN: Moment[] = [
   }),
   scene("flight.tryout", who("agent", "turn"), L.cut, {
     kind: "phone", title: "A team calls",
-    lines: [L.agent("I'll say the bad one now. It's a tryout. You and four others. One of them is twenty-two."), L.agent("Nothing's guaranteed. Not the flight. I'm paying the flight.")],
+    lines: [L.bad("It's a tryout. You and four others. One of them is twenty-two."), L.agent("Nothing's guaranteed. Not the flight. I'm paying the flight.")],
     choices: [
       a("go", "I'll go.", [L.agent("Good. Wear something with no old team on it.")]),
       a("better", "I'm better than a tryout.", [L.agent("You were. In January.")]),
@@ -149,7 +149,7 @@ export const TURN: Moment[] = [
   }),
   scene("court.offer", town("grounds", "turn", { then: true }), L.chose("nfl.court.sign", "buy"), {
     place: "home", title: "The offer",
-    lines: [L.agent("I'll say the bad one now. Guaranteed money is what you've got. This is all of it you'd have left."), L.agent("Do you want a parking lot's worth of dirt, on your knee?")],
+    lines: [L.bad("Guaranteed money is what you've got. This is all of it you'd have left."), L.agent("Do you want a parking lot's worth of dirt, on your knee?")],
     choices: [
       a("yes", "Yes.", [L.agent("Then I'll write it up. No speeches about the children. Speeches cost extra.")]),
       a("half", "Half. Somebody find the other half.", [L.lou("I've got a jar.")]),

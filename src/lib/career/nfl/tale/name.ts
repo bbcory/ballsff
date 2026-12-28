@@ -30,7 +30,7 @@ export const NAME: Moment[] = [
   }),
   scene("number.big", ch("summer", { role: ["star"] }), (n) => !L.cut(n), {
     place: "home", title: "The big one", end: "chosen",
-    lines: [L.agent("I'll say the bad one now. The number is large. About a third of it is yours. The rest is weather."), L.agent("Three of them. One pays, one wins, one is home. Don't answer while you're eating.")],
+    lines: [L.bad("The number is large. About a third of it is yours. The rest is weather."), L.agent("Three of them. One pays, one wins, one is home. Don't answer while you're eating.")],
     choices: [
       a("most", "The most.", [L.agent("Then I'll fight them for the guaranteed part, not the pretty part.")], { do: [mark("name.money")] }),
       a("win", "The team that wins.", [L.agent("For less?"), see("A napkin."), L.agent("Write it down yourself. I can't.")], { do: [mark("name.title")] }),
@@ -200,7 +200,7 @@ export const NAME: Moment[] = [
       a("flat", "Have you still got the jersey?", [L.dooley("I've still got it. It's flat.")], { if: L.chose("nfl.jersey.window", "take") }),
     ],
   }),
-  scene("window.exit", ch("end"), L.ever("season.over"), {
+  scene("window.exit", ch("end"), L.over, {
     place: "office", title: "Exit", end: "done",
     lines: [see("Mulgrew, unpacking."), L.mulgrew("We've been offered a bigger job. Should we take it?")],
     choices: [
