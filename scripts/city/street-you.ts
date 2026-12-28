@@ -33,7 +33,7 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
   keep({ dispose: () => man.dispose() });
   finish(a.root);
   takesSun(a.root);
-  sunHim(a.root);
+  sunHim(a.root, a.bones);
   const body = new Body(a);
   const dark = shadowOf(0, 0, night, keep);
   return {

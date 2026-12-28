@@ -257,7 +257,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
       takesSun(ath.root);
-      sunHim(ath.root);
+      sunHim(ath.root, ath.bones);
       if (walking) {
         let body = new Body(ath);
         let home = scene;
@@ -280,7 +280,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             a.root.rotation.y = ath.root.rotation.y;
             a.root.updateMatrixWorld(true);
             takesSun(a.root);
-            sunHim(a.root);
+            sunHim(a.root, a.bones);
             // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
             await shadersOf(r, picture?.target ?? null, a.root, cam, scene);
             home.remove(ath.root);

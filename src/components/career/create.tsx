@@ -6,6 +6,7 @@ import type { Build, CareerPos, CareerSport, CareerSave, Pie } from "@/lib/caree
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { stylesOf } from "@/lib/career/build";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { startAt, type StartWhere } from "@/lib/career/start-at";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
@@ -62,13 +63,23 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   };
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const arcade = useArcade();
+  const [where, setWhere] = useState<StartWhere>("hs");
+  const [busy, setBusy] = useState(false);
+  /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
+    if (!arcade || where === "hs") return begin();
+    setBusy(true);
+    setTimeout(begin, 60);
+  };
+  const begin = () => {
     haptic("light");
     try {
       const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now(), !!arcade);
-      firstGame(save.seed);
-      onDone(save);
+      const at = arcade ? startAt(kit, save, where) : save;
+      if (at === save) firstGame(save.seed);
+      onDone(at);
     } catch (e) {
+      setBusy(false);
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   };
@@ -90,6 +101,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
           </>
         ) : step === "start" ? (
           <StartFoot
+            busy={busy}
+            where={arcade ? where : "hs"}
             named={!!named}
             err={err}
             built={built}
@@ -106,7 +119,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       fill={step === "style" || step === "build" || step === "look"}
     >
       {step === "start" && t && build && (
-        <StartStep sport={sport} ready={(p) => !!kit.engine.tables[p]} pos={pos} onPos={setPosition} who={who} onWho={setWho} man={preview} colors={COLORS} onSkin={(skin) => setLook({ ...look, skin })} onShuffle={() => setLook(randomLook())} line={`${t.archetype(build).name}, ${feet(build.body.ht)}, ${build.body.wt} lb.`} />
+        <StartStep where={where} onWhere={setWhere} sport={sport} ready={(p) => !!kit.engine.tables[p]} pos={pos} onPos={setPosition} who={who} onWho={setWho} man={preview} colors={COLORS} onSkin={(skin) => setLook({ ...look, skin })} onShuffle={() => setLook(randomLook())} line={`${t.archetype(build).name}, ${feet(build.body.ht)}, ${build.body.wt} lb.`} />
       )}
       {step === "style" && t && <StylePicker table={t} styles={styles} at={style} who={preview} colors={COLORS} onPick={pickStyle} onPlay={() => (pickStyle(style), setBuilt(true), home())} onChange={() => (pickStyle(style), go("build"))} />}
       {step === "build" && t && build && <BuildScreen table={t} engine={kit.engine} sport={sport} build={build} who={preview} colors={COLORS} onBuild={setBuild} onDone={() => (setBuilt(true), home())} doneLabel="That's him" />}
