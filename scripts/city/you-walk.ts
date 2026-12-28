@@ -8,6 +8,13 @@ import { CAM, push, turnTo, type Post } from "./walk-map";
 
 /** Up to speed in a quarter of a second, stopped in a fifth. */
 export const BODY_PACE = { up: 17 / 0.25, down: 17 / 0.2 };
+/** He turns like a person: at most 11 radians a second at a run, 7 standing or walking. */
+export const turned = (heading: number, way: number, v: number, dt: number): number => {
+  const d = turnTo(heading, way);
+  return heading + Math.sign(d) * Math.min(Math.abs(d) * Math.min(1, dt * 14), (v > 9 ? 11 : 7) * dt);
+};
+/** More than 100 degrees round at a run: he brakes first, then goes. */
+export const brakes = (off: number, v: number): boolean => v > 9 && Math.abs(off) > 1.75;
 export const quicken = (v: number, want: number, dt: number): number => (want > v ? Math.min(want, v + BODY_PACE.up * dt) : Math.max(want, v - BODY_PACE.down * dt));
 
 /** A thumb's width of drag (60 dots) is an eighth of a turn. Pitch: how far the camera looks down, -5 to 35 degrees. */
@@ -71,8 +78,8 @@ export function backOf(x: number, z: number, yaw: number, seat: Seat, more: read
 export interface You {
   /** The thumb or the keys, as a push (x right, y up the screen). */
   push(): { x: number; y: number; much: number };
-  /** The body's speed a moment on, toward `want`. */
-  speed(dt: number, want: number): number;
+  /** The body's speed a moment on, toward `want`. `off`: how far round from where he faces he is being sent. */
+  speed(dt: number, want: number, off?: number): number;
   stop(): void;
   /** Both thumbs off (a room or a game opens over the street). */
   release(): void;
@@ -139,7 +146,7 @@ export function youWalk(cv: HTMLElement): You {
       // (Keys run; with Shift they walk.)
       return len ? { x: x / len, y: y / len, much: keys.has("Shift") ? 0.3 : 1 } : { x: 0, y: 0, much: 0 };
     },
-    speed: (dt, want) => (v = quicken(v, want, dt)),
+    speed: (dt, want, off = 0) => (v = quicken(v, brakes(off, v) ? 0 : want, dt)),
     stop: () => void (v = 0),
     release() {
       [thumb.id, eye.id, v] = [-1, -1, 0];

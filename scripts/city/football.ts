@@ -11,7 +11,7 @@ import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
 import { BODY, CAM, free, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
-import { backOf, camOf, youWalk } from "./you-walk";
+import { backOf, camOf, youWalk, turned } from "./you-walk";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -112,9 +112,9 @@ function stride(dt: number, t: number) {
   held.bend = bent(held.bend, held.by, held.on ? Math.atan2(p.y, p.x) : null);
   if (held.on && !held.bend) held.by = Math.atan2(p.y, p.x);
   if (held.bend) [p.x, p.y] = [p.x * Math.cos(held.bend) - p.y * Math.sin(held.bend), p.x * Math.sin(held.bend) + p.y * Math.cos(held.bend)];
-  const want = hand.speed(dt, paceOf(p.much));
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
+  const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
   const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers];
   // (Somebody who walks has come into him: out of their way, as far as the street lets him.)
@@ -127,8 +127,8 @@ function stride(dt: number, t: number) {
   let went = 0;
   if (want > 0.05 && dt > 0) {
     const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
-    me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-    const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round, FIELD_GROUND);
+    me.heading = turned(me.heading, way, want, dt);
+    const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round, FIELD_GROUND);
     went = Math.hypot(x - me.x, z - me.z) / dt;
     [me.x, me.z] = [x, z];
   }

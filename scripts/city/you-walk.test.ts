@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backOf, camOf, dragged, LOOK, quicken, type Seat } from "./you-walk";
+import { backOf, brakes, camOf, dragged, LOOK, quicken, turned, type Seat } from "./you-walk";
 import { CAM, paceOf, STICK } from "./walk-map";
 
 const open: Seat = { hold: (x, z) => [x, z], tall: () => false, posts: [] };
@@ -16,6 +16,11 @@ describe("walking the City", () => {
     expect(v).toBeCloseTo(17, 5);
     for (let i = 0; i < 12; i++) v = quicken(v, 0, 1 / 60);
     expect(v).toBeCloseTo(0, 5);
+  });
+  it("turns like a person, and brakes before going back at a run", () => {
+    expect(turned(0, Math.PI / 2, 17, 1 / 60)).toBeCloseTo(11 / 60, 5);
+    expect(turned(0, Math.PI / 2, 6, 1 / 60)).toBeCloseTo(7 / 60, 5);
+    expect([brakes(Math.PI, 17), brakes(Math.PI, 6), brakes(1, 17)]).toEqual([true, false, false]);
   });
   it("turns the camera only by the right thumb, and not past its pitch", () => {
     const [yaw, pitch] = dragged(Math.PI, 0, 60, 1000);

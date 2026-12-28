@@ -143,7 +143,7 @@ export function push(dx: number, dy: number): { x: number; y: number; much: numb
   return { x: dx * k, y: -dy * k, much };
 }
 /** How fast for how far the thumb is out (feet a second): a walk for a small push, a run from half way. */
-export const paceOf = (much: number): number => (much <= 0 ? 0 : much < 0.38 ? STICK.walk * (0.45 + 0.55 * (much / 0.38)) : much < 0.5 ? STICK.walk + (STICK.run - STICK.walk) * ((much - 0.38) / 0.12) : STICK.run);
+export const paceOf = (much: number): number => (much <= 0 ? 0 : much < 0.42 ? STICK.walk * (0.45 + 0.55 * (much / 0.42)) : much < 0.46 ? STICK.walk + (STICK.run - STICK.walk) * ((much - 0.42) / 0.04) : STICK.run);
 
 // ── the camera behind him ─────────────────────────────────────────────────────────────────────────────────────────────
 /** The camera behind him (you-walk.ts): how far and how high, and how far behind the street's start it may stand. */

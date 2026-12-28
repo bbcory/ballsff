@@ -79,10 +79,10 @@ describe("the thumb", () => {
   it("walks for a little and runs from half way, never a jump between", () => {
     expect(paceOf(0)).toBe(0);
     let was = paceOf(0.01);
-    for (let m = 0.02; m <= 1; m += 0.01) {
+    for (let m = 0.012; m <= 1; m += 0.002) {
       const p = paceOf(m);
       expect(p).toBeGreaterThanOrEqual(was);
-      expect(p - was).toBeLessThan(1.2);
+      expect(p - was).toBeLessThan(0.6);
       was = p;
     }
     expect(paceOf(1)).toBe(STICK.run);

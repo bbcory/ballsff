@@ -19,7 +19,7 @@ import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
-import { backOf, camOf, youWalk } from "./you-walk";
+import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 
@@ -492,9 +492,9 @@ if (LIVE) {
       bend = bent(bend, pushed, pushing ? Math.atan2(p.y, p.x) : null);
       if (pushing && !bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
-      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much));
       const view = hand.view(dt);
       me.yaw = view.yaw;
+      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
       const all = [...others, ...walkers];
@@ -502,8 +502,8 @@ if (LIVE) {
       let went = 0;
       if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
-        me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-        const [x, z] = map.walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round);
+        me.heading = turned(me.heading, way, want, dt);
+        const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
         went = Math.hypot(x - me.x, z - me.z) / dt;
         [me.x, me.z] = [x, z];
       }

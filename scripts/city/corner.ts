@@ -25,7 +25,7 @@ import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
-import { backOf, camOf, youWalk, type You } from "./you-walk";
+import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
@@ -579,7 +579,7 @@ if (LIVE) {
     const pushed = p.much > 0 ? Math.atan2(p.y, p.x) : null;
     me.bend = bent(me.bend, me.by, pushed);
     if (me.bend) [p.x, p.y] = [p.x * Math.cos(me.bend) - p.y * Math.sin(me.bend), p.x * Math.sin(me.bend) + p.y * Math.cos(me.bend)];
-    const want = me.wait ? (hand!.stop(), 0) : hand!.speed(dt, paceOf(p.much));
+    const want = me.wait ? (hand!.stop(), 0) : hand!.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.shop ? Math.PI : me.yaw)) : 0);
     me.yaw = hand!.view(dt).yaw;
     if (me.shop) return within(u, p, want, dt);
     const pitch = hand!.view(0).pitch;
@@ -591,8 +591,8 @@ if (LIVE) {
     if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
-      me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-      const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round);
+      me.heading = turned(me.heading, way, want, dt);
+      const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
@@ -791,7 +791,7 @@ if (LIVE) {
     let went = 0;
     const way = p.much > 0 ? goes(p, Math.PI) : me.heading;
     if (want > 0.05 && dt > 0) {
-      me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
+      me.heading = turned(me.heading, way, want, dt);
       const pace = Math.min(want, 6.5);
       const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, SHOP);
       went = Math.hypot(x - me.x, z - me.z) / dt;
