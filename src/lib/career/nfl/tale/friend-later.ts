@@ -71,7 +71,7 @@ export const FRIEND_LATER: Moment[] = [
       see("The middle of the field, helmets off, both teams going the other way around you."),
       ...first("how",
         him((n) => `${lineWords(last(n)?.other)}. And I lost. So that's what numbers are for.`, { if: (n) => !!last(n)?.won && !!lineWords(last(n)?.other), mood: "hurt" }),
-        him("Nothing. I did nothing. I had a speech ready for this. It was for the other way round.", { if: (n) => !!last(n)?.won, mood: "hurt" }),
+        him("Nothing. I did nothing. I had a speech ready for this. It was for the other way around.", { if: (n) => !!last(n)?.won, mood: "hurt" }),
         him("Say it. Say who won. I've had it on my wrist since August.", { mood: "proud" }),
       ),
       ...first("echo",
@@ -169,7 +169,7 @@ export const FRIEND_LATER: Moment[] = [
       him("One of us had to stop first. I'd rather it was the one who talks.", { mood: "hurt" }),
     ],
     choices: [
-      { id: "tape", t: "Keep a roll for me.", lines: [see((n) => `He tears off a strip, puts it round your wrist and writes one word on it. ${names(n).last}. He does the ${names(n).key} twice, so it's darker.`)], do: [...nearer(2), mark("friend.tape")] },
+      { id: "tape", t: "Keep a roll for me.", lines: [see((n) => `He tears off a strip, puts it around your wrist and writes one word on it. ${names(n).last}. He does the ${names(n).key} twice, so it's darker.`)], do: [...nearer(2), mark("friend.tape")] },
       { id: "side", t: "I'm going to need somebody on my side of it.", lines: [him("Doing what? I've carried the bags. I've seen the bags.")], do: [...nearer(1), mark("friend.my-side")] },
       { id: "smaller", t: "You could still play. Somewhere smaller.", lines: [him("That's what people say when they get to keep going.")], do: [...nearer(-1)] },
     ],
@@ -313,7 +313,7 @@ export const FRIEND_LATER: Moment[] = [
         do: [...nearer(2), mark("friend.said-it")],
       },
       { id: "everyone", t: "I had good teammates everywhere.", lines: [him("good answer. that's the professional answer", { if: talks }), see("She closes the notebook.", { if: silent })], do: [...nearer(-1)] },
-      { id: "backwards", t: "I used to say I made people look good. It was the other way round.", if: has("friend.took-credit"), lines: [see("She asks who you mean. You tell her. It takes a while, and she lets it."), him("i'm fine. i'm in the yard. i'm telling the neighbor", { if: talks })], do: [...nearer(4), mark("friend.other-way-round")] },
+      { id: "backwards", t: "I used to say I made people look good. It was the other way around.", if: has("friend.took-credit"), lines: [see("She asks who you mean. You tell her. It takes a while, and she lets it."), him("i'm fine. i'm in the yard. i'm telling the neighbor", { if: talks })], do: [...nearer(4), mark("friend.other-way-round")] },
     ],
   },
 

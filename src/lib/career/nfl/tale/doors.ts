@@ -28,7 +28,7 @@ import { namesFor } from "./names";
 
 const worldOf = (s: CareerSave) => s.world as NflWorld;
 /** Old scenes that would tell again what the rookie season tells, or tell it weeks late: marked as already had. */
-const HAD = ["nfl.pro.draft-slide"];
+const HAD = ["nfl.pro.draft-slide", "nfl.pro.the-call", "nfl.pro.playoff-exit"];
 type Say = string | number | boolean | undefined;
 
 export function door(s: CareerSave, name: string, value?: Say): CareerSave {

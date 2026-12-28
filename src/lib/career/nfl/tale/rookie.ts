@@ -95,7 +95,7 @@ export const ROOKIE: Moment[] = [
     choices: [
       a("fair", "Fair.", [iff((n) => !high(n), crandall("It isn't. Don't be easy about it, it makes it worse.")), iff(high, crandall("Don't you hand me things.")), iff(high, see("He takes his stool and sits facing the other way, which in a room this size is difficult."))], "tape.fair"),
       a("ask", "I didn't ask for this.", [iff((n) => !high(n), crandall("No. You'll want to around week three. Everybody does.")), iff(high, crandall("No. Somebody in a nice shirt did. He's picked four of you for my job. Three were bad."))], "tape.didnt-ask"),
-      a("knee", "How's the knee?", [crandall("Which one."), crandall("Hold the end of this."), see("You hold the tape while he goes round, and round again. Neither of you mentions it.")], "tape.knee"),
+      a("knee", "How's the knee?", [crandall("Which one."), crandall("Hold the end of this."), see("You hold the tape while he goes around, and around again. Neither of you mentions it.")], "tape.knee"),
     ],
   }),
   scene("page", {
@@ -118,7 +118,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("fourth-august", {
-    place: "locker", title: "Fourth August", if: all(games(1), (n) => !cut(n), after("cheap-tape")),
+    place: "locker", title: "Fourth August", if: all(games(1), (n) => n.games <= 4, (n) => !cut(n), after("cheap-tape")),
     lines: [
       see("Lunch, the last table. A man about twenty-six with two plates and a small notebook."),
       sut("Are you using that chair?"),
@@ -186,7 +186,7 @@ export const ROOKIE: Moment[] = [
         db: "Are we watching our man, or the quarterback, because one of those is how we get on television.",
         front: "We're around the edge. Past the edge. Where's the quarterback? Behind us.",
       }),
-      crandall("That was mine he had last year. You got him to do it quieter."),
+      crandall("He ran that clip on me last year. He was a lot louder about it."),
     ],
     choices: [
       a("mine", "My fault.", [mulgrew("Is it? It's our fault."), see("He writes something under your name.")], "tape.owned"),
@@ -195,7 +195,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("first-sunday", {
-    when: "after-game", place: "locker", title: "The first Sunday", if: games(1),
+    when: "after-game", place: "locker", title: "The first Sunday", if: all(games(1), (n) => n.games <= 3),
     lines: [
       see("Harold checks a screw on your face mask on the way in."),
       harold("Printed. Don't scratch it."),
@@ -274,7 +274,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("two-things", {
-    kind: "phone", title: "Emory Tull", if: all(games(3), (n) => !!n.tale.people["tull"] && W(n).guys?.some((g) => g.id === "guy-tull" && !g.done && g.at.stage === "pro") === true),
+    kind: "phone", title: "Emory Tull", if: all(games(3), (n) => n.games <= 8, (n) => !!n.tale.people["tull"] && W(n).guys?.some((g) => g.id === "guy-tull" && !g.done && g.at.stage === "pro") === true),
     lines: [
       emory("I've sent you two of those mouthguards. Don't argue, they were no trouble."),
       emory("I saw your first game. All of it. I had it put on. I mean that nicely."),
@@ -282,7 +282,7 @@ export const ROOKIE: Moment[] = [
     choices: [
       a("nervous", "Are you nervous?", [emory("Yes. Are you allowed to ask that?")], "tape.tull-nervous"),
       a("keep", "Keep your mouthguards.", [emory("I'll hold one. You'll want it.")], "tape.tull-held"),
-      a("luck", "Good luck till then.", [emory("That's kind. I hadn't got round to wishing you any.")], "tape.tull-luck"),
+      a("luck", "Good luck till then.", [emory("That's kind. I hadn't gotten around to wishing you any.")], "tape.tull-luck"),
     ],
   }),
   scene("not-him", {
@@ -333,7 +333,7 @@ export const ROOKIE: Moment[] = [
       crandall("Sit on it. Don't say anything about it."),
       iff(has("tape.card", "tape.copied"), crandall("Line four. Just line four.")),
       hollings((n) => `${n.save.player.last.slice(0, -1)}. Eleven fifty-two. Two minutes.`),
-      crandall("He's close. He had me wrong till my second contract."),
+      crandall("He's close. He got my name wrong till my second contract."),
     ],
     choices: [
       a("sit", "Sit on it.", [crandall("There. Now it's been sat on. I can't have it looking new.")], "tape.sat"),
