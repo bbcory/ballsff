@@ -381,7 +381,8 @@ export function useParkRoom({
   // Names as last heard: the list can lose somebody in the middle of a game (his phone put away, or this one), and a game's
   // screen must go on calling him by his name.
   for (const [k, m] of (st?.members ?? []).entries()) if (shown[k]) known.current.set(m.id, shown[k]!);
-  const called = (id: string) => shown[member(id)] ?? known.current.get(id) ?? "A player";
+  // (This phone's own person is always known by name, list or no list.)
+  const called = (id: string) => shown[member(id)] ?? known.current.get(id) ?? (id === me.id ? me.name : "A player");
   return {
     at: st ? st.at : "door",
     code: st?.code ?? "",
