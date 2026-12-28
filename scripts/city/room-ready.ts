@@ -4,11 +4,19 @@
  */
 import * as THREE from "three";
 
-/** The words over a room that is still being made. Under its buttons, so he can turn round. `gone()` takes it away. */
-export function roomCover(shell: HTMLElement): { gone(): void } {
+/** The words over a room that is still being made, and a bar that moves. Under its buttons, so he can turn round. `gone()` takes it away. */
+export function roomCover(shell: HTMLElement, name = ""): { gone(): void } {
   const el = shell.appendChild(document.createElement("div"));
-  el.textContent = "Opening";
-  el.style.cssText = "position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#141c2e;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em";
+  el.style.cssText = "position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#141c2e;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em";
+  // (The word stands alone in its own element: the gate and the room timer wait for exactly it.)
+  el.appendChild(document.createElement("div")).textContent = "Opening";
+  if (name) el.appendChild(document.createElement("div")).textContent = name;
+  const track = el.appendChild(document.createElement("div"));
+  track.style.cssText = "width:160px;height:6px;border-radius:3px;overflow:hidden;background:rgba(243,230,204,.18)";
+  const bar = track.appendChild(document.createElement("div"));
+  bar.style.cssText = "width:40%;height:100%;border-radius:3px;background:#f0b84a";
+  // (Moved by the browser itself, so it goes on while the room's making holds the page.)
+  bar.animate?.([{ transform: "translateX(-100%)" }, { transform: "translateX(250%)" }], { duration: 1100, iterations: Infinity });
   return { gone: () => el.remove() };
 }
 
@@ -22,4 +30,35 @@ export async function roomShaders(r: THREE.WebGLRenderer, scene: THREE.Scene, ca
   r.setRenderTarget(null);
   await built;
   t.dispose();
+}
+
+/**
+ * A room has a renderer of its own, and everything it draws that outlives the room (shared pictures and shapes) is asked to tell that renderer
+ * when it is thrown away: so each one held on to the whole dead room, some 65 MB a visit. Call this when the renderer is made; what it
+ * answers, when the room is closed, takes all that asking back. (Asked for only while the renderer itself is at work, so nobody else's.)
+ */
+export function forgetful(r: THREE.WebGLRenderer): () => void {
+  const held: [THREE.EventDispatcher<Record<string, object>>, (e: unknown) => void][] = [];
+  const proto = THREE.EventDispatcher.prototype as unknown as { addEventListener(type: string, fn: (e: unknown) => void): void };
+  for (const name of ["render", "compile", "setRenderTarget", "initTexture"] as const) {
+    const was = r[name] as (...a: unknown[]) => unknown;
+    (r as unknown as Record<string, unknown>)[name] = (...a: unknown[]) => {
+      const add = proto.addEventListener;
+      proto.addEventListener = function (this: THREE.EventDispatcher<Record<string, object>>, type, fn) {
+        if (type === "dispose") held.push([this, fn]);
+        add.call(this, type, fn);
+      };
+      try {
+        return was.apply(r, a);
+      } finally {
+        proto.addEventListener = add;
+      }
+    };
+  }
+  return () => {
+    for (const [t, fn] of held) t.removeEventListener("dispose" as never, fn as never);
+    held.length = 0;
+    // (A picture still waiting its turn would ask it all again: from here on it draws nothing.)
+    Object.assign(r, { render: () => undefined, compile: () => new Set(), setRenderTarget: () => undefined, initTexture: () => undefined });
+  };
 }

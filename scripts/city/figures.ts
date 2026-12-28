@@ -188,7 +188,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   },
   vertexShader: `
   uniform vec4 key; uniform float reach;
-  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
+  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying vec3 vMid;
   attribute float aKind; varying float vKind; varying vec3 vR;
   #ifdef WALK
   // at: x, z, turn, phase. body: width, height, the ground under them, how much of the step (0 stands).
@@ -247,6 +247,13 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
     #endif
     vec4 w = modelMatrix * vec4(p, 1.0);
     vW = w.xyz;
+    // (The middle of whoever this is, for going whole beside the camera: ghost.ts.)
+    #ifdef WALK
+    int who = int(aWho.x + 0.5);
+    vMid = (modelMatrix * vec4(at[who].x, body[who].z + 3.2, at[who].y, 1.0)).xyz;
+    #else
+    vMid = w.xyz;
+    #endif
     vN = normalize(mat3(modelMatrix) * nn);
     vec3 to = key.xyz - w.xyz * key.w;
     vL = normalize(to);
@@ -258,7 +265,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   ${GHOST_HEAD}
   ${SUN_HEAD}
   uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
-  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vKind; varying vec3 vR;
+  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vKind; varying vec3 vR; varying vec3 vMid;
   float hash_(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float noise_(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -267,7 +274,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   }
   void main() {
     float near = distance(cameraPosition, vW);
-    if (near < fade.x) discard;${ghostBody("(viewMatrix * vec4(vW, 1.0)).xyz")}
+    if (near < fade.x) discard;${ghostBody("(viewMatrix * vec4(vW, 1.0)).xyz", "(viewMatrix * vec4(vMid, 1.0)).xyz")}
     vec3 n = normalize(vN);
     vec3 v = normalize(cameraPosition - vW);
     vec3 c = vC * (shade + keyC * smoothstep(-0.4, 0.7, dot(n, vL)) * vK);
