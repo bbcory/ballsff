@@ -2,6 +2,7 @@
  * City · the small stories of Coral Street, drawn (life.ts has them as numbers): by day a man with a hand truck brings three crates to Lou's, and two kids
  * draw on the road with chalk; the man between two songs has his guitar and an open case. Five draws by day at most, none more by night.
  */
+import { goesWith } from "./ghost";
 import * as THREE from "three";
 import { at, col, type Keep, type PeopleLight } from "@/components/park/courts/kit";
 import { chalkAt, DROP, PICTURE, porterAt } from "./life";
@@ -131,6 +132,8 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
   crate(left, 0, 0, 0, fills[0]!), crate(left, 0.1, 1.08, 0.05, fills[1]!), crate(left, -0.2, 0, 1.5, fills[2]!);
   const rig = new THREE.Group(), body = new THREE.Group(), [truck, on, down] = [T, load, left].map((q) => q.mesh(keep, n)) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
   body.add(truck, on), rig.add(body), group.add(rig, down);
+  // (Truck and man go together when they come before the camera: ghost.ts.)
+  const with_ = goesWith(rig);
   // (He walks off with it: where it is built is nobody's wall, solids.ts.)
   rig.userData["moves"] = true;
   down.position.set(DROP.x, DROP.y, DROP.z);
@@ -150,6 +153,7 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
       figs.walker(0, p.x, p.z, p.turn, p.gone / step, p.how);
       figs.lift(0, p.y);
       const [s, k] = [Math.sin(p.turn), Math.cos(p.turn)];
+      with_(p.x, p.z);
       rig.position.set(p.x + s * 1.75, p.y, p.z + k * 1.75);
       rig.rotation.y = p.turn;
       body.rotation.x = -0.42 * p.tip;

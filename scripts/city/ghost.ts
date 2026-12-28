@@ -60,6 +60,8 @@ export function goes(p: V, eye: V, him: V | null, was: boolean, /** How far they
   const line = eye.y + (him.y - eye.y) * f, half = 3.4 * f + 0.4 + more * 0.5;
   return p.y < line + half && p.y + high > line - half;
 }
+/** A thing somebody has in their hands or on their lap (a guitar): up off the ground, no bigger than that. It goes by them, not by itself. */
+const held = (b: Box) => b[2] > 1.2 && b[3] < 6 && b[1] - b[0] < 3.2 && b[5] - b[4] < 3.2;
 /** The same for a thing, by the box it fills. */
 export type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
 export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean {
@@ -134,6 +136,14 @@ export function ghostStep(eye: V, dt: number): void {
   for (let i = 1; i < boxes.length; i++) {
     const b = boxes[i];
     if (!b) continue;
+    // (Theirs: exactly as much of it as of them.)
+    const his = held(b) ? ownerAt((b[0] + b[1]) / 2, (b[4] + b[5]) / 2) : null;
+    if (his !== null) {
+      const k = Math.round(his * 255);
+      goneThing[i] = his < 0.5;
+      if (there[i * 4] !== k) (there[i * 4] = k), (told = true);
+      continue;
+    }
     const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
     if (gone ? !was : was === 255) continue;
     there[i * 4] = Math.round(fades(was / 255, gone, dt) * 255);
@@ -141,19 +151,24 @@ export function ghostStep(eye: V, dt: number): void {
   }
   if (told) THINGS.value.needsUpdate = true;
 }
-/** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */
-export function wholeAt(x: number, z: number, near = 0.7): number {
-  let k = 1;
+/** How much of the nearest who stands here is there; null: nobody does. */
+function ownerAt(x: number, z: number, near = 1.1): number | null {
+  let [k, best] = [null as number | null, near];
   for (const o of people) {
     const root = o.root.deref();
-    if (root?.visible && o.k.value < k && Math.hypot(root.getWorldPosition(spot).x - x, spot.z - z) < near) k = o.k.value;
+    if (!root?.visible) continue;
+    const d = Math.hypot(root.getWorldPosition(spot).x - x, spot.z - z);
+    if (d < best) (best = d), (k = o.k.value);
   }
-  for (const c of crowds) {
-    const m = c.of.deref();
-    m?.at.forEach((a, i) => void (m.whole[i]! < k && m.body[i]!.x > 0 && Math.hypot(a.x - x, a.y - z) < near && (k = m.whole[i]!)));
-  }
+  for (const c of crowds)
+    c.of.deref()?.at.forEach((a, i, _all) => {
+      const m = c.of.deref()!, d = Math.hypot(a.x - x, a.y - z);
+      if (d < best && m.body[i]!.x > 0) (best = d), (k = m.whole[i]!);
+    });
   return k;
 }
+/** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */
+export const wholeAt = (x: number, z: number): number => ownerAt(x, z) ?? 1;
 let before = -1;
 eachPicture.add((cam) => {
   const now = performance.now(), dt = before < 0 ? 1 : (now - before) / 1000;
@@ -162,6 +177,7 @@ eachPicture.add((cam) => {
 });
 
 const done = new WeakMap<THREE.Material, One>();
+const whole1 = (f: string) => "uniform float uWhole;\n" + f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, (m) => m + ` ${wholeBody("uWhole")}`);
 /** For looking: what came of it. */
 export const GHOSTS = { shared: 0, things: 0, ms: 0 };
 (globalThis as { GHOSTS?: unknown }).GHOSTS = GHOSTS;
@@ -185,12 +201,30 @@ export function ghostly(root: THREE.Object3D, reach = 0): void {
       mat.onBeforeCompile = function (sh, r) {
         was.call(this, sh, r);
         sh.uniforms["uWhole"] = who.k;
-        sh.fragmentShader = "uniform float uWhole;\n" + sh.fragmentShader.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, (m) => m + ` ${wholeBody("uWhole")}`);
+        sh.fragmentShader = whole1(sh.fragmentShader);
       };
       mat.customProgramCacheKey = () => key + "ghost";
       mat.needsUpdate = true;
     }
   });
+}
+/** What somebody plain pushes or carries as a thing of its own (a hand truck): it goes by its owner's number. The answer tells it, once a picture, where they are. */
+export function goesWith(root: THREE.Object3D): (x: number, z: number) => void {
+  const k = { value: 1 };
+  root.traverse((o) => {
+    for (const mat of [(o as THREE.Mesh).material].flat()) {
+      if (!mat) continue;
+      const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+      mat.onBeforeCompile = function (sh, r) {
+        was.call(this, sh, r);
+        sh.uniforms["uWhole"] = k;
+        sh.fragmentShader = whole1(sh.fragmentShader);
+      };
+      mat.customProgramCacheKey = () => key + "with";
+      mat.needsUpdate = true;
+    }
+  });
+  return (x, z) => void (k.value = wholeAt(x, z));
 }
 /** (For the test: is this material somebody else's too?) */
 export const ownerOf = (m: THREE.Material): THREE.Object3D | undefined => done.get(m)?.root.deref();
