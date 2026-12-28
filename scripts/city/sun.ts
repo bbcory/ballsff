@@ -8,6 +8,7 @@
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
 import * as THREE from "three";
+import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
 import type { Keep } from "@/components/park/courts/kit";
@@ -189,6 +190,56 @@ export function sunHim(root: THREE.Object3D, bones: readonly THREE.Object3D[]) {
   // (The bones carry no names: the two feet are known by their place in the list.)
   toes.set(root, [bones[BONES.indexOf("footp")]!, bones[BONES.indexOf("footn")]!]);
 }
+
+/**
+ * What throws his shadow: him again with a tenth or so of the triangles, the points near one another taken as one. On a shadow map some
+ * thirty dots to the foot it is the same shape, and his whole body is not drawn twice. The same bones move it.
+ */
+const stands = new WeakMap<THREE.Object3D, [THREE.Mesh, THREE.Mesh][]>();
+function standInFor(him: THREE.Object3D): THREE.Mesh[] {
+  let two = stands.get(him);
+  if (!two) {
+    const made: [THREE.Mesh, THREE.Mesh][] = [];
+    him.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isMesh) return;
+      let g = m.geometry;
+      if (m.isSkinnedMesh) {
+        g.computeBoundingBox();
+        const cell = (g.boundingBox!.max.y - g.boundingBox!.min.y) / 45;
+        const [p, bone, ix] = [g.getAttribute("position"), g.getAttribute("skinIndex"), g.index];
+        const one = new Map<string, number>();
+        const first = Array.from({ length: p.count }, (_, i) => {
+          const key = `${Math.round(p.getX(i) / cell)},${Math.round(p.getY(i) / cell)},${Math.round(p.getZ(i) / cell)},${bone.getX(i)}`;
+          return one.get(key) ?? (one.set(key, i), i);
+        });
+        const tris: number[] = [];
+        for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => first[ix ? ix.getX(i + k) : i + k]!) as [number, number, number];
+          if (a !== b && b !== c && a !== c) tris.push(a, b, c);
+        }
+        g = new THREE.BufferGeometry();
+        for (const name of ["position", "skinIndex", "skinWeight"]) g.setAttribute(name, m.geometry.getAttribute(name));
+        g.setIndex(tris);
+      }
+      let thin: THREE.Mesh = new THREE.Mesh(g, blind);
+      if (m.isSkinnedMesh) {
+        const s = new THREE.SkinnedMesh(g, blind);
+        s.bind(m.skeleton, m.bindMatrix);
+        thin = s;
+      }
+      thin.frustumCulled = false;
+      made.push([m, thin]);
+    });
+    stands.set(him, (two = made));
+  }
+  return two.filter(([m]) => m.visible).map(([m, thin]) => {
+    thin.matrixWorld.copy(m.matrixWorld);
+    if ((thin as THREE.SkinnedMesh).isSkinnedMesh) (thin as THREE.SkinnedMesh).bindMatrixInverse.copy((m as THREE.SkinnedMesh).bindMatrixInverse);
+    return thin;
+  });
+}
+
 /** Where his feet are now, if he is in this scene. */
 function feetOf(scene: THREE.Scene) {
   const at = SUNU.sunFeet.value;
@@ -235,7 +286,7 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
     SUNU.sunLive.value = maps.live.target.depthTexture;
     had = null;
   }
-  const ground = on && !night ? groundIn(scene) : undefined;
+  const ground = on && FINE.sun && !night ? groundIn(scene) : undefined;
   if (!ground) return void (SUNU.sunOn.value = 0);
   const of = ground.userData["sunStill"] as THREE.BufferGeometry;
   SUNU.sunWay.value.copy(ground.userData["sunWay"] as THREE.Vector3);
@@ -264,7 +315,8 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   }
   aim(maps.live, x, z, 9, 8, SUNU.sunLiveM.value);
   if (him) him.updateMatrixWorld(true);
-  shoot(r, maps.live, him ? [him] : []);
+  // (A slow phone, the ladder's first step: what moves casts nothing; what stands still keeps its shadow.)
+  shoot(r, maps.live, him && FINE.sunLive ? standInFor(him) : []);
   r.setRenderTarget(target);
   SUNU.sunStill.value = maps.still.target.depthTexture;
   SUNU.sunLive.value = maps.live.target.depthTexture;

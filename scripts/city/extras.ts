@@ -40,7 +40,7 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide });
   const made: THREE.Mesh[] = [];
   const sheet = (y0: number, y1: number, half: (y: number) => number, on: number, lift: number, x0 = -1, x1 = 1) => {
-    const [nx, ny, pos, ix] = [24, 20, [] as number[], [] as number[]];
+    const [nx, ny, pos, ix] = [16, 12, [] as number[], [] as number[]];
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
       const y = y0 + ((y1 - y0) * j) / ny;
       const a = (x0 + ((x1 - x0) * i) / nx) * half(y);
@@ -76,7 +76,7 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
 export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string, low: number): () => void {
   ath.root.updateMatrixWorld(true);
   const inv = ath.root.matrixWorld.clone().invert();
-  const [N, M, top, H] = [48, 24, 0.605, ath.H];
+  const [N, M, top, H] = [32, 16, 0.605, ath.H];
   const out = new Float32Array(N * (M + 1));
   const arm = new Set([BI.armp, BI.forep, BI.twistp, BI.handp, BI.fingp, BI.armn, BI.foren, BI.twistn, BI.handn, BI.fingn]);
   const v = new THREE.Vector3();
@@ -321,7 +321,7 @@ export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: 
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
   for (const s of [-1, 1])
     for (const [x, y, z, r, l] of [[0.011, -0.0145, -0.0125, 0.0082, 1.75], [0.0245, -0.0195, -0.0195, 0.0062, 1.7]] as const) {
-      const w = new THREE.Mesh(new THREE.SphereGeometry(r * ath.H, 16, 12).scale(l, 1, 0.85), mat);
+      const w = new THREE.Mesh(new THREE.SphereGeometry(r * ath.H, 10, 7).scale(l, 1, 0.85), mat);
       w.position.set(s * x * ath.H, tip.y + y * ath.H, tip.z + z * ath.H);
       w.rotation.set(0, s * 0.45, -s * 0.38);
       w.castShadow = true;
@@ -344,7 +344,7 @@ export function hood(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: st
   }
   g.computeVertexNormals();
   const shell = new THREE.Mesh(g, mat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.094 * H, 0.0062 * H, 10, 40).scale(0.9, 1.12, 1).translate(0, 0, 0.063 * H), mat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.094 * H, 0.0062 * H, 5, 28).scale(0.9, 1.12, 1).translate(0, 0, 0.063 * H), mat);
   const q = rim.geometry.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < q.count; i++) { const e = q.getY(i) / (0.119 * H); q.setXYZ(i, q.getX(i) * (1 - 0.06 * Math.max(0, e) ** 2 + 0.22 * Math.min(0, e) ** 2), q.getY(i), q.getZ(i) - 0.018 * H * Math.max(0, e) ** 2 - 0.006 * H * Math.max(0, -e)); }
   for (const m of [shell, rim]) (m.position.set(0, y, z), (m.castShadow = true), head.add(m));

@@ -49,6 +49,7 @@ export function packShop(host: HTMLElement): () => void {
     canvas.remove();
     return () => {};
   }
+  r.debug.checkShaderErrors = false;
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => (trash.push(o), o);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);

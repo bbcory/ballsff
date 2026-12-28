@@ -2,13 +2,21 @@
 //   bun scripts/city/walk-cost.ts <built folder> [hour=day] [slower=4] [profile]
 // The graphics chip is this PC's: counts carry over to a phone, milliseconds only say "before" against "after" on the same PC.
 import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { serveTown } from "./town-build";
 
 const [out = "", hour = "day", slower = "4", profile = ""] = process.argv.slice(2);
 const PORT = Number(process.env["PORT"] ?? 5463), DBG = 9600 + Math.floor(Math.random() * 90);
 const { stop } = serveTown(out, PORT);
-const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${tmpdir()}/walk-cost-${Date.now()}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const PROFILE = `${tmpdir()}/walk-cost-${Date.now()}`;
+const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
 process.on("exit", () => chrome.kill());
+/** The browser's own folder goes with it, or every run leaves one on the disk. */
+const tidy = async () => {
+  chrome.kill();
+  await chrome.exited;
+  try { rmSync(PROFILE, { recursive: true, force: true, maxRetries: 10 }); } catch { /* still held: left for Windows to clear */ }
+};
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${DBG}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 const tab = (await (await fetch(`http://127.0.0.1:${DBG}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
@@ -67,6 +75,27 @@ const measure = async (name: string) => { await Bun.sleep(1500); await clear(); 
 console.log(`${hour}, processor ${slower} times slower`);
 await measure("start, standing");
 console.log("  scenes: " + (await things()));
+// "what": what one picture at the start draws, biggest first (what-draws.js).
+if (profile === "what") {
+  await Bun.sleep(30000);
+  const got = JSON.parse(await js(require("node:fs").readFileSync(import.meta.dir + "/what-draws.js", "utf8")));
+  console.log("draws", got.calls, "tris", got.tris, "renderer says", await js("JSON.stringify(DRAWS())"));
+  const kinds = {} as Record<string, number[]>, places = {} as Record<string, number[]>;
+  for (const r of got.rows) {
+    const k = (kinds[r.kind] ??= [0, 0]);
+    (k[0] += 1), (k[1] += r.tris);
+    for (const [p, [n, lost]] of Object.entries(r.where) as [string, number[]][]) {
+      const at = (places[r.kind + " · " + p] ??= [0, 0]);
+      (at[0] += n), (at[1] += lost!);
+    }
+  }
+  console.log("kind: draws, triangles", JSON.stringify(kinds));
+  for (const r of got.rows.filter((q) => q.kind !== "person (skinned)").slice(0, 24)) console.log(r.tris, r.kind, r.col ?? "", r.map ?? "", r.box, "off", r.off, "tiny", r.tiny);
+  for (const n of ["TW", "TP"]) console.log(n, await js(`JSON.stringify(Object.entries(window.${n}||{}).sort((a,b)=>b[1][1]-a[1][1]).slice(0,28))`));
+  console.log("place: triangles, unseen");
+  for (const [p, [n, lost]] of Object.entries(places).sort((a, b) => b[1][0]! - a[1][0]!)) console.log(n, lost, p);
+  ws.close(); await tidy(); stop(); process.exit(0);
+}
 // "one": a whole picture with the chip's share (drawn and waited for, `live.one`), at the start and up the street, with the draws; pictures of both.
 if (profile === "one") {
   await Bun.sleep(20000);
@@ -79,13 +108,13 @@ if (profile === "one") {
   };
   await here("start");
   await to(0, -20, 9000); await here("up");
-  ws.close(); chrome.kill(); stop(); process.exit(0);
+  ws.close(); await tidy(); stop(); process.exit(0);
 }
 // "parts": on Coral Street after walking up a little, each part of a picture timed on its own (corner.ts `live.parts`).
 if (profile === "parts") {
   await Bun.sleep(20000); await to(0, -20, 9000); await Bun.sleep(8000);
   console.log(await js("JSON.stringify(live.parts(150))"));
-  ws.close(); chrome.kill(); stop(); process.exit(0);
+  ws.close(); await tidy(); stop(); process.exit(0);
 }
 // "standing": only the pictures of standing on Coral Street, after everything has arrived, by function.
 if (profile === "standing") {
@@ -101,7 +130,7 @@ if (profile === "standing") {
   down(p.nodes[0], new Set());
   const list = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 34).map(([k, v]) => `    ${v.toFixed(0).padStart(6)}  ${k}`).join("\n");
   console.log("  with all they call (ms of 8000):\n" + list(whole) + "\n  itself:\n" + list(by));
-  ws.close(); chrome.kill(); stop(); process.exit(0);
+  ws.close(); await tidy(); stop(); process.exit(0);
 }
 if (profile) { await call("Profiler.enable"); await call("Profiler.setSamplingInterval", { interval: 500 }); await call("Profiler.start"); }
 await clear(); await to(0, -40, 9000); await say("walking Coral Street");
@@ -117,5 +146,5 @@ await measure("Coral top");
 await to(7, 60, 25000, "hoops"); await measure("Hoops Street in");
 await to(8, -60, 25000); await measure("Hoops middle");
 await to(21.6, -88, 12000); await measure("the Cage");
-ws.close(); chrome.kill(); stop();
+ws.close(); await tidy(); stop();
 process.exit(0);
