@@ -34,6 +34,7 @@ import { Figure, FiguresOff } from "./figure";
 import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
 import { ArcadeHome } from "./home";
+import { headerRoom } from "./home-colors";
 import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
@@ -382,6 +383,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
   return (
     <div className="rebuild gmd rx-hub cr" data-arcade={arcade} data-long={arcade && p.first.length + p.last.length > 16 ? "1" : undefined} data-view={view} style={teamVars(team)}>
+      {/* (Pages open on the body, so the team colour has to be there for them.) */}
+      {arcade && <style>{`body { --hm-room: ${headerRoom(colors.c, colors.c2).room}; }`}</style>}
       <header className="rx-head" data-down={view === "home" ? undefined : "1"}>
         <div>
           <Link to="/rebuild" search={{ at: "career" }} aria-label="All careers" className="rx-round">

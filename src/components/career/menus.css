@@ -68,21 +68,28 @@
 @media (max-width: 359px) { .hm-tile { padding-inline: 0; font-size: .75rem; } .hm-tiles { gap: .3rem; } }
 @media (max-height: 640px) and (orientation: portrait) { .hm-hero { min-height: 14rem; } .hm-sheet h2 { font-size: 1.8rem; } .hm-go { min-height: 3.2rem; } }
 
-/* The result after a game (after.tsx): the same room and paper. */
-.rx-page:has(.ag) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; background: radial-gradient(120% 40% at 50% 0, transparent 30%, #0b1020), repeating-conic-gradient(at 50% 12%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 34rem no-repeat, #0b1020; color: #fff; }
-.rx-page:has(.ag) .rx-page-head h1 { padding: .15rem 1.4rem 0; rotate: -2deg; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-.rx-page:has(.ag) .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
+/* Every other arcade screen and page: the team's room up top, paper cards, ink lines, one gold button.
+   A page that fills the screen (the builder's steps) is left alone. */
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; --foreground: #fff; --muted-foreground: #c4cbe0; background: radial-gradient(130% 22rem at 50% 0, transparent 20%, #0b1020), repeating-conic-gradient(at 50% 5rem, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 24rem no-repeat, #0b1020; color: #fff; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.rx-panel, .rx-choice, .cr-stats > div, .cr-threads, .cr-table, .cr-legacy, .cr-proj, .cr-time, .cr-grade) { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --surface: #fff5df; --background: #fff; --primary: var(--hm-room); --success: #1c6b32; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-rows > * + * { border-top: 2px solid rgb(27 34 51 / .14); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .cr-threads { margin-inline: 0; overflow: hidden; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-table, .cr-time) { padding: .6rem .7rem; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-h { display: table; margin-inline: auto; padding: .1rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.15rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display, body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) .rx-page-head h1 { width: fit-content; max-width: 100%; margin-inline: auto; padding: .15rem 1.3rem 0; rotate: -2deg; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; text-align: center; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display + p { text-align: center; color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .55); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills { border: 3px solid var(--ink); background: var(--paper); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button { color: #4a5268; font-weight: 700; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button[aria-pressed="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-alt { border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-cta { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { background: #0b1020; }
+
+/* The result after a game (after.tsx): two score plates and the grade on the team's colour. */
 .rx-page:has(.ag) .cr-score { gap: .7rem; margin: 0 0 .9rem; padding: 0 0 .4rem; background: none; text-align: center; -webkit-mask-image: none; mask-image: none; }
 .rx-page:has(.ag) .cr-score span { opacity: 1; padding: .5rem .4rem .7rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); text-align: center; }
 .rx-page:has(.ag) .cr-score span[data-won] { background: var(--gold); }
-.rx-page:has(.ag) .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --primary: var(--hm-room); --success: #1c6b32; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-.rx-page:has(.ag) .rx-rows > * + * { border-top: 2px solid rgb(27 34 51 / .14); }
-.rx-page:has(.ag) .cr-grade { --muted-foreground: #4a5268; padding: .8rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.rx-page:has(.ag) .cr-grade { padding: .8rem; }
 .rx-page:has(.ag) .cr-grade-l { min-width: 4.8rem; padding: .5rem .3rem .2rem; border: 3px solid var(--ink); border-radius: 14px; background: var(--hm-room); color: #fff; font-size: 4.4rem; text-align: center; }
 .rx-page:has(.ag) .cr-grade dt { font-size: .75rem; font-weight: 600; }
-.rx-page:has(.ag) .rx-h { display: table; margin-inline: auto; padding: .1rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.15rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-.rx-page:has(.ag) .rx-alt { border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); }
-.rx-page:has(.ag) .rx-cta { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
-.rx-page:has(.ag) .rx-page-body p.text-muted-foreground { color: #c4cbe0; }
-.rx-page:has(.ag) > .rx-dock { background: #0b1020; }
-.rx-page:has(.ag) > .rx-dock .text-muted-foreground { color: #c4cbe0; }
