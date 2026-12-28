@@ -10,6 +10,7 @@ import { SIGN } from "./corner-paint";
 import { type Piece, windowThings } from "./corner-windows";
 import { recordThings, shoeThings } from "./corner-shoes";
 import { COURT_WORDS, COURT_X, courtMural } from "./court-mural";
+import { louFine } from "./lou-fine";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -140,6 +141,8 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   // ── the wall behind the court: real brick up its whole face, the paint over it (court-mural.ts) ──
   S.wall([COURT_X, 0.5, -80], [COURT_X, 0.5, 0], 36.9, "brick", col("#fff2ee").multiplyScalar(1.35), { cell: 6, foot: 0.5 });
 
+  const lou = louFine(S);
+
   // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
   const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
   const brickT = col("#fff2ee");
@@ -223,7 +226,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural()])];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou])];
 }
 
 /**
