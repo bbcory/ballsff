@@ -56,7 +56,7 @@ export const MORE: readonly FullPerson[] = [
     BENCH, over(BENCH, NAVY, SEA), { head: 1.1, hands: 0.8, feet: 0.86, pose: "b_sit", pack: "nba-offball" }),
   who("city-busker", "The busker", "Takes requests", 58, 0.96, { skin: "#a9714c", build: { shoulders: 0.94, chest: 0.92, waist: 1, arms: 0.9, legs: 0.96, neck: 0.95 },
     hero: { head: "p", face: { age: 0.8, fold: 0.5, smile: 0.4 }, frame: "lean", flesh: { belly: 0.15 }, hair: { style: "wavy", color: "#c9c6c0" }, beard: { style: "beard", color: "#c9c6c0" }, brow: { style: 6, color: "#77726c" }, eye: "#4a2a16", marks: { rough: 0.5 } } },
-    BUSKER, over(BUSKER, OLIVE, CREAM), { way: "cup" }),
+    BUSKER, over(BUSKER, OLIVE, CREAM), { way: "hip" }),
   who("city-hooper", "A young man", "Has been waiting a while", 19, 1.02, { skin: "#754a31", build: { shoulders: 0.98, chest: 0.94, waist: 0.9, arms: 0.96, legs: 1.04, neck: 0.96 },
     hero: { head: "n", face: { chin: 0.1, smile: -0.1 }, frame: "lean", flesh: { belly: -0.4 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 8, color: "#15110f" }, eye: "#2a1509", marks: {} } },
     HOOPER, over(HOOPER, NAVY, SUN), { tilt: [0.05, -0.08, 0.3], way: "folded" }),
@@ -81,10 +81,10 @@ export const MORE_AT: Record<string, [number, number, number, number]> = {
   "city-kid": [-20.6, 0.5, -8.6, -Math.PI / 2],
   "city-looker": [-20.9, 0.5, -11.4, -Math.PI / 2 + 0.3],
   "city-shopper": [-21.2, 0.5, -33.4, -Math.PI / 2 - 0.2],
-  // The court: a pass in the air between two, one with his back to the fence, one turned to the street, one on the bench.
+  // The court: a pass in the air between two, one with his back against the paper stand, one turned to the street, one on the bench.
   "city-passer": [20.2, 0.5, -58, 0.12],
   "city-catcher": [21.4, 0.5, -48.5, Math.PI + 0.15],
-  "city-leaner": [15.4, 0.5, -61.5, -Math.PI / 2 + 0.35],
+  "city-leaner": [22.35, 0.5, -70.5, -Math.PI / 2],
   "city-turned": [17.4, 0.5, -44.8, -Math.PI / 2 - 0.5],
   "city-sitter": [28.2, 0.5, -37.6, -Math.PI / 2],
   // The busker by the guitar case, and somebody at the fence who looks across the street.
