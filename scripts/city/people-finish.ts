@@ -11,7 +11,7 @@ const [HAIR, BEARD, TIE, SOCK] = [K.hair, K.beard, K.tie, K.sock];
 /** Which of him is cloth (never the face, eyes or bare skin), and where it folds. (vR: height = 1.) */
 const MARK = /* glsl */ `
 #include <normal_fragment_maps>
-float cityHair = kind == ${HAIR} || kind == ${BEARD} ? 1.0 : 0.0, cityShoe = kind == 3 || kind == 6 ? 1.0 : 0.0;
+float cityHair = kind == ${HAIR} || kind == ${BEARD} ? 1.0 : 0.0, cityShoe = kind == 3 || kind == 6 || kind == 36 || kind == 37 || kind == 44 || kind == 52 || kind == 53 ? 1.0 : 0.0;
 float cityCloth = ( kind == 0 || kind == 1 || kind == 10 || kind == ${TIE} ) ? 0.0 : ( 1.0 - clamp( isSkin * 2.0, 0.0, 1.0 ) ) * ( 1.0 - cityHair ) * ( 1.0 - cityShoe );
 `;
 
@@ -25,7 +25,13 @@ const FOLDS = /* glsl */ `
     float fold = ( waist * sin( r.y * 260.0 + 9.0 * n ) + 0.8 * knee * sin( r.y * 230.0 + 8.0 * m ) ) * smoothstep( 0.30, 0.70, m );
     fold += 0.9 * smoothstep( 0.52, 0.41, r.y ) * smoothstep( 0.35, 0.37, r.y ) * sin( atan( r.z, abs( r.x ) - 0.06 ) * 6.0 + 4.0 * n );
     fold += 0.8 * smoothstep( 0.60, 0.66, r.y ) * sin( ( r.y * 1.6 + abs( r.x ) ) * 80.0 + 7.0 * m ) * smoothstep( 0.55, 0.85, n );
+    // Shorts: heavier where they hang from the hips, and rippled along the hem.
+    fold += 1.1 * exp( - pow( ( r.y - 0.528 ) / 0.022, 2.0 ) ) * sin( abs( r.x ) * 200.0 + r.y * 130.0 + 5.0 * n );
+    fold += 1.1 * exp( - pow( ( r.y - 0.383 ) / 0.018, 2.0 ) ) * sin( atan( r.z, abs( r.x ) - 0.06 ) * 13.0 + 4.0 * m );
     outgoingLight *= 1.0 + 0.30 * clamp( fold, -1.0, 1.0 ) * cityCloth;
+    // Sewn on, so it stands up: light along its upper edge, shade along its lower.
+    float luma = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+    outgoingLight *= 1.0 + clamp( - dFdy( luma ) * 2.4, -0.4, 0.55 ) * cityCloth;
     // (On black cloth a darker crease can't be seen: the lit side of each is lifted too.)
     outgoingLight += 0.016 * clamp( fold, 0.0, 1.0 ) * cityCloth;
     // Stitching: wherever one colour is sewn onto another (the number, the stripes, the hems), a fine shadow runs round it.
@@ -56,9 +62,23 @@ ${FOLDS}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
   outgoingLight += diffuseColor.rgb * vec3( 0.16, 0.055, 0.03 ) * isSkin * ( 1.0 - ndv );
   // Strands: thin lines of light along the head's round.
   if ( cityHair > 0.0 ) outgoingLight += ( diffuseColor.rgb * 0.9 + 0.012 ) * pow( saturate( 1.0 - abs( normal.y - 0.45 ) * 2.4 ), 3.0 ) * ( 0.35 + 0.65 * vn( vec2( atan( vR.x, vR.z ) * 90.0, vR.y * 40.0 ) ) ) * 0.9;
-  // Two edges from behind, warm on one side and cool on the other, as the games light their players.
-  float left = saturate( dot( normal, vec3( -0.84, 0.42, -0.34 ) ) + 0.15 ), right = saturate( dot( normal, vec3( 0.84, 0.42, -0.34 ) ) + 0.15 );
-  outgoingLight += ( diffuseColor.rgb * 0.7 + 0.035 ) * edge * ( left * vec3( 1.5, 1.1, 0.75 ) + right * vec3( 0.7, 0.9, 1.4 ) );
+  // Two edges from behind, as the games light their players: warm and bright on the sun's side, cool on the other.
+  vec3 sunV = normalize( ( viewMatrix * vec4( 0.5, 0.27, -0.83, 0.0 ) ).xyz ); float side = sunV.x < 0.0 ? -1.0 : 1.0;
+  float warm = saturate( dot( normal, vec3( 0.84 * side, 0.42, -0.34 ) ) + 0.15 ), cool = saturate( dot( normal, vec3( -0.84 * side, 0.42, -0.34 ) ) + 0.15 );
+  // (Less on what is already light, or white socks and shoes glow and lose what is on them.)
+  outgoingLight += ( diffuseColor.rgb * 0.9 + 0.055 ) * edge * ( 1.0 - 0.8 * smoothstep( 0.35, 0.8, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) ) * ( warm * vec3( 2.5, 1.7, 0.95 ) + cool * vec3( 0.65, 0.95, 1.55 ) );
+  if ( cityShoe > 0.0 ) {
+    // A shine on the toe and along the quarter, a stitched midsole, a treaded outsole, and the laces' own shade.
+    // (And their own shade below, so the shape of the shoe reads.)
+    outgoingLight *= 0.78 + 0.22 * smoothstep( -0.4, 0.7, normal.y );
+    outgoingLight += vec3( 0.16 ) * pow( saturate( dot( normal, normalize( vec3( side * 0.35, 0.82, 0.45 ) ) ) ), 24.0 );
+    float y = vR.y, z = vR.z, x = abs( vR.x ) - 0.113;
+    float fine = 1.0 - smoothstep( 0.6, 1.4, fwidth( z * 260.0 ) );
+    outgoingLight *= 1.0 - 0.45 * smoothstep( 0.0016, 0.0006, abs( y - 0.031 ) );
+    outgoingLight *= 1.0 - 0.35 * step( y, 0.014 ) * step( 0.0, sin( z * 260.0 ) ) * fine;
+    outgoingLight *= 1.0 - 0.30 * smoothstep( 0.0007, 0.0002, abs( y - 0.040 ) ) * step( 0.0, sin( z * 700.0 ) ) * fine;
+    if ( abs( x ) < 0.017 && y > 0.066 && z > 0.02 && z < 0.098 ) outgoingLight *= 0.82 + 0.36 * smoothstep( 0.2, 0.5, abs( fract( z * 82.0 ) - 0.5 ) );
+  }
 }
 #include <opaque_fragment>`;
 
@@ -73,10 +93,10 @@ export function finish(root: THREE.Object3D): void {
       was(sh, r);
       sh.fragmentShader = sh.fragmentShader
         // Cloth stays matte, skin isn't plastic, leather and rubber catch a light.
-        .replace("float roughnessFactor = rough;", "float roughnessFactor = kind == 3 || kind == 6 ? 0.34 : isSkin > 0.5 ? max( rough, 0.66 ) : rough;")
+        .replace("float roughnessFactor = rough;", "float roughnessFactor = kind == 3 || kind == 6 || kind == 36 || kind == 37 || kind == 44 || kind == 52 || kind == 53 ? 0.34 : isSkin > 0.5 ? max( rough, 0.66 ) : rough;")
         .replace("#include <normal_fragment_maps>", MARK)
         .replace("#include <opaque_fragment>", LAST);
     };
-    m.customProgramCacheKey = () => `${key}+city-3`;
+    m.customProgramCacheKey = () => `${key}+city-5`;
   });
 }

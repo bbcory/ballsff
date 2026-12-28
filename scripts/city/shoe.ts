@@ -17,6 +17,7 @@ import { FULL } from "./people";
 import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
+import { cityYou } from "./city-you";
 
 /**
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
@@ -39,7 +40,7 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints)]);
 
 const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
 type Man = ReturnType<typeof makeHero>;
 const d = new Drive();
 const make = (wear: Outfit): [Athlete, Man] => {

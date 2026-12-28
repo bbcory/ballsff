@@ -25,6 +25,7 @@ import { crew } from "../people";
 import { PARK_PLAYS, playOf, type ParkPlay } from "../plays";
 import { airOf, applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
 import { footballTeam, type FootballTeam } from "../teams";
+import { standIn } from "@/lib/park/stand-in";
 
 /** What he is this down. (The field screen's own three: components/rebuild/gameday/play-field `career.job`.) */
 /** How often one of his receivers wins his cut when he throws (duel-field.ts `base`): set so that about one window opens a down. */
@@ -345,7 +346,7 @@ const MATES: [string, string][] = [["Deuce", "2"], ["Brick", "55"], ["Wheels", "
 /** Somebody to be when he has no football player of his own: a little of everything. */
 export function stand(): Player {
   const p = crew("You", 5)[3]!;
-  return { ...p, id: "you", n: "You", j: "1", a: { ...p.a, ths: 84, thm: 82, thd: 80, thp: 84, tup: 80, tor: 80, cth: 84, tak: 80, prf: 80, bli: 80 } } as Player;
+  return { ...p, id: "you", n: "You", j: standIn.num, a: { ...p.a, ths: 84, thm: 82, thd: 80, thp: 84, tup: 80, tor: 80, cth: 84, tak: 80, prf: 80, bli: 80 } } as Player;
 }
 
 function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 | 1; down: number; over: boolean; tryFor: number }, g: FootGame, k: 0 | 1 = 0): LotLine {
