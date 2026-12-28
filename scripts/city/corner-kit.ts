@@ -209,7 +209,7 @@ export class Faces {
         depthWrite: mode !== "blend",
         uniforms: { n: u.n, t: u.t, map: { value: map }, lamps: now.lamps, tint: now.tint, ...(thin ? { uGhost: GHOST } : {}) },
         vertexShader: `${STAGGER} uniform float lamps; uniform vec3 tint; attribute vec3 aDay; attribute vec3 aNight; attribute vec3 aGlow; attribute float aSway; uniform float n; uniform float t;
-        varying vec2 vUv; varying vec3 vL; varying vec3 vG;
+        varying vec2 vUv; varying vec3 vL; varying vec3 vG; ${thin ? "varying vec3 vQ;" : ""}
         void main() {
           vUv = uv; vL = mix(aDay * tint, aNight, n); vG = aGlow * on1(lamps, aGlow);
           vec3 p = position;
