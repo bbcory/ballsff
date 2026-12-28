@@ -546,7 +546,7 @@ export interface GameAim {
 /** What a played game can tell the story about him. */
 export interface GameStory {
   /** Teammates he passed to (and the story's own men, passed to or not): passes, baskets that came straight from them, their points, the man's minutes. Most passes first. */
-  to?: { id: string; name: string; passes: number; scored: number; pts: number; min: number }[];
+  to?: { id: string; name: string; passes: number; scored: number; missed: number; pts: number; min: number }[];
   /** His team's shot in the last 24 seconds, the last of them. */
   last?: { id: string; name: string; mine: boolean; open: boolean; made: boolean; fromMe: boolean };
   /** Drives to the basket by the side he came down. */

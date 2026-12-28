@@ -15,7 +15,7 @@ const FROM = 16, TO = 11;
 const LATE = 24;
 
 export class Told {
-  private readonly to = new Map<string, { id: string; name: string; passes: number; scored: number; pts: number; min: number }>();
+  private readonly to = new Map<string, { id: string; name: string; passes: number; scored: number; missed: number; pts: number; min: number }>();
   /** The teammate (seat on the floor) who has the ball from his pass, until anything else happens to it. */
   private fed: number | null = null;
   private readonly drives = { left: 0, right: 0 };
@@ -42,7 +42,7 @@ export class Told {
       const to = sim.ents[ev.to];
       this.fed = null;
       if (!me || ev.e !== me.i || !to || to.side !== me.side) return;
-      const row = this.to.get(to.pl.id) ?? { id: to.pl.id, name: to.pl.n, passes: 0, scored: 0, pts: 0, min: 0 };
+      const row = this.to.get(to.pl.id) ?? { id: to.pl.id, name: to.pl.n, passes: 0, scored: 0, missed: 0, pts: 0, min: 0 };
       row.passes++;
       this.to.set(to.pl.id, row);
       this.fed = ev.to;
@@ -62,6 +62,10 @@ export class Told {
       if (this.first?.e === ev.e && me?.i === ev.e) this.first.made ||= true;
       if (this.last?.e === ev.e) this.last.made = true;
       this.fed = null;
+    } else if (ev.k === "miss" && this.fed === ev.e) {
+      const row = this.to.get(sim.ents[ev.e]?.pl.id ?? "");
+      if (row) row.missed++;
+      this.fed = null;
     } else if (ev.k === "miss" || ev.k === "steal" || ev.k === "trip" || ev.k === "clock" || ev.k === "block") this.fed = null;
   }
 
@@ -75,7 +79,7 @@ export class Told {
     const out: GameStory = {};
     // (The story's own men are there passed to or not: "you never got in" is a fact too.)
     const rows = new Map(this.to);
-    for (const m of mates) if (m.id.startsWith("ch-") && !rows.has(m.id)) rows.set(m.id, { id: m.id, name: m.name, passes: 0, scored: 0, pts: 0, min: 0 });
+    for (const m of mates) if (m.id.startsWith("ch-") && !rows.has(m.id)) rows.set(m.id, { id: m.id, name: m.name, passes: 0, scored: 0, missed: 0, pts: 0, min: 0 });
     for (const r of rows.values()) r.min = mates.find((m) => m.id === r.id)?.min ?? 0;
     if (this.to.size) out.to = [...rows.values()].sort((a, b) => b.passes - a.passes);
     if (this.last && this.last.q === periods) {

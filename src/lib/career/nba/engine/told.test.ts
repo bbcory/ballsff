@@ -18,7 +18,7 @@ describe("what the game tells the story", () => {
     said(t, { k: "pass", e: 0, to: 1 });
     said(t, { k: "pass", e: 1, to: 0 });
     said(t, { k: "make", e: 1, pts: 2 });
-    expect(t.result(4)?.to).toEqual([{ id: "nickel", name: "nickel", passes: 2, scored: 1, pts: 3, min: 0 }]);
+    expect(t.result(4)?.to).toEqual([{ id: "nickel", name: "nickel", passes: 2, scored: 1, missed: 0, pts: 3, min: 0 }]);
   });
   it("knows his first shot and the last one, and drops a last shot the game went on from", () => {
     const { sim, said } = floor(), t = new Told();
