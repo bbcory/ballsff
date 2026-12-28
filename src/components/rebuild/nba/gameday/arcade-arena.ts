@@ -784,7 +784,7 @@ export class ArcadeArena {
           chairs.push({ x, y, z: z + MID, turn });
           if (o.quiet || rnd() < 0.05) continue;
           const up = rnd() < (b.k > 0.95 ? 0.4 : 0.12) ? 1 : 0;
-          (d === LOW && r > 2 ? far : list).push({
+          (d === LOW && r > 1 ? far : list).push({
             x: x + (rnd() - 0.5) * 0.35,
             y,
             z: z + MID + (rnd() - 0.5) * 0.35,
@@ -991,6 +991,22 @@ export class ArcadeArena {
     if (fine)
       for (const s of [-1, 1])
         put(new THREE.CircleGeometry(0.095, 5).scale(1, 1.4, 1).translate(s * 0.22, 3.2, 0.665), 5);
+    if (fine) {
+      // The rows right behind the play have faces: brows (not under a cap), a mouth, a glint in each eye, a nose, ears.
+      // (Dark on every face, no whites and no teeth: on a dark face they make a caricature.)
+      for (const s of [-1, 1]) {
+        if (cast !== 2)
+          put(new THREE.PlaneGeometry(0.2, 0.055).rotateZ(s * 0.12).translate(s * 0.22, 3.43, 0.635), 5);
+        put(new THREE.CircleGeometry(0.035, 4).translate(s * 0.22 + 0.03, 3.25, 0.676), 9);
+        put(new THREE.OctahedronGeometry(0.14).scale(0.6, 1, 0.8).translate(s * 0.62, 3.18, 0.04), 1);
+      }
+      put(new THREE.RingGeometry(0.11, 0.15, 6, 1, Math.PI * 1.2, Math.PI * 0.6).translate(0, 3.06, 0.645), 5);
+      put(new THREE.OctahedronGeometry(0.085).scale(0.9, 1.1, 1).translate(0, 3.08, 0.66), 1);
+      // Fuller hair: down past the ears on one, at the temples on another.
+      for (const s of [-1, 1])
+        if (cast === 1) put(new THREE.OctahedronGeometry(0.3, 1).scale(0.7, 1.7, 0.9).translate(s * 0.6, 2.92, -0.12), 2);
+        else if (cast === 0) put(new THREE.OctahedronGeometry(0.2).scale(0.6, 1.3, 1).translate(s * 0.55, 3.34, 0.14), 2);
+    }
     for (const s of [-1, 1]) {
       const sleeve = new THREE.CapsuleGeometry(0.24, 0.5, 1, fine ? 6 : 4).translate(0, -0.3, 0);
       const fore = new THREE.CapsuleGeometry(0.19, 0.62, 1, fine ? 6 : 4).translate(0, -0.95, 0);
@@ -1001,6 +1017,7 @@ export class ArcadeArena {
           .translate(s * 0.86, 2.42, 0.08);
       put(pose(sleeve), 0, s);
       put(pose(fore), 1, s);
+      if (fine) put(pose(new THREE.SphereGeometry(0.23, 5, 3).scale(0.9, 1.15, 0.8).translate(0, -1.52, 0)), 1, s);
       if (cast === 2 && s === 1) {
         // The foam hand.
         put(pose(new THREE.BoxGeometry(0.72, 0.85, 0.3).translate(0, -1.75, 0)), 4, s);
@@ -1052,7 +1069,7 @@ export class ArcadeArena {
             p.z += sin(t * 9.0 + ph + q * 2.0) * 0.3 * q * up;
             p = mix(vec3(0.86, 2.0, 0.1), p, has);
           }
-          if (aPart > 6.5) {
+          if (aPart > 6.5 && aPart < 8.5) {
             float has = step(0.86, fract(aMood.y * 5.17));
             p.y += up * 2.1 + (1.0 - up) * -0.4;
             p = mix(vec3(0.0, 2.0, 0.0), p, has);
@@ -1080,11 +1097,13 @@ export class ArcadeArena {
           vN = normalize(mat3(instanceMatrix) * n);
           // The floor is the lamp they are lit by.
           vL = normalize(vec3(clamp(w.x, -14.0, 14.0), 9.0, clamp(w.z, 18.0, 76.0)) - w.xyz);
-          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : foam * 0.7;
+          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : aPart < 8.5 ? foam * 0.7 : vec3(0.7, 0.66, 0.62);
           vO = ringOut(seat.xz);
           vG = vec4(throwOff(w.xyz, vO), bounce(seat));
           // Dark where he meets his seat.
           vC *= 0.45 + 0.55 * smoothstep(0.7, 2.1, position.y);
+          // From the third row up they sit further back in the dark, so the play and the faces near it stand out.
+          vC *= mix(1.0, 0.62, smoothstep(4.2, 5.2, seat.y));
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
         fragmentShader: `

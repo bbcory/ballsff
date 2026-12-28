@@ -52,6 +52,7 @@ import { koGround, koMove, koPride, KNOCKOUTS, readKo, type KoEvent } from "./kn
 import type { FootballMove } from "../athlete/football-data";
 import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { finish } from "@/components/rebuild/athlete/finish";
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
@@ -515,6 +516,8 @@ export class Rig {
         this.man = makeHero(ath, { ap, build, gear: worn, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: worn["shoeC"] ?? c.shoe, accent: worn["trimC"] ?? c.trim, sole: worn["soleC"] ?? "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
+        // (Cloth, shell, skin and shoes: athlete/finish.ts.)
+        if (arcadeFootball()) finish(ath.root);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
