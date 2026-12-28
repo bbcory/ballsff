@@ -5,7 +5,7 @@ import { newCareer, opensAtOnce } from "./core";
 import { turn } from "./nba/world/week";
 import { begin, run, stageOf, testKit } from "./nba/world/testkit";
 import { PACK } from "./nba/tale";
-import { CALL as NBA_CALL } from "./nba/tale/call";
+import { CALL_MOMENTS as NBA_CALL } from "./nba/tale/call";
 import { CHAIR } from "./nba/tale/chair";
 import { CALL as NFL_CALL } from "./nfl/tale/call";
 import { FIVE } from "./nfl/tale/five";
@@ -51,7 +51,7 @@ describe("nobody introduces himself twice", () => {
     expect(scene.if(now(man(false, -1, camp)))).toBe(true);
   });
   it("the story's rookie waits until the kid has said hello", async () => {
-    const theirs = (await loadScenes("nba", (await import("./nba/world")).world.scenes)).filter((x) => x.from === "rookie" || x.beats.some((b) => b.who === "rookie"));
+    const theirs = (await loadScenes("nba", (await import("./nba/world")).world!.scenes)).filter((x) => x.from === "rookie" || x.beats.some((b) => b.who === "rookie"));
     expect(theirs.length).toBeGreaterThan(0);
     for (const x of theirs) {
       expect([x.id, SHARED.aside!(x, man(true, 4, camp))]).toEqual([x.id, true]);
@@ -78,10 +78,11 @@ describe("the rest", () => {
     const table = FIVE.find((m) => m.id === "nfl.friend.the-table")!;
     const b = fakeCareer(1, "nfl");
     const n = (sight: boolean) => ({ save: { ...b, player: { ...b.player, ...(sight ? { sight: true } : {}) } } }) as never as TaleNow;
-    const pen = table.lines.filter((l) => l.if && /You have the pen|has gone to find the pen/.test(typeof l.t === "string" ? l.t : ""));
-    expect(pen.length).toBeLessThanOrEqual(2);
-    expect(table.choices!.filter((c) => c.id.endsWith(".s")).length).toBe(table.choices!.length / 2);
-    expect(table.lines.some((l) => !l.if || l.if(n(true)) !== l.if(n(false)))).toBe(true);
+    // (Who reads the paper he has signed, and what they say of it.)
+    const paper = (lines: { if?: (x: TaleNow) => boolean; t: unknown }[], sight: boolean) => lines.filter((l) => String(l.t).includes("spelled it right") && (!l.if || l.if(n(sight)))).length;
+    const signs = table.choices!.flatMap((c) => c.lines ?? []);
+    expect(paper(signs, false)).toBeGreaterThan(0);
+    expect(paper(signs, true)).toBe(0);
   });
   it("new careers carry the mark, the old look doesn't", () => {
     const kit = testKit(), s = begin(kit, { seed: 5 });

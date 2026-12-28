@@ -26,10 +26,12 @@ const either = (id: string, t: Test, c: Omit<TaleChoice, "id" | "if" | "do">, ye
   { ...c, id, if: not(t), do: no },
 ];
 
-const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud" })];
+/** Careers made since the mends sign once, at signing day: the friend's table stops before the pen. */
+const sight: Test = (n) => !!n.save.player.sight;
+const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud", if: (n) => !n.save.player.sight })];
 /** "Mom" or "Dad", as this career has it. */
 const folk = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Dad";
-const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`);
+const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`, { if: (n) => !n.save.player.sight });
 type End = "came" | "bags" | "away" | "stopped" | "left";
 const goes = (end: End): TaleEffect[] => [
   { world: "friend.road", value: end },
@@ -42,12 +44,6 @@ const COME = "Come with me.";
 const GO = "Go where they want you.";
 const SAY = "Sign. Say nothing.";
 const nowhere = not(somewhere);
-/** Careers made since the mends sign once, at signing day: the friend's table stops before the pen. */
-const sight: Test = (n) => !!n.save.player.sight;
-const dry = (c: TaleChoice): TaleChoice[] => [
-  { ...c, if: all(c.if!, not(sight)) },
-  { ...c, id: `${c.id}.s`, t: c.t === SAY ? "Say nothing." : c.t, lines: c.lines!.slice(0, -2), if: all(c.if!, sight) },
-];
 
 export const FIVE: Moment[] = [
   {
@@ -240,7 +236,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 9. The table
-    id: "nfl.friend.the-table", thread: "friend.five", must: true, lapses: ["say.own", "say.no", "say.claps", "say.own.s", "say.no.s", "say.claps.s"], kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
+    id: "nfl.friend.the-table", thread: "friend.five", must: true, lapses: ["say.own", "say.no", "say.claps"], kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
     if: all(signed, road("")),
     lines: [
       see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`, { if: not(sight) }),
@@ -263,7 +259,7 @@ export const FIVE: Moment[] = [
       sign("say.own", SAY, all(somewhere, near(3)), [see("He signs his own. He doesn't look up.")], "away"),
       sign("say.no", SAY, all(somewhere, not(near(3))), [see("He signs his own. He doesn't look up.")], "stopped"),
       sign("say.claps", SAY, nowhere, [see("He claps. He is the first one to clap.")], "left"),
-    ].flatMap(dry),
+    ],
   },
   {
     // 10. Alphabetical: the same bus
