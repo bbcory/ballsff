@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { rounded } from "./surface";
 
 export interface Piece {
+  /** Brighter than its paint after dark: how many times. */
+  lit?: number;
   g: THREE.BufferGeometry;
   color: string;
   /** It shines after dark. */
