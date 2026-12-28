@@ -3,6 +3,7 @@
  * smaller road, and what you do decides which: still playing somewhere far away, coaching, or out of the game.
  * Tay is never described, so nothing here says he or she.
  */
+import type { HoopsWorld } from "../world/state";
 import type { Moment, Test } from "../../tale/types";
 import {
   act, after, age, all, any, atMost, b, calm, close, coach, coachTrust, DAD, drafted, first, has, hall, mark, myClub, myRec, near, not, note, pick, proYears, say, seasonWord, seasons, since, starting, summer, TAY, talking,
