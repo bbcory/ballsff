@@ -160,8 +160,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const at = p.holds === "pass" ? place(0, 0.69, 0.29) : place(0.2, 0.55, 0.03);
     if (p.holds === "pass") for (const s of [0, 1] as const) (ath.stretch(s, place(s ? -0.09 : 0.09, 0.67, 0.25), 1), ath.hug(s, at, r, 1));
     else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
-    const b = thing(new THREE.SphereGeometry(r, 32, 20), "#c8622b", at);
-    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
+    const b = thing(new THREE.SphereGeometry(r, 18, 12), "#c8622b", at);
+    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 3, 24), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
   }
   if (p.holds === "spatula" || p.holds === "toolbox") {
     const low = p.holds === "toolbox";
@@ -203,7 +203,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.earrings) {
     const head = ath.bones[BI.head]!;
     for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 8, 18), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
+      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 4, 10), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
       e.position.set(s * 0.0665 * H, 0.012 * H, 0.004 * H);
       e.rotation.y = 0.5 * s;
       head.add(e);
@@ -212,9 +212,9 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.serves) {
     // A plate with a fish and a slice of lemon, on the hand held out.
     const at = ath.palm(0, new THREE.Vector3()).add(new THREE.Vector3(0, 0.16, 0.3));
-    const plate = thing(new THREE.CylinderGeometry(0.62, 0.38, 0.09, 26), "#fbf6ea", at);
+    const plate = thing(new THREE.CylinderGeometry(0.62, 0.38, 0.09, 16), "#fbf6ea", at);
     const gold = new THREE.MeshStandardMaterial({ color: "#d98a35", roughness: 0.7 });
-    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12).scale(1.7, 0.75, 0.85), gold);
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 7).scale(1.7, 0.75, 0.85), gold);
     fish.position.set(-0.04, 0.16, 0);
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 12).rotateZ(Math.PI / 2).scale(1, 1, 0.45), gold);
     tail.position.set(0.36, 0.19, 0);
