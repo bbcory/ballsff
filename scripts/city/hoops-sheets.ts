@@ -14,7 +14,8 @@ const forever = <T extends { dispose(): void }>(o: T): T => o;
 const make = () => {
   // (Whichever street is built first: the wall is painted once for all of them, so it has to be known now who is on it.)
   tonight();
-  const [sheet, holes, own] = [new Atlas(2048, 2048), new Atlas(1024, 512), new Atlas(2048, 1536)];
+  // (As tall as what is painted on them and a little more, not the next round number: empty rows cost like full ones. Too small stops loudly.)
+  const [sheet, holes, own] = [new Atlas(2048, 1840), new Atlas(1024, 280), new Atlas(2048, 1400)];
   return { sheet, holes, own, L: walls(sheet), K: cuts(holes), M: signs(own), D: doorPictures(own) };
 };
 let all: ReturnType<typeof make> | null = null;
