@@ -40,7 +40,7 @@ import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
 import { takeSolidsSoft } from "./solids";
-import { HOOP, NEWS, QUEUE, STREET } from "./walk-map";
+import { HOOP, NEWS, QUEUE, SKATER, STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
@@ -1100,7 +1100,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (`day`, `night`: the same one is somewhere else then. Where one walks both are there, and one of the two is not drawn: comings.ts.)
   type Seen = [id: FigureLook["id"], x: number, z: number, turn: number, y: number, pose?: FigurePose];
   const day: Seen[] = [
-    ["skater", 20.5, -71, 0.12, 0.5, "walk"],
+    SKATER,
     ["twin-a", 6, -70, -R, 0, "walk"],
     ["twin-b", 8.6, -70.8, -R, 0, "walk"],
     ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
