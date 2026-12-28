@@ -109,16 +109,17 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
 /** Before his own door, by himself: his phone rings, and he answers it, or reads. Whoever is on it is only heard. */
 PLACES["YOUR PHONE"] = {
   sign: "YOUR PHONE",
-  mark: [-19, 9.4, -22.4],
-  him: { x: -19, z: -22.4, turn: R - 0.12 },
+  // (One step to the side of the door, not in it: standing there would open it.)
+  mark: [-17.2, 9.4, -19.2],
+  him: { x: -17.2, z: -19.2, turn: R - 0.4 },
   near: 5.5,
   after: R - 0.3,
   who: {},
   others: "you",
   body: {},
   shots: {
-    all: { from: [-4.4, 6.6, -29], to: [-19, 5.6, -22.4], deg: 36, up: { deg: 60 } },
-    you: { from: [-11.4, 6.1, -23.4], to: [-19, 5.6, -22.4], deg: 36, up: { deg: 54 } },
+    all: { from: [-3.4, 6.6, -11.4], to: [-17.8, 5.6, -19.6], deg: 36, up: { deg: 60 } },
+    you: { from: [-10.4, 6.1, -16.2], to: [-17.3, 5.6, -19.2], deg: 36, up: { deg: 54 } },
   },
 };
 

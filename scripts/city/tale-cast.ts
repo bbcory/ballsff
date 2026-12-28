@@ -20,7 +20,7 @@ export const GUESTS: Readonly<Record<string, Guest>> = {
 export const GUEST = "tale-guest";
 export function guestOf(save: CareerSave, scene: string): FullPerson | null {
   const g = GUESTS[scene], w = g && whoIs(save, g.who, save.tale?.people[g.who]?.name ?? "");
-  if (!w?.outfit) return null;
+  if (!g || !w?.outfit) return null;
   const { look, name, ht } = w.face, on = { ...w.outfit, ...g.wears };
   return {
     id: GUEST, name, age: 45, doing: "", story: "Of the career story.", size: ht / 75, pose: "i_tall", way: "easy", holds: null, day: on, night: on,
