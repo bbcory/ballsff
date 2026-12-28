@@ -40,7 +40,7 @@ import { byDay, six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
 /** By day: the low sun (the players' shadows fall the same way), what far things fade into. */
-const SUN: [number, number, number] = [-46, 35, 17];
+const SUN: [number, number, number] = [-47, 32, 17];
 const DAY_HAZE = col("#b4c6dc");
 const EZ = 30;
 /** How far past the sidelines and the end lines the painted blacktop goes. */
@@ -595,17 +595,17 @@ export function make(
           float away = vFl.x + ${SHOP.toFixed(1)}, hs = floor((${(NEAR + 40).toFixed(1)} - vFl.z - away * ${(SUN[2] / -SUN[0]).toFixed(4)}) / 60.0 + 0.5);
           float over = 44.0 + mod(hs * 7.0, 4.0) * 15.0 - away * ${(SUN[1] / -SUN[0]).toFixed(4)};
           float shut = away > 0.0 ? clamp(over * 0.6 + 0.5, 0.0, 1.0) : 0.0;
-          vec3 warm = vec3(3.1, 2.5, 1.62) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.46, 0.62, 1.02) * (0.6 + 0.4 * sun);
+          vec3 warm = vec3(2.2, 1.84, 1.24) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.46, 0.62, 1.02) * (0.6 + 0.4 * sun);
           // (Wear: tires and feet have rubbed the field's paint thin in long patches.)
           float rub = smoothstep(0.52, 0.72, texture2D(uGrain, vFl.xz * vec2(0.006, 0.0022) + 0.2).r + stone * 0.12);
           vec3 tar = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.04, 0.95) + 0.02, 0.18 + rub * 0.3 * (1.0 - chalk));
-          outgoingLight = tar * mix(warm, cool, shut) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
+          outgoingLight = min(tar * mix(warm, cool, shut), vec3(1.0, 0.97, 0.9)) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
           outgoingLight = mix(outgoingLight, vec3(${DAY_HAZE.r.toFixed(3)}, ${DAY_HAZE.g.toFixed(3)}, ${DAY_HAZE.b.toFixed(3)}), 1.0 - exp(-out2 * 0.003));` : ""}
           // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
           // or on wet tar hardly showed).
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.7, 0.6, 0.26) + vec3(0.3, 0.085, 0.02), ember * 0.8);
           // A touchdown: every flood flares, and the whole lot is gold for as long as it lasts.
-          outgoingLight += (paint + 0.04) * vec3(1.25, 0.98, 0.5) * uTd * (0.35 + 0.65 * on);
+          outgoingLight += (paint + 0.04) * vec3(1.25, 0.98, 0.5) * uTd * ${D ? "0.3 * " : ""} (0.35 + 0.65 * on);
           diffuseColor.a = 1.0;
         }
         #include <opaque_fragment>`,
