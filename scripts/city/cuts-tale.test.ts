@@ -29,6 +29,10 @@ describe("the scene in FRESH CUTS", () => {
       expect(shotOf(b), b.t).toBeTruthy();
     }
   });
+  it("looks up at the set when the first thing told is that his game is on", () => {
+    expect(shotOf({ id: "narrator", t: football.find((x) => x.id === "nfl.tape.not-him")!.lines[0]!.t as string })).toBe("tv");
+    expect(shotOf({ id: "narrator", t: football.find((x) => x.id === "nfl.whonow.a")!.lines[0]!.t as string })).toBe("tv");
+  });
   it("does what the lines say is done", () => {
     expect(said.filter((b) => actOf(b.t).write)).toHaveLength(1);
     expect(said.filter((b) => actOf(b.t).stops)).toHaveLength(1);

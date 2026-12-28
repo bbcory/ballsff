@@ -26,7 +26,7 @@ export const whoOf = (b: Pick<Said, "id">): Who | null => WHO[b.id] ?? null;
 const BARE: ReadonlySet<string> = new Set(["nfl.whonow.a"]);
 /** What they do with a line of this scene. A line that isn't in here is only said. */
 export const ACTS: { says: RegExp; do: Beat }[] = [
-  { says: /^(Fresh Cuts\.|Back at Fresh Cuts, the)/, do: { shot: "all" } },
+  { says: /^(Fresh Cuts\.(?! Your)|Back at Fresh Cuts, the)/, do: { shot: "all" } },
   { says: /^Sit, sit\. These two/, do: { act: "nod" } },
   { says: /^(Nah, he's still feeling it out|They're saving him)/, do: { act: "shrug" } },
   { says: /^(He just stood around|Oh, they know who he is)/, do: { act: "away" } },
