@@ -15,6 +15,7 @@ import { headSwap, type Side } from "./head-swap";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
 import { clothes, shoulderBall } from "./figure-clothes";
+import { carried } from "./carried";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -63,7 +64,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   // (Every third walker has a hand in the pocket, and that arm doesn't swing.)
   const whose = [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
-  const pocketed = waysOn && goes && as === "walk" && whose % 3 === 0;
+  const has = carried(l.id);
+  const pocketed = waysOn && goes && as === "walk" && has.pocket;
   const cut = pocketed ? { ...pose, right: POSES["pocket"]!.right } : pose;
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
@@ -173,7 +175,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   }
   at_ = 0;
   if (waysOn)
-    for (const piece of clothes(cut, whose, bare, !!l.shorts, as === "walk")) {
+    for (const piece of clothes(cut, whose, bare, !!l.shorts, as === "walk" ? has : null)) {
       const i = piece.c === "top" ? 0 : piece.c === "legs" ? 3 : paint.push(piece.c) - 1;
       printed = piece.c === "top" ? dress.paint : 0;
       add(piece.g, i, piece.limb);
@@ -484,6 +486,10 @@ export class CityFigures {
     if (b) b.z = y;
   }
   /** Where he is now (the walking shape only), and putting him out of the picture while somebody in full stands there (near-far.ts). */
+  /** How far the head is turned just now (glance). */
+  gaze(i: number): number {
+    return this.look[i] ?? 0;
+  }
   where(i: number): { x: number; y: number; z: number; turn: number } {
     const [a, b] = [this.at[i]!, this.body[i]!];
     return { x: a.x, y: b.z, z: a.y, turn: a.z };

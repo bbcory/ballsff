@@ -23,6 +23,8 @@ export interface Way {
   pace: number;
   /** How far along they are to begin with. */
   off: number;
+  /** Who of the same `figs` walks beside them: one pace with them, and they talk. */
+  pal?: number;
 }
 export interface Body2 {
   x: number;
@@ -67,7 +69,7 @@ export class Strollers {
     const along = back ? 2 * w.far - m : m;
     const [fx, fz] = [Math.sin(w.turn), Math.cos(w.turn)];
     // Not all at one gait: some stroll in short steps, some have somewhere to be.
-    const [quick, reach] = GAITS[w.i % GAITS.length]!;
+    const [quick, reach] = GAITS[(w.pal === undefined ? w.i : Math.min(w.i, w.pal)) % GAITS.length]!;
     this.all.push({ ...w, pace: w.pace * quick, reach, px: w.x + fx * along, pz: w.z + fz * along, vx: 0, vz: 0, back, h: w.turn + (back ? Math.PI : 0), went: w.off, wait: 0, rest: 0, how: 1, look: 0, side: 0, seen: 0 });
   }
   /** He is out, or not at this hour: then nobody has to go round him. */
@@ -149,7 +151,7 @@ export class Strollers {
       }
     };
     if (him) sees(him, true);
-    for (const o of this.all) if (o !== w && !o.away) sees({ x: o.px, z: o.pz, r: WIDE, vx: o.vx, vz: o.vz }, false);
+    for (const o of this.all) if (o !== w && !o.away && !(o.figs === w.figs && o.i === w.pal)) sees({ x: o.px, z: o.pz, r: WIDE, vx: o.vx, vz: o.vz }, false);
     for (const o of rest) sees(o, false);
     if (!push) w.side = 0;
     w.wait = blocked ? w.wait + dt : Math.max(0, w.wait - dt * 2);
@@ -216,6 +218,9 @@ export class Strollers {
       w.seen = far < 12 && Math.abs(a) < 1.7 ? w.seen + dt : Math.max(0, w.seen - dt * 0.4);
       if (w.seen > 0.25 && w.seen < 2.6 + (w.i % 3) * 0.7 && far < 12) look = clamp(a, -1.15, 1.15);
     }
+    // Beside their friend: each in turn has something to say, and looks across at them.
+    const pal = w.pal === undefined ? undefined : this.all.find((o) => o.figs === w.figs && o.i === w.pal && !o.away);
+    if (pal && !look && Math.sin(w.went * 0.42 + (w.i > pal.i ? Math.PI : 0)) > -0.15) look = clamp(near(Math.atan2(pal.px - w.px, pal.pz - w.pz) - w.h), -0.95, 0.95);
     w.look += (look - w.look) * (1 - Math.exp(-7 * dt));
     if (left < 0.35 && w.rest <= 0) this.turns(w);
   }
