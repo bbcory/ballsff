@@ -1004,6 +1004,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else barber = got;
         await now.you?.dress();
       }
+      // (The room's own graphics go a moment after it is shut. The other street comes back up only then: otherwise both stand at once, the
+      // highest the memory ever is. The picture is still dark.)
+      await new Promise((ok) => setTimeout(ok, 120));
       town.back?.();
       if (room === "FRESH CUTS") void tales();
       sound.room(null);
