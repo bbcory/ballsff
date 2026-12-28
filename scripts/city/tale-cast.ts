@@ -14,12 +14,14 @@ const COUNTER: Guest["at"] = [12.7, 0.5, 2.2, 2.55];
 export const GUESTS: Readonly<Record<string, Guest>> = {
   "nba.home.two": { who: "parent", at: COUNTER, instead: "city-dee", tools: true },
   "nba.call.uncle": { who: "ray", at: COUNTER, instead: "city-dee", wears: { top: "zipped", topA: "#f3e6cc", topB: "#1f8f95" } },
+  "nfl.court.drainage": { who: "Ms. Orr", at: COUNTER, instead: "city-dee" },
+  "nba.town.tape": { who: "Man with a tape", at: [13, 0.5, -13.4, -Math.PI / 2 - 0.35] },
   "nfl.call.booth": { who: "agent", at: COUNTER, instead: "city-dee" },
 };
 /** The body they speak with. */
 export const GUEST = "tale-guest";
 export function guestOf(save: CareerSave, scene: string): FullPerson | null {
-  const g = GUESTS[scene], w = g && whoIs(save, g.who, save.tale?.people[g.who]?.name ?? "");
+  const g = GUESTS[scene], w = g && whoIs(save, g.who, save.tale?.people[g.who]?.name ?? g.who);
   if (!g || !w?.outfit) return null;
   const { look, name, ht } = w.face, on = { ...w.outfit, ...g.wears };
   return {

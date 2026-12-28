@@ -38,6 +38,14 @@ export const ACTS: { says: RegExp; do: Beat }[] = [
   { says: /^Nobody argues/, do: { shot: "all" } },
   { says: /^Well, at least he said it/, do: { act: "nod" } },
   { says: /^He turns your head/, do: { shot: "you", turn: true } },
+  // The week he came back in.
+  { says: /^Back at Fresh Cuts\.$/, do: { shot: "all" } },
+  { says: /^Nah, that's the whole city's boy now/, do: { act: "shrug" } },
+  { says: /^He's sitting in the CHAIR/, do: { act: "point" } },
+  { says: /^First time since spring/, do: { act: "away" } },
+  { says: /^See\? He still comes in/, do: { act: "nod" } },
+  { says: /^That's my radio/, do: { shot: "barber" } },
+  { says: /^The whole shop answers at once/, do: { shot: "all" } },
   // Football.
   { says: /^Fresh Cuts\. Your last game/, do: { shot: "tv", up: true } },
   { says: /^Sit down, sit down\. Hey, is that you/, do: { up: true } },

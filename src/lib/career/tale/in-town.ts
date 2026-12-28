@@ -8,7 +8,7 @@
 import type { CareerSave } from "../contract";
 import type { TaleShow } from "./engine";
 
-export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE";
+export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE" | "THE COURT";
 /** `main`: the main story turns on it, so it comes before the small ones. `night`: its words say it is night (here it waits in the evening; in the career at any time). `text`: read, not held to his ear. */
 export interface InTown { room: TownRoom; line: string; main?: true; night?: true; text?: true }
 /** No more than this many wait at once: a mark over a door stays something to go and see. */
@@ -33,7 +33,17 @@ export const IN_TOWN: Readonly<Record<string, InTown>> = {
   "nfl.friend.saturdays": { room: "YOUR PHONE", line: "he keeps count", main: true, text: true },
   "nfl.call.booth": { room: "LOU", line: "an agent wants to meet you", main: true },
   "nfl.call.two-of-everything": { room: "YOUR PHONE", line: "Emory is calling", main: true },
+  // Basketball, in the league. (All of these small.)
+  "nba.clip.three-years": { room: "LOU", line: "you're on his TV" },
+  "nba.tie.all-along": { room: "LOU", line: "you're on his TV" },
+  "nba.curtains.knock": { room: "LOU", line: "you're on his TV" },
+  "nba.findings.once": { room: "LOU", line: "you're on his TV" },
+  "nba.paint.board": { room: "LOU", line: "look at the board" },
+  "nba.cominghome.bowl": { room: "LOU", line: "he kept something for you" },
+  "nba.shop.that-week": { room: "FRESH CUTS", line: "they're talking about you" },
+  "nba.town.tape": { room: "THE COURT", line: "a man is measuring something" },
   // Football, in the league. (All of these small.)
+  "nfl.court.drainage": { room: "LOU", line: "Ms. Orr got a letter" },
   "nfl.tape.not-him": { room: "FRESH CUTS", line: "your game is on" },
   "nfl.cuts.signature": { room: "FRESH CUTS", line: "the barber wants a favor" },
   "nfl.chairtwo.found": { room: "FRESH CUTS", line: "they're talking about you" },
@@ -66,12 +76,14 @@ export function waitingInTown(save: Save | null | undefined, told: readonly Town
 /** A scene is behind him: he answered it here, or it is out of the career's queue. */
 const behind = (save: Save, told: readonly TownAnswer[], id: string): boolean => told.some((a) => a.id === id && same(a, save)) || (!!save.tale?.seen[id] && !tales(save).some((q) => q.id === id));
 /** What is on Lou's board, and how. */
-export interface Board { words: string; big: boolean; /** Small, under the name. */ under?: string }
+export interface Board { words: string; big: boolean; /** Small, under the name. */ under?: string; /** In paint and not in chalk: he is staying. */ paint?: true }
 /** What the board at Lou's says: nothing yet, his name since the night before his first game, the other man's, or his again and bigger. */
 export function louBoard(save: (Save & { player: { last: string } }) | null | undefined, told: readonly TownAnswer[] = []): Board | null {
   if (!save?.tale) return null;
   if (save.sport === "nfl") return footballBoard(save, told);
   const his = `THE ${save.player.last}`.toUpperCase(), is = (id: string) => behind(save, told, `nba.town.${id}`);
+  // (Painted from the day Lou says so: it waits there painted already.)
+  if (behind(save, told, "nba.paint.board") || tales(save).some((q) => q.id === "nba.paint.board")) return { words: his, big: true, paint: true };
   if (is("earned-back")) return { words: his, big: true };
   if (is("board")) return { words: "THE SUNNY", big: false };
   return save.tale.seen["nba.eat.asked"] || save.tale.seen["nba.town.board"] ? { words: his, big: false } : null;

@@ -28,8 +28,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: R,
     by: [-5, 7, 8],
     // (Whoever has come for it stands beside him: tale-cast.ts.)
-    who: { lou: "lou", quade: "tv", parent: "guest", ray: "guest", agent: "guest" },
-    body: { lou: "city-lou", parent: GUEST, ray: GUEST, agent: GUEST },
+    who: { lou: "lou", quade: "tv", parent: "guest", ray: "guest", agent: "guest", "Ms. Orr": "guest" },
+    body: { lou: "city-lou", parent: GUEST, ray: GUEST, agent: GUEST, "Ms. Orr": GUEST },
     seen: [
       { says: /wiped off Lou's board|back (up )?on the board|writes "resting"|wipes the board around/, shot: "board" },
       { says: /^You have to think about it/, shot: "you" },
@@ -37,7 +37,10 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       { says: /^They lean back and look down/, shot: "guest" },
       { says: /the same (fish|sandwich), I swear|^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
-      { says: /^The (big )?screen/, shot: "tv" },
+      { says: /^The (big )?screen|^They play the old clip|^You're a lot smaller up there|^He says "three years,"|^A very long pause|^He says it again on Thursday/, shot: "tv" },
+      { says: /^Lou turns the sound down/, shot: "lou" },
+      { says: /^Your sandwich is painted on|^Lou stares at that paint/, shot: "board" },
+      { says: /^She turns back to the last page/, shot: "guest" },
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
@@ -104,6 +107,23 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
       you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { from: [-22.4, 7.2, -22], deg: 52 } },
     },
+  },
+};
+
+/** At the court's fence by the street: the man with the tape along it, Lou calling over from his stand. */
+PLACES["THE COURT"] = {
+  sign: "THE COURT",
+  mark: [13.2, 9, -13.6],
+  him: { x: 7.4, z: -13.2, turn: R },
+  near: 6,
+  after: R,
+  who: { "Man with a tape": "man", lou: "lou" },
+  body: { "Man with a tape": GUEST, lou: "city-lou" },
+  shots: {
+    all: { from: [5.4, 5.8, -25.4], to: [10.8, 4.6, -13.4], deg: 34, up: { to: [10.4, 4.6, -13.4], deg: 68 } },
+    man: { from: [6, 6, -17.4], to: [13, 5.4, -13.4], deg: 30, up: { deg: 46 } },
+    lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
+    you: { from: [12.6, 6, -10.8], to: [7.4, 5.5, -13.2], deg: 38, up: { deg: 56 } },
   },
 };
 
