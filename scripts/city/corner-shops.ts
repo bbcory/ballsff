@@ -7,6 +7,7 @@
  */
 import { roll } from "@/components/park/courts/kit";
 import { brick, CORAL, CREAM, HAND, INK, NAVY, plaster, rr, SEA, sheen, shirt, SIGN, streaks, SUN, TEAL, TEXT, text, worn } from "./corner-paint";
+import { glassed } from "./window-glass";
 
 type C2 = CanvasRenderingContext2D;
 export type Pane = [number, number, number, number];
@@ -106,6 +107,7 @@ export function shoeWall(c: C2, g: C2, w: number, h: number) {
         shoe(c, bx + cw * 0.16, by + ch * 0.8, cw * 0.66, tone === "#ffffff" || tone === "#f6efe2" ? "#e9e2d2" : tone);
       }
     sheen(c, x, y, ww, hh, 0.13);
+    glassed(c, x, y, ww, hh, "#8a5a3c");
   };
   win(40, 380, 0);
   win(620, 380, 1);
@@ -118,6 +120,7 @@ export function shoeWall(c: C2, g: C2, w: number, h: number) {
   g.fillRect(462, 118, 116, 196);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) shoe(c, 470 + i * 36, 160 + j * 38, 26, cols[(i + j * 2) % cols.length]!);
   sheen(c, 462, 118, 116, 196, 0.24);
+  glassed(c, 462, 118, 116, 196);
   c.fillStyle = "#1f8f95";
   c.fillRect(517, 118, 6, 196);
   text(c, "OPEN", 520, 300, TEXT(12), "#fff");
@@ -226,6 +229,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   g.fillStyle = "#444";
   g.fillRect(x, y, ww, hh);
   sheen(c, x, y, ww, hh, 0.2);
+  glassed(c, x, y, ww, hh, "#eef4f4");
   text(c, "NEW TODAY", x + ww / 2, y + hh - 12, TEXT(11), "#0e2236");
   // The door: glass, its frame the blue of the drop.
   const [dx, dy, dw, dh] = DRIP.panes[1]!;
@@ -244,6 +248,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   g.fillStyle = "#3a3a3a";
   g.fillRect(dx, dy, dw, dh);
   sheen(c, dx, dy, dw, dh, 0.26);
+  glassed(c, dx, dy, dw, dh);
   drop(c, dx + dw / 2, dy + 46, 12);
   text(c, "COME IN", dx + dw / 2, dy + 82, TEXT(10), "#0e2236");
   c.fillStyle = "#8a8782";
@@ -400,6 +405,7 @@ export function freshCuts(c: C2, g: C2, w: number, h: number) {
     g.fill();
   }
   sheen(c, x, y, ww, hh, 0.1);
+  glassed(c, x, y, ww, hh);
   // The door stands open: warm wall inside, a clock, a coat on a hook, the floor going on.
   const [dx, dy, dw, dh] = CUTS_AT.panes[1]!;
   c.fillStyle = NAVY;
@@ -438,6 +444,7 @@ export function freshCuts(c: C2, g: C2, w: number, h: number) {
   g.fillRect(dx, dy, dw, dh);
   c.fillStyle = "#8a8782";
   c.fillRect(0, h - 10, w, 10);
+  glassed(c, dx, dy, dw, dh);
   streaks(c, 0, 66, w, 30, 12, 0.16);
 }
 
@@ -474,6 +481,7 @@ export function packFront(c: C2, g: C2, w: number, h: number) {
     g.fillStyle = "#fff";
     g.fillRect(x, 62, 94, 100);
     sheen(c, x, 62, 94, 100, 0.16);
+    glassed(c, x, 62, 94, 100);
   }
   // The door, on the corner end.
   c.fillStyle = GOLD;
@@ -483,6 +491,7 @@ export function packFront(c: C2, g: C2, w: number, h: number) {
   g.fillStyle = "#ddd";
   g.fillRect(22, 64, 50, 96);
   sheen(c, 22, 64, 50, 96, 0.24);
+  glassed(c, 22, 64, 50, 96);
   c.fillStyle = "#8a8782";
   c.fillRect(0, h - 8, w, 8);
 }
@@ -700,7 +709,7 @@ export function tramNose(c: C2, g: C2, w: number, h: number) {
     g.fill();
     sheen(c, x, 21, ww, 56, 0.3);
   }
-  // The driver.
+  // The driver, in the cap of the line.
   c.fillStyle = "#5a3a2a";
   c.beginPath();
   c.arc(68, 44, 7, 0, 7);
@@ -708,6 +717,14 @@ export function tramNose(c: C2, g: C2, w: number, h: number) {
   c.fillStyle = NAVY;
   rr(c, 58, 51, 20, 26, 4);
   c.fill();
+  c.fillStyle = "#1f8f95";
+  c.beginPath();
+  c.arc(68, 41, 8, Math.PI, 0);
+  c.fill();
+  c.fillStyle = INK;
+  c.fillRect(59, 40, 20, 3);
+  c.fillStyle = SUN;
+  c.fillRect(66, 35, 4, 3);
   c.fillStyle = INK;
   rr(c, 30, 1, w - 60, 14, 3);
   c.fill();

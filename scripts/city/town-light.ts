@@ -9,7 +9,7 @@ const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** A low warm sun against cool shade: what the sun doesn't reach goes blue, so the lit side of everything says where to look. */
 export const DAY = {
   /** On walls and things; on the ground, which lies flat under a low sun; on people. */
-  sunC: c3(1.7, 1.08, 0.48), groundC: c3(3.1, 1.98, 0.92), keyC: c3(0.86, 0.6, 0.36),
+  sunC: c3(1.7, 1.08, 0.48), groundC: c3(5.0, 3.15, 1.4), keyC: c3(0.86, 0.6, 0.36),
   shade: c3(0.1, 0.17, 0.44), top: c3(0.09, 0.17, 0.42), haze: c3(0.5, 0.67, 0.94),
   people: { shade: c3(0.3, 0.36, 0.52), rim: c3(0.55, 0.36, 0.15) },
   /** The full players' own sun (a light of three.js). */

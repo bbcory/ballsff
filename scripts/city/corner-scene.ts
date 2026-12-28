@@ -17,7 +17,7 @@ import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
-import { daylight, peopleNow, plain, skyNow, whenDark, type DayLook } from "./town-day";
+import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
@@ -29,7 +29,9 @@ import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
-import { facedSpot, CityFigures, strideOf, type Spot } from "./figures";
+import { facedSpot, CityFigures, standsAs, strideOf, type Spot } from "./figures";
+import type { WayName } from "./stances";
+import { SPEAKER } from "./corner-speaker";
 import { Comings } from "./comings";
 import { ofWalkers, weather, type Under } from "./rain";
 import { shower } from "./day-parts";
@@ -37,6 +39,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
 import { louStand } from "./lou-stand";
+import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
@@ -48,8 +51,12 @@ export const SUN: V3 = [0.5, 0.27, -0.83];
 // (Beside the arena and higher, not behind it: two bright round things on one spot were one white blob.)
 export const MOON: V3 = [0.36, 0.3, -0.88];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+/** Who does what together (stances.ts), by where they stand: one tells and the other laughs, one shows the phone and the other looks, one waits for the tram. */
+const TOGETHER: readonly [number, number, WayName][] = [[-18, -106, "tells"], [-16, -104.5, "laughs"], [15.4, -98.4, "shows"], [17.5, -98.1, "peeks"], [-19.4, -67.9, "waits"]];
+/** After dark: the twins' hand game, somebody with a phone, somebody with a cup. */
+const LATE_WAY: Record<string, WayName> = { "twin-a": "claps", "twin-b": "claps", teen: "dances", hooper: "dances", shopkeeper: "cup" };
 /** Who of those who only stand has nothing over them when it rains: these put up an umbrella. */
-const OPEN = [[15, -98], [17.5, -99], [-5, -196]] as const;
+const OPEN = [[15.4, -98.4], [17.5, -98.1], [-19.4, -67.9]] as const;
 
 export interface Corner {
   group: THREE.Group;
@@ -382,7 +389,29 @@ export async function corner(o: CornerOf): Promise<Corner> {
   block({ x0: -64, x1: -24, y0: 0, y1: 34, z0: -18, z1: 40 }, false);
   awning([-24, 14, 22], [-24, 14, -18], [5.5, 0, 0], 2, L.awnCoral);
   for (const z of [21.6, 8, -5, -17.6]) bar([-24, 15.2, z], [-18.6, 12.1, z], 0.06, col("#2b2f36"));
-  [0, 3, 1].forEach((k, i) => F.wall([-23.9, 3.2 + (i % 2) * 0.3, 37 - i * 3.6], [-23.9, 3.2 + (i % 2) * 0.3, 34.6 - i * 3.6], 3.4, L.posters[k]!, { cell: 5 }));
+  [0, 3, 1].forEach((k, i) => {
+    const [y, z0, z1] = [3.2 + (i % 2) * 0.3, 37 - i * 3.6, 34.6 - i * 3.6];
+    // (A corner of each has come unstuck and curls off the brick.)
+    const low = WALLS && i !== 1 ? 0.75 : 0, high = WALLS && i === 1 ? 0.7 : 0;
+    F.quad([-23.9, y, z0], [-23.9 + low, y + low * 0.8, z1 + low * 0.3], [-23.9 + high, y + 3.4 - high * 0.8, z1 + high * 0.3], [-23.9, y + 3.4, z0], L.posters[k]!, { cell: 5 });
+  });
+  if (WALLS) {
+    // Depth on the first house: jambs round the top windows and a shadowed head, pipes, the meters, bricked-up second brick.
+    for (let i = 0; i < 5; i++) {
+      const z0 = 40 - i * 11.6, [w0, w1] = [z0 - 11.6 * 0.26, z0 - 11.6 * 0.74];
+      for (const z of [w0, w1]) slab(-24, -23.55, 25.6, 32.1, z - 0.22, z + 0.22, STONE);
+      slab(-24, -23.3, 32.1, 32.45, w1 - 0.5, w0 + 0.5, col("#b9a58c"));
+    }
+    F.wall([-23.93, 8.2, 33.5], [-23.93, 8.2, 24.5], 4.4, L.brickPlain, { cell: 2.5, tint: col("#b0968a") });
+    ledge([-24, 0, 33.8], [-24, 0, 24.2], 12.6, 12.95, 0, 0.35, STONE);
+    tube(-23.6, 22.6, 0.5, 33.4, 0.24, 0.24, col("#8b8f8a"));
+    for (const y of [4, 13.6, 23]) slab(-24, -23.3, y, y + 0.3, 22.2, 23, col("#4a4540"));
+    for (const [z, h] of [[25.4, 2.1], [27.3, 1.5]] as const) {
+      slab(-24, -23.4, 0.9, 0.9 + h, z, z + 1.5, col("#8a9096"));
+      slab(-23.4, -23.34, 0.9 + h * 0.55, 0.9 + h * 0.82, z + 0.35, z + 1.15, col("#d7dde2"));
+      tube(-23.7, z + 0.75, 0.9 + h, 6.6, 0.07, 0.07, col("#50565c"));
+    }
+  }
   await rest();
   // Its sign over the pavement: a shoebox with the lid off, on an iron arm.
   bar([-24, 27.6, -9], [-18.2, 27.6, -9], 0.11, col("#23302f"));
@@ -817,8 +846,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // ── the street's own things ─────────────────────────────────────────────
-  // (Up the street from the drop, so that from the corner it never stands in front of it.)
-  post(-13.2, 4, 1);
+  // (Its arm toward the houses: over the road its head hung before DRIP SHOP's blue drop, from the start and from the crossing.)
+  post(-13.2, 4, -1);
   // One on Gull Lane, by the tram's rails: after dark the lane is somewhere, not a black gap.
   post(-46, -73, 1, true);
   post(13.2, -46, -1);
@@ -826,12 +855,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   post(13.2, -165, -1);
   // (On its post: that had been moved, and the bush hung in the air.)
   C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
-  palm(14.6, -22, 30, [1.5, -2]);
-  palm(14.6, -58, 27, [-1, 1.5]);
-  palm(-14.6, -70.5, 33, [2, 1]);
-  palm(14.6, -120, 29, [1, 2]);
-  palm(-14.6, -150, 31, [-1, -2]);
-  palm(14.6, -182, 27, [2, 0]);
+  // (Short and upright beside tall and leaning: no two alike.)
+  palm(14.6, -22, 24, [0.6, -1]);
+  palm(14.6, -58, 33, [-2.6, 2.8]);
+  palm(-14.6, -49, 34, [3.2, 1.2]);
+  palm(14.6, -120, 25, [0.5, 1]);
+  palm(-14.6, -150, 34, [-3, -2.5]);
+  palm(14.6, -182, 25, [2.6, 0]);
   for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
   for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
@@ -1114,10 +1144,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   ];
   const late: Seen[] = [
     ["skater", -14.6, -38, 0.1, 0.5, "walk"],
-    ["twin-a", -12.4, -75.4, R, 0.5],
-    ["twin-b", -10.4, -76.6, R + 0.5, 0.5],
+    // (The twins play a hand game while their mother is not looking.)
+    ["twin-a", -12.6, -75.6, R, 0.5],
+    ["twin-b", -10.2, -75.6, -R, 0.5],
     ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"],
-    ["teen", 15.4, -45, R, 0.5],
+    // (Two dance by the speaker at the court.)
+    ["teen", 19.8, -41.0, 0.5, 0.5],
+    ["hooper", 19.2, -36.8, 2.4, 0.5],
     ["shopkeeper", -19, -106, 0.2, 0.5],
   ];
   const seen: Seen[] = [
@@ -1138,19 +1171,30 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const swaps: Swap[] = [];
   for (const [[id, x, z, turn, y, pose], when] of [...seen.map((s) => [s, undefined] as const), ...(o.live || !night ? day : []).map((s) => [s, false] as const), ...(o.live || night ? late : []).map((s) => [s, true] as const)]) {
     const f = FIGURES.find((q) => q.id === id)!;
-    spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(when === undefined ? {} : { night: when }) });
-    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", ...(when === undefined ? {} : { away: when !== night }) });
+    const way = pose ? undefined : LATE_WAY[id];
+    spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}), ...(when === undefined ? {} : { night: when }) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   await rest();
+  // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
+  {
+    const { x, z } = SPEAKER;
+    slab(x - 0.7, x + 0.7, 0.5, 1.5, z - 0.95, z + 0.95, col("#9a6f42"));
+    slab(x - 0.6, x + 0.6, 1.5, 4.1, z - 0.8, z + 0.8, col("#20262e"));
+    for (const [y, r] of [[2.25, 0.56], [3.4, 0.34]] as const) T.add(new THREE.CylinderGeometry(r, r, 0.08, 14).rotateZ(Math.PI / 2), col("#4a5564"), at(x - 0.62, y, z)), T.add(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.1, 10).rotateZ(Math.PI / 2), col("#e8735a"), at(x - 0.64, y, z), { glow: c3(1.5, 0.6, 0.35) });
+    slab(x - 0.08, x + 0.08, 4.1, 4.25, z - 0.5, z + 0.5, col("#4a5564"));
+    casters.push({ pole: [x, z], h: 4.2, r: 0.8 });
+  }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
   stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
   stand(-16, 0.5, -104.5, -1.8, "#f3e6cc", "#27324f", 0, 1.0);
-  stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
-  stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9);
-  stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
+  // (One shows the other something on the phone. And one at the stop, who looks down the track.)
+  stand(15.4, 0.5, -98.4, 0.2, "#1f8f95", "#d8c39a", 0, 0.96);
+  stand(17.5, 0.5, -98.1, -0.6, "#f0b84a", "#3c4466", 0, 0.9);
+  stand(-19.4, 0.5, -67.9, Math.PI, "#f4f4f0", "#4a6f9e", 0, 0.96);
   await rest();
   // ── the small things that make it somebody's street ──
   await rest();
@@ -1238,9 +1282,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (let i = cast.length - 1, n = 0; i >= 0; i--) {
     const p = cast[i]!;
     if (Math.abs(p.x) >= 60) continue;
-    const sp = facedSpot(p, n++);
+    const sp = facedSpot(p, n++), with_ = TOGETHER.find(([x, z]) => Math.hypot(p.x - x, p.z - z) < 0.6);
+    if (with_) sp.way = with_[2];
     spots.push(sp);
-    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose });
+    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose, way: standsAs(sp) });
     cast.splice(i, 1);
   }
   // The sixteen, in groups by the lamp nearest to them: after dark each group stands in the light of its own.
@@ -1343,8 +1388,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.85 * (l.gray ?? 0)));
-    groundLight.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.22 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
+    groundLight.dayAmb.copy(amb).multiply(new THREE.Color(...shadeTint(l))).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
   group.add(
@@ -1555,6 +1600,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
   const key = new THREE.DirectionalLight("#ffe2b4", DAY.key), fill = new THREE.HemisphereLight("#cfe0ff", "#b08a6a", 1.25), back = new THREE.DirectionalLight("#ffd6a0", 0.8);
+  key.userData["key"] = true;
   {
     const [sunC, lampC, skyD, skyN, lowD, lowN, backD, backN] = ["#ffe2b4", "#ffc58a", "#cfe0ff", "#5f7fc0", "#b08a6a", "#3a2a30", "#ffd6a0", "#7fa0e0"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
     // (The sun moves over to the lamp while neither shines.)
@@ -1563,7 +1609,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       if (sun) key.position.set(SUN[0] * 40, SUN[1] * 40, SUN[2] * 40), key.color.copy(sunC).multiply(tint);
       else key.position.set(-9, 12, -24), key.color.copy(lampC);
       key.intensity = sun ? DAY.key * Math.min(1, (0.5 - l.n) / 0.35) : 2.4 * Math.min(1, (l.n - 0.5) / 0.4);
-      fill.color.copy(skyD).multiply(tint).lerp(skyN, l.n);
+      fill.color.copy(skyD).multiply(new THREE.Color(...shadeTint(l))).lerp(skyN, l.n);
       fill.groundColor.copy(lowD).multiply(tint).lerp(lowN, l.n);
       fill.intensity = 1.25 - 0.5 * l.n;
       back.color.copy(backD).multiply(tint).lerp(backN, l.n);
@@ -1582,7 +1628,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const k = goerSpot.indexOf(spots.indexOf(sp)), w = k < 0 ? null : goers.all[k];
       return w ? [w.px, sp.y ?? 0, w.pz] : [sp.x, sp.y ?? 0, sp.z];
     };
-    for (const [id, , , , , ] of day) {
+    for (const id of new Set([...day, ...late].map(([who]) => who))) {
       const both = spots.filter((q) => q.look.id === id && q.night !== undefined);
       comings.add({
         at: () => both.map(placeOf),
@@ -1603,7 +1649,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const HOURS_AT: Corner["hours"] = {
     "city-dad": [[-6.5, 0, -36, 0.9], [4.5, 0, -44, -0.9]],
     "city-renata": [[-18.4, 0.5, -4.6, R], [QUEUE.renata[0], 0, QUEUE.renata[1], -R]],
-    "city-moe": [[-15.6, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
+    "city-moe": [[-14.9, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
     "city-pell": [[9.4, 0, -22, 0.12], [-8.5, 0, -30, 0.12]],
   };
   const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];

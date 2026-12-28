@@ -17,18 +17,20 @@ import { ground, wetFor } from "./corner-ground";
 import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { CityFigures, strideOf, type Spot, standsAs } from "./figures";
 import { ofWalkers } from "./rain";
 import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
+import { FRONT_WHO, streetFront } from "./street-front";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
 import { fieldThings } from "./street-things";
 import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
 import { fieldFine, shelves } from "./hoops-fine";
+import { WALLS } from "./walls";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -247,6 +249,16 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     box(x - 0.3, x + 0.9, 15.4, 16.2, LOT_AT.z1, 106, col("#d6cbb6"));
     block({ x0: x, x1: x + 14, y0: 0, y1: 16, z0: LOT_AT.z1, z1: 106 });
     S.F.wall([x, 0.5, LOT_AT.z1], [x + 14, 0.5, LOT_AT.z1], 15.4, L.brickPlain, { cell: 5 });
+    if (WALLS) {
+      // Posts standing out of it with their caps, and a pipe rail on top: the long wall has a near side and a far side.
+      for (let z = LOT_AT.z1 + 1; z < 100; z += 13.6) {
+        box(x - 0.7, x, 0.5, 15.4, z - 0.6, z + 0.6, col("#8d8474"));
+        box(x - 0.95, x + 0.2, 16.2, 16.9, z - 0.85, z + 0.85, col("#efe6d2"));
+        box(x + 0.15, x + 0.4, 16.2, 18.4, z - 0.12, z + 0.12, col("#2b2f36"));
+      }
+      box(x + 0.15, x + 0.4, 18.2, 18.45, LOT_AT.z1 + 1, 100, col("#2b2f36"));
+      box(x - 0.35, x, 0.5, 2, LOT_AT.z1, 106, col("#6f685c"));
+    }
     // Cloth banners down the street from the lamps' side.
     for (const z of [-20, -44]) {
       bar([x - 0.2, 14.4, z], [x - 3.6, 14.4, z], 0.07, col("#2b2f36"));
@@ -500,6 +512,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: who(id), x, y: -1.6, z, turn, pose: "sitB" });
   // On the sand, barefoot: six at it.
   for (const [i, [x, z]] of ([[288, -250], [296, -262], [304, -246], [310, -258], [294, -238], [306, -270]] as const).entries()) spots.push({ look: { ...who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
+  // By the big things near the gate (street-front.ts).
+  await streetFront(S, "field", rest);
+  for (const [id, x, y, z, turn, pose] of FRONT_WHO.field) stand(id, x, y, z, turn, pose);
   // Those who walk the street.
   stand("student", -17, 0.5, -20, Math.PI, "walk");
   stand("nurse", 18.4, 0.5, -30, Math.PI, "walk");
@@ -524,7 +539,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     shown.set(i, figs);
     group.add(figs.group);
-    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose }));
+    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -585,7 +600,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         court: { x0: 0, x1: 0, z0: 0, z1: 0 }, plaza: { x0: 0, x1: 0, z0: 0, z1: 0 }, boards: { x0: 0, x1: 0, z0: 0, z1: 0 }, sand: { x0: 0, x1: 0, z0: 0, z1: 0 }, pits: [],
         casters: S.casters,
         lamps,
-        spills: [...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
+        // (Where he comes in, light from the store's window and the sign over the street lies on the road: he stood in the dark there.)
+        spills: [{ at: [-7, 27], rx: 14, rz: 13, c: c3(2.7, 1.75, 0.8) }, { at: [2, 38], rx: 13, rz: 11, c: c3(1.5, 1.12, 0.66) }, ...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
         sun: H.sun,
       },
       pass.ground(),

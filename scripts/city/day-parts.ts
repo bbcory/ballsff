@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { cones, dots, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
-import { daylight, peopleNow, skyNow, whenDark, type DayLook } from "./town-day";
+import { daylight, peopleNow, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { drops, Umbrellas, weather, type Under } from "./rain";
 
 type Three = [number, number, number];
@@ -54,8 +54,8 @@ export class Passing {
     // (The low sun lies on the road longest; its long shadows fade before it goes.)
     this.tell((l) => {
       const tint = new THREE.Color(...l.tint);
-      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.85 * (l.gray ?? 0)));
-      g.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
+      g.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.22 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
+      g.dayAmb.copy(amb).multiply(new THREE.Color(...shadeTint(l))).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
       g.hazeDay.copy(DAY.haze).multiply(tint);
     });
     return g;
@@ -84,6 +84,7 @@ export class Passing {
   /** Light for the full players: the low sun and the sky, then the nearest lamp and the night. (The sun moves over to the lamp while neither shines.) */
   lights(lamp: Three): [THREE.DirectionalLight, THREE.HemisphereLight, THREE.DirectionalLight] {
     const key = new THREE.DirectionalLight("#ffe2b4", DAY.key), fill = new THREE.HemisphereLight("#cfe0ff", "#b08a6a", 1.25), back = new THREE.DirectionalLight("#ffd6a0", 0.8);
+    key.userData["key"] = true;
     back.position.set(8, 6, 12);
     const [sunC, lampC, skyD, skyN, lowD, lowN, backD, backN] = ["#ffe2b4", "#ffc58a", "#cfe0ff", "#5f7fc0", "#b08a6a", "#3a2a30", "#ffd6a0", "#7fa0e0"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
     this.tell((l) => {
@@ -91,7 +92,7 @@ export class Passing {
       if (up) key.position.set(this.sun[0] * 40, this.sun[1] * 40, this.sun[2] * 40), key.color.copy(sunC).multiply(tint);
       else key.position.set(...lamp), key.color.copy(lampC);
       key.intensity = up ? DAY.key * Math.min(1, (0.5 - l.n) / 0.35) : 2.4 * Math.min(1, (l.n - 0.5) / 0.4);
-      fill.color.copy(skyD).multiply(tint).lerp(skyN, l.n);
+      fill.color.copy(skyD).multiply(new THREE.Color(...shadeTint(l))).lerp(skyN, l.n);
       fill.groundColor.copy(lowD).multiply(tint).lerp(lowN, l.n);
       fill.intensity = 1.25 - 0.5 * l.n;
       back.color.copy(backD).multiply(tint).lerp(backN, l.n);

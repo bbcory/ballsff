@@ -10,6 +10,7 @@ import * as R from "@/components/rebuild/gameday/audio/room-makers";
 import { RoomPlan, seaFrom, till, type RoomName, type RoomThing } from "./city-rooms";
 import { footfall, TAKES_OF_A_STEP, type Floor } from "./city-steps";
 import * as M from "./corner-makers";
+import { beatAt, GONE, hearing } from "./corner-speaker";
 import { CornerPlan, PLACE, type Cue, type Thing } from "./corner-plan";
 
 /** Milliseconds of making between two breaths, and seconds that are planned ahead. */
@@ -21,6 +22,8 @@ const LOUD = 0.29;
 const STEP = 0.07;
 const DOOR = 0.11;
 /** How much of the street comes into a room: a screen of its own, or DRIP SHOP with its open door. */
+/** The loudspeaker on Coral Street, right beside it: under his steps and the voices. The "Background" slider turns it. */
+const BOX = 0.05;
 const INDOORS = 0.2;
 const IN_SHOP = 0.35;
 /** On Hoops Street the ball is beside him, not down the block. */
@@ -108,6 +111,8 @@ interface Desk {
   loops: Map<Loop, AudioBufferSourceNode>;
   /** The plan's clock, against the engine's. */
   zero: number;
+  /** The loudspeaker's loop, while he is where it can be heard. */
+  box?: { src: AudioBufferSourceNode; g: GainNode; side: StereoPannerNode | null } | undefined;
 }
 
 export class CornerSound {
@@ -142,6 +147,19 @@ export class CornerSound {
   /** Which part of town he is in. */
   at(part: string) {
     this.part = part;
+  }
+  /** Where he stands and looks from, and whether the dancers' hour has come (dark): for the loudspeaker. */
+  speaker(x: number, z: number, yaw: number, dark: boolean) {
+    this.ear = { x, z, yaw, dark };
+  }
+  private ear: { x: number; z: number; yaw: number; dark: boolean } | null = null;
+  /** Its loop is made the first time he comes near it after dark. */
+  private blocked = false;
+  /** Before any tap, while the street loads: the engine is built, asleep, so that the first tap only has to wake it. */
+  ready() {
+    if (typeof window === "undefined") return;
+    this.keeper ??= this.keep();
+    this.keeper.ready();
   }
   /** It is on (whether or not the phone lets it be heard this moment). */
   get playing() {
@@ -332,6 +350,7 @@ export class CornerSound {
       ...(Object.keys(KINDS) as Thing[])
         .filter(fits)
         .flatMap((k) => KINDS[k].map((_, i) => [`${k}:${i}`, i] as const)),
+      ...(this.blocked ? [["block:0", 0] as const] : []),
       ["comes:0", 1] as const,
       ["goes:0", 1] as const,
       ...(Object.keys(LIFE) as Life[]).flatMap((k) =>
@@ -348,6 +367,7 @@ export class CornerSound {
   }
   private maker(key: string): Maker {
     const [k = "", i = "0"] = key.split(":");
+    if (k === "block") return M.block;
     if (k === "comes") return M.tramComes;
     if (k === "goes") return M.tramGoes;
     return (
@@ -443,6 +463,7 @@ export class CornerSound {
     d.out.gain.setTargetAtTime(0, t, 0.08);
     setTimeout(() => {
       for (const s of d.loops.values()) s.stop();
+      d.box?.src.stop();
       d.out.disconnect();
       d.near.disconnect();
       d.inside.disconnect();
@@ -553,6 +574,7 @@ export class CornerSound {
     for (const c of this.rooms.next(ctx.currentTime + AHEAD))
       this.inRoom(d, c.what, c.at, c.vol, c.pan);
     d.near.gain.value = volumeOf("game");
+    this.box(d);
     for (const k of Object.keys(LOOPS) as Loop[]) {
       const l = LOOPS[k];
       if (d.loops.has(k) || (l.night && !this.isNight)) continue;
@@ -574,6 +596,34 @@ export class CornerSound {
     }
     for (const c of this.plan.next(ctx.currentTime - d.zero + AHEAD, this.isNight)) this.play(d, c);
   };
+  private box(d: Desk) {
+    const e = this.ear;
+    const h = e && e.dark && this.part === "coral" && !this.indoors ? hearing(e.x, e.z, e.yaw) : null;
+    const t = d.ctx.currentTime;
+    if (h && h.far < GONE + 30 && !this.blocked) (this.blocked = true), this.prepare();
+    if (!h || h.gain <= 0) {
+      if (!d.box) return;
+      d.box.g.gain.setTargetAtTime(0, t, 0.2);
+      d.box.src.stop(t + 1.2);
+      d.box = undefined;
+      return;
+    }
+    if (!d.box) {
+      const b = this.buffer(d, "block:0", M.BOX_RATE);
+      if (!b) return;
+      const [src, g] = [d.ctx.createBufferSource(), d.ctx.createGain()];
+      (src.buffer = b), (src.loop = true), (g.gain.value = 0);
+      const side = d.ctx.createStereoPanner ? d.ctx.createStereoPanner() : null;
+      const last = src.connect(g);
+      (side ? last.connect(side) : last).connect(d.inside);
+      src.addEventListener("ended", () => g.disconnect());
+      src.start(0, beatAt(performance.now() / 1000));
+      d.box = { src, g, side };
+    }
+    d.box.g.gain.setTargetAtTime(BOX * h.gain, t, 0.15);
+    d.box.side?.pan.setTargetAtTime(h.pan, t, 0.15);
+    (globalThis as { __corner?: unknown[] }).__corner?.push([+t.toFixed(2), "speaker", +(BOX * h.gain).toFixed(3), +h.pan.toFixed(2)]);
+  }
   private play(d: Desk, c: Cue) {
     // (Never the same one twice running, and of those that are made.)
     const have = KINDS[c.what].map((_, i) => i).filter((i) => this.has(`${c.what}:${i}`));

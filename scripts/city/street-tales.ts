@@ -11,7 +11,7 @@ import { asParent } from "./city-home";
 import { ghostly } from "./ghost";
 import { alive } from "./full";
 import { setLou } from "./lou-stand";
-import { turnIn } from "./notice";
+import { type Arm, setArm, WAYS } from "./stances";
 import { type FullPerson, FULL, wear } from "./people";
 import { PANEL, type Panel, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
@@ -26,18 +26,23 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     near: 7.5,
     after: R,
     by: [-5, 7, 8],
-    who: { lou: "lou" },
+    who: { lou: "lou", quade: "tv" },
     body: { lou: "city-lou" },
     seen: [
       { says: /wiped off Lou's board|back on the board/, shot: "board" },
-      { says: /^It's the same fish/, shot: "board" },
+      { says: /^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
+      { says: /^The big screen/, shot: "tv" },
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
-      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
+      // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
+      tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
+      // Sideways the board; upright it is Lou's face (the board was just shown, and from it they are turned away).
+      fish: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 38 } },
+      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [15.4, 5, 17], to: [17.7, 3.8, 4], deg: 58 } },
     },
   },
   // By the court's fence, going left by herself.
@@ -51,7 +56,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     body: { junie: "tale-junie" },
     seen: [{ says: /^She shows you|^She is still there|^She waits/, shot: "play" }],
     shots: {
-      all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { deg: 58 } },
+      all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { to: [9.8, 3.6, -17.3], deg: 72 } },
       junie: { from: [6, 5.5, -20.3], to: [13.2, 4.3, -17.5], deg: 26 },
       you: { from: [12.4, 4.6, -15.6], to: [7.2, 5.2, -17.2], deg: 36, up: { deg: 54 } },
       play: { from: [7.2, 4.9, -24.4], to: [13, 2.5, -17.3], deg: 36, up: { deg: 56 } },
@@ -69,9 +74,9 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     seen: [{ says: /chalked out/, shot: "panel" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
-      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34 },
+      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
       you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
-      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { deg: 60 } },
+      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
     },
   },
   // Up on the balcony over his own door, on the phone, with him down on the pavement.
@@ -89,30 +94,61 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     shots: {
       all: { from: [-2.4, 6.6, -38], to: [-19.6, 9.6, -24.6], deg: 46, up: { from: [2, 7, -36], deg: 66 } },
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
-      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { deg: 52 } },
+      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { from: [-22.4, 7.2, -22], deg: 52 } },
     },
   },
 };
 
 /** A phone at the ear: where the right hand is for it (heights), and the thing itself in the hand. */
 const EAR: [number, number, number] = [-0.085, 0.915, 0.05];
-/** The same on a head that turns (from the head's own joint, heights). */
-const BY_HEAD = new THREE.Vector3(-0.112, 0.012, 0.01);
-export function phone(ath: Athlete, head = false): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.3), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
+export function phone(ath: Athlete): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.33), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
   m.userData["moves"] = true;
-  if (head) {
-    ath.bones[BI.head]!.add(m);
-    m.position.copy(BY_HEAD).multiplyScalar(ath.H);
-    m.position.x += 0.012 * ath.H;
-    m.position.y += 0.02 * ath.H;
-    m.rotation.set(0.35, 0, -0.12);
-    return m;
-  }
   ath.root.add(m);
   m.position.set((EAR[0] - 0.004) * ath.H, (EAR[1] + 0.02) * ath.H, (EAR[2] - 0.012) * ath.H);
   m.rotation.set(0.35, 0, -0.12);
   return m;
+}
+/** Where the wrist is for it, from the head's own joint (heights): before the jaw, not at the ear itself, or the arm would have to fold shut. */
+const WRIST = new THREE.Vector3(-0.142, -0.035, 0.092);
+/** The same for his own head, which is larger: further out and back, or the hand is before his eye. */
+const HIS = new THREE.Vector3(-0.172, -0.05, 0.05);
+const _at = new THREE.Vector3();
+/**
+ * The right arm up with the phone, `k` of the way from how it hangs: the elbow down and a little forward, the turn of the palm spread along the forearm, the fingers up behind the
+ * phone. (Pulled there by the wrist alone the elbow folded into a corner, and the sleeve and the wrist stood open.)
+ */
+export function toEar(ath: Athlete, k = 1, wrist = WRIST): void {
+  if (k <= 0) return;
+  ath.root.updateMatrixWorld(true);
+  ath.root.worldToLocal(ath.bones[BI.head]!.localToWorld(_at.copy(wrist).multiplyScalar(ath.H))).divideScalar(ath.H);
+  armTo(ath, 1, { at: [_at.x, _at.y, _at.z], elbow: [-0.45, -1, 0.35], palm: [1, 0.05, -0.25], along: [0.2, 0.94, -0.28] }, k);
+}
+/** One arm there, `k` of the way from how it is. */
+function armTo(ath: Athlete, s: 0 | 1, to: Arm, k: number): void {
+  const arm = (s ? [BI.armn, BI.foren, BI.twistn, BI.handn] : [BI.armp, BI.forep, BI.twistp, BI.handp]).map((i) => ath.bones[i]!), was = arm.map((b) => b.quaternion.clone());
+  setArm(ath, s, to);
+  if (k < 1) arm.forEach((b, i) => b.quaternion.copy(was[i]!.slerp(b.quaternion, k)));
+  ath.root.updateMatrixWorld(true);
+}
+/** His own arm with it: the phone lies in the hand, between palm and ear, wherever his head and hand go. */
+export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
+  // (Fingers round it.)
+  ath.shape[1] = k > 0 ? "fist" : "easy";
+  if (ath.hasFingers) (ath as unknown as { fingers(k: number): void }).fingers(1);
+  toEar(ath, k, HIS);
+  // (The other arm hangs: ready to play, as the game has it, its hand floated before his hip.)
+  if (k > 0) armTo(ath, 0, WAYS.easy.arms[0], k);
+  if (it.parent !== ath.root) ath.root.add(it);
+  const [mid, out] = [new THREE.Vector3(), new THREE.Vector3()];
+  ath.palm(1, mid, out);
+  const along = ath.bones[BI.fingn]!.getWorldPosition(new THREE.Vector3()).sub(ath.bones[BI.handn]!.getWorldPosition(new THREE.Vector3())).normalize();
+  const flat = out.clone().addScaledVector(along, -out.dot(along)).normalize();
+  // (The box is thin across x, long along y.)
+  const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(flat, along, flat.clone().cross(along)));
+  it.quaternion.copy(ath.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
+  it.position.copy(ath.root.worldToLocal(mid.addScaledVector(flat, 0.07).addScaledVector(along, 0.24)));
+  it.updateMatrixWorld(true);
 }
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
 export interface Cast { room: TownRoom; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
@@ -145,7 +181,7 @@ export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D,
   one.ath.root.position.set(x, y, z);
   one.ath.root.rotation.y = turn;
   one.step(1 / 60, 0);
-  if (p.reach?.[1] === EAR) phone(one.ath);
+  if (p.reach?.[1] === EAR) toEar(one.ath), phone(one.ath);
   ghostly(one.ath.root);
   const thing = c.with?.();
   if (thing) {
@@ -201,15 +237,10 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
     return {
       him(ath, dt) {
         k = Math.min(1, Math.max(0, k + (over ? -dt : dt) * 2));
-        it ??= phone(ath, true);
-        it.visible = k > 0.9;
-        ath.stretch(1, ath.bones[BI.head]!.localToWorld(BY_HEAD.clone().multiplyScalar(ath.H)), k * k * (3 - 2 * k));
-        // (Fingers up along the phone, not across his mouth.)
-        ath.root.updateMatrixWorld(true);
-        const hand = ath.bones[BI.handn]!, a = hand.getWorldPosition(new THREE.Vector3()), b = ath.bones[BI.fingn]!.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
-        const up = new THREE.Vector3(0.15, 1, 0.12).transformDirection(ath.bones[BI.head]!.matrixWorld);
-        const by = new THREE.Vector3().crossVectors(b, up);
-        if (by.length() > 0.01) turnIn(hand, by.normalize(), b.angleTo(up) * k);
+        it ??= phone(ath);
+        // (In his hand from the pocket on, not out of the air at his ear.)
+        it.visible = k > 0.25;
+        calls(ath, it, k * k * (3 - 2 * k));
         if (over && k === 0) it.removeFromParent();
       },
       ends: () => void ((over = true), it?.removeFromParent()),

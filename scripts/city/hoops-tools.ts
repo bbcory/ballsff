@@ -14,7 +14,7 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
-import { CityFigures, facedSpot, strideOf, type Spot } from "./figures";
+import { CityFigures, facedSpot, strideOf, type Spot, standsAs } from "./figures";
 import type { Swap } from "./near-far";
 import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
@@ -316,7 +316,7 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
     const figs = new CityFigures(list, lit(i), keep, night, o.live);
     group.add(figs.group);
-    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose }));
+    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;

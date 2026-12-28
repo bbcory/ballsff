@@ -98,7 +98,7 @@ export class Twin {
   private b = new Mass();
   constructor(private h: Hours) {}
   /** `glow` = what it gives off at night (brighter than white glows), in place of what the night's light makes of it. */
-  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color; dayGlow?: THREE.Color | Paint } = {}): this {
+  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color | Paint; dayGlow?: THREE.Color | Paint } = {}): this {
     const [day, night] = this.h.paints(base, o.k ?? 1);
     this.a.add(g.clone(), o.dayGlow ?? day, at);
     this.b.add(g, o.glow ?? night, at);
@@ -138,6 +138,7 @@ const _c = new THREE.Color();
  * Flat pictures standing in the world, lit for both hours, one draw. A picture's see-through channel says how much of
  * it shines at night (windows, signs); `glow` is the color of that shine for one piece.
  */
+const DIRT = new THREE.Color(0.55, 0.5, 0.45);
 export class Faces {
   private pos: number[] = [];
   private uv: number[] = [];
@@ -154,6 +155,7 @@ export class Faces {
     const [nx, ny] = [Math.max(1, Math.ceil(wide / cell)), Math.max(1, Math.ceil(tall / cell))];
     _n.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).cross(_p.set(p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2])).normalize();
     const n = _n.clone();
+    const foot = p0[1] <= 1 && tall >= 4 && Math.abs(n.y) < 0.3 && !o.glow;
     const [day, night] = this.h.paints(o.tint ?? WHITE, o.k ?? 1);
     const g = o.glow ?? NONE;
     const [s0, s1] = o.sway ?? [0, 0];
@@ -166,6 +168,8 @@ export class Faces {
       if (o.flat) this.day.push(o.flat.r, o.flat.g, o.flat.b);
       else {
         day(_p, n, _c);
+        // (Dirt rises a few feet up whatever stands on the ground: no more triangles, only the bottom row of its light.)
+        if (j === 0 && foot) _c.multiply(DIRT);
         this.day.push(_c.r, _c.g, _c.b);
       }
       if (o.flatNight) this.night.push(o.flatNight.r, o.flatNight.g, o.flatNight.b);
@@ -217,9 +221,11 @@ export class Faces {
           vec3 p = position;
           vSw = (modelMatrix * vec4(position, 1.0)).xyz;
           // (What the wind moves: more of it the further out along the piece.)
-          p.x += sin(t * 1.9 + p.z * 0.31 + p.y * 0.7) * aSway;
-          p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * aSway * 0.45;
-          p.z += sin(t * 1.3 + p.x * 0.5) * aSway * 0.5;
+          // (It comes in gusts that run up the street: calm, then everything leans the same way, one after the other.)
+          float gust = smoothstep(0.1, 1.0, 0.5 + 0.32 * sin(t * 0.43 + position.z * 0.03) + 0.18 * sin(t * 1.07 + position.z * 0.05 + 1.3)), blow = aSway * (0.65 + 1.15 * gust);
+          p.x += (sin(t * 1.9 + p.z * 0.31 + p.y * 0.7) + 0.9 * gust) * blow;
+          p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * blow * 0.45;
+          p.z += sin(t * 1.3 + p.x * 0.5) * blow * 0.5;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           ${thin === true ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz;" : ""} ${thin ? THING_BODY : ""}
         }`,

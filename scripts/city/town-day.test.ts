@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_LONG, hourAt, lookAt, plain, sunAt } from "./town-day";
+import { DAY_LONG, hourAt, lookAt, pace, plain, shadeTint, sunAt } from "./town-day";
 
 describe("the town's own day", () => {
   it("a whole one takes twenty minutes", () => {
@@ -43,5 +43,19 @@ describe("the town's own day", () => {
     expect(sunAt(lookAt(0), SUN).much).toBe(0);
     // (No jump of the shadow in a tenth of a second.)
     for (let h = 0; h < 24; h += 24 / 12000) expect(Math.abs(sunAt(lookAt(h + 24 / 12000), SUN).much - sunAt(lookAt(h), SUN).much)).toBeLessThan(0.02);
+  });
+  it("lets the golden hour last, and nothing else", () => {
+    let [h, secs] = [17, 0];
+    while (h < 19.8) (h = hourAt(0.1 * pace(h), h)), (secs += 0.1);
+    expect(secs).toBeGreaterThan(210);
+    expect(secs).toBeLessThan(260);
+    for (const q of [0, 6, 12, 16, 20.5]) expect(pace(q)).toBe(1);
+  });
+  it("keeps the evening's gold for what the sun reaches: the shade is cool, and by day and night as it was", () => {
+    const l = lookAt(18.6), cool = shadeTint(l);
+    expect(l.tint[0] / l.tint[2]).toBeGreaterThan(1.6);
+    expect(cool[2]).toBeGreaterThan(cool[0]);
+    for (const h of [0, 12, 16]) expect(shadeTint(lookAt(h))).toEqual(lookAt(h).tint);
+    for (let h = 0; h < 24; h += 0.002) shadeTint(lookAt(h)).forEach((v, i) => expect(Math.abs(v - shadeTint(lookAt(h + 0.002))[i]!)).toBeLessThan(0.01));
   });
 });

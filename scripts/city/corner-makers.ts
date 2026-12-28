@@ -308,3 +308,45 @@ export function* music(r: Rand): Making {
   }
   return o;
 }
+
+/** Sound per second for the loudspeaker on Coral Street. */
+export const BOX_RATE = 16000;
+/**
+ * What plays from the loudspeaker by the court: eight bars of our own at the dancers' 114 a minute (corner-speaker.ts). A soft kick on every step,
+ * claps on two and four, a shaker between, a round bass and an electric piano. Warm and plain, and it goes round without a seam.
+ */
+export function* block(r: Rand): Making {
+  const beat = 60 / 114, o = new Float32Array(Math.round(32 * beat * BOX_RATE));
+  const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+  const put = (at: number, long: number, wave: (t: number) => number) => {
+    const n0 = Math.round(at * BOX_RATE), N = Math.round(long * BOX_RATE);
+    // (Written round the end: what still rings goes on at the beginning. Its own last samples fade, so that nothing clicks.)
+    for (let i = 0; i < N; i++) o[(n0 + i) % o.length]! += wave(i / BOX_RATE) * Math.min(1, (N - i) / 200);
+  };
+  const note = (at: number, m: number, long: number, amp: number, parts: readonly number[]) =>
+    put(at, long, (t) => {
+      let x = 0;
+      for (let k = 0; k < parts.length; k++) x += Math.sin(2 * Math.PI * hz(m) * (k + 1) * t) * parts[k]!;
+      return x * amp * Math.min(1, t / 0.008) * Math.exp((-3 * t) / long);
+    });
+  const chords = [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 67]], [38, [57, 60, 62, 65]], [43, [55, 59, 62, 65]]] as const;
+  const tune = [null, 72, null, 69, 71, null, 67, null, null, 69, 72, null, 74, null, 71, null] as const;
+  for (let k = 0; k < 32; k++) {
+    yield;
+    const t = k * beat, bar = Math.floor(k / 4), [root, up] = chords[bar % 4]!;
+    let phase = 0;
+    put(t, 0.2, (s) => ((phase += (2 * Math.PI * (48 + 50 * Math.exp(-s / 0.03))) / BOX_RATE), Math.sin(phase) * 0.5 * Math.min(1, s / 0.003) * Math.exp(-s / 0.07)));
+    let was = 0;
+    if (k % 2) put(t, 0.13, (s) => { const x = r() * 2 - 1, y = x - was * 0.6; was = x; return y * 0.11 * Math.min(1, s / 0.002) * Math.exp(-s / 0.035); });
+    put(t + beat / 2, 0.07, (s) => { const x = r() * 2 - 1, y = x - was; was = x; return y * 0.035 * Math.min(1, s / 0.006) * Math.exp(-s / 0.022); });
+    if (k % 4 === 0) note(t, root, beat * 0.9, 0.3, [1, 0.3]);
+    if (k % 4 === 1) note(t + beat / 2, root, beat * 0.5, 0.22, [1, 0.3]);
+    if (k % 4 === 2) note(t + beat / 2, root + 12, beat * 0.45, 0.16, [1, 0.25]);
+    if (k % 4 === 3) note(t, root + 7, beat * 0.8, 0.22, [1, 0.3]);
+    if (k % 2) for (const m of up) note(t + beat / 2, m, beat * 1.1, 0.055, [1, 0.3, 0.1]);
+    // (The second time round somebody hums a little line over it.)
+    const m = k >= 16 ? tune[k - 16]! : null;
+    if (m !== null) note(t, m, beat * 1.2, 0.09, [1, 0.2, 0.05]);
+  }
+  return o;
+}

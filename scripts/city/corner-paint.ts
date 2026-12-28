@@ -58,6 +58,20 @@ export function worn(c: C2, w: number, h: number, seed: number, k = 1) {
     c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r());
   }
 }
+/** A picture painted on a brick wall, not on card: the joints show through it, and it has come away at the foot and in places. */
+export function joints(c: C2, w: number, h: number, seed: number, rowH = 7) {
+  const r = roll(seed), bw = rowH * 2.9;
+  c.fillStyle = "rgba(52,36,28,0.26)";
+  for (let y = 0, row = 0; y < h; y += rowH, row++) {
+    c.fillRect(0, y, w, 1.1);
+    for (let x = row % 2 ? -bw / 2 : 0; x < w; x += bw) c.fillRect(x, y, 1.1, rowH);
+  }
+  for (let i = 0; i < w / 9; i++) {
+    const [x, y] = [r() * w, r() < 0.65 ? h - r() * r() * h * 0.2 : r() * h];
+    c.fillStyle = `rgba(150,92,70,${0.55 + r() * 0.35})`;
+    c.fillRect(Math.round(x / bw) * bw, Math.floor(y / rowH) * rowH + 1, bw * (r() < 0.7 ? 0.5 : 1) - 1, rowH - 1.5);
+  }
+}
 /** Dirt run down from an edge by years of rain. */
 export function streaks(c: C2, x: number, y: number, w: number, len: number, seed: number, a = 0.1) {
   const r = roll(seed);
@@ -551,6 +565,7 @@ export function walls(a: Atlas): Looks {
     c.globalAlpha = 1;
     word(c, "BAY", w * 0.8, h * 0.28, h * 0.3, CREAM, { out: INK, outW: 0.18 });
     word(c, "BALL", w * 0.8, h * 0.62, h * 0.3, SUN, { out: INK, outW: 0.18 });
+    joints(c, w, h, 107, 6);
     worn(c, w, h, 103, 1.4);
     streaks(c, 0, 0, w, 90, 105, 0.16);
   });

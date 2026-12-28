@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { shines } from "./lamp-light";
 import * as THREE from "three";
 import { standIns } from "./sun";
 import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
@@ -10,7 +11,7 @@ import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT } from "./corner-road";
+import { ASPHALT, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers. */
@@ -105,7 +106,7 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
     kind(255, all);
     // Old tar: patches, cracks poured shut, bands where wheels ran.
     for (let i = 0; i < 16; i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "90,88,86"},${0.16 + r() * 0.14})`;
+      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "32,30,32"},${0.16 + r() * 0.14})`;
       c.fillRect(-12 + r() * 17, -230 + r() * 250, 3 + r() * 6, 4 + r() * 14);
     }
     c.strokeStyle = "rgba(18,18,20,0.7)";
@@ -117,7 +118,9 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       for (let i = 0; i < 7; i++) c.lineTo((x += r() * 3 - 1.5), (z += 2 + r() * 4));
       c.stroke();
     }
+    behind(c, 14);
     p.paint.road(c, r, kind);
+    roadWear(c, roll(37), 14);
     for (const s of p.walks) {
       c.fillStyle = "#b9ad9c";
       c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -125,7 +128,8 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       c.strokeStyle = "#d6cfc2";
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
-      for (let i = 0; i < 40; i++) {
+      walkWear(c, s);
+      for (let i = 0; i < 80; i++) {
         c.fillStyle = `rgba(40,36,34,${0.12 + r() * 0.16})`;
         c.fillRect(s.x0 + 1 + r() * (s.x1 - s.x0 - 2), s.z0 + 1 + r() * (s.z1 - s.z0 - 2), 0.3 + r() * 0.3, 0.4 + r() * 0.5);
       }
@@ -311,6 +315,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["shines"] = shines(p);
   mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }

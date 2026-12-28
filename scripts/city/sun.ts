@@ -8,6 +8,7 @@
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
 import * as THREE from "three";
+import { DUSK } from "./dusk";
 import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
@@ -17,6 +18,8 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 /** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
 export const SUNU = {
   sunOn: { value: 0 },
+  duskShade: DUSK.shade,
+  duskWalls: DUSK.walls,
   sunStill: { value: null as THREE.DepthTexture | null },
   sunLive: { value: null as THREE.DepthTexture | null },
   sunStillM: { value: new THREE.Matrix4() },
@@ -40,7 +43,7 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
 float underFeet(vec3 w) {
   float k = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -56,17 +59,33 @@ float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
   return (texture(map, vec3(p.xy, z)) * 2.0 + texture(map, vec3(p.xy + vec2(s, s * 0.4), z)) + texture(map, vec3(p.xy - vec2(s, s * 0.4), z))
     + texture(map, vec3(p.xy + vec2(-s * 0.4, s), z)) + texture(map, vec3(p.xy - vec2(-s * 0.4, s), z))) / 6.0;
 }
+// (What stands still: nine looks two dots apart, so its edge runs smoothly; five further apart left steps in it, like teeth on the road.)
+float sunSoft(highp sampler2DShadow map, mat4 m, vec3 w) {
+  vec3 p = (m * vec4(w, 1.0)).xyz;
+  if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
+  float z = p.z - 0.0006, k = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) k += texture(map, vec3(p.xy + vec2(float(i), float(j)) * 0.0014, z)) * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
+  return k / 16.0;
+}
 float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
 float sunAt(vec3 w) {
   if (sunOn < 0.5) return 0.0;
-  return 1.0 - min(sunLook(sunStill, sunStillM, w), sunLook(sunLive, sunLiveM, w));
+  float k = sunSoft(sunStill, sunStillM, w);
+  return 1.0 - (k > 0.0 ? min(k, sunLook(sunLive, sunLiveM, w)) : 0.0);
 }
+// (How much real shadow lies on w, looked up at the spot at. Out of its reach nothing is looked up: that was half the cost of every dot far off.)
+float sunShade(vec3 w, vec3 at) { float k = sunIn(w); return k > 0.0 ? k * sunAt(at) : 0.0; }
 const vec3 SUN_SHADE = vec3(0.48, 0.57, 0.82);
 // (Walls and paint are brighter than the ground before the screen: their shade has to go further to read the same.)
 const vec3 SUN_DEEP = vec3(0.34, 0.39, 0.58);
 /** Where the sun lands, warmer and brighter; what looks away from it, cooler. */
-const vec3 SUN_WARM = vec3(1.18, 1.09, 0.94);
-const vec3 SUN_COOL = vec3(0.6, 0.66, 0.86);
+const vec3 SUN_WARM = vec3(1.42, 1.2, 0.9);
+const vec3 SUN_COOL = vec3(0.52, 0.62, 0.86);
+/** Color is strongest right where light turns to shade: dim 0 in the sun, 1 in the shade. */
+vec3 sunEdge(vec3 c, float dim) {
+  float edge = 4.0 * dim * (1.0 - dim);
+  return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.32 * edge), vec3(0.0)) * mix(vec3(1.0), vec3(1.02, 0.97, 0.94), edge);
+}
 // (The paint can be far brighter than white: shade is laid on what the screen would have shown, or it would not be seen.)
 vec3 sunLit(vec3 c, vec3 w) {
   if (sunOn < 0.5) return c;
@@ -75,8 +94,9 @@ vec3 sunLit(vec3 c, vec3 w) {
   if (dot(n, cameraPosition - w) < 0.0) n = -n;
   // (Two tones to a house from any distance, by which way a wall looks; the real shadow only near him.)
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
-  float thrown = k > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
-  return mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), max(thrown, 1.0 - face));
+  float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
+  float dim = max(thrown, 1.0 - face);
+  return sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
 }
 `;
 
@@ -131,7 +151,8 @@ const make = (size: number): Map => {
   const depth = new THREE.DepthTexture(size, size);
   depth.compareFunction = THREE.LessEqualCompare;
   depth.minFilter = depth.magFilter = THREE.LinearFilter;
-  return { target: new THREE.WebGLRenderTarget(size, size, { depthTexture: depth }), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900) };
+  // (Only the depth is ever read; the color a target must have is one channel: 7 MB less than four on the far map.)
+  return { target: new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, format: THREE.RedFormat }), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900) };
 };
 
 let maps: { still: Map; live: Map } | null = null;
@@ -187,6 +208,10 @@ const moving = new Set<THREE.Object3D>();
 const toes = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
 export function sunHim(root: THREE.Object3D, bones: readonly THREE.Object3D[]) {
   moving.add(root);
+  root.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) selfOf(m).value = 1;
+  });
   // (The bones carry no names: the two feet are known by their place in the list.)
   toes.set(root, [bones[BONES.indexOf("footp")]!, bones[BONES.indexOf("footn")]!]);
 }
@@ -324,6 +349,21 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   SUNU.sunOn.value = 1;
 }
 
+/** 1 on his own materials only: the side of him the sun is on is lit up (sunHim). */
+export const selfOf = (m: THREE.Material): { value: number } => (m.userData["sunSelf"] ??= { value: 0 }) as { value: number };
+
+/**
+ * His sunny side, brighter, with a warm line down that outline: nothing is ever made darker, and the face of him keeps the
+ * colour he picked. Less on what is already light, or a cream shirt burns out. Gone in a house's shadow and after dark.
+ */
+const SUN_SIDE = `if (sunSelf > 0.5 && sunOn > 0.5) {
+    float side = clamp((viewMatrix * vec4(sunWay, 0.0)).x * 4.0, -1.0, 1.0);
+    float lit = smoothstep(-0.15, 0.8, dot(normal, normalize(vec3(side * 0.9, 0.35, 0.25)))) * (1.0 - sunK);
+    gl_FragColor.rgb *= 1.0 + 0.8 * lit * (1.0 - 0.6 * smoothstep(0.55, 0.95, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));
+    float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.6) * smoothstep(0.1, 0.75, normal.x * side) * (1.0 - sunK);
+    gl_FragColor.rgb += (gl_FragColor.rgb * 0.7 + 0.1) * rim * vec3(1.0, 0.82, 0.52);
+  }`;
+
 /** Makes a lit material (people, him) take the shadow. Safe to call twice. */
 export function takesSun(root: THREE.Object3D) {
   root.traverse((o) => {
@@ -334,10 +374,10 @@ export function takesSun(root: THREE.Object3D) {
       const [was, key] = [m.onBeforeCompile.bind(m), m.customProgramCacheKey.bind(m)];
       m.onBeforeCompile = (s, r) => {
         was(s, r);
-        Object.assign(s.uniforms, SUNU);
+        Object.assign(s.uniforms, SUNU, { sunSelf: selfOf(m) });
         s.vertexShader = "varying vec3 vSunW;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSunW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
         // (On him the whole body darkens in a house's shadow, whichever way a piece of him looks.)
-        s.fragmentShader = "varying vec3 vSunW;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));");
+        s.fragmentShader = "varying vec3 vSunW;\nuniform float sunSelf;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  float sunK = sunShade(vSunW, vSunW + sunWay * 0.45);\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunK);\n  " + SUN_SIDE);
       };
       m.customProgramCacheKey = () => key() + "|sun";
       m.needsUpdate = true;

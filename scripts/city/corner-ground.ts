@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
@@ -12,7 +13,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt } from "./corner-road";
+import { ASPHALT, roadArt, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -93,7 +94,7 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(255,245,230,0.05)";
     c.fillRect(-7, all.z0, 14, AREA.d);
     for (let i = 0; i < 9; i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "90,88,86"},${0.18 + r() * 0.14})`;
+      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "32,30,32"},${0.18 + r() * 0.14})`;
       c.fillRect(-11 + r() * 16, -200 + r() * 220, 3 + r() * 6, 4 + r() * 14);
     }
     // The side street, with the tram's rails set in a strip of concrete.
@@ -109,6 +110,10 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
+    behind(c, 17);
+    // A crossing just behind where one arrives, worn where the wheels go: bars as wide as a man.
+    c.fillStyle = "rgba(243,230,204,0.85)";
+    for (let x = -11; x < 11; x += 3) c.fillRect(x, 21, 1.7, 7.5);
     // The crossings: wide bars, worn where everybody walks.
     c.fillStyle = "rgba(244,238,220,0.86)";
     for (let x = -10.5; x < 11; x += 3.6) c.fillRect(x, -73, 1.9, 8);
@@ -139,20 +144,13 @@ function painting(p: GroundPlan): Atlas {
       c.stroke();
     }
     // A trench somebody cut across for a pipe and filled a shade lighter; the paint's chipped where the kerb is bumped.
-    c.fillStyle = "rgba(112,108,102,0.5)";
+    c.fillStyle = "rgba(10,10,13,0.75)";
     c.fillRect(-12, -13.2, 24, 1.6);
     c.fillStyle = "rgba(30,30,33,0.5)";
     c.fillRect(-12, -13.3, 24, 0.22);
     c.fillRect(-12, -11.7, 24, 0.22);
-    // Where the wheels run: two darker bands each way, and the curve of whoever turned into Gull Lane too fast.
-    for (const x of [-8.6, -3.4, 3.4, 8.6]) {
-      const band = c.createLinearGradient(x - 1.1, 0, x + 1.1, 0);
-      band.addColorStop(0, "rgba(22,22,25,0)");
-      band.addColorStop(0.5, "rgba(22,22,25,0.2)");
-      band.addColorStop(1, "rgba(22,22,25,0)");
-      c.fillStyle = band;
-      c.fillRect(x - 1.1, all.z0, 2.2, AREA.d);
-    }
+    // Where the wheels run, what lies along the kerbs; and the curve of whoever turned into Gull Lane too fast.
+    roadWear(c, roll(37), 12, all.z0, all.z0 + AREA.d);
     c.strokeStyle = "rgba(14,14,16,0.42)";
     c.lineWidth = 0.55;
     for (const k of [0, 5.2]) {
@@ -206,6 +204,53 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "#d9c7a0";
     c.fillRect(p.sand.x0, p.sand.z0, p.sand.x1 - p.sand.x0, p.sand.z1 - p.sand.z0);
     kind(85, p.sand);
+    {
+      // A beach that has been used: wet and dark where the water reaches, the tide's line of weed, raked ripples, trails of
+      // feet, a few towels and a court pegged out. Big enough to be read from the street.
+      const { x0, x1, z0, z1 } = p.sand, w = x1 - x0, d = z1 - z0, r2 = roll(53);
+      c.fillStyle = "rgba(120,92,58,0.55)";
+      c.fillRect(x0, z0, w, 9);
+      c.fillRect(x1 - 6, z0, 6, d);
+      c.strokeStyle = "rgba(84,66,40,0.75)";
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(x0, z0 + 11);
+      for (let x = x0 + 3; x <= x1; x += 3) c.lineTo(x, z0 + 11 + r2() * 3 - 1.5);
+      c.stroke();
+      c.strokeStyle = "rgba(150,122,82,0.4)";
+      c.lineWidth = 0.55;
+      for (let z = z0 + 17; z < z1; z += 4.5) {
+        c.beginPath();
+        c.moveTo(x0, z);
+        for (let x = x0 + 4; x <= x1; x += 4) c.quadraticCurveTo(x - 2, z + r2() * 2.4 - 1.2, x, z);
+        c.stroke();
+      }
+      c.fillStyle = "rgba(96,74,46,0.6)";
+      for (let k = 0; k < 7; k++) {
+        let [x, z] = [x0 + r2() * w, z0 + 14 + r2() * (d - 20)];
+        const [dx, dz] = [r2() * 2.4 - 1.2, r2() * 2.4 - 1.2];
+        for (let i = 0; i < 14; i++) {
+          c.fillRect(x + (i % 2) * 0.7, z, 0.45, 0.75);
+          x += dx;
+          z += dz;
+        }
+      }
+      c.strokeStyle = "#f4f0e4";
+      c.lineWidth = 0.35;
+      c.strokeRect(x0 + 6, z0 + 24, 18, 32);
+      c.beginPath();
+      c.moveTo(x0 + 6, z0 + 40);
+      c.lineTo(x0 + 24, z0 + 40);
+      c.stroke();
+      ["#c4604a", "#1f6f6b", "#d9a23c", "#3d6fb0", "#c4604a"].forEach((fill, i) => {
+        const [x, z] = [x0 + 2 + ((i * 7.3) % (w - 8)), z0 + 16 + ((i * 29) % (d - 26))];
+        c.fillStyle = fill;
+        c.fillRect(x, z, 3, 6);
+        c.fillStyle = "#f3e6cc";
+        c.fillRect(x, z + 1.4, 3, 0.8);
+        c.fillRect(x, z + 3.8, 3, 0.8);
+      });
+    }
     // The pavements: warm concrete with a pale kerb stone along the road.
     for (const s of p.walks) {
       c.fillStyle = "#d6bd98";
@@ -215,6 +260,7 @@ function painting(p: GroundPlan): Atlas {
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
     }
+    for (const s of p.walks) walkWear(c, s);
     litter(c, roll(19), p.walks);
     // Where the pavement dips to the crossings: pads of yellow studs. The kerb painted red by the hydrant, yellow where the tram stops.
     for (const [x, z, w, d] of [[-14.4, -72.6, 2.4, 6.8], [12, -72.6, 2.4, 6.8], [-14.4, -100.6, 2.4, 6.8], [12, -100.6, 2.4, 6.8], [-22.6, -75.4, 8.4, 1.4], [14.2, -75.4, 8.4, 1.4]] as const) {
@@ -351,6 +397,13 @@ function painting(p: GroundPlan): Atlas {
 }
 
 /** The ground's light: lamp pools in color, and how deep in shadow each spot is by day in the fourth channel. */
+/** The same two sheets at half the width and height (the light is all soft pools and soft shadow). */
+function halfOf(a: Atlas): Atlas {
+  const small = new Atlas(a.w / 2, a.h / 2);
+  for (const [from, to] of [[a.cv, small.cv], [a.gv, small.gv]] as const) to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+  a.cv.width = a.gv.width = 1;
+  return small;
+}
 function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A: Area = AREA): Atlas {
   const a = new Atlas(1024, 1024);
   a.slot(1024, 1024, (c, g) => {
@@ -410,7 +463,7 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
         fill([[x - k.r, z], [x + k.r, z], [x + dx * k.h + k.r, z + dz * k.h], [x + dx * k.h - k.r, z + dz * k.h], [x, z - k.r], [x, z + k.r]], 0.8);
       } else if ("crown" in k) {
         const [x, z] = [k.crown[0] + dx * k.h, k.crown[1] + dz * k.h];
-        // A palm's head: a star of leaves, not a ball.
+        // A palm's head: a star of not a ball.
         g.fillStyle = "rgba(255,255,255,0.72)";
         for (let i = 0; i < 9; i++) {
           const an = (i / 9) * Math.PI * 2 + 0.3;
@@ -603,7 +656,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           float paintOn = top * smoothstep(0.42, 0.6, lum);
           float flake = smoothstep(0.66, 0.82, vn(vW.xz * 1.7) * 0.42 + vn(vW.xz * 6.3) * 0.36 + g4 * 0.34);
           float wheel = 1.0 - smoothstep(0.4, 1.5, min(abs(abs(vW.x) - 3.4), abs(abs(vW.x) - 8.6)));
-          float wear = clamp(flake * 0.6 + wheel * g3 * 0.42 + smoothstep(1.08, 1.35, grit) * 0.26, 0.0, 0.8);
+          float wear = clamp(flake * 0.75 + wheel * (0.22 + g3 * 0.5) + smoothstep(1.08, 1.35, grit) * 0.26, 0.0, 0.85);
+          // (And all of it a little dull: paint on tar, not a lit sign.)
+          c *= 1.0 - paintOn * 0.1;
           c = mix(c, vec3(0.235, 0.21, 0.2) * (0.9 + 0.3 * g2), paintOn * wear);
           // Squares of newer, blacker tar with a shine to their edge.
           vec2 pq = vW.xz / vec2(5.5, 8.5); vec2 pf = abs(fract(pq) - 0.5);
@@ -672,13 +727,20 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
         // (Near him the real sun shadow stands in the painted one's place: never both.)
-        float sh = mix(lt.a * uPainted, sunAt(vW + vec3(0.0, 0.08, 0.0)), sunIn(vW));
+        float real = sunShade(vW, vW + vec3(0.0, 0.08, 0.0)), sh = lt.a * uPainted * (1.0 - sunIn(vW)) + real;
         vec3 V = normalize(cameraPosition - vW);
-        float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
+        float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
         // (By day the road a step up, so that he and his shadow stand on something.)
-        vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
+        vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
+        // The two tracks the wheels have polished: they throw the low sun back.
+        // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
+        float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
+        float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
+        // (Never so bright that the road loses its grain.)
+        day /= 1.0 + 0.3 * max(max(day.r, max(day.g, day.b)) - 0.45, 0.0) * road;
         vec3 pools = lt.rgb * lt.rgb * 1.9;
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
@@ -736,7 +798,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           }
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
-        day *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
+        day *= mix(vec3(1.0), SUN_SHADE, real);
+        day = mix(day, sunEdge(day, clamp(sh, 0.0, 1.0)), 0.4);
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;
         night *= 1.0 - 0.4 * under;
@@ -787,7 +850,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   await rest();
   const paint = await sheetOf(a, keep, aniso, rest);
   await rest();
-  const b = lighting(p, A);
+  const b = halfOf(lighting(p, A));
   await rest();
   const light = await sheetOf(b, keep, 1, rest);
   // (Light and the stuff it lies on are numbers, not colors.)
@@ -801,6 +864,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["shines"] = shines(p);
   mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }

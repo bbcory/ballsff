@@ -10,6 +10,8 @@
  * material came by its colour, so whoever changes one needn't think of this. No file: the street is as it was.
  */
 import * as THREE from "three";
+import { lampLight } from "./lamp-light";
+import { airNow, dust, dustNow, type Sun } from "./air";
 
 /** What a street's file says of itself, before the bytes. */
 export interface SoftHead {
@@ -118,7 +120,11 @@ export function softly(root: THREE.Object3D): void {
 /** What wants to know where the camera is, once before each picture of a street (ghost.ts). */
 export const eachPicture = new Set<(cam: THREE.PerspectiveCamera) => void>();
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
-export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number)): void {
+export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number), /** Its sun: then dust drifts in it (air.ts). */ sun?: Sun): void {
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("air") === "0") sun = undefined; // (?air=0: without it, for measuring.)
+  const specks = sun && !NONE ? dust() : null;
+  if (specks) scene.add(specks);
+  const size = new THREE.Vector2();
   // (For working it out: soft-bake, with ?soft=0. Never in play: a street that had been thrown away stayed whole in memory here.)
   if (NONE && typeof street === "string") ((globalThis as { SOFTSCENES?: Record<string, THREE.Scene> }).SOFTSCENES ??= {})[street] = scene;
   scene.onBeforeRender = (r, _s, cam) => {
@@ -126,13 +132,18 @@ export function softStreet(scene: THREE.Scene, street: string | (() => string), 
     if (c.isPerspectiveCamera) for (const f of eachPicture) f(c);
     const its = here.get(typeof street === "string" ? street : street());
     u.uSoftOn.value = c.isPerspectiveCamera && its && !hidden ? 1 : 0;
+    u.uSoftNight.value = typeof night === "number" ? night : night();
+    if (c.isPerspectiveCamera) {
+      u.uSoftCam.value.copy(c.matrixWorld);
+      u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
+      eye.value.setFromMatrixPosition(c.matrixWorld);
+      if (sun) airNow(sun, u.uSoftNight.value > sun.now().look.n + 0.01 ? 1 : 0);
+      if (sun && !(u.uSoftNight.value > sun.now().look.n + 0.01)) lampLight(scene, u.uSoftNight.value);
+      if (specks) dustNow(specks, r.getDrawingBufferSize(size).y);
+    }
     if (!u.uSoftOn.value) return;
     if (last.get(r) !== its!.picture) (last.get(r)?.dispose(), last.set(r, its!.picture));
     its!.set();
-    u.uSoftCam.value.copy(c.matrixWorld);
-    u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
-    eye.value.setFromMatrixPosition(c.matrixWorld);
-    u.uSoftNight.value = typeof night === "number" ? night : night();
   };
   scene.onAfterRender = () => void (u.uSoftOn.value = 0);
 }

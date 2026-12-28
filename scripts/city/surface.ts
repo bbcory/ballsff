@@ -245,19 +245,30 @@ function dress<T extends THREE.Texture>(t: T, colour: boolean, aniso: number): T
   t.needsUpdate = true;
   return t;
 }
+/** A square picture of four bytes a point at half its width, each point the mean of four. */
+function halved(a: Uint8Array, size: number): Uint8Array {
+  const h = size / 2, out = new Uint8Array(h * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0, i = y * h * 4, j = y * size * 8; x < h * 4; x++, i++) {
+      const at = j + (x >> 2) * 8 + (x & 3);
+      out[i] = (a[at]! + a[at + 4]! + a[at + size * 4]! + a[at + size * 4 + 4]! + 2) >> 2;
+    }
+  return out;
+}
 let arrays: { colour: THREE.DataArrayTexture; relief: THREE.DataArrayTexture; size: number } | null = null;
 /** The seven, one on top of the other (in SURFACES' order). Made once and shared: nobody lets them go. */
 export function surfaceArrays(aniso = 4, size = SIZE) {
   if (arrays) return arrays;
-  const one = size * size * 4;
-  const [c, r] = [new Uint8Array(one * SURFACES.length), new Uint8Array(one * SURFACES.length)];
+  // (The bumps at half the colour's width: they only lean the light, and are 8 MB less on the graphics card.)
+  const [one, half] = [size * size * 4, size / 2];
+  const [c, r] = [new Uint8Array(one * SURFACES.length), new Uint8Array(half * half * 4 * SURFACES.length)];
   SURFACES.forEach((s, i) => {
     const p = paintedOf(s, size);
     c.set(p.colour, i * one);
-    r.set(p.relief, i * one);
+    r.set(halved(p.relief, size), i * half * half * 4);
   });
-  const of = (data: Uint8Array, colour: boolean) => dress(new THREE.DataArrayTexture(data, size, size, SURFACES.length), colour, aniso);
-  return (arrays = { colour: of(c, true), relief: of(r, false), size });
+  const of = (data: Uint8Array, wide: number, colour: boolean) => dress(new THREE.DataArrayTexture(data, wide, wide, SURFACES.length), colour, aniso);
+  return (arrays = { colour: of(c, size, true), relief: of(r, half, false), size });
 }
 
 const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n; uniform vec3 tint;

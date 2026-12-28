@@ -17,7 +17,8 @@ export function palmTrunk(T: Twin, rnd: () => number, at2: (k: number) => V3, h:
     T.add(new THREE.CylinderGeometry(r1, r0, d.length(), sides, 1, true), c, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, new THREE.Vector3(1, 1, 1)));
   };
   const rings = Math.round(h / (near ? 1.5 : 3.5));
-  const wide = (k: number) => 0.55 - k * 0.26;
+  // (Stout at the foot, thin under the crown: two thirds is gone by the top.)
+  const wide = (k: number) => 0.56 - k * 0.36;
   for (let i = 0; i < rings; i++) {
     const [a, b] = [new THREE.Vector3(...at2(i / rings)), new THREE.Vector3(...at2((i + 1) / rings))];
     const [r0, r1] = [wide(i / rings), wide((i + 1) / rings)];

@@ -153,6 +153,9 @@ export function laneEnds(k: BehindKit): void {
       box(a - 0.5, b + 0.5, 0, 2.6, far - 0.7, far + 3.4, stone, 0.1, 0.6);
     }
     flat(-9.5, 9.5, 0, 20.5, far + 2.6, dark, { dayGlow: new THREE.Color(0.02, 0.025, 0.035), glow: new THREE.Color(0.004, 0.006, 0.012) });
+    // (Its head rounded in steps, so it is a mouth and not a black box.)
+    for (const s of [-1, 1])
+      for (const [wide, y] of [[1.3, 14], [2.6, 17], [4.8, 19]] as const) box(Math.min(s * 9.5, s * (9.5 - wide)), Math.max(s * 9.5, s * (9.5 - wide)), y, 20.5, far + 0.4, far + 2.5, stone, 0.1, 0.82);
     for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 8), lamp, at(s * 12.5, 17, far - 1), { dayGlow: seen(lamp, 0.1).dayGlow, glow: new THREE.Color(2.2, 1.35, 0.55) });
     // The hill over it: soft at its edge, lit from the sun's side, a lane winding up, trees, a few houses, a paler one behind. (The tram drives into the hill itself: whatever of it is past
     // the mouth is under the ground.) In a frame that looks back at the street: z toward it, x to the land's side at the right end.
@@ -192,6 +195,11 @@ export function laneEnds(k: BehindKit): void {
       const [x, z] = [side * (-78 + 132 * ((i * 0.618) % 1)), -(far + 10 + 62 * t.rnd())], y = up(x, z);
       // (Not before a house.)
       if (y > 7 && ![[-58, 46], [-26, 50], [-44, 74]].some(([a, b]) => Math.abs(side * a! - x) < 10 && -z - far < b! + 2 && -z - far > b! - 26)) t.tree(x, z, y - 0.6, 2.6 + 2.4 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
+    }
+    // Trees along the top of the hill: its edge is broken, no smooth green dome.
+    for (let i = 0; i < 13; i++) {
+      const [x, z] = [-78 + i * 13 + 5 * t.rnd(), -(far + 80 - 14 * t.rnd())], y = up(x, z);
+      if (y > 20) t.tree(x, z, y - 1.2, 3.4 + 3.2 * t.rnd(), 0.14, ["#4f8a5c", "#457a55", "#5c9661"][i % 3]!, 0);
     }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
   }

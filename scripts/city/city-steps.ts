@@ -136,7 +136,7 @@ export function soundSetting(): boolean {
 }
 /** In the app there is no button: from his first touch the town is heard, where the Sound setting is on. */
 export function followSetting(
-  sound: { playing: boolean; on(o: { night?: boolean }): void; gone(): void },
+  sound: { playing: boolean; on(o: { night?: boolean }): void; gone(): void; ready?(): void },
   night: () => boolean,
 ) {
   const kinds = ["pointerup", "touchend", "keydown"];
@@ -145,5 +145,7 @@ export function followSetting(
     if (soundSetting() && !sound.playing) sound.on({ night: night() });
   };
   for (const e of kinds) window.addEventListener(e, first, { capture: true, passive: true });
+  // (Building the phone's sound engine can hold the page for over a second: it is done here, under the loading, and the first tap only wakes it.)
+  if (soundSetting()) sound.ready?.();
   window.addEventListener("pagehide", () => sound.gone());
 }

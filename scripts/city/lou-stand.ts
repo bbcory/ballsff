@@ -5,8 +5,9 @@
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import { HAND, SIGN, text } from "./corner-paint";
+import { WALLS } from "./walls";
 
-type Slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color) => unknown;
+type Slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more?: { glow?: THREE.Color; dayGlow?: THREE.Color }) => unknown;
 
 /** What the board says until somebody writes on it. */
 let words = "THE ROOKIE", part = 1, size = 1, smear = 0;
@@ -21,6 +22,25 @@ export function setLou(name: string, o: { part?: number; big?: boolean; wiped?: 
 
 export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx0: number; sx1: number; sz0: number; sz1: number }) {
   const { slab, sx0, sx1, sz0, sz1 } = o;
+  // The big screen at Lou's, hung under the roof at the front corner of the counter: a set, and on it a man at a desk (nobody: a drawn shape)
+  // with the words' bar under him. It gives its own light, day and night. (The story's man on the TV talks from here: street-tales.ts.)
+  {
+    const x = sx0 - 0.1, z0 = -2.6, z1 = 0.6, y0 = 6.75, y1 = 8.3;
+    const lit = (xa: number, ya: number, yb: number, za: number, zb: number, hex: string, deep = 0.04) => {
+      const c = new THREE.Color(hex);
+      slab(xa - deep, xa, ya, yb, za, zb, c, { glow: c.clone().multiplyScalar(0.95), dayGlow: c });
+    };
+    slab(x, x + 0.22, y0 - 0.12, y1 + 0.12, z0 - 0.12, z1 + 0.12, new THREE.Color("#171b24"));
+    lit(x, y0, y1, z0, z1, "#2c7fc4");
+    lit(x - 0.04, y0 + 0.4, y0 + 0.78, -1.65, -0.35, "#232a44");
+    lit(x - 0.04, y0 + 0.78, y0 + 1.2, -1.27, -0.73, "#c98a62");
+    lit(x - 0.08, y0 + 1.12, y0 + 1.28, -1.3, -0.7, "#3a2a22");
+    lit(x - 0.08, y0 + 0.44, y0 + 0.74, -1.08, -0.92, "#f0b84a");
+    lit(x - 0.08, y0 + 0.05, y0 + 0.4, z0 + 0.1, z1 - 0.1, "#f3e6cc");
+    lit(x - 0.12, y0 + 0.14, y0 + 0.3, z0 + 0.25, z0 + 1.7, "#c8423a");
+    for (const z of [z0 + 0.5, z1 - 0.5]) slab(x + 0.06, x + 0.14, y1, 8.6, z - 0.05, z + 0.05, new THREE.Color("#2b2f36"));
+  }
+
   const wood = [col("#8a5a3a"), col("#7d5034"), col("#966440")];
   const [dark, iron, teal, brass] = [col("#4a2f20"), col("#2b2f36"), col("#1f6f74"), col("#d9a441")];
 
@@ -32,6 +52,20 @@ export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx
   slab(sx1 + 0.1, sx1 + 0.3, 7.5, 7.7, sz1 - 3.9, sz1 - 0.9, dark);
   slab(sx1 + 0.24, sx1 + 0.3, 5.2, 6.6, sz1 - 3.2, sz1 - 1.6, col("#e9d9b4"));
   slab(sx1 + 0.24, sx1 + 0.42, 3.9, 4.15, sz1 - 1.5, sz1 - 1.15, brass);
+  if (WALLS) {
+    // A service hatch with its shutter half down, a lit shelf under it, a lamp over it, bills peeling, a pipe at the corner.
+    const at = sx1 + 0.14, [h0, h1] = [-2.8, 1.5];
+    slab(at, at + 0.1, 3.7, 7, h0, h1, col("#171310"), { glow: col("#e8a24a").multiplyScalar(0.5) });
+    for (let y = 5.5, i = 0; y < 6.95; y += 0.36, i++) slab(at + 0.1, at + 0.24, y, y + 0.3, h0, h1, i % 2 ? col("#9aa3a8") : col("#7f878d"));
+    for (const [z0, z1] of [[h0 - 0.24, h0], [h1, h1 + 0.24]] as const) slab(at, at + 0.34, 3.7, 7.2, z0, z1, dark);
+    slab(at, at + 0.4, 7, 7.3, h0 - 0.24, h1 + 0.24, dark);
+    slab(at, at + 0.95, 3.45, 3.7, h0 - 0.5, h1 + 0.5, col("#b98a52"));
+    [col("#c8423a"), col("#f0b84a"), col("#58a85a"), col("#f3e6cc")].forEach((c, i) => slab(at + 0.3, at + 0.62, 3.7, 4.35 + (i % 2) * 0.3, h0 + 0.4 + i * 0.95, h0 + 0.8 + i * 0.95, c));
+    slab(at, at + 0.7, 7.75, 7.9, -0.85, -0.45, iron);
+    slab(at + 0.45, at + 0.85, 7.45, 7.75, -0.9, -0.4, col("#f6e2b0"), { glow: col("#ffd27a").multiplyScalar(2.2) });
+    slab(at, at + 0.22, 0.5, 8.6, sz0 + 0.02, sz0 + 0.3, col("#6f7a80"));
+    for (const y of [2.6, 5, 7.4]) slab(at, at + 0.3, y, y + 0.18, sz0 - 0.04, sz0 + 0.36, iron);
+  }
   // (Two crates and a sack of corn by it.)
   const crate = (x: number, y: number, z: number, s: number, c: THREE.Color) => {
     slab(x, x + s, y, y + s * 0.72, z, z + s, c);

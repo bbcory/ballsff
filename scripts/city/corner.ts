@@ -19,7 +19,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
-import { corner, shadowOf, type CornerOf } from "./corner-scene";
+import { corner, shadowOf, SUN, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
@@ -36,7 +36,7 @@ import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
-import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
+import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
@@ -101,7 +101,10 @@ r.info.autoReset = false;
 town.mark("the code is here");
 await Promise.all([faces(), letters()]);
 town.mark("letters");
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// (The maker of the surroundings is thrown away once they are made: it kept a second sheet as large, 6 MB on the graphics card.)
+const maker = new THREE.PMREMGenerator(r);
+const env = maker.fromScene(new RoomEnvironment(), 0.04).texture;
+maker.dispose();
 town.mark("light for the players");
 Object.assign(town, { r, env });
 // (Everybody's clothes are asked for now, beside the building: asked for after it, the street stood built and empty for 3.6 s.)
@@ -518,7 +521,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   frame();
   softly(scene);
   // (His own place and DRIP SHOP are rooms of this scene: in there their own dark corners are read, and their lamps.)
-  softStreet(scene, () => inRoom || "coral", () => (inRoom ? 1 : daylight.n.value));
+  softStreet(scene, () => inRoom || "coral", () => (inRoom ? 1 : daylight.n.value), sunOf(SUN));
   return {
     // (Not what it was built at: what it is now.)
     get night() {
@@ -816,6 +819,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     him(me.x, y, me.z);
     treads(u, went, dt, false);
     sound.where(me.z);
+    sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
     ghostAt(me.x, y, me.z);
     // (People never move the camera, they thin away: ghost.ts. Only houses and things bring it nearer.)

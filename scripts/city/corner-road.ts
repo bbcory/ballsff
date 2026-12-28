@@ -96,6 +96,99 @@ export function pigskin(c: C2, x: number, z: number, r: number) {
   for (let i = -2; i <= 2; i++) c.fillRect(x - r * 0.16, z + i * r * 0.13 - r * 0.03, r * 0.32, r * 0.06);
 }
 
+// ── what years of use leave on a road, big enough to be seen on a phone (every street: the road runs along z, `half` to each kerb) ──
+/** The few big calm things behind where one arrives (`start`), in the lower half of an upright picture. UNDER the street's paint. */
+export function behind(c: C2, start: number) {
+  // An iron cover, and the crown of a palm's shadow thrown in from a tree the picture doesn't show.
+  const disc = (r: number, fill: string) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(3.4, start + 5.5, r, 0, 7);
+    c.fill();
+  };
+  disc(2.1, "#0b0a0c");
+  disc(1.75, "#5a534b");
+  disc(1.45, "#242024");
+  c.fillStyle = "#4a443e";
+  for (let i = -2; i <= 2; i++) c.fillRect(2.4, start + 5.5 + i * 0.45 - 0.09, 2, 0.18);
+  c.save();
+  c.translate(-5.5, start + 1);
+  c.fillStyle = "rgba(8,8,14,0.5)";
+  for (let i = 0; i < 9; i++) {
+    c.save();
+    c.rotate((i / 9) * Math.PI * 2 + 0.3);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(3.6, -2.1, 7.4, 0.5);
+    for (let k = 5; k >= 1; k--) c.lineTo(k * 1.25 + 0.2, k % 2 ? 0.45 : 1.25);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+  c.restore();
+}
+/** The darker tracks of the wheels, grit along both kerbs, oil where things park. OVER the street's paint, so that wears too. */
+export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 = 50) {
+  for (const [x, dark] of [[-8.6, 0.6], [-3.4, 0.8], [3.4, 0.8], [8.6, 0.6]] as const) {
+    const band = c.createLinearGradient(x - 1.4, 0, x + 1.4, 0);
+    band.addColorStop(0, "rgba(14,13,16,0)");
+    band.addColorStop(0.25, `rgba(12,11,15,${dark})`);
+    band.addColorStop(0.75, `rgba(12,11,15,${dark})`);
+    band.addColorStop(1, "rgba(14,13,16,0)");
+    c.fillStyle = band;
+    c.fillRect(x - 1.4, z0, 2.8, z1 - z0);
+  }
+  // The middle of the road, where he walks: what drips out of engines, a line down each lane, and cracks poured shut across.
+  for (let z = z1 - 8; z > z0; z -= 7) {
+    c.fillStyle = "rgba(10,9,12,0.5)";
+    for (const x of [-6, 6]) {
+      c.beginPath();
+      c.ellipse(x + roll() * 1.4 - 0.7, z + roll() * 5, 0.35 + roll() * 0.7, 0.6 + roll() * 1.6, 0, 0, 7);
+      c.fill();
+    }
+  }
+  c.strokeStyle = "rgba(8,8,10,0.8)";
+  c.lineWidth = 0.3;
+  for (let z = z1 - 14; z > z0; z -= 19) {
+    let [x, at] = [-half + 1, z + roll() * 6];
+    c.beginPath();
+    c.moveTo(x, at);
+    while (x < half - 1) c.lineTo((x += 1.5 + roll() * 3), (at += roll() * 2.4 - 1.2));
+    c.stroke();
+  }
+  for (const side of [-1, 1]) {
+    const kerb = side * half, grit = c.createLinearGradient(kerb, 0, kerb - side * 2.4, 0);
+    grit.addColorStop(0, "rgba(22,19,16,0.66)");
+    grit.addColorStop(0.6, "rgba(40,34,28,0.4)");
+    grit.addColorStop(1, "rgba(40,34,28,0)");
+    c.fillStyle = grit;
+    c.fillRect(Math.min(kerb, kerb - side * 2.4), z0, 2.4, z1 - z0);
+    for (let i = 0; i < 420; i++) {
+      c.fillStyle = roll() < 0.3 ? "rgba(206,188,150,0.6)" : "rgba(14,12,10,0.55)";
+      c.fillRect(kerb - side * (0.3 + roll() * roll() * 2.6), z0 + roll() * (z1 - z0), 0.25 + roll() * 0.3, 0.3 + roll() * 0.6);
+    }
+    for (let z = z1 - 20; z > z0; z -= 23) {
+      c.fillStyle = "rgba(12,11,14,0.4)";
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.ellipse(kerb - side * (3.4 + roll()), z + roll() * 4, 0.3 + roll() * 0.8, 0.4 + roll() * 1.3, roll(), 0, 7);
+        c.fill();
+      }
+    }
+  }
+}
+/** A pavement's dirt: a dark line where the walls meet it (the side away from the road). */
+export function walkWear(c: C2, s: { x0: number; x1: number; z0: number; z1: number }) {
+  if (s.x1 - s.x0 < 5) return;
+  const out = s.x0 + s.x1 < 0 ? s.x0 : s.x1, inward = out === s.x0 ? 1 : -1;
+  const dirt = c.createLinearGradient(out, 0, out + inward * 4.2, 0);
+  dirt.addColorStop(0, "rgba(40,29,20,0.82)");
+  dirt.addColorStop(0.45, "rgba(44,33,23,0.45)");
+  dirt.addColorStop(1, "rgba(48,36,26,0)");
+  c.fillStyle = dirt;
+  c.fillRect(Math.min(out, out + inward * 4.2), s.z0, 4.2, s.z1 - s.z0);
+}
+
 export function roadArt(c: C2, roll: () => number) {
   middle(c, 0, -32, 8.6);
   word(c, "CORAL ST", 0, -16, 19, 8.5);

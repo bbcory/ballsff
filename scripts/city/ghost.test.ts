@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Shades } from "./fewer";
-import { BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
+import { bars, BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
 import { wholes } from "./whole";
 
 const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
@@ -164,6 +164,54 @@ describe("a bench is one thing", () => {
     expect(of.slice(6)).toEqual([0, 0]);
     free.forEach((f) => f());
   });
+  it("a trunk close before the lens lets the street through; one beside him, far ahead or behind him stands, and so does a bench", () => {
+    const trunk = (x: number, z: number): [number, number, number, number, number, number] => [x - 0.6, x + 0.6, 0, 28, z - 0.6, z + 0.6];
+    expect(bars(trunk(2.5, -10), EYE, HIM, false)).toBe(true);
+    for (const [x, z] of [[8, -10], [2.5, -20], [2, 6]] as const) expect(bars(trunk(x, z), EYE, HIM, false), `${x} ${z}`).toBe(false);
+    expect(bars([1, 6, 0, 2.6, -11, -9.5], EYE, HIM, false)).toBe(false);
+    // (Going past one it changes once and once back.)
+    let [was, turns] = [false, 0];
+    for (let z = -40; z < 10; z += 0.05) {
+      const now = bars(trunk(2.5, z), EYE, HIM, was);
+      turns += +(now !== was);
+      was = now;
+    }
+    expect(turns).toBe(2);
+  });
+  it("walking past trunks and lamps and turning the camera, each goes softly, never blinks, and never twice in a row", () => {
+    const posts: [number, number, number][] = [[14.6, -22, 0.6], [14.6, -58, 0.6], [12.4, -40, 0.25]], dt = 1 / 60;
+    const mine = pieces(posts.map(([x, z, r]) => [x - r, x + r, 0, 26, z - r, z + r])), here = (i: number) => (THINGS.value.image.data as Uint8Array)[mine.first[i]! * 4]!;
+    let [paths, went, quick, most] = [0, 0, 0, 0];
+    // (Down the pavement and the road, at a walk and a run, the camera swinging now and then as a thumb turns it.)
+    for (const x of [6, 9, 11, 12.5, 16, 18]) for (const v of [4.5, 11]) for (const swing of [0, 0.35, 0.8]) for (const beat of [0.6, 1.7]) {
+      paths++;
+      const was = posts.map(() => 255), last = posts.map(() => -9);
+      let t = 0;
+      for (let z = 14; z > -84; z -= v * dt, t += dt) {
+        const yaw = Math.PI + swing * Math.sin(t * beat), eye = { x: x - Math.sin(yaw) * 13, y: 7, z: z - Math.cos(yaw) * 13 };
+        ghostAt(x, 0, z);
+        ghostStep(eye, dt);
+        posts.forEach(([px, pz, r], i) => {
+          const k = here(i);
+          // (Never from all to nothing in one picture.)
+          most = Math.max(most, Math.abs(k - was[i]!));
+          if (was[i] === 255 && k < 255) {
+            went++;
+            // (Right between the lens and him it must go at any time, or it covers him.)
+            if (t - last[i]! < 0.5 && !thingGoes([px - r, px + r, 0, 26, pz - r, pz + r], eye, { x, y: 3.2, z }, true)) quick++;
+          }
+          if (k === 255 && was[i]! < 255) last[i] = t;
+          was[i] = k;
+        });
+      }
+      ghostAt(400, 0, 400);
+      for (let i = 0; i < 150; i++) ghostStep({ x: 400, y: 7, z: 413 }, dt);
+    }
+    mine.free();
+    expect(most).toBeLessThan(40);
+    expect(went).toBeGreaterThan(paths);
+    expect(quick, `${quick} of ${went}`).toBe(0);
+  }, 60_000);
   it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
     expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
     expect(thingGoes([1.2, 6, 0, 2.6, -15, -13.5], EYE, HIM, false)).toBe(false);
