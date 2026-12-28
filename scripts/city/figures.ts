@@ -10,6 +10,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
+import { plainHead } from "./plain-head";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -70,6 +71,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   // A child's head is big for the rest.
   const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
   const ST = 0.24;
+  /** Pieces of the head with a color of their own that are skin. */
+  const skinned = new Set<number>();
   const v = new THREE.Vector3();
   const nm = new THREE.Matrix3().getNormalMatrix(m);
   // (Which pattern the triangles being made now have on: the shirt's, on his front and back.)
@@ -96,24 +99,20 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const c = paint[part]!;
     out.c.push(c.r, c.g, c.b);
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
-    out.kind.push(part === 1 ? 1 : part === 2 ? 2 : part === 5 || part === 6 ? 3 : printed / 10);
+    out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
     const xs = [0, 1, 2].map((i) => P.getX(t + i));
     const y = P.getY(t);
+    // (The courts' head, its face and ears: ours goes there instead. The neck stays.)
+    if ((part === 1 || part === 5) && A.getX(t) === 0 && [0, 1, 2].every((i) => P.getY(t + i) > hy - 0.66 && Math.hypot(P.getX(t + i), P.getY(t + i) - hy, P.getZ(t + i) - hz) < 0.78)) continue;
     // (Nobody here wears dark glasses: the bar across both eyes stays off. Its short ends are the only narrow ones that far out.)
     if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
     if (head === "bald" && part === 2) continue;
     // (The strip of a shirt under an open top looks like a tie this near.)
     if (part === 7 && y < sh + 0.3) continue;
-    // A straight mouth and brows drawn together: only on whoever isn't in the mood. The others' brows lean the other way, their mouth curves.
-    const kind = !l.stern && part === 5 && A.getX(t) === 0;
-    if (kind && y < hy - 0.2) continue;
-    const brow = kind && y > hy + 0.14;
-    // (Under a hat they would come through it.)
-    if (part === 5 && A.getX(t) === 0 && y > hy + 0.14 && ["cap", "back", "sun", "beanie"].includes(head)) continue;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
       // A long sleeve, down to his hand.
       const s = Math.sign(A.getX(t));
@@ -128,8 +127,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const limb = A.getX(t) !== 0 ? 2 * Math.sign(A.getX(t)) : y < 3.6 && part !== 0 ? side : 0;
     printed = part === 0 && A.getX(t) === 0 && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
     for (let i = 0; i < 3; i++) {
-      const j = brow ? t + 2 - i : t + i;
-      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
+      const j = t + i;
+      put(P.getX(j), P.getY(j), P.getZ(j), N.getX(j), N.getY(j), N.getZ(j), part, limb);
     }
   }
   g.dispose();
@@ -140,11 +139,14 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 6, 4).scale(...s).translate(x, y, z));
-  // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
-  for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.03, 8).translate(s * 0.23 + 0.025, hy + 0.065, hz + 0.6), 6);
-  // Ears, and fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
+  const who = [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
+  for (const piece of plainHead({ skin: paint[1]!, hair: paint[2]!, age: l.age, stern: !!l.stern, hat: ["cap", "back", "sun", "beanie"].includes(head), n: who })) {
+    const i = paint.push(piece.c) - 1;
+    if (piece.skin) skinned.add(i);
+    add(piece.g.translate(0, hy, hz), i);
+  }
+  // Fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
   for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.13, 4, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
     const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
     const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
     const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
@@ -180,7 +182,6 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     add(new THREE.BoxGeometry(0.1, 2.1, 0.08).rotateZ(0.62).translate(0.15, hip + 1.05, 0.56 + pose.lean * 0.5), 7);
   }
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
-  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 3, 7, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
   if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
