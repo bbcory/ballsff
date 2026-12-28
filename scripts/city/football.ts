@@ -11,7 +11,7 @@ import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
-import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
@@ -209,7 +209,7 @@ if (town.on) {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);
       await rest();
-      await r.compileAsync(now.scene, now.cam);
+      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
     },

@@ -32,7 +32,7 @@ import { louStand } from "./lou-stand";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
-import { takeSolids } from "./solids";
+import { takeSolidsSoft } from "./solids";
 import { STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
 
@@ -1277,7 +1277,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u, daylight), X.mesh(cutTex, "blend", keep, u, daylight));
   // (What stands blocks, and only that: solids.ts.)
-  takeSolids(group, STREET);
+  await takeSolidsSoft(group, STREET, rest);
   await rest();
   /** Not drawn while it is light. */
   const dark9: THREE.Object3D[] = [];

@@ -105,6 +105,6 @@ if (field) {
   dark.style.opacity = "0";
 }
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
-// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). One second first, for the thumb to get going.
-else setTimeout(() => void getFoot().catch(() => undefined), 1000);
+// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
+else void getFoot().catch(() => undefined);
 document.title = "done";
