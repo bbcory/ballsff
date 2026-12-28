@@ -7,11 +7,13 @@
 import * as THREE from "three";
 import { at, col, roll, type dots } from "@/components/park/courts/kit";
 import type { Twin } from "./corner-kit";
+import { farTown } from "./far-town";
 
 export interface BehindKit {
   night: boolean;
   T: Twin;
   halos: Parameters<typeof dots>[0];
+  sun: THREE.Vector3;
 }
 /** Where the first row stands (z, feet): well behind the end of the street. */
 export const BEHIND_FROM = 150;
@@ -116,7 +118,7 @@ export function laneEnds(k: BehindKit): void {
   kitOf(k, about(Math.PI, 0, 0), 4027).row([-(TUNNEL.z - 25), 70, -(TUNNEL.left + 8), 30, 22, 38, 0.08]);
   kitOf(k, about(0, 0, 0), 4031).row([TUNNEL.z + 25, 74, TUNNEL.right - 4, 24, 20, 32, 0.08]);
   for (const [turn, far] of [[-Math.PI / 2, -TUNNEL.left], [Math.PI / 2, TUNNEL.right]] as const) {
-    const { add, seen, box, flat, row } = kitOf(k, about(turn, 0, TUNNEL.z), turn < 0 ? 5003 : 5011), [stone, grass, dark, lamp] = [col("#cfc3ae"), col("#6b9a72"), col("#20262e"), col("#ffd9a0")];
+    const { add, seen, box, flat, row } = kitOf(k, about(turn, 0, TUNNEL.z), turn < 0 ? 5003 : 5011), [stone, dark, lamp] = [col("#cfc3ae"), col("#20262e"), col("#ffd9a0")];
     // The mouth: a stone front, a round arch, dark inside.
     box(-26, -9.5, 0, 25, far, far + 3, stone, 0.1);
     box(9.5, 26, 0, 25, far, far + 3, stone, 0.1);
@@ -124,13 +126,38 @@ export function laneEnds(k: BehindKit): void {
     box(-27.5, 27.5, 25, 27, far - 0.8, far + 3, stone, 0.1, 0.9);
     flat(-9.5, 9.5, 0, 20.5, far + 2.6, dark, { dayGlow: new THREE.Color(0.02, 0.025, 0.035), glow: new THREE.Color(0.004, 0.006, 0.012) });
     for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 8), lamp, at(s * 12.5, 17, far - 1), { dayGlow: seen(lamp, 0.1).dayGlow, glow: new THREE.Color(2.2, 1.35, 0.55) });
-    // The hill over it, and trees on it. (The tram drives into the hill itself: whatever of it is past the mouth is under the ground.)
-    const lump = (x: number, z: number, w: number, h: number, d: number, c: THREE.Color, air: number) => add(new THREE.IcosahedronGeometry(1, 2), c, new THREE.Matrix4().compose(new THREE.Vector3(x, -4, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)), seen(c, air));
-    lump(0, far + 78, 92, 58, 77, grass, 0.14);
-    lump(-70, far + 96, 84, 44, 74, col("#5d8d6b"), 0.18);
-    // (On the right the hill ends toward the sea.)
-    if (turn < 0) lump(80, far + 104, 96, 50, 80, col("#628f6a"), 0.2);
-    for (const [x, z, y, r] of [[-34, 42, 40, 8], [-14, 50, 48, 10], [20, 46, 45, 9], [44, 56, 40, 8]] as const) add(new THREE.IcosahedronGeometry(1, 1), col("#4f8064"), new THREE.Matrix4().compose(new THREE.Vector3(x, y, far + z), new THREE.Quaternion(), new THREE.Vector3(r, r * 1.15, r)), seen(col("#4f8064"), 0.16));
+    // The hill over it: soft at its edge, lit from the sun's side, a lane winding up, trees, a few houses, a paler one behind. (The tram drives into the hill itself: whatever of it is past
+    // the mouth is under the ground.) In a frame that looks back at the street: z toward it, x to the land's side at the right end.
+    const back = about(turn + Math.PI, 0, TUNNEL.z), t = farTown(k, turn < 0 ? 6101 : 6107, back), side = turn < 0 ? -1 : 1;
+    const main = t.hill(0, -(far + 80), 98, 56, 80, "#6fa06f", 0.1), land = t.hill(side * 74, -(far + 100), 92, 47, 80, "#649566", 0.14);
+    if (turn < 0) t.hill(78, -(far + 104), 96, 50, 80, "#699a69", 0.16);
+    t.hill(side * 46, -(far + 260), 210, 84, 110, "#6b9a80", 0.42, 5);
+    t.hill(side * 250, -(far + 330), 240, 104, 120, "#6b9a80", 0.56, 5);
+    const up = (x: number, z: number) => Math.max(main(x, z), land(x, z));
+    // The lane: three bends, laid on the slope.
+    {
+      const [p, ix]: [number[], number[]] = [[], []], steps = 42;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps, x = side * (30 + 46 * Math.sin(u * 7.4 + 0.5) * (1 - u * 0.45)), z = -(far + 26 + u * 56);
+        for (const d of [-1.7, 1.7]) p.push(x, up(x, z + d) + 0.7, z + d);
+        if (i < steps) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)), g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)), g.setIndex(ix), g.computeVertexNormals();
+      t.put(g, col("#e3d3ad"), new THREE.Matrix4(), 0.1);
+    }
+    // Houses with roofs one sees, each with a wall round its terrace.
+    for (const [x, z, w, wall, roof] of [[58, 52, 15, "#f0dcc0", "#b9654a"], [14, 62, 13, "#e9b79c", "#8f5a48"], [84, 66, 17, "#f3e8d2", "#a8604a"]] as const) {
+      const [hx, hz] = [side * x, -(far + z)], y = up(hx, hz + 5) - 1.5, h = 9;
+      t.box(hx - w / 2 - 3, hx + w / 2 + 3, y - 6, y + 0.8, hz - 6, hz + 8, col("#d8ccb4"), 0.1);
+      t.box(hx - w / 2, hx + w / 2, y, y + h, hz - 6, hz + 4, col(wall), 0.08);
+      t.put(new THREE.CylinderGeometry(0.02, 1, 1, 4, 1).rotateY(Math.PI / 4).scale((w + 3) / Math.SQRT2, 5, 13 / Math.SQRT2), col(roof), at(hx, y + h + 2.5, hz - 1), 0.08);
+      for (let i = 0; i < 3; i++) t.flat(hx + ((i - 1) * w) / 3.2 - 1.2, hx + ((i - 1) * w) / 3.2 + 1.2, y + 3, y + 6.6, hz + 4.15, col("#3d5872"), 0.08, { glow: i === 1 ? new THREE.Color(1.5, 0.95, 0.42) : new THREE.Color(0.5, 0.33, 0.16) });
+    }
+    for (let i = 0; i < 24; i++) {
+      const [x, z] = [side * (-66 + 190 * t.rnd()), -(far + 30 + 76 * t.rnd())], y = up(x, z);
+      if (y > 9) t.tree(x, z, y - 2, 3.6 + 3.2 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
+    }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
   }
 }

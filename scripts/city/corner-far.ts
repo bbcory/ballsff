@@ -158,6 +158,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
   // ── c: more of downtown, in three depths ─────────────────────────────────
   if (look === "c" || look === "ab") {
     const rows: [number, number, number, number, number][] = look === "ab" ? [[-1250, -430, -40, 7, 400], [-1800, -600, -20, 8, 560]] : [[-1150, -620, 380, 12, 300], [-1600, -900, 560, 14, 400], [-2200, -1200, 700, 14, 480]];
+    for (const [z, x0, x1] of rows) box(x0 - 16, x1 + 20, seaY(z) - 6, seaY(z) + 11, z - 20, z + 12, col("#a89c88")), box(x0 - 17, x1 + 21, seaY(z) - 6, seaY(z) + 3.6, z - 20, z + 13, col("#1d3b42"));
     for (const [z, x0, x1, n, most] of rows)
       for (let i = 0; i < n; i++) {
         const w = ((x1 - x0) / n) * (0.55 + rnd() * 0.4);
