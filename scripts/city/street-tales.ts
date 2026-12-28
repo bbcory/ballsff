@@ -224,7 +224,7 @@ export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
 export function reads(ath: Athlete, it: THREE.Mesh, k: number): void {
   ath.shape[1] = k > 0 ? "fist" : "easy";
   if (ath.hasFingers) (ath as unknown as { fingers(k: number): void }).fingers(1);
-  if (k > 0) armTo(ath, 1, { at: [-0.045, 0.715, 0.185], elbow: [-0.6, -1, 0.05], palm: [0.15, 0.45, -1], along: [0.3, 0.85, 0.3] }, k);
+  if (k > 0) armTo(ath, 1, { at: [-0.05, 0.655, 0.205], elbow: [-0.6, -1, 0.05], palm: [0.15, 0.45, -1], along: [0.3, 0.85, 0.3] }, k);
   for (const [b, by] of [[BI.neck, 0.14], [BI.head, 0.24]] as const) ath.bones[b]!.quaternion.premultiply(_down.setFromAxisAngle(_side, by * k));
   ath.root.updateMatrixWorld(true);
   inHand(ath, it, k);

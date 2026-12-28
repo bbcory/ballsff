@@ -10,8 +10,8 @@ import type { FullPerson } from "./people";
 import { STORY_PEOPLE } from "./story-people";
 
 export interface Guest { /** Who speaks, by the career's name for them. */ who: string; /** x, height, z, and which way they face. */ at: [number, number, number, number]; instead?: string; /** With a toolbox at their feet. */ tools?: true; /** With nine little ones on the Lot behind them. */ kids?: true; holds?: FullPerson["holds"]; /** Junie as she has grown by then (story-people.ts), this tall. */ grown?: number; /** Something else on than in the other pictures of them: the words of this scene say so. */ wears?: Partial<Outfit> }
-/** At the counter where Dee stands else, turned half to him, half to Lou. */
-const COUNTER: Guest["at"] = [12.7, 0.5, 2.2, 2.55];
+/** At the counter where Dee stands else, turned to him. */
+const COUNTER: Guest["at"] = [12.7, 0.5, 2.2, 3.25];
 export const GUESTS: Readonly<Record<string, Guest>> = {
   "nba.home.two": { who: "parent", at: COUNTER, instead: "city-dee", tools: true },
   "nba.call.uncle": { who: "ray", at: COUNTER, instead: "city-dee", wears: { top: "zipped", topA: "#f3e6cc", topB: "#1f8f95" } },
