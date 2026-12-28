@@ -155,9 +155,6 @@ export const HOOPS_ST: StreetMap = {
     { name: "the fronts", x0: -40, x1: -24, z0: -99, z1: 40 },
     { name: "the gate", x0: -19.1, x1: -14.9, z0: -16.1, z1: -11.9 },
     { name: "the gate", x0: 14.9, x1: 19.1, z0: -16.1, z1: -11.9 },
-    ...[-40, -58, -76].map((z) => ({ name: "a lamp in the ground", x0: -19.7, x1: -18.3, z0: z - 0.8, z1: z + 0.8 })),
-    { name: "the painter's ladder", x0: -24, x1: -19, z0: -90, z1: -84 },
-    { name: "the Cage's open gate", x0: 20.4, x1: 27, z0: -95.8, z1: -93.8 },
     // (The corner house across Gym Street.)
     { name: "the cream house", x0: -40, x1: -24, z0: -140, z1: -131.5 },
   ],

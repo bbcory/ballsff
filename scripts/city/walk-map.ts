@@ -15,8 +15,6 @@ export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 31 };
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
-  // (The gap between the stand's back and the court's fence: no room for a camera behind him there.)
-  { name: "behind Lou's", x0: 21, x1: 26, z0: -11, z1: -5.2 },
   { name: "Lou's board", x0: 11.5, x1: 14, z0: 8.8, z1: 10 },
   { name: "the game board", x0: -19.5, x1: -16.3, z0: 2.3, z1: 3.6 },
   { name: "the barber's bench", x0: -23.6, x1: -21.5, z0: -53.2, z1: -46.8 },
@@ -27,6 +25,9 @@ export const BOXES: readonly Box2[] = [
   { name: "a planter", x0: -24, x1: -22.4, z0: -4.5, z1: -2.3 },
   { name: "the delivery bike", x0: -11.5, x1: -9.7, z0: -39.1, z1: -33.9 },
   { name: "the scooter", x0: -11.5, x1: -10.3, z0: -10.7, z1: -7 },
+  // (Taken from what stands, seen from above: CITY-WALLS.md.)
+  { name: "the front at the drip shop", x0: -24, x1: -23, z0: -46, z1: -37.5 },
+  { name: "the block at the far corner", x0: 21.3, x1: 25.6, z0: -72.4, z1: -67.5 },
 ];
 export const POSTS: readonly Post[] = [
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
