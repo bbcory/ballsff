@@ -166,6 +166,17 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   house(-132, -164, 2, "cream");
   house(-164, -214, 1, "brick");
   house(-214, -262, 2, "coral");
+  // Turned round at the start one looked off the edge of the town: a house stands across that end.
+  if (WALLS) {
+    for (let i = 0; i < 4; i++) S.F.wall([24 - i * 12, 0.5, 70], [12 - i * 12, 0.5, 70], 12, L.coralPlain, { cell: 4 });
+    flats([24, 0, 70], [-24, 0, 70], 12.5, 2, 10.5, 4, L.coralBay, 0.55);
+    box(-24, 24, 33.5, 34.5, 69.5, 71, col("#f3e6cc"));
+    box(-24, 24, 12, 12.9, 69.6, 70.2, col("#f3e6cc"));
+    for (const [x, c] of [[-9, "#1f6f74"], [9, "#27466f"]] as const) {
+      box(x - 2.6, x + 2.6, 0.5, 9, 69.7, 70, col("#e6dccb"));
+      box(x - 2, x + 2, 0.5, 8.4, 69.6, 69.8, col(c));
+    }
+  }
   doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
   for (const d of FIELD_DOORS) shelves(S.U, d);
   // Behind the cars: a low wall, trees over it, the backs of far houses.

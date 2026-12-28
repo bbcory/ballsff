@@ -573,6 +573,25 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     slab(25.1, 26.4, 3, 17, -53.4, -51.5, pale, lift);
     slab(25.1, 26.4, 3, 17, -36.5, -34.6, pale, lift);
   }
+  if (WALLS && !night) {
+    // Things apart, not brighter: each tall window in a pale frame, the lamps on behind two of them, a big bill on the plain brick.
+    const frame = col("#efe6d2"), lift = { dayGlow: c3(0.34, 0.3, 0.24) };
+    for (const [z0, z1] of [[-104, -80], [-80, -56], [-32, -8]] as const)
+      for (const x of [58, 232]) {
+        const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
+        const [a, b] = [at(x - 6), at(x + 116)];
+        for (const z of [a, b]) slab(27.5, 28, 9, 22.4, z - 0.25, z + 0.25, frame, lift);
+        slab(27.3, 28, 8.6, 9.6, a - 0.5, b + 0.5, frame, lift);
+        const arc = (i: number): V3 => [27.6, 22.2 + Math.sin((Math.PI * i) / 8) * 6, (a + b) / 2 - (Math.cos((Math.PI * i) / 8) * (b - a)) / 2];
+        for (let i = 0; i < 8; i++) bar(arc(i), arc(i + 1), 0.28, frame);
+      }
+    for (const [z0, z1, x] of [[-32, -8, 232], [-80, -56, 58]] as const) {
+      const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
+      G.quad([27.9, 10, at(x)], [27.9, 10, at(x + 110)], [27.9, 22.2, at(x + 110)], [27.9, 22.2, at(x)], k.sub(M.gymWall, x / 400, (x + 110) / 400, 100 / 330, 222 / 330), { flat: c3(1.5, 1.12, 0.66) });
+    }
+    F.wall([27.85, 5, -6.4], [27.85, 5, 0.4], 9.4, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 17, -6.4], [27.85, 17, 0.4], 9.4, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+  }
   await rest();
   wall(g0, -80);
   await rest();
