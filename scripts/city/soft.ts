@@ -20,7 +20,8 @@ export interface SoftHead {
   m: [number, number, number];
 }
 /** The darkest corner (cooler than it is dark: what light gets there is the sky's), what sunny ground gives back, how strong the windows are. */
-export const SOFT = { dark: [0.27, 0.29, 0.37], back: [0.26, 0.16, 0.07], glow: 4.2, /** How open a corner is that is all dark, and a wall with nothing by it. */ cut: [0.42, 0.62] };
+const FULL = new THREE.Vector3(1, 1, 1);
+export const SOFT: { dark: [number, number, number]; back: [number, number, number]; glow: number; cut: [number, number] } = { dark: [0.27, 0.29, 0.37], back: [0.26, 0.16, 0.07], glow: 4.2, /** How open a corner is that is all dark, and a wall with nothing by it. */ cut: [0.42, 0.62] };
 const u = {
   uSoft: { value: null as THREE.Data3DTexture | null },
   uGlow: { value: null as THREE.Data3DTexture | null },
@@ -143,13 +144,14 @@ export const softFile = (street: string): Promise<ReturnType<typeof unpack> | nu
   return p;
 };
 /** This street's (or room's) pictures are asked for, and read as soon as they are there. */
-export async function softFor(street: string): Promise<void> {
+export async function softFor(street: string, /** 1: as dark as a corner of the street. Less in a small full room, where everything is near something. */ much = 1): Promise<void> {
   if (here.has(street)) return;
   const s = !NONE ? await softFile(street) : null;
   if (!s) return;
   const { head: h } = s, soft = picture(s.fine, h.n, false), glow = picture(s.coarse, h.m, true);
   here.set(street, () => {
     [u.uSoft.value, u.uGlow.value] = [soft, glow];
+    u.uSoftDark.value.set(...SOFT.dark).lerp(FULL, 1 - much);
     // (Read a cell away from the face: nearer, half of what is read lies inside it.)
     u.uSoftAt.value.set(...h.at, h.cell);
     u.uSoftBy.value.set(1 / (h.n[0] * h.cell), 1 / (h.n[1] * h.cell), 1 / (h.n[2] * h.cell));

@@ -747,7 +747,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.wait = true;
     try {
       const built = !home;
-      void softFor("home");
+      void softFor("home", 0.45);
       home ??= await buildHome(now.night, ROOM_AT);
       softly(home.group);
       r.localClippingEnabled = true;
