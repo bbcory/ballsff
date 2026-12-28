@@ -59,6 +59,6 @@ export const MORE_AT: Record<string, [number, number, number, number]> = {
   "city-passer": [20.2, 0.5, -58, 0.12],
   "city-catcher": [21.4, 0.5, -48.5, Math.PI + 0.15],
   "city-leaner": [15.4, 0.5, -61.5, -Math.PI / 2 + 0.35],
-  "city-turned": [16.2, 0.5, -50.5, -Math.PI / 2 - 0.5],
+  "city-turned": [17.4, 0.5, -44.8, -Math.PI / 2 - 0.5],
   "city-sitter": [28.2, 0.5, -37.6, -Math.PI / 2],
 };
