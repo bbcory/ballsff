@@ -181,7 +181,7 @@ function build() {
   bench.rotation.y = TURN;
   place.add(shoeRoom(night, stand, keep), wall.group, bench, under(wall.group));
   lamps = new THREE.Group();
-  roomLamps(lamps, r, lampsAt(stand).map((x, i) => ({ at: [x, 8.9, -3.2] as const, to: [i ? x : stand.youX + 0.6, 0, i ? -5 : -1.6] as const, much: (night ? 420 : 330) * (i ? 0.5 : 1) })), night);
+  roomLamps(lamps, r, lampsAt(stand).map((x, i) => ({ at: [x, 8.9, -3.2] as const, to: [i ? x : stand.youX + 0.6, 0, i ? -5 : -1.6] as const, /* (Upright both hang by the keeper.) */ much: (night ? 420 : 330) * (i ? 0.5 : 1) * (innerWidth > innerHeight ? 1 : i ? 0.3 : 0.7) })), night);
   // (What comes in from the street behind whoever looks: soft, and no shadow of its own.)
   const door = new THREE.DirectionalLight(night ? "#9fb0e8" : "#fff3df", night ? 0.5 : 0.95);
   door.position.set(-3, 5, 12);
