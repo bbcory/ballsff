@@ -795,7 +795,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x, z1, z0] = [HINGE[0], HINGE[2], -18 - DRIP.panes[1]![0] / 20];
     const [y0, y1] = [0.82, 0.5 + 12.5 * (1 - DRIP.panes[1]![1] / 260)];
     const blue = col("#39c6ea");
-    slab(x - 0.05, x + 0.05, y0 + 0.3, y1 - 0.3, z1 + 0.3, z0 - 0.3, col("#cfeef7"), { glow: c3(0.3, 0.45, 0.55) });
     slab(x - 0.09, x + 0.09, y0, y0 + 0.3, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y1 - 0.3, y1, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y0, y1, z1, z1 + 0.3, blue);

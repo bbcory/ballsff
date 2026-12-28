@@ -223,7 +223,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
     c.fill();
     c.fillRect(x + 24 + i * 28, y + 97, 15, 3);
   }
-  g.fillStyle = "#666";
+  g.fillStyle = "#444";
   g.fillRect(x, y, ww, hh);
   sheen(c, x, y, ww, hh, 0.2);
   text(c, "NEW TODAY", x + ww / 2, y + hh - 12, TEXT(11), "#0e2236");
@@ -233,7 +233,15 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   c.fillRect(dx - 5, dy - 5, dw + 10, dh + 5);
   c.fillStyle = "#d9f1f8";
   c.fillRect(dx, dy, dw, dh);
-  g.fillStyle = "#555";
+  c.fillStyle = "#3d6c7c";
+  c.fillRect(dx + 3, dy + 96, dw - 6, 3);
+  [CORAL, NAVY, SUN].forEach((k, i) => shirt(c, dx + 4 + i * ((dw - 8) / 3), dy + 99, (dw - 14) / 3, k));
+  for (const sy of [dy + 160, dy + 196]) {
+    c.fillStyle = "#3d6c7c";
+    c.fillRect(dx + 3, sy, dw - 6, 4);
+    [NAVY, TEAL, CORAL].forEach((k, i) => { c.fillStyle = k; c.fillRect(dx + 6 + i * ((dw - 10) / 3), sy - 13, (dw - 20) / 3, 13); });
+  }
+  g.fillStyle = "#3a3a3a";
   g.fillRect(dx, dy, dw, dh);
   sheen(c, dx, dy, dw, dh, 0.26);
   drop(c, dx + dw / 2, dy + 46, 12);
