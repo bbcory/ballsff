@@ -55,13 +55,15 @@ void main() {
   if ( uMow > 1.5 && uMow < 2.5 ) { float c2 = bands( p.x / 5.33 + 40.5, f.x / 10.6 + 0.012 ); s = s * c2 + ( 1.0 - s ) * ( 1.0 - c2 ); }
   if ( uMow > 2.5 ) s = bands( ( p.y + p.x * 0.42 ) / 5.0 + 40.0, ( f.y + f.x * 0.42 ) / 10.0 + 0.012 );
   float lean = s * 2.0 - 1.0;
-  vec3 grass = mix( uGrassB, uGrassA, s * 0.5 + 0.25 ) * ( 1.0 + lean * V.z * 0.2 );
+  vec3 grass = mix( uGrassB, uGrassA, s * 0.5 + 0.25 ) * ( 1.0 + lean * V.z * 0.3 );
   // Tone: a little yellower here, a little bluer there; a little worn down the middle, where the game is played.
   grass *= vec3( 1.0 + tone * 0.62, 1.0 + tone * 0.3, 1.0 - tone * 0.16 );
   float worn = smoothstep( 0.02, 0.3, tone + 0.1 * exp( - ax * ax / 60.0 ) ) * exp( - ax * ax / 190.0 ) * inside;
   grass = mix( grass, vec3( 0.155, 0.185, 0.062 ), worn * 0.3 );
   // The blades: lit tips, dark between them. The strips that lean away show more tip.
-  grass *= ( 0.62 + 0.42 * thick + 0.16 ) * ( 1.0 + bl * ( 1.25 + 0.25 * lean * V.z ) );
+  grass *= ( 0.44 + 0.66 * thick + 0.16 ) * ( 1.0 + bl * ( 1.6 + 0.3 * lean * V.z ) );
+  // Clumps a few yards across, so the eye has something to judge the distance by.
+  grass *= 1.0 + ( texture2D( uTurf, p / 17.0 + 0.53 ).b - 0.5 ) * 0.55;
   // Shine: a wide soft glare where the grass lies toward the lamps, strongest at a low angle, broken up by the blades.
   float graze = pow( 1.0 - max( 0.0, V.y ), 3.0 );
   grass += uLampCol * vec3( 0.34, 0.42, 0.24 ) * graze * ( 0.085 + 0.07 * lean * V.z ) * ( 0.75 + bl * 1.6 ) * smoothstep( 40.0, 4.0, ax );
@@ -113,7 +115,8 @@ void main() {
   float each = 0.5 + 0.5 * cos( p.y * 0.2094 ) * cos( p.x * 0.09 );
   float pool = mix( uPool.y, uPool.x * ( 0.9 + 0.16 * each ), mid ) * mix( 1.0, 0.52, smoothstep( 0.5, 7.5, out_ ) );
   // The brightest of it is where the game is, like a camera set for the ball.
-  pool *= 0.84 + 0.34 * exp( - dot( ( p - uPlay ) * vec2( 0.05, 0.042 ), ( p - uPlay ) * vec2( 0.05, 0.042 ) ) );
+  vec2 from = ( p - uPlay ) * vec2( 0.05, 0.042 );
+  pool *= 0.64 + 0.66 * exp( - dot( from, from ) * 0.8 );
   vec3 light = vec3( pool );
   float shadow = getShadowMask();
   if ( uSunCol.r > 0.6 ) {

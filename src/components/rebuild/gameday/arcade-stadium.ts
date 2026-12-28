@@ -900,10 +900,10 @@ export class Arena {
     const ground = add(new THREE.Mesh(plane, this.ground), 1);
     ground.receiveShadow = true;
 
-    this.bench = new Folk(this.shared, 0.78);
+    this.bench = new Folk(this.shared, 0.34);
     this.bench.mesh.renderOrder = 0;
     g.add(this.bench.mesh);
-    this.coaches = new Folk(this.shared, 0.82, true);
+    this.coaches = new Folk(this.shared, 0.38, true);
     g.add(this.coaches.mesh);
     this.contact = new Contact(this.shared);
     g.add(this.contact.mesh);
