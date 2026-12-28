@@ -55,6 +55,8 @@ export interface MateWord {
   j?: true;
   /** With `bye`: not gone home, only done waiting. That phone plays on with the computer. (An older one reads the goodbye.) */
   on?: true;
+  /** With `on`, from the maker: its drive is over, and this is how. (An older phone reads the goodbye.) */
+  end?: true;
   /** From either: this phone's field is still loading. Nothing is played that he can't see. (An older phone never says it.) */
   dk?: true;
 }
@@ -346,6 +348,7 @@ export class MateDrive {
   private carried = false;
   private passed = false;
   private toldAt = -1e9;
+  private endSaid = -1e9;
   /** This phone's person stops waiting for a friend who never came: the computer is the second receiver. */
   carryOn() {
     if (this.alone) return;
@@ -508,6 +511,12 @@ export class MateDrive {
       this.carried = true;
       this.left();
     }
+    // The two went on alone, each with a drive of its own. The maker's counts: once it is over it is said now and then,
+    // for the friend's phone to take when the line is back. (A maker who was really gone joins the friend's instead.)
+    if (this.seat === 0 && this.alone && this.carried && !this.wasGone && !this.away && this.drive.over && t - this.endSaid >= 1000) {
+      this.endSaid = t;
+      this.wire.send(this.channel, { seat: 0, d: this.drive, dv: this.dv, bye: true, on: true, end: true } satisfies MateWord);
+    }
     if (t - this.last >= NET.every) this.send();
   }
   send() {
@@ -550,6 +559,11 @@ export class MateDrive {
       return this.send();
     }
     this.joining = false;
+    if (w.end === true && this.alone) {
+      // (The same drive only: one this person has started since is their own.)
+      if (this.seat === 1 && this.carried && w.d && w.d.over && w.d.n === this.drive.n && JSON.stringify(w.d) !== JSON.stringify(this.drive)) [this.drive, this.dv] = [w.d, this.dv + 1];
+      return;
+    }
     if (this.alone) {
       // Somebody who turns up after this phone stopped waiting is told at once.
       if (this.carried && !w.bye && this.now() - this.toldAt >= 500) this.tellOn();
