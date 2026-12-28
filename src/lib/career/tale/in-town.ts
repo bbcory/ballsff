@@ -8,7 +8,7 @@
 import type { CareerSave } from "../contract";
 import type { TaleShow } from "./engine";
 
-export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE" | "THE COURT";
+export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE" | "THE COURT" | "THE CAGE" | "THE LOT";
 /** `main`: the main story turns on it, so it comes before the small ones. `night`: its words say it is night (here it waits in the evening; in the career at any time). `text`: read, not held to his ear. */
 export interface InTown { room: TownRoom; line: string; main?: true; night?: true; text?: true }
 /** No more than this many wait at once: a mark over a door stays something to go and see. */
@@ -41,8 +41,11 @@ export const IN_TOWN: Readonly<Record<string, InTown>> = {
   "nba.paint.board": { room: "LOU", line: "look at the board" },
   "nba.cominghome.bowl": { room: "LOU", line: "he kept something for you" },
   "nba.shop.that-week": { room: "FRESH CUTS", line: "they're talking about you" },
+  "nba.taller.left": { room: "THE CAGE", line: "Junie wants to show you something" },
+  "nba.letter.camp": { room: "THE CAGE", line: "Junie needs a letter" },
   "nba.town.tape": { room: "THE COURT", line: "a man is measuring something" },
   // Football, in the league. (All of these small.)
+  "nfl.lot.play": { room: "THE LOT", line: "Junie has a game going" },
   "nfl.court.drainage": { room: "LOU", line: "Ms. Orr got a letter" },
   "nfl.tape.not-him": { room: "FRESH CUTS", line: "your game is on" },
   "nfl.cuts.signature": { room: "FRESH CUTS", line: "the barber wants a favor" },

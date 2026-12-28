@@ -15,6 +15,10 @@ import { PLACES } from "./street-tales";
 import { GUESTS } from "./tale-cast";
 import { BESIDE } from "./ghost";
 import { doorAt, walk } from "./walk-map";
+import { FIELD_GROUND, atGate } from "./football-map";
+import { HOOPS_ST, walksOn } from "./hoops-walk";
+
+const hoops = walksOn(HOOPS_ST);
 
 const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, facts: [], story: { cast: {} } }, tale: { people: {} } } as unknown as TaleNow;
 /** (Words worked out from a whole career are not made here: who says it is enough.) */
@@ -28,14 +32,15 @@ describe("the scenes on the street", () => {
   });
   it("leave him where he can walk away, every way there is room, and at no door", () => {
     for (const [room, p] of Object.entries(PLACES)) {
+      const ground = p.part === "field" ? (x: number, z: number, dx: number, dz: number) => walk(x, z, dx, dz, [], undefined, FIELD_GROUND) : p.part === "hoops" ? hoops.walk : (x: number, z: number, dx: number, dz: number) => walk(x, z, dx, dz, []);
       const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => {
         const a = (i * Math.PI) / 4;
         let [x, z] = [p.him.x, p.him.z];
-        for (let k = 0; k < 20; k++) [x, z] = walk(x, z, Math.sin(a) * 0.2, Math.cos(a) * 0.2, []);
+        for (let k = 0; k < 20; k++) [x, z] = ground(x, z, Math.sin(a) * 0.2, Math.cos(a) * 0.2);
         return Math.hypot(x - p.him.x, z - p.him.z) > 2.5;
       });
       expect(free.length, room).toBeGreaterThanOrEqual(4);
-      expect(doorAt(p.him.x, p.him.z), room).toBeNull();
+      expect(p.part === "field" ? atGate(p.him.x, p.him.z) : p.part === "hoops" ? hoops.door(p.him.x, p.him.z) : doorAt(p.him.x, p.him.z), room).toBeFalsy();
     }
   });
   it("have a place, and a picture for every line", () => {

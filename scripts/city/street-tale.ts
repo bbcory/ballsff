@@ -18,6 +18,8 @@ export interface Doing {
   dt: number;
 }
 export interface Place {
+  /** In another part of town than Coral Street (elsewhere-tale.ts). */
+  part?: "field" | "hoops";
   /** On the sign when he is near ("LOU"). */
   sign: string;
   /** Where the bubble hangs. */
