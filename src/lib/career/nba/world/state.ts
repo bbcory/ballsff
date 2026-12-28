@@ -199,6 +199,8 @@ export interface HoopsWorld {
   said?: Record<string, number>;
   /** Lines already said, as [times, the season of the last]. Only careers begun with the arcade look keep count. */
   lines?: Record<string, [number, number]>;
+  /** A line is heard once, and again only ten years on (careers made since the mends). */
+  sight?: true;
   /** Interview questions he has already been asked. */
   heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */

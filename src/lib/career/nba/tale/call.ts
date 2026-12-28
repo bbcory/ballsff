@@ -25,6 +25,8 @@ const ONES = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Ei
 const count = (k: number) => ONES[k] ?? `${TENS[Math.floor(k / 10)] ?? k}${k % 10 ? `-${ONES[k % 10]!.toLowerCase()}` : ""}`;
 const at = (...steps: string[]): Test => (n) => ours(n) && n.stage === "predraft" && steps.includes(pre(n)?.step ?? "");
 const inSummer: Test = (n) => ours(n) && n.stage === "pro" && W(n).pro?.ph === "summer" && W(n).hist.every((h) => h.stage !== "pro");
+/** Careers made since the mends: nobody called his name, and he hasn't said yet which club to go to. */
+const unsigned: Test = (n) => !!n.save.player.sight && n.stage === "predraft" && ours(n) && n.save.facts.some((f) => f.k === "draft.undrafted");
 const atCamp: Test = (n) => {
   if (!ours(n) || n.stage !== "pro" || W(n).hist.some((h) => h.stage === "pro")) return false;
   const ph = W(n).pro?.ph, gp = byId(W(n).lg, W(n).id)?.s.gp ?? 0;
@@ -247,7 +249,7 @@ export const CALL_MOMENTS: Moment[] = [
       act("A message from Bell. A number and nothing else."),
     ],
   }, ["pro"]),
-  scene("night-none", "moment", all(inSummer, undrafted, seen("car")), {
+  scene("night-none", "moment", all(any(inSummer, unsigned), undrafted, seen("car")), {
     place: "home", date: "June",
     lines: [
       act("The last name is read. It isn't yours. A man starts selling a truck. Nobody turns it off for a while."),
@@ -258,7 +260,7 @@ export const CALL_MOMENTS: Moment[] = [
       v("Have I got a minute? I've got one. Is it a training camp? It's a training camp. Is it guaranteed?"), act("For once she waits."), v("No."),
       act("A message from Bell. A number and nothing else."),
     ],
-  }, ["pro"]),
+  }, ["predraft", "pro"]),
 
   scene("bus", "talk", all(atCamp, seen("car")), {
     place: "bus",

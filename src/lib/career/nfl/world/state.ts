@@ -193,6 +193,8 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** Made since the mends from two whole readings: a quiet offseason is one screen. */
+  sight?: true;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
   /** Made since Dec 28, 2026: a title is filed once, and nobody but him signs his contract. Missing: as it always was. */
