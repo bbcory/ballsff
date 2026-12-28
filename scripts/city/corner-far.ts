@@ -14,7 +14,7 @@ export interface FarKit {
   night: boolean;
   T: Twin;
   F: Faces;
-  /** The see-through draw (clouds). */
+  /** The see-through draw. */
   X: Faces;
   halos: Parameters<typeof dots>[0];
   beams: Parameters<typeof cones>[0];
@@ -206,13 +206,5 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     tube(ux, uz, seaY(uz) - 1, seaY(uz) + 4, 2.4, 1.2, col("#c8423a"), {}, 8);
     tube(ux, uz, seaY(uz) + 4, seaY(uz) + 8, 0.5, 0.5, col("#f3e6cc"), {}, 6);
   }
-  // ── clouds: a few big soft ones low over the bay ─────────────────────────
-  const sky: [number, number, number, number][] = [[-2600, 760, 2300, 0.9], [-300, 1150, 2900, 1], [1900, 640, 2000, 0.8], [3600, 980, 2600, 0.9], [900, 1650, 3400, 0.7], [-4200, 1300, 3000, 0.8]];
-  // (Coral Street has a sky of its own with its clouds in it: coral-sky.ts.)
-  if (look !== "ab" && look !== "a") sky.forEach(([x, y, w, a], i) => {
-    const z = -5600 - (i % 3) * 300;
-    const u: UV = i % 2 ? [k.cloud[2], k.cloud[1], k.cloud[0], k.cloud[3]] : k.cloud;
-    k.X.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + w * 0.3, z], [x - w / 2, y + w * 0.3, z], u, { cell: 9999, flat: c3(1.28 * a, 1.08 * a, 0.96 * a), flatNight: c3(0.2 * a, 0.23 * a, 0.33 * a) });
-  });
   return { lamp };
 }

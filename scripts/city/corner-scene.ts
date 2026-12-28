@@ -13,6 +13,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { bay } from "./coral-water";
 import { behind } from "./coral-behind";
 import { coralSky } from "./coral-sky";
+import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
@@ -74,10 +75,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { at: [4, 4, -83], c: c3(1.6, 1.5, 1.2), r: 11 },
     { at: [-18, 6, -112], c: c3(1.8, 1.2, 0.6), r: 12 },
   ];
-  // (What stands in the sun must fit into the picture: at 2.7 every pale wall and white shirt was brighter than white, burnt out and glowed. Only lamps and signs may.)
-  const DAY = { sunC: c3(1.2, 0.88, 0.56), shade: c3(0.24, 0.29, 0.44), top: c3(0.15, 0.2, 0.33), haze: c3(0.6, 0.72, 0.88) };
-  const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
-  const FAR = { thick: 0.00022, clear: 260 };
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   const moon = new THREE.Vector3(...MOON).normalize();
 
@@ -94,8 +91,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
-  // (A bulb is a point with a small halo: what it lights is the ground, not the air.)
-  const bulb = c3(4.2, 2.6, 1.05);
+  const bulb = LAMP.bulb;
   const paleBulb = c3(0.95, 0.9, 0.78);
 
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
@@ -206,7 +202,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
         C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], [K.pennant[0], K.pennant[1], K.pennant[2], K.pennant[3]], { tint: cloth[i % 4]!, cell: 9, sway: [0.09, 0.09], k: 1.2 });
       } else {
         ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: bulb, dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: 0.9, kind: 0, c: c3(0.7, 0.42, 0.15) });
+        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -218,11 +214,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
     bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
-    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(3.1, 1.95, 0.85), dayGlow: c3(0.9, 0.88, 0.8) });
+    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
     if (night) {
-      halos.push({ at: [lx, 12.4, z], size: 4.4, kind: 0, c: c3(0.5, 0.31, 0.12) });
+      halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
@@ -1010,8 +1006,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(0.62), reach: l.r * 1.3, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(0.72, 0.57, 0.4), reach: 1, shade: c3(0.36, 0.4, 0.52), rim: c3(0.35, 0.24, 0.12), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
   // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
@@ -1089,7 +1085,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const groundLight = { n: u.n, sunC: c3(2.7, 1.85, 1.05), dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
+  const groundLight = { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
   group.add(
     await ground(
       {
@@ -1149,9 +1145,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   );
   group.add(
     coralSky(
-      night
-        ? { low: c3(0.03, 0.05, 0.11), mid: c3(0.011, 0.02, 0.055), high: c3(0.004, 0.008, 0.026), orb: MOON, orbC: c3(0.1, 0.12, 0.17), lit: c3(0.03, 0.045, 0.09), belly: c3(0.014, 0.024, 0.056), much: 0.42 }
-        : { low: c3(0.62, 0.76, 0.9), mid: c3(0.24, 0.48, 0.92), high: c3(0.06, 0.2, 0.7), orb: SUN, orbC: c3(2.2, 1.5, 0.8), lit: c3(1.12, 1.02, 0.92), belly: c3(0.5, 0.6, 0.82), much: 0.4 },
+      skyOf(night, SUN, MOON),
       u.t,
       keep,
     ),
@@ -1233,7 +1227,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 2.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
