@@ -164,7 +164,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     choices: [
       pick("two", "\"Get him two seats.\"", [junie("Watch, he's gonna want four.")], [near(1, JUNIE)]),
       pick("call", "\"You oughta call him back yourself.\"", [junie("Like, right now?")], [near(1, JUNIE)]),
-      pick("tay", "\"Ask Tay. That used to be Tay's whole job.\"", [tay("dont you say the friend thing to him"), tay("trust me")], [near(2, TAY), near(1, JUNIE)]),
+      pick("tay", "\"Ask Tay. That used to be Tay's whole job.\"", [tay("Don't you say the friend thing to him."), tay("Trust me.")], [near(2, TAY), near(1, JUNIE)]),
     ],
   }),
   scene("under", "laundry", "talk", "between", part(["open", "turn", "end"]), all(season, here, seen("stripes.tape")), {

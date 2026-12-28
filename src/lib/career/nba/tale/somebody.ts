@@ -395,11 +395,11 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   }),
   scene("whistle", "nine", "talk", "between", person(TAY, ["open", "turn", "end"]), all(mark("tay-key"), season), {
     place: "gym", end: "seen",
-    lines: [narr("The rec center on a day off. Tay's in the middle of the floor with a whistle, losing to nine little kids."), tay("dont. if they see you its over. itll be about you for a week")],
+    lines: [narr("The rec center on a day off. Tay's in the middle of the floor with a whistle, losing to nine little kids."), tay("Don't. If they see you it's over. It'll be about you for a week.")],
     choices: [
       pick("stay", "Stay back behind the door.", [narr("Through the crack you watch Tay teaching your step-back and telling 'em whose it is. It's not you.")], [near(2, TAY), note("behind-door")]),
-      pick("in", "Walk on in.", [narr("For a week, it's all about you."), tay("cool. great. reuben cried")], [near(-1, TAY)]),
-      pick("ref", "\"Hey, can I ref?\"", [tay("you travel"), tay("youve always traveled")], [near(1, TAY)]),
+      pick("in", "Walk on in.", [narr("For a week, it's all about you."), tay("Cool. Great. Reuben cried.")], [near(-1, TAY)]),
+      pick("ref", "\"Hey, can I ref?\"", [tay("You travel."), tay("You've always traveled.")], [near(1, TAY)]),
     ],
   }),
   scene("sentence", "paper", "talk", "between", person(DEZ, ["turn", "end"]), all(season, dezNear, any(hot(3, 82), filed(6, "allstar"))), {

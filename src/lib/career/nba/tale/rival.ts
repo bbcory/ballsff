@@ -151,14 +151,14 @@ const knee: Moment = {
   lines: [
     act((n) => `Nobody even touched him. He planted, and next thing he was sitting on the floor staring at his own leg like it had said something. ${B(n)} is out for months.`),
     ...first("who",
-      tays("they carried him again. thats twice ive watched that", mark("showed-up")),
-      tays("you texted him two words last time. im just saying", mark("texted")),
-      tays("i know what you said about the ankle. everybody knows. what are you gonna say about this", all(mark("piled-on"), not(mark("said-sorry")))),
-      tays("he sent you four clips when it was you", mark("took-his-help")),
-      tays("he told you about your elbow and you told him you were fine. he wont tell you hes not", mark("too-proud")),
-      tays("you wrote \"fair\" one time. he still talks about that. one word", mark("owned-it")),
-      tays("he posted your bad night one time and you let it go. now its his", mark("let-it-go")),
-      tays("he wont call anybody. you know that")),
+      tays("They carried him again. That's twice I've watched that.", mark("showed-up")),
+      tays("You texted him two words last time. I'm just saying.", mark("texted")),
+      tays("I know what you said about the ankle. Everybody knows. What are you gonna say about this?", all(mark("piled-on"), not(mark("said-sorry")))),
+      tays("He sent you four clips when it was you.", mark("took-his-help")),
+      tays("He told you about your elbow and you told him you were fine. He won't tell you he's not.", mark("too-proud")),
+      tays("You wrote \"fair\" one time. He still talks about that. One word.", mark("owned-it")),
+      tays("He posted your bad night one time and you let it go. Now it's his.", mark("let-it-go")),
+      tays("He won't call anybody. You know that.")),
   ],
   choices: [
     pick("go", "Go. You'll miss a day of practice.", [

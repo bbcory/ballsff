@@ -35,10 +35,10 @@ const RULES: readonly (readonly [RegExp, Key])[] = [
 const BY_DAY = /\bspring\b|sprinklers|\bsummer\b|high school field|^warm-ups|bleachers|folding table/i;
 const LATE = /\bnight\b|evening|\blate\b|midnight|\bdinner\b|ten at|nine\b.*light|\bdark\b|lights off/i;
 
-export function whereIs(narration: string, place: string | undefined): Where | null {
+export function whereIs(narration: string, place: string | undefined, title = ""): Where | null {
   const words = narration.trim();
   const hit = RULES.find(([re]) => re.test(words))?.[1] ?? (place === "field" && BY_DAY.test(words) ? "dayfield" : null);
   if (!hit) return null;
-  const evening = hit === "hotel" || hit === "corridor" || (hit !== "dayfield" && LATE.test(words));
+  const evening = hit === "hotel" || hit === "corridor" || (hit !== "dayfield" && LATE.test(`${words} ${title}`));
   return { key: hit, time: evening ? "evening" : "day", light: hit === "car" || hit === "plane" || hit === "lobby" ? "right" : "left" };
 }

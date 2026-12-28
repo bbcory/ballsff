@@ -20,7 +20,7 @@ export const PAUSE = "A moment.";
 export interface TaleShow extends Omit<Played, "beats" | "choices"> {
   beats: Said[];
   choices?: { id: string; t: string; then?: Said[]; /** He goes somewhere else: only who speaks there is in the picture. */ away?: true }[];
-  tale: { kind: Moment["kind"]; thread: string; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
+  tale: { kind: Moment["kind"]; thread: string; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen and not heard. */ shows?: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
 }
 export const isTale = (p: Played | undefined): p is TaleShow => !!p && "tale" in p;
 /**
@@ -139,7 +139,7 @@ export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: written(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
   // (Whoever speaks first, now or in an answer to him. Somebody who would have said something in another career isn't whose message this is.)
   const from = [...beats, ...(choices ?? []).flatMap((c) => c.then ?? [])].find((b) => b.who === "anon")?.name ?? "";
-  return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when: m.date ?? when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
+  return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when: m.date ?? when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, ...(m.shows ? { shows: m.shows } : {}), with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 
 // ---------------------------------------------------------------- what it does

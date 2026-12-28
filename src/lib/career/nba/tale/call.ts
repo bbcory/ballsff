@@ -103,14 +103,14 @@ export const CALL_MOMENTS: Moment[] = [
   scene("tay", "phone", all(at("combine", "interview"), seen("parent")), {
     lines: [
       act("It's 2:40 in the morning, and your phone's buzzed five times."),
-      tay("so im not saying dont"),
-      ...first("side", tay((n) => `im saying you go ${side(n)} every single time youre scared`, sided), tay("im saying you never look where youre going when youre scared")),
-      tay("and they got film. they got people whose whole job is that"), tay("whos gonna tell you now"), tay("not me i got work at 6"),
+      tay("So I'm not saying don't."),
+      ...first("side", tay((n) => `I'm saying you go ${side(n)} every single time you're scared.`, sided), tay("I'm saying you never look where you're going when you're scared.")),
+      tay("And they got film. They got people whose whole job is that."), tay("Who's gonna tell you now?"), tay("Not me, I got work at 6."),
     ],
     choices: [
-      pick("tell", "\"You're gonna tell me. Same as always.\"", [tay("from where. the seats i cant afford"), act("A minute goes by."), tay("ok send me the film")], [near(2, TAY)]),
-      pick("come", "\"Come to the workouts with me.\"", [tay("and carry what. your socks"), act("Three dots, gone, three dots again."), tay("which days")], [near(2, TAY), note("tay-which-days")]),
-      pick("sleep", "\"Go to sleep, Tay.\"", [tay("yeah"), act("Nothing for a whole minute."), ...first("go", tay((n) => `you go ${side(n)}`, sided), tay("look where youre going"))], [near(-1, TAY)]),
+      pick("tell", "\"You're gonna tell me. Same as always.\"", [tay("From where? The seats I can't afford?"), act("A minute goes by."), tay("Okay send me the film.")], [near(2, TAY)]),
+      pick("come", "\"Come to the workouts with me.\"", [tay("And carry what? Your socks?"), act("Three dots, gone, three dots again."), tay("Which days?")], [near(2, TAY), note("tay-which-days")]),
+      pick("sleep", "\"Go to sleep, Tay.\"", [tay("Yeah."), act("Nothing for a whole minute."), ...first("go", tay((n) => `You go ${side(n)}.`, sided), tay("Look where you're going."))], [near(-1, TAY)]),
     ],
   }),
   scene("gym", "moment", all(at("interview"), seen("car")), {
@@ -125,7 +125,7 @@ export const CALL_MOMENTS: Moment[] = [
         say("The man with the lanyard", "Good. Don't ask me what the circle's for.", good),
         say("The man with the lanyard", "Look, we know you can play. We heard.", poor),
         say("The man with the lanyard", "All right, then.")),
-      ...first("tay-gym", tay((n) => `you went ${side(n)} to pick up every ball. every single ball`, all(tayCame, sided)), tay("you didnt look up one time. not one", tayCame)),
+      ...first("tay-gym", tay((n) => `You went ${side(n)} to pick up every ball. Every single ball.`, all(tayCame, sided)), tay("You didn't look up one time. Not one.", tayCame)),
     ],
   }),
   scene("pear", "talk", all(at("interview"), seen("car")), {
@@ -222,7 +222,7 @@ export const CALL_MOMENTS: Moment[] = [
       act("The front room, the TV on, your phone face up on the table. Your name doesn't take any time at all."),
       v("Am I crying? I'm not. Is it the money? It's a little bit the money."),
       par("Is that now? Are we, is it now?"),
-      ...first("tay-n", tay((n) => `top three. you go ${side(n).toUpperCase()} and they still took you top three`, all(tayThere, sided)), tay("top three. you dont even look where youre going. top three", tayThere)),
+      ...first("tay-n", tay((n) => `Top three. You go ${side(n).toUpperCase()} and they still took you top three.`, all(tayThere, sided)), tay("Top three. You don't even look where you're going. Top three.", tayThere)),
       ray("I did that.", rayThere),
       act("The phone rings again, from a number you don't know."), say(RENNER, "You're. It's us. Don't, we'll talk. Wear something."),
       act((n) => `Bell sends you a text. It's a number and nothing else.`),
@@ -233,7 +233,7 @@ export const CALL_MOMENTS: Moment[] = [
     lines: [
       act((n) => `It's been an hour, and ${n.tale.people[PARENT]!.name} has offered food six times. Then they say your name, and ${n.tale.people[PARENT]!.name} stands up, sits down and stands up again.`),
       v((n) => `What did I say? Did I say ${pickNo(n)}? I said something like that. Didn't I? Say I did.`),
-      ...first("tay-n", tay("ok", tayThere)), act("Tay puts a hand over their eyes.", tayThere), tay("ok", tayThere),
+      ...first("tay-n", tay("Okay.", tayThere)), act("Tay puts a hand over their eyes.", tayThere), tay("Okay.", tayThere),
       act("Your phone rings."), od("It wasn't about the pear.", tookMe(0)), far("I'm sending a car for whoever you just named.", tookMe(1)), dunn("It's Dunn. I'm the one that's glad.", tookMe(2)),
       act("Bell sends you a text. It's a number and nothing else."),
     ],
@@ -242,7 +242,7 @@ export const CALL_MOMENTS: Moment[] = [
     place: "home", date: "June",
     lines: [
       act("It's past midnight. Quade has said \"tourist\" two more times, and the rice is cold."),
-      tay("theyre reading them faster now. why are they reading them faster", tayThere),
+      tay("They're reading them faster now. Why are they reading them faster?", tayThere),
       act("Then your name, and they say it wrong."),
       par("They said it wrong!"), act("Everybody's on their feet."), par("He said it WRONG!"), par("Say it again!"),
       v("Are you okay? You're okay. It's a chair. Is a chair a job? It's a chair."),
@@ -255,7 +255,7 @@ export const CALL_MOMENTS: Moment[] = [
       act("They read the last name, and it isn't yours. A guy starts selling a truck, and nobody turns it off for a while."),
       act((n) => `${n.tale.people[PARENT]!.name} turns it off.`),
       par("There's still food, you know."),
-      tay("i havent got picked for anything since i was nine and look at me", tayThere), tay("dont look at me", tayThere),
+      tay("I haven't got picked for anything since I was nine and look at me.", tayThere), tay("Don't look at me.", tayThere),
       act("Your phone rings ten minutes later."),
       v("You got a minute? I got one. Is it a training camp? It's a training camp. Is it guaranteed?"), act("And for once she waits."), v("No."),
       act("Bell sends you a text. It's a number and nothing else."),
@@ -267,11 +267,11 @@ export const CALL_MOMENTS: Moment[] = [
     lines: [
       act((n) => `The morning you leave for camp, ${n.tale.people[PARENT]!.name} hands you a bag of food they're never gonna let you bring in.`),
       par("You don't have to eat it. You do have to take it."),
-      tay("im not doing anything. i was passing by", any(tayCame, mark("sofa-tay"))),
+      tay("I'm not doing anything. I was passing by.", any(tayCame, mark("sofa-tay"))),
       act("It's ten to six in the morning. Nobody was passing by.", any(tayCame, mark("sofa-tay"))),
-      ...first("tape", tay((n) => `here. its a tape of your ${side(n)} hand layups`, all(any(tayCame, mark("sofa-tay")), sided)), tay("here. its a tape of you not looking", any(tayCame, mark("sofa-tay")))),
+      ...first("tape", tay((n) => `Here. It's a tape of your ${side(n)} hand layups.`, all(any(tayCame, mark("sofa-tay")), sided)), tay("Here. It's a tape of you not looking.", any(tayCame, mark("sofa-tay")))),
       act("Nothing from Tay all morning. Then, at 5:52:", not(any(tayCame, mark("sofa-tay")))),
-      ...first("late", tay((n) => side(n), all(not(any(tayCame, mark("sofa-tay"))), sided)), tay("look", not(any(tayCame, mark("sofa-tay"))))),
+      ...first("late", tay((n) => side(n), all(not(any(tayCame, mark("sofa-tay"))), sided)), tay("Look.", not(any(tayCame, mark("sofa-tay"))))),
     ],
     choices: [
       pick("come", "\"Come watch me play.\"", [par("With what money?"), act("And then:"), par("Which game?")], [note("promised-seat")]),
