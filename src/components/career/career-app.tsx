@@ -33,6 +33,7 @@ import { GameShell } from "./game-shell";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
+import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
@@ -433,6 +434,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </button>
               </section>
             )}
+            {arcade && <LegacyCard kit={kit} save={save} onOpen={() => go("legacy")} />}
           </>
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} first={first} />}

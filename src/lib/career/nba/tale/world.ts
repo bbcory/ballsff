@@ -50,8 +50,12 @@ export interface TaleWorld {
   mate?: string;
   /** The game of the five you don't start. */
   sits?: number;
+  /** The small line the next game says once ("Sunny is in the corner"). */
+  note?: string;
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];
+  /** Chapter 2 (chair.ts) started with this career: its two team-mates play in its pro games. `back` = the league day Dez is well again. */
+  chair?: { back?: number; cut?: true };
   /** The last game played, of any kind. */
   last?: Night & { stats: Record<string, number> };
 }
@@ -108,6 +112,7 @@ export function benched(w: HoopsWorld, i: number, role: GameAsk["role"]): { role
 /** Tells the game whose line to keep. */
 export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
   if (!w.tale) return plain;
+  if (w.tale.note) plain = { ...plain, note: w.tale.note };
   // (And who looks like whom, for the arcade game: him and the friend, wherever they are.)
   const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"]]);
   const them = ask.them.roster as { id: string }[];
@@ -118,10 +123,11 @@ export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
 export function keep(w: HoopsWorld, stage: string, r: GameResult) {
   const t = w.tale;
   if (!t) return;
+  delete t.note;
   const his = (r as TaleResult).watched;
   const late = stage === "hs" && t.sits === t.nights.length;
   const n: Night = { won: r.won, margin: r.score[0] - r.score[1], pts: r.stats["pts"] ?? 0, started: stage === "hs" ? !late : r.role ? r.role.starter : true, ...(his ? { his } : {}) };
-  t.last = { ...n, stats: r.stats };
+  t.last = { ...n, stats: { ...r.stats, ...(r as TaleResult).keys } };
   if (stage === "hs") {
     t.nights.push(n);
     if (late) delete t.sits;
@@ -209,6 +215,7 @@ export function world(save: CareerSave, door: string): CareerSave {
   if (door === "begin") begin(w, { you: save.player.last, pos: save.player.pos as NPos, friend: save.story.cast.friend, others: Object.values(save.story.cast) });
   else if (!w.tale) return save;
   else if (door === "sit-next") w.tale.sits = w.tale.nights.length;
+  else if (door.startsWith("note:")) w.tale.note = door.slice(5);
   else if (door === "bell-hurt") {
     w.tale.bell.knee = w.season;
     const x = bellIn(w);
