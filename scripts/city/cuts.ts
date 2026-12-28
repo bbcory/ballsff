@@ -9,6 +9,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
+import { roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 
@@ -34,6 +35,7 @@ shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font
 const sh = shell.attachShadow({ mode: "open" });
 sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out">Out</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
 host.append(shell);
+const cover = roomCover(sh.getElementById("room")!);
 const off = new AbortController();
 let left = false;
 
@@ -269,7 +271,7 @@ async function put(kind: "hair" | "beard", id: string) {
 }
 
 // The poster: a head for each cut, taken once from the man himself.
-const faces = (() => {
+const faces = await (async () => {
   const shot = new THREE.Scene();
   shot.environment = scene.environment;
   const lamp = new THREE.DirectionalLight("#fff0d6", 1.8);
@@ -279,8 +281,17 @@ const faces = (() => {
   const side = 112;
   r.setPixelRatio(1);
   r.setSize(side, side, false);
+  // (The head's shaders, waited for in the background: room-ready.ts.)
+  const first = person(you(), false, false, 1);
+  shot.add(first.ath.root);
+  await r.compileAsync(shot, cam);
+  shot.remove(first.ath.root);
+  first.gone();
   const was = me.hair;
-  const out = CUTS.map((c) => {
+  const out: string[] = [];
+  for (const c of CUTS) {
+    // (A picture between two heads, so the game never stands still.)
+    await new Promise((ok) => setTimeout(ok, 0));
     me.hair = c.id;
     const o = person(you(), false, false, 1);
     shot.add(o.ath.root);
@@ -293,8 +304,8 @@ const faces = (() => {
     const url = r.domElement.toDataURL("image/png");
     shot.remove(o.ath.root);
     o.gone();
-    return url;
-  });
+    out.push(url);
+  }
   me.hair = was;
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   return out;
@@ -323,6 +334,8 @@ addEventListener("pointerup", () => (drag = null), { signal: off.signal });
 addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); }, { signal: off.signal });
 addEventListener("resize", size, { signal: off.signal });
 size();
+await roomShaders(r, scene, camera, false);
+cover.gone();
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
