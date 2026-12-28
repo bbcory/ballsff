@@ -238,8 +238,8 @@ export function plainHead({ skin, hair, age, stern, hat, cut, n }: Face): Piece[
     const k = cut === "full" ? 1.16 : 1.095, curl = cut === "full" ? 0.07 : 0;
     if (who.fade && cut === "short") {
       add(hairCap(1.095, 0, 0.6, 0.012), hair);
-      add(hairCap(1.068, 0.6, 0.82, 0), hair.clone().lerp(skin, 0.35));
-      add(hairCap(1.052, 0.82, 1, 0), hair.clone().lerp(skin, 0.68));
+      add(hairCap(1.075, 0.5, 0.82, 0), hair.clone().lerp(skin, 0.35));
+      add(hairCap(1.06, 0.74, 1, 0), hair.clone().lerp(skin, 0.68));
     } else add(hairCap(k, 0, 1, curl), hair);
     for (const p of out.slice(before)) p.hair = true;
   }

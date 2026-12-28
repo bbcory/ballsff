@@ -54,7 +54,7 @@ const [SWING, LEG] = [0.45, 2.63];
 /** How far somebody gets on one whole stride (left and right), in feet: move them so far for each 1 of `phase` and no foot slides. */
 export const strideOf = (l: FigureLook): number => 4 * SWING * LEG * l.size * l.wide;
 const DARK = "#17131c";
-function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[] }, live = false) {
+function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[]; side: Side[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
