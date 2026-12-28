@@ -148,7 +148,8 @@ export const NAME: Moment[] = [
       a("dinner", "Say nothing, and buy him dinner.", [L.sut("Thank you. That was good.")]),
     ],
   }),
-  scene("ninetyfour.tuesdays", who("sut", "end", { day: true }), all(L.chose("nfl.ninetyfour.sut", "need"), L.sutOn), {
+  // (Whenever a club calls him, that season or a later one.)
+  scene("ninetyfour.tuesdays", then, all(L.chose("nfl.ninetyfour.sut", "need"), L.since("nfl.ninetyfour.sut", 3), L.sutOn), {
     place: "tunnel", title: "Tuesdays", end: "called",
     lines: [L.sut("A team called. They saw film. It was film of Tuesdays."), L.sut("Who sent it?")],
     choices: [

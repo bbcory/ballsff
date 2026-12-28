@@ -367,7 +367,12 @@ export function addUnlocks(k: string, list: Unlock[]) {
 // ---------------------------------------------------------------- the table
 
 /** The open builder's points at each position (career/open.ts). Found by scripts/career-review/open-tune.ts. */
-const OPEN_POOL: Record<HoopsPos, number> = { PG: 2800, SG: 2950, SF: 3050, PF: 3100, C: 2850 };
+/*
+ * Dec 28, 2026 (Cory: a finished build is "very good but not a do-it-all"): four fifths of what it was. With the old points a finished player had
+ * about ten of his 22 ratings at 88 or more; now about six or seven, and seven or eight left at 62 or under. His overall no longer depends on it:
+ * every finished build is a 95 (open.ts `overallFor`).
+ */
+const OPEN_POOL: Record<HoopsPos, number> = { PG: 2240, SG: 2360, SF: 2340, PF: 2400, C: 2280 };
 
 function table(pos: HoopsPos): BuilderTable {
   return {
