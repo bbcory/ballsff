@@ -58,7 +58,7 @@ void main() { float grow = iAt.w + 0.5; vP = position.xz * grow; vCol = iCol; vR
 const RING_FRAG = `varying vec2 vP; varying vec4 vCol; varying vec3 vR; uniform float uTime;
 void main() {
   float r = length( vP ), R = vR.x, px = fwidth( r );
-  if ( vR.y > 1.5 ) { float s = 1.0 - smoothstep( 0.1, 1.0, r / R ); gl_FragColor = vec4( vCol.rgb, s * s * ( 3.0 - 2.0 * s ) * vCol.a ); return; }
+  if ( vR.y > 1.5 ) { float s = 1.0 - smoothstep( 0.18, 1.0, r / R ); gl_FragColor = vec4( vCol.rgb, s * s * ( 3.0 - 2.0 * s ) * vCol.a ); return; }
   if ( vR.y > 0.5 ) {
     // A filled ring: clear in the middle, so the grass and his feet still show, gathering color toward its edge.
     float in1 = clamp( ( R - r ) / px + 0.5, 0.0, 1.0 );
@@ -173,6 +173,41 @@ export class Contact {
     for (let i = 0; i < n; i++) {
       const [x, z, r, dark = 0.6] = spots[i]!;
       this.rows.data.set([x, 0.03 + i * 0.0001, z, r, 0.004, 0.008, 0.03, dark, 2, 0], i * 10);
+    }
+    this.g.instanceCount = n;
+    this.rows.send();
+  }
+}
+
+/** The other towers' shadows of the men: three soft fingers from his feet, beside the sharp one of the main light. One draw for all of them. */
+const CAST_VERT = `attribute vec4 iAt; attribute vec2 iTo; varying vec2 vP; varying float vA;
+void main() { vec2 u = normalize( iTo ), n = vec2( - u.y, u.x ); float l = length( iTo ), t = position.x * 0.5 + 0.5; vP = vec2( t, position.z ); vA = iAt.w;
+  vec2 p = iAt.xz + u * ( t * l - 0.16 ) + n * position.z * mix( 0.42, 0.74, t ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p.x, iAt.y, p.y, 1.0 ); }`;
+const CAST_FRAG = `varying vec2 vP; varying float vA; void main() { float w = 1.0 - smoothstep( mix( 0.35, 0.0, vP.x ), 1.0, abs( vP.y ) ), l = smoothstep( 0.0, 0.08, vP.x ) * ( 1.0 - vP.x ); gl_FragColor = vec4( 0.004, 0.012, 0.045, w * l * ( 2.0 - l ) * vA ); }`;
+const CASTS = [
+  [-1.9, -1.45, 0.42],
+  [2.3, 0.75, 0.34],
+  [-1.7, 1.25, 0.28],
+] as const;
+export class Casts {
+  mesh: THREE.Mesh;
+  private g = quad();
+  private rows: Rows;
+  constructor() {
+    this.rows = new Rows(this.g, 26 * CASTS.length, 6, { iAt: [0, 4], iTo: [4, 2] });
+    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ vertexShader: CAST_VERT, fragmentShader: CAST_FRAG, transparent: true, depthWrite: false }));
+    still(this.mesh, 2);
+    this.g.instanceCount = 0;
+  }
+  /** Everybody on the field, where he stands. */
+  set(bodies: THREE.Object3D) {
+    let n = 0;
+    for (const o of bodies.children) {
+      if (!o.visible || (o as THREE.Mesh).isMesh) continue;
+      for (const [x, z, a] of CASTS) {
+        if (n >= this.rows.max) break;
+        this.rows.data.set([o.position.x, 0.034 + n * 0.0001, o.position.z, a, x, z], n++ * 6);
+      }
     }
     this.g.instanceCount = n;
     this.rows.send();

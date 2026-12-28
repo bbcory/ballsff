@@ -52,6 +52,8 @@ import { koGround, koMove, koPride, KNOCKOUTS, readKo, type KoEvent } from "./kn
 import type { FootballMove } from "../athlete/football-data";
 import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { finish } from "@/components/rebuild/athlete/finish";
+import { type Sway, sway } from "@/components/rebuild/athlete/sway";
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
@@ -515,6 +517,8 @@ export class Rig {
         this.man = makeHero(ath, { ap, build, gear: worn, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: worn["shoeC"] ?? c.shoe, accent: worn["trimC"] ?? c.trim, sole: worn["soleC"] ?? "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
+        // (Cloth, shell, skin and shoes: athlete/finish.ts.)
+        if (arcadeFootball()) finish(ath.root);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
@@ -644,8 +648,21 @@ export class Rig {
     [this.lx, this.ly] = to ?? [0, 0];
   }
 
+  /** What hangs on him comes along a moment later (athlete/sway.ts). Null: it is part of him, as ever. */
+  private sway: Sway | null = null;
+  /** Asked for before he is drawn the first time: it is part of his paint. */
+  hangs() {
+    if (arcadeFootball() && this.modelled && this.ath) this.sway ??= sway(this.ath.root);
+  }
+  /** Last thing before a picture, wherever he has been put since his pose was made. `cut`: it has nothing to do with the one before. */
+  sways(dt: number, cut: boolean) {
+    this.sway?.step(dt, cut || this.newDown);
+    this.newDown = false;
+  }
+  private newDown = true;
   /** The same man on a new down: stand him up and put him where he belongs. */
   reset() {
+    this.newDown = true;
     this.lx = this.ly = 0;
     this.seen = false;
     this.act = null;
@@ -2827,12 +2844,15 @@ export class Stage {
   private matsFor(e: Ent, kit: Kit): TeamMats {
     return (kit.swap ? e.side === "d" : e.side === "o") ? this.mats!.a : this.mats!.b;
   }
+  /** Cloth and hair that lag, for the men of this stage. Settled once: a stage that gets slower keeps the paint it has. Not on the light build or the plainest picture. */
+  private readonly lags = arcadeFootball() && !parkField()?.lite && savedTier() < 3;
   private put(e: Ent, kit: Kit) {
     const m = this.matsFor(e, kit);
     const key = arcadeFootball() ? this.keyOf(e, m) : "";
     const kept = key ? this.closet.get(key) : undefined;
     if (kept) (this.closet.delete(key), kept.reset());
     const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
+    if (this.lags) rig.hangs();
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
     this.wore.set(e.id, wearing(e.id));
@@ -6210,6 +6230,8 @@ export class Stage {
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
     // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
+    // (Hems, sleeves and long hair: when everybody is where this picture has him.)
+    if (this.lags) for (const r of this.rigs.values()) r.sways(dt, cut);
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
     // (Nothing more is asked of the chip while the first picture is on its way through it.)
     this.blank = !late || this.settling;
