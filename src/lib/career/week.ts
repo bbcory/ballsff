@@ -58,7 +58,7 @@ export interface News {
   text?: string;
 }
 const OFFER = /^(New offers?|A college wants you|Colleges want you): (.+)$/;
-const NAMED = new RegExp(`^(${Object.values(PROSPECT).join("|")}): (.+-star now\\.)$`);
+const NAMED = new RegExp(`^(${Object.values(PROSPECT).join("|")}): (.+-star(?: now)?\\.)$`);
 export const isOffer = (note: string) => OFFER.test(note);
 
 /** The best news of a game out of its notes, to be shown first; the rest stays where it is. After a beating an offer isn't cheered. */

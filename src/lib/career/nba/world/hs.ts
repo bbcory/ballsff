@@ -11,7 +11,7 @@ import { ceiling, mePlayer, overall } from "./ratings";
 import { benched, oppId, oppSeed, seatHs } from "../tale/world";
 import { CONFS, near, SCHOOLS } from "./schools";
 import { GROWTH } from "../engine/growth";
-import { fansFor, nameLine, nameOf, nightOf, OFFERS, OPEN, PROSPECT, starsFrom } from "../../prospect";
+import { fansFor, nameLine, nameOf, nightOf, OFFERS, OPEN, poorNight, PROSPECT, starsFrom } from "../../prospect";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
 
@@ -103,7 +103,10 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   list.sort((a, b) => b.v - a.v);
   const played = hs.games.filter((g) => g.res).length;
   // (The short school's two games bring the calls five did.)
-  const goal = isOpen(w) ? OFFERS[starsOf(hs.rs) as 2]! * (played > 1 ? 1 : 0.5) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  const due = OFFERS[starsOf(hs.rs) as 2]! * (played > 1 ? 1 : 0.5);
+  // (A D or an F brings none: what he held before it stays.)
+  const last = w.prospect?.nights.at(-1), poor = poorNight(last);
+  const goal = isOpen(w) ? (poor ? Math.min(due, last!.had!) : due) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
   const fresh: Offer[] = [];
   for (const x of list) {
     if (hs.offers.length + fresh.length >= goal || fresh.length >= (isOpen(w) ? 8 : 4) || x.v < 0.42) break;
@@ -121,7 +124,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     }
   }
   // Nobody's career ends before it starts: by the last game somebody close to home has called.
-  if (played >= hs.games.length - 1 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
+  if (played >= hs.games.length - 1 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, poor ? 1 : 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
   for (const o of fresh) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
@@ -282,7 +285,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   if (isOpen(w)) {
     const night = nightOf("nba", p.pos, r, GROWTH.hand);
-    (w.prospect ??= { nights: [] }).nights.push(night);
+    (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = clamp(hs.rs + starsFrom(night) * START.per, 8, 99);
   } else hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1) * (w.short ? 2.5 : 1), 8, 99);
   const now = starsOf(hs.rs);
@@ -303,7 +306,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
       log.fans = fansFor(stars);
       fans(w, log, log.fans);
       log.fact("prospect", id, PROSPECT[id]);
-      log.note(nameLine(id, stars));
+      log.note(nameLine(id, stars, w.prospect!.nights, was));
     }
     log.note(`${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"} on the table. Visits next.`);
   }

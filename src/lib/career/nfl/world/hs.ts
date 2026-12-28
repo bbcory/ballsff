@@ -12,7 +12,7 @@ import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
-import { OFFERS, OPEN } from "../../prospect";
+import { OFFERS, OPEN, poorNight } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -74,7 +74,13 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 
 export const OFFER_AT = 62;
 /** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
-const offersDue = (w: NflWorld, hs: HsState) => (w.prospect ? Math.round(OFFERS[starsShown(hs.stars) as 2]! * (hs.run.games.every((g) => g.res) ? 1 : 0.5)) + (hs.camps?.length ?? 0) : 0);
+const offersDue = (w: NflWorld, hs: HsState) => {
+  if (!w.prospect) return 0;
+  const all = hs.run.games.every((g) => g.res), camps = hs.camps?.length ?? 0, last = w.prospect.nights.at(-1);
+  const due = Math.round(OFFERS[starsShown(hs.stars) as 2]! * (all ? 1 : 0.5)) + camps;
+  // (A D or an F brings none: what he held before it stays. Nobody is left without one at the end.)
+  return poorNight(last) ? Math.min(due, Math.max(last!.had! + camps, all ? 1 : 0)) : due;
+};
 /** A school that isn't interested at all doesn't offer because the number says so. */
 const SOME = 35;
 /** Interest at his own level, and how far below it schools still offer (program-pull points). */
