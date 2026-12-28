@@ -5,10 +5,10 @@ import { startTale, taleStep, type TaleKit } from "../../tale/engine";
 import type { CareerSave } from "../../contract";
 import { CHAIR } from "./chair";
 
-type World = { stage: string; season: number; pro?: { ph: string; starter: boolean | null }; hist: { stage: string }[]; wk: number };
+type World = { stage: string; season: number; pro?: { ph: string; starter: boolean | null; drafted?: { pick: number } }; hist: { stage: string }[]; wk: number };
 const make = (i: number): CareerSave => {
   const s = fakeCareer(i);
-  return { ...s, world: { stage: "pro", season: 2030, wk: 0, hist: [], pro: { ph: "season", starter: false } } };
+  return { ...s, world: { stage: "pro", season: 2030, wk: 0, hist: [], pro: { ph: "season", starter: false, drafted: { pick: 1 + (i % 6), round: 1, t: 0 } } } };
 };
 
 describe("chapter 2", () => {
