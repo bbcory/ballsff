@@ -72,7 +72,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   scene.environment = env;
   // (Dark in its corners: soft.ts. Asked for beside the rest, and there when it is there.)
   void softFor(`hoops-${id}`);
-  softStreet(scene, `hoops-${id}`, night ? 1 : 0);
+  softStreet(scene, `hoops-${id}`, () => daylight.n.value);
   softly(place.group);
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.

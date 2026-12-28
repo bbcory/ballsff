@@ -20,6 +20,7 @@ import { SCHOOLS } from "./schools";
 import type { HoopsWorld, Log } from "./state";
 import { toPlayer } from "@/lib/rebuild/nba/play/sim";
 import { fans, goalsFor, side } from "./week";
+import { boardPlace, worthAt } from "../../climb";
 
 // ---------------------------------------------------------------- the grade
 
@@ -76,6 +77,15 @@ export function gradeNow(w: HoopsWorld, p: CareerPlayer): number {
   }
   return clamp(Math.round((sum / of) * 10) / 10, 1, 99);
 }
+/** What is not his game, in points of overall: how he tested, his health, how he came across. It moves him a few places, no more. */
+const besides = (l: Part[]) => clamp(l.filter((x) => /^(combine|health|talk)$/.test(x.k)).reduce((n, x) => n + (x.v - 60) / 90, 0), -0.7, 0.7);
+/** A career that climbs (climb.ts): where his overall has him in this class, on its own scale. */
+function climbValue(w: HoopsWorld, p: CareerPlayer): number {
+  const id = meId(p), by = boardPlace("nba", overall(p) + (p.climb?.f ?? 0) + besides(parts(w, p)));
+  // (Four years of school cost him nothing: what the years take off is put back.)
+  return worthAt(prospects(w.lg).filter((x) => x.id !== id).map(viewOf), by) + Math.max(0, draftAge(p) - 21) * 0.5;
+}
+const valueOf = (w: HoopsWorld, p: CareerPlayer) => (p.climb ? climbValue(w, p) : boardValue(gradeNow(w, p)));
 /** The grade on the league's own scale for the class (about 83 for a first pick, 71 at thirty, 67 at sixty). */
 export const boardValue = (grade: number) => 53.6 + grade * 0.305;
 const viewOf = (x: NPlayer) => x.ovr * 0.45 + x.pot * 0.55 - Math.max(0, x.age - 21) * 0.5;
@@ -90,7 +100,7 @@ export function mockPick(w: HoopsWorld, p: CareerPlayer, key: string): number | 
   const rng = makeRng(mixSeed(w.seed, `mock:${w.season}:${key}`));
   // A crowd changes its mind slowly: most of the error lasts about a month.
   const slow = makeRng(mixSeed(w.seed, `mood:${w.season}:${Math.floor(w.mock.length / 5)}`));
-  const v = boardValue(gradeNow(w, p)) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
+  const v = valueOf(w, p) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
   const r = rankAt(w.lg, v, meId(p));
   return r > SPOTS ? null : r;
 }
@@ -118,7 +128,7 @@ const starterAt = (save: NbaSave, t: number, pos: NPos) => rosterOf(save, t).fil
 /** Teams showing interest: a hole at his spot, a pick in his range, a system he fits, a good workout. */
 export function suitors(w: HoopsWorld, p: CareerPlayer, n = 6): { t: number; why: string; v: number; at: number }[] {
   const save = w.lg;
-  const me = rankAt(save, boardValue(gradeNow(w, p)), meId(p));
+  const me = rankAt(save, valueOf(w, p), meId(p));
   const pos = p.pos as NPos;
   const slots = draftSlots(save);
   return save.teams
@@ -138,8 +148,8 @@ export function suitors(w: HoopsWorld, p: CareerPlayer, n = 6): { t: number; why
 
 export function draftView(w: HoopsWorld, p: CareerPlayer): DraftView | null {
   if (w.stage === "pro" || w.stage === "retired" || w.stage === "hs") return null;
-  const grade = gradeNow(w, p);
-  const v = boardValue(grade) - Math.max(0, draftAge(p) - 21) * 0.5;
+  const grade = p.climb ? clamp((climbValue(w, p) - 53.6) / 0.305, 1, 99) : gradeNow(w, p);
+  const v = valueOf(w, p) - Math.max(0, draftAge(p) - 21) * 0.5;
   const lo = rankAt(w.lg, v + 1.3, meId(p));
   const hi = rankAt(w.lg, v - 1.3, meId(p));
   const list = parts(w, p).sort((a, b) => b.v - a.v);
@@ -445,7 +455,7 @@ export function runNight(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const me = byId(save, id)!;
   me.age = draftAge(p);
   const agentLift = e.agent === "shark" ? 0.35 : 0;
-  me.pr = { ...me.pr!, v: boardValue(gradeNow(w, p)) + (e.show !== undefined ? (e.show - 58) * 0.02 : 0) + agentLift };
+  me.pr = { ...me.pr!, v: valueOf(w, p) + (e.show !== undefined ? (e.show - 58) * 0.02 : 0) + agentLift };
   me.pr.tv = {};
   const f = save.teams.map((_, t) => fit(save, t, p));
   save.teams.forEach((_, t) => (me.pr!.tv![t] = (e.tv[t] ?? 0) + f[t]! * 0.8));

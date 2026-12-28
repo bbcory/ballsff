@@ -54,7 +54,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
   scene.environment = env;
   // (Dark in its corners: soft.ts.)
   void softFor("field");
-  softStreet(scene, "field", night ? 1 : 0);
+  softStreet(scene, "field", () => daylight.n.value);
   softly(part.group);
   let man: Pick<You, "put" | "step"> | null = null;
   if (town.on) man = { put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };

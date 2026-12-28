@@ -239,11 +239,15 @@ export function collegeTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   if (c.ph === "review") return [{ id: "review", kind: "advance", title: "Season's over", note: c.finish ?? "Turn in your gear and talk to the coach." }];
   if (c.ph === "decide") {
     const options = [];
+    const go = w.short && c.yr < 4;
     if (c.yr < 4) options.push({ id: "stay", label: `Come back to ${s.name}`, note: c.left ? `${c.left.n} is gone. You'd start over with ${c.coach.n}.` : `Another year with ${c.coach.n}.` });
     if (c.yr < 4) options.push({ id: "portal", label: "Enter the transfer portal", note: c.left?.to !== undefined ? `${c.left.n} wants you at ${SCHOOLS[c.left.to]!.name}.` : "See who calls. You can still go back." });
     const m = w.mock[w.mock.length - 1]?.pick;
-    options.push({ id: "declare", label: "Declare for the draft", note: m ? `Boards have you around pick ${m}.` : "Nobody has you getting picked today." });
-    return [{ id: "decide", kind: "decision", title: c.yr < 4 ? "Stay, move or go pro?" : "Four years done", note: "This one's yours.", options }];
+    const board = m ? `Boards have you around pick ${m}.` : "Nobody has you getting picked today.";
+    // (The short school: the draft is the story's way on, and comes first.)
+    if (go) options.unshift({ id: "declare", label: "Go to the draft", note: `The story goes on there. ${board}` });
+    else options.push({ id: "declare", label: w.short ? "Go to the draft" : "Declare for the draft", note: board });
+    return [{ id: "decide", kind: "decision", title: go ? "The draft, or another year?" : c.yr < 4 ? "Stay, move or go pro?" : "Four years done", note: go ? "Staying is yours to choose, up to four seasons. Nothing is lost by it." : "This one's yours.", options }];
   }
   if (c.ph === "portal") {
     const options = (c.portal ?? []).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: `${{ start: "You'd start.", rotation: "You'd be in the rotation.", earn: "You'd have to win minutes." }[o.role]} ${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `They ${{ start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game first" }[o.say]}.` : ""}`.trim() }));
@@ -347,11 +351,13 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     fans(w, log, 1 + clamp((r.grade - 52) / 300, 0, 0.16) * (g.k === "nt" ? 2.5 : 1) * (0.5 + c.pr[c.s]! / 120));
     train(w, log, 0.05);
     const now = role.starter ? "starter" : "bench";
-    if (c.lastRole && c.lastRole !== now) {
+    c.swap = c.lastRole === now ? 0 : (c.swap ?? 0) + 1;
+    const moved = !!c.lastRole && c.lastRole !== now && (!w.lines || c.swap >= 5);
+    if (moved) {
       log.fact(role.starter ? "starter" : "benched", undefined, role.starter ? "Won a starting spot" : "Lost his starting spot");
-      log.note(role.starter ? "Your name was on the board with the starters tonight." : "You came off the bench tonight.");
+      log.note(w.lines ? turn(w, role.starter ? "c-started" : "c-sat", role.starter ? ["You're in the starting five now.", "Your name went up with the starters, and stayed."] : ["You're coming off the bench now.", "The coach moved you to the second group."]) : role.starter ? "Your name was on the board with the starters tonight." : "You came off the bench tonight.");
     } else if (!c.lastRole && role.starter) log.fact("starter", undefined, `Started his first game of the season for ${SCHOOLS[c.s]!.name}`);
-    c.lastRole = now;
+    if (!w.lines || !c.lastRole || moved) c.lastRole = now;
     if (c.promise && c.promise !== "develop" && c.wk >= 7 && g.k === "conf") {
       const kept = c.promise === "start" ? c.gs / Math.max(1, c.gp) > 0.5 : (c.stats["min"] ?? 0) / Math.max(1, c.gp) >= 14;
       if (!kept) {
@@ -730,6 +736,7 @@ export function collegeAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: 
     }
     if (input.option === "stay" && c.yr < 4) {
       log.fact("stay", undefined, `Came back to ${SCHOOLS[c.s]!.name}`);
+      if (w.short) log.note("The whole town knows your name now. The story goes on at the draft.");
       return { s: c.s, stay: true };
     }
     return "no";

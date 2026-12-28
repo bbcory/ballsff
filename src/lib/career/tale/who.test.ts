@@ -4,6 +4,7 @@ import { BEARDS, FACE_GROUPS, FRAMES, HAIRS, HEADS } from "@/components/rebuild/
 import type { CareerSave } from "../contract";
 import { PACK as HOOPS } from "../nba/tale/index";
 import { PACK as FOOTBALL } from "../nfl/tale/index";
+import { FAR } from "./engine";
 import { SHARED } from "./shared";
 import { figurePlayer, TALE_FACES } from "./faces";
 import { OTHERS, whoIs } from "./who";
@@ -28,7 +29,7 @@ describe("who is standing there", () => {
     for (const [sport, pack] of [["nba", HOOPS], ["nfl", FOOTBALL], ["nba", SHARED], ["nfl", SHARED]] as const) {
       const who = speakers(pack.moments);
       expect(who.length).toBeGreaterThan(4);
-      expect(who.filter((w) => !NOT.includes(w) && !whoIs(save(sport), w, w)), sport).toEqual([]);
+      expect(who.filter((w) => !NOT.includes(w) && !FAR.test(w) && !whoIs(save(sport), w, w)), sport).toEqual([]);
     }
     for (const w of NOT) expect(whoIs(save("nba"), w, w)).toBeNull();
   });

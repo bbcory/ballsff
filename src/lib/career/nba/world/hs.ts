@@ -42,7 +42,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
     school: `${town} High`,
     c: hue[0]![0],
     c2: hue[0]![1],
-    games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })),
+    games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })).filter((_, i) => !w.short || i === 0 || i === STR.length - 1),
     mates,
     coach: madeName(rng),
     trust: w.origin === "coachkid" ? 72 : 60,
@@ -84,7 +84,8 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   }
   list.sort((a, b) => b.v - a.v);
   const played = hs.games.filter((g) => g.res).length;
-  const goal = early || Math.min(14, Math.round((played + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  // (The short school's two games bring the calls five did.)
+  const goal = early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
   const fresh: Offer[] = [];
   for (const x of list) {
     if (hs.offers.length + fresh.length >= goal || fresh.length >= 4 || x.v < 0.42) break;
@@ -102,7 +103,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     }
   }
   // Nobody's career ends before it starts: by the last game somebody close to home has called.
-  if (played >= 4 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
+  if (played >= hs.games.length - 1 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
   for (const o of fresh) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
@@ -261,7 +262,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   // (Shots fall easier for a good thumb than they do in a simulated game, so a night played by hand is held to more.)
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
-  hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1), 8, 99);
+  hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1) * (w.short ? 2.5 : 1), 8, 99);
   const now = starsOf(hs.rs);
   if (now !== was) {
     log.fact("stars", now, `Now a ${now}-star recruit`);
