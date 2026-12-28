@@ -7,7 +7,6 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGN, TEXT } from "./corner-paint";
 import { COUNTER, RACKS, ROOM, TABLE } from "./drip-shop";
-import { dripMan } from "./drip-man";
 import { soft } from "./room-soft";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
@@ -205,8 +204,6 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     ...[-6, 0, 6].map((x) => flat(x - 3, x + 3, -13, -4.4, night ? 0.22 : 0.14, 0.08, "#fff0d0")),
     flat(-2.2, -0.6, -17.5, -0.5, 0.08, 0.085, "#ffffff"), flat(3.6, 4.6, -12.5, -1, 0.08, 0.085, "#ffffff"), flat(-6.4, -5.4, -14, -2, 0.07, 0.085, "#ffffff"),
   ], true, keep));
-  // (Behind the counter.)
-  void dripMan(night).then((m) => group.add(m)).catch(() => {});
 
   // ── the sign over the counter, and the small cards on the rails: one picture
   {
