@@ -97,14 +97,14 @@ export function pigskin(c: C2, x: number, z: number, r: number) {
 }
 
 // ── what years of use leave on a road, big enough to be seen on a phone (every street: the road runs along z, `half` to each kerb) ──
-/** Where it was dug up and laid again, hard at the edges: three in every forty feet. UNDER the street's paint. */
+/** Where it was dug up and laid again, hard at the edges: tar nearly black and old concrete grey, by turns. UNDER the street's paint. */
 export function roadPatches(c: C2, roll: () => number, half: number) {
-  c.lineWidth = 0.3;
-  c.strokeStyle = "rgba(12,12,14,0.8)";
-  for (let z = -200; z < 40; z += 40)
+  c.lineWidth = 0.45;
+  c.strokeStyle = "rgba(10,10,12,0.9)";
+  for (let z = -200; z < 40; z += 26)
     for (let i = 0; i < 3; i++) {
-      const w = 3 + roll() * 4, d = 3 + roll() * 6, x = -half + 2 + roll() * (2 * half - 4 - w), at = z + i * 13 + roll() * 5;
-      c.fillStyle = i === 1 ? "rgba(132,124,112,0.45)" : "rgba(20,20,24,0.5)";
+      const w = 3 + roll() * 4, d = 3 + roll() * 6, x = i === 2 ? -half + 2 + roll() * (2 * half - 4 - w) : -5 + roll() * (10 - w), at = z + i * 8.5 + roll() * 3;
+      c.fillStyle = i === 1 ? "rgba(150,140,124,0.72)" : "rgba(12,12,16,0.8)";
       c.fillRect(x, at, w, d);
       c.strokeRect(x, at, w, d);
     }
@@ -112,12 +112,31 @@ export function roadPatches(c: C2, roll: () => number, half: number) {
 /** The darker tracks of the wheels, grit along both kerbs, oil where things park. OVER the street's paint, so that wears too. */
 export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 = 50) {
   for (const x of [-8.6, -3.4, 3.4, 8.6]) {
-    const band = c.createLinearGradient(x - 1.3, 0, x + 1.3, 0);
-    band.addColorStop(0, "rgba(20,19,22,0)");
-    band.addColorStop(0.5, "rgba(20,19,22,0.34)");
-    band.addColorStop(1, "rgba(20,19,22,0)");
+    const band = c.createLinearGradient(x - 1.4, 0, x + 1.4, 0);
+    band.addColorStop(0, "rgba(14,13,16,0)");
+    band.addColorStop(0.3, "rgba(14,13,16,0.55)");
+    band.addColorStop(0.7, "rgba(14,13,16,0.55)");
+    band.addColorStop(1, "rgba(14,13,16,0)");
     c.fillStyle = band;
-    c.fillRect(x - 1.3, z0, 2.6, z1 - z0);
+    c.fillRect(x - 1.4, z0, 2.8, z1 - z0);
+  }
+  // The middle of the road, where he walks: what drips out of engines, a line down each lane, and cracks poured shut across.
+  for (let z = z1 - 8; z > z0; z -= 7) {
+    c.fillStyle = "rgba(10,9,12,0.5)";
+    for (const x of [-6, 6]) {
+      c.beginPath();
+      c.ellipse(x + roll() * 1.4 - 0.7, z + roll() * 5, 0.35 + roll() * 0.7, 0.6 + roll() * 1.6, 0, 0, 7);
+      c.fill();
+    }
+  }
+  c.strokeStyle = "rgba(8,8,10,0.8)";
+  c.lineWidth = 0.3;
+  for (let z = z1 - 14; z > z0; z -= 19) {
+    let [x, at] = [-half + 1, z + roll() * 6];
+    c.beginPath();
+    c.moveTo(x, at);
+    while (x < half - 1) c.lineTo((x += 1.5 + roll() * 3), (at += roll() * 2.4 - 1.2));
+    c.stroke();
   }
   for (const side of [-1, 1]) {
     const kerb = side * half, grit = c.createLinearGradient(kerb, 0, kerb - side * 2.4, 0);
