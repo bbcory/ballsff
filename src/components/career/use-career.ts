@@ -19,9 +19,15 @@ export async function keep(kit: Kit, s: CareerSave): Promise<void> {
 /** What he answered in the City since: put in, saved, and only then forgotten there. */
 function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | null {
   if (!kit || !s) return s;
-  const { save, done } = takeUp(s, toldInTown(), (x, id, pick) => reply(kit, x, id, pick));
-  if (done.length) void (save === s ? Promise.resolve() : keep(kit, save)).then(() => forget(done), () => undefined);
-  return save;
+  // (The career opens whatever happens here: a note that can't be put in stays for next time, and the scene waits.)
+  try {
+    const { save, done } = takeUp(s, toldInTown(), (x, id, pick) => reply(kit, x, id, pick));
+    if (done.length) void (save === s ? Promise.resolve() : keep(kit, save)).then(() => forget(done), () => undefined);
+    return save;
+  } catch (e) {
+    console.error(e);
+    return s;
+  }
 }
 export function useCareer(sport: CareerSport, slot: number): { state: "loading" | "missing" | "unready" | "failed" | "open"; open: Open | null; again: () => void } {
   const [kit, setKit] = useState<Kit | null | undefined>();

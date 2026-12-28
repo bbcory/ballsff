@@ -26,7 +26,7 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
-  holds: "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
+  holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;
   /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */

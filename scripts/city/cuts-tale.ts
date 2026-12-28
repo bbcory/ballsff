@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
 import type { Said, TaleShow } from "@/lib/career/tale/engine";
 import { he, says, turnIn } from "./notice";
+import { TaleTalk } from "./tale-talk";
 
 /** Who it is: in the middle chair, with the clippers, in the chair to his left hand (two) and to his right (three). */
 export type Who = "you" | "barber" | "two" | "three";
@@ -54,19 +55,8 @@ export function viewOf(shot: Shot, heads: Record<Who, [number, number, number]>,
   };
   const at = v[shot];
   // (Held upright one sees less to the sides: further round the lens, and the faces above the words.)
-  return wide ? at : { ...at, to: [at.to[0] - (shot === "all" ? 0.4 : 0), at.to[1] - (shot === "all" ? 0.5 : 0.6), at.to[2]], deg: shot === "all" ? 58 : at.deg * 1.35 };
+  return wide ? at : { ...at, to: [at.to[0] - (shot === "all" ? 0.4 : 0), at.to[1] - (shot === "all" ? 0.5 : 0.6), at.to[2]], deg: shot === "all" ? 72 : at.deg * 1.35 };
 }
-
-const CSS = `#tale{position:absolute;inset:0;z-index:3;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-  #tale .words{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;padding:10px 40px 12px 18px;border-radius:16px;background:#fff8ec;color:#20242c;font:600 17px/1.35 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)}
-  #tale .words b{display:block;font-size:12px;letter-spacing:.05em;color:#b8452f;margin-bottom:2px}
-  #tale .words.told{background:rgba(27,18,15,.86);color:#f3e6cc;font-style:italic}
-  #tale .next{position:absolute;right:14px;bottom:12px;width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(-45deg);opacity:.55}
-  #tale .answers{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(440px,calc(100vw - 32px))}
-  #tale .answers button{min-height:48px;padding:8px 16px;border-radius:14px;border:3px solid #e8735a;background:#fff8ec;color:#20242c;font:700 16px/1.25 system-ui,sans-serif;text-align:left}
-  #tale .answers button:active{background:#f7d9c9}
-  @media (orientation:landscape){#tale .answers{left:auto;right:max(16px,env(safe-area-inset-right));bottom:auto;top:50%;transform:translateY(-50%);width:min(340px,42vw)}}
-  #tale .later{position:absolute;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));min-width:64px;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:#f3e6cc;color:#20242c;font:600 14px system-ui,sans-serif}`;
 
 /** The word on the mirror, as far as it is written (0 to 1). In the room only: soap is on the glass. */
 export function soap(): { mesh: THREE.Mesh; to(k: number): void; tip(k: number): THREE.Vector3; gone(): void } {
@@ -160,17 +150,12 @@ export interface Stage {
 /** One scene, from "Fresh Cuts." until the chair is his. `step` once a picture while `on`. */
 export class CutsTale {
   on = true;
-  private readonly el: HTMLDivElement;
+  private readonly talk: TaleTalk;
   private readonly lamp = new THREE.DirectionalLight("#ffe9cf", 2.1);
   private readonly walls = new THREE.Group();
-  private lines: Said[];
-  private at = -1;
   private t = 0;
-  private since = 0;
-  private pick: string | null = null;
-  private asking = false;
   private shot: Shot = "all";
-  private shotAt = 0;
+  private shotAt = -1;
   private beat: Beat = {};
   private speaker: Who | null = null;
   private clip = 0;
@@ -188,8 +173,7 @@ export class CutsTale {
   private readonly spot = { x: -1.55, z: 2.55, turn: Math.PI * 0.6 };
   private static readonly ARMS = [BI.clavp, BI.armp, BI.forep, BI.twistp, BI.handp, BI.clavn, BI.armn, BI.foren, BI.twistn, BI.handn] as number[];
 
-  constructor(private readonly s: Stage, private readonly show: TaleShow, private readonly done: (pick: string) => void) {
-    this.lines = show.tale.brief && show.choices?.length ? show.beats.slice(-1) : show.beats;
+  constructor(private readonly s: Stage, show: TaleShow, done: (pick: string) => void) {
     this.arms = Object.fromEntries(Object.entries(s.people).map(([w, a]) => [w, CutsTale.ARMS.map((b) => a.ath.bones[b]!.quaternion.clone())])) as Record<Who, THREE.Quaternion[]>;
     this.lamp.position.set(-3, 9, -9);
     this.lamp.target.position.set(0, 4, 3);
@@ -206,83 +190,37 @@ export class CutsTale {
     this.walls.add(floor);
     s.scene.add(this.lamp, this.lamp.target, this.walls, this.word.mesh);
     this.word.to(0);
-    const css = document.createElement("style");
-    css.textContent = CSS;
-    this.el = document.createElement("div");
-    this.el.id = "tale";
-    this.el.addEventListener("click", (e) => !(e.target as HTMLElement).closest("button") && this.tap());
-    s.over.append(css, this.el);
     s.barber(this.spot.x, this.spot.z, this.spot.turn);
     s.cape(1);
-    this.next();
+    this.talk = new TaleTalk(s.over, show, {
+      line: (b) => {
+        this.beat = actOf(b.t);
+        this.speaker = whoOf(b);
+        this.cut(shotOf(b));
+      },
+      asks: () => {
+        this.beat = {};
+        this.speaker = null;
+        this.cut("you");
+      },
+      done,
+      // Round to behind his chair, or only over to it from the mirror.
+      ends: () => {
+        this.speaker = null;
+        this.beat = {};
+        this.ends = this.t;
+      },
+      // (He sees the word written before it goes on.)
+      holds: () => !!this.beat.write && this.wrote < 1,
+    });
+    this.talk.next();
   }
 
-  /** On with it. (Not in the first moment of a line: a tap that was meant for the one before is not lost on this one.) */
-  private tap() {
-    if (this.asking || this.ends >= 0 || this.since < 0.35) return;
-    // (He sees the word written before it goes on.)
-    if (this.beat.write && this.wrote < 1) return;
-    this.next();
-  }
-  private next() {
-    this.at++;
-    this.since = 0;
-    const b = this.lines[this.at];
-    if (!b) return void (this.show.choices?.length && !this.pick ? this.ask() : this.end());
-    this.beat = actOf(b.t);
-    this.speaker = whoOf(b);
-    this.cut(shotOf(b));
-    this.words(b);
-  }
   private cut(to: Shot) {
-    if (to === this.shot && this.at > 0) return;
+    if (to === this.shot && this.shotAt >= 0) return;
     [this.shot, this.shotAt] = [to, this.t];
     // (At the mirror, his back to us and his arm up.)
     if (to === "mirror") Object.assign(this.spot, { x: 1.7, z: 1.4, turn: Math.PI });
-  }
-  private words(b: Said) {
-    const p = document.createElement("div");
-    p.className = b.id === "narrator" ? "words told" : "words";
-    p.setAttribute("role", "status");
-    if (b.id !== "narrator") p.append(Object.assign(document.createElement("b"), { textContent: b.name.toUpperCase() }));
-    p.append(b.t, Object.assign(document.createElement("i"), { className: "next" }));
-    this.el.replaceChildren(p, this.later());
-  }
-  private later() {
-    if (this.pick || !this.show.choices?.length) return "";
-    const b = Object.assign(document.createElement("button"), { className: "later", type: "button", textContent: "Later" });
-    b.onclick = () => this.end();
-    return b;
-  }
-  private ask() {
-    this.asking = true;
-    this.beat = {};
-    this.speaker = null;
-    this.cut("you");
-    const row = document.createElement("div");
-    row.className = "answers";
-    row.setAttribute("role", "group");
-    for (const c of this.show.choices!) {
-      const b = Object.assign(document.createElement("button"), { type: "button", textContent: c.t });
-      b.dataset["pick"] = c.id;
-      b.onclick = () => {
-        if (this.pick) return;
-        [this.pick, this.asking, this.lines, this.at] = [c.id, false, c.then ?? [], -1];
-        // (Kept the moment he says it: closed now, it is still said.)
-        this.done(c.id);
-        this.next();
-      };
-      row.append(b);
-    }
-    this.el.replaceChildren(row, this.later());
-  }
-  /** Round to behind his chair, or only over to it from the mirror. */
-  private end() {
-    this.asking = false;
-    this.speaker = null;
-    this.beat = {};
-    this.el.remove();
-    this.ends = this.t;
   }
   private over() {
     this.on = false;
@@ -305,7 +243,7 @@ export class CutsTale {
   step(dt: number) {
     if (!this.on) return;
     this.t += dt;
-    this.since += dt;
+    this.talk.step(dt);
     this.bodies(dt);
     this.film();
   }
@@ -315,7 +253,7 @@ export class CutsTale {
     const ease = (now: number, to: number, w: number) => now + (to - now) * (1 - Math.exp(-w * dt));
     // Who each of them looks at: whoever speaks; who speaks, at him, or past him at the other one. While he is asked, all at him.
     const on = this.speaker;
-    const target = (w: Who): Who => (w === on ? (w === "you" ? "barber" : "you") : on ?? (this.asking || w !== "you" ? "you" : "barber"));
+    const target = (w: Who): Who => (w === on ? (w === "you" ? "barber" : "you") : on ?? (this.talk.asking || w !== "you" ? "you" : "barber"));
     // (They run through the whole argument, and stop when it says so, or when he is the one who talks.)
     if (this.beat.stops) this.quiet = true;
     const clips = !this.quiet && on !== "barber" && !this.beat.write && !this.beat.turn && this.shot !== "mirror" && this.ends < 0;
@@ -324,7 +262,7 @@ export class CutsTale {
     for (const w of ["you", "barber", "two", "three"] as const) {
       const a = people[w], k = this.how[w];
       // (A line's movement comes a moment after its first word, and goes.)
-      const mine = on === w ? this.beat.act : undefined, s = this.since;
+      const mine = on === w ? this.beat.act : undefined, s = this.talk.since;
       k.shrug = ease(k.shrug, mine === "shrug" && s > 0.35 && s < 1.25 ? 1 : 0, 9);
       k.point = ease(k.point, mine === "point" && s > 0.2 && s < 2 ? 1 : 0, 6);
       k.nod = ease(k.nod, mine === "nod" && s > 0.2 && s < 1.2 ? 1 : 0, 9);
@@ -335,7 +273,7 @@ export class CutsTale {
       const ahead = w === "you" && (this.ends >= 0 || (!!this.beat.turn && s > 0.7));
       // (notice.ts looks at the head of a standing man over a point on the floor.)
       Object.assign(he, { x: t.x, y: t.y - 5.9, z: t.z, vx: 0, vz: 0, on: !ahead });
-      says(`cuts-${w}`, on === w);
+      says(`cuts-${w}`, on === w && this.talk.speaking);
       CutsTale.ARMS.forEach((i, n) => a.ath.bones[i]!.quaternion.copy(this.arms[w][n]!));
       a.step(dt, 0);
       // (Sitting, a hand that talks stays lower than on the street: over his knee, not before his face.)
@@ -360,7 +298,7 @@ export class CutsTale {
     }
     // His head, turned by one finger; the hand that does it.
     const you = this.how.you;
-    you.turn = ease(you.turn, this.beat.turn && this.since > 0.7 ? 1 : 0, 2.6);
+    you.turn = ease(you.turn, this.beat.turn && this.talk.since > 0.7 ? 1 : 0, 2.6);
     if (you.turn > 0.01) this.tilt(people.you.ath, UP, 0.12 * you.turn);
     const barber = people.barber.ath;
     barber.root.updateMatrixWorld(true);
@@ -368,14 +306,14 @@ export class CutsTale {
     tool.visible = !this.beat.write && !this.beat.turn && this.shot !== "mirror";
     const temple = this.head("you", P);
     if (this.beat.turn) {
-      const reach = smooth(this.since / 0.6) * (1 - smooth((this.since - 2.4) / 0.8));
+      const reach = smooth(this.talk.since / 0.6) * (1 - smooth((this.talk.since - 2.4) / 0.8));
       barber.stretch(0, temple.add(V.set(-0.42 + 0.12 * you.turn, 0.22, -0.3 - 0.1 * you.turn)), reach);
     } else if (this.beat.write || this.shot === "mirror") {
-      const k = smooth((this.since - 0.5) / 2.6);
+      const k = smooth((this.talk.since - 0.5) / 2.6);
       if (k > this.wrote) ((this.wrote = k), this.word.to(k));
       if (this.ends >= 0) return;
       const wrote = this.wrote >= 1;
-      const up = this.beat.write && !wrote ? smooth(this.since / 0.5) : 0;
+      const up = this.beat.write && !wrote ? smooth(this.talk.since / 0.5) : 0;
       this.arm = ease(this.arm, up, wrote ? 5 : 30);
       const at = this.word.tip(this.wrote);
       // (He goes along with what he writes, and steps out of its way when it is done.)

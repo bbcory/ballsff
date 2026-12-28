@@ -25,6 +25,7 @@ import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
+import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
@@ -69,6 +70,10 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
   scene.environment = env;
+  // (Dark in its corners: soft.ts. Asked for beside the rest, and there when it is there.)
+  void softFor(`hoops-${id}`);
+  softStreet(scene, `hoops-${id}`, () => daylight.n.value);
+  softly(place.group);
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.
   const rings = (WALK ? street.doors : []).map((door) => {

@@ -26,8 +26,13 @@ import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
-import { TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
+import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
+import { StreetTale } from "./street-tale";
+import { type Cast, PLACES, cast, doing } from "./street-tales";
+import { setLou } from "./lou-stand";
+import { type Panel, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
+import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
@@ -101,7 +106,9 @@ Object.assign(town, { r, env });
 if (q.get("four") !== "0") void loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]).catch(() => undefined);
 
 // (Dark in its corners: asked for beside everything else, and there when it is there.)
-void softFor("coral");
+void softFor("coral").then(() => softFor("drip"));
+/** The room of this scene he is in, if any. */
+let inRoom: "" | "drip" | "home" = "";
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
@@ -127,6 +134,10 @@ interface Stand {
   /** Where the street's people who speak have their heads just now. */
   voices(): { id: string; x: number; y: number; z: number }[];
   home(): (FromHome & { told?: Told | null }) | null;
+  /** Somebody of the street isn't drawn: they are somewhere else for once (`on` false: they are back). */
+  hide(id: string, on?: boolean): void;
+  /** For this picture: who strolls about between the camera and what it shows isn't drawn. */
+  clear(from: readonly number[], to: readonly number[]): void;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
   inside(on: boolean, theirs?: THREE.Object3D): void;
@@ -229,8 +240,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   scene.add(street, ...place.lights);
   scene.environment = env;
   /** Somebody and the dark under them, at the place the view gives them. */
+  /** Those who are drawn somewhere else for once: they hold nobody here. */
+  const nowhere = new Set<string>();
+  const bodies: Record<string, { root: THREE.Object3D; dark: THREE.Object3D | null }> = {};
   const both = (id: string, root: THREE.Object3D, dark: THREE.Object3D | null, lift = 0) => {
     inStreet.add(id);
+    bodies[id] = { root, dark };
     const two = place.both[id];
     if (two)
       places.push((upright) => {
@@ -500,7 +515,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   frame();
   softly(scene);
-  softStreet(scene, "coral", night ? 1 : 0);
+  // (His own place and DRIP SHOP are rooms of this scene: in there their own dark corners are read, and their lamps.)
+  softStreet(scene, () => inRoom || "coral", () => (inRoom ? 1 : daylight.n.value));
   return {
     // (Not what it was built at: what it is now.)
     get night() {
@@ -533,6 +549,24 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       return v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 ? null : [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * Ht];
     },
     home: () => home,
+    clear(from, to) {
+      const [dx, dz] = [to[0]! - from[0]!, to[2]! - from[2]!], long = Math.hypot(dx, dz) || 1;
+      for (const [id, o] of Object.entries(roverOf)) {
+        const [x, z] = [o.position.x - from[0]!, o.position.z - from[2]!], along = (x * dx + z * dz) / long;
+        // (As wide as the picture is there, and her dog's length more.)
+        if (along < -5 || along > long + 1 || Math.abs(x * dz - z * dx) / long > 5 + Math.max(0, along) * 0.6) continue;
+        o.visible = false;
+        const dark = bodies[id]?.dark;
+        if (dark) dark.visible = false;
+      }
+    },
+    hide: (id, on = true) => {
+      const b = bodies[id];
+      if (b?.dark) b.dark.visible = !on;
+      if (!on) return void nowhere.delete(id);
+      if (b) b.root.visible = false;
+      nowhere.add(id);
+    },
     voices: () => [
       ...Object.entries(place.spots)
         .filter(([id]) => id !== "you")
@@ -562,7 +596,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 }));
       return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (id) => inStreet.has(id), () => folkIn);
     },
-    walkers: (t) => [...rovers.map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
+    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
       // (In one town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
       for (const o of trash) if (!town.on || !(o as { isMaterial?: boolean }).isMaterial) o.dispose();
@@ -604,8 +638,10 @@ setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num
 // (&rain=1: it rains and goes on raining.)
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
 let now = await stand(daylight.n.value > 0.5);
-/** A scene of his career that waits on this street, and its mark over the door (tale-town.ts). */
-let tale: TaleTown = { scene: null, soap: false }, mark: TaleMark | null = null;
+/** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
+const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.look.sun < 0.2;
+/** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
+let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -693,16 +729,27 @@ if (LIVE) {
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
     const gone = Math.max(0, t - was), dt = Math.min(0.1, gone);
     now.move(t, dt);
-    if (mark) (mark.into(now.scene), mark.step(t));
+    for (const c of Object.values(extras)) {
+      if (c.ath.root.parent !== now.scene) now.scene.add(c.ath.root);
+      const here = (c.ath.root.visible = itsHour(c.room) || telling?.place === PLACES[c.room]);
+      if (c.instead) now.hide(c.instead, here);
+      if (!here) continue;
+      c.ath.root.position.set(c.at.x, c.at.y, c.at.z);
+      c.step(dt, 0, c.side);
+      if (c.thing && c.thing.parent !== now.scene) now.scene.add(c.thing);
+    }
+    if (panel && panel.mesh.parent !== now.scene) now.scene.add(panel.mesh);
+    for (const m of marks) (m.into(now.scene), m.step(t), m.show(!telling && (!m.room || itsHour(m.room))));
     was = t;
     if (walking) {
+      inRoom = me.home ? "home" : me.shop ? "drip" : "";
       // (He goes by the clock however far apart the pictures come, in steps no wall can be walked through. Not after the page has slept.)
       let left = Math.min(0.5, gone);
       do {
         stride(Math.min(0.1, left), t);
         left -= 0.1;
       } while (left > 0.001);
-      talk(t);
+      if (!telling) talk(t);
     }
   };
   // ── walking: the trial ──
@@ -719,6 +766,19 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const u = now.you;
     if (!u) return;
     if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+    if (telling) {
+      telling.step(dt);
+      const y = groundY(me.x);
+      u.put(me.x, y, me.z, me.heading);
+      u.step(dt, telling.speed);
+      const a = u.body?.();
+      if (a) dressHim?.(a as unknown as Athlete, dt);
+      him(me.x, y, me.z);
+      if (telling.on) return;
+      telling = null;
+      hand!.release();
+      ended();
+    }
     const p = hand!.push();
     // (Through a door, the thumb counts again only once it has let go: else he walks on into the first thing inside.)
     if (me.wait && p.much === 0) me.wait = false;
@@ -780,9 +840,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (town.there[over]?.() === false) void town.beside?.(over);
       else town.cross(over, me.x, pushed);
     }
-    if (door !== me.door || on !== me.way) {
+    // (A scene that waits here comes before a hint of which way a door lies.)
+    if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
+    else if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scene?.room === door ? `${door} · ${tale.scene.line}` : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scenes.some((s) => s.room === door && !PLACES[s.room]) ? `${door} · ${tale.scenes.find((s) => s.room === door)!.line}` : `${door} · walk in, or tap`) : on;
       // (DRIP SHOP is walked into: its shaders are asked for at its door, or its first picture waits two seconds for them.)
       if (door === "DRIP SHOP" && shopAsked !== now) ((shopAsked = now), void now.ahead());
       // (A door's sign is also its handle: a tap goes in.)
@@ -804,6 +866,52 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     else if (door === "YOUR PLACE") void goHome();
     else visit(door as Room);
   };
+  // ── a scene of his career out here (street-tale.ts): near it the sign says so; a tap, or standing still there, begins it. Put off, it asks
+  // again once he has been away. ──
+  let asked = 0, putOff = "";
+  const tells = (dt: number, still: boolean): boolean => {
+    if (telling) return false;
+    const at = tale.scenes.find((s) => PLACES[s.room] && itsHour(s.room) && Math.hypot(PLACES[s.room]!.him.x - me.x, PLACES[s.room]!.him.z - me.z) < PLACES[s.room]!.near + (putOff === s.room ? 6 : 0));
+    if (!at) return (putOff = ""), (asked = 0), false;
+    if (putOff === at.room) return false;
+    const begin = () => {
+      const place = PLACES[at.room]!;
+      asked = 0;
+      hand!.release();
+      hush();
+      ghostOff();
+      [sign.style.opacity, me.door, me.speed] = ["0", null, 0];
+      const does = doing(at, { name: tale.name, cast: extras[at.room] ?? null, paints: (w, k) => panel?.show(w, tale.num, k) });
+      let done = false;
+      dressHim = does.him;
+      telling = new StreetTale(place, at.show, {
+        over: document.body, me, wide: () => W > Ht,
+        // (Whoever walks between the picture and what it shows thins away, or stands beside the camera: ghost.ts.)
+        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.clear(v.from, v.to), now.view(v.from, v.to, v.deg, 0.5)),
+        behind: () => {
+          const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
+          me.back = back;
+          if (Ht > W) c.to[1] -= 9.4;
+          return { from: c.from, to: c.to, deg: W > Ht ? 38 : 66 };
+        },
+        turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
+        says: saysNow, ...does,
+      }, (pick) => ((done = true), answered(at, pick)));
+      ended = () => {
+        does.ends?.();
+        dressHim = undefined;
+        if (done) void tales();
+        else putOff = at.room;
+      };
+    };
+    const place = PLACES[at.room]!;
+    if (me.way !== at.room) [me.way, sign.textContent, sign.style.pointerEvents, sign.onclick, sign.style.opacity] = [at.room, `${place.sign} · ${at.line}`, "auto", begin, "1"];
+    // (Not the moment he stops: half a second, or everybody who only walks by is stopped by it.)
+    asked = still ? asked + dt : 0;
+    if (asked > 0.6) begin();
+    return true;
+  };
+  let ended = () => {}, dressHim: ((ath: Athlete, dt: number) => void) | undefined;
   /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
   let home: Home | null = null, homing = false, shopAsked: Stand | null = null;
   const goHome = async () => {
@@ -812,7 +920,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.wait = true;
     try {
       const built = !home;
+      void softFor("home", 0.45);
       home ??= await buildHome(now.night, ROOM_AT);
+      softly(home.group);
       r.localClippingEnabled = true;
       // (Built the first time: linked behind the street, not on the first picture of the room.)
       if (built) await now.ahead(home.group);
@@ -845,8 +955,12 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   // (A scene of his career that waits behind a door of this street: read again each time he comes out.)
   const tales = async () => {
     tale = await taleTown();
-    mark?.gone();
-    mark = tale.scene ? new TaleMark(tale.scene.room) : null;
+    marks.forEach((m) => m.gone());
+    marks = tale.scenes.flatMap((s) => (s.room === "FRESH CUTS" ? [new TaleMark(OVER_DOOR)] : PLACES[s.room] ? [new TaleMark(PLACES[s.room]!.mark, s.room)] : []));
+    // (Whoever is there only for that: made once, and there until he leaves the town, so nobody vanishes behind his back.)
+    for (const s of tale.scenes) if (!extras[s.room]) await cast(s.room, now.night, now.scene, now.home()).then((c) => c && (extras[s.room] = c), (e: unknown) => tell(`${s.room}: ${String(e)}`));
+    if (tale.wall) (panel ??= wallPanel()).show(tale.wall as Panel, tale.num);
+    if (tale.board) setLou(tale.board.words, tale.board);
     // (He may stand at that door: its sign is written anew.)
     me.door = null;
   };
@@ -900,7 +1014,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (room === "PACK DAY") shut = packDay(host, () => void back());
       else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
       else {
-        const waits = tale.scene?.room === room ? tale.scene : null;
+        const waits = tale.scenes.find((s) => s.room === room) ?? null;
         void freshCuts(host, (c) => void back(c), barber ?? {}, { tale: waits && { show: waits.show, said: (pick) => answered(waits, pick) }, soap: tale.soap, own: { look: own?.look, wear } }).then(opened, failed);
       }
     } catch (e) {
@@ -923,7 +1037,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const seenNow = new Set<string>();
     let busy = Object.values(heard).some((h) => h.show === "pass");
     for (const v of at) {
-      if (!nameOf[v.id]) continue;
+      if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
       seenNow.add(v.id);
       const was = heard[v.id] ?? fresh();
       const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy));
