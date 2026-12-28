@@ -11,6 +11,7 @@ import * as THREE from "three";
 
 import type { Caster } from "./corner-ground";
 import type { Keep } from "@/components/park/courts/kit";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
 
 /** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
 export const SUNU = {
@@ -169,9 +170,12 @@ function shoot(r: THREE.WebGLRenderer, m: Map, what: THREE.Object3D[], fresh = t
 
 /** Those who move and throw a real shadow (he, for now). */
 const moving = new Set<THREE.Object3D>();
-export const sunHim = (root: THREE.Object3D) => void moving.add(root);
-
 const toes = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
+export function sunHim(root: THREE.Object3D, bones: readonly THREE.Object3D[]) {
+  moving.add(root);
+  // (The bones carry no names: the two feet are known by their place in the list.)
+  toes.set(root, [bones[BONES.indexOf("footp")]!, bones[BONES.indexOf("footn")]!]);
+}
 /** Where his feet are now, if he is in this scene. */
 function feetOf(scene: THREE.Scene) {
   const at = SUNU.sunFeet.value;
@@ -180,12 +184,7 @@ function feetOf(scene: THREE.Scene) {
     let top: THREE.Object3D = o;
     while (top.parent) top = top.parent;
     if (top !== scene) continue;
-    let two = toes.get(o);
-    if (!two) {
-      const found: THREE.Object3D[] = [];
-      o.traverse((b) => void ((b as THREE.Bone).isBone && /foot|ankle/i.test(b.name) && found.push(b)));
-      toes.set(o, (two = [found.find((b) => /l/i.test(b.name.slice(-2))) ?? found[0], found.at(-1)].filter((b): b is THREE.Object3D => !!b)));
-    }
+    const two = toes.get(o) ?? [];
     two.forEach((b, i) => at[i]!.setFromMatrixPosition(b.matrixWorld).setY(o.position.y));
     // (A body whose feet have other names: a spot each side of where he stands.)
     if (two.length < 2) at.forEach((v, i) => v.set(o.position.x + Math.cos(o.rotation.y) * (i ? 0.4 : -0.4), o.position.y, o.position.z - Math.sin(o.rotation.y) * (i ? 0.4 : -0.4)));

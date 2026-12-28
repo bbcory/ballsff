@@ -252,7 +252,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
       takesSun(ath.root);
-      sunHim(ath.root);
+      sunHim(ath.root, ath.bones);
       if (walking) {
         let body = new Body(ath);
         let home = scene;
@@ -279,7 +279,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             home.add(a.root);
             [ath, man, body] = [a, m, new Body(a)];
             takesSun(a.root);
-            sunHim(a.root);
+            sunHim(a.root, a.bones);
           },
         };
         if (town.on) kept = you;
