@@ -116,7 +116,9 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
   const begun = (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "begin") ?? s, { ...save, storyMode: "light" });
-  return tell(k, k.tale?.length ? startTale(k.tale, begun) : save, undefined, one);
+  // (Football: a career made with the arcade look has the rookie season as well.)
+  const marked = one && sport === "nfl" ? (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "arcade") ?? s, begun) : begun;
+  return tell(k, k.tale?.length ? startTale(k.tale, marked) : save, undefined, one);
 }
 
 export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryNow {

@@ -24,6 +24,7 @@ import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
+import { seatRoom } from "../tale/room";
 import { cast } from "../../tale/cast";
 import { FRIEND, beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
 import type { Names } from "../tale/names";
@@ -418,6 +419,8 @@ function draftNight(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]
   facts.push({ k: "stage", v: "pro", t: "Turned pro" });
   // Undrafted signings, camp, the cut to 53, the new season.
   finishOffseason(w, p, facts, notes);
+  // (The rookie season's veteran and practice squad man, after the cut: they take nobody's place.)
+  if (w.tale?.arcade) seatRoom(save, p, w.seed);
   const now = leagueMe(save, p);
   pro.t = now?.t ?? -1;
   const tm = now && now.t >= 0 ? save.teams[now.t] : undefined;
@@ -947,7 +950,10 @@ export function peopleOf(w: NflWorld): Person[] {
     const pro = w.pro?.league, t = w.stage === "pro" ? (w.pro?.t ?? -1) : -1;
     const ab = pro?.teams[t]?.ab ?? w.hist.filter((h) => h.stage === "pro").at(-1)?.ab, name = pro?.teams.find((x) => x.ab === ab)?.n ?? ab;
     const put = (role: string, note: string, salt = `pro:${ab}`) => setPerson(out, { role, name: castName(w.seed, role, salt), note });
-    if (ab) put("coach", `Head coach, ${name}`), put("posCoach", `Position coach, ${name}`), put("gm", `General manager, ${name}`, ab), put("owner", `Owner, ${name}`, ab);
+    // (In the rookie season's story the two coaches at the club that took him have names, and every screen says the same.)
+    const drafted = w.tale?.arcade ? (w.night?.find((x) => x.me)?.ab ?? w.hist.find((h) => h.stage === "pro")?.ab ?? ab) : undefined;
+    const named = (role: string, note: string, last: string) => (ab === drafted ? setPerson(out, { role, name: `${castName(w.seed, role, `pro:${ab}`).split(" ")[0]} ${last}`, note }) : put(role, note));
+    if (ab) named("coach", `Head coach, ${name}`, "Hollings"), named("posCoach", `Position coach, ${name}`, "Mulgrew"), put("gm", `General manager, ${name}`, ab), put("owner", `Owner, ${name}`, ab);
     else for (const r of ["coach", "posCoach"]) if (out.some((x) => x.role === r)) out.splice(out.findIndex((x) => x.role === r), 1);
     return out;
   }

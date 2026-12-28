@@ -73,7 +73,22 @@ const kid = (grown: boolean): TaleFace => ({ id: grown ? "kid-grown" : "kid", na
     hair: [grown ? "afrofade" : "miniafro", DARK], beard: [grown ? "shadow" : "none", DARK], brow: [7, DARK], eye: "#4a2a16", ...(grown ? {} : { shape: { shoulders: 0.82, chest: 0.86, waist: 0.92, arms: 0.88, legs: 0.92, neck: 0.8 } }) }),
   wear: { usual: wear(["tee", "#f0b84a", CREAM], ["shorts", NAVY, CREAM], ["hightop", "#e8735a", "#e8735a", WHITE], bare, { socks: "high", sockC: WHITE }) } });
 
-export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true)];
+// ── the football rookie season's own people (nfl/tale/rookie.ts) ──
+const man = (id: string, name: string, ht: number, wt: number, look: Parameters<typeof born>[0], usual: Outfit, num = ""): TaleFace => ({ id, name, ht, wt, num, ...(num ? { game: { game: num } } : {}), look: born(look), wear: { usual } });
+const HOUSE = wear(["polo", SLATE, WHITE], ["longs", SAND, BROWN], WALK, bare);
+/** Two who play, the rest who don't. */
+const CRANDALL = man("crandall", "Crandall", 74, 228, { skin: "#a87450", head: "e", frame: "thick", face: { age: 0.7, fold: 0.4, bags: 0.5 }, hair: ["buzz", DARK], beard: ["circle", DARK], brow: [4, DARK], eye: "#2a1509" }, HOUSE, "54");
+const SUT = man("sut", "Sut", 72, 196, { skin: "#d9a684", head: "l", frame: "lean", face: { age: -0.3, eyes: 0.2, smile: 0.1 }, hair: ["messy", "#4f3322"], beard: ["shadow", "#4f3322"], brow: [3, GRAY], eye: "#4a6a7a" }, HOUSE, "83");
+const MULGREW = man("mulgrew", "Coach Mulgrew", 70, 204, { skin: "#d5a27c", head: "h", frame: "soft", flesh: { belly: 0.4 }, face: { age: 0.7, bags: 0.5, fold: 0.5 }, hair: ["crew", SALT], beard: ["mustache", SALT], brow: [6, GRAY], eye: "#4a6a7a" }, wear(["zipped", INK, ASH], ["track", INK, ASH], LIGHT, ["cap", INK, ASH]));
+const HOLLINGS = man("hollings", "Coach Hollings", 75, 210, { skin: "#5f3a26", head: "b", frame: "lean", face: { age: 0.8, fold: 0.6, brow: 0.3, smile: -0.2 }, hair: ["bald", DARK], beard: ["none", DARK], brow: [4, DARK], eye: "#2a1509" }, wear(["polo", NAVY, WHITE], ["longs", INK, ASH], LIGHT, bare, { glasses: "round", glassC: INK }));
+const MARI = man("mari", "Mari", 65, 140, { skin: "#c78d63", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.3, smile: 0.2 }, hair: ["long", DARK], beard: ["none", DARK], brow: [5, DARK], eye: "#2a1509", shape: HERS_SHAPE }, wear(["polo", CREAM, NAVY], ["track", NAVY, CREAM], LIGHT, bare));
+const HAROLD = man("harold", "Harold", 68, 182, { skin: "#8d5a3c", head: "t", frame: "natural", face: { age: 0.95, fold: 0.7, bags: 0.7 }, hair: ["crew", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16" }, wear(["ltee", ASH, INK], ["longs", BROWN, SAND], WALK, bare));
+const BARBER = man("barber", "The barber", 71, 190, { skin: "#6f442d", head: "m", frame: "natural", face: { age: 0.5, smile: 0.4 }, hair: ["twistfade", "#15110f"], beard: ["circle", "#15110f"], brow: [0, "#15110f"], eye: "#2a1509" }, wear(["tee", CREAM, NAVY], ["jeans", INK, SAND], WALK, bare));
+const CHAIR = man("chair", "Chair Two", 73, 232, { skin: "#a87450", head: "p", frame: "thick", flesh: { belly: 0.5 }, face: { age: 0.6, smile: -0.2 }, hair: ["buzz", GRAY], beard: ["mustache", GRAY], brow: [7, DARK], eye: "#4a2a16" }, wear(["jacket", BROWN, SAND], ["jeans", NAVY, SAND], WALK, ["cap", BROWN, SAND]));
+const PLAYERS = [CRANDALL, SUT];
+const ROOKIE_STAFF = [MULGREW, HOLLINGS, MARI, HAROLD, BARBER, CHAIR];
+
+export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true), ...PLAYERS, ...ROOKIE_STAFF];
 
 /** First names the story gives to women (story/engine.ts); everybody else on its list is a man. */
 export const HERS = new Set(["Dana", "Renee", "Carla", "Denise", "Monica", "Tamika", "Elena", "Janelle", "Patrice", "Nadia", "Bianca", "Gwen", "Yolanda", "Sofia"]);
@@ -116,6 +131,9 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (football && id === "friend") return uniform(faceOf("manny")!);
   if (id === "tull") return uniform(TULL);
   if (id === "tre") return uniform(TRE);
+  if (PLAYERS.some((x) => x.id === id)) return uniform(PLAYERS.find((x) => x.id === id)!);
+  const staff = ROOKIE_STAFF.find((x) => x.id === id);
+  if (staff) return as(staff, staff.wear["usual"], false);
   if (id === "bell" || id === "tay" || id === "dez" || id === "nickel") return uniform(faceOf(id)!);
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {

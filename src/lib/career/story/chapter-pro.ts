@@ -136,7 +136,7 @@ export const PRO_CHAPTER: Scene[] = [
   },
   {
     id: "all.pro.trade", kind: "call", stage: ["pro"], from: "agent", rank: 3, title: "{agent} calling",
-    if: [{ fact: "trade", within: 2 }],
+    if: [{ fact: "trade", within: 2 }, { noFact: "draft.pick", within: 2 }],
     beats: [
       { who: "agent", t: "Are you sitting? You've been traded. I found out four minutes before you, and one of those was elevator." },
       { who: "agent", t: "There's a flight at six. Somebody will pack your place. What's the one thing you don't want a stranger touching?" },

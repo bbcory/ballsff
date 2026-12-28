@@ -251,7 +251,7 @@ export const FIVE: Moment[] = [
       sign("come.what", COME, all(nowhere, not(near(5))), [him("As what.", { mood: "hurt" }), see("Nobody answers.")], "left"),
       sign("go.own", GO, all(somewhere, near(2)), [him("That's the nicest way anybody's told me to leave.")], "away", nearer(1)),
       sign("go.no", GO, all(somewhere, cold), [him("That's the nicest way anybody's told me to leave.", { mood: "hurt" })], "stopped", nearer(1)),
-      sign("go.nobody", GO, nowhere, [him("Nobody does. That's the bit you're not saying.", { mood: "hurt" })], "left"),
+      sign("go.nobody", GO, nowhere, [him("Nobody does. That's the part you're not saying.", { mood: "hurt" })], "left"),
       sign("say.own", SAY, all(somewhere, near(3)), [see("He signs his own. He doesn't look up.")], "away"),
       sign("say.no", SAY, all(somewhere, not(near(3))), [see("He signs his own. He doesn't look up.")], "stopped"),
       sign("say.claps", SAY, nowhere, [see("He claps. He is the first one to clap.")], "left"),
