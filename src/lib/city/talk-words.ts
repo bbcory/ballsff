@@ -279,7 +279,7 @@ export const TALK: Record<string, Talker> = {
   },
   "city-busker": {
     hour: {
-      morning: ["Shh, it's early. I'm playing quiet.", "Nobody stops in the morning. I wrote one that's eight seconds long, you wanna hear it? Too late, that was it."],
+      morning: ["Shh, it's early. I'm playing quiet.", "Nobody stops in the morning. I wrote an eight-second song. Wanna hear it? Too late."],
       day: ["Hey, hold up, I need an opinion!", "I played that one three times today. Can you tell? The lady with the plant can tell."],
       evening: ["Tram's late! You're stuck with me.", "A kid just put crackers in my case. Do I look like I need crackers? Don't answer that. Hand me one."],
       night: ["Walking home? I got you, hang on.", "That guy over there's been clapping wrong for an hour. I can't stop him, so now that's how the song goes."],
@@ -368,7 +368,7 @@ export const TALK: Record<string, Talker> = {
       morning: ["Whoa, whoa, the floor's wet!", "Give me five minutes, would you? I haven't even had my egg yet, and I can't watch bad shooting on nothing."],
       day: ["Hey! You shooting or just walking by?", "I coached your coach, you know that? He didn't listen either, and look, he turned out all right. Mostly."],
       evening: ["You got next. Don't go wandering off.", "You see that big kid out there? He's been hogging the court since four. Go beat him, I'm tired of looking at it."],
-      night: ["You're still out here? Anybody at home know that?", "Hold the gate for me, would you? This lock's been sticking since before you were born."],
+      night: ["Still out here? Anybody at home know?", "Hold the gate for me, would you? This lock's been sticking since before you were born."],
     },
     news: {
       won: "Hey, I saw you! That was you, right?",

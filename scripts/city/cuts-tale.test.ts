@@ -20,7 +20,7 @@ describe("the scene in FRESH CUTS", () => {
     expect(said.filter((b) => actOf(b.t).stops)).toHaveLength(1);
     expect(said.filter((b) => actOf(b.t).turn)).toHaveLength(1);
     // (Nothing told without a voice is only a caption over the wide picture, but the two that are about the whole shop.)
-    expect(said.filter((b) => b.id === "narrator" && shotOf(b) === "all").map((b) => b.t)).toEqual(["Fresh Cuts. The shop is arguing about whether you'll last.", "Nobody argues for a while."]);
+    expect(said.filter((b) => b.id === "narrator" && shotOf(b) === "all").map((b) => b.t)).toEqual(["Back at Fresh Cuts, the whole shop's arguing about whether you'll last.", "Nobody argues for a while."]);
   });
   it("stands before the mirror's wall for faces and behind him for the mirror", () => {
     const heads = { you: [0, 5, 2.3], barber: [-1.5, 6, 2.5], two: [5.2, 5, 2.3], three: [-5.2, 5, 2.3] } as Parameters<typeof viewOf>[1];
