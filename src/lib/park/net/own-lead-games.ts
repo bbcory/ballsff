@@ -16,7 +16,7 @@ export function aheadAir(lead: OwnLead, sim: AirCopy, t: number, dt: number): ((
   if (sim.part !== "copy") return null;
   const me = sim.me, w = sim.free, b = w.ball;
   const [sx, sy] = sim.stick;
-  lead.of(sim);
+  lead.of(sim, me);
   lead.thumb(t, sx, sy);
   const row = sim.rows[sim.done - 1];
   if (row) lead.seen(t, row[2]!, row[3]!);
@@ -39,7 +39,7 @@ export function aheadAir(lead: OwnLead, sim: AirCopy, t: number, dt: number): ((
 /** Five on five: the joined person's man in the play, and the stick the game on this phone has for him. */
 export function aheadPlay(lead: OwnLead, sim: PlaySim, id: string, stick: readonly [number, number], played: readonly [number, number], t: number, dt: number): (() => void) | null {
   const me = sim.byId.get(id);
-  lead.of(sim);
+  lead.of(sim, id);
   // (As it crosses: in sixteenths, or the game's stick would never be found among the thumb's.)
   lead.thumb(t, Math.round(stick[0] * 16) / 16, Math.round(stick[1] * 16) / 16);
   lead.seen(t, played[0], played[1]);

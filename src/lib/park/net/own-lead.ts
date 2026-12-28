@@ -13,9 +13,8 @@ const ON = true;
 export const ownLeadOn = (): boolean => ON && arcadeOn();
 
 export const LEAD = {
-  /** How much faster than he runs the drawn man may move to get where he should be (yards a second), and from how far off it is a new place (yards). */
+  /** How much faster than he runs the drawn man may move to get where he should be (yards a second). */
   catchUp: 5,
-  moved: 8,
   /** The most he is ever ahead by (seconds), and what is assumed before the line has been timed. */
   most: 0.7,
   first: 0.2,
@@ -53,6 +52,7 @@ export class OwnLead {
   /** The thumb has steered him in this down. */
   touched = false;
   private down: object | null = null;
+  private man: unknown = null;
   /** Where he was drawn the picture before. */
   private drawn: [number, number] | null = null;
 
@@ -123,10 +123,11 @@ export class OwnLead {
       const back = ((x - this.drawn[0]) * vx + (y - this.drawn[1]) * vy) / v;
       if (back < 0 && back > -LEAD.snap) (x -= (vx / v) * back), (y -= (vy / v) * back);
     }
-    // (Never more in one picture than a man can run: whatever moved the guess, he gets there on his legs. A new place is taken.)
+    // (The last word, whatever the cause: never more in one picture than a man can run, and the rest on his legs after. Only another
+    // down or another man puts him somewhere new: `of`.)
     if (this.drawn) {
       const far = Math.hypot(x - this.drawn[0], y - this.drawn[1]), most = (Math.max(v, Math.hypot(truth.vx, truth.vy)) + LEAD.catchUp) * step;
-      if (far > most && far < LEAD.moved) (x = this.drawn[0] + ((x - this.drawn[0]) * most) / far), (y = this.drawn[1] + ((y - this.drawn[1]) * most) / far);
+      if (far > most) (x = this.drawn[0] + ((x - this.drawn[0]) * most) / far), (y = this.drawn[1] + ((y - this.drawn[1]) * most) / far);
     }
     this.drawn = [x, y];
     return {
@@ -137,11 +138,11 @@ export class OwnLead {
       dir: truth.dir + Math.atan2(Math.sin(to.dir - truth.dir), Math.cos(to.dir - truth.dir)) * w,
     };
   }
-  /** Which down he is being drawn in: another one starts from nothing. */
-  of(down: object) {
-    if (down === this.down) return;
+  /** Which down he is being drawn in, and which man: another of either starts from nothing. */
+  of(down: object, man?: unknown) {
+    if (down === this.down && man === this.man) return;
     this.reset();
-    this.down = down;
+    [this.down, this.man] = [down, man];
   }
   /** A new down: nothing carries over but how slow the line is. */
   reset() {
