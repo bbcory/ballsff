@@ -7,6 +7,7 @@ const line = (stage: string, gp = 12) => ({ stage, gp }) as unknown as SeasonLin
 
 describe("the main story bar", () => {
   it("moves at story points only, and never back on the way", () => {
+    const league = (ch: string, got: number) => ({ facts: [], tale: { notes: { "base.league": true, "base.season": JSON.stringify({ ch, got }) } } }) as unknown as CareerSave;
     const way = [
       mainStory(save(), [], "hs"),
       mainStory(save("commit"), [], "hs"),
@@ -14,12 +15,16 @@ describe("the main story bar", () => {
       mainStory(save("commit"), [line("college")], "college"),
       mainStory(save("commit", "declare"), [line("college")], "predraft"),
       mainStory(save(), [line("college")], "pro"),
-      mainStory(save(), [line("college"), line("pro")], "pro"),
-      mainStory(save(), Array.from({ length: 20 }, () => line("pro")), "pro"),
-      mainStory(save(), [], "retired"),
+      mainStory(league("chair", 3), [line("college")], "pro"),
+      mainStory(league("name", 0), [line("college"), line("pro")], "pro"),
+      mainStory(league("last", 2), [line("pro")], "retired"),
       mainStory(save("hof"), [], "retired"),
     ].map((x) => x.pct);
-    expect(way).toEqual([0, 4, 5, 10, 10, 25, 30, 80, 90, 100]);
+    expect(way).toEqual([0, 4, 5, 10, 10, 20, 28, 50, 100, 100]);
+  });
+  it("does not move with games played", () => {
+    const at = (n: number) => mainStory(save(), Array.from({ length: n }, () => line("pro", 82)), "pro").pct;
+    expect(at(1)).toBe(at(12));
   });
   it("stands still while he stays, and says why", () => {
     const two = mainStory(save(), [line("college"), line("college")], "college");
