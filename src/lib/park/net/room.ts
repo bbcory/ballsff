@@ -225,6 +225,8 @@ export class ParkRoom {
   private go: Go | null = null;
   private lastGo: Go | null = null;
   private ended: Ended | null = null;
+  /** Who made the last game: only that phone's word says how it ended. */
+  private madeBy = "";
   private versus = false;
   private lateSaid = -1e9;
   /** A game has been played in this room and this phone is back from it. */
@@ -386,6 +388,7 @@ export class ParkRoom {
       ...(this.mine ? { c: this.mine.tag } : {}),
       ...(this.me.outfit ? { o: this.me.outfit } : {}),
       ...(this.wish !== null ? { s: this.wish } : {}),
+      ...(this.ended && this.madeBy === this.me.id ? { e: this.ended } : {}),
     });
   }
   /** How long since this phone heard somebody. */
@@ -575,6 +578,7 @@ export class ParkRoom {
       ...(run && cleanRun(run) ? { run: [...run] } : {}),
     };
     this.lastGo = this.go;
+    this.madeBy = this.me.id;
     this.goSaid = 0;
     this.changed();
     // Said at once, twice: loading the game can hold this phone's page still for many seconds, and the others must not
@@ -630,6 +634,15 @@ export class ParkRoom {
     const m = raw as Record<string, unknown>;
     const id = text(m["id"], 40);
     if (!id || id === this.me.id) return;
+    // How the game ended, from the phone that made it: taken whoever runs the room by now (a line lost over the last
+    // play leaves two phones that each think they do).
+    if (id === this.madeBy) {
+      const e = cleanEnded(m["e"]);
+      if (e && e.seed === this.lastGo?.seed && e.seed !== this.ended?.seed) {
+        this.ended = e;
+        this.changed();
+      }
+    }
     if (this.hearCard(id, m)) return;
     if (m["y"] === "B") {
       if (this.leader) {
@@ -814,7 +827,7 @@ export class ParkRoom {
     if (this.wish !== null && (!versus || (me?.side ?? 0) === this.wish)) this.wish = null;
     if (go?.seed !== this.go?.seed) this.back = !go;
     this.go = go;
-    if (go) this.lastGo = go;
+    if (go) (this.lastGo = go), (this.madeBy = id);
     const ended = cleanEnded(m["e"]);
     if (ended) this.ended = ended;
   }
