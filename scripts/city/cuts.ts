@@ -11,7 +11,7 @@ import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { dressRoom, leatherSeat } from "./cuts-room";
-import { alive, loadFull, person } from "./full";
+import { alive, loadFull, person, wardrobe } from "./full";
 import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
@@ -89,7 +89,22 @@ const [BARBER, TWO, OLD] = [seen("city-barber", "barber"), seen("city-chair1", "
 const tale = more.tale ?? null;
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
 // (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
-const loading = loadFull([0, 1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
+const wears = [you(), BARBER, OLD, TWO, KID].map((p) => p.day);
+const loading = loadFull([1], [...new Set(wears.flatMap(piecesOf))]);
+// (He himself at his finest is four megabytes: he sits there as the others do until they have come, and is swapped then.)
+let fine = false;
+const finest = loadFull([0], piecesOf(wears[0]!)).then(() => void (fine = true));
+finest.catch(() => undefined);
+/** Their paint has only what these five wear in it, not everything there is: ready in a part of the time. */
+const made = <T>(f: () => T): T => {
+  const was = wardrobe.who;
+  wardrobe.who = wears;
+  try {
+    return f();
+  } finally {
+    wardrobe.who = was;
+  }
+};
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -201,9 +216,9 @@ front.add(pane);
 /** Somebody in the room and in the glass at once. */
 function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = false) {
   // (The one in the chair is looked at from arm's length: built the finest, curls and all.)
-  const level = p.name === you().name ? 0 : 1;
+  const level = p.name === you().name && fine ? 0 : 1;
   const two = [real, glass].map((room) => {
-    const o = lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, level) : person(p, false, false, level);
+    const o = made(() => (lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, level) : person(p, false, false, level)));
     o.ath.root.position.set(x, y, z);
     o.ath.root.rotation.y = turn;
     room.g.add(o.ath.root);
@@ -231,7 +246,10 @@ dressRoom(front, [real.g, glass.g], pictures.map((p) => p.t));
 const ask = () => void r.compile(scene, camera);
 ask();
 await loading;
+// (A scene of his career looks at him up close from its first word on, and holds on to who sits there.)
+if (tale || still) await finest.catch(() => undefined);
 let spin = 0, want = 0;
+const coarse = !fine;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
@@ -343,6 +361,8 @@ async function put(kind: "hair" | "beard", id: string) {
  * they are painted by the very shaders the room has, and none is made for them.
  */
 const poster = async () => {
+  await finest;
+  if (left) return;
   const shot = new THREE.Scene();
   shot.background = new THREE.Color(CREAM);
   shot.environment = scene.environment;
@@ -359,7 +379,7 @@ const poster = async () => {
     do await wait(still ? 0 : 120);
     while (busy && !left);
     if (left) return;
-    const o = person(you(c.id), false, false, 0);
+    const o = made(() => person(you(c.id), false, false, 0));
     shot.add(o.ath.root);
     o.ath.root.updateMatrixWorld(true);
     const at = o.ath.headAnchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.75, 0));
@@ -427,6 +447,20 @@ if (more.soap) {
   front.add(w.mesh);
 }
 await roomShaders(r, scene, camera, false);
+// (Everything goes up to the graphics chip under the cover, one of them after the other: all in the first picture, it stood still half a second.)
+{
+  const roots = [real, glass].flatMap((room) => room.g.children.filter((o) => o.children.some((c) => (c as THREE.SkinnedMesh).isSkinnedMesh)));
+  for (const o of roots) o.visible = false;
+  r.setScissorTest(true);
+  r.setScissor(0, 0, 2, 2);
+  for (const o of [null, ...roots]) {
+    if (o) o.visible = true;
+    r.render(scene, camera);
+    await breathe();
+    if (left) break;
+  }
+  r.setScissorTest(false);
+}
 // A scene of his career first: the room's own buttons come when it is over.
 const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
 const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.transition = "opacity .4s")));
@@ -439,8 +473,22 @@ const told = tale ? new CutsTale({
 const inGlass = told ? [self, barber, old, two].map((p) => () => p.two[0]!.ath.bones.forEach((b, i) => { const g = p.two[1]!.ath.bones[i]!; g.quaternion.copy(b.quaternion); g.position.copy(b.position); })) : [];
 let mine = !told;
 cover.gone();
+/** Him at his finest, once that is there: made and got ready out of sight, then in his place. */
+const finer = async () => {
+  await finest;
+  while (busy && !left) await wait(100);
+  if (left || !coarse) return;
+  busy = true;
+  const next = both(you(), 0, Z, Math.PI + spin), roots = next.two.map((o) => o.ath.root);
+  for (const o of roots) o.visible = false;
+  await r.compileAsync(scene, camera);
+  for (const o of roots) o.visible = true;
+  self.gone();
+  self = next;
+  busy = false;
+};
 if (still) await poster();
-else void poster().catch(() => undefined);
+else void finer().then(poster).catch(() => (busy = false));
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
