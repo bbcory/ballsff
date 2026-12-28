@@ -97,4 +97,7 @@ if (field) {
   town.come.hoops?.(NaN, null);
   dark.style.opacity = "0";
 }
+// The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
+// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). One second first, for the thumb to get going.
+else setTimeout(() => void getFoot().catch(() => undefined), 1000);
 document.title = "done";
