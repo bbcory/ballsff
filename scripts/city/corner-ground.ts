@@ -93,7 +93,7 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(255,245,230,0.05)";
     c.fillRect(-7, all.z0, 14, AREA.d);
     for (let i = 0; i < 9; i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "90,88,86"},${0.18 + r() * 0.14})`;
+      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "32,30,32"},${0.18 + r() * 0.14})`;
       c.fillRect(-11 + r() * 16, -200 + r() * 220, 3 + r() * 6, 4 + r() * 14);
     }
     // The side street, with the tram's rails set in a strip of concrete.
@@ -109,7 +109,7 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
-    roadPatches(c, roll(31), 12);
+    roadPatches(c, roll(31), 12, 17);
     // The crossings: wide bars, worn where everybody walks.
     c.fillStyle = "rgba(244,238,220,0.86)";
     for (let x = -10.5; x < 11; x += 3.6) c.fillRect(x, -73, 1.9, 8);
@@ -140,7 +140,7 @@ function painting(p: GroundPlan): Atlas {
       c.stroke();
     }
     // A trench somebody cut across for a pipe and filled a shade lighter; the paint's chipped where the kerb is bumped.
-    c.fillStyle = "rgba(112,108,102,0.5)";
+    c.fillStyle = "rgba(10,10,13,0.75)";
     c.fillRect(-12, -13.2, 24, 1.6);
     c.fillStyle = "rgba(30,30,33,0.5)";
     c.fillRect(-12, -13.3, 24, 0.22);
@@ -681,6 +681,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
+        // The two tracks the wheels have polished: they throw the low sun back.
+        float track = road * (1.0 - smoothstep(0.7, 1.5, abs(abs(vW.x) - 3.4)));
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.2 * (1.0 - sh);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)

@@ -138,7 +138,7 @@ const _c = new THREE.Color();
  * Flat pictures standing in the world, lit for both hours, one draw. A picture's see-through channel says how much of
  * it shines at night (windows, signs); `glow` is the color of that shine for one piece.
  */
-const DIRT = new THREE.Color(0.74, 0.7, 0.66);
+const DIRT = new THREE.Color(0.55, 0.5, 0.45);
 export class Faces {
   private pos: number[] = [];
   private uv: number[] = [];
