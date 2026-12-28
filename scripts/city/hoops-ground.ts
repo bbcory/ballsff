@@ -4,6 +4,8 @@
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
 import * as THREE from "three";
+import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
+import { surfaceArrays, surfacesReady } from "./surface";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT } from "./corner-road";
@@ -251,6 +253,8 @@ function lighting(p: GroundPlan): Atlas {
 
 export interface GroundLight {
   n: { value: number };
+  /** The clock, for the ripple on standing water. */
+  t?: { value: number };
   sunC: THREE.Color;
   dayAmb: THREE.Color;
   nightAmb: THREE.Color;
@@ -266,10 +270,12 @@ export interface GroundLight {
 export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void): Promise<THREE.Mesh> {
   const pos: number[] = [];
   const side: number[] = [];
+  const kerb: number[] = [];
   const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
     for (const v of [a, b, c, a, c, d]) {
       pos.push(...v);
       side.push(k);
+      kerb.push(0);
     }
   };
   const flat = (s: Slab, y: number) => quad([s.x0, y, s.z1], [s.x1, y, s.z1], [s.x1, y, s.z0], [s.x0, y, s.z0], 1);
@@ -281,7 +287,13 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
     quad([s.x1, 0, s.z0], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x1, 0.5, s.z0], 0.9);
     quad([s.x0, 0, s.z0], [s.x0, 0, s.z1], [s.x0, 0.5, s.z1], [s.x0, 0.5, s.z0], 0.6);
   }
+  // (Kerb stones along the road, fourteen feet either side.)
+  for (const s of p.walks)
+    kerbStones(s, (a, b, c, d, k0, k1) => {
+      for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
+    }, roll(23), (ax, bx) => ax === bx && Math.abs(Math.abs(ax) - 14) < 0.5);
   const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("aKerb", new THREE.Float32BufferAttribute(kerb, 1));
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
   // (The two heaviest pieces of a street, so each is done in steps.)
@@ -290,86 +302,9 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   // (Light and the stuff it lies on are numbers, not colors.)
   light.colorSpace = THREE.NoColorSpace;
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
-  const m = keep(
-    new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      uniforms: {
-        n: l.n,
-        paint: { value: paint },
-        light: { value: light },
-        sun: { value: p.sun },
-        sunC: { value: l.sunC },
-        dayAmb: { value: l.dayAmb },
-        nightAmb: { value: l.nightAmb },
-        moon: { value: l.moon },
-        moonC: { value: l.moonC },
-        hazeDay: { value: l.hazeDay },
-        hazeNight: { value: l.hazeNight },
-        thick: { value: l.thick },
-        clear: { value: l.clear },
-        area: { value: new THREE.Vector4(AREA.x0, AREA.z0, AREA.w, AREA.d) },
-      },
-      vertexShader: `attribute float aSide; varying vec3 vW; varying float vSide;
-      void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
-      uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
-      varying vec3 vW; varying float vSide;
-      float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main() {
-        vec2 uv = (vW.xz - area.xy) / area.zw;
-        vec4 pt = texture2D(paint, uv);
-        vec4 lt = texture2D(light, uv);
-        float d = distance(cameraPosition, vW);
-        float fine = 1.0 - smoothstep(22.0, 120.0, d);
-        float road = smoothstep(0.8, 0.98, pt.a);
-        float wood = 1.0 - smoothstep(0.02, 0.2, pt.a);
-        float stone = smoothstep(0.5, 0.64, pt.a) * (1.0 - road);
-        vec3 c = pt.rgb;
-        // The grain of it: stones in the tar, sand in the concrete.
-        float g1 = vn(vW.xz * 7.0), g2 = vn(vW.xz * 29.0);
-        c *= 1.0 + ((g1 - 0.5) * 0.2 + (g2 - 0.5) * 0.34) * fine * (road + stone * 0.45);
-        c += step(0.88, g2) * 0.07 * road * fine;
-        // Cracks in the road, and where it has sunk a little.
-        float cr = abs(vn(vW.xz * 0.36 + 3.7) + (vn(vW.xz * 2.3) - 0.5) * 0.16 + (vn(vW.xz * 9.0) - 0.5) * 0.05 - 0.5);
-        float crack = (1.0 - smoothstep(0.0, 0.004 + fwidth(cr) * 1.1, cr)) * smoothstep(0.42, 0.7, vn(vW.xz * 0.06 + 9.0));
-        c *= 1.0 - crack * 0.42 * road * fine;
-        c *= 1.0 - (vn(vW.xz * 0.09) - 0.5) * 0.16 * road;
-        // Paving: three-foot slabs, each a hair lighter or darker, a dark joint between.
-        vec2 q = vW.xz / 3.0;
-        vec2 f = abs(fract(q) - 0.5);
-        float jw = fwidth(q.x) + fwidth(q.y);
-        float joint = smoothstep(0.485 - jw, 0.5 - jw * 0.25, max(f.x, f.y)) * (1.0 - smoothstep(0.02, 0.3, jw));
-        c *= mix(1.0, (0.92 + h2(floor(q)) * 0.16) * (1.0 - joint * 0.42), stone);
-        // Boards: six inches wide, laid across.
-        float b = vW.z / 0.5;
-        float gap = smoothstep(0.42, 0.5, abs(fract(b) - 0.5)) * (1.0 - smoothstep(0.05, 0.5, fwidth(b)));
-        c *= mix(1.0, (0.86 + h2(vec2(floor(b), 3.0)) * 0.28) * (1.0 - gap * 0.55) * (0.94 + 0.12 * vn(vec2(vW.x * 0.6, floor(b) * 7.0))), wood);
-        // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
-        float sh = lt.a;
-        vec3 V = normalize(cameraPosition - vW);
-        float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
-        vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
-        float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
-        day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
-        vec3 pools = lt.rgb * lt.rgb * 1.9;
-        float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
-        // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
-        vec2 away = normalize(vW.xz - cameraPosition.xz) / area.zw;
-        vec3 l1 = texture2D(light, uv + away * 5.0).rgb, l2 = texture2D(light, uv + away * 11.0).rgb, l3 = texture2D(light, uv + away * 19.0).rgb;
-        vec3 smear = l1 * l1 * 0.9 + l2 * l2 * 0.7 + l3 * l3 * 0.5;
-        float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
-        float graze = pow(1.0 - V.y, 3.0);
-        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
-        // (What is painted on the road keeps some of its color after dark, more under a lamp.)
-        night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
-        vec3 col = mix(day, night, n) * vSide;
-        float far = max(length(vW.xz) - clear, 0.0);
-        col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-    }),
-  );
+  await surfacesReady(rest);
+  const lamps = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
+  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, wetFor(14), lamps);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;

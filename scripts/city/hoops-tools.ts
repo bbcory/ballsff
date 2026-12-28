@@ -5,6 +5,7 @@
  */
 import { FINE } from "./pace";
 import * as THREE from "three";
+import { growPalm } from "./palm";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { at, chunk, col, cones, dots, People, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
@@ -169,25 +170,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const pits: [number, number][] = [];
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const bark = col("#8a6f55");
-    const top: V3 = [x + lean[0], h, z + lean[1]];
-    const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 6; i++) bar(at2(i / 6), at2((i + 1) / 6), 0.72 - i * 0.05, i % 2 ? bark : col("#7a614b"), 0.67 - i * 0.05);
-    ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
-    const n = 11;
-    for (let i = 0; i < n; i++) {
-      const an = (i / n) * TAU + rnd() * 0.4;
-      const len = 10 + rnd() * 4;
-      const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
-      const w = new THREE.Vector3().crossVectors(dir, up).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
-      const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.25) * len * 0.62, 0));
-      const tint = c3(0.8 + rnd() * 0.4, 0.9 + rnd() * 0.3, 0.7 + rnd() * 0.3);
-      for (let k = 0; k < 3; k++) {
-        const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
-        C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
-      }
-    }
+    growPalm(T, C, K.frond, rnd, x, z, h, lean);
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
     if (pit) pits.push([x, z]);
   };
@@ -354,7 +337,7 @@ export async function finishPlace(k: Tools, o: {
   group.add(
     await ground(
       { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
-      { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      { n: u.n, t: u.t, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
       o.rest,
