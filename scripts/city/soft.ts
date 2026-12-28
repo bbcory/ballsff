@@ -121,6 +121,7 @@ export function softly(root: THREE.Object3D): void {
 export const eachPicture = new Set<(cam: THREE.PerspectiveCamera) => void>();
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
 export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number), /** Its sun: then it has air (air.ts). */ sun?: Sun): void {
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("air") === "0") sun = undefined; // (?air=0: without it, for measuring.)
   const specks = sun && !NONE ? dust() : null;
   if (specks) scene.add(specks);
   const size = new THREE.Vector2();
