@@ -3,7 +3,7 @@
  * at his position, has the job coming. Left out until the game keeps a roster line for Vickery: his being cut and his being hurt. Pure.
  */
 import type { Moment , TalePack } from "../../tale/types";
-import { a, agent, barber, byJob, chair, chapter, coach, crandall, first, friendName, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick } from "./late";
+import { a, agent, barber, byJob, chair, chapter, mulgrew, crandall, first, friendName, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick } from "./late";
 import { emory, has, him, not, saw, see } from "./read";
 
 const scene = chapter("again");
@@ -65,8 +65,8 @@ export const AGAIN: Moment[] = [
     tag: summer, kind: "phone", title: "Did you know",
     lines: [vick("A man carried somebody's tablet down the hall. Did you know? You've done this a lot.")],
     choices: [
-      a("no", "No.", [vick("Nine summers and you don't know."), see("He stays on the line a while.")]),
-      a("run", "Just run. Every day.", [vick("Why?"), see("You give Sut's answer. It takes him a while to put his shoes on.")]),
+      a("no", "No.", [vick("Oh. Okay."), see("He stays on the line a while.")]),
+      a("run", "Just run. Every day.", [vick("Why?"), see("You give Sut's answer."), vick("All right.")]),
     ],
   }),
   scene("freezer", {
@@ -82,12 +82,12 @@ export const AGAIN: Moment[] = [
     tag: open, place: "office", title: "Ours",
     lines: [
       see("The position room. A clip from Wednesday's practice, never from a game. It is Vickery."),
-      coach("Whose room is this?"),
+      mulgrew("Whose room is this?"),
       see("He runs four seconds. Stops. Vickery looks at you."),
     ],
     choices: [
-      a("mine", "Mine.", [coach("Yours. Is that what happened?"), see("It isn't, and he knows."), coach("All right. We'll say ours.")], "again.took-it"),
-      a("his", "Tell him yours.", [vick("My fault."), coach("Is it?"), see("He writes something under his name. You remember what that's like.")], "again.his-fault"),
+      a("mine", "Mine.", [mulgrew("Yours. Is that what happened?"), see("It isn't, and he knows."), mulgrew("All right. We'll say ours.")], "again.took-it"),
+      a("his", "Tell him yours.", [vick("My fault."), mulgrew("Is it?"), see("He writes something under his name. You remember what that's like.")], "again.his-fault"),
       a("quiet", "Say nothing.", [see("The clip stays stopped on him. He doesn't forget who let it.")]),
     ],
   }),
@@ -106,7 +106,7 @@ export const AGAIN: Moment[] = [
     choices: [
       a("slow", "Ask it again slowly.", [see("She does. He yelps."), mari("There we are.")]),
       a("tell", "He'll tell you.", [mari("Will he? Who taught him that? Did you start saying sore?")]),
-      a("leave", "Leave him be.", [mari("I leave nobody be. It's in the contract.")]),
+      a("leave", "Leave him be.", [see("She carries on. He lets her.")]),
     ],
   }),
   scene("opener", {
@@ -115,16 +115,16 @@ export const AGAIN: Moment[] = [
     choices: [
       a("one", "Find one man and do one thing to him.", [vick("Which man?"), see("You pick one. He looks at him the whole anthem.")], "again.one-thing"),
       a("enjoy", "Enjoy it.", [vick("Okay, but I'm going to throw up.")]),
-      a("stool", "You're on my stool.", [see("He gets up fast."), vick("Sorry, sir."), see("You haven't been sir in years.")]),
+      a("spot", "You're in my spot.", [see("He moves fast."), vick("Sorry, sir."), see("You haven't been sir in years.")]),
     ],
   }),
   scene("twotrucks", {
     tag: { for: "chapter", at: "any" }, kind: "talk", place: "locker", title: "Lunch",
-    lines: [see("Vickery has his phone face down."), vick("I bought a truck and a house for my mom and now I can't get the chicken.")],
+    lines: [see("Vickery has his phone face down."), vick("Lunch came. Am I the one that pays? Nobody told me.")],
     choices: [
-      a("buy", "I've got the chicken.", [vick("Why?"), see("You think of who bought yours."), vick("You'd write it down.")]),
+      a("buy", "I've got it.", [vick("Why?"), see("You think of who bought yours.")]),
       a("agent", "Call my agent.", [vick("Your agent said I'll say the bad one now, and said it for an hour.")]),
-      a("truck", "Sell the truck.", [see("He looks at you as if you'd said sell your mom.")]),
+      a("you", "It's you.", [vick("All of it?"), see("He counts the table twice.")]),
     ],
   }),
   scene("twoboxes", {
@@ -157,7 +157,7 @@ export const AGAIN: Moment[] = [
     choices: [
       a("taught", "I taught him.", [chair("Then why's he better?")]),
       a("up", "Turn it up.", [chair("For HIM?"), see("He turns it up.")]),
-      a("sit", "Sit and watch him.", [see("Vickery does your thing, the one nobody else does."), chair("That's yours."), see("The barber stops the clippers.")]),
+      a("sit", "Sit and watch him.", [see("On the bench Vickery tapes his wrist the long way round, the way you do."), chair("That's yours."), see("The barber stops the clippers.")]),
     ],
   }),
   scene("smaller", {
@@ -239,7 +239,7 @@ export const AGAIN: Moment[] = [
     ],
     choices: [
       a("look", "Look up.", [him("DON'T LOOK"), him("ok i'm glad you looked")]),
-      a("buy", "Buy his too. It's fine.", [him("never."), him("maybe for the baby")]),
+      a("buy", "Buy his too. It's fine.", [him("never."), him("maybe a hat")]),
     ],
   }),
   scene("waiting", {

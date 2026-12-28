@@ -3,7 +3,7 @@
  * game has no "this is my last season", so what he says in scene 1 is what opens the last home game. The hall vote waits for a game that has one. Pure.
  */
 import type { Moment, TaleNow, Test , TalePack } from "../../tale/types";
-import { a, agent, barber, chair, chapter, coach, crandall, friendName, friendTalks, gm, harold, iff, junie, lou, painter, parent, sut, tullPlays, unsigned, vick } from "./late";
+import { a, agent, barber, chair, chapter, coach, mulgrew, crandall, friendName, friendTalks, gm, harold, iff, junie, lou, painter, parent, sut, tullPlays, unsigned, vick } from "./late";
 import { all, emory, has, him, not, saw, see, W } from "./read";
 
 const scene = chapter("last");
@@ -185,11 +185,11 @@ export const LAST: Moment[] = [
   }),
   scene("yourbags", {
     tag: end, place: "locker", title: "Black bags, yours", if: told,
-    lines: [see("You have the bag. It is smaller than you thought."), coach("Was it enough, what we did?"), iff(has("end.cake"), see("Somebody has kept the middle of the cake in the office freezer."))],
+    lines: [see("You have the bag. It is smaller than you thought."), mulgrew("Was it enough, what we did?"), iff(has("end.cake"), see("Somebody has kept the middle of the cake in the office freezer."))],
     choices: [
       a("did", "We did.", [see("He writes it down, and does not add a question mark.")]),
-      a("some", "Some of us.", [coach("Which of us?"), see("A long look."), coach("Not today.")]),
-      a("you", "You tell me.", [see("It takes him a long time."), coach("We'd take you again.")]),
+      a("some", "Some of us.", [mulgrew("Which of us?"), see("A long look."), mulgrew("Not today.")]),
+      a("you", "You tell me.", [see("It takes him a long time."), mulgrew("We'd take you again.")]),
     ],
   }),
   scene("lastpanel", {

@@ -14,7 +14,7 @@ const make = (seed: number) => {
 };
 const person = (id: string) => ({ id, name: id, close: 3, respect: 3, where: "home" as const, memory: [] });
 const pack: TalePack = {
-  people: () => ["friend", "tull", "parent", "crandall", "sut", "mari", "harold", "lou", "barber", "chair"].map(person),
+  people: () => ["friend", "tull", "parent", "crandall", "sut", "mari", "harold", "lou", "barber", "chair", "mulgrew"].map(person),
   moments: [...AGAIN, ...LAST],
   quiet: [],
   later: { ...AGAIN_LATER, ...LAST_LATER },

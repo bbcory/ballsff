@@ -8,7 +8,7 @@ import type { Tag } from "../../tale/season";
 import { leagueMe } from "../world/pro";
 import { all, mark, pros, says, W } from "./read";
 
-export const harold = says("harold"), crandall = says("crandall"), sut = says("sut"), mari = says("mari"), parent = says("parent"), vick = says("Vickery");
+export const harold = says("harold"), crandall = says("crandall"), sut = says("sut"), mari = says("mari"), parent = says("parent"), vick = says("Vickery"), mulgrew = says("mulgrew");
 export const lou = says("lou"), barber = says("barber"), chair = says("chair"), agent = says("Your agent"), coach = says("Your coach"), gm = says("The general manager"), painter = says("The painter"), junie = says("Junie");
 
 /** A man of the league after his first season, in the arcade game. */
