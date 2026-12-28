@@ -237,7 +237,8 @@ const HOME_MOM = [
 ] as const;
 const HOME_DAD = [
   wear(["ltee", SEA, TEAL], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
-  wear(["polo", "#a5533c", CREAM], ["cargo", "#4a4f5c", INK], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
+  // (His work shirt and his sweater, never a polo: it read as a blouse.)
+  wear(["ltee", "#4f6a8a", CREAM], ["cargo", "#4a4f5c", INK], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
   wear(["zipped", NAVY, CREAM], ["jeans", DENIM, SAND], ["boots", INK, BROWN, SAND], ["none", TEAL, CREAM]),
 ] as const;
 /** Something better than work clothes: a signing day, the stands. */
