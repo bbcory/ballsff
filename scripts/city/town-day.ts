@@ -29,7 +29,7 @@ export interface DayLook {
 }
 /** The same hour under a gray sky: the sun gives less and has no color, and what is gold or rose goes too. */
 export const under = (l: DayLook, gray: number): DayLook =>
-  gray <= 0 ? l : { ...l, gray, glow: l.glow * (1 - 0.75 * gray), tint: l.tint.map((v, i) => v + ((l.tint[0] * 0.3 + l.tint[1] * 0.5 + l.tint[2] * 0.2) * [0.62, 0.7, 0.8][i]! - v) * gray * 0.85) as Three };
+  gray <= 0 ? l : { ...l, gray, glow: l.glow * (1 - 0.75 * gray), tint: l.tint.map((v, i) => v + ((l.tint[0] * 0.3 + l.tint[1] * 0.5 + l.tint[2] * 0.2) * [0.62, 0.7, 0.8][i]! * (0.62 + 0.38 * Math.max(l.sun, l.n)) - v) * gray * 0.85) as Three };
 const step = (a: number, b: number, x: number) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -143,7 +143,7 @@ export function skyNow(l: DayLook, sun: Three, moon: Three, out: SkyLook): void 
   // (Gray: one thick cover of cloud, lighter low down, and nothing of the sun.)
   const g = l.gray ?? 0;
   if (g > 0) {
-    const k = 1 - 0.93 * l.n;
+    const k = (1 - 0.93 * l.n) * (0.55 + 0.45 * Math.max(l.sun, l.n));
     for (const [c, r, gr, b] of [["low", 0.62, 0.68, 0.74], ["mid", 0.46, 0.52, 0.6], ["high", 0.34, 0.4, 0.49], ["lit", 0.56, 0.62, 0.69], ["belly", 0.36, 0.42, 0.5]] as const) out[c].lerp(GRAY.setRGB(r * k, gr * k, b * k * (1 + 0.5 * l.n)), g * 0.92);
     out.much += (0.62 - out.much) * g;
   }
