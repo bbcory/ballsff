@@ -40,6 +40,7 @@ import { Body } from "./you-body";
 import { him, says as saysNow } from "./notice";
 import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
+import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
@@ -272,13 +273,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // The shop's keeper is dressed here, before anybody is painted: clothes that turn up later make a second shader of the people's (2.4 s).
   const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
   const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
+  const walking3 = () => place.swaps.map((q) => fullOf(q.look, night, q.box));
   const eight = async (rest?: () => Promise<void>) => {
     home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day)).concat(fit);
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -336,6 +338,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             if ((one.ath.root.visible = inSight(one.ath.root.position, cam))) one.step(dt, 0);
           });
       }
+      // Whoever plain comes near is made in full (near-far.ts).
+      if (LIVE) movers.push(await nearFar(place.swaps, night, (o) => void keep(o), street, cam, rest));
       stats["four"] = "there";
     } catch (e) {
       tell("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
