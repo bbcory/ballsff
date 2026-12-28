@@ -32,3 +32,26 @@ describe("pickCopies", () => {
     expect(pickCopies([row({ league_id: "gone" })], { ...base, group: "nfl", targeted: true })).toEqual([]);
   });
 });
+
+import { missingCopies } from "@/lib/fantasy-prebuild";
+
+describe("missingCopies (a new week's copies, made ahead)", () => {
+  const opts = { sportOf: (id: string) => sports[id], currentWeekOf: (id: string) => weeks[id], teamsOf: (id: string) => (id === "nfl1" ? ["a", "b"] : ["x"]) };
+  it("a league opened last week gets the board, every team's matchup and every team's week for the new week", () => {
+    const rows = [{ league_id: "nfl1", kind: "teamweek", team_id: "a", week: 11 }];
+    expect(missingCopies(rows, opts).map((w) => `${w.kind}:${w.team_id ?? "-"}:${w.week}`)).toEqual(["board:-:12", "matchup:a:12", "matchup:b:12", "teamweek:a:12", "teamweek:b:12"]);
+  });
+  it("leaves out what is already there, and asks nothing once the week is whole", () => {
+    const all = [{ league_id: "nfl1", kind: "board", team_id: null, week: 12 }, ...["a", "b"].flatMap((t) => [{ league_id: "nfl1", kind: "matchup", team_id: t, week: 12 }, { league_id: "nfl1", kind: "teamweek", team_id: t, week: 12 }])];
+    expect(missingCopies(all, opts)).toEqual([]);
+    expect(missingCopies(all.slice(1), opts).map((w) => w.kind)).toEqual(["board"]);
+  });
+  it("daily sports keep their one this-week matchup; a league with no known week is skipped", () => {
+    expect(missingCopies([{ league_id: "nba1", kind: "matchup", team_id: "x", week: null }], opts).map((w) => w.kind)).toEqual(["board", "teamweek"]);
+    expect(missingCopies([{ league_id: "gone", kind: "board", team_id: null, week: 3 }], opts)).toEqual([]);
+  });
+  it("the league opened most recently comes first", () => {
+    const rows = [{ league_id: "nba1", kind: "board", team_id: null, week: 4 }, { league_id: "nfl1", kind: "board", team_id: null, week: 11 }];
+    expect(missingCopies(rows, opts)[0]!.league_id).toBe("nba1");
+  });
+});

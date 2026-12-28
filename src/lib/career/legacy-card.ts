@@ -6,7 +6,7 @@
 import { RECORD_DEFS } from "@/lib/rebuild/records";
 import type { CareerPos, CareerSport, FiledFact, SeasonLine } from "./contract";
 import { footballStats } from "./box";
-import { hofVote, legacyOf } from "./math";
+import { eachTitleOnce, hofVote, legacyOf } from "./math";
 
 /** The score the Legacy tab calls a strong case (legacy-tab.tsx). */
 export const BAR = 74;
@@ -77,7 +77,7 @@ function deeds(short: number): string {
 export function legacyCard(sport: CareerSport, pos: CareerPos, facts: FiledFact[], lines: SeasonLine[]): LegacyCardView | null {
   const pro = lines.filter((l) => l.stage === "pro");
   if (!pro.length) return null;
-  const n = (k: string, v?: string) => facts.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
+  const once = eachTitleOnce(facts), n = (k: string, v?: string) => once.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
   const honors = [
     { t: "Most valuable player", n: n("mvp") },
     { t: "All-pro seasons", n: n("allpro") },

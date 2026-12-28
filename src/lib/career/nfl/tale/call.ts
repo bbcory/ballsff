@@ -20,7 +20,7 @@ const same = (t: string) => () => t;
 
 const STREAM = same("the stream froze right there so");
 const FROZE = same("it didn't freeze. anyway. the bench is next right");
-const CALLED = same("I said I'd call.");
+const CALLED = (n: TaleNow) => (sameAgent(n) ? "I said I'd call." : "I called. That's what I'm for.");
 const NERVES = same("i'm not nervous");
 const GRASS = same("He parked on my grass.");
 const GATE = same("The gate. A man with a list finds your name on the second page. Past him, a door with light in it, a smell of tape and grass seed.");
@@ -446,7 +446,7 @@ export const CALL: Moment[] = [
     parent("He said the other one."),
     see("Your phone again. It is the scout, with rain behind them.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
     scoutCalls("I told them. I told them in February. They listen on Saturdays.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
-    agentCalls("It's a chair. I'll say the bad one now: it's not a paid-for chair. Go and sit in it."),
+    agentCalls((n) => `It's a chair. ${sameAgent(n) ? "I'll say the bad one now: it's" : "It's"} not a paid-for chair. Go and sit in it.`),
   ]),
   nightScene(
     "night-none",

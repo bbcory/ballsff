@@ -165,6 +165,7 @@ const EXTRAS: readonly TaleFace[] = [
   grown("The new caller", "The new caller", 73, 188, "#a87450", "p", ["afrofade", "#15110f"], 0.05, PLAIN("zipped", "#4a4f5c", CREAM), { beard: "shadow" }),
   grown("Ms. Orr", "Ms. Orr", 67, 150, "#603a26", "f", ["miniafro", "#241812"], 0.45, SUIT("#27324f", CREAM, { glasses: "round", glassC: INK }), { her: true }),
   grown("A man from the stadium", "A man from the stadium", 70, 210, "#d5a27c", "e", ["buzz", "#77726c"], 0.55, PLAIN("polo", "#4a6a5a", WHITE, "longs"), { frame: "thick" }),
+  grown("The bus driver", "The bus driver", 69, 205, "#a87450", "e", ["buzz", "#77726c"], 0.6, PLAIN("zipped", SLATE, WHITE, "longs"), { beard: "circle" }),
   grown("The GM", "The GM", 72, 195, "#d9a684", "r", ["sidepart", "#35231a"], 0.55, SUIT("#3a3f49", WHITE, { glasses: "round", glassC: SLATE })),
   grown("A man you have never met", "A man you have never met", 69, 176, "#8d5a3c", "g", ["curly", "#35231a"], 0.3, PLAIN("ltee", "#8b919c", INK)),
 ];

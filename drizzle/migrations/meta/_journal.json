@@ -2129,6 +2129,13 @@
       "when": 1798003867098,
       "tag": "0301_apply_pending_0296_to_0300",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1798450380867,
+      "tag": "0302_speed_indexes",
+      "breakpoints": true
     }
   ]
 }
