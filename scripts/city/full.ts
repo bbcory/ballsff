@@ -207,6 +207,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
   ath.root.updateMatrixWorld(true);
   if (goes && !dribbles) swingIn(ath, idleArms);
+  // (A walker's hand that is in their pocket stays there.)
+  if (goes && p.pocketed) rest(0);
   p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
   // (Those with a way of standing have their arms from it.)
   if (!way && !goes && !p.walks && !p.pack) for (const s of [0, 1] as const) if (!p.reach?.[s] && !taken(s)) rest(s);
@@ -376,7 +378,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (goes) {
     // What is in a hand goes with the hand, what is on the head with the head: a piece for each that has something.
     ath.root.updateMatrixWorld(true);
-    for (const o of [...ath.root.children]) if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !alone.has(o)) ath.bones[p.holds === "spatula" ? BI.handn : BI.handp]!.attach(o);
+    for (const o of [...ath.root.children]) if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !alone.has(o)) ath.bones[p.holds === "spatula" || p.holds === "phone" || p.holds === "cup" ? BI.handn : BI.handp]!.attach(o);
     for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o), pieces));
   } else if (live) {
     // What is on the head goes with the head; the rest stays where it is, a breath is less than one sees.

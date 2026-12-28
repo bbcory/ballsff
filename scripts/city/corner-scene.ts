@@ -1160,7 +1160,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const day: Seen[] = [
     SKATER,
     ["twin-a", 6, -70, -R, 0, "walk"],
-    ["twin-b", 8.6, -70.8, -R, 0, "walk"],
+    ["twin-b", 6, -72, -R, 0, "walk"],
     ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
     ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
@@ -1196,7 +1196,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const f = FIGURES.find((q) => q.id === id)!;
     const way = pose ? undefined : LATE_WAY[id];
     spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}), ...(when === undefined ? {} : { night: when }) });
-    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", ...(pose === "walk" ? { pose } : {}), way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
@@ -1349,7 +1349,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
         const far = (sp.y ?? 0) === 0 && Math.abs(fx) > 0.7 ? Math.max(6, (fx > 0 ? 9.5 - sp.x : sp.x + 9.5) / Math.abs(fx)) : 24;
         const stride = strideOf(sp.look);
         goerSpot.push(spots.indexOf(sp));
-        goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
+        const way = { figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far };
+        // (The twins go side by side, at one pace and in one step, and talk.)
+        const friend = sp.look.id === "twin-b" ? goers.all.find((w) => w.figs === figs && spots[goerSpot[goers.all.indexOf(w)]!]?.look.id === "twin-a") : undefined;
+        goers.add(friend ? { ...way, pace: way.pace, off: friend.went, pal: friend.i } : way);
+        if (friend) {
+          friend.pal = k;
+          for (const q of [spots.indexOf(sp), goerSpot[goers.all.indexOf(friend)]!]) if (swaps[q]) swaps[q]!.pal = true;
+        }
       });
     for (const sp of list) hourly.get(sp)?.(out(sp));
   }
