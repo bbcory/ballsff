@@ -81,19 +81,20 @@ export class SceneFaces {
     if (!f) this.of.set(a, (f = new Face(a, 0, false)));
     return f;
   }
-  apply(looks: SceneLooks, rigs: readonly { ath?: Athlete | null; root: THREE.Object3D }[], ball: THREE.Vector3 | null, dt: number, cut: boolean) {
+  apply(looks: SceneLooks, rigs: readonly { built: Athlete | null }[], ball: THREE.Vector3 | null, dt: number, cut: boolean) {
     if (cut) this.clear();
     for (const [i, w] of looks) {
       const r = rigs[i];
-      if (!r?.ath) continue;
+      const a = r?.built;
+      if (!a) continue;
       let f = w.f;
       if (w.ball && ball) {
-        r.ath.root.getWorldPosition(_at);
+        a.root.getWorldPosition(_at);
         _to.copy(ball).sub(_at);
-        r.ath.root.getWorldDirection(_at);
+        a.root.getWorldDirection(_at);
         f = { ...f, left: gazeAt(Math.atan2(_at.x, _at.z), _to.x, _to.z) };
       }
-      const face = this.face(r.ath);
+      const face = this.face(a);
       face.wears(f);
       if (cut) face.still();
       face.frame(dt);
