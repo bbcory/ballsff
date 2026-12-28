@@ -51,8 +51,33 @@ export function shoeRoom(night: boolean, s: Stand, keep: Keep): THREE.Group {
   // The floor in boards, a rug under the bench, the back wall with a dark foot, a rail for the ladder over the boxes.
   box(-W, W, -0.5, 0, WALL_Z - 1, 9, "#d8bd92");
   for (let i = 0; i < 20; i++) box(-W + i * 1.5, -W + i * 1.5 + 0.05, 0, 0.012, WALL_Z, 9, "#b99a6c");
-  box(-W, W, 0, 24, WALL_Z - 1.4, WALL_Z - 1, TEAL);
-  box(-W, W, 0, 1, WALL_Z - 1, WALL_Z - 0.85, DARK);
+  // (Fresh Cuts' way: warm above, teal panels below, a cream rail between.)
+  box(-W, W, 0, 24, WALL_Z - 1.4, WALL_Z - 1, "#e8a87c");
+  box(-W, W, 0, 3.1, WALL_Z - 1, WALL_Z - 0.92, TEAL);
+  box(-W, W, 3.1, 3.32, WALL_Z - 1, WALL_Z - 0.82, CREAM);
+  for (let x = -W; x < W; x += 2.4) box(x, x + 0.1, 0.9, 2.85, WALL_Z - 0.92, WALL_Z - 0.88, "#14707a");
+  box(-W, W, 0, 1, WALL_Z - 0.92, WALL_Z - 0.82, DARK);
+  // A window on the street's town, over the bench side.
+  {
+    const [x0, x1, y0, y1, z] = [s.youX - 3.1, s.youX + 1.5, 4.5, 8.7, WALL_Z - 1];
+    box(x0 - 0.25, x1 + 0.25, y0 - 0.25, y1 + 0.25, z, z + 0.06, CREAM);
+    box(x0, x1, y0, y1, z + 0.06, z + 0.08, night ? "#1a2348" : "#8fd0f0", true);
+    box(x0, x1, y0, y0 + 1.6, z + 0.06, z + 0.09, night ? "#2b2f5c" : "#cfe9f2", true);
+    [2.0, 1.3, 2.5, 1.6, 2.2].forEach((h, i) => {
+      const x = x0 + i * ((x1 - x0) / 5);
+      box(x + 0.03, x + (x1 - x0) / 5 - 0.03, y0, y0 + h, z + 0.09, z + 0.11, (night ? ["#3a2c48", "#2a2e50"] : ["#e8735a", "#f3d9a8"])[i % 2]!, true);
+      for (let y = y0 + 0.35; y < y0 + h - 0.35; y += 0.6) box(x + 0.28, x + 0.62, y, y + 0.3, z + 0.11, z + 0.12, night ? ((i + Math.round(y)) % 3 ? "#ffd27a" : "#14162c") : "#3d6c86", true);
+    });
+    box((x0 + x1) / 2 - 0.08, (x0 + x1) / 2 + 0.08, y0, y1, z + 0.12, z + 0.16, CREAM);
+    box(x0, x1, (y0 + y1) / 2 - 0.07, (y0 + y1) / 2 + 0.07, z + 0.12, z + 0.16, CREAM);
+    box(x0 - 0.4, x1 + 0.4, y0 - 0.45, y0 - 0.22, z, z + 0.55, WOOD);
+  }
+  // Two lamps on cords.
+  for (const x of [s.youX + 2.9, s.keeperX - 0.4]) {
+    box(x - 0.03, x + 0.03, 8.4, 18, -5.03, -4.97, "#1b1e26");
+    add(new THREE.CylinderGeometry(0.24, 0.8, 0.55, 20), NAVY, new THREE.Matrix4().makeTranslation(x, 8.2, -5));
+    add(new THREE.SphereGeometry(0.28, 14, 10), "#ffe7b0", new THREE.Matrix4().makeTranslation(x, 7.92, -5), true);
+  }
   const rug = (r: number, c: string, y: number) => add(new THREE.CylinderGeometry(r, r, 0.03, 40), c, new THREE.Matrix4().compose(new THREE.Vector3(s.youX - 0.2, y, -0.4), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.8)));
   rug(3.5, CORAL, 0.02);
   rug(3.2, CREAM, 0.035);
