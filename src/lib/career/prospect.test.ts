@@ -167,6 +167,15 @@ describe("the name for it", () => {
         expect(sim(95), pos).toBeGreaterThan(sim(65) + 0.5);
       }
   });
+  it("a big man's shots count with his thumb, and only his", () => {
+    const night = (pos: "PF" | "C" | "PG", v: number, fgm: number, fga: number) => nightOf("nba", pos, { grade: 66, mode: "moments", stats: { fgm, fga, ast: 1, stl: 0 }, hand: { v, n: 60 } }, kits.nba.engine.growth.hand).q;
+    for (const pos of ["PF", "C"] as const) {
+      const [lazy, good] = kits.nba.engine.growth.hand!.of[pos]!, mid = (lazy + good) / 2;
+      expect(night(pos, mid, 8, 11)).toBeGreaterThan(night(pos, mid, 3, 12) + 1);
+      expect(starsFrom({ q: night(pos, good, 7, 11), clean: false })).toBe(1.5);
+    }
+    expect(night("PG", 0.77, 8, 11)).toBe(night("PG", 0.77, 3, 12));
+  });
   it("changes in college only when the boards say something else", () => {
     expect(nameAfterCollege("bluechip", 4, "nba")).toBeNull();
     expect(nameAfterCollege("smalltown", 4, "nba")!.id).toBe("latebloomer");

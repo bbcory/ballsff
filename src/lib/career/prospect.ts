@@ -21,6 +21,16 @@ export interface Prospect { nights: Night[]; id?: ProspectId }
 const BY_HAND: Record<CareerSport, number> = { nba: 66, nfl: 70 };
 const SIMMED: Partial<Record<CareerPos, number>> = { PG: 68, SG: 67, SF: 71, PF: 77, C: 67, QB: 65, RB: 69, WR: 58, TE: 62, LB: 67, EDGE: 67, CB: 65, S: 67 };
 const SPREAD: Record<CareerSport, number> = { nba: 13, nfl: 10 };
+/**
+ * A big man's thumb shows less in what is asked of him than a guard's (in scripted high school nights a center's lazy and good ones lie 0.7 of their own swing apart, a point
+ * guard's 1.9), so what he made of his shots counts with it, and the sum is stretched until a good thumb gets about as much out of a night as a point guard's (Dec 28, 2026).
+ * Only a night with a box score of its own.
+ */
+const BIG = { made: 6, own: 0.2, stretch: 2.5, off: 0.3, top: 1.3 };
+const bigNight = (s: Record<string, number>, q: number): number => {
+  const made = ((s["fgm"] ?? 0) + 1) / ((s["fga"] ?? 0) + 2) - 0.5, own = Math.min(3, s["ast"] ?? 0) + Math.min(2, s["stl"] ?? 0);
+  return Math.max(-BIG.top, Math.min(BIG.top, BIG.stretch * (q + BIG.made * made + BIG.own * own) - BIG.off));
+};
 /** What the grade says: next to what his thumb did a little (the luck of a night), and all there is of a simmed one. */
 const LUCK = 0.15, ALONE = 0.45;
 const HUGE = 0.55, GOOD = 0.15, BETTER = 0.35, QUIET = -0.25;
@@ -40,7 +50,9 @@ export function nightOf(sport: CareerSport, pos: CareerPos, r: Pick<GameResult, 
   const h = handOf({ pos }, r, rule), alone = ALONE * far(h === null ? (SIMMED[pos] ?? 66) : BY_HAND[sport]);
   // (A game he left after a few plays says little about his thumb.)
   const sure = h === null ? 0 : Math.min(1, r.hand!.n / (rule!.full / 2));
-  const q = sure * ((h ?? 0.5) * 2 - 1 + LUCK * far(BY_HAND[sport])) + (1 - sure) * alone;
+  const seen = (h ?? 0.5) * 2 - 1 + LUCK * far(BY_HAND[sport]);
+  const big = sport === "nba" && (pos === "PF" || pos === "C") && r.stats["fga"] !== undefined;
+  const q = sure * (big && h !== null ? bigNight(r.stats, seen) : seen) + (1 - sure) * alone;
   return { q: Math.round(q * 1000) / 1000, clean: clean(sport, pos, r.stats) };
 }
 
