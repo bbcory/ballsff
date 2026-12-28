@@ -132,6 +132,7 @@ export function ghostStep(eye: V, dt: number): void {
       m.whole[i] = fades(m.whole[i]!, gone, dt);
     });
   }
+  stand();
   let told = false;
   for (let i = 1; i < boxes.length; i++) {
     const b = boxes[i];
@@ -151,20 +152,29 @@ export function ghostStep(eye: V, dt: number): void {
   }
   if (told) THINGS.value.needsUpdate = true;
 }
-/** How much of the nearest who stands here is there; null: nobody does. */
-function ownerAt(x: number, z: number, near = 1.1): number | null {
-  let [k, best] = [null as number | null, near];
+/**
+ * Where everybody stands and how much of each is there, taken once a picture (three numbers each). Asked afresh for every chair, shadow and
+ * bubble it cost 0.6 ms of every picture: each asking placed every person in the world again.
+ */
+const at: number[] = [];
+function stand(): void {
+  at.length = 0;
   for (const o of people) {
     const root = o.root.deref();
-    if (!root?.visible) continue;
-    const d = Math.hypot(root.getWorldPosition(spot).x - x, spot.z - z);
-    if (d < best) (best = d), (k = o.k.value);
+    if (root?.visible) at.push(root.getWorldPosition(spot).x, spot.z, o.k.value);
   }
-  for (const c of crowds)
-    c.of.deref()?.at.forEach((a, i, _all) => {
-      const m = c.of.deref()!, d = Math.hypot(a.x - x, a.y - z);
-      if (d < best && m.body[i]!.x > 0) (best = d), (k = m.whole[i]!);
-    });
+  for (const c of crowds) {
+    const m = c.of.deref();
+    if (m) for (let i = 0; i < m.at.length; i++) if (m.body[i]!.x > 0) at.push(m.at[i]!.x, m.at[i]!.y, m.whole[i]!);
+  }
+}
+/** How much of the nearest who stands here is there; null: nobody does. */
+function ownerAt(x: number, z: number, near = 1.1): number | null {
+  let [k, best] = [null as number | null, near * near];
+  for (let i = 0; i < at.length; i += 3) {
+    const dx = at[i]! - x, dz = at[i + 1]! - z, d = dx * dx + dz * dz;
+    if (d < best) (best = d), (k = at[i + 2]!);
+  }
   return k;
 }
 /** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */
