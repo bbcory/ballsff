@@ -630,10 +630,10 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   block({ x0: 28, x1: 60, y0: 0, y1: 15, z0: -132, z1: -110 });
 
   // ── the left side: brick, Shootaround, flats down to the beach ──
-  // (Not one brick on every wall: the first house down is painted coral.)
-  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, WALLS ? L.coralPlain : L.brickPlain, { cell: 4 });
+  // (Not one brick on every wall: the first house down is painted cream.)
+  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, WALLS ? L.creamBay[0]! : L.brickPlain, { cell: 4 });
   await rest();
-  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, WALLS ? L.coralBay : L.brickBay, 0.5);
+  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, WALLS ? L.creamBay : L.brickBay, 0.5);
   if (WALLS) ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.8, 0, 0.6, STONE);
   ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.7, 0, 0.6, STONE);
   ledge([-24, 0, 40], [-24, 0, -20], 34.5, 36, 0, 0.9, STONE);
