@@ -256,6 +256,105 @@ describe("the link, on a game that only counts", () => {
     );
   });
 
+  describe("two only: whose game counts", () => {
+    const points = (r: ReturnType<typeof room>, s: number) => {
+      const p = r.phones.get(s)!;
+      return p.role === "host" ? (p.game as Counter).points : (p.copy as CounterCopy).points;
+    };
+    /** Runs, and notes the most either phone ever showed and whether the maker's score ever went down. */
+    const watch = (r: ReturnType<typeof room>, seconds: number, seen: { maker: number; fell: boolean }) => {
+      for (let i = 0; i < seconds * 2; i++) {
+        r.run(0.5);
+        const now = points(r, 0);
+        if (now < seen.maker) seen.fell = true;
+        seen.maker = Math.max(seen.maker, now);
+      }
+    };
+    const ends = (r: ReturnType<typeof room>, maker: "host" | "guest") => {
+      expect([r.phones.get(0)!.role, r.phones.get(1)!.role]).toEqual(maker === "host" ? ["host", "guest"] : ["guest", "host"]);
+      // (The newest picture is still on its way.)
+      expect(Math.abs(points(r, 0) - points(r, 1))).toBeLessThanOrEqual(1);
+    };
+    const start = () => {
+      const r = room([0, 1], 75, 0.03);
+      r.run(12);
+      return r;
+    };
+
+    it("the friend's line gone 15 s: the maker's game, and the maker's score never goes down", () => {
+      const r = start();
+      const seen = { maker: 0, fell: false };
+      r.line.cut(1, true);
+      watch(r, 15, seen);
+      expect(r.phones.get(1)!.role).toBe("host");
+      r.line.cut(1, false);
+      watch(r, 3, seen);
+      ends(r, "host");
+      expect(seen.fell).toBe(false);
+    });
+
+    it("the maker's line gone 15 s, both playing on alone: the maker's game, and the maker's score never goes down", () => {
+      const r = start();
+      const seen = { maker: 0, fell: false };
+      r.line.cut(0, true);
+      watch(r, 15, seen);
+      expect([r.phones.get(0)!.role, r.phones.get(1)!.role]).toEqual(["host", "host"]);
+      r.line.cut(0, false);
+      watch(r, 3, seen);
+      ends(r, "host");
+      expect(seen.fell).toBe(false);
+    });
+
+    it("both lines gone 15 s: the maker's game", () => {
+      const r = start();
+      const seen = { maker: 0, fell: false };
+      r.line.cut(0, true);
+      r.line.cut(1, true);
+      watch(r, 15, seen);
+      r.line.cut(0, false);
+      r.line.cut(1, false);
+      watch(r, 3, seen);
+      ends(r, "host");
+      expect(seen.fell).toBe(false);
+    });
+
+    it("the maker put away (said so) 15 s: the friend's game, and the maker joins it", () => {
+      const r = start();
+      r.phones.get(0)!.away();
+      r.run(15);
+      r.phones.get(0)!.back();
+      r.run(3);
+      ends(r, "guest");
+    });
+
+    it("the maker frozen without saying 15 s, what was sent waiting for it: still the friend's game", () => {
+      const r = start();
+      const maker = r.phones.get(0)!;
+      r.phones.delete(0); // (not ticked: it still hears)
+      r.run(15);
+      const before = points(r, 1);
+      r.phones.set(0, maker);
+      r.run(3);
+      ends(r, "guest");
+      expect(points(r, 1)).toBeGreaterThanOrEqual(before);
+    });
+
+    it("a maker who was put away for a moment and is followed again keeps the game when the friend's line goes later", () => {
+      const r = start();
+      r.phones.get(0)!.away();
+      r.phones.get(0)!.back();
+      r.run(6);
+      const host = r.phones.get(0)!.role === "host" ? 0 : 1;
+      expect(host).toBeDefined();
+      r.line.cut(1, true);
+      r.run(15);
+      r.line.cut(1, false);
+      r.run(3);
+      expect(Math.abs(points(r, 0) - points(r, 1))).toBeLessThanOrEqual(1);
+      expect(r.phones.get(0)!.role).toBe("host");
+    });
+  });
+
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {
     const r = room([0, 1, 2], 75, 0.05);
     r.run(12); // (past the first seconds, where a silent host is given longer)

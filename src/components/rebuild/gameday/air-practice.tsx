@@ -187,6 +187,8 @@ export interface OneHooks {
   covers?: boolean;
   makes?(o: { off: Lineup; def: Lineup; play: (typeof ALL_PLAYS)[number]; rng: ReturnType<typeof makeRng> }, feel: Feel): AirPractice | null;
   /** Told in every picture from the ball's end on. */
+  /** For one drawing only (two phones: this phone's own man ahead of the game). The answer puts the game back. */
+  ahead?(s: AirPractice, t: number, dt: number): (() => void) | null;
   ended(s: { end: AirEnd | null; mode?: string; ran?: { td?: boolean; yards?: number } | null | undefined; ready?: boolean | undefined }): void;
   /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
   sees?(s: AirPractice, at: (x: number, y: number, z: number) => readonly [number, number, number, boolean]): void;
@@ -375,7 +377,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       [stage, back] = [lent.stage, lent.back];
       size();
     });
-    const loop = (now: number) => {
+    // What was drawn somewhere else than the game has it, put back before the frame is over: nothing ever steps from it.
+    let unput: (() => void) | null = null;
+    const draws = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -487,6 +491,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (!held && drawn > 2) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
       const dance = held ? null : props.current.one?.dances?.(now2);
       if (dance) stage.cue(now2.me.id, dance, { flip: false, top: false, in: 0.12 });
+      unput = !r && !held ? (props.current.one?.ahead?.(now2, now / 1000, dt) ?? null) : null;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" || now2 instanceof YouCover ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if (drawn < 9 && !stage.blank && (drawn > 0 || (stage.up && stage.headOf(now2.me.id))) && ++drawn === 3) report.up(), (open.current = true), setReady(true);
@@ -526,6 +531,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (now2 instanceof CoverOne && !now2.end && now2.phase !== "pre") closeRing(c, stage.project(now2.me.x, now2.me.y, 0.03), now2.close);
         if (tight) hits.draw(c, w, h, stage.ballAt(), [jumpAt.current ? jumpAt.current.offsetLeft + 58 : w - 82, h - 158]);
+      }
+    };
+    const loop = (now: number) => {
+      try {
+        draws(now);
+      } finally {
+        unput?.();
+        unput = null;
       }
     };
     raf = requestAnimationFrame(loop);
