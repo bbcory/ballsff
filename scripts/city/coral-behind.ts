@@ -124,6 +124,11 @@ export function laneEnds(k: BehindKit): void {
     box(9.5, 26, 0, 25, far, far + 3, stone, 0.1);
     box(-9.5, 9.5, 20.5, 25, far, far + 3, stone, 0.1);
     box(-27.5, 27.5, 25, 27, far - 0.8, far + 3, stone, 0.1, 0.9);
+    // (Courses of stone, a darker foot: not one blank sheet.)
+    for (const [a, b] of [[-26, -9.5], [9.5, 26]] as const) {
+      for (const y of [4, 9.4, 14.8, 20.2]) box(a - 0.2, b + 0.2, y, y + 0.55, far - 0.35, far + 3.2, stone, 0.1, 0.72);
+      box(a - 0.5, b + 0.5, 0, 2.6, far - 0.7, far + 3.4, stone, 0.1, 0.6);
+    }
     flat(-9.5, 9.5, 0, 20.5, far + 2.6, dark, { dayGlow: new THREE.Color(0.02, 0.025, 0.035), glow: new THREE.Color(0.004, 0.006, 0.012) });
     for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 8), lamp, at(s * 12.5, 17, far - 1), { dayGlow: seen(lamp, 0.1).dayGlow, glow: new THREE.Color(2.2, 1.35, 0.55) });
     // The hill over it: soft at its edge, lit from the sun's side, a lane winding up, trees, a few houses, a paler one behind. (The tram drives into the hill itself: whatever of it is past
@@ -139,7 +144,7 @@ export function laneEnds(k: BehindKit): void {
       const [p, ix]: [number[], number[]] = [[], []], steps = 42;
       for (let i = 0; i <= steps; i++) {
         const u = i / steps, x = -side * (44 + 30 * Math.sin(u * 8.4 + 0.5) * (1 - u * 0.55)), z = -(far + 24 + u * 58);
-        for (const d of [-1.7, 1.7]) p.push(x, up(x, z + d) + 0.7, z + d);
+        for (const d of [-1.7, 1.7]) p.push(x, up(x, z + d) + 1.7, z + d);
         if (i < steps) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       }
       const g = new THREE.BufferGeometry();
@@ -155,8 +160,8 @@ export function laneEnds(k: BehindKit): void {
       for (let i = 0; i < 3; i++) t.flat(hx + ((i - 1) * w) / 3.2 - 1.2, hx + ((i - 1) * w) / 3.2 + 1.2, y + 3, y + 6.6, hz + 4.15, col("#3d5872"), 0.08, { glow: i === 1 ? new THREE.Color(1.5, 0.95, 0.42) : new THREE.Color(0.5, 0.33, 0.16) });
     }
     for (let i = 0; i < 24; i++) {
-      const [x, z] = [side * (-88 + 150 * t.rnd() ** 1.3), -(far + 26 + 80 * t.rnd())], y = up(x, z);
-      if (y > 9) t.tree(x, z, y - 2, 3.6 + 3.2 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
+      const [x, z] = [side * (-78 + 132 * ((i * 0.618) % 1)), -(far + 10 + 62 * t.rnd())], y = up(x, z);
+      if (y > 7) t.tree(x, z, y - 0.6, 3.4 + 3 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
     }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
   }

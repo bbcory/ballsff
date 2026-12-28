@@ -95,6 +95,8 @@ export function farTown(k: FarOf, dice: number, frame = new THREE.Matrix4()) {
   };
   const tree = (x: number, z: number, y: number, r: number, air: number, c = "#4f8a5c", fine = 1) => {
     put(new THREE.IcosahedronGeometry(1, fine), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, y + r * 0.95, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), x), new THREE.Vector3(r, r * 1.08, r * 0.9)), air);
+    // (Near ones are two crowns, not one ball.)
+    if (r > 8 && fine) put(new THREE.IcosahedronGeometry(1, 1), col(c).multiplyScalar(1.16), new THREE.Matrix4().compose(new THREE.Vector3(x + r * 0.5, y + r * 1.35, z + r * 0.35), new THREE.Quaternion(), new THREE.Vector3(r * 0.66, r * 0.62, r * 0.6)), air);
   };
   /** A hill with a soft edge: a dome whose rim and back wander, lit from where the sun is. */
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string, air: number, fine = 4) => {
