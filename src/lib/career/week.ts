@@ -3,6 +3,7 @@
  * weekend camp moved nothing, and two answers could do nothing at all. Pure; the core asks here when the screens say `show`.
  */
 import type { CareerSport, Person, Stage, Todo } from "./contract";
+import { PROSPECT } from "./prospect";
 
 /** How much of his following an answer brings, in percent. */
 const FANS: Record<CareerSport, Record<string, number>> = {
@@ -50,13 +51,14 @@ export function moved(stage: Stage, was: { people: Person[]; fans: number; point
 // ---------------------------------------------------------------- the news of a night
 
 export interface News {
-  k: "stars" | "offer";
+  k: "stars" | "offer" | "name";
   /** How many stars he has now. */
   stars?: number;
   title: string;
   text?: string;
 }
 const OFFER = /^(New offers?|A college wants you|Colleges want you): (.+)$/;
+const NAMED = new RegExp(`^(${Object.values(PROSPECT).join("|")}): (.+-star now\\.)$`);
 export const isOffer = (note: string) => OFFER.test(note);
 
 /** The best news of a game out of its notes, to be shown first; the rest stays where it is. After a beating an offer isn't cheered. */
@@ -68,6 +70,12 @@ export function newsOf(notes: string[], badly: boolean): { news: News[]; rest: s
     if (up) news.unshift({ k: "stars", stars: Number(up[1]), title: `${up[1]} stars now`, ...(up[2] ? { text: up[2] } : {}) });
     else if (offer && !badly) news.push({ k: "offer", title: offer[1]!, text: offer[2]! });
     else rest.push(note);
+  }
+  // (What two nights made of him has his stars in it: one panel, not two.)
+  const i = rest.findIndex((x) => NAMED.test(x));
+  if (i >= 0) {
+    const [, title, text] = NAMED.exec(rest.splice(i, 1)[0]!)!, up = news[0]?.k === "stars" ? news.shift() : undefined;
+    news.unshift({ k: "name", stars: ["one", "two", "three", "four", "five"].indexOf(/a (\w+)-star/.exec(text!)?.[1] ?? "") + 1, title: title!, text: up?.text ? `${text} ${up.text}` : text! });
   }
   return { news, rest };
 }
