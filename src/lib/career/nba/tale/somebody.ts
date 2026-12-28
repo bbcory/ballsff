@@ -595,8 +595,8 @@ export const SOMEBODY: TalePack = {
   // (Chapter 2 brings them all; whoever is there already stays as he is.)
   people: (save) => [who(DEZ, "Dez Hollis"), who(SUNNY, "Sunny Reyes"), who(RENNER, "Coach Renner"), who(VANCE, "Vance"), who(PIKE, "Mr. Pike"), who(QUADE, "Quade"), who(PARENT, save.story.cast.parent ?? "Mom"), who(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!), who(LOU, "Lou"), who(JUNIE, "Junie"), who(BELL, "")],
   moments: SOMEBODY_MOMENTS,
-  /** Today's scenes that would tell the same thing a second time. */
-  quiet: ["nba.pro.traded"],
+  /** Told by the new story itself, or by an old hand he has never met here, or before a pen that has already been used. */
+  quiet: ["nba.pro.traded", "nba.pro.hurt", "all.pro.injury-mentor", "all.pro.crosswords", "all.pro.contract"],
   /** By his team's games: a season goes on while he is hurt. */
   part: (save) => {
     const w = worldOf(save), t = youIn(w)?.t ?? -1;
