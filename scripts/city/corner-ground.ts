@@ -440,7 +440,8 @@ export interface GroundLight {
 }
 
 /** Water left lying after the morning's hosing: middle, and half as far across and along (feet). */
-const PUDDLES: readonly (readonly [number, number, number, number])[] = [[-9.9, -30, 1.9, 4.6], [8.4, -55, 3.6, 2.3], [-7.6, -61, 2.4, 1.5], [-10.4, -9, 1.6, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]];
+// (Three to a street: the others lie nowhere.)
+const PUDDLES: readonly (readonly [number, number, number, number])[] = [[-9.9, -30, 1.7, 4.2], [8.4, -55, 3.0, 1.9], [-7.6, -61, 2.0, 1.3], [0, 9000, 1, 1], [0, 9000, 1, 1], [0, 9000, 1, 1]];
 /** Iron in the road: covers (middle and how far out) and gully grates (middle, half across and along). */
 const COVERS: readonly (readonly [number, number, number])[] = [[4, -38.5, 1.35], [-5, -47, 1.15], [3.2, -63, 1.35], [6.5, -10, 1.2], [-3, -20, 0.9], [6, -84, 1.2]];
 const GRATES: readonly (readonly [number, number, number, number])[] = [[-11.25, -40, 0.7, 1.35], [10.9, -51, 0.7, 1.35], [-11.25, -63, 0.7, 1.35], [10.9, -2, 0.7, 1.35], [-11.25, -2, 0.7, 1.35], [10.9, -27, 0.7, 1.35]];
@@ -449,7 +450,7 @@ const GRATES: readonly (readonly [number, number, number, number])[] = [[-11.25,
  * A pavement's edge as it is laid: stones a yard long with a rounded nose that catches the light, a gap between two,
  * here and there a piece knocked out. `put` takes a quad with how brightly each of its two sides is lit.
  */
-export function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: number) => void, r: () => number, only?: (ax: number, bx: number) => boolean): void {
+export function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: number) => void, r: () => number, only?: (ax: number, az: number, bx: number, bz: number) => boolean): void {
   // Along each of the four edges: from, to, which way is out.
   const edges = [
     [s.x0, s.z1, s.x1, s.z1, 0, 1, 0.84],
@@ -458,7 +459,7 @@ export function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number
     [s.x0, s.z0, s.x0, s.z1, -1, 0, 0.62],
   ] as const;
   for (const [ax, az, bx, bz, ox, oz, face] of edges) {
-    if (only && !only(ax, bx)) continue;
+    if (only && !only(ax, az, bx, bz)) continue;
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.5) continue;
     const [ux, uz] = [(bx - ax) / long, (bz - az) / long];
@@ -492,13 +493,15 @@ export function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number
   }
 }
 
+/** How much of the ground's painted sun shadow is drawn, on every street: 0 where real shadows are cast instead. */
+export const PAINTED_SHADOWS = { value: 1 };
 export type Wet = { pud: typeof PUDDLES; covers: typeof COVERS; grates: typeof GRATES };
 const NONE: Wet = { pud: PUDDLES, covers: COVERS, grates: GRATES };
 /** Water and iron for a straight street whose road is `edge` feet either side of its middle: along the gutters and between the wheel tracks. */
 export function wetFor(edge: number): Wet {
   const g = edge - 2.4, grate = edge - 0.75;
   return {
-    pud: [[-g, -18, 1.7, 4.4], [g - 1, -46, 3.2, 2.2], [-g + 2, -68, 2.4, 1.5], [g, -96, 1.6, 4.5], [-g, -150, 2.2, 3.4], [g - 2, 12, 2.4, 3]],
+    pud: [[-g, -18, 1.5, 3.8], [g - 1, -54, 2.6, 1.8], [-g + 1, -112, 1.8, 3], [0, 9000, 1, 1], [0, 9000, 1, 1], [0, 9000, 1, 1]],
     covers: [[3.6, -28, 1.35], [-4.5, -40, 1.15], [3, -72, 1.35], [4, -5, 1.2], [-3, -112, 1], [5, -135, 1.2]],
     grates: [[-grate, -26, 0.65, 1.35], [grate, -38, 0.65, 1.35], [-grate, -58, 0.65, 1.35], [grate, -4, 0.65, 1.35], [-grate, -100, 0.65, 1.35], [grate, -78, 0.65, 1.35]],
   };
@@ -512,6 +515,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         kitC: { value: kit.colour },
         kitR: { value: kit.relief },
         n: l.n,
+        uPainted: PAINTED_SHADOWS,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
@@ -537,7 +541,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
-      uniform float uT; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
+      uniform float uPainted; uniform float uT; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float fine;
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -645,16 +649,18 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
               iron = mix(1.0, iron1, inside); lip = inside * iron1 * (1.0 - smoothstep(0.1, 0.35, abs(across - 0.3)));
             }
           }
-          // Where water lies: a soaked dark edge round it.
+          // Where water lies (none seen from further than forty feet: far off it reads as a pale spot): a soaked dark edge round it.
           for (int i = 0; i < ${PUDDLES.length}; i++) {
             float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.4 + (vn(vW.xz * 3.1) - 0.5) * 0.07;
-            water = max(water, (1.0 - smoothstep(0.86, 1.02, dd)) * flat0);
-            soak = max(soak, smoothstep(0.82, 0.96, dd) * (1.0 - smoothstep(1.04, 1.14, dd)) * flat0);
+            float nigh = 1.0 - smoothstep(28.0, 40.0, d);
+            water = max(water, (1.0 - smoothstep(0.86, 1.02, dd)) * flat0 * nigh);
+            soak = max(soak, smoothstep(0.82, 0.96, dd) * (1.0 - smoothstep(1.04, 1.14, dd)) * flat0 * nigh);
           }
           c *= 1.0 - soak * 0.5;
         }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
-        float sh = lt.a;
+        // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
+        float sh = lt.a * uPainted;
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
         vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
@@ -709,8 +715,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             // (Seen from low down it is mostly the sky that lies in it.)
             seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94), 0.5), low * 0.6);
             seenN = mix(seenN, max(seenN, skyN), low * 0.6);
-            float mirror = 0.62 + 0.3 * low;
-            day = mix(day, mix(c * 0.35, seenD * 0.84, mirror), water);
+            // (Dark wet road looking down into it; the sky lies in it only seen at a flat angle.)
+            float mirror = 0.1 + 0.75 * low;
+            day = mix(day, mix(day * 0.42, seenD * 0.74, mirror), water);
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
@@ -724,7 +731,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
 }
 
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab; wet?: Wet; edge?: number }): Promise<THREE.Mesh> {
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab; wet?: Wet; kerbs?: (ax: number, az: number, bx: number, bz: number) => boolean }): Promise<THREE.Mesh> {
   const A = of?.area ?? AREA;
   const pos: number[] = [];
   const side: number[] = [];
@@ -746,12 +753,11 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
     quad([s.x0, 0, s.z0], [s.x0, 0, s.z1], [s.x0, 0.5, s.z1], [s.x0, 0.5, s.z0], 0.6);
   }
   // (Coral Street first: its kerbs are laid stone by stone.)
-  const edge = of?.edge;
-  if (!of || edge)
+  if (!of || of.kerbs)
     for (const s of p.walks)
       kerbStones(s, (a, b, c, d, k0, k1) => {
         for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
-      }, roll(23), edge ? (ax, bx) => ax === bx && Math.abs(Math.abs(ax) - edge) < 0.5 : undefined);
+      }, roll(23), of?.kerbs);
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
