@@ -19,7 +19,7 @@ describe("the main story bar", () => {
       mainStory(save(), [], "retired"),
       mainStory(save("hof"), [], "retired"),
     ].map((x) => x.pct);
-    expect(way).toEqual([0, 4, 5, 10, 14, 25, 30, 80, 90, 100]);
+    expect(way).toEqual([0, 4, 5, 10, 10, 25, 30, 80, 90, 100]);
   });
   it("stands still while he stays, and says why", () => {
     const two = mainStory(save(), [line("college"), line("college")], "college");

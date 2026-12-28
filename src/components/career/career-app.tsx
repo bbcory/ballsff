@@ -632,7 +632,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 /** The main story: how far he is, and the chapter. Said as new when it has just moved. */
 function Story({ at, of }: { at: MainStory; of: string }) {
   // (What it said last time, so a chapter that has just closed is said as one.)
-  const [was] = useState(() => Number(localStorage.getItem(of) ?? at.pct));
+  const [{ was, is }, setMoved] = useState(() => ({ was: Number(localStorage.getItem(of) ?? at.pct), is: at.pct }));
+  if (at.pct !== is) setMoved({ was: is, is: at.pct });
   useEffect(() => localStorage.setItem(of, String(at.pct)), [of, at.pct]);
   return (
     <section className="rx-panel relative z-[2] mt-3 p-4" aria-label="Main story">
@@ -644,7 +645,7 @@ function Story({ at, of }: { at: MainStory; of: string }) {
         <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${at.pct}%` }} />
       </span>
       <p className="mt-2 text-[15px] leading-snug">
-        {at.pct > was ? "Chapter done. Now: " : ""}
+        {at.pct > was ? `Up ${at.pct - was}%. ` : ""}
         {at.chapter}
         {at.waits ? `. ${at.waits}` : ""}
       </p>

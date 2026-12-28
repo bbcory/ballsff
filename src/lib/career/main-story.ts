@@ -24,7 +24,8 @@ export function mainStory(save: CareerSave, history: SeasonLine[], stage: string
     const seasons = history.filter((h) => h.stage === "pro").length;
     return { pct: Math.min(LEAGUE_TO, LEAGUE_AT + seasons * A_SEASON), chapter: CHAPTER(seasons) };
   }
-  if (stage === "predraft") return { pct: 14, chapter: "The road to the league" };
+  // (No further than the season left it: a basketball player can still pull out and go back.)
+  if (stage === "predraft") return { pct: 10, chapter: "The road to the league" };
   if (stage === "college") {
     const done = history.some((h) => h.stage === "college" && h.gp > 0);
     return done ? { pct: 10, chapter: "College", waits: "The story goes on at the draft." } : { pct: 5, chapter: "College" };
