@@ -200,6 +200,8 @@ export class Notice {
       this.hand(k, beat, face);
       // (Come right up to, they say hello, and not again for a while.)
       if (on && far < 7.5 && far > 3.5 && !speaks && this.clock - this.waved > 25) this.waved = this.clock + (this.own % 5) * 0.12;
+      // (Should he stop right beside them, the hand comes down: it was in his face.)
+      if (far < 4) this.waved = Math.min(this.waved, this.clock - 1.35);
       const u = (this.clock - this.waved) / 1.8;
       if (u > 0 && u < 1 && k < 0.01) hello(this.ath, o.free, u, this.own % 2 ? "five" : "wave");
     }
