@@ -23,6 +23,19 @@ export const gone = () => void (he.on = false);
 /** Somebody begins or ends saying something. */
 export const says = (id: string, on: boolean) => void (on ? talks.add(id) : talks.delete(id));
 
+/** Where each of those who are talking has their head. */
+const mouths = new Map<string, { x: number; z: number }>();
+/** Whoever is talking right by (x, z). */
+export function speaker(x: number, z: number): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let far = 14;
+  for (const [id, m] of mouths) {
+    const d = Math.hypot(m.x - x, m.z - z);
+    if (talks.has(id) && d < far) [best, far] = [m, d];
+  }
+  return best;
+}
+
 /** From how far he is noticed, how far round a head goes for him, and up or down. */
 export const SEES = { far: 17, close: 9, round: 1.2, up: 0.42, behind: 1.9 };
 
@@ -116,6 +129,7 @@ export class Notice {
     const far = Math.hypot(dx, dz);
     const round = near(Math.atan2(dx, dz) - face) - o.look;
     const speaks = talks.has(this.id);
+    if (speaks) mouths.set(this.id, { x: head.x, z: head.z });
     const on = this.att.step(dt, far, he.on && Math.abs(round) < SEES.behind && far > 1.2, speaks);
     // (A head has weight: it sets off, goes, and arrives. A spring that doesn't swing over.)
     const [ty, tp] = on ? [clamp(round, -SEES.round, SEES.round), clamp(Math.atan2(he.y + 5.9 - head.y, Math.max(2, far)), -SEES.up, SEES.up)] : [0, 0];
