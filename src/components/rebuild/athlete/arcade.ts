@@ -28,6 +28,7 @@ import {
   tube,
   type V3,
 } from "./hero-mesh";
+import { nearCurls } from "./near-curls";
 
 type Level = 0 | 1 | 2;
 /** The sheet of tattoo drawings: one small picture for everybody, fetched the first time someone with ink stands there. */
@@ -614,13 +615,16 @@ function curls(
   level: Level,
   seed: number,
   band: ReturnType<typeof bandOf>,
+  /** Small round ones, for a head near the camera in the games (near-curls.ts). */
+  near = false,
 ) {
   const L = h.len * 0.92 + 0.0035;
-  const r0 = curlSize(h, level);
+  // (Between the up-close size and the light one: a third of the triangles of up close.)
+  const r0 = near ? curlSize(h, 1) / 1.32 : curlSize(h, level);
   const R = 0.095 + L;
   // As many as it takes to cover the hair with a little overlap.
   // (Up close they sit closer, so no scalp shows between.)
-  const n = Math.round((1.72 * 2 * R * R) / (r0 * r0 * (level ? 0.98 : 0.74)));
+  const n = Math.round((1.72 * 2 * R * R) / (r0 * r0 * (near ? 0.9 : level ? 0.98 : 0.74)));
   // (Across the floor a curl is a dozen faces: it is the bumpy outline that says curly.)
   const [U, V] = [
     [9, 4],
@@ -635,6 +639,7 @@ function curls(
     const d = p[1] - lineAt(m, Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad, "x");
     return { p, d, here: stand(h, m, sk, L, az, el, p, d) };
   };
+  const [around, down] = near ? [7, 2] : [U, V];
   const at: [az: number, el: number][] = [];
   const steep = 0.8;
   for (let i = 0; i < n; i++) {
@@ -690,9 +695,9 @@ function curls(
     const base = g.size;
     const shade = Math.round((rnd(i, 3) + 1) * 127);
     const turn = rnd(i, 7) * 3;
-    for (let v = 0; v <= V; v++)
-      for (let u = 0; u <= U; u++) {
-        const [th, ph] = [(v / V) * 1.65, (u / U) * Math.PI * 2 + turn];
+    for (let v = 0; v <= down; v++)
+      for (let u = 0; u <= around; u++) {
+        const [th, ph] = [(v / down) * 1.65, (u / around) * Math.PI * 2 + turn];
         const [x, y, z] = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
         const e: V3 = [
           A[0] * x + B[0] * y + nr[0] * z,
@@ -706,8 +711,8 @@ function curls(
           e[0],
           e[1],
           e[2],
-          u / U,
-          v / V,
+          u / around,
+          v / down,
           HEAD4,
           ONE4,
           0,
@@ -721,9 +726,9 @@ function curls(
           CURL,
         );
       }
-    const W = U + 1;
-    for (let v = 0; v < V; v++)
-      for (let u = 0; u < U; u++) {
+    const W = around + 1;
+    for (let v = 0; v < down; v++)
+      for (let u = 0; u < around; u++) {
         const q = base + v * W + u;
         if (v) g.ix.push(q, q + W + 1, q + 1);
         g.ix.push(q, q + W, q + W + 1);
@@ -1818,6 +1823,9 @@ export function makeArcade(
     );
   }
   // (The shortest cuts are paint.)
+  /** Where his curls lie in the triangle list, and what lays the small ones at the end of it. */
+  let far: [number, number] | undefined;
+  let again: (() => void) | undefined;
   if (map.h.len > 0.0026 && !lid) {
     g.mode = "hair";
     const band = l.bust || own?.hat ? null : bandOf(l.gear, 0.0245, 1.25);
@@ -1832,7 +1840,15 @@ export function makeArcade(
     // What shows between curls is lower and darker.
     const under = curly ? curlSize(h, level) * 0.75 : 0;
     mop(g, skull, plain, map, h, level, l.seed % 97, band, under);
-    if (curly) curls(g, skull, map, h, level, l.seed % 97, band);
+    if (curly) {
+      const from = g.ix.length;
+      curls(g, skull, map, h, level, l.seed % 97, band);
+      // (The games' levels only: up close he has the finest already.)
+      if (level > 0 && !l.bust) {
+        far = [from, g.ix.length];
+        again = () => curls(g, skull, map, h, level, l.seed % 97, band, true);
+      }
+    }
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
     else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
@@ -1880,7 +1896,22 @@ export function makeArcade(
     pic,
     shell,
   );
+  const split = g.ix.length;
+  if (again) {
+    g.mode = "hair";
+    again();
+    g.mode = "raw";
+  }
   const geo = g.build();
+  // Two lists of triangles over the same points: each leaves the other's curls out.
+  const listed = (ix: number[]) => new THREE.BufferAttribute(g.size > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1);
+  let fine: THREE.BufferGeometry | null = null;
+  if (far) {
+    fine = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(geo.attributes)) fine.setAttribute(name, a);
+    fine.setIndex(listed([...g.ix.slice(0, far[0]), ...g.ix.slice(far[1])]));
+    geo.setIndex(listed(g.ix.slice(0, split)));
+  }
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -1904,12 +1935,13 @@ export function makeArcade(
     };
   }
   else mesh.onBeforeRender = (r) => lettering.again(r);
+  if (fine) nearCurls(mesh, geo, fine);
   return {
     meshes: [mesh],
     dispose() {
       mesh.removeFromParent();
       mesh.skeleton.dispose();
-      for (const o of [geo, mat, pic]) o.dispose();
+      for (const o of [geo, fine, mat, pic]) o?.dispose();
     },
   };
 }
