@@ -196,7 +196,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const p = mid(a, b, k);
       return [p[0], p[1] - sag * 4 * k * (1 - k), p[2]];
     };
-    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.035, col("#2b2f36"));
+    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.018, col("#575b66"));
     const cloth = [col("#e8735a"), col("#f3e6cc"), col("#1f8f95"), col("#f0b84a")];
     for (let i = 0; i < n; i++) {
       const p = pt((i + 0.5) / n);
@@ -213,7 +213,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.26, 0.16, iron);
+    tube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
     bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
     bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
@@ -229,10 +229,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const pits: [number, number][] = [];
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const bark = col("#8a6f55");
+    const bark = col("#b0906c");
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 6; i++) bar(at2(i / 6), at2((i + 1) / 6), 0.72 - i * 0.05, i % 2 ? bark : col("#7a614b"), 0.67 - i * 0.05);
+    for (let i = 0; i < 11; i++) {
+      // (Ring over ring, each a little wider at its top, as old leaf stumps lie.)
+      const r = 0.56 - i * 0.025;
+      bar(at2(i / 11), at2((i + 1) / 11), r * 0.86, i % 2 ? bark : col("#9a7b5c"), r * 1.08);
+    }
+    bar([x, 0.3, z], at2(0.045), 0.85, col("#8d7054"), 0.56);
     ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
     const n = 11;
     for (let i = 0; i < n; i++) {
@@ -241,8 +246,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
       const w = new THREE.Vector3().crossVectors(dir, up).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
       const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.25) * len * 0.62, 0));
-      const tint = c3(0.8 + rnd() * 0.4, 0.9 + rnd() * 0.3, 0.7 + rnd() * 0.3);
+      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.5) * len * 0.62, 0));
+      const young = i % 3 === 0;
+      const tint = c3((young ? 1.45 : 0.85) + rnd() * 0.3, (young ? 1.35 : 0.95) + rnd() * 0.25, 0.7 + rnd() * 0.3);
       for (let k = 0; k < 3; k++) {
         const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
         C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
@@ -700,10 +706,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   palm(14.6, -182, 27, [2, 0]);
   for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
   for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
-  slung([-24, 16.5, 12], [15, 11.2, 5], 2.2, 12);
-  slung([-13.2, 13.2, -6], [15, 11.2, -3], 1.8, 10);
-  slung([-24, 18, -30], [26, 16, -34], 3, 16);
-  slung([-24, 18.5, -60], [26, 18, -62], 3, 16);
+  slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
+  slung([-24, 18, -30], [26, 16, -34], 3.8, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
   await rest();
