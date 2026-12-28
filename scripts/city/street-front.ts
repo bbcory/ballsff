@@ -27,6 +27,8 @@ export interface Thing {
   z: number;
   /** Its main color (a car's paint, an umbrella, the crates). */
   color?: string;
+  /** A cart's umbrella, where it is not the cart's own color. */
+  top?: string;
   /** Turned this far round (a car's nose is toward -z at 0). */
   turn?: number;
 }
@@ -39,7 +41,7 @@ export const FOOT: Record<Kind, [number, number]> = {
 export const FRONT: Record<Street, readonly Thing[]> = {
   hoops: [
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
-    { kind: "cart", x: 10.8, z: 6, color: "#f2b632" },
+    { kind: "cart", x: 10.8, z: 6, color: "#d8432f", top: "#f2b632" },
     { kind: "car", x: 10.2, z: -43, color: "#35b0a8", turn: Math.PI },
     { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
     { kind: "table", x: 19.6, z: 14, color: "#58a85a" },
@@ -238,7 +240,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     soft(2.4, 0.6, 1.8, WOOD, 0, 4.1, -1.6, 0.08);
     for (let i = 0; i < 6; i++) ball(0.34, i % 2 ? ORANGE : "#e0c03a", -0.8 + (i % 3) * 0.8, 4.55, -2 + Math.floor(i / 3) * 0.75);
     for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!, 6, true);
-    umbrella(0, 0.4, 4.2, 8.6, c);
+    umbrella(0, 0.4, 4.2, 8.6, t.top ?? c);
     for (const x of [-2.3, 0, 2.3]) add(new THREE.IcosahedronGeometry(0.26, 0), "#ffe9b0", x, 7.45, 0.4 + (x ? 0 : 2.3), { glow: new THREE.Color(5, 3.6, 1.7) });
     shade(3.8);
   } else if (t.kind === "table") {
