@@ -22,6 +22,7 @@ export interface Box {
   z1: number;
 }
 
+const [ROAD, UP] = [new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
 /** The two lights of the corner, and what stands in the sun's way. */
 export class Hours {
   readonly sun: THREE.Vector3;
@@ -77,6 +78,9 @@ export class Hours {
     }
     return false;
   }
+
+  /** Whether the sun reaches this spot of the road. */
+  onRoad = (x: number, z: number): boolean => !this.dark(ROAD.set(x, 0, z), UP);
 
   /** Paint for the day and for the night. `k` = how much of the light it takes. */
   paints(base: THREE.Color, k = 1): [Paint, Paint] {

@@ -4,6 +4,7 @@
  * ball going over the roofs; on the right the long wall and then the Lot itself, football on tarmac behind its fence under six tall lamps.
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
+import { lanes, shafts as sunShafts } from "./shafts";
 import * as THREE from "three";
 import { wholes } from "./whole";
 import { bay as water } from "./coral-water";
@@ -636,6 +637,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   /** The two who throw; the kicker and where his ball comes down. */
   const [A1, B1]: [V3, V3] = [[-57, 6.4, -44], [-31, 6.4, -84]];
 
+  {
+    const fall = sunShafts(lanes(H.onRoad, -6, -170), H.sun, keep);
+    if (fall) group.add(fall);
+  }
   const lights = pass.lights([-9, 12, -24]);
   pass.done();
   const rains = pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0));

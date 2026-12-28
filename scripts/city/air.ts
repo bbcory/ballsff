@@ -48,11 +48,14 @@ vec3 aired(vec3 c, vec3 w, vec3 eye) {
 }
 `;
 
+/** What is only there while there is air: the light between the houses (shafts.ts). */
+export const airy = new Set<THREE.Object3D>();
 const [dir, at] = [new THREE.Vector3(), new THREE.Vector3()];
 /** Before each picture of a street. `inside`: 1 in a room. */
 export function airNow(sun: Sun, cam: THREE.PerspectiveCamera, inside: number): void {
   const { look, to } = sun.now(), noon = sun.noon, a = airOf(look, inside), long = Math.hypot(noon[0], noon[2]) || 1;
   AIRU.uAir.value = a.much;
+  for (const o of airy) o.visible = FINE.beams && a.much > 0.02;
   AIRU.uAirCool.value.set(...a.cool);
   AIRU.uAirWarm.value.set(...a.warm);
   AIRU.uAirSun.value.set(noon[0] / long, noon[2] / long);
