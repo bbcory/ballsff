@@ -11,7 +11,7 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
-import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
@@ -95,7 +95,7 @@ const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
 const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
-const round = { side: 0 };
+const round = pressing();
 /** How far the camera has come over his shoulder (0 to 1): the kid's game. */
 let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
@@ -147,10 +147,8 @@ function stride(dt: number, t: number) {
   if (want > 0.05 && dt > 0) {
     const way = p.much > 0 ? goes(p, me.eye) : me.heading;
     me.heading = turned(me.heading, way, want, dt);
-    const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round, FIELD_GROUND);
-    went = Math.hypot(x - me.x, z - me.z) / dt;
-    [me.x, me.z] = [x, z];
   }
+  [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
   // (His body: in the town it is Coral Street's man.)

@@ -19,7 +19,7 @@ import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
@@ -370,7 +370,7 @@ if (LIVE) {
     let map = walksOn(now.street);
     /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
     const me = { eye: Math.PI, x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
-    const round = { side: 0 };
+    const round = pressing();
     const el = (tag: string, css: string) => {
       const e = document.createElement(tag);
       e.style.cssText = "position:fixed;z-index:8;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;" + css;
@@ -567,10 +567,8 @@ if (LIVE) {
       if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.eye) : me.heading;
         me.heading = turned(me.heading, way, want, dt);
-        const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
-        went = Math.hypot(x - me.x, z - me.z) / dt;
-        [me.x, me.z] = [x, z];
       }
+      [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
       if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();

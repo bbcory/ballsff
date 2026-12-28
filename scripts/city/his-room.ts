@@ -260,6 +260,7 @@ export async function hisRoom(host: HTMLElement, out: () => void, night: boolean
   sh.append(Object.assign(document.createElement("style"), { textContent: CSS }), canvas, top, says);
   const list = given ? given.map((p) => ({ read: async () => p as HisPlace | null })) : await allPlaces();
   const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+  r.debug.checkShaderErrors = false;
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const cam = new THREE.PerspectiveCamera(26, 1, 0.5, 120), scene = new THREE.Scene();
   let trash: { dispose(): void }[] = [], now: Piece[] = [], at = 0, asked = 0, dead = false;

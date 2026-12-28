@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROOMS, STREET, roomAt, BODY, BOUNDS, BOXES, POSTS, STICK, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
+import { ROOMS, STREET, roomAt, BODY, BOUNDS, BOXES, POSTS, STICK, doorAt, free, goes, groundY, paceOf, press, pressing, push, shove, walk, type Ground } from "./walk-map";
 
 /** Walks one way for so many seconds at a jog, a sixtieth at a time. */
 const go = (x: number, z: number, heading: number, secs: number, who: Parameters<typeof walk>[4] = []): [number, number] => {
@@ -66,6 +66,62 @@ describe("the street holds", () => {
     expect(doorAt(-22, -62)).toBe("FRESH CUTS");
     expect(doorAt(-22, 2)).toBe("THE SHOE WALL");
     expect(doorAt(0, -39)).toBeNull();
+  });
+});
+
+describe("pushing against something", () => {
+  const F = 1 / 60;
+  /** Pushes on: where he is and how fast his legs go, picture by picture. */
+  const lean = (at: [number, number], heading: number, secs: number, g: Ground, k = pressing(), want: number = STICK.run, who: Parameters<typeof walk>[4] = []) => {
+    const out: [number, number, number][] = [];
+    let [x, z] = at;
+    for (let i = 0; i < Math.round(secs * 60); i++) {
+      const r = press(k, x, z, heading, want, F, (a, b, dx, dz, keep) => walk(a, b, dx, dz, who, keep, g));
+      [x, z] = r;
+      out.push(r);
+    }
+    return out;
+  };
+  const wide = { x0: -30, x1: 30, z0: -30, z1: 30 };
+  // The nook that was between the newsstand and the pole, as its squares lay.
+  const nook: Ground = { bounds: { ...wide, x0: 0, z0: -72.4, z1: 0 }, posts: [], boxes: [{ name: "kiosk", x0: 21.5, x1: 29, z0: -72.4, z1: -67.4 }, { name: "pole", x0: 19.5, x1: 20.5, z0: -66.9, z1: -65.9 }] };
+  it("in a nook he stands, legs and all, and doesn't jog to and fro", () => {
+    const way = lean([20.48, -71.44], 1.2, 3, nook), last = way.slice(-120);
+    expect(Math.max(...last.map((r) => r[2]))).toBe(0);
+    expect(new Set(last.map((r) => `${r[0]},${r[1]}`)).size).toBe(1);
+  });
+  it("head-on at a wall his legs run out within 0.3 s, and not in one picture", () => {
+    const wall: Ground = { bounds: wide, boxes: [], posts: [] };
+    const way = lean([0, 27], 0, 2, wall), at = way.findIndex((r, i) => i > 0 && r[1] === way[i - 1]![1]);
+    expect(at).toBeGreaterThan(0);
+    expect(way[at]![2]).toBeGreaterThan(8);
+    expect(way[at + 18]![2]).toBe(0);
+  });
+  it("goes in the next picture once he can: the other way, or when who stood there has gone", () => {
+    const k = pressing(), end = lean([20.48, -71.44], 1.2, 2, nook, k).at(-1)!;
+    expect(k.held).toBe(true);
+    expect(lean([end[0], end[1]], Math.PI, F, nook, k)[0]![2]).toBeCloseTo(STICK.run, 3);
+    const lane: Ground = { bounds: { x0: -1.2, x1: 1.2, z0: -30, z1: 30 }, boxes: [], posts: [] }, k2 = pressing();
+    const at = lean([0, 0], 0, 1, lane, k2, STICK.run, [{ name: "somebody", x: 0, z: 6, r: 0.9 }]).at(-1)!;
+    expect([k2.held, at[2]]).toEqual([true, 0]);
+    expect(lean([at[0], at[1]], 0, F, lane, k2)[0]![2]).toBeCloseTo(STICK.run, 3);
+  });
+  it("never takes a slow walk or a slide along a wall for standing", () => {
+    const wall: Ground = { bounds: wide, boxes: [], posts: [] };
+    for (const want of [1, 2.7, 6, STICK.run])
+      for (const slant of [0.35, 0.8, 1.3]) {
+        const way = lean([0, 29], slant, 1, wall, pressing(), want);
+        expect(Math.min(...way.slice(30).map((r) => r[2])), `${want} ${slant}`).toBeGreaterThan(0.2 * want);
+      }
+  });
+  it("wherever he leans on the street, he either gets somewhere or stands", () => {
+    for (let k = 0; k < 300; k++) {
+      const at: [number, number] = [-22 + ((k * 37) % 45), -70 + ((k * 53) % 98)];
+      if (!free(...at)) continue;
+      const way = lean(at, (k * 2.399) % (2 * Math.PI), 12, STREET), last = way.slice(-60);
+      const far = Math.hypot(last[59]![0] - last[0]![0], last[59]![1] - last[0]![1]);
+      if (far < 0.5) expect(Math.max(...last.map((r) => r[2])), `${at} ${k}`).toBe(0);
+    }
   });
 });
 

@@ -43,3 +43,14 @@ export const placed = (x: number, y: number, w: number, h: number, W: number, H:
   const half = w / 2 + 10;
   return [half * 2 > W ? W / 2 : Math.min(W - half, Math.max(half, x)), Math.min(H - 10, Math.max(top + h, y))];
 };
+
+/** A bubble (its middle x, its foot y) that would lie over his face (a box: left, top, right, foot) goes beside it, on the side it already leans to. */
+export const offFace = ([x, y]: [number, number], w: number, h: number, face: readonly [number, number, number, number], W: number): [number, number] => {
+  const [l, t, r, f] = face;
+  if (x + w / 2 <= l || x - w / 2 >= r || y <= t || y - h >= f) return [x, y];
+  const left = l - w / 2 - 4, right = r + w / 2 + 4, fits = (at: number) => at - w / 2 >= 4 && at + w / 2 <= W - 4;
+  const first = x < (l + r) / 2 ? [left, right] : [right, left];
+  const to = first.find(fits);
+  // (No room on either side: under his chin.)
+  return to === undefined ? [x, f + h + 4] : [to, y];
+};
