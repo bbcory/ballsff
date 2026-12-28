@@ -15,6 +15,8 @@ export interface You {
   put(x: number, y: number, z: number, heading: number): void;
   /** On by `dt` at so many feet a second. */
   step(dt: number, speed: number): void;
+  /** His body, for what his arms do besides walking. */
+  body?(): Body;
 }
 const WEAR = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0" } as Outfit;
 
@@ -36,5 +38,6 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
       dark.position.set(x, y + 0.06, z);
     },
     step: (dt, speed) => body.step(dt, speed),
+    body: () => body,
   };
 }

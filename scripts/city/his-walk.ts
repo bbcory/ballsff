@@ -1,64 +1,66 @@
-// YOUR PLACE walked in: what blocks, where the camera stands, the door, and what a tap on a thing finds. The furniture and what is on it
-// are his-room.ts's; when a piece moves there, only AT and the boxes here move with it. Feet; the doorway's middle is (0, 0).
+// YOUR PLACE walked in: what blocks, the door, the camera's cut through the walls, and what a tap on a thing finds. The room itself (walls,
+// furniture, what is on it, what each thing says) is his-room.ts's buildPlace; here its middle is put DEEP behind the doorway, which is (0, 0).
 import * as THREE from "three";
-import type { Ground } from "./walk-map";
+import type { Place } from "./his-room";
+import { BODY, type Ground } from "./walk-map";
 
-export const HOME = { wide: 24, deep: 14 };
-/** Where each of his-room's pieces stands (the middle of its back): the shirts, the trophies, the shoes. */
-export const AT: [number, number][] = [[-7.6, -13.8], [0, -13.8], [7.6, -13.8]];
-export const HOME_GROUND: Ground = {
-  bounds: { x0: -12, x1: 12, z0: -14, z1: 1.2 },
+export const DEEP = 9;
+export const HOME_IN: [number, number, number] = [0, -1.4, Math.PI];
+
+/** The room's walls and furniture as a ground to walk on, from the doorway. */
+export const groundOf = (p: Pick<Place, "bounds" | "boxes">): Ground => ({
+  // (The room says where his MIDDLE may be; a ground is its walls, half a body further out. The doorway is as in DRIP SHOP.)
+  bounds: { x0: p.bounds.x0 - BODY, x1: p.bounds.x1 + BODY, z0: p.bounds.z0 - DEEP - BODY, z1: 1.2 },
   boxes: [
-    { name: "his shirts", x0: -11.2, x1: -4, z0: -14, z1: -12.6 },
-    { name: "his trophies", x0: -3.7, x1: 3.7, z0: -14, z1: -12.6 },
-    { name: "his shoes", x0: 4, x1: 11.2, z0: -14, z1: -12.6 },
-    { name: "the front wall", x0: -12, x1: -3, z0: 0, z1: 1.2 },
-    { name: "the front wall", x0: 3, x1: 12, z0: 0, z1: 1.2 },
+    ...p.boxes.map((b) => ({ name: "furniture", x0: b.x0, x1: b.x1, z0: b.z0 - DEEP, z1: b.z1 - DEEP })),
+    { name: "the front wall", x0: p.bounds.x0 - BODY, x1: -3, z0: 0, z1: 1.2 },
+    { name: "the front wall", x0: 3, x1: p.bounds.x1 + BODY, z0: 0, z1: 1.2 },
   ],
   posts: [],
-};
-export const HOME_IN: [number, number, number] = [0, -1.4, Math.PI];
-/** Two good places for a second person in a career scene: (x, z, the way they face), each clear of the furniture and in the picture. */
-export const STANDS: [number, number, number][] = [[-5, -7, 1.2], [5, -7, -1.2]];
+});
 
-/** A thing on a piece: where on the piece (x, y of its middle), how big, and what it says. */
-export interface Thing { x: number; y: number; w: number; h: number; says: [string, string] }
-/** What a tap's ray meets, or null. `at` are the pieces' places in the world. */
-export function tappedThing(ray: THREE.Ray, pieces: readonly { things: readonly Thing[] }[], at: readonly { x: number; y: number; z: number }[]): Thing | null {
-  const hit = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1));
-  for (let i = 0; i < pieces.length; i++) {
-    plane.constant = -(at[i]!.z + 0.8);
-    if (!ray.intersectPlane(plane, hit)) continue;
-    for (const t of pieces[i]!.things) if (Math.abs(hit.x - at[i]!.x - t.x) <= t.w / 2 && Math.abs(hit.y - at[i]!.y - t.y) <= t.h / 2) return t;
+/**
+ * The thing a tap's ray points at, in the room's own feet. A spot is where one stands to look (x, z) and how high the thing is (y): the
+ * thing is the few feet from there to the wall, so the ray is measured against that stretch.
+ */
+export function tappedSpot<S extends { x: number; y: number; z: number }>(ray: THREE.Ray, spots: readonly S[]): S | null {
+  let best: S | null = null, near = 1.2;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const s of spots) {
+    a.set(s.x, s.y, s.z);
+    // (Out toward whichever wall is nearer.)
+    if (11 - Math.abs(s.x) < DEEP - Math.abs(s.z)) b.set(s.x + Math.sign(s.x) * 2.6, s.y, s.z);
+    else b.set(s.x, s.y, s.z + Math.sign(s.z) * 2.6);
+    const far = Math.sqrt(ray.distanceSqToSegment(a, b));
+    if (far < near) [best, near] = [s, far];
   }
-  return null;
+  return best;
 }
 
-export interface Home { group: THREE.Group; tap(ray: THREE.Ray): Thing | null }
-/** The room built, his last career's things in it. (A plain wall and boards, until his-room.ts draws the room whole.) */
-export async function buildHome(night: boolean, keep: <T extends { dispose(): void }>(o: T) => T): Promise<Home> {
-  const { roomPieces, latestPlace } = await import("./his-room");
-  const pieces = roomPieces(await latestPlace(), night, keep), group = new THREE.Group();
-  const flat = (w: number, h: number, color: string) => new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), keep(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false })));
-  const floor = flat(HOME.wide, HOME.deep + 1.5, night ? "#8a6a48" : "#c99e66"), back = flat(HOME.wide, 11, night ? "#2e5063" : "#3f6f86"), rug = flat(8, 5, "#2b3a63");
-  floor.rotation.x = rug.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0, (1.5 - HOME.deep) / 2);
-  rug.position.set(0, 0.03, -6.5);
-  back.position.set(0, 5.5, -14.05);
-  group.add(floor, back, rug);
-  for (const side of [-1, 1]) {
-    const wall = flat(HOME.deep, 7, night ? "#35586a" : "#4a7d95");
-    wall.rotation.y = Math.PI / 2;
-    wall.position.set((side * HOME.wide) / 2, 3.5, -HOME.deep / 2);
-    group.add(wall);
-  }
-  pieces.forEach((p, i) => {
-    p.group.position.set(AT[i]![0], 0, AT[i]![1]);
-    group.add(p.group);
+export interface Home {
+  group: THREE.Group;
+  ground: Ground;
+  /** The camera swung this far round (radians): the walls between it and the room are cut away. */
+  cut(swing: number): void;
+  tap(ray: THREE.Ray): { says: [string, string] } | null;
+}
+export async function buildHome(night: boolean, at: readonly [number, number, number]): Promise<Home> {
+  const { buildPlace, latestPlace } = await import("./his-room");
+  const place = buildPlace(await latestPlace(), night), group = place.group;
+  group.position.set(at[0], at[1], at[2] - DEEP);
+  // (Two cuts, always two, so the paint is worked out once: the doorway's wall, and the side wall the camera has swung past.)
+  const front = new THREE.Plane(new THREE.Vector3(0, 0, -1), at[2] - 0.75), side = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6);
+  group.traverse((o) => {
+    for (const m of [(o as THREE.Mesh).material].flat()) if (m) m.clippingPlanes = [front, side];
   });
-  const world = new THREE.Vector3();
   return {
     group,
-    tap: (ray) => tappedThing(ray, pieces, pieces.map((p) => p.group.getWorldPosition(world).clone())),
+    ground: groundOf(place),
+    cut(swing) {
+      const s = Math.abs(swing) < 0.2 ? 0 : Math.sign(swing);
+      side.normal.set(s ? -s : 1, 0, 0);
+      side.constant = s ? s * at[0] + 10.9 : 1e6;
+    },
+    tap: (ray) => tappedSpot(ray.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(-group.position.x, -group.position.y, -group.position.z)), place.spots),
   };
 }

@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import { bay } from "./coral-water";
-import { behind } from "./coral-behind";
+import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
@@ -97,6 +97,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   let T = new Twin(H);
   let F = new Faces(H);
   const C = new Faces(H);
+  /** Awnings and what hangs over a counter: they thin away when they stand between the camera and him. */
+  const ROOF = new Faces(H);
   const X = new Faces(H);
   const sheet = o.shared?.sheet ?? new Atlas(2048, 2048);
   const L = o.shared?.L ?? walls(sheet);
@@ -196,8 +198,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
         [p[0] + out[0], p[1] - drop, p[2] + out[2]],
         [q[0] + out[0], q[1] - drop, q[2] + out[2]],
       ];
-      F.quad(p2, q2, q, p, uv, { cell: 5, k: 1.15 });
-      F.wall([p2[0], p2[1] - 0.8, p2[2]], [q2[0], q2[1] - 0.8, q2[2]], 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
+      ROOF.quad(p2, q2, q, p, uv, { cell: 5, k: 1.15 });
+      ROOF.wall([p2[0], p2[1] - 0.8, p2[2]], [q2[0], q2[1] - 0.8, q2[2]], 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
     }
     H.blocks.push({ x0: Math.min(a[0], a[0] + out[0], b[0]), x1: Math.max(a[0], a[0] + out[0], b[0]), y0: a[1] - drop, y1: a[1], z0: Math.min(a[2], b[2], a[2] + out[2]), z1: Math.max(a[2], b[2], a[2] + out[2]) });
   };
@@ -622,10 +624,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
   louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
   for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) tube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
-  F.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
   awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-4, 0, 0], 1.6, L.awnRed);
   awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 4], 1.6, L.awnRed);
@@ -948,6 +950,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
   behind({ night, T, halos });
+  laneEnds({ night, T, halos });
   const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
@@ -1226,7 +1229,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(T.mesh(keep, u.n));
   await rest();
-  group.add(F.mesh(wallTex, "solid", keep, u));
+  group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // (What stands blocks, and only that: solids.ts.)

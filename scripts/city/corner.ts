@@ -21,7 +21,7 @@ import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
-import { HOME_GROUND, HOME_IN, buildHome, type Home } from "./his-walk";
+import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
@@ -43,7 +43,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
+import { CAM, OUT_VIEW, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
@@ -464,6 +464,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     inside(on, theirs) {
       street.visible = !on;
+      // (Past his own walls the picture is their colour, never black.)
+      scene.background = on && theirs ? new THREE.Color(night ? "#5a4444" : "#3b677a") : null;
       if (room) room.visible = on && !theirs;
       if (theirs && theirs.parent !== scene) scene.add(theirs);
       if (theirs) theirs.visible = on;
@@ -692,8 +694,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     homing = true;
     me.wait = true;
     try {
-      home ??= await buildHome(now.night, (o) => o);
-      home.group.position.set(...ROOM_AT);
+      home ??= await buildHome(now.night, ROOM_AT);
+      r.localClippingEnabled = true;
       through(true, true);
     } catch (e) {
       (window as { SAY?: (w: string) => void }).SAY?.(`YOUR PLACE did not open: ${e instanceof Error ? e.message : String(e)}`);
@@ -751,8 +753,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       town.back?.();
       sound.room(null);
       const [x, z, heading] = ROOMS[room];
-      Object.assign(me, { x, z, heading, yaw: heading, back: CAM.back, door: null, wait: true });
-      hand!.look(heading);
+      Object.assign(me, { x, z, heading, yaw: OUT_VIEW, back: CAM.back, door: null, wait: true });
+      hand!.look(OUT_VIEW);
       away = false;
       tellWithin(false);
       stride(0, hour());
@@ -835,10 +837,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const leaving = me.home && !inn;
     const [x, z, heading] = inn ? (his ? HOME_IN : IN_AT) : leaving ? ROOMS["YOUR PLACE"] : OUT_AT;
     sound.life("door", 0, 0.1);
-    sound.room(inn ? "DRIP SHOP" : null);
-    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
+    sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
+    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : OUT_VIEW, back: CAM.back, door: null, rack: "", wait: true });
     // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
-    hand!.look(inn ? heading : Math.PI + 1.2);
+    hand!.look(inn ? heading : OUT_VIEW);
     now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();
@@ -894,7 +896,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (want > 0.05 && dt > 0) {
       me.heading = turned(me.heading, way, want, dt);
       const pace = Math.min(want, 6.5);
-      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, me.home ? HOME_GROUND : SHOP);
+      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, me.home && home ? home.ground : SHOP);
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
@@ -906,6 +908,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const c = roomCam(Ht > W);
     const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
     const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
+    if (me.home) home?.cut(swing);
     now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = me.home ? null : rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {

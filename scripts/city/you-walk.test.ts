@@ -33,12 +33,12 @@ describe("walking the City", () => {
       const c = camOf(0, 0, 0, yaw, 0, CAM.back, open);
       expect(Math.sin(yaw) * -c.from[0] + Math.cos(yaw) * -c.from[2]).toBeCloseTo(CAM.back, 5);
     }
-    // A wall behind it: it slides along the wall, never nearer than all of him fits, and the picture still has him in it.
+    // A wall behind it: it stays behind him and goes up, far enough that all of him fits, and the picture does not turn.
     const wall: Seat = { ...open, hold: (x, z) => [Math.max(-8, x), z] };
     const c = camOf(0, 0, 0, Math.PI / 2, 0, backOf(0, 0, Math.PI / 2, wall), wall);
     expect(c.from[0]).toBeGreaterThanOrEqual(-8);
-    expect(Math.hypot(c.from[0], c.from[2])).toBeGreaterThanOrEqual(10.9);
-    expect(Math.abs(Math.atan2(-c.from[0], -c.from[2]) - c.seen)).toBeLessThan(0.1);
+    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.9);
+    expect(Math.abs(c.seen - Math.PI / 2)).toBeLessThan(0.1);
   });
   it("has his feet in the picture, near or far", () => {
     for (const back of [CAM.back, 15, 12.5]) {
