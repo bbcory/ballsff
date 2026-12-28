@@ -151,12 +151,15 @@ export const paceOf = (much: number): number => (much <= 0 ? 0 : much < 0.42 ? S
 /** The camera behind him (you-walk.ts): how far and how high, and how far behind the street's start it may stand. */
 export const CAM = { back: 19, up: 6.6, side: 3.4, ahead: 60, eye: 6.4, hold: { z1: 44 } };
 /** Inside something as big as a stand (with a little room round it)? */
-const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
+// (The game board is wide but stands no higher than his hip: the camera sees over it.)
+const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0 > 3 && b.name !== "the game board" && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
 /** The shortest way round from one heading to another. */
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** What the camera may do on this street: inside its walls, never in a stand or through one. */
+/** Out of any door of Coral Street the camera looks at him from the road, a little up the street: behind him is the wall. */
+export const OUT_VIEW = Math.PI + 1.2;
 export const SEAT = {
-  hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 1.5, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
+  hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
   tall: (cx: number, cz: number): boolean => inStand(cx, cz),
   posts: POSTS,
 };

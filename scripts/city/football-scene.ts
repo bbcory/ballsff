@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { coralSky } from "./coral-sky";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
-import { takeSolids } from "./solids";
+import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground } from "./corner-ground";
@@ -253,7 +253,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
     S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
     S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
-    S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
+    for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
     S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
@@ -292,7 +292,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
-  fieldThings({ slab, bar, ball });
+  await fieldThings({ slab, bar, ball }, rest);
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -512,6 +512,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
   const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
+  const shown = new Map<number, CityFigures>();
   for (const sp of spots) {
     const i = night ? near(sp.x, sp.z) : 0;
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -519,6 +520,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [i, list] of sets) {
     await rest();
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
+    shown.set(i, figs);
     group.add(figs.group);
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -526,6 +528,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       goerSpot.push(spots.indexOf(sp));
       goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
     });
+  }
+  /** The three at the tailgate who jump up for a third catch: as they sit now, and how to take them away meanwhile. */
+  function tailgate() {
+    const at = ([[-21.4, -35], [-21, -40.5], [-18.4, -46.4]] as const).map(([x, z]) => spots.findIndex((s) => s.x === x && s.z === z)).filter((i) => i >= 0);
+    return {
+      light: lit(night ? near(-20, -40) : 0),
+      spots: at.map((i) => ({ ...spots[i]!, x: spots[i]!.x + 1, turn: 1.9 })),
+      hide: (yes: boolean) => {
+        for (const i of at) {
+          const where = night ? near(spots[i]!.x, spots[i]!.z) : 0;
+          shown.get(where)?.lift(sets.get(where)!.indexOf(spots[i]!), yes ? -40 : (spots[i]!.y ?? 0));
+        }
+      },
+    };
   }
   // A soft dark spot under everybody, one draw.
   let under: THREE.BufferAttribute;
@@ -591,8 +607,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   group.add(ring);
 
   // The kid with the ball on the road (street-catch.ts).
-  const catching = streetCatch({ light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
-  group.add(catching.group);
+  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
 
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
@@ -600,7 +615,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  takeSolids(group, FIELD_GROUND);
+  await takeSolidsSoft(group, FIELD_GROUND, rest);
+  // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
+  group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
     const p = (q: number): V3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * high, a[2] + (b[2] - a[2]) * q];
     const [n, e] = [p(k), p(Math.min(1, k + 0.02))];

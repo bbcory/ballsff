@@ -16,7 +16,7 @@ import { alive, loadFull, person } from "./full";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
-import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
@@ -249,7 +249,7 @@ if (town.on) {
       town.field.gone();
       const s = await stand("street", rest);
       await rest();
-      await r.compileAsync(s.scene, cam);
+      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
       seen(s);
@@ -277,7 +277,7 @@ if (town.on)
         await new Promise((ok) => requestAnimationFrame(ok));
         since = performance.now();
       });
-      await r.compileAsync(s.scene, cam);
+      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
       seen(s);
@@ -473,7 +473,9 @@ if (LIVE) {
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
-        hand.look(me.heading);
+        // (The Cage: from the street, so its fence is not between the camera and him.)
+        hand.look(at.id === "cage" ? CAGE_VIEW : me.heading);
+        me.yaw = at.id === "cage" ? CAGE_VIEW : me.heading;
         [here, inside] = [null, false];
         within(false);
       });
