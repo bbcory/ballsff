@@ -23,7 +23,7 @@ import { cityYou } from "./city-you";
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
  * `out(wear)`: he tapped "‹ Street", with what he has on now. The answer closes the room again.
  */
-export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => void, has: { night?: boolean; own?: Partial<Outfit> } = {}): Promise<() => void> {
+export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => void, has: { night?: boolean; own?: Partial<Outfit>; /** Made ahead: false until he is in (room-ahead.ts), and nothing is drawn. */ seen?: () => boolean } = {}): Promise<() => void> {
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
@@ -284,7 +284,10 @@ const draw = () => {
 };
 Object.assign(window, { SHOE: { tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
 stats["ready"] = Math.round(performance.now() - started);
+// (One picture now, out of sight or not: everything goes up to the graphics chip.)
+if (has.seen && !has.seen()) draw();
 if (!q.has("keep")) r.setAnimationLoop(() => {
+  if (has.seen && !has.seen()) return void (before = performance.now());
   const now = performance.now();
   step(Math.min(0.05, (now - before) / 1000));
   before = now;
