@@ -20,6 +20,9 @@ export interface FloorShine {
   uReflK: { value: number };
 }
 
+/** Round 6, material and depth (CITY-GRAPHICS.md): `?court6=0` in the address shows a court without it. */
+export const six = () => !(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("court6") === "0");
+
 export interface HalfPaint {
   cv: HTMLCanvasElement;
   c: CanvasRenderingContext2D;
