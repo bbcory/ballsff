@@ -9,6 +9,7 @@ import { towardLine } from "@/lib/career/practice";
 import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
+import { headerRoom } from "./home-colors";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
@@ -32,7 +33,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
   const arcade = useArcade();
   const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
   return (
-    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={onCity ? (
+    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={onCity ? (
       <div className="grid w-full gap-1">
         <button type="button" onClick={onCity} className="rx-cta">Back to the City</button>
         <button type="button" onClick={onDone} className="h-11 w-full text-[15px] font-semibold text-muted-foreground">Done</button>
@@ -40,6 +41,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
     ) : (
       <button type="button" onClick={onDone} className="rx-cta">Done</button>
     )}>
+      {arcade && <i className="ag" hidden />}
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
         <span data-won={result.won ? "1" : undefined}>
           <small>{ask.us.ab}</small>

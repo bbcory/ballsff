@@ -1,0 +1,84 @@
+/* The arcade career's home (home.tsx) and its bottom bar: warm paper, an ink line, one gold button. Nothing here reaches the old look. */
+.cr[data-arcade] { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; }
+
+/* The bar is the card's family: paper, ink, and gold on where he is. */
+.cr[data-arcade] .rx-nav-bar { border: 3px solid var(--ink); background: var(--paper); box-shadow: 0 5px 0 rgb(0 0 0 / .45); }
+.cr[data-arcade] .rx-nav-bar > i { border: 2.5px solid var(--ink); background: var(--gold); }
+.cr[data-arcade] .rx-nav-bar button { color: color-mix(in oklab, var(--ink) 74%, var(--paper)); font-size: .75rem; font-weight: 700; }
+.cr[data-arcade] .rx-nav-bar button[aria-current] { color: var(--ink); }
+.cr[data-arcade] .rx-nav-bar button[aria-current] svg { color: var(--ink); }
+
+.rx-hub.cr[data-arcade][data-view="home"] { position: relative; height: auto; overflow: visible; }
+.rx-hub.cr[data-arcade][data-view="home"] .rx-main { max-width: none; padding-inline: 0; padding-top: 0; }
+.cr[data-arcade][data-view="home"] .rx-head { position: absolute; left: 0; right: 0; color: #fff; }
+.cr[data-arcade][data-view="home"] .rx-head > div { height: 4.2rem; }
+.cr[data-arcade][data-view="home"] .rx-head span { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .55); }
+.cr[data-arcade][data-view="home"] .rx-head .font-display { font-size: 1.9rem; line-height: 1; }
+.cr[data-arcade][data-view="home"] .rx-head .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .4); }
+
+.hm-first { display: flex; flex-direction: column; min-height: calc(100dvh - 5.6rem - var(--safe-bottom, 0px)); }
+.hm-hero { position: relative; flex: 1; min-height: max(17rem, 40dvh); margin-bottom: -1rem; isolation: isolate; overflow: clip; }
+.hm-burst { position: absolute; z-index: -3; inset: 0; background: radial-gradient(circle at 53% 54%, color-mix(in oklab, var(--hm-room) 55%, white) 0 3%, transparent 40%), repeating-conic-gradient(at 53% 54%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg); }
+.hm-hero::after { content: ""; position: absolute; z-index: -1; inset: 62% 0 0; background: linear-gradient(transparent, var(--background)); }
+.hm-num { position: absolute; z-index: -1; right: .5rem; top: calc(var(--safe-top, 0px) + 4.8rem); rotate: 6deg; font-family: var(--font-display); font-size: min(46vw, 24dvh, 13rem); line-height: .85; color: var(--hm-num); -webkit-text-stroke: 5px var(--hm-edge); paint-order: stroke fill; }
+.hm-num[data-digits="3"] { font-size: min(30vw, 18dvh, 9rem); }
+.hm .hm-fig { position: absolute; inset: calc(var(--safe-top, 0px) + 4rem) -9% .2rem -3%; }
+.hm-ovr { position: absolute; z-index: 2; left: .7rem; top: 46%; rotate: -5deg; display: flex; flex-direction: column; align-items: center; min-width: 4.6rem; padding: .4rem .55rem .45rem; border: 3px solid var(--ink); border-radius: 16px 13px 18px 12px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .45); pointer-events: none; }
+.hm-ovr b { font: 400 2.9rem/.85 var(--font-display); }
+.hm-ovr span { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.hm-ovr em { font-size: .75rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+
+.hm-sheet { position: relative; z-index: 3; width: calc(100% - 1.2rem); max-width: 34rem; margin: 0 auto; padding: 1.2rem .8rem .7rem; border: 3px solid var(--ink); border-radius: 24px 21px 26px 20px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .45); text-align: center; }
+.hm-sheet > small { position: absolute; left: 50%; top: -.95rem; translate: -50% 0; rotate: -2deg; white-space: nowrap; padding: .1rem .8rem 0; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--hm-room); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+.hm-sheet h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: .95; overflow-wrap: anywhere; }
+.hm-sheet > p { margin: .2rem 0 0; font-size: .9375rem; font-weight: 600; line-height: 1.25; }
+.hm-go { display: flex; width: 100%; min-height: 3.6rem; margin-top: .6rem; align-items: center; justify-content: center; padding: .2rem .8rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .3); font: 400 1.9rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+.hm-go:active { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / .3); }
+.hm-also { display: flex; width: 100%; min-height: 2.9rem; margin-top: .6rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .6rem .3rem .9rem; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; text-align: left; font-size: .9375rem; font-weight: 700; line-height: 1.2; }
+.hm-also svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.hm-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; margin-top: .75rem; }
+.hm-tiles:empty { display: none; }
+.hm-tile { position: relative; display: flex; min-width: 0; min-height: 3.5rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .3rem .15rem; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; font-size: .8125rem; font-weight: 700; line-height: 1.1; }
+.hm-tile > svg { width: 1.3rem; height: 1.3rem; }
+.hm-tile > span:last-of-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-tile i { position: absolute; top: -.5rem; right: -.3rem; display: grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .2rem; border: 2px solid var(--ink); border-radius: 99px; background: #c8102e; color: #fff; font-style: normal; font-size: .75rem; }
+
+/* What the practice brought, the main story, the Hall of Fame: the same paper. */
+.hm :is(.hm-sheet, .hm-more) .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --primary: #1d5fd1; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .45); text-align: left; }
+.hm-sheet .rx-panel { margin: 0 0 .6rem; padding: .6rem .7rem; box-shadow: none; background: #fff; }
+.hm-more { width: calc(100% - 1.2rem); max-width: 34rem; margin: .9rem auto 0; }
+.hm-more:empty { display: none; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr[data-arcade][data-view="home"] .rx-head { right: 50%; }
+  .hm-first { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: calc(100dvh - 4.9rem - var(--safe-bottom, 0px)); min-height: 0; padding-inline: var(--safe-left, 0px) var(--safe-right, 0px); }
+  .hm-hero { min-height: 0; margin: 0; }
+  .hm .hm-fig { inset: calc(var(--safe-top, 0px) + 2.6rem) 0 0; }
+  .hm-num { font-size: 40dvh; top: 4.4rem; }
+  .hm-num[data-digits="3"] { font-size: 26dvh; }
+  .hm-sheet { align-self: center; max-height: calc(100% - 1.4rem); margin-top: 1rem; overflow-y: auto; }
+  .hm-sheet > small { top: .35rem; }
+  .hm-sheet { padding-top: 2rem; }
+  .hm-sheet h2 { font-size: 1.7rem; }
+  .hm-go { min-height: 3rem; }
+}
+@media (max-height: 640px) and (orientation: portrait) { .hm-hero { min-height: 14rem; } .hm-sheet h2 { font-size: 1.8rem; } .hm-go { min-height: 3.2rem; } }
+
+/* The result after a game (after.tsx): the same room and paper. */
+.rx-page:has(.ag) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; background: radial-gradient(120% 40% at 50% 0, transparent 30%, #0b1020), repeating-conic-gradient(at 50% 12%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 34rem no-repeat, #0b1020; color: #fff; }
+.rx-page:has(.ag) .rx-page-head h1 { padding: .15rem 1.4rem 0; rotate: -2deg; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.rx-page:has(.ag) .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
+.rx-page:has(.ag) .cr-score { gap: .7rem; margin: 0 0 .9rem; padding: 0; background: none; text-align: center; }
+.rx-page:has(.ag) .cr-score span { opacity: 1; padding: .5rem .4rem .7rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); text-align: center; }
+.rx-page:has(.ag) .cr-score span[data-won] { background: var(--gold); }
+.rx-page:has(.ag) .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --primary: var(--hm-room); --success: #1c6b32; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.rx-page:has(.ag) .rx-rows > * + * { border-top: 2px solid rgb(27 34 51 / .14); }
+.rx-page:has(.ag) .cr-grade { --muted-foreground: #4a5268; padding: .8rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.rx-page:has(.ag) .cr-grade-l { min-width: 4.8rem; padding: .5rem .3rem .2rem; border: 3px solid var(--ink); border-radius: 14px; background: var(--hm-room); color: #fff; font-size: 4.4rem; text-align: center; }
+.rx-page:has(.ag) .cr-grade dt { font-size: .75rem; font-weight: 600; }
+.rx-page:has(.ag) .rx-h { display: table; margin-inline: auto; padding: .1rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.15rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+.rx-page:has(.ag) .rx-alt { border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); }
+.rx-page:has(.ag) .rx-cta { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+.rx-page:has(.ag) .rx-page-body p.text-muted-foreground { color: #c4cbe0; }
+.rx-page:has(.ag) > .rx-dock { background: #0b1020; }
+.rx-page:has(.ag) > .rx-dock .text-muted-foreground { color: #c4cbe0; }
