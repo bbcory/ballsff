@@ -456,6 +456,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     inside(on, theirs) {
       street.visible = !on;
+      // (Past his own walls the picture is their colour, never black.)
+      scene.background = on && theirs ? new THREE.Color(night ? "#5a4444" : "#3b677a") : null;
       if (room) room.visible = on && !theirs;
       if (theirs && theirs.parent !== scene) scene.add(theirs);
       if (theirs) theirs.visible = on;

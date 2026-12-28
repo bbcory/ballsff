@@ -35,9 +35,9 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
 
   // ── the room itself: a pale board floor with a teal runner from the door to the counter, cream walls with a teal foot
   box(-W, W, -0.6, 0, D, 1.2, "#e9dcc4");
-  // (Round the room, where the picture looks past it: the dark of a cut-away, not nothing.)
-  box(-90, 90, -1.2, -0.6, D - 30, 60, "#141c2e", true);
-  box(-90, 90, -1.2, 60, D - 31, D - 30, "#141c2e", true);
+  // (Round the room, where the picture looks past it: the wall's own colour, in shade.)
+  box(-90, 90, -1.2, -0.6, D - 30, 60, "#a99f8d", true);
+  box(-90, 90, -1.2, 60, D - 31, D - 30, "#a99f8d", true);
   for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, "#d2c2a4", true);
   box(-1.9, 1.9, 0, 0.03, -12.6, -0.4, TEAL);
   box(-1.6, 1.6, 0.03, 0.045, -12.3, -0.7, "#2aa3a9");
