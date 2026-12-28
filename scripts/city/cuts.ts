@@ -10,6 +10,7 @@ import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
+import { dressRoom, leatherSeat } from "./cuts-room";
 import { roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
@@ -138,12 +139,6 @@ function room() {
   for (const x of [6.8, 10.4]) box(g, [0.2, 1.5, 1], [x, 0.75, 9.6], INK);
   return { g, pole, seats };
 }
-const seatFor = (c: THREE.Group, y: number) => {
-  box(c, [1.7, 0.35, 1.6], [0, y - 0.18, 0], "#a5533c", { roughness: 0.5 });
-  box(c, [1.5, 1.2, 0.3], [0, y + 0.45, -0.85], "#a5533c", { roughness: 0.5 });
-  for (const x of [-0.92, 0.92]) box(c, [0.18, 0.18, 1.5], [x, y + 0.75, 0], WOOD);
-};
-
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
 r.shadowMap.enabled = true;
 r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -162,13 +157,7 @@ scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
 const real = room(), glass = room();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
-// The mirror's own things: its frame, the counter under it with the jar of blue water and its combs, and the wall round it. In the room only.
-const wall = "#d98a6c";
-box(scene, [26, 4, 0.2], [0, 10.6, 0], wall);
-for (const x of [-11.5, 11.5]) box(scene, [3, 6, 0.2], [x, 5.6, 0], wall);
-box(scene, [26, 2.4, 0.2], [0, 1.2, 0], wall);
-for (const y of [2.5, 8.6]) box(scene, [20.2, 0.22, 0.3], [0, y, 0.05], WOOD);
-for (const x of [-10, -3.4, 3.4, 10]) box(scene, [0.18, 6.1, 0.3], [x, 5.55, 0.05], WOOD);
+// The mirrors' counter, the jar of blue water and its combs. In the room only; the wall round them and what hangs on it: cuts-room.ts.
 box(scene, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
 rod(scene, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
 for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(scene, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
@@ -192,7 +181,7 @@ function both(p: FullPerson, x: number, z: number, turn: number, y = 0) {
 let spin = 0, want = 0;
 let self = both(you(), 0, Z, Math.PI);
 const seatY = self.seat ?? 2.1;
-for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY));
+for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY));
 // (One at a time, a picture between two: all four in one go held the game 0.25 s at the door.)
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 await breathe();
@@ -317,6 +306,7 @@ const faces = await (async () => {
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   return out;
 })();
+await dressRoom(scene, [real.g, glass.g], faces);
 const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
   const el = sh.getElementById(id)!;
   for (const [i, c] of list.entries()) {
