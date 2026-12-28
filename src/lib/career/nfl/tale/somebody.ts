@@ -37,7 +37,7 @@ export const SOMEBODY: Moment[] = [
   }),
   scene("year.toyear", ch("summer"), (n) => !L.cut(n), {
     place: "home", title: "Year to year", end: "read",
-    lines: [L.agent("I'll say the bad one now. The big number on page one isn't yours. The small one is."), L.agent("Guaranteed means you get it if you're cut. Go and find that line. I'll wait.")],
+    lines: [L.bad("The big number on page one isn't yours. The small one is."), L.agent("Guaranteed means you get it if you're cut. Go and find that line. I'll wait.")],
     choices: [
       a("what", "What do I do?", [L.agent("Play in September. It's the only trick anyone's found.")]),
       a("more", "Get me more.", [L.agent("From whom, with what?"), see("A napkin."), L.agent("Give me six good games and ask me rudely.")]),
@@ -297,7 +297,7 @@ export const SOMEBODY: Moment[] = [
       a("money", "Money.", [L.agent("Good. Honest."), iff(L.chose("nfl.van.notebooks", "call"), L.agent("And tell them about your friend while they're fond of you."))]),
       a("snaps", "Snaps.", [L.agent("At your age?"), see("A pause."), L.agent("All right. At your age.")]),
       a("here", "Here.", [L.agent("They know you want here. It's on page nine, with the price.")]),
-      a("today", "Sign today.", [see("Your agent puts both hands flat."), L.agent("I'll say the bad one now.")]),
+      a("today", "Sign today.", [see("Your agent puts both hands flat."), ...firstOf("today", L.agent("I'll say the bad one now.", { if: L.boothOne }), L.agent("Today is the day they hope you'll say that."))]),
     ],
   }),
   scene("night.off", who("friend", "turn", { team: ["losing"] }), all(L.friendOk, any(L.lostRow(2), L.hurtFor(3))), {
@@ -325,7 +325,7 @@ export const SOMEBODY: Moment[] = [
     ],
   }),
   // ---- F. the end of a season
-  scene("bags.again", ch("end"), L.ever("season.over"), {
+  scene("bags.again", ch("end"), L.over, {
     place: "office", title: "Black bags, again", end: "done",
     lines: [L.mulgrew("Did we do enough?"), see("Somebody's locker is bare. It is a man whose first name you never learned, and Harold is pulling off the tape."), L.harold("I only do the tape."), see("A long while."), L.harold("I do both ends of it.")],
   }),

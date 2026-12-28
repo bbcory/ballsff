@@ -417,6 +417,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
   }
   if (save.champion != null && me && save.champion === me.t && !facts.some((f) => f.k === "title")) facts.push({ k: "title", v: "pro", t: "Won the championship" });
   pro.filed.push(season);
+  if (w.tale?.mended) facts.push({ k: "season.over", v: line?.finish ?? "Unsigned" });
   pro.unsigned = me && me.t >= 0 ? 0 : (pro.unsigned ?? 0) + 1;
   pro.phase = "decide";
   pro.decided = [];
@@ -468,6 +469,10 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const save = pro.league;
   const me = leagueMe(save, p);
   const done = pro.decided ?? [];
+  // (He said it was his last one, and it was. One year more, once.)
+  const last = w.tale?.bye;
+  if (!done.includes("retire") && last && save.season >= last.y)
+    return [{ id: "p:retire", kind: "decision", title: last.more || p.age >= 40 ? "Time to retire" : "One more year?", note: last.more ? "One more, you said. That was it." : "You said it was the last one.", options: [{ id: "retire", label: "Retire" }, ...(last.more || p.age >= 40 ? [] : [{ id: "play", label: "One more year" }])] }];
   if (!done.includes("retire") && (p.age >= 31 || !me || me.t < 0 || p.wear >= 85)) {
     // Two seasons without a team, or 40: the call is made for him.
     const done2 = (pro.unsigned ?? 0) >= 2 || p.age >= 40;
@@ -475,10 +480,10 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:retire", kind: "decision", title: done2 ? "Time to retire" : "Keep playing?", note: done2 ? "Nobody has called for two seasons." : retireNote(p, me), options: opts }];
   }
   if (!done.includes("contract") && me && me.t >= 0 && yearsLeft(me.k, save.season + 1) <= 0) {
-    const offer = resignOffer(save, me);
+    const offer = lastOne(w, resignOffer(save, me));
     const tm = save.teams[me.t];
     const opts = [{ id: "test", label: "Test free agency", note: "Hear what every team offers" }];
-    if (offer) opts.unshift({ id: "resign", label: `Re-sign with the ${tm?.nick}`, note: `${offer.years} years, ${money(offer.apy)} a year` });
+    if (offer) opts.unshift({ id: "resign", label: `Re-sign with the ${tm?.nick}`, note: `${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}, ${money(offer.apy)} a year` });
     return [{ id: "p:contract", kind: "contract", title: "Your contract is up", note: offer ? `The ${tm?.nick} want you back.` : `The ${tm?.nick} are moving on.`, options: opts }];
   }
   if (pro.offers) {
@@ -497,6 +502,9 @@ function retireNote(p: CareerPlayer, me: Player | undefined): string {
 }
 
 const money = (k: number) => (k >= 1000 ? `$${(k / 1000).toFixed(k >= 10000 ? 0 : 1)}M` : `$${k}K`);
+
+/** Whoever has said it is his last season signs for one. */
+export const lastOne = <T extends { years: number } | null>(w: NflWorld, offer: T): T => (offer && w.tale?.bye ? { ...offer, years: 1 } : offer);
 
 /** What his team offers to keep him, if it wants him at all. */
 export function resignOffer(save: RebuildSave, me: Player): { years: number; apy: number } | null {
@@ -525,10 +533,10 @@ export function faOffers(save: RebuildSave, me: Player, seed: number): { t: numb
     .map(({ t, v }) => ({ t, years: me.age <= 27 ? 3 + rng.int(2) : me.age <= 31 ? 2 : 1, apy: Math.max(minSalary(me.exp), Math.round(base * clamp(0.85 + v * 0.2, 0.8, 1.25))) }));
 }
 
-/** Sign him to a team: a new deal from next season. */
-export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number) {
+/** Sign him to a team: a new deal from next season. `whole`: it lasts as many seasons as it says (before, one signed in the summer ran out a year early). */
+export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false) {
   const season = save.season + (save.off ? 1 : 0);
-  me.k = buildDeal({ apy, years, guaranteed: Math.round(apy * years * 0.45), signedSeason: save.season, fromSeason: season, minBase: minSalary(me.exp) });
+  me.k = buildDeal({ apy, years, guaranteed: Math.round(apy * years * 0.45), signedSeason: whole ? season : save.season, fromSeason: season, minBase: minSalary(me.exp) });
   if (me.t !== t) {
     if (me.t >= 0) save.depth[me.t] = autoDepth(rosterOf(save, me.t).filter((x) => x.id !== me.id));
     me.t = t;

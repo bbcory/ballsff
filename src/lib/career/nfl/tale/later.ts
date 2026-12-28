@@ -2,21 +2,31 @@
  * Career · Football, the league years: what chapters 3 to 5 (somebody.ts, name.ts, turn.ts) share: what the league itself knows, the man drafted at his position, and how a
  * scene is put together. Everything is read off the real roster and the story's facts; what the game doesn't have keeps its scene waiting, it is never made up. Pure.
  */
-import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
+import { autoDepth } from "@/lib/rebuild/depth";
+import { archetypeFor, ovrFrom, STARTERS } from "@/lib/rebuild/positions";
 import { buildAttrs } from "@/lib/rebuild/ratings";
+import { rosterOf } from "@/lib/rebuild/season";
+import { needAt } from "@/lib/rebuild/trade";
 import type { Player } from "@/lib/rebuild/types";
 import type { CareerSave } from "../../contract";
 import type { Chapter, Tag } from "../../tale/season";
 import type { Moment, TaleChoice, TaleLine, TaleNow, Test } from "../../tale/types";
-import { leagueMe } from "../world/pro";
+import { leagueMe, signMe } from "../world/pro";
 import type { NflWorld } from "../world/state";
+import { castName } from "../world/run";
 import { rngFor } from "../world/util";
+import { boothAgent } from "./call";
 import { friendIn } from "./friend";
 import { all, pros, says, W } from "./read";
 
 export const crandall = says("crandall"), sut = says("sut"), tull = says("tull"), friend = says("friend"), parent = says("parent"), mari = says("mari"), harold = says("harold");
 export const mulgrew = says("mulgrew"), hollings = says("hollings"), lou = says("lou"), barber = says("barber"), two = says("chair"), you = says("you"), see = says("narrator");
-export const agent = says("Your agent"), gm = says("The GM"), painter = says("The painter"), junie = says("Junie"), dooley = says("Dooley"), vickery = says("Vickery");
+/** One agent all career: the one he signed with (the person goes by that name from the day he signs, call.ts). */
+export const agent = says("agent"), agentName = (n: TaleNow) => n.tale.people["agent"]?.name ?? "Your agent";
+/** He signed with the one from the booth. Only that one has the napkin, and says the bad one first. */
+export const boothOne: Test = (n) => { const id = W(n).pre?.agent; return !id || id === boothAgent(W(n).seed); };
+export const bad = (t: string): TaleLine => agent((n) => (boothOne(n) ? `I'll say the bad one now. ${t}` : t));
+export const gm = says("The GM"), painter = says("The painter"), junie = says("Junie"), dooley = says("Dooley"), vickery = says("Vickery");
 
 // ---------------------------------------------------------------- the league
 
@@ -33,7 +43,7 @@ export const sutCut: Test = (n) => !!su(n) && (su(n)!.t ?? -1) < 0;
 export const tullOn: Test = (n) => (tu(n)?.t ?? -1) >= 0;
 /** The best man at his spot on his club. */
 const first = (n: TaleNow, p: Player | undefined) => !!p && p.t >= 0 && !lg(n)!.players.some((x) => x.id !== p.id && x.t === p.t && x.p === p.p && x.ovr > p.ovr);
-export const iStart: Test = (n) => !cut(n) && first(n, mine(n));
+export const iStart: Test = (n) => { const at = spot(n); return !cut(n) && (at ? at.me >= 0 && at.me < at.start : first(n, mine(n))); };
 export const tullStarts: Test = (n) => first(n, tu(n));
 export const playsTull: Test = (n) => {
   const l = lg(n), me = mine(n), him = tu(n);
@@ -41,7 +51,21 @@ export const playsTull: Test = (n) => {
   return l.schedule.some((g) => g.week === l.week && ((g.h === me.t && g.a === him.t) || (g.a === me.t && g.h === him.t)));
 };
 export const vickeryHere: Test = (n) => onTeam(n, vi(n));
-export const vickeryStarts: Test = (n) => onTeam(n, vi(n)) && !!mine(n) && vi(n)!.ovr >= mine(n)!.ovr;
+/** He really sits: down on the chart, told so for two weeks running, and not only for an injury somewhere. */
+export const sits: Test = (n) => {
+  const at = spot(n);
+  return !!at && W(n).pro?.role?.now === "backup" && (at.me < 0 || at.me >= at.start);
+};
+/** Where he and Vickery stand on the club's own chart, from 0; -1 = not on it. */
+const spot = (n: TaleNow) => {
+  const l = lg(n), me = mine(n), list = me && me.t >= 0 ? l?.depth?.[me.t]?.[me.p] : undefined;
+  return me && list ? { me: list.indexOf(me.id), him: list.indexOf(VICKERY), start: STARTERS[me.p] ?? 1 } : undefined;
+};
+/** Vickery has the job, and he sits behind him. */
+export const vickeryStarts: Test = (n) => {
+  const at = spot(n);
+  return sits(n) && onTeam(n, vi(n)) && at!.him >= 0 && at!.him < at!.start;
+};
 export const cut: Test = (n) => (mine(n)?.t ?? -1) < 0;
 /** He will be on the field: a scene before a game is only for a game he plays in. */
 export const fit: Test = (n) => !cut(n) && !(mine(n)?.inj?.w ?? 0) && week(n) <= 22;
@@ -85,6 +109,75 @@ export function seatVickery(s: CareerSave): CareerSave {
   const league = { ...l, players: [...l.players, him] };
   return { ...s, world: { ...w, pro: { ...w.pro!, league } } };
 }
+
+/** One man too many is ahead of him as a season begins, about as good as he is, and Vickery is right behind: the place where Vickery can be the one who has the job. */
+const between = (l: NonNullable<ReturnType<typeof lg>>, me: Player | undefined) => {
+  const list = me && me.t >= 0 ? (l.depth?.[me.t]?.[me.p] ?? []) : [], start = me ? (STARTERS[me.p] ?? 1) : 1;
+  if (!me || list.indexOf(me.id) !== start) return undefined;
+  const ahead = l.players.find((x) => x.id === list[start - 1]), him = l.players.find((x) => x.id === VICKERY);
+  return ahead && him && ahead.id !== VICKERY && him.t === me.t && him.st === "act" && !him.inj && ahead.ovr - me.ovr <= 6 ? { ahead, him } : undefined;
+};
+export const vickeryCould: Test = (n) => !!lg(n) && week(n) <= 1 && !!between(lg(n)!, mine(n));
+/**
+ * He sits anyway: then it is Vickery he sits behind. Vickery comes back from the summer that good, and the man who had the job goes where he is needed most. The
+ * player's own place on the chart stays what it was.
+ */
+export function vickeryUp(s: CareerSave): CareerSave {
+  const w0 = s.world as NflWorld;
+  if (!w0.pro?.league) return s;
+  const w = { ...w0, pro: { ...w0.pro, league: { ...w0.pro.league, players: w0.pro.league.players.map((x) => ({ ...x })), depth: [...w0.pro.league.depth] } } };
+  const l = w.pro.league, me = leagueMe(l, s.player), b = between(l, me);
+  if (!b || !me) return s;
+  const from = me.t, want = Math.min(97, Math.max(me.ovr + 1, Math.min(b.ahead.ovr, me.ovr + 2)));
+  let a = buildAttrs(me.p, want, {}, rngFor(s.seed, "vickery-up").int(2 ** 31));
+  for (let i = want; ovrFrom(me.p, a) <= me.ovr && i < 99; ) a = buildAttrs(me.p, ++i, {}, rngFor(s.seed, "vickery-up").int(2 ** 31));
+  b.him.a = a;
+  b.him.ovr = ovrFrom(me.p, a);
+  b.him.pot = Math.max(b.him.pot, b.him.ovr);
+  if (b.him.ovr <= me.ovr) return s;
+  const to = l.teams.map((_, t) => t).filter((t) => t !== from).sort((x, y) => needAt(l, y, me.p) - needAt(l, x, me.p) || x - y)[0];
+  if (to === undefined) return s;
+  b.ahead.t = to;
+  for (const t of [from, to]) l.depth[t] = autoDepth(rosterOf(l, t));
+  return { ...s, world: w };
+}
+/** Let go since, and nobody has the job but the player: the man drafted at his position is brought back in the summer, a step behind him, as he was. */
+export const vickeryGone: Test = (n) => !cut(n) && week(n) <= 1 && !!vi(n) && !vickeryHere(n) && vi(n)!.ovr < mine(n)!.ovr;
+export function vickeryBack(s: CareerSave): CareerSave {
+  const w = s.world as NflWorld, l = w.pro?.league, me = l ? leagueMe(l, s.player) : undefined, him = l?.players.find((x) => x.id === VICKERY);
+  if (!l || !me || me.t < 0 || !him || him.t === me.t || him.ovr >= me.ovr) return s;
+  const from = him.t, league = { ...l, depth: [...l.depth], players: l.players.map((x) => (x.id === VICKERY ? { ...x } : x)) };
+  signMe(league, league.players.find((x) => x.id === VICKERY)!, me.t, 2, 1200);
+  if (from >= 0) league.depth[from] = autoDepth(rosterOf(league, from));
+  return { ...s, world: { ...w, pro: { ...w.pro!, league } } };
+}
+/** At a new club nobody from college is waiting: the man the story calls his teammate is somebody else from here on. */
+export function newMate(s: CareerSave): CareerSave {
+  const last = (x: string) => x.slice(x.lastIndexOf(" ") + 1), all = [...Object.values(s.story.cast), ...Object.values(s.tale?.people ?? {}).map((p) => p.name), s.player.last].filter((x): x is string => !!x);
+  const taken = new Set(all.flatMap((x) => [x.split(" ")[0]!, last(x)]));
+  const name = Array.from({ length: 40 }, (_, i) => castName(s.seed, "teammate", `pro:${i}`)).find((x) => !taken.has(x.split(" ")[0]!) && !taken.has(last(x)));
+  return name ? { ...s, story: { ...s.story, cast: { ...s.story.cast, teammate: name } } } : s;
+}
+
+// ---------------------------------------------------------------- the last season
+
+/** He has said it: this season is his last. (The world holds him to it: TaleWorld.bye.) */
+export const told: Test = (n) => !!W(n).tale?.bye;
+/** The one year more. */
+export const oneMore: Test = (n) => !!W(n).tale?.bye?.more;
+/** The season is played, and in the books. */
+export const over: Test = (n) => W(n).pro?.phase === "decide";
+const nextGame = (n: TaleNow) => { const l = lg(n), me = mine(n); return l && me && me.t >= 0 && !over(n) ? l.schedule?.find((g) => g.week === l.week && (g.h === me.t || g.a === me.t)) : undefined; };
+/** The next game (or that week's) is the last one of the season at home. (Before the playoffs: nobody knows of those yet.) */
+export const lastHome = (n: TaleNow, inWeek?: number): boolean => {
+  const me = mine(n), g = inWeek === undefined ? nextGame(n) : lg(n)?.schedule.find((x) => x.week === inWeek && !!me && (x.h === me.t || x.a === me.t));
+  return !!g && !g.po && g.h === me!.t && !lg(n)!.schedule.some((x) => !x.po && x.week > g.week && x.h === me!.t);
+};
+/** The club he was with last season, too: whoever works there knows him. */
+export const sameClub: Test = (n) => { const h = W(n).hist.filter((x) => x.stage === "pro").at(-1), t = mine(n)?.t ?? -1; return !!h && t >= 0 && lg(n)?.teams?.[t]?.ab === h.ab; };
+export const onRoster = (n: TaleNow, id: string) => onTeam(n, man(id)(n));
+/** So many seasons have ended since that scene. */
+export const summers = (id: string, k: number): Test => (n) => { const x = n.tale.seen[id]; return !!x && n.save.facts.filter((f) => f.k === "season.over" && f.at > x.at).length >= k; };
 
 // ---------------------------------------------------------------- putting a scene together
 
