@@ -290,9 +290,20 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
 /** The feeling today's scenes should see where the new story knows better. */
 export const feelings = (packs: TalePack[], t: TaleState): Partial<Record<Role, number>> => Object.assign({}, ...packs.map((k) => k.feeling?.(t) ?? {})) as Partial<Record<Role, number>>;
 
+const SPARE = ["Okonkwo", "Villanueva", "Marchetti", "Sato", "Dlamini", "Kowalczyk"];
+/** Nobody today's story brought along shares a surname with a person of the new one: two Reyes read as one family. */
+export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave["story"]["cast"] {
+  const cast = save.story.cast;
+  const last = (n: string) => n.slice(n.lastIndexOf(" ") + 1);
+  const taken = new Set(packs.flatMap((p) => p.people(save).map((x) => last(x.name))));
+  const spare = SPARE.filter((x) => !Object.values(cast).some((n) => last(n) === x));
+  return Object.fromEntries(Object.entries(cast).map(([r, n]) => [r, n.includes(" ") && taken.has(last(n)) ? `${n.slice(0, n.lastIndexOf(" "))} ${spare.shift() ?? last(n)}` : n])) as typeof cast;
+}
+
 /** One step told whole: the new story first, today's scenes in the room it leaves, the quiet ones not at all. */
 export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: CareerSave, now: StoryNow, one: boolean, o: TaleStep): CareerSave {
-  const { save: s, came } = taleStep(packs, k, save, o);
+  const { save: told, came } = taleStep(packs, k, save, o);
+  const s = { ...told, story: { ...told.story, cast: apart(packs, told) } };
   const quiet = new Set(packs.flatMap((x) => x.quiet));
   const own = s.story.queue.filter((q) => !isTale(q));
   const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, MOST - came);
