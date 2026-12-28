@@ -26,18 +26,23 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     near: 7.5,
     after: R,
     by: [-5, 7, 8],
-    who: { lou: "lou" },
+    who: { lou: "lou", quade: "tv" },
     body: { lou: "city-lou" },
     seen: [
       { says: /wiped off Lou's board|back on the board/, shot: "board" },
-      { says: /^It's the same fish/, shot: "board" },
+      { says: /^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
+      { says: /^The big screen/, shot: "tv" },
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
-      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
+      // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
+      tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
+      // Sideways the board; upright it is Lou's face (the board was just shown, and from it they are turned away).
+      fish: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 38 } },
+      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [15.4, 5, 17], to: [17.7, 3.8, 4], deg: 58 } },
     },
   },
   // By the court's fence, going left by herself.
@@ -51,7 +56,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     body: { junie: "tale-junie" },
     seen: [{ says: /^She shows you|^She is still there|^She waits/, shot: "play" }],
     shots: {
-      all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { deg: 58 } },
+      all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { to: [9.8, 3.6, -17.3], deg: 72 } },
       junie: { from: [6, 5.5, -20.3], to: [13.2, 4.3, -17.5], deg: 26 },
       you: { from: [12.4, 4.6, -15.6], to: [7.2, 5.2, -17.2], deg: 36, up: { deg: 54 } },
       play: { from: [7.2, 4.9, -24.4], to: [13, 2.5, -17.3], deg: 36, up: { deg: 56 } },
@@ -69,9 +74,9 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     seen: [{ says: /chalked out/, shot: "panel" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
-      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34 },
+      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
       you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
-      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { deg: 60 } },
+      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
     },
   },
   // Up on the balcony over his own door, on the phone, with him down on the pavement.
@@ -89,7 +94,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     shots: {
       all: { from: [-2.4, 6.6, -38], to: [-19.6, 9.6, -24.6], deg: 46, up: { from: [2, 7, -36], deg: 66 } },
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
-      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { deg: 52 } },
+      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { from: [-22.4, 7.2, -22], deg: 52 } },
     },
   },
 };
