@@ -516,8 +516,6 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               if (since) turns.push({ words: beat.since.join(" "), box: since });
               if (why) turns.push({ words: beat.why!, box: why });
               if (note) turns.push({ words: own!.note!, box: note });
-              // (The story's own line, before his first snap.)
-              if (sess.reports.length === 0 && ask.note) turns.unshift({ words: ask.note, box: <span className="jp-chip">{ask.note}</span> });
               return (
                 <div className={wrap}>
                   {!called && meter && corner(meter)}
@@ -528,6 +526,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           ) : (sim?.oo || sim?.gap) && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
+              {/* (The story's own line: at the line for his first snap, gone with the snap. Not in the huddle, where the run-out covers it.) */}
+              {arc && sess.reports.length === 0 && phase === "pre" && ask.note && <span className="jp-chip">{ask.note}</span>}
               {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
               {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {!arc && atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
