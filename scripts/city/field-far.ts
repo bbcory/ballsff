@@ -22,7 +22,7 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
 
   // ── the stadium ──
   const { x: sx, z: sz, r, flat: f } = STADIUM, AIR = 0.27;
-  const [cream, navy, teal, coral, gold, dark] = ["#efe4cf", "#2b4a66", "#1f8f95", "#d9694f", "#f0b84a", "#22303e"].map((c) => col(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [cream, navy, teal, coral, gold, dark, iron] = ["#efe4cf", "#2b4a66", "#1f8f95", "#d9694f", "#f0b84a", "#22303e", "#5a6675"].map((c) => col(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const N = 44, FROM = -1.9, TO = 1.9;
   /** One piece of the bowl between two angles (0 looks at the street), from the foot (r0 at y0) to its top (r1 at y1). */
   const piece = (i0: number, i1: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, o: { glow?: THREE.Color; shade?: number } = {}) => {
@@ -52,8 +52,8 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   // Flags all along the roof's edge.
   for (let i = 1; i < N; i += 3) {
     const a = FROM + ((TO - FROM) * i) / N, [x, z] = [sx + Math.sin(a) * r * 1.1, sz + Math.cos(a) * r * 1.1 * f];
-    box(x - 0.45, x + 0.45, 97, 121, z - 0.45, z + 0.45, cream, AIR);
-    flat(x + 0.4, x + 11, 113, 120, z, [coral, gold, teal][i % 3]!, AIR - 0.06);
+    box(x - 0.8, x + 0.8, 97, 119, z - 0.8, z + 0.8, iron, AIR - 0.1);
+    flat(x + 0.8, x + 9, 113.4, 118.8, z, [coral, gold, teal][i % 3]!, 0.06, { shade: 1.5 });
   }
   // The gate, toward the street: two towers, a board with a ball on it, steps.
   const gz = sz + r * 0.92 * f + 6;
@@ -107,6 +107,6 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   const [px, py, pz] = [x0 - 1, 39.6, g1 + 2.6];
   box(px - 4.4, px + 4.4, py - 4.6, py + 4.6, pz - 0.6, pz, col("#2f6fb0"), 0, { glow: c3(0.1, 0.32, 0.8) });
   for (const [a, b, c, d] of [[-2.2, -0.9, -3.2, 3.2], [-0.9, 1.4, 2, 3.2], [-0.9, 1.4, -0.7, 0.5], [1.2, 2.4, 0.1, 2.7]] as const) flat(px + a, px + b, py + c, py + d, pz + 0.15, cream, 0, { glow: c3(1.7, 1.7, 1.6), day: c3(0.95, 0.95, 0.92) });
-  // The drum of the way up: bands round it, so it turns.
-  for (const [y, c] of [[9, coral], [20, gold], [31, teal]] as const) put(new THREE.CylinderGeometry(13.6, 13.6, 1.5, 28, 1, true), c, at(coil.x, y, coil.z), 0.02);
+  // The drum of the way up: a light core with bands round it, seen between its turns.
+  for (const [y, c] of [[6, coral], [17, gold], [28, teal]] as const) put(new THREE.CylinderGeometry(6.1, 6.1, 2.2, 20, 1, true), c, at(coil.x, y, coil.z), 0.02);
 }

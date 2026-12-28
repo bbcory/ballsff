@@ -15,10 +15,13 @@ const smooth = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 /** By day: how a side of it looks from here, by where it faces, through so much air (0 to 1). */
-export function throughAir(c: THREE.Color, air: number, sun: THREE.Vector3, shade = 1): (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => void {
-  return (_p, n, out) => {
+/** (`patchy`: another tone it goes over to in places, as meadow and wood do on a hill.) */
+export function throughAir(c: THREE.Color, air: number, sun: THREE.Vector3, shade = 1, patchy?: THREE.Color): (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => void {
+  const own = c.clone();
+  return (p, n, out) => {
+    if (patchy) own.copy(c).lerp(patchy, smooth(-0.25, 0.45, Math.sin(p.x * 0.083 + p.y * 0.12) * Math.sin(p.z * 0.071 - p.y * 0.09 + 1.3) + 0.3 * Math.sin(p.x * 0.21 + p.z * 0.17)));
     const k = smooth(-0.15, 0.55, n.dot(sun)), up = 0.94 + 0.12 * Math.max(0, n.y);
-    out.setRGB(c.r * (COOL.r + (WARM.r - COOL.r) * k), c.g * (COOL.g + (WARM.g - COOL.g) * k), c.b * (COOL.b + (WARM.b - COOL.b) * k)).multiplyScalar(up * shade).lerp(AIR, air);
+    out.setRGB(own.r * (COOL.r + (WARM.r - COOL.r) * k), own.g * (COOL.g + (WARM.g - COOL.g) * k), own.b * (COOL.b + (WARM.b - COOL.b) * k)).multiplyScalar(up * shade).lerp(AIR, air);
   };
 }
 /** What is left of it at night. */
@@ -32,8 +35,8 @@ export interface FarOf {
 export function farTown(k: FarOf, dice: number, frame = new THREE.Matrix4()) {
   // (Dice of its own: nobody else's street changes by it.)
   const rnd = roll(dice);
-  const put = (g: THREE.BufferGeometry, c: THREE.Color, m: THREE.Matrix4, air: number, o: { shade?: number; glow?: THREE.Color; day?: THREE.Color } = {}) =>
-    void k.T.add(g, c, frame.clone().multiply(m), { dayGlow: o.day ?? throughAir(c, air, k.sun, o.shade), glow: o.glow ?? afterDark(c, air, o.shade) });
+  const put = (g: THREE.BufferGeometry, c: THREE.Color, m: THREE.Matrix4, air: number, o: { shade?: number; glow?: THREE.Color; day?: THREE.Color; patchy?: THREE.Color } = {}) =>
+    void k.T.add(g, c, frame.clone().multiply(m), { dayGlow: o.day ?? throughAir(c, air, k.sun, o.shade, o.patchy), glow: o.glow ?? afterDark(c, air, o.shade) });
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, air: number, o: Parameters<typeof put>[4] = {}) =>
     put(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), air, o);
   /** A flat piece on a front that faces +z. */
@@ -102,7 +105,7 @@ export function farTown(k: FarOf, dice: number, frame = new THREE.Matrix4()) {
       p.setXYZ(i, px * r, py ** 1.25 * (1 + 0.1 * Math.sin(px * 5 + dice) * (1 - py * 0.5)), pz * r);
     }
     g.computeVertexNormals();
-    put(g, col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)), air);
+    put(g, col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)), air, { patchy: col(c).lerp(col("#c9cf84"), 0.5), shade: 1.12 });
     // (How high it is at a place, for whatever stands on it.)
     return (px: number, pz: number) => h * Math.max(0, 1 - ((px - x) / w) ** 2 - ((pz - z) / d) ** 2) ** 0.625;
   };

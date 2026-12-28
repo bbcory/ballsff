@@ -131,14 +131,14 @@ export function laneEnds(k: BehindKit): void {
     const back = about(turn + Math.PI, 0, TUNNEL.z), t = farTown(k, turn < 0 ? 6101 : 6107, back), side = turn < 0 ? -1 : 1;
     const main = t.hill(0, -(far + 80), 98, 56, 80, "#6fa06f", 0.1), land = t.hill(side * 74, -(far + 100), 92, 47, 80, "#649566", 0.14);
     if (turn < 0) t.hill(78, -(far + 104), 96, 50, 80, "#699a69", 0.16);
-    t.hill(side * 46, -(far + 260), 210, 84, 110, "#6b9a80", 0.42, 5);
+    t.hill(side * 10, -(far + 250), 150, 92, 110, "#6b9a80", 0.42, 5);
     t.hill(side * 250, -(far + 330), 240, 104, 120, "#6b9a80", 0.56, 5);
     const up = (x: number, z: number) => Math.max(main(x, z), land(x, z));
     // The lane: three bends, laid on the slope.
     {
       const [p, ix]: [number[], number[]] = [[], []], steps = 42;
       for (let i = 0; i <= steps; i++) {
-        const u = i / steps, x = side * (30 + 46 * Math.sin(u * 7.4 + 0.5) * (1 - u * 0.45)), z = -(far + 26 + u * 56);
+        const u = i / steps, x = -side * (44 + 30 * Math.sin(u * 8.4 + 0.5) * (1 - u * 0.55)), z = -(far + 24 + u * 58);
         for (const d of [-1.7, 1.7]) p.push(x, up(x, z + d) + 0.7, z + d);
         if (i < steps) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       }
@@ -147,7 +147,7 @@ export function laneEnds(k: BehindKit): void {
       t.put(g, col("#e3d3ad"), new THREE.Matrix4(), 0.1);
     }
     // Houses with roofs one sees, each with a wall round its terrace.
-    for (const [x, z, w, wall, roof] of [[58, 52, 15, "#f0dcc0", "#b9654a"], [14, 62, 13, "#e9b79c", "#8f5a48"], [84, 66, 17, "#f3e8d2", "#a8604a"]] as const) {
+    for (const [x, z, w, wall, roof] of [[-58, 46, 14, "#f0dcc0", "#b9654a"], [-26, 50, 13, "#e9b79c", "#8f5a48"], [-44, 74, 15, "#f3e8d2", "#a8604a"]] as const) {
       const [hx, hz] = [side * x, -(far + z)], y = up(hx, hz + 5) - 1.5, h = 9;
       t.box(hx - w / 2 - 3, hx + w / 2 + 3, y - 6, y + 0.8, hz - 6, hz + 8, col("#d8ccb4"), 0.1);
       t.box(hx - w / 2, hx + w / 2, y, y + h, hz - 6, hz + 4, col(wall), 0.08);
@@ -155,7 +155,7 @@ export function laneEnds(k: BehindKit): void {
       for (let i = 0; i < 3; i++) t.flat(hx + ((i - 1) * w) / 3.2 - 1.2, hx + ((i - 1) * w) / 3.2 + 1.2, y + 3, y + 6.6, hz + 4.15, col("#3d5872"), 0.08, { glow: i === 1 ? new THREE.Color(1.5, 0.95, 0.42) : new THREE.Color(0.5, 0.33, 0.16) });
     }
     for (let i = 0; i < 24; i++) {
-      const [x, z] = [side * (-66 + 190 * t.rnd()), -(far + 30 + 76 * t.rnd())], y = up(x, z);
+      const [x, z] = [side * (-88 + 150 * t.rnd() ** 1.3), -(far + 26 + 80 * t.rnd())], y = up(x, z);
       if (y > 9) t.tree(x, z, y - 2, 3.6 + 3.2 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
     }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
