@@ -9,7 +9,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CHIN, CUTS, SAYS } from "./cuts-data";
 import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
-import { myOutfit } from "@/components/park/clothes/mine";
+import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { dressRoom, leatherSeat } from "./cuts-room";
 import { alive, loadFull, person } from "./full";
 import { roomCover, roomShaders } from "./room-ready";
@@ -283,11 +283,13 @@ const stand = (to: number) => new Promise<void>((ok) => {
   };
   go();
 });
+/** He has sat for a cut on this visit. */
+let fresh = false;
 async function put(kind: "hair" | "beard", id: string) {
   if (busy || me[kind] === id) return;
   busy = true;
   me[kind] = id;
-  cut = true;
+  cut = fresh = true;
   press();
   speak("");
   await stand(-1.3);
@@ -367,7 +369,20 @@ const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEac
 row("cuts", CUTS, "hair", faces);
 row("beards", CHIN, "beard");
 press();
-sh.getElementById("out")!.addEventListener("click", () => out(cut || !his ? me : undefined));
+let going = false;
+sh.getElementById("out")!.addEventListener("click", () => {
+  if (going) return;
+  const leave = () => out(cut || !his ? me : undefined);
+  // After a cut the cap stays off, or nobody sees it: until he puts one on again himself.
+  const worn = more.own?.wear ?? myOutfit();
+  if (!fresh || worn.hat === "none") return leave();
+  going = true;
+  // (The street's own outfit, changed where it lies, and the one kept on the phone.)
+  worn.hat = "none";
+  keepOutfit({ ...myOutfit(), hat: "none" });
+  speak("Cap's in your bag.");
+  setTimeout(leave, 1200);
+});
 
 let drag: number | null = null;
 r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));
