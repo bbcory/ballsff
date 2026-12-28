@@ -27,6 +27,8 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const F = new Faces(H);
   const C = new Faces(H);
   const X = new Faces(H);
+  // (A gate that stands open into the street: its wire thins away when it is between him and the camera, ghost.ts.)
+  const XT = new Faces(H);
   const { sheet, L, holes, K, own, M } = sheets();
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
@@ -190,10 +192,10 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   };
   const steel = col("#8a9096");
   const wire = c3(0.75, 0.78, 0.82);
-  const fence = (a: V3, b: V3, tall = 12) => {
+  const fence = (a: V3, b: V3, tall = 12, on = X) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
-    for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
+    for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) on.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
     for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
@@ -227,7 +229,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, hoop, flood };
+  return { H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
 }
 export type Tools = ReturnType<typeof tools>;
 
@@ -368,7 +370,7 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.T.mesh(keep, u.n), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u)]) {
+  for (const make of [() => k.T.mesh(keep, u.n), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u), () => k.XT.mesh(cutTex, "blend", keep, u, true)]) {
     group.add(make());
     await o.rest();
   }
