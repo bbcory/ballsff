@@ -26,7 +26,7 @@ export function fallsOn(x: number, y: number, z: number, all: readonly Source[])
   // (Never from the ground up, and never straight down: a face would be all shade.)
   dir.normalize();
   const steep = Math.min(1, Math.max(0, (dir.y - 0.72) / 0.26));
-  dir.addScaledVector(HOME, 0.7 * steep * steep * (3 - 2 * steep)).normalize();
+  dir.addScaledVector(HOME, 0.9 * steep * steep * (3 - 2 * steep)).normalize();
   dir.y = Math.max(0.3, dir.y);
   return { dir: dir.normalize(), c: c.multiplyScalar(1 / (sum + 0.12)), much: 0.55 + 0.65 * Math.min(1, sum) };
 }
