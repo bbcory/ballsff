@@ -4,12 +4,16 @@
  * Pure, tested in pace.test.ts; town-page.ts feeds it.
  */
 export const PACE = {
-  /** Over this many ms a picture, less sharp. (An even 33, Low Power Mode, never counts.) */
-  slow: 40,
+  /** Over this many ms a picture (under 52 a second), a little less sharp. */
+  slow: 19,
+  /** But an even 30 a second is Low Power Mode holding it there, not the drawing: between these it never counts. */
+  held: [31, 36],
   /** Walking measured this long (ms) before it is judged. */
   window: 5000,
   start: 2,
-  least: 1.5,
+  /** Small enough a step that nobody sees it happen. Nothing else is given up. */
+  step: 0.1,
+  least: 1.6,
 } as const;
 
 export interface Sharp {
@@ -23,7 +27,8 @@ export const startRatio = (phone: boolean, dpr: number): number => Math.min(phon
 
 /** After so much walking at `ms` a picture. One step down, never up again, so it can't go back and forth. */
 export function sharpen(now: Sharp, ms: number): Sharp {
-  return ms > PACE.slow && now.ratio > PACE.least ? { ...now, ratio: PACE.least } : now;
+  const slow = ms > PACE.slow && !(ms >= PACE.held[0] && ms <= PACE.held[1]);
+  return slow && now.ratio > PACE.least ? { ...now, ratio: Math.max(PACE.least, Math.round((now.ratio - PACE.step) * 10) / 10) } : now;
 }
 
 const middle = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
