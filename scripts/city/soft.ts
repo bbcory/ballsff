@@ -21,7 +21,7 @@ export interface SoftHead {
 }
 /** The darkest corner (cooler than it is dark: what light gets there is the sky's), what sunny ground gives back, how strong the windows are. */
 const FULL = new THREE.Vector3(1, 1, 1);
-export const SOFT: { dark: [number, number, number]; back: [number, number, number]; glow: number; cut: [number, number] } = { dark: [0.27, 0.29, 0.37], back: [0.26, 0.16, 0.07], glow: 4.2, /** How open a corner is that is all dark, and a wall with nothing by it. */ cut: [0.42, 0.62] };
+export const SOFT: { dark: [number, number, number]; back: [number, number, number]; glow: number; cut: [number, number] } = { dark: [0.2, 0.22, 0.3], back: [0.26, 0.16, 0.07], glow: 4.2, /** How open a corner is that is all dark, and a wall with nothing by it. */ cut: [0.44, 0.645] };
 const u = {
   uSoft: { value: null as THREE.Data3DTexture | null },
   uGlow: { value: null as THREE.Data3DTexture | null },
