@@ -3,6 +3,7 @@
  * grain by grain, a finger in front of the painted walls and behind the shop fronts (street-doors.ts); and in the shop windows that have
  * shelves, the shelves and their wares standing out. No windows are covered: only the floor one walks past. Feet.
  */
+import { WALLS } from "./walls";
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import { type Door, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
@@ -37,7 +38,8 @@ export function hoopsFine(U: Surfaces): void {
 /** Gym Street's the same way: the brick flats, the coral houses, the cream one. (The Old Gym and the open shed keep their own.) */
 export function gymFine(U: Surfaces): void {
   const { brick, coral, sand, skin } = kit(U);
-  skin(-23.94, 40, -23.94, -20, 0.5, 13, "brick", brick);
+  if (WALLS) skin(-23.94, 40, -23.94, -20, 0.5, 13, "stone", sand);
+  else skin(-23.94, 40, -23.94, -20, 0.5, 13, "brick", brick);
   skin(-23.94, -70, -23.94, -132, 0.5, 13, "plaster", coral);
   skin(-60, -69.94, -24, -69.94, 0.5, 34, "plaster", coral);
   skin(25.94, 2, 25.94, 40, 0.5, 13, "stone", sand);
