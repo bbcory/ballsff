@@ -34,6 +34,7 @@ import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
+import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
@@ -96,6 +97,8 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 town.mark("light for the players");
 Object.assign(town, { r, env });
 
+// (Dark in its corners: asked for beside everything else, and there when it is there.)
+void softFor("coral");
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
@@ -441,6 +444,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     else r.render(scene, cam);
   };
   frame();
+  softly(scene);
+  softStreet(scene, "coral", night ? 1 : 0);
   return {
     night,
     scene,
