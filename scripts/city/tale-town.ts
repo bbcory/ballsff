@@ -7,7 +7,7 @@ import type { FullPerson } from "./people";
 import { guestOf } from "./tale-cast";
 import { mine } from "./from-career";
 import { listCareers, loadCareer } from "@/lib/career/store";
-import { type TownScene, louBoard, soapOnMirror, tellTown, toldInTown, waitingInTown, wallOf } from "@/lib/career/tale/in-town";
+import { type TownScene, louBoard, soapOnMirror, squareOf, tellTown, toldInTown, waitingInTown, wallOf } from "@/lib/career/tale/in-town";
 
 export interface TaleTown {
   scenes: TownScene[];
@@ -17,19 +17,21 @@ export interface TaleTown {
   board: ReturnType<typeof louBoard>;
   /** The first panel on the wall across the lane (wall-panel.ts). */
   wall: string | null;
+  /** The second square beside it. */
+  square: string | null;
   /** Who comes for one of these scenes and isn't of the street (tale-cast.ts). */
   guest?: (scene: string) => FullPerson | null;
   /** His last name, his number. */
   name: string;
   num: string;
 }
-export const NOBODY: TaleTown = { scenes: [], soap: false, board: null, wall: null, name: "", num: "" };
+export const NOBODY: TaleTown = { scenes: [], soap: false, board: null, wall: null, square: null, name: "", num: "" };
 export async function taleTown(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<TaleTown> {
   try {
     const cards = mine((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
-      if (save) return { guest: (id) => guestOf(save, id), scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), name: save.player.last, num: save.player.num };
+      if (save) return { guest: (id) => guestOf(save, id), scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), square: squareOf(save, toldInTown()), name: save.player.last, num: save.player.num };
     }
   } catch {
     // (A save that can't be read is no career to the street.)

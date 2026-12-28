@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CHAIR } from "@/lib/career/nba/tale/chair";
 import { PACK as BASKETBALL } from "@/lib/career/nba/tale";
+import { SOMEBODY } from "@/lib/career/nba/tale/somebody";
+import { NAME } from "@/lib/career/nba/tale/name";
+import { TURN } from "@/lib/career/nba/tale/turn";
+import { AGAIN } from "@/lib/career/nba/tale/again";
+import { LAST } from "@/lib/career/nba/tale/last";
 import { PACK as FOOTBALL } from "@/lib/career/nfl/tale";
 import { YEARS } from "@/lib/career/nfl/tale/years";
 import { IN_TOWN } from "@/lib/career/tale/in-town";
@@ -15,7 +20,7 @@ const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, fa
 /** (Words worked out from a whole career are not made here: who says it is enough.) */
 const text = (l: TaleLine): string => { if (typeof l.t === "string") return l.t; try { return l.t(now); } catch { return "…"; } };
 
-const EVERY = [...CHAIR.moments, ...BASKETBALL.moments, ...FOOTBALL.moments, ...YEARS.moments];
+const EVERY = [...[CHAIR, SOMEBODY, NAME, TURN, AGAIN, LAST].flatMap((p) => p.moments), ...BASKETBALL.moments, ...FOOTBALL.moments, ...YEARS.moments];
 describe("the scenes on the street", () => {
   it("knows the lines it looks elsewhere for by the words they have now", () => {
     const said = EVERY.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]).map((l) => (typeof l.t === "string" ? l.t : ""));

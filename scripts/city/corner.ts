@@ -34,7 +34,7 @@ import { type Cast, PLACES, cast, doing } from "./street-tales";
 import { GUESTS } from "./tale-cast";
 import { warmFace } from "./lou-light";
 import { setLou } from "./lou-stand";
-import { type Panel, wallPanel } from "./wall-panel";
+import { SQUARE, type Shown, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
@@ -655,7 +655,7 @@ let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.evening || night) || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
-let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
+let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -754,7 +754,7 @@ if (LIVE) {
       c.step(dt, 0, c.side);
       if (c.thing && c.thing.parent !== now.scene) now.scene.add(c.thing);
     }
-    if (panel && panel.mesh.parent !== now.scene) now.scene.add(panel.mesh);
+    for (const p of [panel, square]) if (p && p.mesh.parent !== now.scene) now.scene.add(p.mesh);
     for (const m of marks) (m.into(now.scene), m.step(t), m.show(!telling && (!m.room || itsHour(m.room, m.night))));
     was = t;
     if (walking) {
@@ -925,7 +925,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       hush();
       ghostOff();
       [sign.style.opacity, me.door, me.speed] = ["0", null, 0];
-      const does = doing(at, { name: tale.name, cast: extras[at.room] ?? null, paints: (w, k) => panel?.show(w, tale.num, k) });
+      const does = doing(at, { name: tale.name, cast: extras[at.room] ?? null, paints: (w, k) => (at.show.id === "nba.chalk.square" ? square : panel)?.show(w, tale.num, k) });
       let done = false;
       dressHim = does.him;
       telling = new StreetTale(place, at.show, {
@@ -1009,7 +1009,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (was && was.scene !== own) (was.gone(), was.instead && now.hide(was.instead, false), delete extras[s.room]);
       if (!extras[s.room]) await cast(s, now.night, now.scene, now.home(), tale.guest?.(s.show.id) ?? null).then((c) => c && (extras[s.room] = c), (e: unknown) => tell(`${s.room}: ${String(e)}`));
     }
-    if (tale.wall) (panel ??= wallPanel()).show(tale.wall as Panel, tale.num);
+    if (tale.wall) (panel ??= wallPanel()).show(tale.wall as Shown, tale.num);
+    if (tale.square) (square ??= wallPanel(SQUARE)).show(tale.square as Shown, tale.num);
     if (tale.board) setLou(tale.board.words, tale.board);
     // (He may stand at that door: its sign is written anew.)
     me.door = null;

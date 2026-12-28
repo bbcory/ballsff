@@ -23,6 +23,8 @@ export const IN_TOWN: Readonly<Record<string, InTown>> = {
   "nba.eat.asked": { room: "YOUR PLACE", line: "your phone is ringing" },
   "nba.town.wall": { room: "THE WALL", line: "the painter is waiting", main: true },
   // The first years, and the run-up to the draft.
+  "nba.chalk.square": { room: "THE WALL", line: "one square isn't finished", main: true },
+  "nfl.lastpanel.a": { room: "THE WALL", line: "the last empty spot", main: true },
   "nba.home.two": { room: "LOU", line: "somebody is waiting for you", main: true, night: true },
   "nba.bell.quick-one": { room: "YOUR PHONE", line: "the newspaper is calling" },
   "nba.call.parent": { room: "YOUR PHONE", line: "it keeps ringing", main: true, night: true },
@@ -82,10 +84,21 @@ function footballBoard(save: Save & { player: { last: string } }, told: readonly
 }
 /** The first panel on the wall: chalked out while the painter waits, then what he chose. */
 export function wallOf(save: Save | null | undefined, told: readonly TownAnswer[] = []): string | null {
-  const id = "nba.town.wall";
   if (!save?.tale) return null;
+  if (save.sport === "nfl") {
+    // (Football's one picture: the last empty spot, and what he had painted into it. Vickery stays, small, where he is on it already.)
+    const is = pictureOf(save, told, "nfl.lastpanel.a", "last");
+    return is && `${{ tape: "tape", else: "else", choose: "helmet" }[is] ?? "last"}${save.tale.marks["again.painted"] ? "+v" : ""}`;
+  }
+  return pictureOf(save, told, "nba.town.wall", "chalk");
+}
+/** The second square beside it: somebody in chalk without a face, for as long as the painter waits, then what he said. */
+export function squareOf(save: Save | null | undefined, told: readonly TownAnswer[] = []): string | null {
+  return save?.tale ? pictureOf(save, told, "nba.chalk.square", "nobody") : null;
+}
+function pictureOf(save: Save, told: readonly TownAnswer[], id: string, waits: string): string | null {
   const here = told.find((a) => a.id === id && same(a, save))?.pick;
-  return here ?? save.tale.seen[id]?.pick ?? (tales(save).some((q) => q.id === id) ? "chalk" : null);
+  return here ?? save.tale!.seen[id]?.pick ?? (tales(save).some((q) => q.id === id) ? waits : null);
 }
 /** What the barber wrote on the mirror stays there for good: the shop's last scene has him leave it, whatever he is told. */
 export const soapOnMirror = (save: Save | null | undefined, told: readonly TownAnswer[] = []): boolean =>

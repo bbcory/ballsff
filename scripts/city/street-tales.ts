@@ -13,7 +13,7 @@ import { alive } from "./full";
 import { setLou } from "./lou-stand";
 import { type Arm, setArm, WAYS } from "./stances";
 import { type FullPerson, FULL, wear } from "./people";
-import { PANEL, type Panel, TOP, steps } from "./wall-panel";
+import { PANEL, SQUARE, type Shown, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
 import { GUEST, GUESTS } from "./tale-cast";
 
@@ -77,11 +77,12 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: Math.PI + 0.35,
     who: { "The painter": "painter" },
     body: { "The painter": "tale-painter" },
-    seen: [{ says: /chalked out/, shot: "panel" }],
+    seen: [{ says: /chalked out|^Vickery's already up there|^The next day there's a helmet/, shot: "panel" }, { says: /one square half done|^The painter spends a long time/, shot: "square" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
       painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
       you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
+      square: { from: [SQUARE.x + 6, 6.4, -80], to: [SQUARE.x + 0.8, 6, -99.8], deg: 36, up: { from: [SQUARE.x + 2, 6.8, -79], deg: 80 } },
       panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
     },
   },
@@ -248,7 +249,7 @@ export interface Props {
   name: string;
   cast: Cast | null;
   /** The panel on the wall, painted this far. */
-  paints(p: Panel, k: number): void;
+  paints(p: Shown, k: number): void;
 }
 /** What is done in a scene besides talking. */
 export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?(): boolean; ends?(): void; /** Done to his own body, after it has been moved. */ him?(ath: Athlete, dt: number): void } {
@@ -281,13 +282,15 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
       holds: () => t >= 0 && t < 1.5,
     };
   }
-  if (s.show.id === "nba.town.wall") {
+  if (s.room === "THE WALL") {
+    // (Vickery, small, is on it already or he isn't: the narrator says so.)
+    const small = s.show.beats.some((b) => b.t.startsWith("Vickery's already up there")), of = (pick: string) => (s.show.id === "nfl.lastpanel.a" ? `${pick === "choose" ? "helmet" : pick}${small ? "+v" : ""}` : pick) as Shown;
     let k = 0;
     return {
       does(d) {
         if (!d.pick || k >= 1) return;
         k = Math.min(1, k + d.dt / 3.2);
-        p.paints(d.pick as Panel, k);
+        p.paints(of(d.pick), k);
       },
       holds: () => k > 0 && k < 1,
     };
