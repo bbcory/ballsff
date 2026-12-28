@@ -89,7 +89,7 @@ export async function dressRoom(scene: THREE.Object3D, rooms: THREE.Object3D[], 
     const t = shots[i % shots.length]!;
     t.colorSpace = THREE.SRGBColorSpace;
     put(g, rounded(size + 0.16, size + 0.16, 0.1, 0.04, 2), std(back ? NAVY : WOOD, { roughness: 0.4 }), 0, 0, 0);
-    put(g, new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: t, color: "#e6e0d4" }), 0, 0, 0.056);
+    put(g, new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, 0, 0.056);
     to.add(g);
   };
   [[-3.35, 4.85, 0], [-3.35, 3.5, 3], [3.35, 4.85, 4], [3.35, 3.5, 6], [-10.35, 5.6, 5], [10.35, 5.6, 7]].forEach(([x, y, i], n) => photo(scene, i!, x!, y!, 0.12, 0.98, ((n % 3) - 1) * 0.03));

@@ -66,7 +66,8 @@ const plainYou = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
   // (What you walk the street in, not a shirt of the room's own.)
-  day: myOutfit(), night: myOutfit(),
+  // (The cap comes off in the chair, or nobody sees the haircut.)
+  day: { ...myOutfit(), hat: "none" }, night: { ...myOutfit(), hat: "none" },
   pose: "b_sit", pack: "nba-offball", holds: null,
 });
 const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
@@ -309,9 +310,10 @@ async function put(kind: "hair" | "beard", id: string) {
 const faces = await (async () => {
   const shot = new THREE.Scene();
   shot.environment = scene.environment;
-  const lamp = new THREE.DirectionalLight("#fff0d6", 1.8);
-  lamp.position.set(2, 6, 8);
-  shot.add(new THREE.HemisphereLight("#ffffff", "#8a6a5a", 1.6), lamp);
+  shot.environmentIntensity = scene.environmentIntensity; // (The room's own light, or his skin is paler in the pictures than on him.)
+  const lamp = new THREE.DirectionalLight("#fff0d6", 2.2);
+  lamp.position.set(5, 12, 7);
+  shot.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), lamp);
   const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
   const side = 112;
   r.setPixelRatio(1);

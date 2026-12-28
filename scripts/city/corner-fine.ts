@@ -125,7 +125,6 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
     }
     shade.push({ r: [z + rx * 0.7, z - rx * 0.7, y + ry * 0.35, y + ry], x: 0.095, up: true, k: 0.3 });
   };
-  broken(-64.4, 3.1, 1.0, 1.7, 1);
   broken(-64.2, 20.4, 0.7, 1.5, 2);
   broken(-33.2, 24.2, 1.3, 0.7, 3);
   broken(-19.6, 39.5, 1.1, 1.3, 4);
