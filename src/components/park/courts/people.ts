@@ -454,6 +454,7 @@ const BEACH: typeof STREET = [
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
   { pose: "sitB", head: "short", fine: false, for: 1 },
+  { pose: "up", head: "short", fine: false, for: 3 },
 ];
 
 export class People {

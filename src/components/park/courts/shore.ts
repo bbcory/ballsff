@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { halfPaint, layGround, lines } from "./ground";
+import { halfPaint, layGround, lines, six } from "./ground";
 import { Hoops } from "./hoop";
 import { Board } from "./board";
 import {
@@ -62,9 +62,6 @@ export const FINISH_NIGHT = finish({
   sat: 1.14,
   punch: 0.28,
 });
-
-/** Round 6, material and depth (CITY-GRAPHICS.md): `?court6=0` in the address shows the court without it. */
-export const six = () => !(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("court6") === "0");
 
 /** Wear: black sole marks where people stop and turn, chips out of the lines, cracks in the stone. */
 function wear(h: ReturnType<typeof halfPaint>) {
@@ -329,12 +326,37 @@ export const GROUND_SIX = GROUND_BODY.replace(LAST, `
       outgoingLight *= 1.0 + ((g - 0.5) * 0.16 - step(0.82, sn(vFl.xz * 7.0)) * 0.14) * near;
     }
   }
+  // Three palms' shadows across the court, from the sun's side: the crown's ragged star and the trunk back to where it
+  // stands. Kept off the paint under the rim, where the ball must read.
+  float hz = 47.0 - abs(vFl.z - 47.0);
+  float shadeP = 0.0;
+  ${[[13.5, 31, 0.6], [-17, 22, 2.1], [20, 8, 4.0]].map(([x, z, t]) => `{ vec2 q = vec2(vFl.x, hz) - vec2(${x!.toFixed(1)}, ${z!.toFixed(1)}); float a = atan(q.y, q.x) + sin(uT * 0.6 + ${t!.toFixed(1)}) * 0.05;
+    float crown = 1.0 - smoothstep(0.7, 1.06, length(q) / (5.0 + 3.6 * pow(abs(cos(a * 4.0 + ${t!.toFixed(1)})), 3.0)));
+    vec2 b = vec2(26.0, 7.0); float u = clamp(dot(q, b) / dot(b, b), 0.0, 1.0);
+    float trunk = (1.0 - smoothstep(0.5, 1.1, length(q - b * u))) * (0.8 + 0.2 * step(0.35, fract(u * 9.0)));
+    shadeP = max(shadeP, max(crown, trunk)); }`).join("\n  ")}
+  if (sea < 0.5) {
+    float side = smoothstep(-30.0, 30.0, vFl.x);
+    outgoingLight *= mix(vec3(0.9, 0.95, 1.07), vec3(1.17, 1.03, 0.8), side * (1.0 - shadeP));
+    outgoingLight *= mix(vec3(1.0), vec3(0.5, 0.6, 0.93), shadeP * 0.92);
+    if (inPaint) outgoingLight *= 0.88 + 0.24 * sn(vFl.xz * 0.085 + 7.0);
+  }
   float cloud = smoothstep(0.5, 0.74, sn(vFl.xz * 0.028 + uT * vec2(0.07, 0.03)));
   outgoingLight *= mix(vec3(1.0), vec3(0.72, 0.79, 0.99), cloud);
 ` + LAST);
 /** Night: the floodlights and the rail's lamps stand in the floor, broken by its grain, and move as he does. */
 export const NIGHT_SIX = NIGHT_BODY.replace(LAST, `
+  if (sea > 0.5) {
+    float d = e - ${RAIL}.0;
+    outgoingLight *= 0.68;
+    float path = vFl.z < 0.0 ? exp(-pow((vFl.x + 0.357 * d + 4.0) / (5.0 + d * 0.07), 2.0)) : 0.0;
+    outgoingLight += vec3(0.78, 0.86, 1.0) * path * (0.22 + 0.55 * smoothstep(0.45, 0.85, sn(vFl.xz * vec2(0.14, 0.7) + uT * vec2(0.4, 0.9))));
+  }
   if (sea < 0.5) {
+    // Under the strings of lights: warm, one pool to a span.
+    float under = exp(-pow((e - 11.5) / 4.6, 2.0)) * step(ax, 37.0);
+    outgoingLight += paint * vec3(1.25, 0.72, 0.3) * under * (0.55 + 0.45 * cos(vFl.x * 0.37));
+    if (inPaint && ax < 26.0 && e < 0.0) outgoingLight *= 1.1;
     outgoingLight *= 1.0 + (sn(vFl.xz * 5.0) - 0.5) * 0.18;
     vec3 r = vec3(-v.x, v.y, -v.z);
     vec2 rd = normalize(r.xz);
@@ -548,6 +570,23 @@ class Shore extends Spot {
         for (let i = 0; i < 33; i++)
           box(1.9, 0.9, 2.4, col(["#c98a4a", "#b3773c", "#d69a58"][(i * 7) % 3]!), -32 + i * 2, 0.45, z(FEN + 4.3), { r: 0.03 });
       else box(66, 0.9, 2.4, col("#c98a4a"), 0, 0.45, z(FEN + 4.3));
+      // After dark: strings of warm bulbs from pole to pole behind the fence, and the kiosk open as a bar.
+      if (night && six()) {
+        for (let p = -34; p <= 34; p += 17) box(0.22, 10.6, 0.22, col("#3f5d6e"), p, 5.3, z(FEN + 2.6));
+        for (let i = 0; i <= 80; i++) {
+          const x = -34 + i * 0.85;
+          const u = ((x + 34) % 17) / 17;
+          const y = 10.4 - 1.5 * 4 * u * (1 - u);
+          box(0.9, 0.05, 0.05, col("#1c2450"), x, y + 0.2, z(FEN + 2.6), { r: 0.01 });
+          if (i % 2 === 0) m.add(new THREE.OctahedronGeometry(0.21), (_p, _n, out) => out.setRGB(3.2, 2.2, 0.95), at(x, y, z(FEN + 2.6)));
+        }
+        const bar = (w: number, h: number, dp: number, rgb: [number, number, number], y: number, d: number) =>
+          m.add(chunk(w, h, dp, 0.04), (_p, _n, out) => out.setRGB(...rgb), at(sx * 26, y, z(d)));
+        bar(9.2, 0.25, 0.2, [3, 1.7, 0.6], 7.7, 18.3);
+        bar(8.6, 0.3, 0.9, [2.2, 1.3, 0.55], 3.2, 18.2);
+        for (let i = -3; i <= 3; i++)
+          m.add(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 6), (_p, _n, out) => out.setRGB(...([[0.5, 1.8, 1.4], [2.2, 0.6, 0.7], [1.9, 1.4, 0.4]] as [number, number, number][])[(i + 3) % 3]!), at(sx * 26 + i * 0.95, 3.8, z(18.2)));
+      }
       // Towels on the sand.
       for (const [cx, c2] of [
         [-27, CORAL],
@@ -793,13 +832,18 @@ class Shore extends Spot {
     for (const s of [-1, 1])
       for (let z = 10; z <= 84; z += 2.4)
         if (rnd() > 0.28) add(s * 33.4, 0.18, z, -s * (Math.PI / 2), 1);
+    // (A few phones up after dark, from a roll of its own.)
+    if (ctx.night && six()) {
+      const who = roll(431);
+      for (const p of all) if (p.pose === 0 && who() < 0.22) p.pose = 3;
+    }
     this.people = new People(
       ctx.lite ? all.filter((_, i) => i % 2 === 0) : all,
       ctx.night ? {
         key: new THREE.Vector4(0, 26, CT.half, 1),
-        keyC: col("#ffd9a4").multiplyScalar(0.95),
-        reach: 40,
-        shade: col("#1c2450"),
+        keyC: col("#ffd9a4").multiplyScalar(six() ? 1.35 : 0.95),
+        reach: six() ? 58 : 40,
+        shade: col(six() ? "#5a5486" : "#1c2450"),
         rim: col("#8fa8e8").multiplyScalar(0.3),
         haze: DARK,
         thick: 0.0022,
@@ -882,6 +926,17 @@ export function make(ctx: PlaceCtx): Made {
       fog: null,
       blob: { c: "#060a1e", a: 0.8 },
       edge: [0.4, 0.5, 0.7],
+    } : six() ? {
+      key: { c: "#ffd59a", i: 4.3, at: [34, 27, 12] },
+      edge: [0.3, 0.22, 0.13],
+      fixed: true,
+      sky: { up: "#a8ccff", down: "#f0cc8e", i: 1.25 },
+      back: [
+        { c: "#8fb6ff", i: 1.5, at: [-30, 20, -14] },
+        { c: "#fff0d0", i: 0.55, at: [-12, 24, 40] },
+      ],
+      fog: null,
+      blob: { c: "#0f2a4a", a: 0.55 },
     } : {
       key: { c: "#fff1d8", i: 3.5, at: [SUN[0] * 0.6, SUN[1] * 0.75, SUN[2] * 0.6 - 20] },
       edge: [0.2, 0.19, 0.16],
