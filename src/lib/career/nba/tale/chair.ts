@@ -60,7 +60,10 @@ const nkFed: Test = (n) => stat(n, "nkFed") > 0;
 const nkMissed: Test = (n) => !nkFed(n) && stat(n, "nkMissed") > 0;
 const nkSat: Test = (n) => stat(n, "nkMin") === 0;
 const dzGot: Test = (n) => stat(n, "dzPts") >= 6;
-const hurt: Test = (n) => !!n.last && !n.last.won && stat(n, "min") < 8;
+/** He played and came out of it hurt, as the game keeps it (a world with no league: a short, lost night stands in). */
+const hurt: Test = (n) => { const me = W(n).lg?.players.find((p) => p.id === W(n).id); return me ? !!me.inj && stat(n, "min") > 0 : !!n.last && !n.last.won && stat(n, "min") < 8; };
+/** The league day has come (day 0 is October 1; a world with no league counts as there). */
+const byDay = (day: number): Test => (n) => (W(n).lg?.day ?? day) >= day;
 const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 8 + Math.floor(luck(n, `bell:${n.games}`) * 18);
 
 const narr = act;
@@ -322,7 +325,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("quiet", "Say nothing.", [narr("He nods at you anyway. He noticed you didn't.")], [rate(1, RENNER)]),
     ],
   }),
-  scene("night", "corner", "faceoff", "before-game", all(rookie, g(11), seen("nickel.tenth")), {
+  scene("night", "corner", "faceoff", "before-game", all(rookie, g(11), byDay(DAY.guarantee - 7), seen("nickel.tenth")), {
     place: "tunnel", must: true, do: [{ world: "note:Sunny is in the corner" }],
     lines: [nick("Don't look for me. Play regular. If you play weird they'll know."), nick("My mom's watching. She doesn't know it's, I didn't tell her it's a thing. So. Regular."), narr("Passing to the corner is his night.")],
   }),
@@ -455,7 +458,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
     do: [near(1, DEZ)],
   }),
-  scene("nickel", "morning", "phone", "between", all(rookie, g(15), seen("night.corner-after")), {
+  scene("nickel", "morning", "phone", "between", all(rookie, g(15), byDay(DAY.guarantee), seen("night.corner-after")), {
     lines: [
       ...first("how",
         nick("I'M NEVER PARKING ANYWHERE ELSE", (n) => kept(n.save.seed)),
