@@ -45,20 +45,6 @@ export function standAt(x: number, z: number, yaw: number, back: number, seat: S
   let [cx, cz] = seat.hold(wx, wz, x);
   const moved = Math.hypot(cx - wx, cz - wz);
   const h = Math.hypot(cx - x, cz - z);
-  // (Only for a wall BEHIND it: one beside it just moves it over.)
-  if (moved > 0.05 && h < FIT && (cx - wx) * fx + (cz - wz) * fz > 1.5) {
-    // (Along the wall, to the side it already leans to.)
-    let [tx, tz] = [-(cz - wz) / moved, (cx - wx) / moved];
-    const lean = (cx - x) * tx + (cz - z) * tz;
-    if (lean < 0) [tx, tz] = [-tx, -tz];
-    const more = -Math.abs(lean) + Math.sqrt(Math.max(0, lean * lean - h * h + FIT * FIT));
-    [cx, cz] = seat.hold(cx + tx * more, cz + tz * more, x);
-    // (A corner: the other way along the wall.)
-    if (Math.hypot(cx - x, cz - z) < FIT - 1) {
-      const [ox, oz] = seat.hold(cx - tx * (more + Math.abs(lean) * 2), cz - tz * (more + Math.abs(lean) * 2), x);
-      if (Math.hypot(ox - x, oz - z) > Math.hypot(cx - x, cz - z)) [cx, cz] = [ox, oz];
-    }
-  }
   // (Not if that puts a palm or a lamp in front of him: then it stays, and goes up.)
   if (moved > 0.05 && seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, x, z) < p.r + 0.1 && Math.hypot(p.x - cx, p.z - cz) > 0.1)) [cx, cz] = seat.hold(wx, wz, x);
   for (let i = 0; i < 40 && seat.tall(cx, cz) && Math.hypot(x - cx, z - cz) > NEAR; i++) {
@@ -86,9 +72,11 @@ export function camOf(x: number, y: number, z: number, yaw: number, pitch: numbe
   // (Never steeper than 50 degrees down to his chest.)
   const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0));
   // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
-  const down = Math.min(0.55, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
+  const down = Math.min(0.8, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
   const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2];
-  const k = Math.max(Math.min(1, moved / 4), Math.min(1, Math.max(0, (FIT + 2 - h) / 2)));
+  // (The picture keeps his heading: it turns to him only as far as it takes to have him in it, else the same push walks another way.)
+  const off_ = Math.abs(Math.atan2(Math.sin(Math.atan2(x - cx, z - cz) - yaw), Math.cos(Math.atan2(x - cx, z - cz) - yaw)));
+  const k = Math.min(1, Math.max(0, (off_ - 0.4) / 0.25));
   if (!k) return { from: [cx, high, cz], to: far, seen: yaw };
   const d = Math.max(0.3, h);
   const near: [number, number, number] = [cx + ((x - cx) / d) * CAM.ahead, high - ((high - y - MID) / d) * CAM.ahead, cz + ((z - cz) / d) * CAM.ahead];
