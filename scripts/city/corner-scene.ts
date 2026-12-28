@@ -323,7 +323,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // The coral house, Number 14: the way in to the flats, DRIP SHOP, and FRESH CUTS on the corner.
   pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(2.2, 2.6, 2.9)), pane(DRIP, 1, 1.2, c3(2.0, 2.5, 2.8))], { cell: 3, glow: c3(2.4, 2.6, 2.8) });
-  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(1.7, 1.75, 1.8)), pane(CUTS_AT, 1, 5, c3(2.4, 2.0, 1.5))], { cell: 3, glow: c3(1.5, 1.6, 1.7) });
+  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
   await rest();
   // Where a foot of the street's z lies in each of the two pictures (20 dots a foot).
   const dz = (px: number) => -18 - px / 20;
@@ -356,23 +356,21 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [sx, sz] = [-18.6, -30.6];
     const iron = col("#23302f");
-    bar([-24, 22.4, sz], [sx + 0.4, 22.4, sz], 0.13, iron);
+    bar([-24, 22.4, sz], [sx + 2.3, 22.4, sz], 0.13, iron);
     bar([-24, 19.4, sz], [-21.2, 22.3, sz], 0.07, iron);
-    bar([sx, 22.4, sz], [sx, 22.2, sz], 0.05, iron);
+    for (const x of [sx - 1.9, sx + 1.9]) bar([x, 22.4, sz], [x, 20.5, sz], 0.045, iron);
+    // (The board and its frame.)
+    slab(sx - 2.6, sx + 2.6, 14.3, 20.5, sz - 0.14, sz + 0.14, col("#0e2236"));
+    for (const y of [14.2, 20.5]) slab(sx - 2.8, sx + 2.8, y - 0.14, y + 0.14, sz - 0.24, sz + 0.24, col("#d9a441"));
+    for (const x of [sx - 2.7, sx + 2.7]) slab(x - 0.14, x + 0.14, 14.2, 20.5, sz - 0.24, sz + 0.24, col("#d9a441"));
     const pts = ([[0, 0], [1.1, 0.25], [1.95, 1.0], [2.3, 2.1], [2.1, 3.2], [1.5, 4.3], [0.85, 5.4], [0.32, 6.3], [0, 6.9]] as const).map(([r, y]) => new THREE.Vector2(r, y));
     const water = c3(0.06, 0.5, 0.86);
-    T.add(new THREE.LatheGeometry(pts, 18), water, new THREE.Matrix4().compose(new THREE.Vector3(sx, 13.4, sz), new THREE.Quaternion(), new THREE.Vector3(1.3, 1.3, 0.8)), { glow: c3(0.05, 0.42, 0.8), dayGlow: c3(0.1, 0.62, 1.05) });
-    // (The light that lies on a drop, and the darker foot of it.)
-    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(sx - 1.25, 16.8, sz + 1.75), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5), new THREE.Vector3(0.36, 1.05, 0.1)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
-    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), at(sx + 1.2, 14.7, sz + 1.7).scale(new THREE.Vector3(0.22, 0.22, 0.06)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
-    // (One bead on its way down the front of it, and the one that has just let go.)
-    for (const [bx, by, br] of [[0.7, 18.3, 0.2], [0.95, 16.6, 0.27], [0.2, 12.95, 0.2]] as const)
-      T.add(new THREE.IcosahedronGeometry(br, 1), col("#dff6ff"), at(sx + bx, by, sz + (by > 13.2 ? 1.72 : 0.2)).scale(new THREE.Vector3(0.75, 1.5, 0.5)), { glow: c3(2.2, 3.2, 3.6), dayGlow: c3(1.3, 1.5, 1.6) });
-    F.wall([sx - 2.7, 11.3, sz], [sx + 2.7, 11.3, sz], 1.55, L.dripSign, { cell: 9, glow: c3(1.6, 3.2, 4.2) });
-    for (const x of [sx - 2.2, sx + 2.2]) bar([x, 12.85, sz], [x * 0.5 + sx * 0.5, 13.7, sz], 0.03, iron);
+    T.add(new THREE.LatheGeometry(pts, 18), water, new THREE.Matrix4().compose(new THREE.Vector3(sx, 16.2, sz), new THREE.Quaternion(), new THREE.Vector3(0.55, 0.55, 0.3)), { glow: c3(0.05, 0.42, 0.8), dayGlow: c3(0.1, 0.62, 1.05) });
+    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(sx - 0.55, 17.7, sz + 0.72), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5), new THREE.Vector3(0.16, 0.48, 0.06)), { glow: c3(3, 4, 4.5), dayGlow: c3(1.5, 1.6, 1.65) });
+    for (const [z, turn] of [[sz + 0.2, 1], [sz - 0.2, -1]] as const) F.wall([sx - 2.4 * turn, 14.5, z], [sx + 2.4 * turn, 14.5, z], 1.35, L.dripSign, { cell: 9, glow: c3(1.3, 2.6, 3.4) });
     [[19.2, 0.3], [17.4, 0.24], [15.9, 0.18], [14.7, 0.13]].forEach(([y, r]) => T.add(new THREE.IcosahedronGeometry(r!, 1), water, at(-23.82, y!, sz - 1.4).scale(new THREE.Vector3(0.6, 1.5, 1)), { glow: c3(0.3, 1.4, 2.2), dayGlow: c3(0.36, 1.02, 1.3) }));
     if (night) {
-      halos.push({ at: [sx, 17.2, sz + 1.6], size: 8, kind: 0, c: c3(0.03, 0.13, 0.22) });
+      halos.push({ at: [sx, 17.4, sz + 1.2], size: 5, kind: 0, c: c3(0.02, 0.1, 0.17) });
       for (const y of [19.2, 17.4, 15.9]) halos.push({ at: [-23.6, y, sz - 1.4], size: 1.4, kind: 2, c: c3(0.4, 1.2, 1.6) });
     }
   }
@@ -388,9 +386,16 @@ export async function corner(o: CornerOf): Promise<Corner> {
   }
   {
     const hinge = bz(CUTS_AT.panes[1]![0] + CUTS_AT.panes[1]![2]);
-    slab(-24, -20.3, 0.6, fy(CUTS_AT.panes[1]![1]), hinge - 0.22, hinge - 0.02, col("#27324f"));
-    slab(-23.5, -20.8, 4.6, 9.3, hinge - 0.25, hinge + 0.01, col("#cfe4ea"));
-    slab(-20.8, -20.6, 4.6, 5.6, hinge + 0.0, hinge + 0.14, col("#f0b84a"));
+    // (A real door leaf: two stiles, three rails, a tall pane with a bar across it, a brass handle and a kick plate.)
+    const [wood, brass, top] = [col("#1f6f74"), col("#f0b84a"), fy(CUTS_AT.panes[1]![1])];
+    const part = (x0: number, x1: number, y0: number, y1: number, c: THREE.Color = wood, fat = 0.1) => slab(x0, x1, y0, y1, hinge - 0.12 - fat, hinge - 0.12 + fat, c);
+    part(-24, -23.6, 0.6, top);
+    part(-20.7, -20.3, 0.6, top);
+    for (const [y0, y1] of [[0.6, 2.9], [5.6, 5.9], [top - 0.55, top]] as const) part(-23.6, -20.7, y0, y1);
+    part(-23.6, -20.7, 2.9, top - 0.55, col("#bfe0ea"), 0.03);
+    part(-23.4, -23.2, 6.4, top - 0.9, col("#f4fbff"), 0.05);
+    part(-23.4, -20.9, 0.8, 1.5, brass, 0.13);
+    part(-21.15, -20.9, 4.4, 5.5, brass, 0.24);
     ledge([-24, 0, bz(340)], [-24, 0, bz(456)], 0.5, 0.78, 0, 1.2, col("#d9cdb8"));
   }
   await rest();
