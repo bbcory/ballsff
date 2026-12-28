@@ -102,12 +102,13 @@ export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and ro
   col *= 1.0 - 0.30 * front * exp( - pow( ( myL + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
   col *= 1.0 - 0.78 * front * aa( abs( my ) - ( 0.00085 + 0.0004 * moodL.w ) * ( 1.0 - 0.55 * ml ) ) * step( ml, 1.0 + 0.14 * moodL.w ) * ( 1.0 - opened );
   col *= 1.0 - 0.34 * front * exp( - pow( ( ax - mw - 0.0008 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 - 0.0035 * mCurve ) / 0.0026, 2.0 ) );
+  float toothK = 0.0;
   if ( hole > 0.0 ) {
     // Inside: dark, the tongue low down, and the upper teeth under the upper lip.
     float d = -myU / max( gap, 0.0001 ); vec3 in_ = mix( vec3( 0.10, 0.018, 0.018 ), vec3( 0.42, 0.10, 0.10 ), smoothstep( 0.55, 0.85, d ) * smoothstep( 0.95, 0.35, ml ) * ( 1.0 - 0.7 * round_ ) );
     float tooth = aa( - myU - 0.0021 * min( 1.0, mOpen * 2.2 ) ) * step( ml, 0.9 ) * smoothstep( 0.15, 0.5, mTeeth );
     in_ = mix( in_, vec3( 0.86, 0.84, 0.80 ) * ( 1.0 - 0.25 * ml * ml ), tooth );
-    col = mix( col, in_, hole );
+    col = mix( col, in_, hole ); toothK = tooth;
   }
   // The lines a face gets: from nose to mouth, and between the brows.
   { float fy = clamp( ( 0.9215 - q.y ) / 0.0225, 0.0, 1.0 ); float fx = ax - mix( 0.0165, 0.0305, pow( fy, 0.8 ) ); float ends = smoothstep( 0.0, 0.18, fy ) * smoothstep( 1.0, 0.72, fy );

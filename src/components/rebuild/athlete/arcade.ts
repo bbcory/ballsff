@@ -1199,7 +1199,9 @@ ${MOUTH_GLSL}
   float hb = vn( vec2( ( ax * 0.86 + q.y * 0.5 ) * 1150.0, ( q.y * 0.86 - ax * 0.5 ) * 260.0 ) ); float b = aa( br + ( hb - 0.6 ) * 0.0008 ) * step( 0.03, q.z ) * mix( 0.93, 1.0, hb );
   if ( cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 ); if ( cutK > 1.5 ) s = min( s, abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0352 ) ); b *= smoothstep( 0.0007, 0.0011, s ); }
   col = mix( col, browC, b );
-  rough = mix( 0.56 - 0.12 * lip - 0.2 * hole, 0.95, max( b, max( hs * 0.8, bd * step( 0.4, rootK.y ) ) ) );
+  rough = mix( 0.56 - 0.12 * lip, 0.95, max( b, max( hs * 0.8, bd * step( 0.4, rootK.y ) ) ) );
+  // (Inside his mouth nothing shines but the teeth, a little, and no light comes round an edge.)
+  rough = mix( rough, mix( 0.95, 0.5, toothK ), hole ); rimK *= 1.0 - hole;
   col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
   // The eye: drawn, so it is as sharp as the screen from any distance. u goes out from his nose, v up.
   float u = ax - 0.0318, v = q.y - 0.9428 - 0.13 * u; float sd = q.x < 0.0 ? -1.0 : 1.0; float s = abs( u ) / 0.0202;
