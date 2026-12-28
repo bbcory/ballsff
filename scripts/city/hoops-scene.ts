@@ -7,9 +7,11 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
+import { ladderStands } from "./hoops-walk";
+import { bay } from "./coral-water";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
-import { sea, seaY } from "./corner-ground";
+import { seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
 import { chevrons, middle, word } from "./corner-road";
@@ -145,6 +147,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     if (night) halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
   }
   // The painter's ladder and tins stay by day: the wall is new since this morning.
+  ladderStands(!night);
   if (!night) {
     for (const d of [0, 1.6]) bar([-19.6, 0.5, -88 - d], [-23.6, 16, -88 - d], 0.12, col("#d9c08a"));
     for (let i = 1; i < 10; i++) bar([-19.6 - i * 0.4, 0.5 + i * 1.55, -88], [-19.6 - i * 0.4, 0.5 + i * 1.55, -89.6], 0.08, col("#d9c08a"));
@@ -715,7 +718,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 40, from: [-2.4, 6.2, 33], to: [3.4, 7.2, -60], you: [-6.8, 0, 14, Math.PI - 0.5] }, tall: { fov: 64, from: [-2, 5.4, 33], to: [5, 11, -46], you: [-3.2, 0, 14, Math.PI - 0.4] } },
   });
   const moon = new THREE.Vector3(...MOON).normalize();
-  p.group.add(sea({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), moon, moonC: c3(0.42, 0.5, 0.64), dayNear: c3(0.1, 0.36, 0.4), dayFar: c3(0.95, 0.74, 0.56), nightNear: c3(0.012, 0.03, 0.06), nightFar: c3(0.03, 0.05, 0.1) }, keep));
+  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
   // (Moths at the lamp over the arch.)
   if (night) p.group.add(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t));
   return p;

@@ -14,7 +14,7 @@ export interface FarKit {
   night: boolean;
   T: Twin;
   F: Faces;
-  /** The see-through draw (clouds). */
+  /** The see-through draw. */
   X: Faces;
   halos: Parameters<typeof dots>[0];
   beams: Parameters<typeof cones>[0];
@@ -22,7 +22,7 @@ export interface FarKit {
   farBlock: UV[];
   tower: UV;
   cloud: UV;
-  bar: (a: V3, b: V3, r: number, c: THREE.Color, r2?: number) => void;
+  bar: (a: V3, b: V3, r: number, c: THREE.Color, r2?: number, glow?: THREE.Color) => void;
 }
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Where the lighthouse's lamp is (the scene turns its beam). */
@@ -84,15 +84,18 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     const ring = (r0: number, r1: number, y0: number, y1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
       T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 36, 1, true), c, new THREE.Matrix4().compose(new THREE.Vector3(ax, ay + (y0 + y1) / 2, az), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.72)), more);
     // The bowl: a coral foot, pale stands that lean out, a roof edge that is lit on game nights.
-    ring(172, 176, 14, 44, col("#27324f"));
-    ring(176, 212, 44, 104, col("#e8735a"));
-    ring(212, 226, 104, 112, col("#27324f"), { glow: c3(5.5, 4.6, 3.2) });
-    ring(226, 196, 112, 120, col("#f6efe2"), { glow: c3(2.6, 2.3, 1.9) });
+    ring(172, 176, 14, 44, col("#27324f"), { glow: c3(0.02, 0.034, 0.06) });
+    // (After dark its own band lights it from above: else the band is a ring that floats.)
+    ring(176, 205, 44, 88, col("#e8735a"), { glow: c3(0.035, 0.075, 0.1) });
+    ring(205, 212, 88, 104, col("#e8735a"), { glow: c3(0.03, 0.12, 0.13) });
+    // (After dark one band of teal round it, the one Hoops Street sees from near; the stands and their ribs stay to be seen.)
+    ring(212, 226, 105.5, 114, col("#27324f"), { glow: c3(0.12, 1.55, 1.3) });
+    ring(226, 196, 114, 121, col("#f6efe2"), { glow: c3(0.05, 0.075, 0.12) });
     // (Ribs up the stands, so the low sun has something to catch; doors in the foot.)
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2;
       const [x0, z0, x1, z1] = [ax + Math.cos(a) * 178, az + Math.sin(a) * 178 * 0.72, ax + Math.cos(a) * 215, az + Math.sin(a) * 215 * 0.72];
-      if (Math.sin(a) > -0.15) k.bar([x0, ay + 44, z0], [x1, ay + 105, z1], 3.4, col("#f6efe2"));
+      if (Math.sin(a) > -0.15) k.bar([x0, ay + 44, z0], [x1, ay + 105, z1], 3.4, col("#f6efe2"), undefined, c3(0.06, 0.15, 0.17));
       if (night && Math.sin(a) > 0.1 && i % 2) halos.push({ at: [ax + Math.cos(a) * 175, ay + 26, az + Math.sin(a) * 175 * 0.72 + 2], size: 20, kind: 2, c: c3(1.0, 0.75, 0.4) });
     }
     // Four masts of floodlights, the thing you see from every street.
@@ -101,14 +104,21 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
       tube(mx, mz, ay + 10, ay + 236, 4.2, 2.4, col("#c9cdd2"), {}, 8);
       const toward = dx > 0 ? -1 : 1;
       box(mx - 34, mx + 34, ay + 224, ay + 266, mz - 3, mz + 3, col("#27324f"));
-      box(mx - 27, mx + 27, ay + 231, ay + 259, mz + 3, mz + 5, col("#f4f1e6"), { glow: c3(3.2, 3.1, 2.8), dayGlow: c3(1.05, 1.03, 0.98) });
+      box(mx - 27, mx + 27, ay + 231, ay + 259, mz + 3, mz + 5, col("#f4f1e6"), { glow: c3(1.05, 1.08, 1.1), dayGlow: c3(1.05, 1.03, 0.98) });
       if (night) {
-        halos.push({ at: [mx, ay + 245, mz + 8], size: 46, kind: 0, c: c3(0.4, 0.41, 0.44) });
-        k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.2, 0.21, 0.24) });
+        halos.push({ at: [mx, ay + 245, mz + 8], size: 40, kind: 0, c: c3(0.14, 0.145, 0.16) });
+        k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.05, 0.055, 0.07) });
       }
     }
+    // Trees along its shore, in two rows: it stands on land, not on the water's edge.
+    for (let i = 0; i < 46; i++) {
+      // (By the count, not by the dice: they stand for every tower that is built after this.)
+      const [x, r] = [ax - 560 + i * 25 + Math.sin(i * 7.3) * 8, 19 + Math.sin(i * 4.1) * 6];
+      if (Math.abs(x - ax) < 70 && i % 2) continue;
+      T.add(new THREE.IcosahedronGeometry(1, 1), col(["#2f6b4c", "#3f7d52", "#28584a"][i % 3]!), new THREE.Matrix4().compose(new THREE.Vector3(x, ay + 9 + r * 0.5, az + 176 + (i % 2) * 16), new THREE.Quaternion(), new THREE.Vector3(r * 1.25, r, r)));
+    }
     // The glow that stands over it when a game is on.
-    if (night) halos.push({ at: [ax, ay + 150, az], size: 520, kind: 0, c: c3(0.12, 0.12, 0.13) });
+    if (night) halos.push({ at: [ax, ay + 150, az], size: 520, kind: 0, c: c3(0.012, 0.035, 0.035) });
     // Its car park's lamps, and the quay in front.
     box(ax - 420, ax + 460, ay + 4, ay + 12, az + 150, az + 170, col("#b9ad9c"));
     if (night) for (let x = -400; x <= 440; x += 56) halos.push({ at: [ax + x, ay + 30, az + 172], size: 13, kind: 2, c: c3(1.0, 0.8, 0.5) });
@@ -155,8 +165,8 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
         const y = seaY(z) - 4;
         const tall = h > most * 0.62;
         const tint = c3(0.85 + rnd() * 0.3, 0.9 + rnd() * 0.2, 0.95 + rnd() * 0.2);
-        F.wall([x, y, z], [x + w, y, z], h, tall ? k.tower : k.farBlock[i % 2]!, { cell: 80, glow: c3(2.4, 2.0, 1.4), tint });
-        F.wall([x + w, y, z], [x + w, y, z - w * 0.8], h, tall ? k.tower : k.farBlock[(i + 1) % 2]!, { cell: 80, glow: c3(2.0, 1.7, 1.2), tint: tint.clone().multiplyScalar(1.12) });
+        F.wall([x, y, z], [x + w, y, z], h, tall ? k.tower : k.farBlock[i % 2]!, { cell: 80, glow: c3(1.9, 1.3, 0.7), tint });
+        F.wall([x + w, y, z], [x + w, y, z - w * 0.8], h, tall ? k.tower : k.farBlock[(i + 1) % 2]!, { cell: 80, glow: c3(1.6, 1.1, 0.6), tint: tint.clone().multiplyScalar(1.12) });
         if (tall) {
           tube(x + w / 2, z - w * 0.4, y + h, y + h + 40 + rnd() * 50, 1.6, 0.5, col("#c9cdd2"), {}, 6);
           if (night) halos.push({ at: [x + w / 2, y + h + 60, z - w * 0.4], size: 22, kind: 2, c: c3(1.0, 0.13, 0.09) });
@@ -198,16 +208,5 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     tube(ux, uz, seaY(uz) - 1, seaY(uz) + 4, 2.4, 1.2, col("#c8423a"), {}, 8);
     tube(ux, uz, seaY(uz) + 4, seaY(uz) + 8, 0.5, 0.5, col("#f3e6cc"), {}, 6);
   }
-  // (Game night: the arena's light lies on the water toward us, weaker the nearer it comes.)
-  if (night && (look === "a" || look === "ab"))
-    for (let i = 0; i < 6; i++) halos.push({ at: [215 - i * 6, seaY(-1300 + i * 95) + 3, -1300 + i * 95], size: 150 - i * 18, kind: 0, c: c3(0.1 - i * 0.012, 0.095 - i * 0.012, 0.085 - i * 0.011) });
-
-  // ── clouds: a few big soft ones low over the bay ─────────────────────────
-  const sky: [number, number, number, number][] = [[-2600, 760, 2300, 0.9], [-300, 1150, 2900, 1], [1900, 640, 2000, 0.8], [3600, 980, 2600, 0.9], [900, 1650, 3400, 0.7], [-4200, 1300, 3000, 0.8]];
-  sky.forEach(([x, y, w, a], i) => {
-    const z = -5600 - (i % 3) * 300;
-    const u: UV = i % 2 ? [k.cloud[2], k.cloud[1], k.cloud[0], k.cloud[3]] : k.cloud;
-    k.X.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + w * 0.3, z], [x - w / 2, y + w * 0.3, z], u, { cell: 9999, flat: c3(1.28 * a, 1.08 * a, 0.96 * a), flatNight: c3(0.2 * a, 0.23 * a, 0.33 * a) });
-  });
   return { lamp };
 }
