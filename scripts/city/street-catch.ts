@@ -72,12 +72,30 @@ const PASS = "p_one", BACK = 8 / 21, GONE = 13 / 21;
 /** The ball is half again as large as the ones that fly about the street. */
 const BIG = 1.5;
 
+/** A football, long and pointed, its nose along +z: brown leather, a white band by each end and the laces on top. */
+function football(night: boolean, keep: Keep): THREE.Group {
+  const paint = (color: string) => keep(new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+  const LONG = 0.82, FAT = 0.4;
+  const wide = (z: number) => FAT * Math.pow(Math.max(0, 1 - (z / LONG) ** 2), 0.9);
+  const skin = (a: number, b: number, out: number) =>
+    keep(new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => a + ((b - a) * i) / 12).map((z) => new THREE.Vector2(wide(z) * out, z)), 14).rotateX(Math.PI / 2));
+  const ball = new THREE.Group();
+  const leather = paint(night ? "#5c2a14" : "#6e3016"), white = paint(night ? "#d9d4c8" : "#fbf6ea");
+  ball.add(new THREE.Mesh(skin(-LONG, LONG, 1), leather), new THREE.Mesh(skin(0.42, 0.52, 1.03), white), new THREE.Mesh(skin(-0.52, -0.42, 1.03), white));
+  const lace = (w: number, l: number, z: number) => {
+    const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, 0.04, l)), white);
+    m.position.set(0, wide(z) + 0.012, z);
+    ball.add(m);
+  };
+  lace(0.04, 0.6, 0);
+  for (const z of [-0.22, -0.07, 0.07, 0.22]) lace(0.2, 0.045, z);
+  return ball;
+}
+
 export function streetCatch(o: {
   light: PeopleLight;
   keep: Keep;
   night: boolean;
-  leather: THREE.Material;
-  shape: THREE.BufferGeometry;
   /** Those at the tailgate: who, where and which way, and how to take the sitting ones out of the picture while they stand. */
   crowd?: { light: PeopleLight; spots: Spot[]; hide(yes: boolean): void };
 }): Catch {
@@ -86,7 +104,7 @@ export function streetCatch(o: {
   const look = { ...found, size: found.size * 1.15, shirt: "#f0b84a", night: { shirt: "#f0b84a" } };
   const group = new THREE.Group();
   const figs = new CityFigures([{ look, x: HOME[0], y: 0, z: HOME[1], turn: 0, pose: "walk" }], o.light, keep, o.night, true);
-  const ball = new THREE.Mesh(o.shape, o.leather);
+  const ball = football(o.night, keep);
   const ring = new THREE.Mesh(keep(new THREE.RingGeometry(1.7, 2.3, 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: "#ffc648", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
   const under = new THREE.Mesh(keep(new THREE.CircleGeometry(1.2, 20).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })));
   ring.visible = false;
@@ -196,7 +214,7 @@ export function streetCatch(o: {
         if (mine) {
           // Walked off with it: the kid has another.
           if (!near(me, 26)) ((mine = false), lower(), home());
-          else (hand(me, ath, ball.position), ball.rotation.set(0, me.heading, 0));
+          else (hand(me, ath, ball.position), ball.rotation.set(-0.35, me.heading - 0.9, 0.5));
         }
         return said;
       }
@@ -240,7 +258,7 @@ export function streetCatch(o: {
       if (!thrown) {
         // Until it is thrown the ball is in your hand.
         hand(me, ath, ball.position);
-        ball.rotation.set(0, me.heading, 0);
+        ball.rotation.set(-0.35, me.heading - 0.9, 0.5);
         if (t - from > OFF + longOf(play) / RUN + 0.6) ((streak = 0), goBack(t));
         return said;
       }

@@ -533,7 +533,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const at = ([[-21.4, -35], [-21, -40.5], [-18.4, -46.4]] as const).map(([x, z]) => spots.findIndex((s) => s.x === x && s.z === z)).filter((i) => i >= 0);
     return {
       light: lit(night ? near(-20, -40) : 0),
-      spots: at.map((i) => ({ ...spots[i]!, x: spots[i]!.x + 1, turn: 1.9 })),
+      // (Up they get and out to the kerb, nearer the play, where the camera has them.)
+      spots: at.map((i, k) => ({ ...spots[i]!, x: -13.5 - (k % 2) * 1.6, y: 0, z: -45 - k * 4.2, turn: 1.9 })),
       hide: (yes: boolean) => {
         for (const i of at) {
           const where = night ? near(spots[i]!.x, spots[i]!.z) : 0;
@@ -606,7 +607,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   group.add(ring);
 
   // The kid with the ball on the road (street-catch.ts).
-  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, });
 
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
