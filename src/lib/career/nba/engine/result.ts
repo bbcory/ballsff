@@ -5,6 +5,7 @@
  * (world/sim.ts), so a simmed game and a played one are counted the same way.
  * Pure.
  */
+import { aimMet } from "../../aim";
 import type { GameResult, GrowthEvent, Level } from "../../contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { rollInjury } from "@/lib/rebuild/nba/league";
@@ -105,6 +106,7 @@ export function finish(game: CareerGame): GameResult {
   if (ask.goals) out.goals = ask.goals.map((x) => (stats[x.k as keyof SimLine] ?? 0) >= x.v);
   const side = e.sides[game.side];
   const told = game.told.result(e.per + 1, side.inp.pl.map((p, i) => ({ id: p.id, name: p.n, min: Math.round(side.st[i]![BX.min]! / 60) })));
-  if (told) out.story = told;
+  const met = game.tune.arcade && ask.aim ? aimMet(ask.aim, stats, told) : undefined;
+  if (told || met !== undefined) out.story = { ...told, ...(met === undefined ? {} : { aim: met }) };
   return out;
 }

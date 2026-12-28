@@ -516,6 +516,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               if (since) turns.push({ words: beat.since.join(" "), box: since });
               if (why) turns.push({ words: beat.why!, box: why });
               if (note) turns.push({ words: own!.note!, box: note });
+              // (The story's own line, before his first snap.)
+              if (sess.reports.length === 0 && ask.note) turns.unshift({ words: ask.note, box: <span className="jp-chip">{ask.note}</span> });
               return (
                 <div className={wrap}>
                   {!called && meter && corner(meter)}

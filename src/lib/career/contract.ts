@@ -396,6 +396,8 @@ export interface Side {
 export interface GameAsk {
   /** A small line the story wants said in the game ("Nickel is in the corner"): once, early, never over the play. */
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   sport: CareerSport;
   mode: GameMode;
   level: Level;
@@ -534,6 +536,13 @@ export interface GameResult {
   story?: GameStory;
 }
 
+/** A stat of his (`stat`), or a teammate (`to`) who scores or catches from his passes: at least `min` of it. */
+export interface GameAim {
+  stat?: string;
+  to?: string;
+  min: number;
+}
+
 /** What a played game can tell the story about him. */
 export interface GameStory {
   /** Teammates he passed to (and the story's own men, passed to or not): passes, baskets that came straight from them, their points, the man's minutes. Most passes first. */
@@ -544,6 +553,10 @@ export interface GameStory {
   drives?: { left: number; right: number };
   /** His first shot of the night. */
   first?: { open: boolean; made: boolean };
+  /** Football, a quarterback: whom he threw to on the snaps he played, and what became of it. Most passes first. */
+  threw?: { id: string; name: string; passes: number; caught: number; yds: number; td: number }[];
+  /** Was the small line's target done (`GameAsk.aim`)? Absent: there was none, or it was not seen. */
+  aim?: boolean;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -567,6 +580,8 @@ export interface Todo {
   kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
   title: string;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   /** For choice/decision/contract: what he can pick. */
   options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
   /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
@@ -604,6 +619,8 @@ export interface Person {
   /** 0…100 where it applies. */
   trust?: number;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
 }
 
 export interface DraftView {
