@@ -10,7 +10,7 @@ import { at, chunk, col, cones, dots, People, softDot, TAU, type Keep, type Lamp
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { CityFigures, facedSpot, strideOf, type Spot } from "./figures";
 import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
@@ -299,11 +299,8 @@ export async function finishPlace(k: Tools, o: {
     return m;
   };
   // The painted crowd has no faces: whoever of them stands where he can walk up is one of the plain ones instead (who is in full, near).
-  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && p.y <= 1.5 && Math.abs(p.x) < 50;
-  const faced = o.folk.filter(close).map((p, n) => {
-    const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
-    return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, ...(p.pose === 1 ? { pose: "sitB" as FigurePose } : {}) };
-  });
+  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && Math.abs(p.x) < 50;
+  const faced = o.folk.filter(close).map(facedSpot);
   const folk = o.folk.filter((p) => !close(p));
   const swaps: Swap[] = [];
   const spots: Spot[] = o.figures.map(([id, x, z, turn, y, pose]) => {

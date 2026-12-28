@@ -25,7 +25,7 @@ import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { facedSpot, CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
@@ -1168,6 +1168,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
       : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
+  // Nobody he can walk up to is painted with no face: each is one of the plain ones instead, on the street, at a window or on a balcony.
+  for (let i = cast.length - 1, n = 0; i >= 0; i--) {
+    const p = cast[i]!;
+    if (Math.abs(p.x) >= 60) continue;
+    const sp = facedSpot(p, n++);
+    spots.push(sp);
+    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose });
+    cast.splice(i, 1);
+  }
   // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
   const sets = new Map<number, Spot[]>();
   for (const sp of spots) {
