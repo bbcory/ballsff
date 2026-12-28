@@ -253,7 +253,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
     S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
     S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
-    S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
+    for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
     S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
