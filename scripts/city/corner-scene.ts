@@ -19,6 +19,7 @@ import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { LID } from "./life";
 import { streetLife } from "./street-life";
+import { closedEnds } from "./ends";
 import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
@@ -609,6 +610,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   fence([cx0, 0.5, -28], [cx0, 0.5, cz1], 6);
   fence([cx0, 0.5, cz1], [cx1, 0.5, cz1]);
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
+  // (Where the street stops, one sees why: ends.ts.)
+  closedEnds({ slab, bar, col, fence, group, keep, night });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
     tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);

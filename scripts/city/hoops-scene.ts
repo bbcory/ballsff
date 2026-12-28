@@ -7,6 +7,7 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
+import { ladderStands } from "./hoops-walk";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { sea, seaY } from "./corner-ground";
@@ -140,6 +141,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     if (night) halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
   }
   // The painter's ladder and tins stay by day: the wall is new since this morning.
+  ladderStands(!night);
   if (!night) {
     for (const d of [0, 1.6]) bar([-19.6, 0.5, -88 - d], [-23.6, 16, -88 - d], 0.12, col("#d9c08a"));
     for (let i = 1; i < 10; i++) bar([-19.6 - i * 0.4, 0.5 + i * 1.55, -88], [-19.6 - i * 0.4, 0.5 + i * 1.55, -89.6], 0.08, col("#d9c08a"));
