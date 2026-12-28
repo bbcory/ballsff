@@ -32,6 +32,12 @@ describe("the main story bar", () => {
     expect(two).toEqual(one);
     expect(one.waits).toBe("The story goes on at the draft.");
   });
+  it("is never a bare 0% in school: it names where he is and what it waits for", () => {
+    const hs = mainStory(save(), [], "hs");
+    expect([hs.chapter, hs.waits]).toEqual(["High school", "It moves when you sign with a college."]);
+    expect(mainStory(save("commit"), [], "hs").waits).toBeUndefined();
+    expect(mainStory(save("commit"), [], "college").chapter).toBe("College");
+  });
   it("does not count a season he sat out whole", () => {
     expect(mainStory(save(), [line("college", 0)], "college").pct).toBe(5);
   });

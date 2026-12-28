@@ -240,7 +240,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   s = led.save;
   if (led.over) {
     const line = k.world.history?.(s.world).find((l) => l.stage === "pro" && l.season === led.over!.y), says = inShort(line, led.over);
-    s = { ...s, story: { ...s.story, queue: [...s.story.queue, { id: `season.${led.over.y}`, kind: "headline", from: "anon", name: "", title: `Season ${led.over.n}`, at: step, when: label, beats: says.map((t) => ({ who: "narrator", name: "", t, id: "narrator" })), tale: { kind: "headline", thread: "season", with: [], brief: true } } as unknown as TaleShow] } };
+    s = { ...s, story: { ...s.story, queue: [...s.story.queue, { id: `season.${led.over.y}`, kind: "headline", from: "anon", name: line?.team ?? "Your season", title: `Season ${led.over.n}`, at: step, when: label, beats: says.map((t) => ({ who: "narrator", name: "", t, id: "narrator" })), tale: { kind: "headline", thread: "season", with: [], brief: true } } as unknown as TaleShow] } };
   }
   const when: When[] = o.games ? ["after-game", "event"] : ["event", "between"];
   // Skipping ahead: what would have been said between games is caught up on too.
