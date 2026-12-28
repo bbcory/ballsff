@@ -87,8 +87,8 @@ export const CHAIR_MOMENTS: Moment[] = [
       narr((n) => `There's a folding chair by the door.${n.tale.seen["nba.call.door"] ? "" : " It's got your name on a strip of tape, stuck over somebody else's."}`),
       nick("Is that you? No, sit down. Sit, sit, I wanna see this."), narr("The door swings open and bangs right into the chair."), nick("Yeah! There it is! It does that every single time."),
       nick("I had that chair two years, man. Most guys get like a month. I'm not bitter, me and that door just got history."),
-      nick("Wait, who's under you on the tape? Oh. Ohh. Kettering."),
       narr("Across the room there's Dez Hollis, gray in his beard, taping his own ankle. He's got the only stall with two hooks."),
+      nick("Wait, who's under you on the tape? Oh. Ohh. Kettering."),
     ],
     choices: [
       pick("who", "\"Who's Kettering?\"", [nick("Yeah, exactly!"), narr("He presses the tape back down real carefully, and for a second he doesn't say anything."), nick("He was nice, man. He had a dog.")], [near(1, SUNNY)]),

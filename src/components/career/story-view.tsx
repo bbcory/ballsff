@@ -176,7 +176,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
             {skip}
           </div>
           <h2>{scene.title}</h2>
-          <small>By {scene.name}</small>
+          {scene.name && <small>By {scene.name}</small>}
           {scene.beats.map((b, i) => (
             <p key={i}>{b.t}</p>
           ))}
