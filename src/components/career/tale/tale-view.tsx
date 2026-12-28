@@ -59,7 +59,8 @@ function useCast({ scene, save, colors }: TaleProps) {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id && !FAR.test(b.id)) names.set(b.id, b.name);
     for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
-    return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name, colors.c));
+    // (Everybody who speaks has a figure: a fifth voice with nobody in the picture was a voice out of the air.)
+    return [...names].slice(0, 6).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
@@ -138,7 +139,9 @@ function Talk(p: TaleProps) {
   const car = set?.key === "car" && cast.length > 1;
   const x = car ? [23, 50] : cast.length > 1 ? [20, 48] : [27];
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
-  const cam = quiet || !l || l.who === "narrator" || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
+  // (The closer spots are at a grown person's head: somebody short, or a voice with nobody in the picture, is seen with everybody.)
+  const short = who >= 0 && (cast[who]!.flat === "kid" || (cast[who]!.who?.face.ht ?? 99) < 62);
+  const cam = quiet || !l || l.who === "narrator" || short || (l.who === "anon" && who < 0) || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
   // (The one in the middle looks at the other while he speaks, and at him otherwise.)
   const toLeft = who === 0 && cast.length > 1 ? cast[1]!.id : null;
   const turns = Object.fromEntries(list.map((p) => [p.id, p.id === "me" || p.id === toLeft ? -TURN : TURN]));

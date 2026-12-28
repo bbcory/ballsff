@@ -349,10 +349,12 @@ const Garage = () => (
     <Art layer="mid">
       <rect x={48} y={200} width={130} height={12} className="counter3" />
       {range(4).map((i) => <rect key={i} x={56 + i * 30} y={168} width={22} height={32} rx={4} className={i % 2 ? "kettle3" : "kettle-b"} />)}
-      <circle cx={300} cy={240} r={48} className="wheel3" />
-      <circle cx={300} cy={320} r={48} className="wheel3" />
-      <path d="M206 120v100" className="pole3" />
-      <circle cx={206} cy={232} r={12} className="bulb3" />
+      {/* A bike hung on the wall. */}
+      <circle cx={246} cy={196} r={32} className="bike-w" />
+      <circle cx={340} cy={196} r={32} className="bike-w" />
+      <path d="M246 196l30-44h46l18 44M276 152l20 44h-50M296 196l26-44M264 146h24M322 152l-4-18h18" className="bike3" />
+      <path d="M200 -10v100" className="pole3" />
+      <circle cx={200} cy={100} r={12} className="bulb3" />
       <ellipse cx={195} cy={560} rx={250} ry={70} className="floor-shade" />
     </Art>
   </>

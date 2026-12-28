@@ -13,7 +13,7 @@ const real = (f: TaleFace) => {
 
 describe("how the story's people look", () => {
   it("everybody is made of parts the game has, and clothes it can keep", () => {
-    expect(TALE_FACES.map((f) => f.id)).toEqual(["bell", "manny", "tay", "amos", "junie", "reyes", "lou", "dez", "nickel", "pike", "vance"]);
+    expect(TALE_FACES.map((f) => f.id)).toEqual(["bell", "manny", "tay", "amos", "junie", "reyes", "lou", "dez", "nickel", "pike", "vance", "junie-grown", "dell"]);
     TALE_FACES.forEach(real);
   });
   it("is found by a line's `who`, however it is written", () => {
