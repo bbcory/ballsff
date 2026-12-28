@@ -58,7 +58,10 @@ vec3 softly(vec3 c, vec3 N) {
   float bright = max(c.r, max(c.g, c.b));
   dark = mix(dark, vec3(1.0), smoothstep(0.95, 1.7, bright));
   vec3 day = vec3(1.0) + uSoftBack * s.g;
-  vec3 night = vec3(1.0) + textureLod(uGlow, p * uGlowBy, 0.0).rgb * uSoftGlow * (1.0 - smoothstep(0.6, 1.4, bright));
+  // (A little light as it is; much of it never more than about twice as bright, and its colour stays.)
+  vec3 g = textureLod(uGlow, p * uGlowBy, 0.0).rgb * uSoftGlow;
+  g /= 1.0 + 0.9 * max(g.r, max(g.g, g.b));
+  vec3 night = vec3(1.0) + g * (1.0 - smoothstep(0.45, 1.1, bright));
   return c * mix(vec3(1.0), dark * mix(day, night, uSoftNight), in_);
 }
 `;
@@ -102,6 +105,8 @@ export function softly(root: THREE.Object3D): void {
 }
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
 export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number)): void {
+  // (For working it out: soft-bake.)
+  if (typeof street === "string") ((globalThis as { SOFTSCENES?: Record<string, THREE.Scene> }).SOFTSCENES ??= {})[street] = scene;
   scene.onBeforeRender = (_r, _s, cam) => {
     const c = cam as THREE.PerspectiveCamera;
     const its = here.get(typeof street === "string" ? street : street());
