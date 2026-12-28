@@ -135,10 +135,10 @@ export const FULL: readonly FullPerson[] = [
  * with a waist or a skirt. The chest stays flat, as everybody's.
  */
 export const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
-const NURSE = wear(["zipped", TEAL, CREAM], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA], { topP: "block", bag: "yes", bagC: CORAL });
+const NURSE = wear(["zipped", TEAL, CREAM], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA], { topP: "block" });
 const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["wrap", SUN, TEAL], { topX: "dots" });
 const LADY = wear(["jacket", ROSE, "#7a3f5c"], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
-const MOE = wear(["tee", SUN, NAVY], ["shorts", NAVY, SUN], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY], { topP: "stripes", chain: "gold" });
+const MOE = wear(["tee", SUN, NAVY], ["shorts", NAVY, SUN], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY], { topP: "stripes" });
 /** Four of the sixteen, in full, for close by. */
 export const NEAR: readonly FullPerson[] = [
   {
@@ -202,7 +202,7 @@ export const NEAR: readonly FullPerson[] = [
  */
 export function styleOf(id: string): { n: number; paint: number; bag: boolean } {
   const n = id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
-  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: [1, 3, 4, 3, 2, 0, 4, 3][n % 8]!, bag: n % 3 === 0 };
+  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: [1, 3, 4, 3, 2, 0, 4, 3][n % 8]!, bag: n % 6 === 0 };
 }
 
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */

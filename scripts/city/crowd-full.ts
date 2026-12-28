@@ -13,14 +13,14 @@ const WINDOW = wear(["ltee", OLIVE, SAND], ["cargo", SLATE, INK], ["boots", SAND
 const SHOPPER = wear(["tee", ROSE, CREAM], ["jeans", DENIM, SAND], ["runner", WHITE, ROSE, WHITE], ["bucket", CREAM, ROSE], { glasses: "shades", glassC: INK, topX: "checks", bag: "yes", bagC: TEAL });
 const PASSER = wear(["tank", CORAL, CREAM], ["shorts", INK, CORAL], ["hightop", WHITE, CORAL, SAND], ["none", CORAL, CREAM], { number: true, band: "thin", bandC: CREAM, socks: "high", sockC: WHITE });
 const CATCHER = wear(["tee", TEAL, SEA], ["shorts", SLATE, TEAL], ["hightop", TEAL, CREAM, WHITE], ["none", TEAL, SEA], { wrist: "both", wristC: SEA });
-const LEANER = wear(["hoodie", OLIVE, CREAM], ["joggers", SAND, OLIVE], ["court", CREAM, OLIVE, SAND], ["phones", CREAM, OLIVE], { topX: "split", bag: "yes", bagC: BRICK, front: "wave", printC: CREAM });
+const LEANER = wear(["hoodie", OLIVE, CREAM], ["joggers", SAND, OLIVE], ["court", CREAM, OLIVE, SAND], ["phones", CREAM, OLIVE], { topX: "split", front: "wave", printC: CREAM });
 const BARBER = wear(["jacket", WHITE, WHITE], ["longs", SLATE, INK], ["court", INK, WHITE, WHITE], ["none", NAVY, WHITE], { glasses: "square", glassC: INK });
 const CLIENT = wear(["tee", SAND, BROWN], ["jeans", DENIM, SAND], ["runner", WHITE, DENIM, WHITE], ["none", SAND, BROWN]);
 // The two who are always in the other chairs: one for you (the town's coral and teal, on their sleeve), one never (grey, buttoned up).
 const CHEERS = wear(["vest", CORAL, TEAL], ["track", TEAL, CORAL], ["runner", WHITE, CORAL, TEAL], ["cap", TEAL, CORAL], { wrist: "both", wristC: CORAL });
 const NEVER = wear(["zipped", SLATE, INK], ["longs", INK, SLATE], ["court", BROWN, INK, SAND], ["none", SLATE, INK], { glasses: "square", glassC: INK });
 const TURNED = wear(["tank", CREAM, BRICK], ["longs", BRICK, CREAM], ["hightop", BRICK, CREAM, SAND], ["wrap", TEAL, CREAM], { chain: "gold" });
-const BUSKER = wear(["ltee", CREAM, OLIVE], ["jeans", SLATE, SAND], ["boots", BROWN, INK, SAND], ["bandana", BRICK, CREAM], { glasses: "round", glassC: BROWN, topX: "plaid", chain: "silver" });
+const BUSKER = wear(["ltee", CREAM, OLIVE], ["jeans", SLATE, SAND], ["boots", BROWN, INK, SAND], ["bandana", BRICK, CREAM], { glasses: "round", glassC: BROWN, topX: "plaid" });
 const HOOPER = wear(["tank", NAVY, SUN], ["shorts", SUN, NAVY], ["hightop", SUN, NAVY, WHITE], ["none", SUN, NAVY], { number: true, wrist: "right", wristC: SUN });
 const BENCH = wear(["zipped", SEA, TEAL], ["track", NAVY, SEA], ["runner", CORAL, WHITE, WHITE], ["cap", SEA, NAVY]);
 
