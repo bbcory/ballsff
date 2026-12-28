@@ -96,7 +96,7 @@ export const fans = (w: HoopsWorld, _log: Log, mult: number) => {
 export function turn(w: HoopsWorld, id: string, lines: string[], more: [boolean, string][] = []) {
   const kept = w.lines;
   if (kept) {
-    const open = (list: [string, string][]) => list.filter(([k]) => (kept[k]?.[0] ?? 0) < 3 && kept[k]?.[1] !== w.season);
+    const open = (list: [string, string][]) => list.filter(([k]) => (w.sight ? !kept[k] || w.season - kept[k][1] >= 10 : (kept[k]?.[0] ?? 0) < 3 && kept[k]?.[1] !== w.season));
     const all = open([
       ...more.flatMap(([ok, t], i): [string, string][] => (ok ? [[`${id}+${i}`, t]] : [])),
       ...lines.map((_, i): [string, string] => {

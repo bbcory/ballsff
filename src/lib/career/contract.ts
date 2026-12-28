@@ -181,6 +181,8 @@ export type Tier = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface CareerPlayer {
   id: string;
+  /** Made with the arcade look since the mends from two whole readings: what they change is for these careers only. */
+  sight?: true;
   first: string;
   last: string;
   nick?: string;

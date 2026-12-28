@@ -73,12 +73,16 @@ export interface NewPlayer {
   gear: CareerPlayer["gear"];
 }
 /** `year`: startYear(sport, nextDraft(sport, today)). */
+/** Draft night and the way into camp: the screen opens these by itself, so their news waits behind them. */
+export const opensAtOnce = (id: string) => /^(nfl|nba)\.call\.(night-|bus$|door$|drive$)/.test(id);
+
 export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number, one = false): CareerSave {
   const t = k.engine.tables[n.build.pos];
   if (!t) throw new Error("That position isn't ready yet.");
   const age = 17;
   const player: CareerPlayer = {
     id: `me-${seed.toString(36)}`,
+    ...(one ? { sight: true as const } : {}),
     first: n.first,
     last: n.last,
     ...(n.nick ? { nick: n.nick } : {}),
@@ -117,6 +121,8 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
+  // (The story's own conditions can only ask a flag.)
+  if (one) save.story.flags["sight"] = true;
   const begun = (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "begin") ?? s, { ...save, storyMode: "light" });
   // (Football: a career made with the arcade look has the rookie season as well.)
   const marked = one && sport === "nfl" ? (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "arcade") ?? s, begun) : begun;
@@ -142,7 +148,15 @@ function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step:
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
-  return facts.length ? { ...s, facts: [...s.facts, ...facts.map((f) => ({ ...f, s: season, at: s.story.step + 1 }))] } : s;
+  if (!facts.length) return s;
+  const out = [...s.facts];
+  for (const f of facts) {
+    // (A starting spot won or lost is news once a season; after that it happens without a line.)
+    const told = !!s.player.sight && (f.k === "starter" || f.k === "benched") && out.some((x) => x.k === f.k && x.s === season && x.t);
+    const { t, ...quiet } = f;
+    out.push({ ...(told ? quiet : { ...quiet, ...(t === undefined ? {} : { t }) }), s: season, at: s.story.step + 1 });
+  }
+  return { ...s, facts: out };
 }
 /** Takes what the world gave back into the save. */
 function take(k: Kit, s: CareerSave, step: Step<unknown>, extra: Fact[] = []): CareerSave {

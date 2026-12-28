@@ -26,10 +26,12 @@ const either = (id: string, t: Test, c: Omit<TaleChoice, "id" | "if" | "do">, ye
   { ...c, id, if: not(t), do: no },
 ];
 
-const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud" })];
+/** Careers made since the mends sign once, at signing day: the friend's table stops before the pen. */
+const sight: Test = (n) => !!n.save.player.sight;
+const signing: TaleLine[] = [dad("They spelled it right. That's a good school.", { mood: "proud", if: (n) => !n.save.player.sight })];
 /** "Mom" or "Dad", as this career has it. */
 const folk = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Dad";
-const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`);
+const read: TaleLine = see((n) => `${folk(n)} reads it upside down, from across the table.`, { if: (n) => !n.save.player.sight });
 type End = "came" | "bags" | "away" | "stopped" | "left";
 const goes = (end: End): TaleEffect[] => [
   { world: "friend.road", value: end },
@@ -237,11 +239,13 @@ export const FIVE: Moment[] = [
     id: "nfl.friend.the-table", thread: "friend.five", must: true, lapses: ["say.own", "say.no", "say.claps"], kind: "talk", when: "event", stage: ["hs"], place: "field", title: "The table",
     if: all(signed, road("")),
     lines: [
-      see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`),
+      see((n) => `A folding table on the fifty-yard line. You have the pen. ${folk(n)} is beside you.`, { if: not(sight) }),
+      see((n) => `A folding table on the fifty-yard line. Somebody has gone to find the pen. ${folk(n)} is beside you.`, { if: sight }),
       see((n) => `${names(n).first} is at the other end of the table with a paper of his own.`, { if: somewhere }),
       him((n) => `${friendAt(n)}. It's four hours from yours. I checked. Twice. In both directions, in case it was shorter one way.`, { if: somewhere, mood: "proud" }),
       see((n) => `${names(n).first} is standing behind the cameras.`, { if: nowhere }),
-      him("Sign it. Don't look at me, sign it. I'm fine. I've got a very full day of being fine.", { if: nowhere, mood: "hurt" }),
+      him("Sign it. Don't look at me, sign it. I'm fine. I've got a very full day of being fine.", { if: all(nowhere, not(sight)), mood: "hurt" }),
+      him(() => "Sit down. Don't look at me, go and sit down. I'm fine. I've got a very full day of being fine.", { if: all(nowhere, sight), mood: "hurt" }),
     ],
     choices: [
       sign("come.close", COME, all(somewhere, near(5)), [see("He folds his own paper in half."), him("Four hours was too far anyway.", { mood: "proud" })], "came"),

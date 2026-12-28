@@ -128,7 +128,8 @@ export const SHARED_CHAPTER: Scene[] = [
     ],
     choices: [
       { id: "shred", t: "We can throw the folder out.", then: [{ who: "parent", t: "I'm keeping the folder. I want to look at it sometimes and not need it." }], do: [{ rel: "parent", by: 10 }, { flag: "folder", is: true }] },
-      { id: "first", t: "It's just the first one.", then: [{ who: "parent", t: "Not to me it isn't. Let me have this one for a minute." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "first", t: "It's just the first one.", if: [{ any: [{ noFlag: "sight" }, { count: "offer", lte: 1 }] }], then: [{ who: "parent", t: "Not to me it isn't. Let me have this one for a minute." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "letter", t: "It's just a letter.", if: [{ flag: "sight" }, { count: "offer", gte: 2 }], then: [{ who: "parent", t: "Not to me it isn't. Let me have this one for a minute." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
       { id: "hug", t: "Say nothing", then: [{ who: "narrator", t: "Neither of you says anything for a while. Dinner burns." }], do: [{ rel: "parent", by: 8 }] },
     ],
   },
