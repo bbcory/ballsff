@@ -447,7 +447,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // The coral house, Number 14: the way in to the flats, DRIP SHOP, and FRESH CUTS on the corner.
   pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(1.5, 1.8, 2.0)), pane(DRIP, 1, 1.2, c3(0.95, 1.2, 1.4))], { cell: 3, glow: c3(1.8, 2.0, 2.2) });
-  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
+  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 4.96, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
   await rest();
   // Where a foot of the street's z lies in each of the two pictures (20 dots a foot).
   const dz = (px: number) => -18 - px / 20;

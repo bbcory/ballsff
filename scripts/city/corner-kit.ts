@@ -260,7 +260,7 @@ export class Atlas {
   private y = 0;
   private row = 0;
   /** Where on the sheet there is window glass (rooms.ts). */
-  private readonly panes: [number, number, number, number][] = [];
+  private readonly panes: [number, number, number, number, number][] = [];
   constructor(
     readonly w: number,
     readonly h: number,
