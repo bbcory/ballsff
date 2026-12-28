@@ -3,6 +3,7 @@
  * One picture maker, one player: he keeps on what he put on at DRIP SHOP. Coral Street is there first and can be walked at once; the other two streets are
  * built behind it, then the football part. Where the streets meet is here, pure and tested (town.test.ts); the page is town-page.ts.
  */
+import { softly } from "./soft";
 import type * as THREE from "three";
 import type { Picture } from "@/components/rebuild/nba/gameday/picture";
 
@@ -98,6 +99,8 @@ export const comesOut = (from: Part, to: Part, x: number): number => (to !== "co
  */
 export async function shadersOf(r: THREE.WebGLRenderer, into: THREE.WebGLRenderTarget | null, what: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene): Promise<void> {
   const began = performance.now();
+  // (Dark corners: the last line of every shader, put in before it is made. soft.ts)
+  softly(what);
   r.setRenderTarget(into);
   const built = r.compileAsync(what, cam, scene);
   r.setRenderTarget(null);
