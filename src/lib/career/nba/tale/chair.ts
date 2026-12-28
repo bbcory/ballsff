@@ -247,7 +247,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       nick("It's the day they have to say. If they keep me past it, I get the whole year. Before that they just go \"Hey, Santiago.\" And that's it."), nick("Nobody calls me Santiago."),
     ],
     choices: [
-      pick("fine", "\"You'll be fine.\"", [nick("Yeah."), narr("He looks out of the window for a whole block."), nick("Kettering was fine.")], [near(1, SUNNY)]),
+      pick("fine", "\"You'll be fine.\"", [nick("Yeah."), narr("He looks out the window for a whole block."), nick("Kettering was fine.")], [near(1, SUNNY)]),
       pick("need", "\"What do they need to see?\"", [nick("I don't, honestly? If I knew I'd be doing it. Threes. Not fouling. Being a nice guy, which, I'm killing that one.")], [rate(1, SUNNY)]),
       pick("help", "\"Do you want help?\"", [nick("From a ROOKIE?"), narr("A long pause."), nick("Kick it out to the corner. If I'm in the corner. I'll be in the corner.")], [near(2, SUNNY), note("corner")]),
     ],
@@ -384,8 +384,8 @@ export const CHAIR_MOMENTS: Moment[] = [
     place: "home",
     lines: [
       narr("The big screen at Lou's."),
-      say(QUADE, "I said it in June and I'll say it on a Tuesday: a house built on jump shots is a house with no kitchen. This young man has a lovely front door.", (n) => pts(n) < 15),
-      say(QUADE, "People forget, and I do not forget, that I was the FIRST to say this young man had a lovely front door.", (n) => pts(n) >= 15),
+      say(QUADE, "I said it in June and I'll say it on a Tuesday: a house built on jump shots is a house with no kitchen. This young man has a beautiful front door.", (n) => pts(n) < 15),
+      say(QUADE, "People forget, and I do not forget, that I was the FIRST to say this young man had a beautiful front door.", (n) => pts(n) >= 15),
       lou("My counter believes him. Till you show them, they believe him. And he owes me for two sandwiches."),
     ],
   }),
@@ -395,7 +395,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     choices: [
       pick("back", "\"I'll get it back.\"", [lou("Get it hot. It's no good cold.")], [near(1, LOU), note("off-board")]),
       pick("now", "\"Put it back now.\"", [lou("Exact change.")], [near(-1, LOU), note("off-board")]),
-      pick("earned", "\"He earned it.\"", [lou("He cried on my counter. That's not earning, but I gave it him.")], [rate(1, LOU), note("off-board")]),
+      pick("earned", "\"He earned it.\"", [lou("He cried on my counter. That's not earning, but I gave it to him.")], [rate(1, LOU), note("off-board")]),
     ],
   }),
   scene("town", "earned-back", "moment", "after-game", all(rookie, mark("off-board"), (n) => !!n.last?.won && pts(n) >= 12), {
@@ -501,7 +501,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     choices: [
       pick("retire", "\"They want you to retire.\"", [narr("He is quiet for a long time."), dez("Thank you for not making it pretty.")], [rate(2, DEZ), note("plain")]),
       pick("want", "\"They want to know what you want.\"", [dez("They don't. You do."), narr("A long pause."), dez("One more year. Somewhere. I want to be bad at it one more year.")], [near(3, DEZ), note("one-more")]),
-      pick("else", "Talk about anything else.", [narr("He lets you. At the door:"), dez("When you do get round to it, I already know.")], [near(1, DEZ)]),
+      pick("else", "Talk about anything else.", [narr("He lets you. At the door:"), dez("When you do get around to it, I already know.")], [near(1, DEZ)]),
     ],
   }),
   scene("town", "wall", "talk", "between", all(over), {
