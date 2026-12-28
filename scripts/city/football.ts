@@ -14,7 +14,7 @@ import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
-import { throwOut } from "./room-ready";
+import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
@@ -96,6 +96,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
     },
     // (In the town the materials stay: room-ready.ts.)
     gone: () => throwOut(trash, town.on),
+    aside: () => offChip(trash, scene),
   };
 }
 /** (In the town it is built once somebody walks toward it: town.field, below.) */
@@ -235,7 +236,10 @@ if (town.on) {
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
     },
-    gone: () => now.gone(),
+    // (Let go of here too: held in `now`, all its shapes stayed until the next one was built.)
+    gone: () => (now?.gone(), (now = null as never)),
+    aside: () => now?.aside(),
+    back: () => seen(),
   };
   /** Drawn whole before anybody sees it, as Hoops Street: what a first picture costs is paid here. (hoops.ts draws Coral Street again after it.) */
   const seen = () => {

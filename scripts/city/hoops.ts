@@ -7,7 +7,7 @@ import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
-import { throwOut } from "./room-ready";
+import { offChip, throwOut } from "./room-ready";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -119,8 +119,9 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    // (`back`: only off the graphics chip for now, to be drawn again: its materials keep their pictures.)
-    gone: (back = false) => (back ? trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) : throwOut(trash, true)) };
+    gone: () => throwOut(trash, true),
+    // (Only off the graphics chip for now, to be drawn again.)
+    aside: () => offChip(trash, scene) };
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
@@ -455,24 +456,17 @@ if (LIVE) {
       town.aside = () => {
         if (gone || town.at !== "coral" || building || nextId !== "coral") return;
         gone = beside;
-        if (gone === "field") town.field?.gone();
-        else now.gone(true);
+        if (gone === "field") town.field?.aside();
+        else now.aside();
       };
       town.back = () => {
         const was = gone;
         if (!was) return;
         gone = null;
-        if (was === "hoops") {
-          seen(now);
-          town.draw?.();
-          return;
-        }
-        // (The football part is built again piece by piece while he stands outside the door.)
-        building = "street";
-        void town.field?.build(breath()).then(() => {
-          building = null;
-          town.draw?.();
-        });
+        // (Nothing is built again: it goes back up to the graphics chip, in one picture nobody sees.)
+        if (was === "hoops") seen(now);
+        else town.field?.back();
+        town.draw?.();
       };
     }
     if (town.on)

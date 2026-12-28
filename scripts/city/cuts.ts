@@ -32,6 +32,11 @@ const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;
   #beards button{padding:4px 10px;min-height:44px}
   #out{position:absolute;left:8px;top:8px;min-width:64px;min-height:44px}
   @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button canvas{width:48px;height:48px}button{min-width:48px}}`;
+/**
+ * The haircut pictures of the last visit: small drawings, and good again as long as he looks and dresses the same. Made anew each time, eight
+ * heads were built and thrown away at every visit, the most of all that was left lying in memory.
+ */
+let shelf: { of: string; made: HTMLCanvasElement[] } | null = null;
 /** He stands at the door: what only the chair needs (him at his finest) is asked for now, not once he has tapped. */
 export const cutsAhead = (wear: Outfit): void => void loadFull([0], piecesOf(wear)).catch(() => undefined);
 /**
@@ -235,7 +240,13 @@ function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
 /** The pictures of the cuts: empty at first, drawn one by one once the door is open. Each is on its button and on the walls. */
 const SIDE = 112;
-const pictures = CUTS.map(() => {
+const looks = JSON.stringify([more.own?.look ?? null, wears[0], me.beard]), kept = shelf?.of === looks ? shelf.made : null;
+const pictures = CUTS.map((_, i) => {
+  if (kept) {
+    const t = new THREE.CanvasTexture(kept[i]!);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return { c: kept[i]!, t };
+  }
   const c = Object.assign(document.createElement("canvas"), { width: SIDE, height: SIDE }), x = c.getContext("2d")!;
   x.fillStyle = CREAM;
   x.fillRect(0, 0, SIDE, SIDE);
@@ -365,6 +376,7 @@ async function put(kind: "hair" | "beard", id: string) {
  * they are painted by the very shaders the room has, and none is made for them.
  */
 const poster = async () => {
+  if (kept) return;
   // (From his finest, if that comes soon: at this size one hardly sees which. A slow line never leaves the buttons empty.)
   await Promise.race([finest.catch(() => undefined), wait(3000)]);
   if (left) return;
@@ -406,6 +418,7 @@ const poster = async () => {
     shot.remove(o.ath.root);
     o.gone();
   }
+  if (fine) shelf = { of: looks, made: pictures.map((p) => p.c) };
 };
 const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly HTMLCanvasElement[]) => {
   const el = sh.getElementById(id)!;
@@ -441,7 +454,7 @@ sh.getElementById("out")!.addEventListener("click", () => {
 });
 
 let drag: number | null = null;
-r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));
+r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX), { signal: off.signal });
 addEventListener("pointerup", () => (drag = null), { signal: off.signal });
 addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); }, { signal: off.signal });
 addEventListener("resize", size, { signal: off.signal });
@@ -539,6 +552,9 @@ return () => {
   r.dispose();
   r.forceContextLoss();
   forget();
+  // (Whoever still holds one of these drawings, the graphics chip or the shelf, would hold every button beside it and with it the room.)
+  r.domElement.remove();
+  for (const p of pictures) (p.c.remove(), p.t.dispose());
   shell.remove();
 };
 }

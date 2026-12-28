@@ -68,6 +68,17 @@ export function forgetful(r: THREE.WebGLRenderer): () => void {
 }
 
 /**
+ * A street that is put aside while he is in a room, and comes back: its shapes and pictures leave the graphics chip, and only that. Who stands
+ * in it, what its day tells it and the numbers of its things stay. (Cleared away as if for good, Hoops Street came back without its people.)
+ * The next picture of it brings all of it up again.
+ */
+export function offChip(trash: readonly { dispose(): void }[], scene: THREE.Object3D): void {
+  const all = new Set<{ dispose(): void }>(trash.filter((o) => (o as { isBufferGeometry?: boolean }).isBufferGeometry || (o as { isTexture?: boolean }).isTexture));
+  scene.traverse((o) => void ((o as THREE.Mesh).isMesh && all.add((o as THREE.Mesh).geometry)));
+  for (const o of all) o.dispose();
+}
+
+/**
  * A street is thrown away. `stay`: its materials are kept (with the last of a kind its shader would go, to be worked out
  * again for the next street), but they let go of its pictures. The renderer remembers every one of them, and each held
  * what was painted for its whole street, about 45 MB, one more for every street ever thrown away.
