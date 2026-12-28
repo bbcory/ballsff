@@ -204,8 +204,8 @@ export function follow(w: HoopsWorld) {
   if (me && me.t >= 0) {
     if (tw.mine !== undefined && tw.mine !== me.t) tw.went = { from: tw.mine, to: me.t, s: w.season };
     tw.mine = me.t;
-    if (me.s.gp >= 15) {
-      const avg = (x: NPlayer) => (x.s.gp >= 10 ? x.s.pts / x.s.gp : 0);
+    if ((me.s?.gp ?? 0) >= 15) {
+      const avg = (x: NPlayer) => ((x.s?.gp ?? 0) >= 10 ? x.s.pts / x.s.gp : 0);
       tw.top = !w.lg.players.some((x) => x.t === me.t && x !== me && avg(x) >= avg(me));
     }
   }
