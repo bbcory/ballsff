@@ -48,7 +48,7 @@ const FOLDS = /* glsl */ `
 
 const LAST = /* glsl */ `
 {
-  float ndv = saturate( dot( normal, normalize( vViewPosition ) ) ), edge = pow( 1.0 - ndv, 2.2 );
+  float ndv = saturate( dot( normal, normalize( vViewPosition ) ) ), edge = pow( 1.0 - ndv, 2.2 ) * ( 1.0 - 0.85 * smoothstep( 0.55, 0.9, normal.y ) ); // (not on what faces the sky: a brim edge-on lit up like a lamp)
   // Shade under, light over: the body reads round.
   outgoingLight *= 0.80 + 0.30 * saturate( normal.y * 0.55 + normal.x * -0.25 + 0.6 );
   if ( cityCloth > 0.0 ) {
@@ -97,6 +97,6 @@ export function finish(root: THREE.Object3D): void {
         .replace("#include <normal_fragment_maps>", MARK)
         .replace("#include <opaque_fragment>", LAST);
     };
-    m.customProgramCacheKey = () => `${key}+city-5`;
+    m.customProgramCacheKey = () => `${key}+city-6`;
   });
 }
