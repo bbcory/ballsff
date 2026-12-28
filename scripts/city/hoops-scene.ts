@@ -26,6 +26,7 @@ import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
+import { Shine, shines } from "./shine";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
 const R = Math.PI / 2;
@@ -446,9 +447,11 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
-  await streetFront(k, "hoops", rest);
+  const glossy = shines() ? new Shine(k.H) : undefined;
+  await streetFront({ ...k, S: glossy }, "hoops", rest);
   figures.push(...FRONT_WHO.hoops);
   const made = await finishPlace(k, {
+    ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,
     live: o.live,
@@ -680,7 +683,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
-  await streetFront(k, "gym", rest);
+  const glossy = shines() ? new Shine(k.H) : undefined;
+  await streetFront({ ...k, S: glossy }, "gym", rest);
   doors(k, k.D, GYM_DOORS, night);
   gymFine(k.U);
   closeStart(k, 26);
@@ -727,6 +731,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { x0: 28, x1: 88, z0: -146, z1: -134 },
   ];
   const p = await finishPlace(k, {
+    ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,
     live: o.live,
