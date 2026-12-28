@@ -15,6 +15,7 @@ import { behind } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
+import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
@@ -26,6 +27,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
 import { louStand } from "./lou-stand";
+import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
 import { takeSolids } from "./solids";
@@ -93,6 +95,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   let T = new Twin(H);
   let F = new Faces(H);
   const C = new Faces(H);
+  /** Awnings and what hangs over a counter: they thin away when they stand between the camera and him. */
+  const ROOF = new Faces(H);
   const X = new Faces(H);
   const sheet = o.shared?.sheet ?? new Atlas(2048, 2048);
   const L = o.shared?.L ?? walls(sheet);
@@ -192,8 +196,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
         [p[0] + out[0], p[1] - drop, p[2] + out[2]],
         [q[0] + out[0], q[1] - drop, q[2] + out[2]],
       ];
-      F.quad(p2, q2, q, p, uv, { cell: 5, k: 1.15 });
-      F.wall([p2[0], p2[1] - 0.8, p2[2]], [q2[0], q2[1] - 0.8, q2[2]], 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
+      ROOF.quad(p2, q2, q, p, uv, { cell: 5, k: 1.15 });
+      ROOF.wall([p2[0], p2[1] - 0.8, p2[2]], [q2[0], q2[1] - 0.8, q2[2]], 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
     }
     H.blocks.push({ x0: Math.min(a[0], a[0] + out[0], b[0]), x1: Math.max(a[0], a[0] + out[0], b[0]), y0: a[1] - drop, y1: a[1], z0: Math.min(a[2], b[2], a[2] + out[2]), z1: Math.max(a[2], b[2], a[2] + out[2]) });
   };
@@ -265,6 +269,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (pit) pits.push([x, z]);
   };
 
+  // A cat on an upturned crate against the Shoe Wall.
+  slab(-23.9, -22.2, 0.5, 2.3, 5.2, 7.1, col("#b0844f"));
+  slab(-22.19, -22.15, 0.9, 1.9, 5.45, 6.85, col("#7a5a34"));
+  cat({ bar, ball }, [-23, 2.3, 6.15], 1.4, "#4a4e59");
   await rest();
   // ── the left side of Coral Street ───────────────────────────────────────
   const CREAM = col("#f1e2c2");
@@ -501,7 +509,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   slab(-24.5, -23.8, 12.7, 13.3, -66, -18, STONE);
   tube(-23.62, -65.4, 0.5, 42.5, 0.2, 0.2, col("#7d6a5c"));
   block({ x0: -64, x1: -24, y0: 0, y1: 43, z0: -66, z1: -18 }, false);
-  awning([-24, 13.6, -43], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
+  awning([-24, 13.6, -42], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
   for (const z of [-43.4, -54.5, -65.6]) bar([-24, 14.6, z], [-19.1, 11.7, z], 0.06, col("#2b2f36"));
   await rest();
   // On its roof: somebody's garden with a sunshade, a dish, and a kite that got caught on the aerial.
@@ -519,7 +527,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   C.quad([-26.3, 49, -59.4], [-26.3, 49, -59.9], [-26.3, 52.4, -60.3], [-26.3, 52.4, -59.8], K.cloth, { tint: col("#c8423a"), cell: 9, sway: [0.5, 0.1], k: 1.25 });
   await rest();
   // The barber's pole, turning.
-  tube(-23.3, -42, 4.6, 7.6, 0.34, 0.34, col("#f6efe2"));
+  tube(-23.3, -42, 4.6, 7.6, 0.34, 0.34, col("#f6efe2"), { glow: c3(1.5, 1.45, 1.35), dayGlow: col("#f6efe2") });
   for (let k = 0; k < 5; k++) tube(-23.3, -42, 4.8 + k * 0.56, 5.08 + k * 0.56, 0.36, 0.36, col(k % 2 ? "#27324f" : "#c8423a"));
   ball(-23.3, 7.8, -42, 0.42, col("#c9cdd2"), {}, 0);
   ball(-23.3, 4.4, -42, 0.42, col("#c9cdd2"), {}, 0);
@@ -554,9 +562,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x0, x1, y0, y1, z] = [-23.2, -15.6, 12.6, 31.2, -100.4];
     const iron = col("#23302f");
     slab(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.5, z - 0.05, col("#1b2140"));
-    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(2.6, 2.3, 1.7) });
+    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(1.3, 1.15, 0.85) });
     for (const y of [y0 + 2, y1 - 2]) bar([-24.4, y, z - 0.3], [x0, y, z - 0.3], 0.12, iron);
-    if (night) halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.85, 0.62, 0.3) });
+    if (night) halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.45, 0.33, 0.16) });
   }
   F.wall([-24, 0.5, -135], [-24, 0.5, -190], 11.5, L.white, { cell: 6, tint: CREAM });
   flats([-24, 12, -100], [-24, 12, -190], 12, 2, 10, 8, L.creamBay, 0.7, 5);
@@ -577,6 +585,21 @@ export async function corner(o: CornerOf): Promise<Corner> {
           C.wall([u[0] + out.x, y + 1.8, u[2] + out.z], [v[0] + out.x, y + 1.8, v[2] + out.z], 1.15, K.bush, { cell: 9, sway: [0.02, 0.03], k: 1.15 });
         }
       }
+    for (let f = 0; f < 2; f++)
+      for (let i = 0; i < n; i++) {
+        const [p, r] = [mid(a, b, (i + 0.24) / n), mid(a, b, (i + 0.76) / n)];
+        const y = 12 + f * 10;
+        const out = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().cross(up);
+        if ((i + f) % 2 === 0) awning([p[0], y + 9.3, p[2]], [r[0], y + 9.3, r[2]], [out.x * 1.9, 0, out.z * 1.9], 1.2, i % 4 < 2 ? L.awnTeal : L.awnCoral);
+        else if (f === 1) {
+          ledge(p, r, y + 1.2, y + 1.55, 0, 1.6, col("#e9dcc6"));
+          ledge(p, r, y + 3.9, y + 4.1, 1.45, 1.6, col("#2b2f36"));
+          for (let q = 0; q <= 6; q++) {
+            const at6 = mid(p, r, q / 6);
+            bar([at6[0] + out.x * 1.52, y + 1.55, at6[2] + out.z * 1.52], [at6[0] + out.x * 1.52, y + 3.9, at6[2] + out.z * 1.52], 0.05, col("#2b2f36"));
+          }
+        }
+      }
     ledge(a, b, 11.55, 12.05, 0, 0.6, STONE);
     ledge(a, b, 21.8, 22.15, 0, 0.3, STONE);
   }
@@ -585,6 +608,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(-64, -23.6, 31.6, 33, -100.9, -99.6, STONE);
   block({ x0: -64, x1: -24, y0: 0, y1: 32, z0: -190, z1: -100 }, false);
   awning([-24, 12.4, -100], [-24, 12.4, -135], [6, 0, 0], 2.1, L.awnTeal);
+  creamFront({ group, night, slab, ledge, cloth: (a, b, c, d, tint) => C.quad(a, b, c, d, K.cloth, { tint, cell: 9, sway: [0.35, 0.08], k: 1.2 }) });
+  awning([-24, 11.9, -137], [-24, 11.9, -154], [2.6, 0, 0], 1.0, L.awnCoral);
 
   await rest();
   // ── the right side ──────────────────────────────────────────────────────
@@ -597,10 +622,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
   louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
   for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) tube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
-  F.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
-  F.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  ROOF.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
   awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-4, 0, 0], 1.6, L.awnRed);
   awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 4], 1.6, L.awnRed);
@@ -788,8 +813,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(x - r, x + r, y0, y1, z1 - r, z1 + r, c, more);
   };
   tubes(0.06, col("#b9a6ac"));
-  const neonT = own(() => tubes(0.085, c3(1.0, 0.4, 0.5), { glow: c3(5.5, 1.3, 2.2), dayGlow: c3(1.45, 0.55, 0.7) }));
-  if (night) halos.push({ at: [-23.2, 5.2, -50.6], size: 10, kind: 0, c: c3(0.3, 0.07, 0.12) });
+  const neonT = own(() => tubes(0.085, c3(1.0, 0.4, 0.5), { glow: c3(3.8, 0.9, 1.5), dayGlow: c3(1.45, 0.55, 0.7) }));
+  if (night) halos.push({ at: [-23.2, 5.2, -50.6], size: 10, kind: 0, c: c3(0.17, 0.04, 0.07) });
   await rest();
   // DRIP SHOP's door: a glass leaf on the wall line that swings out over the step now and then, as if somebody had just gone in.
   const HINGE: V3 = [-23.92, 0, -18 - (DRIP.panes[1]![0] + DRIP.panes[1]![2]) / 20];
@@ -797,7 +822,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x, z1, z0] = [HINGE[0], HINGE[2], -18 - DRIP.panes[1]![0] / 20];
     const [y0, y1] = [0.82, 0.5 + 12.5 * (1 - DRIP.panes[1]![1] / 260)];
     const blue = col("#39c6ea");
-    slab(x - 0.05, x + 0.05, y0 + 0.3, y1 - 0.3, z1 + 0.3, z0 - 0.3, col("#cfeef7"), { glow: c3(0.9, 1.3, 1.5) });
     slab(x - 0.09, x + 0.09, y0, y0 + 0.3, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y1 - 0.3, y1, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y0, y1, z1, z1 + 0.3, blue);
@@ -923,7 +947,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
-  behind({ night, T, F, halos, farBlock: L.farBlock });
+  behind({ night, T, halos });
   const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
@@ -958,9 +982,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     // (Nobody stands in the line of sight behind your head: two there read as one body in another.)
     ["student", -2.5, -75, R, 0, "walk"],
     ["fisher", 9, -206, R, 0.5, "walk"],
-    ["hooper", 14.2, -44, R, 0.5],
     night ? ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"] : ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
-    ["busker", -15, -60.7, 0.2, 0.5],
     night ? ["teen", 15.4, -45, R, 0.5] : ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     night ? ["shopkeeper", -19, -106, 0.2, 0.5] : ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
   ];
@@ -988,9 +1010,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // ── the small things that make it somebody's street ──
   await rest();
-  // In FRESH CUTS: somebody in the middle chair under a white cape, the barber behind him.
-  stand(-27.1, 2.2, -50.65, Math.PI / 2, "#f6efe2", "#f6efe2", 1, 0.98);
-  stand(-28.5, 0.5, -51.4, Math.PI / 2 - 0.3, "#27324f", "#20242c", 0, 1.02);
   await rest();
   // On her balcony over the barber's, Mrs. upstairs waters the pots: the can tipped, a thread of water.
   stand(-22.6, 13.5, -59.2, 0.5, "#e8735a", "#d8c39a", 0, 0.92);
@@ -1200,7 +1219,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(T.mesh(keep, u.n));
   await rest();
-  group.add(F.mesh(wallTex, "solid", keep, u));
+  group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // (What stands blocks, and only that: solids.ts.)

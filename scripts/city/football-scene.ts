@@ -5,11 +5,10 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
-import { takeSolids } from "./solids";
-import { FIELD_GROUND } from "./football-map";
 import { coralSky } from "./coral-sky";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { takeSolids } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground } from "./corner-ground";
@@ -20,6 +19,9 @@ import { CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { HOME } from "./catch-plays";
+import { streetCatch, type Catch } from "./street-catch";
+import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -36,6 +38,8 @@ export interface Part {
   /** Who stands about, and where those who walk are at a moment (x, z). */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  /** The kid who runs the chalk plays (street-catch.ts). */
+  catching: Catch;
   counts: Record<string, number>;
 }
 
@@ -288,6 +292,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
+  fieldThings({ slab, bar, ball });
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -433,6 +438,13 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
+  // (And whose they are.)
+  stand("mother", -21.4, 0.5, -35, R, "sitB");
+  stand("grandpa", -21, 0.5, -40.5, R, "sitB");
+  stand("shopkeeper", -18.4, 0.5, -46.4, -R);
+  stand("teen", 18, 0.5, -10, R, "fold");
+  stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
+  stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
   if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");
@@ -500,6 +512,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
   const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
+  const shown = new Map<number, CityFigures>();
   for (const sp of spots) {
     const i = night ? near(sp.x, sp.z) : 0;
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -507,6 +520,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [i, list] of sets) {
     await rest();
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
+    shown.set(i, figs);
     group.add(figs.group);
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -514,6 +528,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       goerSpot.push(spots.indexOf(sp));
       goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
     });
+  }
+  /** The three at the tailgate who jump up for a third catch: as they sit now, and how to take them away meanwhile. */
+  function tailgate() {
+    const at = ([[-21.4, -35], [-21, -40.5], [-18.4, -46.4]] as const).map(([x, z]) => spots.findIndex((s) => s.x === x && s.z === z)).filter((i) => i >= 0);
+    return {
+      light: lit(night ? near(-20, -40) : 0),
+      spots: at.map((i) => ({ ...spots[i]!, x: spots[i]!.x + 1, turn: 1.9 })),
+      hide: (yes: boolean) => {
+        for (const i of at) {
+          const where = night ? near(spots[i]!.x, spots[i]!.z) : 0;
+          shown.get(where)?.lift(sets.get(where)!.indexOf(spots[i]!), yes ? -40 : (spots[i]!.y ?? 0));
+        }
+      },
+    };
   }
   // A soft dark spot under everybody, one draw.
   let under: THREE.BufferAttribute;
@@ -578,6 +606,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   ring.renderOrder = 2;
   group.add(ring);
 
+  // The kid with the ball on the road (street-catch.ts).
+  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
@@ -585,6 +616,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
   takeSolids(group, FIELD_GROUND);
+  // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
+  group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
     const p = (q: number): V3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * high, a[2] + (b[2] - a[2]) * q];
     const [n, e] = [p(k), p(Math.min(1, k + 0.02))];
@@ -628,6 +661,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       if (q < 1.2) (balls[1]!.position.set(-6.5, 0.95, 12), balls[1]!.rotation.set(-R + 0.25, 0, 0));
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
+    catching,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

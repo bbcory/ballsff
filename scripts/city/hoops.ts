@@ -16,9 +16,10 @@ import { alive, loadFull, person } from "./full";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
-import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
+import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
@@ -85,6 +86,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
         one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
+        ghostly(one.ath.root);
         scene.add(one.ath.root, shadowOf(x, z, night, own, y));
         if (LIVE) movers.push((dt) => one.step(dt, 0));
       }
@@ -384,7 +386,7 @@ if (LIVE) {
         enter.style.display = sign.style.display = "none";
         Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: to.at[2] });
         hand.look(to.at[2]);
-        me.back = backOf(me.x, me.z, me.yaw, map.seat, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
+        me.back = backOf(me.x, me.z, me.yaw, map.seat);
         blink.style.opacity = "0";
         turning = false;
       }, 150);
@@ -471,7 +473,9 @@ if (LIVE) {
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
-        hand.look(me.heading);
+        // (The Cage: from the street, so its fence is not between the camera and him.)
+        hand.look(at.id === "cage" ? CAGE_VIEW : me.heading);
+        me.yaw = at.id === "cage" ? CAGE_VIEW : me.heading;
         [here, inside] = [null, false];
         within(false);
       });
@@ -510,7 +514,8 @@ if (LIVE) {
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
       him(me.x, y, me.z);
-      const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
+      ghostAt(me.x, y, me.z);
+      const wants = backOf(me.x, me.z, me.yaw, map.seat);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
       me.eye = c.seen;

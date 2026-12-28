@@ -207,8 +207,8 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   c.fillStyle = "#0e2236";
   c.fillRect(x - 5, y - 5, ww + 10, hh + 10);
   const back = c.createLinearGradient(0, y, 0, y + hh);
-  back.addColorStop(0, "#f4fbff");
-  back.addColorStop(1, "#bfe3ee");
+  back.addColorStop(0, "#fbe6c4");
+  back.addColorStop(1, "#e3ad7c");
   c.fillStyle = back;
   c.fillRect(x, y, ww, hh);
   c.fillStyle = "#8aa6b0";
@@ -223,7 +223,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
     c.fill();
     c.fillRect(x + 24 + i * 28, y + 97, 15, 3);
   }
-  g.fillStyle = "#fff";
+  g.fillStyle = "#444";
   g.fillRect(x, y, ww, hh);
   sheen(c, x, y, ww, hh, 0.2);
   text(c, "NEW TODAY", x + ww / 2, y + hh - 12, TEXT(11), "#0e2236");
@@ -231,9 +231,17 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   const [dx, dy, dw, dh] = DRIP.panes[1]!;
   c.fillStyle = DROP;
   c.fillRect(dx - 5, dy - 5, dw + 10, dh + 5);
-  c.fillStyle = "#d9f1f8";
+  c.fillStyle = "#f2d2a6";
   c.fillRect(dx, dy, dw, dh);
-  g.fillStyle = "#eee";
+  c.fillStyle = "#3d6c7c";
+  c.fillRect(dx + 3, dy + 96, dw - 6, 3);
+  [CORAL, NAVY, SUN].forEach((k, i) => shirt(c, dx + 4 + i * ((dw - 8) / 3), dy + 99, (dw - 14) / 3, k));
+  for (const sy of [dy + 160, dy + 196]) {
+    c.fillStyle = "#3d6c7c";
+    c.fillRect(dx + 3, sy, dw - 6, 4);
+    [NAVY, TEAL, CORAL].forEach((k, i) => { c.fillStyle = k; c.fillRect(dx + 6 + i * ((dw - 10) / 3), sy - 13, (dw - 20) / 3, 13); });
+  }
+  g.fillStyle = "#3a3a3a";
   g.fillRect(dx, dy, dw, dh);
   sheen(c, dx, dy, dw, dh, 0.26);
   drop(c, dx + dw / 2, dy + 46, 12);
@@ -248,15 +256,15 @@ export const CUTS_AT = { w: 480, h: 260, panes: [[28, 84, 290, 144], [346, 78, 1
 export function freshCuts(c: C2, g: C2, w: number, h: number) {
   plaster(c, w, h, 31, "#e58a6e");
   c.fillStyle = "#f6efe2";
-  c.fillRect(0, 16, w, 50);
+  c.fillRect(16, 16, w - 16, 50);
   c.strokeStyle = NAVY;
   c.lineWidth = 3;
-  c.strokeRect(3, 19, w - 6, 44);
+  c.strokeRect(19, 19, w - 22, 44);
   text(c, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#c8423a");
   text(c, "BARBER", w * 0.83, 42, SIGN(26), NAVY);
   // (After dark the board glows softly and the letters shine: all white, it was a slab one couldn't read.)
   g.fillStyle = "#4c4c4c";
-  g.fillRect(0, 16, w, 50);
+  g.fillRect(16, 16, w - 16, 50);
   text(g, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#fff");
   text(g, "BARBER", w * 0.83, 42, SIGN(26), "#fff");
   for (let x = 0; x < w; x += 24) {

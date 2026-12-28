@@ -3,6 +3,7 @@
  * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
  */
 import * as THREE from "three";
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
@@ -26,6 +27,8 @@ const STEPS: Record<string, (typeof POSES)[string]> = {
 };
 // (Both hands on the bar of what he wheels along.)
 STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.12, right: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 }, left: { elbow: [0.95, 3.6, 0.42], hand: [0.52, 3.5, 1.35], raise: 1 } };
+/** Both arms in the air: somebody cheering (street-catch.ts). */
+const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
   walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
@@ -40,7 +43,7 @@ const DARK = "#17131c";
 function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
-  const pose = (live ? EASY : STEPS)[as] ?? POSES[as]!;
+  const pose = (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;
@@ -155,6 +158,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   ...(live ? { defines: { WALK: "", MANY: live.at.length } } : {}),
   uniforms: {
     ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look } } : {}),
+    uGhost: GHOST,
     key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
     fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) }, mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
   },
@@ -225,11 +229,12 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
     gl_Position = projectionMatrix * viewMatrix * w;
   }`,
   fragmentShader: `
+  ${GHOST_HEAD}
   uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
   varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
   void main() {
     float near = distance(cameraPosition, vW);
-    if (near < fade.x) discard;
+    if (near < fade.x) discard;${ghostBody("(viewMatrix * vec4(vW, 1.0)).xyz")}
     vec3 n = normalize(vN);
     vec3 v = normalize(cameraPosition - vW);
     vec3 c = vC * (shade + keyC * smoothstep(-0.4, 0.7, dot(n, vL)) * vK);

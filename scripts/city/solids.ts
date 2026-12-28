@@ -106,10 +106,10 @@ export function standing(root: THREE.Object3D, ground: Ground2): void {
     all = new THREE.Matrix4();
   root.traverseVisible((o) => {
     const mesh = o as THREE.InstancedMesh & THREE.SkinnedMesh;
-    if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes.aWho) return;
+    if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes['aWho']) return;
     const m = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
-    const pos = mesh.geometry.attributes.position;
-    if (!pos || !(mesh.userData.stands || solid(m))) return;
+    const pos = mesh.geometry.attributes['position'];
+    if (!pos || !(mesh.userData['stands'] || solid(m))) return;
     const ix = mesh.geometry.index;
     const n = ix ? ix.count : pos.count;
     for (let k = 0; k < (mesh.isInstancedMesh ? mesh.count : 1); k++) {
