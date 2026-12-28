@@ -138,7 +138,7 @@ const jv: Moment = {
 const yard: Moment = {
   id: "nba.tay.the-yard", thread: T, kind: "phone", when: "between", stage: PRO, if: all(left, small),
   lines: [
-    say(DAD, "i gave tay a job at the yard. good with the sander. doesn't say much. sings"),
+    say(DAD, "i gave Tay a job at the yard. good with the sander. doesn't say much. sings"),
     act("Then, an hour later, from Tay:"),
     tays("your family is my boss now. it's fine. i get yelled at in your voice"),
     tays("i haven't touched a ball since the bus. my hands feel weird. like they forgot to put something down", not(mark("said-you-can-stop"))),

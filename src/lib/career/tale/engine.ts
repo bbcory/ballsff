@@ -91,7 +91,10 @@ export function taleCan(m: Moment, n: TaleNow): boolean {
 
 /** Written in the lines by the name the script gave him; every career has its own: filled in here, so that no line can say it wrong. */
 const SCRIPTED: Record<string, string> = { Tay: "tay" };
-const called = (t: string, n: TaleNow): string => t.replace(/\bTay\b/g, (x) => n.tale.people[SCRIPTED[x]!]?.name || x);
+const called = (t: string, n: TaleNow): string =>
+  // (The rival is "Bell" in the script: his own surname here, and the whole name where the script gives both.)
+  t.replace(/\b(Marcus )?Bell\b/g, (x, first: string | undefined) => { const own = n.tale.people["bell"]?.name; return !own ? x : first ? own : own.slice(own.lastIndexOf(" ") + 1); })
+    .replace(/\bTay\b/g, (x) => n.tale.people[SCRIPTED[x]!]?.name || x);
 function speak(lines: TaleLine[], n: TaleNow): Said[] {
   const out: Said[] = [], had = new Set<string>();
   let waits = false;

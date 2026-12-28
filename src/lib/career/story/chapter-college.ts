@@ -32,7 +32,7 @@ export const COLLEGE_CHAPTER: Scene[] = [
     id: "all.college.parent-far-seat", kind: "scene", stage: ["college"], from: "parent", place: "tunnel", rank: 2,
     if: [{ fact: "starter", within: 4 }, { last: "won", gte: 1 }],
     beats: [
-      { who: "narrator", t: "{parent} is by the ropes in a {team} shirt with the size sticker still on the front." },
+      { who: "narrator", t: "{parent} is by the ropes in a shirt from {team} with the size sticker still on the front." },
       { who: "parent", t: "We were so high up I watched most of it on the screen. A man next to me said, that {last} kid is something. I said, is he." },
       { who: "parent", t: "I let him talk about you for an hour. I never said a word." },
     ],

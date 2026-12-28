@@ -3,6 +3,7 @@
  * people), so no running career changes. Every number in a line comes from the last game; what the game can't say yet (who was passed to, the last shot,
  * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Sunny and Dez.
  */
+import { DAY } from "@/lib/rebuild/nba/cba";
 import type { HoopsWorld } from "../world/state";
 import { byId } from "@/lib/rebuild/nba/save";
 import { CHAPTER_COACH } from "../world/state";
@@ -78,7 +79,7 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("chair", "first-day", "talk", "between", all(newcomer, not(star), (n) => dressed(n) === 0), {
     place: "locker", must: true,
     lines: [
-      narr("A folding chair by the door. Your name on a strip of tape across the back. The tape is over another strip of tape."),
+      narr((n) => `A folding chair by the door.${n.tale.seen["nba.call.door"] ? "" : " Your name on a strip of tape across the back. The tape is over another strip of tape."}`),
       nick("That's you. No, sit. Sit, sit, I want to see."), narr("The door swings and hits the chair."), nick("Yeah! There it is. That's what it does."),
       nick("I had that two years. Two. Most guys it's like a month. I'm not bitter, I'm just, I got a relationship with that hinge."),
       nick("Who's under you? Oh. Ohh. Kettering."),
@@ -304,7 +305,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
     choices: [
       pick("no", "\"Then don't.\"", [say(VANCE, "Then don't. Good. Was that hard? That was the easy one.")], [near(2, VANCE), note("unsigned")]),
-      pick("much", "\"How much?\"", [say(VANCE, "How much? More than your parent's house."), narr("She waits."), say(VANCE, "Did that work? That wasn't fair. Still no.")], [rate(-1, VANCE), note("unsigned")]),
+      pick("much", "\"How much?\"", [say(VANCE, (n) => `How much? More than ${n.tale.people[PARENT]!.name}'s house.`), narr("She waits."), say(VANCE, "Did that work? That wasn't fair. Still no.")], [rate(-1, VANCE), note("unsigned")]),
       pick("sign", "\"I'm signing it.\"", [say(VANCE, "Are you?"), narr("She looks at you a long time and gives no answer to herself for once."), say(VANCE, "Okay.")], [rate(-2, VANCE), note("can")]),
     ],
   }),
@@ -340,7 +341,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
     do: [near(1, SUNNY)],
   }),
-  scene("night", "november", "faceoff", "before-game", all(rookie, g(6), not(star), starts, seen("chair.young-man")), {
+  scene("night", "november", "faceoff", "before-game", all(rookie, g(6), not(star), starts, seen("chair.young-man"), (n) => (W(n).tale?.chair?.back ?? 0) <= (W(n).lg?.day ?? Infinity)), {
     place: "tunnel", must: true, do: [{ world: "note:Dez: a quiet first quarter" }],
     lines: [
       narr("Your shoes are under a real stall. Dez is in the folding chair by the door. Nobody put him there. He carried it over himself."),
@@ -422,7 +423,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("scared", "\"Are you scared?\"", [par("What did you have for dinner.")], [near(1, PARENT)]),
     ],
   }),
-  scene("office", "deadline", "talk", "between", all(rookie, g(16)), {
+  scene("office", "deadline", "talk", "between", all(rookie, g(16), (n) => { const day = W(n).lg?.day ?? DAY.deadline; return day >= DAY.deadline - 14 && day <= DAY.deadline; }), {
     place: "office",
     lines: [say(PIKE, "First, thank you. Truly. The effort, the professionalism, the way you've fit in."), say(PIKE, "We've had a call about you. Nothing's decided. We're so grateful you're the kind of person we can be open with."), narr("You came in thinking it was about Sunny.")],
     choices: [
