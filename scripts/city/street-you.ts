@@ -3,10 +3,11 @@ import * as THREE from "three";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import type { Keep } from "@/components/park/courts/kit";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
-import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { Athlete, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { shadowOf } from "./corner-scene";
+import { Body } from "./you-body";
 
 export interface You {
   root: THREE.Object3D;
@@ -24,9 +25,8 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
   const a = new Athlete(6.5, ap.build, "arcade", true);
   const man = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(WEAR), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
   keep({ dispose: () => man.dispose() });
-  const d = new Drive();
+  const body = new Body(a);
   const dark = shadowOf(0, 0, night, keep);
-  let [clock, pace, first] = [0, 0, true];
   return {
     root: a.root,
     dark,
@@ -35,14 +35,6 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
       a.root.rotation.y = heading;
       dark.position.set(x, y + 0.06, z);
     },
-    step(dt, speed) {
-      clock += dt;
-      const was = pace;
-      pace += (speed - pace) * Math.min(1, dt * 8);
-      a.move({ dt, vf: pace / a.H, vl: 0, af: dt > 0 ? (pace - was) / dt / a.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-      a.finish(d, dt, first);
-      first = false;
-      a.root.updateMatrixWorld(true);
-    },
+    step: (dt, speed) => body.step(dt, speed),
   };
 }
