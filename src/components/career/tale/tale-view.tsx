@@ -48,7 +48,7 @@ export function TaleView(p: TaleProps) {
 const PLAYS = ["field", "gym", "locker", "tunnel", "training"];
 
 /** How far somebody is turned to the one he talks with, and the name his other side goes by. */
-const TURN = 0.5, BACK = "~";
+const TURN = 0.6, BACK = "~";
 
 /** What the narrator says of where they are. */
 const placeOf = (scene: TaleShow) => whereIs(scene.beats.map(said).filter((b) => b.who === "narrator").slice(0, 2).map((b) => b.t).join(" "), scene.place);
