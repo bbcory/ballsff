@@ -32,3 +32,33 @@ export function pickCopies(
   });
 }
 
+
+/**
+ * A new week has no copies (Dec 28, 2026). Copies are kept per week, so on Tuesday every screen of the new week had none,
+ * and the first person to open each one waited for it to be made: 16 to 20 seconds, 27 times in the week measured.
+ * Now a job makes them ahead: for every league somebody opened in the last week, the board, each team's home matchup
+ * and each team's week, for the week in progress. This says which are still missing, most recently used league first,
+ * and inside a league what the first screens need first.
+ */
+export type Wanted = { league_id: string; kind: "board" | "matchup" | "teamweek"; team_id: string | null; week: number | null };
+export function missingCopies(
+  rows: { league_id: string; kind: string; team_id: string | null; week: number | null }[],
+  opts: { sportOf: (leagueId: string) => string | undefined; currentWeekOf: (leagueId: string) => number | undefined; teamsOf: (leagueId: string) => string[] },
+): Wanted[] {
+  const have = new Set(rows.map((r) => `${r.league_id}|${r.kind}|${r.team_id ?? "-"}|${r.week ?? "now"}`));
+  const out: Wanted[] = [];
+  // (Rows come most recently opened first: the leagues keep that order.)
+  for (const league of [...new Set(rows.map((r) => r.league_id))]) {
+    const sport = opts.sportOf(league), week = opts.currentWeekOf(league);
+    if (!sport || week === undefined) continue;
+    const teams = opts.teamsOf(league);
+    // Football keys a home matchup by the week's number; the daily sports keep one "this week" copy, which carries over.
+    const want: Wanted[] = [
+      { league_id: league, kind: "board", team_id: null, week },
+      ...(isDailySport(sport) ? [] : teams.map((t): Wanted => ({ league_id: league, kind: "matchup", team_id: t, week }))),
+      ...teams.map((t): Wanted => ({ league_id: league, kind: "teamweek", team_id: t, week })),
+    ];
+    for (const w of want) if (!have.has(`${w.league_id}|${w.kind}|${w.team_id ?? "-"}|${w.week ?? "now"}`)) out.push(w);
+  }
+  return out;
+}

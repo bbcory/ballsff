@@ -24,7 +24,10 @@ const honored: Test = (n) => n.save.facts.some((f) => ["mvp", "allpro"].includes
  * The day it is over. A retired career takes no more steps, so what comes after is told here, in the three moments that day has: the goodbye, the town (or, in every
  * other career, how it ended with the friend, with Tull or with the kid: those are asked for by nobody else), and the phone.
  */
-const chosen: Test = (n) => n.save.seed % 2 === 0 && !n.save.facts.some((f) => f.k === "hof" && f.v === "in");
+/** He has stood at the painter's wall before: it is finished for him too, said or not. */
+const PAINTER = ["nfl.sidewalk.wall", "nfl.ladder.wall", "nfl.painted.year", "nfl.square.last", "nfl.hispanel.a"];
+const painted: Test = (n) => PAINTER.some((id) => !!n.tale.seen[id]);
+const chosen: Test = (n) => !(painted(n) && !W(n).tale?.bye) && n.save.seed % 2 === 0 && !n.save.facts.some((f) => f.k === "hof" && f.v === "in");
 const after = (name: string, { if: cond, ...s }: Omit<Moment, "id" | "thread" | "stage" | "end" | "if" | "when" | "must"> & { if?: Test }): Moment => {
   const retired: Test = (n) => W(n).stage === "retired" && !!W(n).tale?.arcade;
   return { when: "between", ...s, must: true, id: `nfl.${name}.a`, thread: `nfl.${name}`, end: "done", stage: ["retired"], if: cond ? all(retired, cond) : retired };
@@ -260,7 +263,7 @@ export const LAST: Moment[] = [
     ],
   }),
   after("lastpanel", {
-    kind: "talk", place: "home", title: "The wall, finished", if: told,
+    kind: "talk", place: "home", title: "The wall, finished", if: (n) => told(n) || painted(n),
     lines: [painter("Last one. After this I do a dentist."), iff(has("again.painted"), see("Vickery is already up there, small, holding something."))],
     choices: [
       a("tape", "The tape.", [painter("People like the tape.")]),

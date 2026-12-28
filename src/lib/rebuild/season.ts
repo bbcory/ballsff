@@ -116,6 +116,8 @@ export interface RebuildSave {
   claims: string[];
   /** Last week trades are allowed before the season's deadline passes. */
   deadline: number;
+  /** A player who decides about his own contract (Career's man): no team extends, re-signs or tags him by itself, and he doesn't hold out. */
+  own?: string;
   // ---- offseason and years (Phase 3) ----
   /** Offseason in progress (absent during the season). */
   off?: OffState;

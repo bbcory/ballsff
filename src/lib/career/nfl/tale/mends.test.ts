@@ -106,6 +106,13 @@ describe("the faults of two whole careers", () => {
     expect([can(LAST, "nfl.untold.a", over({})), can(LAST, "nfl.lastpanel.a", over({}))]).toEqual([true, false]);
     expect([can(LAST, "nfl.untold.a", over({ bye: { y: 2040 } })), can(LAST, "nfl.lastpanel.a", over({ bye: { y: 2040 } }))]).toEqual([false, true]);
   });
+  it("2: the painter's wall closes any career that stood at it, said or not, and the day still holds three", () => {
+    for (const seed of [2, 3]) {
+      const s = man({ seed }), seen = { "nfl.painted.year": { at: 1 } };
+      const over = { ...s, tale: { ...s.tale!, seen: { ...s.tale!.seen, ...seen } }, world: { ...(s.world as object), stage: "retired" } as never };
+      expect([can(LAST, "nfl.untold.a", over), can(LAST, "nfl.lastpanel.a", over), can(LAST, "nfl.later.a", over)]).toEqual([true, true, false]);
+    }
+  });
   it("2: the last day holds three things at most, and ends on the phone", () => {
     for (const seed of [2, 3]) {
       const s = man({ seed }), k: TaleKit = { world: { now: () => ({ stage: "retired", season: 2040, when: "Offseason", team: null, todos: [] }) as never } };

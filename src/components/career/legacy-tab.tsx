@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
-import { legacyOf } from "@/lib/career/math";
+import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
 import { SquadPage } from "./box-score";
 
@@ -27,7 +27,7 @@ export function LegacyTab({ kit, save, onGuy }: { kit: Kit; save: CareerSave; co
   };
   // The big things, newest first. A plain result isn't a moment, and one season keeps its three best nights.
   const nights: Record<number, number> = {};
-  const moments = save.facts.filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).filter((f) => f.k !== "game.big" || (f.t!.length > 14 && (nights[f.s] = (nights[f.s] ?? 0) + 1) <= 3)).reverse();
+  const moments = eachTitleOnce(save.facts).filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).filter((f) => f.k !== "game.big" || (f.t!.length > 14 && (nights[f.s] = (nights[f.s] ?? 0) + 1) <= 3)).reverse();
   return (
     <>
       <h1 className="mb-3 mt-1 font-display text-[2.6rem] leading-[0.9]">Legacy</h1>
