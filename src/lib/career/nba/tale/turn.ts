@@ -111,11 +111,11 @@ export const TURN_MOMENTS: Moment[] = [
   }),
   scene("ceiling", "nearby", "talk", "between", person(TAY, ["open", "turn", "end"]), all(low, any(mark("unpaid"), mark("tay-key"))), {
     place: "home", end: "thursday",
-    lines: [narr("A knock. It's Tay, who walks right past you and lies down on your floor."), tay("don't"), tay("i was in the area"), narr("The rec center is clear across town.", mark("tay-key"))],
+    lines: [narr("A knock. It's Tay, who walks right past you and lies down on your floor."), tay("Don't."), tay("I was in the area."), narr("The rec center is clear across town.", mark("tay-key"))],
     choices: [
-      pick("thanks", "\"Thanks for coming over.\"", [tay("shut up"), tay("your ceiling is so boring"), tay("how do you stand looking at it")], [near(2, TAY), note("thursdays")]),
-      pick("company", "\"I'm not much fun right now.\"", [tay("you weren't that fun before")], [near(1, TAY), note("thursdays")]),
-      pick("work", "\"Don't you have work?\"", [tay("ok"), narr("An hour later, still on your floor:"), tay("going")], [near(1, TAY)]),
+      pick("thanks", "\"Thanks for coming over.\"", [tay("Shut up."), tay("Your ceiling is so boring."), tay("How do you stand looking at it?")], [near(2, TAY), note("thursdays")]),
+      pick("company", "\"I'm not much fun right now.\"", [tay("You weren't that fun before.")], [near(1, TAY), note("thursdays")]),
+      pick("work", "\"Don't you have work?\"", [tay("Okay."), narr("An hour later, still on your floor:"), tay("Going.")], [near(1, TAY)]),
     ],
   }),
   scene("junior", "half", "phone", "between", person(RENNER, ["turn", "end"]), all(low, rennerOut), {
@@ -161,7 +161,7 @@ export const TURN_MOMENTS: Moment[] = [
     choices: [
       pick("me", "\"Yeah. I do.\"", [vance("Okay, then tell me that in June, when you're not in a mood.")], [rate(1, VANCE)]),
       pick("town", "\"Just give it to the town.\"", [vance("Give it away? With no name on it or anything?"), narr("She writes that down very, very slowly.")], [near(1, VANCE), near(2, JUNIE)]),
-      pick("tay", "\"Let the rec center keep the key.\"", [tay("me"), tay("oh no"), tay("ok")], [near(3, TAY)]),
+      pick("tay", "\"Let the rec center keep the key.\"", [tay("Me."), tay("Oh no."), tay("Okay.")], [near(3, TAY)]),
     ],
   }),
   scene("bulbs", "night", "talk", "between", { ...town("grounds", ["summer", "open", "turn", "end"], { day: true }), chapter: GROUND }, all(mark("ground-play"), any(summer, over), since("rect.sign", 2)), {

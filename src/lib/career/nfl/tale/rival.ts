@@ -227,7 +227,7 @@ export const RIVAL_MOMENTS: Moment[] = [
         echo("tull.kept-the-envelope", emory("Did you ever open that envelope I gave you? No? It was only one page. I put blank paper in so it wouldn't look like I hadn't tried.")),
         echo("tull.asked-to-stay", emory("You asked me to stay that time, remember? I tell people that story a lot. When I tell it, I stay.")),
         echo("tull.taking-it-back", emory("When you said you were taking your job back, I was so scared that I slept four hours a night for a year. I got really good, though. So thank you.")),
-        echo("tull.accused", emory("You asked me once if I knew they'd pick me. I've thought about it a lot since. I think I did know, and that's why I brought the towels. I'm sorry.")),
+        echo("tull.accused", emory("You asked me once if I knew they'd pick me. I've thought about it a lot since. I think I did know, and that's why I brought the towel. I'm sorry.")),
       ),
     ],
     choices: [

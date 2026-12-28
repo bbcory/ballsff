@@ -159,7 +159,7 @@ export const LAST_MOMENTS: Moment[] = [
       narr("Your phone rings.", rennerOut), renner("Don't. Just go play it. Just, don't.", rennerOut),
       narr("Lou's got the awning over one arm. It's been in the freezer, and it's smoking a little.", mark("awning")),
       narr("Your cousin Trey is holding a folder, and then he thinks better of it.", seen("trey.partner")),
-      tay("im in the building"), tay("dont look up here"), junie(echo("So where do you want me?"), junieHere),
+      tay("I'm in the building."), tay("Don't look up here."), junie(echo("So where do you want me?"), junieHere),
     ],
     choices: [
       pick("corner", "\"In the corner.\"", [junie(echo("Okay."))], [near(2, JUNIE)], junieHere),

@@ -247,11 +247,11 @@ export const NAME_MOMENTS: Moment[] = [
   // ================================================================ D. what being on top does
   scene("unpaid", "march", "talk", "between", person(TAY, ["open", "turn", "end"]), all(season, mark("hired"), mark("said-no")), {
     place: "bus", end: "settled",
-    lines: [narr("In the car."), tay("i wanna stop getting paid"), tay("not stop coming around. just stop the money part"), tay("when youre paying me i laugh at different stuff")],
+    lines: [narr("In the car."), tay("I wanna stop getting paid."), tay("Not stop coming around. Just stop the money part."), tay("When you're paying me I laugh at different stuff.")],
     choices: [
-      pick("keep", "\"Keep the money. Say whatever you want.\"", [tay("cant do both man. i tried it in march")], [near(-1, TAY)]),
-      pick("ok", "\"Okay, then.\"", [tay("ok"), narr("Neither one of you says anything till the next exit."), tay("wow you said that fast")], [near(2, TAY), note("unpaid")]),
-      pick("quit", "\"Wait, are you quitting on me?\"", [tay("no"), tay("the opposite"), tay("dont make me explain the opposite")], [near(3, TAY), note("unpaid")]),
+      pick("keep", "\"Keep the money. Say whatever you want.\"", [tay("Can't do both man. I tried it in March.")], [near(-1, TAY)]),
+      pick("ok", "\"Okay, then.\"", [tay("Okay."), narr("Neither one of you says anything till the next exit."), tay("Wow you said that fast.")], [near(2, TAY), note("unpaid")]),
+      pick("quit", "\"Wait, are you quitting on me?\"", [tay("No."), tay("The opposite."), tay("Don't make me explain the opposite.")], [near(3, TAY), note("unpaid")]),
     ],
   }),
   scene("goose", "april", "talk", "between", person(SUNNY, ["open", "turn", "end"]), all(season, sunnySits, (n) => sunnyTeam(n) !== undefined || sunnyHere(n)), {
@@ -342,10 +342,10 @@ export const NAME_MOMENTS: Moment[] = [
   // ================================================================ E. the end of a season
   scene("floor", "plaque", "talk", "between", THEN, all(mark("floor"), since("floor.corner", 20), any(over, summer)), {
     place: "gym", end: "plaque",
-    lines: [narr("There's a brass plate by the rec center door now."), tay("i didnt put your name on it"), narr("it just says THE CORNER."), tay("you know which one")],
+    lines: [narr("There's a brass plate by the rec center door now."), tay("I didn't put your name on it."), narr("it just says THE CORNER."), tay("You know which one.")],
     choices: [
-      pick("dont", "\"No, which one?\"", [tay("the soft one. where i beat you 11 to 2"), tay("you said it was the floors fault")], [near(1, TAY)]),
-      pick("do", "\"Yeah, I know it.\"", [tay("ok"), tay("don't")], [near(2, TAY)]),
+      pick("dont", "\"No, which one?\"", [tay("The soft one. Where I beat you 11 to 2."), tay("You said it was the floor's fault.")], [near(1, TAY)]),
+      pick("do", "\"Yeah, I know it.\"", [tay("Okay."), tay("Don't.")], [near(2, TAY)]),
     ],
   }),
   scene("ladder", "happened", "talk", "between", town("wall", "end", { day: true }), over, {

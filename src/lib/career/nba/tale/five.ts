@@ -185,7 +185,7 @@ const answers: Moment[] = [
 const chair: Moment = {
   id: "nba.bell.the-chair", thread: T, kind: "talk", when: "between", stage: HS, place: "gym", title: PAPER,
   if: all(inWeek(3), not(yours)),
-  lines: [act((n) => `The paper: "${BB(n)} DOWN. ANKLE. A DOUBT FOR FRIDAY."`), tays("he landed on somebodys foot. he tried to stay in. they carried him off")],
+  lines: [act((n) => `The paper: "${BB(n)} DOWN. ANKLE. A DOUBT FOR FRIDAY."`), tays("He landed on somebody's foot. He tried to stay in. They carried him off.")],
   choices: [
     { ...pick("go", "Go over to his gym. (You'd have to miss shootaround.)", [
       act((n) => `His gym's empty except for ${B(n)}, on a bench under the basket with his ankle taped, shooting sitting down. There's balls everywhere.`),
@@ -200,7 +200,7 @@ const chair: Moment = {
     ], [near(2), coach(-1), note("showed-up"), quiet(false)]), away: true },
     pick("text", "Text him \"get right.\"", [act("Under your message it says Delivered.")], [note("texted")], silent),
     pick("text-him", "Text him: \"get right.\"", [bell("k")], [near(1), note("texted")], talking),
-    pick("easier", "Tell Pruitt \"Guess Friday just got easier.\"", [act("The next day's headline is one word, in quotes: EASIER."), tays("that one wasnt you")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
+    pick("easier", "Tell Pruitt \"Guess Friday just got easier.\"", [act("The next day's headline is one word, in quotes: EASIER."), tays("That one wasn't you.")], [rate(-2), fans(12), note("piled-on"), note("said-easier")]),
   ],
 };
 const goesQuiet: TaleLine = act((n) => `Pruitt's headline says "ONE GOOD NIGHT? THE NEW KID GOES QUIET". Under it there's your line from ${third(n)}: ${pts(n, 3)} points.`);
@@ -309,7 +309,7 @@ const endings: Moment[] = [
       act("In the handshake line he taps your hand without looking, same as he does with everybody."),
       act("You text him \"good game,\" and under it your phone says Delivered."),
       act((n) => `Next morning's page: "${BB(n)} AND ${another(n).toUpperCase()}: THE MATCHUP OF THE SPRING".`),
-      tays((n) => `who is ${another(n).toLowerCase()}`),
+      tays((n) => `Who is ${another(n).toLowerCase()}?`),
     ],
   }, [["lost", by(0), []], ["one", by(1), [rate(1)]], ["two", by(2), [rate(2)]]]),
 ];
