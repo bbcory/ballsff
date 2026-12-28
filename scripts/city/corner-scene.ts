@@ -74,7 +74,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { at: [4, 4, -83], c: c3(1.6, 1.5, 1.2), r: 11 },
     { at: [-18, 6, -112], c: c3(1.8, 1.2, 0.6), r: 12 },
   ];
-  const DAY = { sunC: c3(2.7, 1.85, 1.05), shade: c3(0.2, 0.25, 0.41), top: c3(0.15, 0.2, 0.33), haze: c3(0.6, 0.72, 0.88) };
+  // (What stands in the sun must fit into the picture: at 2.7 every pale wall and white shirt was brighter than white, burnt out and glowed. Only lamps and signs may.)
+  const DAY = { sunC: c3(1.2, 0.88, 0.56), shade: c3(0.24, 0.29, 0.44), top: c3(0.15, 0.2, 0.33), haze: c3(0.6, 0.72, 0.88) };
   const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
   const FAR = { thick: 0.00022, clear: 260 };
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
@@ -1009,8 +1010,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(2.0, 1.5, 0.98), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(0.62), reach: l.r * 1.3, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(0.72, 0.57, 0.4), reach: 1, shade: c3(0.36, 0.4, 0.52), rim: c3(0.35, 0.24, 0.12), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
   // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
@@ -1088,7 +1089,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const groundLight = { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
+  const groundLight = { n: u.n, sunC: c3(2.7, 1.85, 1.05), dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
   group.add(
     await ground(
       {
@@ -1232,7 +1233,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 3.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 2.3);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);

@@ -20,7 +20,7 @@ export function behind(k: BehindKit): void {
   // (Dice of its own: nobody else's street changes by it.)
   const rnd = roll(7719), c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) => k.T.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
-  const tints = [c3(1.1, 0.86, 0.74), c3(1.08, 1.0, 0.86), c3(0.98, 0.78, 0.7), c3(0.9, 0.98, 1.0)], roofs = ["#a5533c", "#8a5a44", "#4a4f58", "#b86a4e"];
+  const tints = [c3(1.0, 0.95, 0.95), c3(1.25, 1.35, 1.4), c3(0.95, 0.8, 0.78), c3(0.72, 1.0, 1.25)], roofs = ["#a5533c", "#8a5a44", "#4a4f58", "#b86a4e"];
   for (const [z, x0, x1, wide, low, high] of [[BEHIND_FROM, -330, 330, 44, 24, 42], [270, -560, 560, 62, 44, 72], [430, -860, 860, 88, 62, 104]] as const)
     for (let x = x0 + rnd() * 20, i = 0; x < x1; i++) {
       const w = wide * (0.7 + rnd() * 0.6), h = low + (high - low) * rnd(), deep = w * 0.7, tint = tints[Math.floor(rnd() * 4)]!;
