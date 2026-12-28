@@ -264,10 +264,15 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const s = px < 60 ? 1 : -1;
       tube(px, pz, 0, 46, 0.62, 0.34, col("#6d7684"), {}, 8);
       bar([px, 45, pz], [px + s * 5, 46, pz], 0.2, col("#6d7684"));
-      for (const dz of [-2.6, 0, 2.6]) box(px + s * 4.2, px + s * 6.4, 44.6, 46.2, pz + dz - 1, pz + dz + 1, c3(0.86, 0.9, 0.95), { glow: c3(9, 9.6, 11), dayGlow: c3(0.9, 0.93, 0.97) });
+      for (const dz of [-2.6, 0, 2.6]) box(px + s * 4.2, px + s * 6.4, 44.6, 46.2, pz + dz - 1, pz + dz + 1, c3(0.86, 0.9, 0.95), { glow: c3(2.6, 2.8, 3.2), dayGlow: c3(0.9, 0.93, 0.97) });
+      // (The head: a dark housing behind the three lamps, so it reads as a lamp and not as a patch of light.)
+      box(px + s * 3.9, px + s * 4.2, 44.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
+      box(px + s * 4.2, px + s * 6.6, 46.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
       S.casters.push({ pole: [px, pz], h: 46, r: 0.5 });
       if (night) {
-        S.halos.push({ at: [px + s * 5.3, 45, pz], size: 26, kind: 0, c: c3(0.55, 0.66, 0.85) });
+        // (A small bright core at each lamp, and one soft glow round the head.)
+        for (const dz of [-2.6, 0, 2.6]) S.halos.push({ at: [px + s * 5.3, 45, pz + dz], size: 2.2, kind: 0, c: c3(0.75, 0.82, 0.95) });
+        S.halos.push({ at: [px + s * 5.3, 45, pz], size: 13, kind: 0, c: c3(0.1, 0.13, 0.19) });
         S.beams.push({ from: [px + s * 5.3, 44, pz], to: [px + s * 26, 0.5, pz], r0: 1.4, r1: 26, c: c3(0.5, 0.6, 0.8) });
       }
     }
@@ -339,7 +344,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       S.T.add(chunk(2, 3, 1.3, 0.3), c, at(x, y + 3.6, g1 - 4), { glow: c.clone().multiplyScalar(0.8) });
       ball(x, y + 6, g1 - 4, 0.8, col(["#8d5a3c", "#ddae8d", "#6f442d"][i % 3]!), {}, 1);
     }
-    if (night) for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 34, kind: 0, c: c3(0.4, 0.46, 0.6) });
+    if (night) for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 12, kind: 0, c: c3(0.34, 0.4, 0.52) });
     // The stadium: a bowl, its lamps on stalks, a band of light round it.
     const [sx, sz, r] = [-150, -620, 130];
     S.T.add(new THREE.CylinderGeometry(r, r * 0.78, 66, 40, 1, true), col("#d6cbb6"), at(sx, 33, sz));
@@ -352,7 +357,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const a = (i / 6) * TAU + 0.4, [x, zz] = [sx + Math.sin(a) * r, sz + Math.cos(a) * r];
       bar([x, 50, zz], [x, 128, zz], 1.6, col("#8a93a0"));
       S.T.add(new THREE.BoxGeometry(26, 14, 3), c3(0.9, 0.93, 0.97), at(x, 132, zz), { glow: c3(6, 6.6, 7.4) });
-      if (night) S.halos.push({ at: [x, 132, zz + 3], size: 90, kind: 0, c: c3(0.4, 0.46, 0.6) });
+      if (night) S.halos.push({ at: [x, 132, zz + 3], size: 36, kind: 0, c: c3(0.3, 0.35, 0.46) });
     }
     // Hills behind everything.
     for (let i = 0; i < 6; i++) S.T.add(new THREE.SphereGeometry(1, 14, 7).scale(260 + rnd() * 140, 70 + rnd() * 70, 60), col("#7f9a86"), at(-1200 + i * 250, -8, -1250 - rnd() * 120));
@@ -593,7 +598,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       keep,
       o.aniso,
       rest,
-      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, edge: FIELD_ST.road, wet: wetFor(FIELD_ST.road) },
+      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road) },
     ),
     coralSky(skyOf(night, F_SUN, F_MOON), u.t, keep),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts),
@@ -621,7 +626,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, FIELD_GROUND, rest);
+  await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {

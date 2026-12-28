@@ -232,8 +232,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       }
     }
     // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
+    // (No arms at FRESH CUTS, hung 13.6 up: they would cross its sign.)
     for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && a[1] !== 13.6 && i <= n; i += 2) {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
@@ -721,7 +722,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   if (night) halos.push({ at: [20, 8, 1], size: 4, kind: 0, c: c3(0.6, 0.36, 0.14) });
   await rest();
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
-  F.quad([11.6, 0.5, 9.8], [13.9, 0.5, 9.8], [13.9, 3.7, 9.0], [11.6, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
+  F.quad([8, 0.5, 9.8], [10.3, 0.5, 9.8], [10.3, 3.7, 9.0], [8, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
   await rest();
   // Tonight's game, on a board at the kerb across the street; somebody at a window over the barber's; a ball somebody let roll.
   F.quad([-19.4, 0.5, 3.4], [-16.4, 0.5, 3.4], [-16.4, 4.7, 2.5], [-19.4, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
@@ -734,6 +735,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(25.3, 27, 0.5, 1.9, 2.4, 4, col("#b98a55"));
   box(25.5, 26.9, 1.9, 3.2, 2.6, 3.9, col("#9a6a48"));
   box(25.4, 27.2, 0.5, 2.3, 4.4, 6.2, col("#2c9aa0"));
+  // Crates stacked in the corner by the fence, so nobody gets wedged in there.
+  box(23.2, 25.9, 0.5, 2.6, 6.2, 9.4, col("#b98a55"));
+  box(23.6, 25.7, 2.6, 4.2, 6.4, 8.6, col("#9a6a48"));
+  box(20.8, 23.2, 0.5, 2.2, 6.2, 8.2, col("#9a6a48"));
 
   await rest();
   // The court behind its fence: posts, wire, two baskets, the lamps that make it an island at night.
@@ -744,7 +749,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
     for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
     }
@@ -1360,7 +1365,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, STREET, rest);
+  await takeSolidsSoft(group, STREET, rest, true);
   // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
   group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();
