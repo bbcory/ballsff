@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { col, type Keep } from "@/components/park/courts/kit";
+import { SIGN } from "./corner-paint";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -19,7 +20,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   const white = new THREE.Color(1, 1, 1);
   const [coral, trim, teal, green, red, stoneT, navy] = ["#e58a6e", "#f6efe2", "#1f6f74", "#3a9c80", "#b23a48", "#efe9dc", "#27324f"].map((c) => col(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   // (The kit's plaster is a little under white: lifted so that the house keeps its coral.)
-  coral.multiplyScalar(1.34);
+  coral.multiply(new THREE.Color(1.2, 1.24, 1.42));
   const glass: Rect[] = [], shade: { r: Rect; x: number; up: boolean; k: number }[] = [];
   const glassAt: number[] = [];
 
@@ -94,12 +95,63 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   glass.push(drip(186, 82, 186, 152), drip(392, 74, 70, 178), cuts(28, 84, 290, 144));
   glassAt.push(-0.08, -0.08, -0.08);
 
+  // DRIP SHOP's wall in glazed tiles.
+  skin(drip(168, 72, 312, 164), [drip(182, 78, 194, 160), drip(388, 69, 78, 191)], "tile", white);
+
+  // Where an old wall really breaks: at the foot by the corner, beside the pipe, under one sill, up under the roof. Four, none alike.
+  const broken = (z: number, y: number, rx: number, ry: number, seed: number) => {
+    const ring = (grow: number) => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 19; i++) {
+        // (Ragged: bites in and tongues out, or it reads as a round vent.)
+        const t = (i / 19) * Math.PI * 2, roll = Math.sin(seed * 91.7 + i * 47.3) * 4375.85, w = 0.34 + (roll - Math.floor(roll)) * 1.05;
+        const [px, py] = [Math.cos(t) * rx * w * grow, Math.sin(t) * ry * w * grow];
+        if (i) shape.lineTo(px, py);
+        else shape.moveTo(px, py);
+      }
+      return new THREE.ShapeGeometry(shape).rotateY(Math.PI / 2);
+    };
+    // (The raw edge of the coat round it, then the brick under it.)
+    for (const [g, x, surf, tint] of [[ring(1.14), 0.072, "plaster", col("#f2cdb4")], [ring(1), 0.084, "brick", white]] as const) {
+      S.add(g, surf, tint, M.makeTranslation(X + x, y, z));
+      g.dispose();
+    }
+    shade.push({ r: [z + rx * 0.7, z - rx * 0.7, y + ry * 0.35, y + ry], x: 0.095, up: true, k: 0.3 });
+  };
+  broken(-64.4, 3.1, 1.0, 1.7, 1);
+  broken(-64.2, 20.4, 0.7, 1.5, 2);
+  broken(-33.2, 24.2, 1.3, 0.7, 3);
+  broken(-19.6, 39.5, 1.1, 1.3, 4);
+
+  // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
+  const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
+  const brickT = col("#fff2ee");
+  skin([40, 22, 0.5, 13], [], "brick", brickT, 0.5);
+  skin([22, -18, 0.5, 13], [shoe(0, 26, 1040, 66), shoe(34, 106, 392, 208), shoe(446, 104, 148, 234), shoe(614, 106, 392, 208)], "brick", brickT, 0.5);
+  frame(shoe(0, 26, 1040, 66), 0.14, 0.34, "metal", col("#f0b84a"));
+  for (const [a, b] of [[40, 380], [620, 380]] as const) {
+    frame(shoe(a, 112, b, 196), 0.18, 0.3, "metal", navy);
+    sill(22 - (a - 8) / 26, 22 - (a + b + 8) / 26, shoe(a, 112, b, 196)[2] - 0.18, 0.6, "stone", stoneT);
+  }
+  // The floors above: brick round the two walls of boxes, and round each window, with its sill and its lintel.
+  const inset = (u0: number, u1: number): Rect => [16.8 - u0 * 34.8, 16.8 - u1 * 34.8, 13 + 10.5 * 0.12, 13 + 10.5 * 0.9];
+  skin([16.8, -18, 13, 23.5], [inset(0.03, 0.485), inset(0.515, 0.97)], "brick", brickT);
+  for (const [z0, y, wide] of [[40, 13, 11.6], [28.4, 13, 11.6], [40, 23.5, 11.6], [28.4, 23.5, 11.6], [16.8, 23.5, 11.6], [5.2, 23.5, 11.6], [-6.4, 23.5, 11.6]] as const) {
+    const win: Rect = [z0 - (wide * 84) / 288, z0 - (wide * 204) / 288, y + 10.5 * (1 - 192 / 252), y + 10.5 * (1 - 52 / 252)];
+    skin([z0, z0 - wide, y, y + 10.5], [win], "brick", brickT);
+    frame(win, 0.18, 0.26, "metal", trim);
+    block(0.24, win[3] + 0.45, (win[0] + win[1]) / 2, 0.48, 0.36, win[0] - win[1] + 1, "stone", stoneT, 0.1);
+    sill(win[0] + 0.5, win[1] - 0.5, win[2] - 0.18, 0.6, "stone", stoneT);
+    glass.push(win);
+    glassAt.push(0.075);
+  }
+
   // Number 14's door: its four panels stand out, with a brass knob.
   const brass = col("#d9a441");
   for (const [px, py, pw, ph] of [[50, 134, 30, 50], [92, 134, 30, 50], [50, 194, 30, 54], [92, 194, 30, 54]] as const) {
     const r = drip(px, py, pw, ph);
     frame(r, 0.13, 0.22, "metal", teal);
-    block(0.07, (r[2] + r[3]) / 2, (r[0] + r[1]) / 2, 0.14, r[3] - r[2] - 0.35, r[0] - r[1] - 0.35, "wood", col("#3fb3a8"), 0.06);
+    block(0.07, (r[2] + r[3]) / 2, (r[0] + r[1]) / 2, 0.14, r[3] - r[2] - 0.35, r[0] - r[1] - 0.35, "metal", col("#2b8c90"), 0.06);
   }
   block(0.3, fy(196), -18 - 120 / 20, 0.22, 0.24, 0.24, "metal", brass, 0.11);
 
@@ -125,7 +177,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
       const win: Rect = door ? [z0 - 3.9, z0 - 8.1, y + 0.5, y + 8] : [z0 - 3.8, z0 - 8.2, y + 2.6, y + 7.8];
       const hole: Rect = door ? [z0 - 3.7, z0 - 8.3, y, y + 8.2] : [z0 - 3.6, z0 - 8.4, y + 2.3, y + 8];
       skin([z0, z0 - 12, y, y + 10], [hole], "plaster", coral);
-      frame(win, 0.26, 0.36, "stone", stoneT, !door);
+      frame(win, 0.2, 0.3, "metal", trim, !door);
       // A head over it, a bar across and one down the middle.
       block(0.3, win[3] + 0.5, (win[0] + win[1]) / 2, 0.6, 0.32, win[0] - win[1] + 1.2, "stone", stoneT, 0.12);
       shade.push({ r: [win[0] + 0.4, win[1] - 0.4, win[3] - 0.5, win[3]], x: 0.075, up: true, k: 0.4 });
@@ -134,7 +186,9 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
       glass.push(win);
       glassAt.push(0.075);
       if (door) return;
-      sill(win[0] + 0.5, win[1] - 0.5, win[2], 0.72, "stone", stoneT);
+      sill(win[0] + 0.7, win[1] - 0.7, win[2], 0.78, "stone", stoneT);
+      // (Long faint runs of rain under the sill, never two alike.)
+      for (const [dz, len, k2] of [[0.5, 1.6 + ((f + i) % 3) * 0.5, 0.2], [3.4, 1.1 + ((f * 2 + i) % 4) * 0.45, 0.14]] as const) shade.push({ r: [win[0] - dz, win[0] - dz - 0.35, win[2] - 0.3 - len, win[2] - 0.3], x: 0.078, up: true, k: k2 });
       // Shutters: a board in a rim, its slats, two hinges; no two hang quite alike.
       for (const s of [1, -1] as const) {
         const hang = ((f * 7 + i * 3 + (s > 0 ? 1 : 0)) % 3) - 1;
@@ -149,7 +203,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade)];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts)];
 }
 
 /**
@@ -207,5 +261,64 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
+  return mesh;
+}
+
+/**
+ * The signs' names, standing off their boards: the same words in the same places as painted (corner-shops.ts), cut out and laid a finger's
+ * breadth forward, with their sides behind them and their shadow under them. One draw.
+ */
+function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (px: number, py: number, w: number, h: number) => Rect, cuts: (px: number, py: number, w: number, h: number) => Rect): THREE.Mesh {
+  const K = 4; // canvas dots to one dot of the painting
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [1088, 512];
+  const c = canvas.getContext("2d")!;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#fff";
+  const pos: number[] = [], uv: number[] = [], day: number[] = [], night: number[] = [];
+  let row = 0;
+  const word = (s: string, size: number, cx: number, cy: number, w: number, h: number, at: typeof drip, face: string, glow: number) => {
+    c.font = SIGN(size * K);
+    c.fillText(s, (w * K) / 2, row + (h * K) / 2);
+    const [u0, u1, v0, v1] = [0, (w * K) / canvas.width, 1 - (row + h * K) / canvas.height, 1 - row / canvas.height];
+    row += h * K;
+    const r = at(cx - w / 2, cy - h / 2, w, h);
+    const lit = col(face);
+    // (Back to front: the shadow, two slices of the letters' sides, the face.)
+    for (const [out, dz, dy, dk, a] of [[0.012, -0.09, -0.11, 0, 0.34], [0.07, 0, 0, 0.42, 1], [0.11, 0, 0, 0.5, 1], [0.15, 0, 0, 1, 1]] as const) {
+      const [z0, z1, y0, y1] = [r[0] + dz, r[1] + dz, r[2] + dy, r[3] + dy];
+      for (const [z, y, s0, t0] of [[z0, y0, u0, v0], [z1, y0, u1, v0], [z1, y1, u1, v1], [z0, y0, u0, v0], [z1, y1, u1, v1], [z0, y1, u0, v1]] as const) {
+        pos.push(X + out, y, z);
+        uv.push(s0, t0);
+        day.push(lit.r * dk, lit.g * dk, lit.b * dk, a);
+        night.push(lit.r * dk * glow, lit.g * dk * glow, lit.b * dk * glow, a);
+      }
+    }
+  };
+  word("DRIP SHOP", 40, 340, 34, 260, 48, drip, "#eaf8ff", 1.9);
+  word("FRESH CUTS", 42, 480 * 0.44, 42, 270, 48, cuts, "#c8423a", 0.9);
+  word("BARBER", 26, 480 * 0.83, 42, 100, 16 + 16, cuts, "#27324f", 0.8);
+  const map = keep(new THREE.CanvasTexture(canvas));
+  map.anisotropy = aniso;
+  const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("aDay", new THREE.Float32BufferAttribute(day, 4));
+  g.setAttribute("aNight", new THREE.Float32BufferAttribute(night, 4));
+  const m = keep(
+    new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: { n: u.n, map: { value: map } },
+      vertexShader: `attribute vec4 aDay; attribute vec4 aNight; uniform float n; varying vec4 vC; varying vec2 vUv;
+      void main() { vC = mix(aDay, aNight, n); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform sampler2D map; varying vec4 vC; varying vec2 vUv;
+      void main() { float a = texture2D(map, vUv).a; if (a < 0.35) discard; gl_FragColor = vec4(vC.rgb, vC.a * a); }`,
+    }),
+  );
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
   return mesh;
 }
