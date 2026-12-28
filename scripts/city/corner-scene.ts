@@ -348,12 +348,18 @@ export async function corner(o: CornerOf): Promise<Corner> {
         }
       }
     }
-    // (A skirt of dry leaves under the crown, on the two one walks by: straw, ragged at the hem.)
-    for (let i = 0; near && skirt && i < 2; i++) {
-      const g = new THREE.CylinderGeometry(0.34 + i * 0.05, 1.5 - i * 0.45, 4.4 - i * 1.6, 9 - i * 2, 1, true);
+    // (A skirt of dry leaves under the crown, on the two one walks by: straw, the hem torn into hanging points, each its own length.)
+    if (near && skirt) {
+      const g = new THREE.CylinderGeometry(0.36, 1.45, 3.4, 16, 1, true);
       const p = g.getAttribute("position");
-      for (let v = 0; v < p.count; v++) if (p.getY(v) < 0) p.setY(v, p.getY(v) + [0.9, -0.3, 0.4, -0.7, 0.6, -0.1][v % 6]!);
-      T.add(g, col(i ? "#c9a25c" : "#a5803f"), new THREE.Matrix4().makeTranslation(top[0] - lean[0] * 0.1, h - 1.2 - (4.4 - i * 1.6) / 2, top[2] - lean[1] * 0.1));
+      for (let v = 0; v < p.count; v++) {
+        if (p.getY(v) > 0) continue;
+        // (By its place round the trunk, so the seam's two corners agree.)
+        const i = v % 17 % 16;
+        const out = [1.2, 0.6, 1.05, 0.55, 1.3, 0.7][i % 6]!;
+        p.setXYZ(v, p.getX(v) * out, [-1.7, 1.5, -0.6, 1.9, -1.2, 1.1, -2.1, 1.7][i % 8]!  + p.getY(v), p.getZ(v) * out);
+      }
+      T.add(g, col("#b3904a"), new THREE.Matrix4().makeTranslation(top[0] - lean[0] * 0.1, h - 2.9, top[2] - lean[1] * 0.1));
     }
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
     if (pit) pits.push([x, z]);

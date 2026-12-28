@@ -134,6 +134,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     const red = col(alone ? "#a3200c" : "#c8553f");
     // (By day: a sunny side, a front and a shady side, each paler and bluer the further off.)
     const [sunny, front, shady, haze] = [col("#d4573a"), col("#a8433c"), col("#74343f"), col("#86abd0")];
+    const floodlit = c3(0.72, 0.24, 0.09);
     const painted = alone ? { dayGlow: (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => void out.copy(n.x > 0.5 || n.y > 0.5 ? sunny : n.z > 0.5 ? front : shady).lerp(haze, 0.08 + 0.25 * Math.min(1, Math.abs(p.x - 250) / 1400) + 0.1 * Math.max(0, 1 - (p.y - y) / 160)) } : {};
     const wide = alone ? 21 : 13;
     const [t0, t1] = look === "ab" ? [-230, 640] : [-60, 560];
@@ -141,22 +142,24 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     box(-3200, 3200, deck - (alone ? 18 : 9), deck + 5, z - 22, z + 22, red, painted);
     box(-3200, 3200, deck + 5, deck + 9, z + 20, z + 22, col("#f3e6cc"));
     for (const tx of [t0, t1]) {
-      // (Seen alone, from Gym Street, the towers are floodlit after dark: else the bridge is gone into the sky.)
-      for (const s of [-1, 1]) box(tx - wide, tx + wide, y - 4, top, z + s * 26 - 9, z + s * 26 + 9, red, alone ? { ...painted, glow: c3(0.42, 0.11, 0.05) } : {});
+      // (Seen alone, from Gym Street, the towers are lit from below after dark: warm at the road, dark at the top, so the bridge is not gone into the sky.)
+      for (const s of [-1, 1]) box(tx - wide, tx + wide, y - 4, top, z + s * 26 - 9, z + s * 26 + 9, red, alone ? { ...painted, glow: (p: THREE.Vector3, _: THREE.Vector3, out: THREE.Color) => void out.setRGB(0.07, 0.022, 0.026).lerp(floodlit, Math.max(0, 1 - (p.y - y) / (top - y)) ** 2) } : {});
       for (const yy of [deck + 80, top - 60, top - 8]) if (yy > deck + 30) box(tx - wide + 3, tx + wide - 3, yy - 12, yy + 12, z - 26, z + 26, red, painted);
       box(tx - 30, tx + 30, y - 6, y + 30, z - 44, z + 44, col("#8a8378"));
       if (night) halos.push({ at: [tx, top + 6, z + 30], size: 26, kind: 2, c: c3(1.0, 0.14, 0.1) });
     }
     const cable = col("#a8605e");
+    // (After dark the cables are thin lines of light.)
+    const [lit, faint] = alone ? [c3(2.6, 1.7, 0.85), c3(0.42, 0.27, 0.16)] : [undefined, undefined];
     // The cables: a long curve between the towers, a half one to each shore, hangers down to the road.
     const span = (xa: number, xb: number, ya: number, yb: number, sag: number, n: number) => {
       const pt = (u: number): V3 => [xa + (xb - xa) * u, ya + (yb - ya) * u - sag * 4 * u * (1 - u), z + 27];
       for (let i = 0; i < n; i++) {
         const [p, q] = [pt(i / n), pt((i + 1) / n)];
-        k.bar(p, q, alone ? 3.2 : 2.6, alone ? cable : red);
+        k.bar(p, q, alone ? 1.9 : 2.6, alone ? cable : red, undefined, lit);
         // (And a lamp at every joint of the long cables: faces that light themselves, so the hour may move.)
-        if (alone && i) box(p[0] - 5, p[0] + 5, p[1] - 3, p[1] + 7, p[2] + 2, p[2] + 6, red, { glow: c3(9, 6.4, 2.8) });
-        if (i) k.bar(p, [p[0], deck, p[2]], alone ? 0.9 : 0.9, alone ? cable : red);
+        if (alone && i) box(p[0] - 3.5, p[0] + 3.5, p[1] - 2, p[1] + 5, p[2] + 2, p[2] + 6, red, { glow: c3(9, 6.4, 2.8) });
+        if (i) k.bar(p, [p[0], deck, p[2]], 0.9, alone ? cable : red, undefined, faint);
       }
     };
     span(t0, t1, top, top, top - deck - 30, 22);
