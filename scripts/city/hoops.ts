@@ -1,6 +1,7 @@
 // The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
+import { nextAt } from "./next-mark";
 import * as THREE from "three";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
@@ -567,6 +568,7 @@ if (LIVE) {
       playBall(dt, t);
       him(me.x, y, me.z);
       ghostAt(me.x, y, me.z);
+      if (now.id === "gym") nextAt("gym", now.scene, me.x, me.z, t);
       const wants = backOf(me.x, me.z, me.yaw, map.seat);
       me.back = follows(me.back, wants, dt, !!skate?.on);
       const ride = skate?.sees(dt);

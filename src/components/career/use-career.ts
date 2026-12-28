@@ -17,7 +17,7 @@ export async function keep(kit: Kit, s: CareerSave): Promise<void> {
   await writeCareer(s, cardOf(kit, s, ovrOf(kit, s.player)));
 }
 /** What he answered in the City since: put in, saved, and only then forgotten there. */
-function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | null {
+export function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | null {
   if (!kit || !s) return s;
   // (The career opens whatever happens here: a note that can't be put in stays for next time, and the scene waits.)
   try {

@@ -1,7 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
@@ -22,6 +22,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
 import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
+import { townOn, type CityAsk } from "@/lib/park/town";
 import { freePainter } from "./tale/people";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
@@ -43,7 +44,7 @@ import { takeFirst } from "./tale/start-step";
 import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
-import { useCareer } from "./use-career";
+import { fromTown, useCareer } from "./use-career";
 import { useFirsts } from "./use-firsts";
 
 /** A game being played by hand: if the app goes away in the middle of it, he is told what happened when he comes back. */
@@ -80,6 +81,18 @@ export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === 
 
 /** The painter's finished wall is the last thing: whatever else is still waiting after the last game comes before it. */
 const WALL = /^(nfl\.lastpanel\.a|nba\.lastsquare\.ladder)$/;
+
+/** The City, walked, opened from his career (components/park/town-screen.tsx). Nothing of it is fetched before he opens it. */
+const TownScreen = lazy(() => import("@/components/park/town-screen").then((m) => ({ default: m.TownScreen })));
+/** The next thing as the City shows it: where it is and what the button there says. Anything else waits in the menu. */
+const cityNext = (t: Todo | undefined, sport: CareerSport): CityAsk["next"] => {
+  if (!t) return null;
+  const floor = sport === "nfl" ? "lot" : "gym";
+  if (t.kind === "game") return { at: floor, title: t.title, go: "Play the game" };
+  if (t.kind === "drill" || t.kind === "combine") return { at: floor, title: t.title, go: "Start practice" };
+  if (t.kind === "choice" || t.kind === "decision") return { at: "home", title: t.title, go: "Decide" };
+  return null;
+};
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
   const arcade = useArcade();
@@ -152,6 +165,19 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it. (Up here with the others: every
   // render has to run the same hooks, also the ones before the career has loaded.)
   const unread = useRef(false);
+  // ── the City (the career lives there; the menus stay as they are) ──
+  const [city, setCity] = useState(false);
+  /** He started the thing from the City: "wait" until it is on screen, "in" until it is over, and then the City again. */
+  const toCity = useRef<"" | "wait" | "in">("");
+  const inIt = !!(busy || todo || game || drill || ride || after || reading || draft);
+  useEffect(() => {
+    if (toCity.current === "wait" && inIt) toCity.current = "in";
+    else if (toCity.current === "in" && !inIt) {
+      toCity.current = "";
+      // (A practice leaves its card on his home page: it is read there, and the City's button is beside it.)
+      if (!did) setCity(true);
+    }
+  }, [inIt, did]);
   /** After the last game everything still waiting comes, three at a time: how many of these three have been read. */
   const run = useRef(0);
   useEffect(() => void (reading || (run.current = 0)), [reading]);
@@ -201,6 +227,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  /** What he answered out in the City comes home with him. */
+  const heard = () => {
+    const got = fromTown(kit, save);
+    if (got && got !== save) set(got);
+  };
   /** The game that is next: he picks how to play it, it is the big button on his home page, or a new player goes straight to it. */
   const soon = !arcade || !can.game || ride || game || drill || after ? null : todo ? (todo.kind === "game" ? todo : null) : straight ? (now.todos.find((x) => x.kind === "game") ?? null) : view === "home" && next?.kind === "game" ? next : null;
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
@@ -425,9 +456,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <section className="cr-next">
                 <h2>{next.title}</h2>
                 {next.note && <p>{next.note}</p>}
-                <button type="button" onClick={() => (drills(next) ? void practise(next) : start(next))} className="rx-cta">
+                <button type="button" onClick={() => ((toCity.current = ""), drills(next) ? void practise(next) : start(next))} className="rx-cta">
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
+                {townOn(!!arcade) && (
+                  <button type="button" onClick={() => (haptic("light"), (toCity.current = ""), setCity(true))} className="mt-2 h-12 w-full rounded-xl border border-border text-[16px] font-bold">
+                    Go to the City
+                  </button>
+                )}
                 {drills(next) && (
                   <button type="button" onClick={() => practised(next, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                     Skip practice. It counts as an ordinary day.
@@ -462,6 +498,27 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       </main>
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
+
+      {city && (
+        <Suspense fallback={null}>
+          <TownScreen
+            back="Back to your career"
+            ask={{ sport, slot, next: cityNext(next, sport) }}
+            onBack={() => {
+              setCity(false);
+              heard();
+            }}
+            onGo={() => {
+              setCity(false);
+              heard();
+              if (!next) return;
+              toCity.current = "wait";
+              if (drills(next)) void practise(next);
+              else start(next);
+            }}
+          />
+        </Suspense>
+      )}
 
       {todo?.kind === "game" && (
         <Page title={todo.title} onBack={() => setTodo(null)}>

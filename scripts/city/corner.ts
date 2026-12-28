@@ -7,6 +7,7 @@
 //   as its screen, with a small badge in the corner: pictures a second, the page's own time for one, the longest wait
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
+import { nextAt } from "./next-mark";
 import * as THREE from "three";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -848,6 +849,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       skate?.walks(u, now.scene, dt);
     }
     him(me.x, y, me.z);
+    nextAt("home", now.scene, me.x, me.z, t);
     if (!skate?.on) treads(u, went, dt, false);
     sound.where(me.z);
     sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);
