@@ -11,8 +11,10 @@ const SPORT: Record<CareerSport, Load | null> = {
   nfl: () => import("../nfl/tale").then((m) => m.PACK),
 };
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
+/** The league years, chapter by chapter, after both. */
+const CHAPTER: Partial<Record<CareerSport, Load[]>> = { nfl: [() => import("../nfl/tale/years").then((m) => m.YEARS)] };
 
 /** The sport's own story first, then the people both sports share. */
 export async function loadPacks(sport: CareerSport): Promise<TalePack[]> {
-  return Promise.all([SPORT[sport], SHARED].filter((x): x is Load => !!x).map((x) => x()));
+  return Promise.all([SPORT[sport], SHARED, ...(CHAPTER[sport] ?? [])].filter((x): x is Load => !!x).map((x) => x()));
 }
