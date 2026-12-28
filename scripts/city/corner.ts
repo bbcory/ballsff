@@ -561,7 +561,8 @@ if (LIVE) {
   };
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks. */
-  const me = { x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false };
+  /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
   const round = { side: 0 };
@@ -577,7 +578,7 @@ if (LIVE) {
     const pushed = p.much > 0 ? Math.atan2(p.y, p.x) : null;
     me.bend = bent(me.bend, me.by, pushed);
     if (me.bend) [p.x, p.y] = [p.x * Math.cos(me.bend) - p.y * Math.sin(me.bend), p.x * Math.sin(me.bend) + p.y * Math.cos(me.bend)];
-    const want = me.wait ? (hand!.stop(), 0) : hand!.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.shop ? Math.PI : me.yaw)) : 0);
+    const want = me.wait ? (hand!.stop(), 0) : hand!.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.shop ? Math.PI : me.eye)) : 0);
     me.yaw = hand!.view(dt).yaw;
     if (me.shop) return within(u, p, want, dt);
     const pitch = hand!.view(0).pitch;
@@ -588,7 +589,7 @@ if (LIVE) {
     [me.x, me.z] = shove(me.x, me.z, walkers, now.others);
     if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
-      const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+      const way = p.much > 0 ? goes(p, me.eye) : me.heading;
       me.heading = turned(me.heading, way, want, dt);
       const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
       went = Math.hypot(x - me.x, z - me.z) / dt;
@@ -604,6 +605,7 @@ if (LIVE) {
     const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
     me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back, SEAT);
+    me.eye = c.seen;
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] -= 9.4;
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
@@ -617,14 +619,21 @@ if (LIVE) {
     if (town.on && leaves("coral", me.z)) town.cross(wayTo("coral", me.x), me.x, pushed);
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane" : `${door} · walk in`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : `${door} · walk in, or tap`) : on;
+      // (A door's sign is also its handle: a tap goes in.)
+      sign.style.pointerEvents = door ? "auto" : "none";
+      sign.onclick = () => door && enter(door);
       sign.style.opacity = door || on ? "1" : "0";
     }
-    // At DRIP SHOP's door, walking at it: in.
-    if (p.much > 0 && goesIn(me.x, me.z, goes(p, me.yaw), true)) through(true);
-    // At FRESH CUTS' door, or off the kerb toward PACK DAY: that room, as a screen of its own.
-    const room = p.much > 0 ? roomAt(me.x, me.z, goes(p, me.yaw), true) : null;
-    if (room) visit(room);
+    // In by a door only when he goes AT it: facing it, a quarter of a second.
+    const at = p.much > 0 ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
+    me.knock = at ? me.knock + dt : 0;
+    if (at && me.knock >= 0.25) enter(at);
+  };
+  const enter = (door: string) => {
+    me.knock = 0;
+    if (door === "DRIP SHOP") through(true);
+    else visit(door as Room);
   };
   /**
    * Into a room that is a screen of its own, and back out: the picture goes dark, the street stands still behind it, the room opens over

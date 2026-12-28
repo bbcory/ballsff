@@ -33,10 +33,26 @@ describe("walking the City", () => {
       const c = camOf(0, 0, 0, yaw, 0, CAM.back, open);
       expect(Math.sin(yaw) * -c.from[0] + Math.cos(yaw) * -c.from[2]).toBeCloseTo(CAM.back, 5);
     }
+    // A wall behind it: it slides along the wall, never nearer than all of him fits, and the picture still has him in it.
     const wall: Seat = { ...open, hold: (x, z) => [Math.max(-8, x), z] };
-    const back = backOf(0, 0, Math.PI / 2, wall);
-    expect(back).toBeLessThan(10);
-    expect(camOf(0, 0, 0, Math.PI / 2, 0, back, wall).from[0]).toBeGreaterThanOrEqual(-8);
+    const c = camOf(0, 0, 0, Math.PI / 2, 0, backOf(0, 0, Math.PI / 2, wall), wall);
+    expect(c.from[0]).toBeGreaterThanOrEqual(-8);
+    expect(Math.hypot(c.from[0], c.from[2])).toBeGreaterThanOrEqual(10.9);
+    expect(Math.abs(Math.atan2(-c.from[0], -c.from[2]) - c.seen)).toBeLessThan(0.1);
+  });
+  it("has his feet in the picture, near or far", () => {
+    for (const back of [CAM.back, 15, 12.5]) {
+      const c = camOf(0, 0, 0, Math.PI, 0, back, open);
+      const look = Math.atan2(c.from[1] - c.to[1], Math.hypot(c.to[0] - c.from[0], c.to[2] - c.from[2]));
+      const feet = Math.atan2(c.from[1], c.from[2]);
+      expect((feet - look) * (180 / Math.PI)).toBeLessThan(19);
+    }
+  });
+  it("goes up, not in, when a wall will not have it behind him", () => {
+    const wall: Seat = { ...open, hold: (x, z) => [x, Math.min(3, z)] };
+    const c = camOf(0, 0, 0, Math.PI, 0, backOf(0, 0, Math.PI, wall), wall);
+    expect(c.from[2]).toBeLessThanOrEqual(3);
+    expect(Math.hypot(c.from[0], c.from[1] - 3.3, c.from[2])).toBeGreaterThanOrEqual(10.9);
   });
   it("never leaves somebody at the lens", () => {
     const c = camOf(0, 0, 0, Math.PI, 0, CAM.back, open).from;
@@ -47,6 +63,6 @@ describe("walking the City", () => {
   });
   it("comes in front of somebody who stands between", () => {
     expect(backOf(0, 0, Math.PI, open)).toBe(CAM.back);
-    expect(backOf(0, 0, Math.PI, open, [{ name: "somebody", x: 1.6, z: 9, r: 0.9 }])).toBeLessThan(CAM.back);
+    expect(backOf(0, 0, Math.PI, open, [{ name: "somebody", x: 1.6, z: 9, r: 0.9 }])).toBeGreaterThanOrEqual(12.5);
   });
 });

@@ -30,42 +30,80 @@ export interface Seat {
   tall(cx: number, cz: number): boolean;
   posts: readonly Post[];
 }
-/** Behind him and a little to his right. `back`: how far. It is kept from walls by coming nearer, never by turning. */
-export function camOf(x: number, y: number, z: number, yaw: number, pitch: number, back: number, seat: Seat): { from: [number, number, number]; to: [number, number, number] } {
+/** This much ground is seen under his feet; half the picture's height as an angle (38 degrees high on a phone lying down), a little inside. */
+export const FEET = { under: 0.7, half: 0.31 };
+/** His middle, feet up. */
+const MID = 3.3;
+/**
+ * Where the camera stands for how far back: behind him and a little to his right. A wall that will not have it there makes it slide along the
+ * wall, never nearer than where all of him is in the picture. `moved`: how far the wall has put it from where it wanted to be.
+ */
+export function standAt(x: number, z: number, yaw: number, back: number, seat: Seat): { cx: number; cz: number; moved: number } {
   const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-  const [rx, rz] = [-fz, fx];
   const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
-  let [cx, cz] = seat.hold(x - fx * back + rx * side, z - fz * back + rz * side, x);
+  const [wx, wz] = [x - fx * back - fz * side, z - fz * back + fx * side];
+  let [cx, cz] = seat.hold(wx, wz, x);
+  const moved = Math.hypot(cx - wx, cz - wz);
+  const h = Math.hypot(cx - x, cz - z);
+  // (Only for a wall BEHIND it: one beside it just moves it over.)
+  if (moved > 0.05 && h < FIT && (cx - wx) * fx + (cz - wz) * fz > 1.5) {
+    // (Along the wall, to the side it already leans to.)
+    let [tx, tz] = [-(cz - wz) / moved, (cx - wx) / moved];
+    const lean = (cx - x) * tx + (cz - z) * tz;
+    if (lean < 0) [tx, tz] = [-tx, -tz];
+    const more = -Math.abs(lean) + Math.sqrt(Math.max(0, lean * lean - h * h + FIT * FIT));
+    [cx, cz] = seat.hold(cx + tx * more, cz + tz * more, x);
+    // (A corner: the other way along the wall.)
+    if (Math.hypot(cx - x, cz - z) < FIT - 1) {
+      const [ox, oz] = seat.hold(cx - tx * (more + Math.abs(lean) * 2), cz - tz * (more + Math.abs(lean) * 2), x);
+      if (Math.hypot(ox - x, oz - z) > Math.hypot(cx - x, cz - z)) [cx, cz] = [ox, oz];
+    }
+  }
+  // (Not if that puts a palm or a lamp in front of him: then it stays, and goes up.)
+  if (moved > 0.05 && seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, x, z) < p.r + 0.1 && Math.hypot(p.x - cx, p.z - cz) > 0.1)) [cx, cz] = seat.hold(wx, wz, x);
   for (let i = 0; i < 40 && seat.tall(cx, cz); i++) {
     const d = Math.hypot(x - cx, z - cz) || 1;
     [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
   }
+  return { cx, cz, moved };
+}
+/** The picture from there: along the player's heading; where a wall has moved the camera, turned as far as it takes to have him in it. */
+export function camOf(x: number, y: number, z: number, yaw: number, pitch: number, back: number, seat: Seat): { from: [number, number, number]; to: [number, number, number]; /** The way the picture looks: up the screen for the thumb. */ seen: number } {
+  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+  const [rx, rz] = [-fz, fx];
+  const { cx, cz, moved } = standAt(x, z, yaw, back, seat);
   const drop = Math.tan(pitch);
-  return {
-    // (Squeezed against a wall it goes up, over his shoulder, or he fills the picture.)
-    from: [cx, y + CAM.up - (CAM.back - back) * 0.13 + Math.max(0, 10 - back) * 0.45 + back * drop, cz],
-    to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye - CAM.ahead * drop, cz + fz * CAM.ahead - rz * 2.2],
-  };
+  const h = Math.hypot(x - cx, z - cz);
+  const high = Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0);
+  // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
+  const down = Math.min(0.55, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
+  const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2];
+  const k = Math.max(Math.min(1, moved / 4), Math.min(1, Math.max(0, (FIT + 2 - h) / 2)));
+  if (!k) return { from: [cx, high, cz], to: far, seen: yaw };
+  const d = Math.max(0.3, h);
+  const near: [number, number, number] = [cx + ((x - cx) / d) * CAM.ahead, high - ((high - y - MID) / d) * CAM.ahead, cz + ((z - cz) / d) * CAM.ahead];
+  const to: [number, number, number] = [far[0] + (near[0] - far[0]) * k, far[1] + (near[1] - far[1]) * k, far[2] + (near[2] - far[2]) * k];
+  return { from: [cx, high, cz], to, seen: Math.atan2(to[0] - cx, to[2] - cz) };
 }
 const off = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
   const [dx, dz] = [bx - ax, bz - az];
   const k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(x - ax - dx * k, z - az - dz * k);
 };
-export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6, 4] as const;
+export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6] as const;
+/** All of him is in the picture from no nearer than this; a wall that will not have the camera so far off sends it up instead. */
+export const FIT = 11;
 /** Nobody and nothing nearer the lens than this (feet), or a head fills the picture. */
 export const LENS = 3;
+/** From here on it is a camera behind him; nearer is only for walls and a crowd at the lens. */
+export const FAR = 12.5;
 /** The farthest it may stand: inside the walls, nothing big between, no post or person between or at the lens. In a crowd with no such place: where the lens has the most room. */
 export function backOf(x: number, z: number, yaw: number, seat: Seat, more: readonly Post[] = []): number {
   // (Those beside him, within a step, are not in the way.)
   const things = [...seat.posts, ...more].filter((p) => Math.hypot(p.x - x, p.z - z) > 2.6);
   let [best, room] = [BACKS[BACKS.length - 1]! as number, -Infinity];
   for (const back of BACKS) {
-    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-    const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
-    const [wx, wz] = [x - fx * back - fz * side, z - fz * back + fx * side];
-    const [cx, cz] = seat.hold(wx, wz, x);
-    if (Math.hypot(cx - wx, cz - wz) > 0.05) continue;
+    const { cx, cz } = standAt(x, z, yaw, back, seat);
     // (Up to a step short of him.)
     const len = Math.hypot(x - cx, z - cz) || 1;
     const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
@@ -73,9 +111,15 @@ export function backOf(x: number, z: number, yaw: number, seat: Seat, more: read
     for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) through = seat.tall(cx + (ex - cx) * k, cz + (ez - cz) * k);
     if (through) continue;
     const lens = Math.min(99, ...things.map((p) => Math.hypot(p.x - cx, p.z - cz) - p.r));
-    const clear = !things.some((p) => off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7);
-    if (clear && lens >= LENS) return back;
-    if (Math.min(lens, LENS) + (clear ? 1 : 0) > room) [best, room] = [back, Math.min(lens, LENS) + (clear ? 1 : 0)];
+    // (Somebody walking past between them is only somebody walking past: the camera does not jump for that.)
+    const clear = !things.some((p) => p.name !== "a walker" && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7);
+    // (In a crowd, first that nobody stands between, even if that is near and over their heads; then the most room at the lens.)
+    // Somebody between, from far off, covers part of him; coming near and high to see round them is worse. So: room at the lens, then far, then clear.
+    // (A palm or a lamp between hides him altogether, which is worse than anything: then it comes as near as it must.)
+    const open = !seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.1);
+    if (open && clear && lens >= LENS && back >= FAR) return back;
+    const good = (open ? 200 : 0) + (lens >= LENS ? 100 : lens * 10) + (back >= FAR ? 50 : 0) + (clear ? 20 : 0);
+    if (good > room) [best, room] = [back, good];
   }
   return best;
 }
