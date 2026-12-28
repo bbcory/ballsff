@@ -628,7 +628,12 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
     if (to && went > 0.5) void town.beside?.(to);
-    if (town.on && leaves("coral", me.z)) town.cross(wayTo("coral", me.x), me.x, pushed);
+    if (town.on && leaves("coral", me.z)) {
+      // (Over only once that street stands: until then he is still on this one, with the sign's "one moment", and nothing is black.)
+      const over = wayTo("coral", me.x);
+      if (town.there[over]?.() === false) void town.beside?.(over);
+      else town.cross(over, me.x, pushed);
+    }
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
       sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : `${door} · walk in, or tap`) : on;
