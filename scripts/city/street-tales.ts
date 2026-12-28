@@ -92,7 +92,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     shots: {
       all: { from: [-2.4, 6.6, -38], to: [-19.6, 9.6, -24.6], deg: 46, up: { from: [2, 7, -36], deg: 66 } },
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
-      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { deg: 52 } },
+      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { from: [-22.4, 7.2, -22], deg: 52 } },
     },
   },
 };
