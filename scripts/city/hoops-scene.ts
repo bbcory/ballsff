@@ -7,8 +7,9 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
-import { ladderStands } from "./hoops-walk";
+import { GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
+import { takeSolids } from "./solids";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
@@ -356,7 +357,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
-  return await finishPlace(k, {
+  const made = await finishPlace(k, {
     keep,
     aniso: o.aniso,
     live: o.live,
@@ -412,6 +413,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
     looks: {},
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(made.group, HOOPS_ST);
+  return made;
 }
 
 export async function gym(o: PlaceOptions): Promise<Place> {
@@ -721,6 +725,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
   // (Moths at the lamp over the arch.)
   if (night) p.group.add(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t));
+  takeSolids(p.group, GYM_ST);
   return p;
 }
 export const PLACES = { street, gym } as const;

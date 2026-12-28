@@ -13,6 +13,7 @@ import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
 import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
+import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 
 const q = new URLSearchParams(location.search);
@@ -147,7 +148,8 @@ function stride(dt: number, t: number) {
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
   him(me.x, y, me.z);
-  const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
+  ghostAt(me.x, y, me.z);
+  const wants = backOf(me.x, me.z, me.yaw, SEAT);
   me.back = dt ? me.back + (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6)) : wants;
   const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, SEAT);
   me.eye = c.seen;
