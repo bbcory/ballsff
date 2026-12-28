@@ -300,11 +300,12 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (const z of [-3.3, 0.5]) add(new THREE.BoxGeometry(1.2, 1.7, 0.35), METAL, 0, 0.85, z, undefined, undefined, 0.8);
     for (const x of [-1.5, 1.5]) steel([x, 0, -3.4], [x, 4, -3.4], 0.16);
     // (The bar and its plates belong to who trains here: street-scenes.ts.)
-    for (const x of [-1.8, 1.8]) steel([x, 0, 3], [x, 3.2, 3], 0.14);
-    for (const y of [1.1, 2.6]) {
+    // (Low: who comes along the street sees the bench and the press over it.)
+    for (const x of [-1.8, 1.8]) steel([x, 0, 3], [x, 1.8, 3], 0.14);
+    for (const y of [0.3, 1.2]) {
       steel([-1.8, y, 3], [1.8, y, 3], 0.1);
       for (let i = 0; i < 3; i++) {
-        const c = ["#e2483a", "#f2b632", "#2fb3a8"][(i + (y > 2 ? 1 : 0)) % 3]!;
+        const c = ["#e2483a", "#f2b632", "#2fb3a8"][(i + (y > 1 ? 1 : 0)) % 3]!;
         add(new THREE.IcosahedronGeometry(0.5, 1), c, -1.1 + i * 1.1, y + 0.5, 3, undefined, undefined, 0.7);
         add(new THREE.TorusGeometry(0.28, 0.08, 4, 8), METAL, -1.1 + i * 1.1, y + 1.05, 3, undefined, undefined, 0.9);
       }

@@ -65,6 +65,9 @@ for (const n of ["walk-phone", "walk-pockets"]) STEPS[n] = STEPS["walk"]!;
     "s-throw-out": stands([[0.95, 4.55, 1.0], [0.3, 4.2, 1.8]], [[1.15, 3.6, -0.05], [1.1, 2.9, 0.2]]),
     "s-catch": stands([[1.05, 4.0, 0.7], [0.3, 4.3, 1.5]]),
     "s-lie-down": stands([[1.6, 4.3, 0.15], [0.95, 4.5, 0.75]], undefined, lies),
+    // (The press from the chest up, the elbows coming in from the sides as the bar rises.)
+    "s-lie-1": stands([[1.45, 4.35, 0.45], [0.95, 4.5, 1.15]], undefined, lies),
+    "s-lie-2": stands([[1.3, 4.4, 0.75], [0.95, 4.5, 1.55]], undefined, lies),
     "s-lie-up": stands([[1.15, 4.45, 1.05], [0.95, 4.5, 1.95]], undefined, lies),
     "s-spot": stands([[1.0, 3.75, 0.55], [0.75, 3.95, 1.35]], undefined, { lean: 0.35 }),
     "s-count": stands([[1.15, 4.15, 0.55], [0.75, 5.15, 0.85]], [[1.3, 3.75, -0.1], [0.75, 3.2, 0.05]]),

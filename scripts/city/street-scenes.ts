@@ -103,8 +103,8 @@ function hoops(night: boolean): Scene {
         const moving = c < 2 ? Math.abs(sway) * 0.5 + c * 0.7 : -1;
         shown(put, [0, 1, 2], c < 2 ? (bounce > 0.5 ? 0 : 1) : c < 3.2 ? 2 : 0, ax, jump * 0.9, az, Math.PI, moving);
         shown(put, [3, 4], c > 2.1 && c < 3 ? 1 : 0, dx, jump * 0.7, dz, 0, moving);
-        const [wx, wz] = m.from(2, -15.3, -15.5);
-        shown(put, [5, 6], c > 3.4 && c < 5.2 && Math.sin(c * 22) > 0 ? 1 : 0, wx, 0.5, wz, Math.PI / 2 + 0.3);
+        const [wx, wz] = m.from(2, -8.6, -18.4);
+        shown(put, [5, 6], c > 3.4 && c < 5.2 && Math.sin(c * 22) > 0 ? 1 : 0, wx, 0, wz, -0.45);
         const hand: [number, number, number] = [ax - 0.95, 0.45 + bounce * 2.2, az - 1.05], up: [number, number, number] = [ax - 0.3, 6.5, az - 0.6];
         const b = c < 2 ? hand : c < 2.3 ? ([ax - 0.3, mix(3.5, 6.5, (c - 2) / 0.3) + jump * 0.9, az - 0.7] as [number, number, number]) :
           c < 3.3 ? arc(up, rim, (c - 2.3) / 1, 4) :
@@ -119,9 +119,11 @@ function hoops(night: boolean): Scene {
 // ── Field: catch on the pavement. The third throw gets past the kid, who runs after it. ──
 function field(night: boolean): Scene {
   if (night) return rounds(who("skater"), -16.6, 0.5, 6, -10);
+  // (Out by the curb: the goal post and the palm stand behind them, not between.)
+  const X = -13.4;
   const [F, K] = [who("big-man", { shirt: "#1f8f95" }), who("twin-b", { shirt: "#f0b84a" })];
-  const at = (look: FigureLook, pose: string) => spot(look, pose, -16.8, 0, { y: 0.5 });
-  const spots = [at(F, "s-ready"), at(F, "s-throw-back"), at(F, "s-throw-out"), at(F, "s-catch"), at(K, "s-ready"), at(K, "s-throw-back"), at(K, "s-throw-out"), at(K, "s-catch"), ball("#c4561f", 0.7, 0.7, 1.15, 0.55)];
+  const at = (look: FigureLook, pose: string) => spot(look, pose, X, 0, { y: 0.5 });
+  const spots = [at(F, "s-ready"), at(F, "s-throw-back"), at(F, "s-throw-out"), at(F, "s-catch"), at(K, "s-ready"), at(K, "s-throw-back"), at(K, "s-throw-out"), at(K, "s-catch"), ball("#c4561f", 0.7, 0.7, 1.15, 0.73)];
   const [FZ, KZ, Y] = [5, -7, 0.5];
   return {
     spots,
@@ -129,17 +131,17 @@ function field(night: boolean): Scene {
       const m = manners(), stride = strideOf(K);
       return (t) => {
         const c = m.tick(t) % 10;
-        const [fx, fz] = m.from(0, -16.8, FZ);
+        const [fx, fz] = m.from(0, X, FZ);
         // Away after the one that got past, and back with it.
         const off = c < 6 ? 0 : c < 7.3 ? ease((c - 6) / 1.3) : c < 7.7 ? 1 : c < 9 ? 1 - ease((c - 7.7) / 1.3) : 0;
-        const [kx, kz] = m.from(1, -16.8, KZ - off * 5.5);
+        const [kx, kz] = m.from(1, X, KZ - off * 5.5);
         const running = (c >= 6 && c < 7.3) || (c >= 7.7 && c < 9);
         // Which pose: 0 easy, 1 arm back, 2 arm through, 3 hands up for it.
         const father = c < 0.5 ? 1 : c < 0.9 ? 2 : c > 3.4 && c < 4.4 ? 3 : c >= 4.4 && c < 4.9 ? 1 : c >= 4.9 && c < 5.3 ? 2 : c > 9.3 ? 3 : 0;
         const kid = c > 1 && c < 2.3 ? 3 : c >= 2.3 && c < 2.8 ? 1 : c >= 2.8 && c < 3.2 ? 2 : c > 5.2 && c < 5.9 ? 3 : c >= 9 && c < 9.3 ? 1 : c >= 9.3 && c < 9.7 ? 2 : 0;
         shown(put, [0, 1, 2, 3], father, fx, Y, fz, Math.PI);
         shown(put, [4, 5, 6, 7], kid, kx, Y, kz, c >= 6 && c < 7.3 ? Math.PI : 0, running ? (off * 5.5) / stride : -1);
-        const fh = [fx + 0.7, Y + 4.6, fz - 1.2] as const, kh = [kx - 0.2, Y + 2.8, kz + 0.9] as const, ground = [-16.8, Y + 0.28, KZ - 6.3] as const;
+        const fh = [fx + 0.7, Y + 4.6, fz - 1.2] as const, kh = [kx - 0.2, Y + 2.8, kz + 0.9] as const, ground = [X, Y + 0.5, KZ - 6.3] as const;
         const b = c < 0.7 ? ([fx + 0.9, Y + 5.4, fz + 0.5] as [number, number, number]) :
           c < 1.7 ? arc(fh, kh, c - 0.7, 3) : c < 2.9 ? [...kh] as [number, number, number] :
           c < 3.8 ? arc(kh, fh, (c - 2.9) / 0.9, 2.4) : c < 5.1 ? [...fh] as [number, number, number] :
@@ -158,8 +160,8 @@ function gym(night: boolean): Scene {
   // (In the colors of the rack it comes off: street-front.ts "weights".)
   const plate = (r: number, w: number, color: string, x: number): [THREE.BufferGeometry, string] => [new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2).translate(x, 0, 0), color];
   const bar = thing([
-    [new THREE.CylinderGeometry(0.13, 0.13, 6.2, 6).rotateZ(Math.PI / 2), "#aeb9c8"],
-    ...[-1, 1].flatMap((s) => [plate(1.05, 0.42, "#f2b632", s * 2.15), plate(0.8, 0.36, "#2fb3a8", s * 2.6), plate(0.24, 0.2, "#aeb9c8", s * 2.95)]),
+    [new THREE.CylinderGeometry(0.13, 0.13, 6.4, 6).rotateZ(Math.PI / 2), "#aeb9c8"],
+    ...[-1, 1].flatMap((s) => [plate(0.68, 0.32, "#f2b632", s * 2.35), plate(0.5, 0.28, "#2fb3a8", s * 2.7), plate(0.2, 0.16, "#aeb9c8", s * 2.98)]),
   ]);
   const RACK = [10.1, 3.9, 0.8] as const;
   if (night) {
@@ -182,7 +184,7 @@ function gym(night: boolean): Scene {
   }
   const [L, S] = [who("runner", { shirt: "#c8503f", shorts: true }), who("painter")];
   const at = (look: FigureLook, pose: string, z: number) => spot(look, pose, 10.1, z);
-  const spots = [at(L, "s-lie-down", 6.5), at(L, "s-lie-up", 6.5), at(S, "s-count", -0.6), at(S, "s-spot", -0.6), at(S, "s-ready", -0.6), bar];
+  const spots = [...["s-lie-down", "s-lie-1", "s-lie-2", "s-lie-up"].map((p) => at(L, p, 6.5)), at(S, "s-count", -0.6), at(S, "s-spot", -0.6), at(S, "s-ready", -0.6), bar];
   return {
     spots,
     run(put) {
@@ -191,12 +193,14 @@ function gym(night: boolean): Scene {
         const c = m.tick(t) % 8;
         // Three presses from 1 to 5.8, then the spotter takes it back to the rack.
         const rep = c > 1 && c < 5.8 ? 0.5 + 0.5 * Math.cos(((c - 1) / 1.6) * Math.PI * 2) : 1;
-        shown(put, [0, 1], rep > 0.5 ? 1 : 0, 10.1, 0, 6.5, 0);
+        // The arms bend and straighten in four steps, and the bar is at the height of the hands shown.
+        const step = Math.round(rep * 3), held = 3.35 + step * 0.4;
+        shown(put, [0, 1, 2, 3], step, 10.1, 0, 6.5, 0);
         const [sx, sz] = m.from(1, 10.1, -0.6);
         const counts = c > 1 && c < 5.8, takes = c >= 5.8 && c < 7;
-        shown(put, [2, 3, 4], takes ? 1 : counts && (c - 1) % 1.6 > 0.95 ? 0 : 2, sx, 0, sz, 0);
+        shown(put, [4, 5, 6], takes ? 1 : counts && (c - 1) % 1.6 > 0.95 ? 0 : 2, sx, 0, sz, 0);
         const home = c < 1 ? 1 - ease(clamp((c - 0.4) / 0.6)) : ease(clamp((c - 5.9) / 0.8));
-        put(5, true, RACK[0], mix(mix(3.35, 4.5, rep), RACK[1], home), mix(2, RACK[2], home), 0);
+        put(7, true, RACK[0], mix(held, RACK[1], home), mix(2, RACK[2], home), 0);
       };
     },
   };
