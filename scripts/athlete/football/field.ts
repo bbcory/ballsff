@@ -40,6 +40,8 @@ const KITS: Record<string, any> = {
   black: { oc: "#15171c", oc2: "#c9ced6", dc: "#0f7f8c", ez: "#15171c", ezName: "Las Vegas", own: { c: "#0f7f8c", name: "Miami" }, mid: { c: "#15171c", ab: "LV" }, abs: ["LV", "MIA"], swap: false },
   sea: { oc: "#1c2b4a", oc2: "#69be28", dc: "#c8102e", ez: "#c8102e", ezName: "Kansas", own: { c: "#1c2b4a", name: "Seattle" }, mid: { c: "#1c2b4a", ab: "SEA" }, abs: ["SEA", "KAN"] },
   red: { oc: "#c8102e", oc2: "#ffb612", dc: "#1d3f8f", ez: "#1d3f8f", ezName: "Buffalo", own: { c: "#c8102e", name: "Kansas" }, mid: { c: "#c8102e", ab: "KAN" }, abs: ["KAN", "BUF"] },
+  // (The side with the ball is the visitor here: the house belongs to the other one.)
+  road: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#7a1230", ezName: "Washington", own: { c: "#1d3f8f", name: "Los Angeles" }, mid: { c: "#7a1230", ab: "WAS" }, abs: ["LA", "WAS"] },
   bare: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" },
 };
 const kit = KITS[q.get("kit") ?? "blue"];

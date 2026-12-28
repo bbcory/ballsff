@@ -18,7 +18,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ArcadeRibbons, ArcadeSparks, Casts, Contact, Party, Rings, type Shared } from "./arcade-marks";
 import { Air } from "./arcade-air";
 import { GROUND_FRAG, GROUND_VERT, groundUniforms } from "./arcade-ground";
-import { sixes } from "./arcade-six";
+import { six, sixes } from "./arcade-six";
 import { type Home, homeOf, type Hour, type HourId, HOURS, hourOf } from "./arcade-hours";
 import {
   css,
@@ -844,6 +844,9 @@ export class Arena {
     uSign: { value: new THREE.Color() },
     uParty: { value: 0 },
     uPartyCol: { value: new THREE.Color("#ffffff") },
+    // Round 6, a touchdown: how strong, how far round it has run, 1 = the visitors scored, and which way that end zone lies. And whose color.
+    uGlee: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uGleeCol: { value: new THREE.Color("#ffffff") },
   };
   private skyU = {
     uTop: { value: new THREE.Color() },
@@ -914,6 +917,8 @@ export class Arena {
         ...this.shared,
         ...groundUniforms(),
         uSpots: { value: this.spots },
+        uEnd6: { value: this.end6 },
+        uHit6: { value: this.hit6 },
       },
     });
     const ground = add(new THREE.Mesh(plane, this.ground), 1);
@@ -1405,6 +1410,30 @@ export class Arena {
     this.rings.end();
   }
 
+  /** Round 6 (arcade-six.ts): the end zone's one soft flash (which end, how strong), and the light on the grass at a big hit (x, yard, how strong, how dark round it). */
+  private end6 = new THREE.Vector2(0, 0);
+  private hit6 = new THREE.Vector4(0, 0, 0, 0);
+  private readonly six = six();
+  private glee = { at: -99, away: false, far: true };
+  private hit = { at: -99, sim: null as PlaySim | null };
+  /** Both only rise once and fade once: nothing here ever flickers. Nothing here is known to the play. */
+  private answers(clock: number, dt: number) {
+    const a = clock - this.glee.at, on = a >= 0 && a < 4.6;
+    (this.shared["uGlee"]!.value as THREE.Vector4).set(
+      on ? Math.min(1, 0.55 + a * 6) * (1 - THREE.MathUtils.smoothstep(a, 2.4, 4.5)) : 0,
+      0.3 + a * 2.2,
+      this.glee.away ? 1 : 0,
+      this.glee.far ? Math.PI : 0,
+    );
+    this.end6.set(this.glee.far ? 1 : 0, a >= 0 && a < 1.4 ? Math.sin((a / 1.4) * Math.PI) ** 2 * 0.8 : 0);
+    const h = clock - this.hit.at, near = h >= 0 && h < 0.95;
+    this.hit6.z = h >= 0 && h < 0.7 ? Math.min(1, h * 14) * (1 - h / 0.7) ** 1.3 : 0;
+    // (The field round it goes darker only once the down is over: never while somebody still has the ball or can still make the tackle.)
+    const dim = near && this.hit.sim?.result ? 1 : 0;
+    this.hit6.w += (dim - this.hit6.w) * Math.min(1, dt * (dim ? 9 : 4));
+    if (this.hit6.w < 0.004) this.hit6.w = 0;
+  }
+
   private score: { x: number; z: number; e: number } | null = null;
   private inWhite = WHITE;
   private paper: THREE.Color[] = [];
@@ -1449,7 +1478,8 @@ export class Arena {
     );
     this.score = null;
     this.rain = 2.6;
-    this.waveAt = this.now + 3;
+    // (The visitors' touchdown: no wave goes round this house.)
+    this.waveAt = this.now + (this.six && this.glee.away && this.now - this.glee.at < 6 ? 30 : 3);
   }
 
   /** Big plays and small ones: the same words the stage already hears from the play. */
@@ -1468,6 +1498,11 @@ export class Arena {
       // (The colors follow a moment later, with the word on the screens.)
       const back = !!sim.result?.defTd;
       this.score = { x, z: back ? sim.o.los + 9 : sim.o.los - 109, e: back ? 1 : -1 };
+      if (this.six) {
+        // (`near` is the side with the ball, `far` the one without.)
+        this.glee = { at: this.now, away: (back ? t.farName : t.nearName) !== t.homeName, far: !back };
+        (this.shared["uGleeCol"]!.value as THREE.Color).copy(back ? t.far : t.near);
+      }
     } else if (ev === "pick" || ev === "fumble") {
       this.party.confetti(
         this.now,
@@ -1494,6 +1529,7 @@ export class Arena {
       const on = sim.byId.get(ev.split(":")[3] ?? "");
       const [kx, kz] = on ? [on.x - HALF, -on.y] : [x, z];
       this.party.dust(this.now, kx, kz, 20, 2.1, 26);
+      if (this.six) (this.hit = { at: this.now, sim }), this.hit6.set(kx, -kz, 0, this.hit6.w);
       if (this.crowd) this.crowd.snap.value = 1;
     } else if (ev === "juke" || ev === "spin" || ev === "ankles" || ev.startsWith("cut"))
       this.party.dust(this.now, x, z, 6, 1.05, 5, [-way[0] * 2, -way[1] * 2]);
@@ -1579,6 +1615,7 @@ export class Arena {
         );
     }
     this.party.tick(clock);
+    if (this.six) this.answers(clock, dt);
     this.sweep(clock, hype);
   }
 
