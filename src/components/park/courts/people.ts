@@ -424,6 +424,9 @@ export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THR
 const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 | 3 }[] = [
   { pose: "fence", head: "hood", fine: true, for: 2 },
   { pose: "fence", head: "big", fine: true, for: 2 },
+  { pose: "clap", head: "short", fine: true, for: 0 },
+  { pose: "hip", head: "hood", fine: true, for: 0 },
+  { pose: "clap", head: "cap", fine: false, for: 0 },
   { pose: "fold", head: "cap", fine: true, for: 0 },
   { pose: "film", head: "short", fine: true, for: 0 },
   { pose: "pocket", head: "beanie", fine: true, for: 0 },
