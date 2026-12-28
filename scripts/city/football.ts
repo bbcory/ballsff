@@ -12,9 +12,9 @@ import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
-import { offChip } from "./room-ready";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
@@ -94,8 +94,8 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
       if (picture) picture.render(r, scene, cam);
       else r.render(scene, cam);
     },
-    // (In the town the materials stay: a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    gone: () => trash.forEach((o) => (town.on && (o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())),
+    // (In the town the materials stay: room-ready.ts.)
+    gone: () => throwOut(trash, town.on),
     aside: () => offChip(trash, scene),
   };
 }

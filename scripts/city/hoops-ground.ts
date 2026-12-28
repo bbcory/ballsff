@@ -9,7 +9,7 @@ import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
 import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
-import { Atlas, spent, type V3 } from "./corner-kit";
+import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT } from "./corner-road";
 import { litter } from "./street-bits";
 
@@ -83,7 +83,6 @@ export async function sheetOf(a: Atlas, keep: Keep, aniso: number, rest: () => P
     out.set(p, y * w * 4);
   }
   const t = keep(new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.UnsignedByteType));
-  spent(t);
   Object.assign(t, { flipY: false, colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: aniso, needsUpdate: true });
   return t;
 }

@@ -2,12 +2,12 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
-import { offChip } from "./room-ready";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
+import { offChip, throwOut } from "./room-ready";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -119,7 +119,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())),
+    gone: () => throwOut(trash, true),
+    // (Only off the graphics chip for now, to be drawn again.)
     aside: () => offChip(trash, scene) };
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
