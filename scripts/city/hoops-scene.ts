@@ -7,7 +7,7 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
-import { GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
+import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
 import { daylight, whenDark } from "./town-day";
 import { takeSolids, takeSolidsSoft } from "./solids";
@@ -188,7 +188,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   G.wall([40.2, 5.4, -39.4], [45, 5.4, -39.4], 2.9, M.next, { cell: 9 });
   await rest();
   for (const x of [40.4, 44.8]) tube(x, -39.6, 0.5, 8.2, 0.09, 0.09, col("#2b2f36"));
-  tube(18.2, -30, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
+  tube(BIN.x, BIN.z, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
   // The Cage: high wire, white poles, the letters lit over its front, the boss's board by the gate.
   const T18 = 18;
   await rest();

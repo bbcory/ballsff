@@ -15,6 +15,11 @@ export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
 /** The newsstand's block and the pole of the street's own hoop beside it (corner-scene.ts builds both from these): a body gets between them with a foot to spare. */
 export const NEWS = { x0: 23.5, x1: 30.5, z0: -73, z1: -68.6, /** The shelf of papers sticks out this far. */ shelf: 1.1 };
 export const HOOP = { x: 20, z: -63, /** The pole stands this far behind the board. */ pole: 3.2, r: 0.3 };
+/**
+ * Who waits at Lou's counter [x, z] (corner-scene.ts): Dee right at it, Renata and Moe behind her after dark, a body's room between each two. (Dee stood
+ * two feet off the counter and Renata close behind: coming back from Hoops Street one ran straight into the nook between them and stayed there.)
+ */
+export const QUEUE = { dee: [12.8, 2], renata: [8.4, 2.6], moe: [3.6, 1.6] } as const;
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
@@ -58,11 +63,10 @@ export const NEAR_DOOR = 7;
 export const DOOR_IN = -21.6;
 /** Where he stands coming out of a door on the left fronts: past the door's line, and past whatever stands at that front, by half a body. */
 export const outX = (z: number): number => Math.max(DOOR_IN, ...BOXES.filter((b) => b.x0 <= BOUNDS.x0 && z > b.z0 - BODY && z < b.z1 + BODY).map((b) => b.x1 + BODY)) + BODY;
+// (PACK DAY's is at the crossing, clear of the palm: right at the kerb the camera has no room behind him but looking at the shop, and the thumb up walked him into the corner.)
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
-export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
+export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-12, -67.5, Math.PI / 4] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
-/** Where he comes out of one, by the barriers as they are now (they are taken from what stands once the street is built, after `ROOMS` was worked out). */
-export const outOf = (room: Room): readonly [number, number, number] => (room === "PACK DAY" ? ROOMS[room] : [outX(ROOMS[room][1]), ROOMS[room][1], ROOMS[room][2]]);
 /** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
   if (!pushing) return null;
@@ -196,8 +200,21 @@ const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0
 /** The shortest way round from one heading to another. */
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** What the camera may do on this street: inside its walls, never in a stand or through one. */
-/** Out of any door of Coral Street the camera looks at him from the road, a little up the street: behind him is the wall. */
-export const OUT_VIEW = Math.PI + 1.2;
+/**
+ * Out of a door of Coral Street's fronts the camera looks down the street along them, a little toward the road: up on the thumb leads away. (It looked at the
+ * shop: the first push took him straight back in, or into the wall.) Out of PACK DAY it looks the way he faces, over the crossing.
+ */
+export const OUT_VIEW = Math.PI - 0.26;
+export const outView = (door: string): number => (door === "PACK DAY" ? ROOMS["PACK DAY"][2] : OUT_VIEW);
+/** Where he is put down: there, or if somebody or something stands there just now the nearest place that is free. */
+export function putAt(x: number, z: number, more: readonly Post[] = [], may: (x: number, z: number, more: readonly Post[]) => boolean = free): [number, number] {
+  for (let r = 0; r <= 12; r += 0.5)
+    for (let i = 0; i < (r ? 16 : 1); i++) {
+      const [px, pz] = [x + Math.sin((i * Math.PI) / 8) * r, z + Math.cos((i * Math.PI) / 8) * r];
+      if (may(px, pz, more)) return [px, pz];
+    }
+  return [x, z];
+}
 export const SEAT = {
   hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
   tall: (cx: number, cz: number): boolean => inStand(cx, cz),

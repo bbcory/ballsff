@@ -12,7 +12,7 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
-import { CAM, goes, paceOf, press, pressing, turnTo, walk, type Post } from "./walk-map";
+import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
@@ -241,7 +241,10 @@ if (town.on) {
   };
   town.come.field = (x, push2) => {
     fits();
-    if (Number.isFinite(x)) Object.assign(me, { x: across(x), z: MEET.field.into, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    if (Number.isFinite(x)) {
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    }
     hand.look(Math.PI);
     held.bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
     held.by = push2 ?? 0;

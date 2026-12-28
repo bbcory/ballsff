@@ -18,9 +18,9 @@ import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
-import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, press, pressing, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
@@ -475,7 +475,8 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;
@@ -507,10 +508,9 @@ if (LIVE) {
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
-        Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
-        // (The Cage: from the street, so its fence is not between the camera and him.)
-        hand.look(at.id === "cage" ? CAGE_VIEW : me.heading);
-        me.yaw = at.id === "cage" ? CAGE_VIEW : me.heading;
+        Object.assign(me, outOf(at.id));
+        // (The Cage: along the street, so its fence is neither between the camera and him nor where the thumb leads.)
+        hand.look(me.yaw);
         [here, inside] = [null, false];
         within(false);
       });
@@ -519,7 +519,7 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
-    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2, yaw: -Math.PI / 2 }), hand.look(-Math.PI / 2));
+    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, ...outOf(from.id) }), hand.look(me.yaw));
     (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
       const p = hand.push();
