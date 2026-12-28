@@ -137,7 +137,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     lines: [
       nick("They're all here for you. So, don't look at them. Do not look at the top rows."),
       dez("Young man. They paid to see you. Give them the open one first."),
-      narr("Your parent is up near the roof, on their feet before anybody else is.", mark("asked-come")),
+      narr((n) => `${n.tale.people[PARENT]!.name} is up near the roof, standing before anybody else is.`, mark("asked-come")),
     ],
   }),
   scene("night", "late", "faceoff", "before-game", all(rookie, star, g(6), metDez), {
@@ -179,7 +179,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     lines: [
       nick("Don't look at the top rows. First time, you look up there, your legs go. Mine went. I ran into a referee."),
       dez("Young man. Your first shot. Wait for an open one, not the one you've been dreaming about."), dez("I'll be watching that one. Just that one."),
-      narr("Your parent is in the second row from the top, holding a coat in both hands.", mark("asked-come")),
+      narr((n) => `${n.tale.people[PARENT]!.name} is in the second row from the top, holding a coat in both hands.`, mark("asked-come")),
     ],
   }),
   scene("night", "opening-after", "talk", "after-game", all(rookie, any(just("night.opening"), just("night.opening-star")), g(1)), {
@@ -204,7 +204,7 @@ export const CHAIR_MOMENTS: Moment[] = [
         nick("First one. It's done. You can't have another first one, that's the good news.")),
       renner("The ball. Our, the color we're wearing. That one. To them.", (n) => stat(n, "tov") >= 4),
       narr("At the far end a man says it to his locker, not to you. \"Franchise.\"", star),
-      narr("Your parent's coat is on the chair. No note.", not(mark("asked-come"))),
+      narr((n) => `${n.tale.people[PARENT]!.name}'s coat is on the chair. No note.`, not(mark("asked-come"))),
     ],
   }),
   scene("town", "two-chairs", "talk", "between", all(rookie, g(2)), {
@@ -333,7 +333,7 @@ export const CHAIR_MOMENTS: Moment[] = [
         nick("You kept throwing it. Why'd you keep throwing it.", nkMissed),
         nick("I never got in. You looked over at me twice. I saw.", nkSat),
         nick("Great game. Seriously. You were. Yeah.", (n) => !!n.last?.won),
-        nick("We all. That was everybody.")),
+        nick("That was all of us. That one was, that was everybody.")),
       narr("He sits down on the floor.", nkFed),
       me("I thought you were open.", nkMissed), nick("Yeah. Yeah, I was.", nkMissed),
       narr("He showers fast and is gone before the writers.", (n) => !nkFed(n) && !nkMissed(n) && !nkSat(n) && !!n.last?.won),
@@ -586,6 +586,7 @@ export const CHAIR: TalePack = {
   moments: [...CALL_MOMENTS, ...CHAIR_MOMENTS.map(paced)],
   /** Today's scenes that tell what this chapter tells, or bring a second mentor beside Dez. Trades, cuts, injuries and titles stay. */
   quiet: [
+    "nba.pro.first-points",
     "all.pro.drafted-first",
     "all.pro.drafted-late",
     "all.pro.undrafted",

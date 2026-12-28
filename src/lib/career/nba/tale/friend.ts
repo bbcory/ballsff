@@ -10,6 +10,8 @@ import {
   tays, W, week, year,
 } from "./read";
 
+/** 1st, 2nd, 3rd, 11th. */
+const nth = (p: number) => `${p}${p % 100 > 10 && p % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][p % 10] ?? "th")}`;
 const T = "nba.tay";
 const COLLEGE: Moment["stage"] = ["college"];
 const PRO: Moment["stage"] = ["pro"];
@@ -86,7 +88,7 @@ const kitchen: Moment = {
   // Draft night is June's: told before the summer is over, or not at all.
   must: true, turn: true, date: "June", if: all((n) => proYears(n) === 0, (n) => n.save.tale !== undefined && (n.save.world as HoopsWorld).pro?.ph === "summer"),
   lines: [
-    act((n) => (drafted(n) ? `The kitchen at home, after. They said your name at ${drafted(n)!.pick}, and everybody has gone out into the yard to shout. There are eleven kinds of potato salad.` : "The kitchen at home, after. They read sixty names and none was yours, and then the phone rang anyway. There are eleven kinds of potato salad.")),
+    act((n) => (drafted(n) ? `The kitchen at home, after. You went ${nth(drafted(n)!.pick)}, and everybody has gone out into the yard to shout. There are eleven kinds of potato salad.` : "The kitchen at home, after. They read sixty names and none was yours, and then the phone rang anyway. There are eleven kinds of potato salad.")),
     ...first("tay",
       act("Tay is doing the dishes. All of them. In a suit.", (n) => cl(n) >= 2),
       act("Tay is by the door with a coat on.")),
