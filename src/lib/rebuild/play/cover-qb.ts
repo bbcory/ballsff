@@ -26,6 +26,9 @@ export const READS = {
   waits: 1.5, last: 1.3,
   /** Held, the receiver doesn't run into the passer or out of the field: this near to either he works back the other way. */
   turns: 3.5,
+  /** WHERE HE IS COUNTS. So near the man as the ball leaves he is right on him, so far he has lost him (yards); and his hand gets to the ball from so many times as far, and his press is good so
+   *  many times as long, right on him and lost. */
+  on: 2.8, lost: 6, hands: [1.6, 0.3], wide: [1.25, 0.6], fights: [0.4, -0.3],
 } as const;
 
 export class CoverQb extends CoverOne {
@@ -48,6 +51,12 @@ export class CoverQb extends CoverOne {
     const m = this.wr, c = this.me, s = 0.35, dx = c.x + c.vx * s - m.x - m.vx * s, dy = c.y + c.vy * s - m.y - m.vy * s, now = Math.hypot(c.x - m.x, c.y - m.y), v = Math.hypot(m.vx, m.vy);
     const ahead = v > 2 ? ((c.x - m.x) * m.vx + (c.y - m.y) * m.vy) / v : 0;
     return Math.min(now + 0.6, now * 0.4 + Math.hypot(dx, dy) * 0.6) - Math.max(0, Math.min(1.2, ahead * 0.5));
+  }
+  /** The ball leaves: how near he is to his man just now is what his hand is worth when it comes down. */
+  protected override toss() {
+    super.toss();
+    const c = this.me, m = this.wr, k = Math.max(0, Math.min(1, (Math.hypot(c.x - m.x, c.y - m.y) - READS.on) / (READS.lost - READS.on))), at = ([a, b]: readonly [number, number]) => a + (b - a) * k, s = c.slaps!;
+    Object.assign(c, { hands: c.hands * at(READS.hands), fights: (c.fights ?? 0) + at(READS.fights), slaps: { ...s, wide: s.wide * at(READS.wide), ...(k > 0.5 ? { holds: -1 } : {}) } });
   }
   protected override others(dt: number) {
     super.others(dt);
