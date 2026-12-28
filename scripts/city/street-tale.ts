@@ -66,8 +66,12 @@ export const round = (a: Omit<View, "up">, b: Omit<View, "up">, k: number, by?: 
 
 /** Held upright the picture is narrow: on the way in it turns to what it goes to at once (by half way), from wherever it now stands. */
 export const toward = (first: Omit<View, "up">, v: Omit<View, "up">, at: Omit<View, "up">, u: number): Omit<View, "up"> => {
-  const way = between({ ...v, to: [v.from[0] + first.to[0] - first.from[0], v.from[1] + first.to[1] - first.from[1], v.from[2] + first.to[2] - first.from[2]] }, { ...v, to: at.to }, smooth(u * 2));
-  return { ...v, to: way.to };
+  // (Over his head, not through him.)
+  const from: P3 = [v.from[0], v.from[1] + 4.5 * Math.sin(Math.PI * Math.min(1, u)), v.from[2]];
+  const way = between({ ...v, from, to: [from[0] + first.to[0] - first.from[0], from[1] + first.to[1] - first.from[1], from[2] + first.to[2] - first.from[2]] }, { ...v, from, to: at.to }, smooth(u * 2));
+  // (The point looked at stays as far off as what it goes to: whoever stands short of that point is thinned away, and that was them.)
+  const far = Math.hypot(at.to[0] - from[0], at.to[1] - from[1], at.to[2] - from[2]) / 10;
+  return { ...v, from, to: [0, 1, 2].map((i) => from[i]! + (way.to[i]! - from[i]!) * far) as P3 };
 };
 
 export interface Street {

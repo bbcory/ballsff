@@ -30,7 +30,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     body: { lou: "city-lou" },
     seen: [
       { says: /wiped off Lou's board|back on the board/, shot: "board" },
-      { says: /^It's the same fish/, shot: "board" },
+      { says: /^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
       { says: /^The big screen/, shot: "tv" },
     ],
@@ -40,6 +40,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
       tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
+      // Sideways the board; upright it is Lou's face (the board was just shown, and from it they are turned away).
+      fish: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 38 } },
       board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [15.4, 5, 17], to: [17.7, 3.8, 4], deg: 58 } },
     },
   },
