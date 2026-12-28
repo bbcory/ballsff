@@ -32,7 +32,7 @@ const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80), light = { key: new 
 const who = [...MORE, ...FULL, ...NEAR].filter((p) => !p.pack && !p.walks && !p.serves && !p.apron && p.holds === null);
 const cost: string[] = [];
 names.forEach((n, i) => {
-  const [col, row] = [i % COLS, Math.floor(i / COLS)], p = { ...who[i % who.length]!, reach: undefined, tilt: undefined, bow: undefined } as (typeof who)[number];
+  const [col, row] = [i % COLS, Math.floor(i / COLS)], p = { ...who[(i + num("who", 0)) % who.length]!, ...(q.has("age") ? { age: num("age", 35) } : {}), reach: undefined, tilt: undefined, bow: undefined } as (typeof who)[number];
   const m = alive({ ...p, ...(q.get("old") ? {} : { way: n }) }, false, 1);
   m.ath.root.rotation.y = num("turn", 0.45);
   s.add(m.ath.root);
@@ -49,7 +49,7 @@ names.forEach((n, i) => {
   };
   shot(0, H, 3.2, 18.5);
   s.remove(m.ath.root);
-  const f = new CityFigures([{ look: FIGURES[(i * 3 + 1) % FIGURES.length]!, x: 0, y: 0, z: 0, turn: num("turn", 0.45), way: n }], light as never, (o) => o, false, true);
+  const f = new CityFigures([{ look: { ...FIGURES[(i * 3 + 1) % FIGURES.length]!, ...(q.has("age") ? { age: num("age", 35) } : {}) }, x: 0, y: 0, z: 0, turn: num("turn", 0.45), way: n }], light as never, (o) => o, false, true);
   f.walker(0, 0, 0, num("turn", 0.45), -1);
   s.add(f.group);
   shot(H, F, 3, 18);
