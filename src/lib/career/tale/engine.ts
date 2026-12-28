@@ -205,6 +205,15 @@ function window(k: TaleKit, s: CareerSave, games: number) {
   return { key, came: same ? Number(n["base.came"] ?? 0) : 0, asked: same ? Number(n["base.asked"] ?? 0) : 0 };
 }
 
+/** The queue without what he put off and can't happen any more (`drops`). */
+function inTime(packs: TalePack[], s: CareerSave): CareerSave {
+  if (!s.tale) return s;
+  const late = new Set(Object.keys(s.tale.seen).flatMap((id) => momentOf(packs, id)?.drops ?? []));
+  const gone = new Set(s.story.queue.filter((q) => isTale(q) && q.tale.brief && late.has(q.id)).map((q) => q.id));
+  if (!gone.size) return s;
+  return { ...s, tale: { ...s.tale, open: s.tale.open.filter((id) => !gone.has(id)) }, story: { ...s.story, queue: s.story.queue.filter((q) => !gone.has(q.id)) } };
+}
+
 /** After a step of the career: the moments that belong here now, put in the queue. How many came is what today's scenes leave room for. */
 export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: TaleStep = {}): { save: CareerSave; came: number } {
   packs = ofThis(packs, save);
@@ -285,7 +294,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   }
   // Threads that went on without asking anything: a line or two each. (On light they are only in his phone.)
   if (!light) for (const { said, q } of missed.values()) if (said.length) add({ ...q, beats: said, tale: { ...q.tale, brief: true } });
-  return { save: s, came };
+  return { save: inTime(packs, s), came };
 }
 
 /** Before a game: at most one moment for it. Called when he is about to go and play, so it is on screen before the game is. */
@@ -325,7 +334,7 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
   if (q.choices && !said) {
     const open = save.tale.open.includes(id) ? save.tale.open : [...save.tale.open, id];
     const waits: TaleShow = { ...q, tale: { ...q.tale, brief: true } };
-    return { ...save, tale: { ...save.tale, open }, story: { ...save.story, queue: [...rest, waits] } };
+    return inTime(packs, { ...save, tale: { ...save.tale, open }, story: { ...save.story, queue: [...rest, waits] } });
   }
   const pack = packOf(packs, id), m = momentOf(packs, id);
   let s: CareerSave = { ...save, story: { ...save.story, queue: rest } };
