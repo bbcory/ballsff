@@ -131,8 +131,9 @@ export class Crowd {
           vec3 in_ = normalize( vec3( - iAt.x, 0.0, ( - 50.0 - iAt.z ) * 0.7 ) );
           vL = uSky2 * 0.62 + uLamp2 * ( 0.008 + 0.15 * front ) + uBounce * front * 0.6 + uSign * ( exp( - max( y - 2.0, 0.0 ) / 2.2 ) * 0.34 + upper * 0.2 * exp( - max( y - 21.0, 0.0 ) / 2.6 ) );
           vL += uSunCol * 0.62 * max( 0.0, dot( in_, uSunDir ) + 0.12 ) * smoothstep( 13.0, 24.0, y );
-          // Each row a little darker toward the lap, so it stands off the one behind it.
-          vL *= iOwn.w * mix( 0.42, 1.14, position.y ); vQ = position.xy; vR = r;
+          // Each row a little darker toward the lap, so it stands off the one behind it. All of it held under the field: they
+          // are what the players are seen against.
+          vL *= iOwn.w * 0.6 * mix( 0.42, 1.14, position.y ); vQ = position.xy; vR = r;
         }`,
       fragmentShader: `uniform sampler2D uMap; uniform float uHype, uPhones, uSnap, uTime; uniform vec3 uFlash; varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
         ${HAZE}
