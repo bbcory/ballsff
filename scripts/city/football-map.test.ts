@@ -75,6 +75,7 @@ describe("the Lot's gate", () => {
   const z = (LOT_AT.gate[0] + LOT_AT.gate[1]) / 2;
   it("lets him in only walking at it", () => {
     expect(goesInLot(LOT_AT.fence - 1, z, Math.PI / 2, true)).toBe(true);
+    expect(goesInLot(LOT_AT.fence + 2, z, Math.PI / 2, true)).toBe(true);
     expect(goesInLot(LOT_AT.fence - 1, z, Math.PI, true)).toBe(false);
     expect(goesInLot(LOT_AT.fence - 1, z, Math.PI / 2, false)).toBe(false);
     expect(goesInLot(LOT_AT.fence - 8, z, Math.PI / 2, true)).toBe(false);

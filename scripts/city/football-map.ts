@@ -97,9 +97,9 @@ export const FIELD_GROUND: Ground = { bounds: { x0: CARS_AT.x0, x1: RAMP.x1, z0:
 export const atRing = (x: number, z: number): boolean => Math.hypot(x - RING.x, z - RING.z) < RING.r;
 
 /** Before the Lot's gate, near enough to be offered it: in the ring, or at the gate's own mouth. */
-export const atGate = (x: number, z: number): boolean => atRing(x, z) || (x > LOT_AT.fence - 7 && x < LOT_AT.fence && z > LOT_AT.gate[0] - 2 && z < LOT_AT.gate[1] + 2);
-/** In by the gate only when he goes AT it: pushing, against it, facing it within 45 degrees (the page asks a quarter of a second of that). */
-export const goesInLot = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x > LOT_AT.fence - 3 && x < LOT_AT.fence && z > LOT_AT.gate[0] && z < LOT_AT.gate[1] && Math.sin(way) > 0.7;
+export const atGate = (x: number, z: number): boolean => atRing(x, z) || (x > LOT_AT.fence - 7 && x < LOT_AT.fence + 6 && z > LOT_AT.gate[0] - 2 && z < LOT_AT.gate[1] + 2);
+/** In by the gate only when he goes AT it: pushing, at its mouth or in it (the gate stands open), facing in; the page asks a quarter of a second. */
+export const goesInLot = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x > LOT_AT.fence - 3 && x < LOT_AT.fence + 8 && z > LOT_AT.gate[0] - 1 && z < LOT_AT.gate[1] + 1 && Math.sin(way) > 0.5;
 /** Out again: on the pavement by the gate, looking down the street, with room behind him for the camera. */
 export const LOT_OUT = { x: LOT_AT.fence - 6, z: (LOT_AT.gate[0] + LOT_AT.gate[1]) / 2, heading: Math.PI } as const;
 
