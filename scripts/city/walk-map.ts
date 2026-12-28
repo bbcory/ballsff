@@ -51,16 +51,20 @@ export const DOORS: readonly { name: string; x: number; z: number }[] = [
   { name: "PACK DAY", x: -18.5, z: -74 },
 ];
 export const NEAR_DOOR = 7;
+/** Nearer the fronts than this and walking at a door, he goes in. */
+export const DOOR_IN = -21.6;
+/** Where he stands coming out of a door on the left fronts: past the door's line, and past whatever stands at that front, by half a body. */
+export const outX = (z: number): number => Math.max(DOOR_IN, ...BOXES.filter((b) => b.x0 <= BOUNDS.x0 && z > b.z0 - BODY && z < b.z1 + BODY).map((b) => b.x1 + BODY)) + BODY;
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
-export const ROOMS = { "THE SHOE WALL": [-20.8, 1.85, Math.PI / 2], "FRESH CUTS": [-20.8, -61.9, Math.PI / 2], "YOUR PLACE": [-20.8, -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
+export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
 /** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
   if (!pushing) return null;
   // (Facing it within 45 degrees; corner.ts asks for that a quarter of a second, so running along the wall is running past.)
-  if (x < -21.6 && Math.abs(z - 1.85) < 2.6 && Math.sin(way) < -0.7) return "THE SHOE WALL";
-  if (x < -21.6 && Math.abs(z - -61.9) < 2.6 && Math.sin(way) < -0.7) return "FRESH CUTS";
-  if (x < -21.6 && Math.abs(z - -22.3) < 2.3 && Math.sin(way) < -0.7) return "YOUR PLACE";
+  if (x < DOOR_IN && Math.abs(z - 1.85) < 2.6 && Math.sin(way) < -0.7) return "THE SHOE WALL";
+  if (x < DOOR_IN && Math.abs(z - -61.9) < 2.6 && Math.sin(way) < -0.7) return "FRESH CUTS";
+  if (x < DOOR_IN && Math.abs(z - -22.3) < 2.3 && Math.sin(way) < -0.7) return "YOUR PLACE";
   if (z < BOUNDS.z0 + 1.6 && x > -22 && x < -8 && Math.cos(way) < -0.7) return "PACK DAY";
   return null;
 }
