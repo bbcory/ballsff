@@ -38,7 +38,10 @@ const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(docu
 r.debug.checkShaderErrors = false;
 const forget = forgetful(r);
 r.toneMapping = THREE.ACESFilmicToneMapping;
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// (The maker of the surroundings is thrown away once they are made, as the street's is: it kept a second sheet as large, 6 MB on the graphics card.)
+const maker = new THREE.PMREMGenerator(r);
+const env = maker.fromScene(new RoomEnvironment(), 0.04).texture;
+maker.dispose();
 const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
 const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
 const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };

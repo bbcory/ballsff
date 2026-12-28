@@ -196,7 +196,10 @@ r.toneMapping = THREE.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#7a4438");
-scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// (The maker of the surroundings is thrown away once they are made, as the street's is: it kept a second sheet as large, 6 MB on the graphics card.)
+const maker = new THREE.PMREMGenerator(r);
+scene.environment = maker.fromScene(new RoomEnvironment(), 0.04).texture;
+maker.dispose();
 scene.environmentIntensity = 0.35;
 await breathe();
 const sun = new THREE.DirectionalLight("#fff0d6", 2.2);
