@@ -254,34 +254,42 @@ export async function street(o: PlaceOptions): Promise<Place> {
 
   // ── far off: the arena over the roofs, low houses, the hills behind ──
   for (let i = 0; i < 20; i++) {
-    const at = (a: number, r: number, y: number): V3 => [150 + Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
+    const at = (a: number, r: number, y: number): V3 => [Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
     const [a, b] = [(i / 20) * Math.PI * 2, ((i + 1) / 20) * Math.PI * 2];
     const u = (i % 5) / 5;
     G.quad(at(b, 176, 0), at(a, 176, 0), at(a, 192, 84), at(b, 192, 84), k.sub(M.arena, u, u + 0.2), { cell: 90, glow: c3(2.6, 2.2, 1.5) });
     G.quad(at(b, 192, 84), at(a, 192, 84), at(a, 60, 112), at(b, 60, 112), k.sub(M.arena, 0, 0.1, 0.93, 0.99), { cell: 90 });
   }
-  if (night) for (const x of [-20, 90, 220, 320]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
-  // The arena as a landmark: a cream roof edge, a glass front with the light on inside, steps, flags and two banners (a step paler, being far).
+  if (night) for (const x of [-170, -60, 70, 170]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
+  // The arena, straight ahead at the end of the street. As a landmark: a cream roof edge, a glass front with the light on inside, steps, flags and two banners (a step paler, being far).
   const pale = (hex: string, by = 0.45) => col(hex).lerp(col("#99b8e0"), by);
   const round = (top: number, bottom: number, y0: number, y1: number, c: THREE.Color, more: Parameters<typeof k.T.add>[3] = {}, from = 0, arc = Math.PI * 2) =>
-    k.T.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, arc < 6 ? 22 : 40, 1, true, from, arc), c, new THREE.Matrix4().compose(new THREE.Vector3(150, (y0 + y1) / 2, -560), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.62)), more);
-  const rim = (r: number, a: number, y: number): V3 => [150 + Math.sin(a) * r, y, -560 + Math.cos(a) * r * 0.62];
+    k.T.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, arc < 6 ? 22 : 40, 1, true, from, arc), c, new THREE.Matrix4().compose(new THREE.Vector3(0, (y0 + y1) / 2, -560), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.62)), more);
+  const rim = (r: number, a: number, y: number): V3 => [Math.sin(a) * r, y, -560 + Math.cos(a) * r * 0.62];
   round(198, 196, 83, 90, pale("#f3e6cc", 0.25));
-  round(186.5, 178.5, 7, 46, pale("#ffd690", 0.15), { glow: c3(3.2, 2.2, 1.0), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+  // (A ring of light along the roof edge after dark.)
+  round(199.5, 199.5, 89, 92.5, pale("#f3e6cc", 0.2), { glow: c3(5.5, 3.8, 1.6), dayGlow: c3(1.0, 0.92, 0.78) });
+  round(186.5, 178.5, 7, 46, pale("#ffd690", 0.15), { glow: c3(2.2, 1.45, 0.62), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
   round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
   // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
   for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
   for (let a = -1.15; a <= 1.16; a += 0.115) bar(rim(179.5, a, 7), rim(187.5, a, 46), 0.7, pale("#27324f", 0.3));
-  for (const [y, z] of [[0, -436], [2.4, -440], [4.8, -444]] as const) slab(112, 188, y, y + 2.4, z - 6, z, pale("#cfc6b4"));
+  for (const [y, z] of [[0, -436], [2.4, -440], [4.8, -444]] as const) slab(-38, 38, y, y + 2.4, z - 6, z, pale("#cfc6b4"));
+  // Its doors at the head of the steps, lit from inside, and the forecourt from the street up to them.
+  for (const x of [-18, 0, 18]) {
+    slab(x - 6.5, x + 6.5, 7.2, 22, -449, -445.6, pale("#27324f", 0.2));
+    k.T.add(new THREE.BoxGeometry(9, 12, 0.6), pale("#ffd690", 0.1), new THREE.Matrix4().makeTranslation(x, 13.2, -445.4), { glow: c3(3.0, 1.9, 0.8), dayGlow: c3(1.2, 0.95, 0.6) });
+  }
+  slab(-30, 30, -0.35, 0.02, -440, -190, pale("#b9ae9c", 0.15));
   for (let i = 0; i < 7; i++) {
     const [x, y, z] = rim(190, -1.2 + i * 0.4, 90);
     bar([x, y, z], [x, y + 26, z], 0.6, pale("#e8e4da", 0.2));
     slab(x, x + 15, y + 17, y + 26, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2));
   }
-  for (const [a, c] of [[-0.42, "#1f8f95"], [0.42, "#e8735a"]] as const) {
+  for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
     const [x, , z] = rim(196, a, 0);
-    slab(x - 7, x + 7, 32, 80, z - 0.4, z + 0.4, pale(c, 0.2));
-    slab(x - 7, x + 7, 62, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
+    slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2));
+    slab(x - 10, x + 10, 60, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
   }
   await rest();
   // Houses in front of it and beside: each its own colour (warm in the sun, cool in the shade), a cornice, now and then a water tank.
@@ -303,21 +311,18 @@ export async function street(o: PlaceOptions): Promise<Place> {
     nth++;
   };
   await rest();
-  far(-90, -40, -230, 44, 0);
+  // (None of them in the way: the street runs straight at the arena's doors.)
+  far(-150, -104, -230, 44, 0);
   await rest();
-  far(-60, -26, -300, 58, 1);
+  far(-138, -100, -300, 34, 1);
   await rest();
-  far(-24, 6, -420, 40, 0);
+  far(100, 136, -240, 30, 1);
   await rest();
-  far(28, 70, -240, 34, 1);
+  far(118, 154, -292, 24, 0);
   await rest();
-  far(72, 118, -262, 27, 0);
+  far(160, 198, -236, 38, 1);
   await rest();
-  far(122, 160, -236, 38, 1);
-  await rest();
-  far(-170, -90, -520, 96, 0, 70);
-  await rest();
-  far(-60, 0, -700, 70, 1, 70);
+  far(-330, -250, -520, 96, 0, 70);
   // (The lot with the fences has a floor: they stood on nothing seen from far off.)
   slab(26.6, 84, -0.3, 0.45, -188, -126, col("#a48f72"));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -10, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
