@@ -166,10 +166,11 @@ export class PlayerView {
   }
   private report: Watched | null = null;
   /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
-  async snap(v: ViewOf, shot: Shot, near = 1): Promise<string | null> {
+  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number): Promise<string | null> {
     await this.show(v);
     if (this.dead || !this.rig) return null;
     this.look(shot);
+    if (turn !== undefined) this.turnTo = turn;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [this.to[0], this.to[1] * near], 1, 0];
     this.to = [...this.at];
     // (Twice: the first settles his pose and puts his head where the camera looks for it.)
@@ -270,7 +271,7 @@ export class PlayerView {
     return !this.dead && this.cast.has(who);
   }
   /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
-  turnOf(who: string): Talker | null {
+  turnOf(who: string, turn?: number): Talker | null {
     const c = this.cast.get(who);
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
@@ -278,6 +279,7 @@ export class PlayerView {
     // (A child stands small, as in the still picture: people.ts.)
     this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
     this.look("body");
+    if (turn !== undefined) this.turnTo = turn;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
     return c.talker;

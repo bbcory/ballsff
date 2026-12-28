@@ -62,9 +62,9 @@ const drawn = keeper(12);
 /** One picture after another: two models built at once is a stutter on a phone. */
 let line: Promise<unknown> = Promise.resolve();
 type Model = Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">;
-const keyOf = (p: Model, colors: Colors) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors]);
-async function still(p: Model, colors: Colors): Promise<string | null> {
-  const key = keyOf(p, colors);
+const keyOf = (p: Model, colors: Colors, turn?: number) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors, turn]);
+async function still(p: Model, colors: Colors, turn?: number): Promise<string | null> {
+  const key = keyOf(p, colors, turn);
   const had = drawn.get(key);
   if (had) return had;
   const { PlayerView, lookPatch } = await import("../player3d-view");
@@ -79,7 +79,7 @@ async function still(p: Model, colors: Colors): Promise<string | null> {
       // (A child is framed as a grown man would be, and so stands small in his picture.)
       view.stageHt = p.body.ht < 62 ? 74 : 0;
       const gear = p.gear["home"] ?? {};
-      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1);
+      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn);
     },
   );
   if (pic) drawn.set(key, pic);
@@ -89,18 +89,18 @@ const painter = lender<import("../player3d-view").PlayerView>(5000);
 /** A game or the closet is opening: the painter gives the phone its graphics back now, not in a moment. */
 export const freePainter = () => painter.free();
 /** The pictures of these players, all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
-export function useStills(list: { id: string; model: Model; colors: Colors }[]): Record<string, string | null> {
+export function useStills(list: { id: string; model: Model; colors: Colors; /** How far he is turned to the picture's right (left below zero). */ turn?: number | undefined }[]): Record<string, string | null> {
   const [pics, setPics] = useState<Record<string, string | null>>(() => {
-    const had = list.map((x) => [x.id, drawn.get(keyOf(x.model, x.colors))] as const);
+    const had = list.map((x) => [x.id, drawn.get(keyOf(x.model, x.colors, x.turn))] as const);
     return had.every(([, pic]) => pic) ? Object.fromEntries(had as [string, string][]) : {};
   });
-  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors)}`).join("|");
+  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors, x.turn)}`).join("|");
   useEffect(() => {
     let gone = false;
     // (On the screen from here on: none of these is thrown out to make room.)
-    const leave = drawn.hold(list.map((x) => keyOf(x.model, x.colors)));
+    const leave = drawn.hold(list.map((x) => keyOf(x.model, x.colors, x.turn)));
     const jobs = list.map((x) => {
-      const job = line.then(() => (gone ? null : still(x.model, x.colors).catch(() => null)));
+      const job = line.then(() => (gone ? null : still(x.model, x.colors, x.turn).catch(() => null)));
       line = job;
       return job.then(async (pic) => {
         // (Unpacked too, or the biggest picture would still come a moment after the others.)
