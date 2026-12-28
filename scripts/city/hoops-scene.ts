@@ -261,9 +261,46 @@ export async function street(o: PlaceOptions): Promise<Place> {
     G.quad(at(b, 192, 84), at(a, 192, 84), at(a, 60, 112), at(b, 60, 112), k.sub(M.arena, 0, 0.1, 0.93, 0.99), { cell: 90 });
   }
   if (night) for (const x of [-20, 90, 220, 320]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
+  // The arena as a landmark: a cream roof edge, a glass front with the light on inside, steps, flags and two banners (a step paler, being far).
+  const pale = (hex: string, by = 0.45) => col(hex).lerp(col("#99b8e0"), by);
+  const round = (top: number, bottom: number, y0: number, y1: number, c: THREE.Color, more: Parameters<typeof k.T.add>[3] = {}, from = 0, arc = Math.PI * 2) =>
+    k.T.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, arc < 6 ? 22 : 40, 1, true, from, arc), c, new THREE.Matrix4().compose(new THREE.Vector3(150, (y0 + y1) / 2, -560), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.62)), more);
+  const rim = (r: number, a: number, y: number): V3 => [150 + Math.sin(a) * r, y, -560 + Math.cos(a) * r * 0.62];
+  round(198, 196, 83, 90, pale("#f3e6cc", 0.25));
+  round(186.5, 178.5, 7, 46, pale("#ffd690", 0.15), { glow: c3(3.2, 2.2, 1.0), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+  round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
+  // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
+  for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
+  for (let a = -1.15; a <= 1.16; a += 0.115) bar(rim(179.5, a, 7), rim(187.5, a, 46), 0.7, pale("#27324f", 0.3));
+  for (const [y, z] of [[0, -436], [2.4, -440], [4.8, -444]] as const) slab(112, 188, y, y + 2.4, z - 6, z, pale("#cfc6b4"));
+  for (let i = 0; i < 7; i++) {
+    const [x, y, z] = rim(190, -1.2 + i * 0.4, 90);
+    bar([x, y, z], [x, y + 26, z], 0.6, pale("#e8e4da", 0.2));
+    slab(x, x + 15, y + 17, y + 26, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2));
+  }
+  for (const [a, c] of [[-0.42, "#1f8f95"], [0.42, "#e8735a"]] as const) {
+    const [x, , z] = rim(196, a, 0);
+    slab(x - 7, x + 7, 32, 80, z - 0.4, z + 0.4, pale(c, 0.2));
+    slab(x - 7, x + 7, 62, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
+  }
+  await rest();
+  // Houses in front of it and beside: each its own colour (warm in the sun, cool in the shade), a cornice, now and then a water tank.
+  let nth = 0;
   const far = (x0: number, x1: number, z: number, h: number, i: number, deep = 40) => {
-    F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
-    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+    const step = z > -260 ? 0.08 : z > -450 ? 0.25 : 0.45;
+    const warm = ["#e6c9a8", "#d8765c", "#c9a060"][nth % 3]!, cool = ["#7f9aa6", "#3f8a8e", "#8b93a8"][(nth + 1) % 3]!;
+    const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(warm), 0.55);
+    F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint });
+    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: new THREE.Color(1, 1, 1).lerp(new THREE.Color(cool), 0.7) });
+    slab(x0 - 1.4, x1 + 1.4, h, h + 2.2, z - deep, z + 1.4, pale(nth % 2 ? "#f3e6cc" : "#a5533c", step));
+    slab(x0 + 2, x0 + (x1 - x0) * 0.45, h + 2.2, h + 6, z - deep * 0.7, z - 4, pale(cool, step));
+    if (nth % 3 === 0) {
+      const [tx, tz] = [x1 - 9, z - 10];
+      for (const dx of [-3, 3]) bar([tx + dx, h + 2, tz], [tx + dx, h + 9, tz], 0.4, pale("#6a6c72", step));
+      k.T.add(new THREE.CylinderGeometry(5, 5, 9, 10), pale("#8a5a44", step), new THREE.Matrix4().makeTranslation(tx, h + 13.5, tz));
+      k.T.add(new THREE.ConeGeometry(5.6, 3.4, 10), pale("#6d4a35", step), new THREE.Matrix4().makeTranslation(tx, h + 19.7, tz));
+    }
+    nth++;
   };
   await rest();
   far(-90, -40, -230, 44, 0);
@@ -274,9 +311,15 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   far(28, 70, -240, 34, 1);
   await rest();
+  far(72, 118, -262, 27, 0);
+  await rest();
+  far(122, 160, -236, 38, 1);
+  await rest();
   far(-170, -90, -520, 96, 0, 70);
   await rest();
   far(-60, 0, -700, 70, 1, 70);
+  // (The lot with the fences has a floor: they stood on nothing seen from far off.)
+  slab(26.6, 84, -0.3, 0.45, -188, -126, col("#a48f72"));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -10, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
   await rest();
   hill(-700, -2600, 1100, 230, 400, "#34605a");
