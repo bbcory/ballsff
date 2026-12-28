@@ -217,9 +217,11 @@ export class Faces {
           vec3 p = position;
           vSw = (modelMatrix * vec4(position, 1.0)).xyz;
           // (What the wind moves: more of it the further out along the piece.)
-          p.x += sin(t * 1.9 + p.z * 0.31 + p.y * 0.7) * aSway;
-          p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * aSway * 0.45;
-          p.z += sin(t * 1.3 + p.x * 0.5) * aSway * 0.5;
+          // (It comes in gusts that run up the street: calm, then everything leans the same way, one after the other.)
+          float gust = smoothstep(0.1, 1.0, 0.5 + 0.32 * sin(t * 0.43 + position.z * 0.03) + 0.18 * sin(t * 1.07 + position.z * 0.05 + 1.3)), blow = aSway * (0.65 + 1.15 * gust);
+          p.x += (sin(t * 1.9 + p.z * 0.31 + p.y * 0.7) + 0.9 * gust) * blow;
+          p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * blow * 0.45;
+          p.z += sin(t * 1.3 + p.x * 0.5) * blow * 0.5;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           ${thin === true ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz;" : ""} ${thin ? THING_BODY : ""}
         }`,

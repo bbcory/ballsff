@@ -19,7 +19,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
-import { corner, shadowOf, type CornerOf } from "./corner-scene";
+import { corner, shadowOf, SUN, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
@@ -36,7 +36,7 @@ import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
-import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
+import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
@@ -518,7 +518,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   frame();
   softly(scene);
   // (His own place and DRIP SHOP are rooms of this scene: in there their own dark corners are read, and their lamps.)
-  softStreet(scene, () => inRoom || "coral", () => (inRoom ? 1 : daylight.n.value));
+  softStreet(scene, () => inRoom || "coral", () => (inRoom ? 1 : daylight.n.value), sunOf(SUN));
   return {
     // (Not what it was built at: what it is now.)
     get night() {

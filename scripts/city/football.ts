@@ -3,14 +3,14 @@
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
 import { sunPass } from "./sun";
-import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
+import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
-import { fieldStreet, type Part } from "./football-scene";
+import { F_SUN, fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
@@ -55,7 +55,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
   scene.environment = env;
   // (Dark in its corners: soft.ts.)
   void softFor("field");
-  softStreet(scene, "field", () => daylight.n.value);
+  softStreet(scene, "field", () => daylight.n.value, sunOf(F_SUN));
   softly(part.group);
   let man: Pick<You, "put" | "step"> | null = null;
   if (town.on) man = { put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };

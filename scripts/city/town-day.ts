@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { SkyLook } from "./coral-sky";
 import { DAY, NIGHT, skyOf } from "./town-light";
+import { DAZZLE } from "./dazzle";
 import { setWeather, SHOWERS, weather, weatherAt } from "./rain";
 
 /** Seconds of play for one day of the town. */
@@ -43,8 +44,9 @@ const TINTS: [number, Three][] = [
   [6.8, [1.02, 0.84, 0.72]],
   [8, [1, 0.97, 0.92]],
   [9.5, [1, 1, 1]],
-  [16.5, [1, 1, 1]],
-  [18.2, [1.12, 0.88, 0.6]],
+  [15.5, [1, 1, 1]],
+  [17.2, [1.1, 0.93, 0.74]],
+  [18.4, [1.14, 0.84, 0.54]],
   [19.1, [1.1, 0.68, 0.38]],
   [19.8, [0.82, 0.5, 0.46]],
   [20.4, [0.5, 0.46, 0.66]],
@@ -142,6 +144,8 @@ export function sunAt(l: DayLook, noon: Three): { to: Three; much: number } {
   const y = 0.012 + (noon[1] - 0.012) * l.sun, k = 1 / Math.hypot(noon[0], y, noon[2]);
   return { to: [noon[0] * k, y * k, noon[2] * k], much: (l.n < 0.5 ? 1 : 0) * step(0.06, 0.4, l.sun) * (1 - 0.85 * (l.gray ?? 0)) };
 }
+/** A street's sun as the air wants it (air.ts), always at the town's hour. */
+export const sunOf = (noon: Three) => ({ noon, now: () => ({ look: daylight.look, to: sunAt(daylight.look, noon).to }) });
 const GRAY = new THREE.Color();
 /** One sky that goes through all four. The sun sinks as one looks at it; the moon takes its place while neither gives any light. */
 export function skyNow(l: DayLook, sun: Three, moon: Three, out: SkyLook): void {
@@ -186,10 +190,14 @@ export function whenDark(o: THREE.Object3D, all: "lamps" | "n" = "lamps"): THREE
 }
 
 /** The last pass: the courts' own (kit.ts `finish`), with the City's two grades in it and the way from one to the other. */
-export const FINISH = `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n; uniform float dark; uniform float gold;
+export const FINISH = `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n; uniform float dark; uniform float gold; uniform vec4 dazzle;
 void main() {
   vec3 v = texture2D(t, vUv).rgb;
   v += (texture2D(a, vUv).rgb * 0.4 + texture2D(b, vUv).rgb * 0.42 + texture2D(c, vUv).rgb * 0.5) * k;
+  // (The low sun, where one looks into it: air.ts.)
+  vec2 off = (vUv - dazzle.xy) * vec2(dazzle.w, 1.0);
+  float glare = dot(off, off);
+  v += mix(vec3(1.0, 0.78, 0.5), vec3(1.15, 0.6, 0.26), gold) * dazzle.z * (exp(-glare * 1.6) * 0.45 + exp(-glare * 9.0) * 0.55);
   v *= e;
   float p = max(v.r, max(v.g, v.b));
   float q = p < 0.7 ? p : 1.0 - 0.09 / (p - 0.7 + 0.3);
@@ -203,10 +211,12 @@ void main() {
   v = mix(v, v * v * (3.0 - 2.0 * v), mix(mix(0.16, 0.2, dark), 0.3, noon));
   v += mix(vec3(0.0, 0.008, 0.028), vec3(-0.012, 0.0, 0.03), dark) * (1.0 - smoothstep(0.0, 0.5, l)) + (mix(vec3(0.03, 0.014, -0.012), vec3(0.02, 0.008, -0.004), dark) + vec3(0.03, 0.008, -0.02) * gold) * smoothstep(0.5, 1.0, l);
   v += (vec3(-0.022, -0.004, 0.027) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.02, 0.004, -0.02) * smoothstep(0.5, 1.0, l)) * noon;
+  // (A golden hour: what the sun has is gold, what it hasn't goes violet.)
+  v += (vec3(-0.008, -0.012, 0.034) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.024, 0.008, -0.022) * smoothstep(0.42, 0.9, l)) * gold * (1.0 - dark);
   float r = length((vUv - 0.5) * vec2(1.0, 0.92));
   v *= mix(vec3(1.0), mix(mix(vec3(0.62, 0.5, 0.5), vec3(0.3, 0.34, 0.55), dark), vec3(0.48, 0.46, 0.6), noon), smoothstep(0.34, 0.8, r) * mix(mix(0.32, 0.5, dark), 0.44, noon));
   v += (fract(sin(dot(gl_FragCoord.xy + n, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(clamp(v, 0.0, 1.0), 1.0);
 }`;
 /** The picture maker gets the two numbers its last pass asks for. */
-export const graded = <P extends object>(picture: P): P => (Object.assign((picture as unknown as { last: THREE.ShaderMaterial }).last.uniforms, { dark: daylight.n, gold: daylight.gold }), picture);
+export const graded = <P extends object>(picture: P): P => (Object.assign((picture as unknown as { last: THREE.ShaderMaterial }).last.uniforms, { dark: daylight.n, gold: daylight.gold, dazzle: DAZZLE }), picture);
