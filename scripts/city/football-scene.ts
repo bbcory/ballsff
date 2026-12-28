@@ -144,7 +144,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     if (FIELD_DOORS.some((d) => d.z < z0 && d.z > z1)) return;
     // A door with two steps, a lamp over it.
     const dz = (z0 + z1) / 2;
-    S.F.wall([-23.9, 1.5, dz + 2.1], [-23.9, 1.5, dz - 2.1], 8.6, L.door, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
+    // (Only Number 14's arched door out of that picture: the whole of it has DRIP SHOP beside the door.)
+    const [u0, v0, u1, v1] = L.door;
+    const arch: typeof L.door = [u0 + ((u1 - u0) * 28) / 480, v0, u0 + ((u1 - u0) * 144) / 480, v0 + (v1 - v0) * 0.8];
+    S.F.wall([-23.9, 1.5, dz + 2.3], [-23.9, 1.5, dz - 2.3], 8.3, arch, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
     slab(-24, -21.6, 0.5, 1.5, dz - 2.6, dz + 2.6, col("#d6cbb6"));
     slab(-24, -20.8, 0.5, 1.0, dz - 3, dz + 3, col("#d6cbb6"));
     ball(-23.2, 11, dz, 0.3, c3(0.9, 0.86, 0.74), { glow: c3(6, 4, 1.8) }, 0);
