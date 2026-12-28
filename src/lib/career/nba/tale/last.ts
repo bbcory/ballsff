@@ -28,6 +28,25 @@ const stars = (n: TaleNow) => n.save.facts.filter((f) => f.k === "allstar").leng
 const big: Test = (n) => rings(n) || stars(n) >= 2;
 const court: Test = any(mark("tay-key"), mark("cage-stands"));
 
+const LID: Moment = scene("lastone", "lid", "talk", "between", THEN, since("lastone.hair", 1), {
+    place: "home", end: "gray",
+    lines: [
+      narr("That night, late. Your parent's kitchen. The lid comes off the pot, gets looked at, and goes down on the counter. It stays there."), par("You told me you were scared. So.", mark("true-one")),
+      par("I was never scared of it ending. I was scared you wouldn't come home when it did."),
+    ],
+    choices: [
+      pick("home", "\"I'm home.\"", [par("You're in my chair.")], [near(3, PARENT)]),
+      pick("stay", "Say nothing and stay.", [narr("You both stay until the window goes gray.")], [near(3, PARENT)]),
+      pick("too", "\"I was, too.\"", [narr("A hand, briefly, on your head, like when you were small.")], [near(4, PARENT)]),
+    ],
+  });
+/** The same evening for who had no day left for it. (Its words are said once in a career, whichever comes.) */
+const LATE_LID: Moment = {
+  ...LID, id: "nba.lidstays.late", thread: "nba.lidstays", stage: ["retired"], must: true, if: (n) => !!n.tale.seen["nba.lastone.speech"] && !n.tale.seen["nba.lastone.lid"],
+  lines: LID.lines.map((l) => ({ ...l, t: typeof l.t === "string" ? echo(l.t) : l.t })), choices: LID.choices!.map((c) => ({ ...c, lines: c.lines!.map((l) => ({ ...l, t: typeof l.t === "string" ? echo(l.t) : l.t })) })),
+};
+delete LATE_LID.tag;
+
 export const LAST_MOMENTS: Moment[] = [
   scene("fridge", "hums", "talk", "between", part(["summer", "open"], { chapter: ["last", "again"] }), late, {
     place: "home",
@@ -181,18 +200,7 @@ export const LAST_MOMENTS: Moment[] = [
       pick("stand", "Stand a while first.", [say(BARBER, "Take your time. I'm closed.")], [near(2, LOU)]),
     ],
   }),
-  scene("lastone", "lid", "talk", "between", THEN, since("lastone.hair", 1), {
-    place: "home", end: "gray",
-    lines: [
-      narr("That night, late. Your parent's kitchen. The lid comes off the pot, gets looked at, and goes down on the counter. It stays there."), par("You told me you were scared. So.", mark("true-one")),
-      par("I was never scared of it ending. I was scared you wouldn't come home when it did."),
-    ],
-    choices: [
-      pick("home", "\"I'm home.\"", [par("You're in my chair.")], [near(3, PARENT)]),
-      pick("stay", "Say nothing and stay.", [narr("You both stay until the window goes gray.")], [near(3, PARENT)]),
-      pick("too", "\"I was, too.\"", [narr("A hand, briefly, on your head, like when you were small.")], [near(4, PARENT)]),
-    ],
-  }),
+  LID,
 
   // (He stopped, and then he didn't.)
   scene("goodbye", "bus", "phone", "between", part(["summer", "open"], { day: true }), all(any(summer, season), seen("lastone.speech"), gone("lastone.speech", 1)), {
@@ -205,6 +213,8 @@ export const LAST_MOMENTS: Moment[] = [
   }),
 
   // ================================================================ after it
+  // (The night of the farewell went by without your parent's kitchen: it comes now.)
+  LATE_LID,
   // (He stopped without having said it to anybody: the short goodbye.)
   { ...after("walkout", "call", "phone", unsaid, {
     lines: [par("You're home early this year."), narr("The pot lid."), par("Are you home, or are you home home.")],

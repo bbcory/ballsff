@@ -236,7 +236,8 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   /** What went by in each thread while he skipped ahead, said in a line each. */
   const missed = new Map<string, { said: Said[]; q: TaleShow }>();
   let came = 0;
-  const pace = packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
+  // (After the last game nothing waits for the next one.)
+  const pace = stage !== "retired" && packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
   // (The count is only a stop for a pack that would never end.)
   for (let i = 0; i < 60; i++) {
     // Paced: what doesn't fit between these two games waits, or falls away. A story night's own halves always come.

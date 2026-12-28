@@ -119,7 +119,7 @@ export const AGAIN_MOMENTS: Moment[] = [
       pick("fine", "\"You'll be fine.\"", [junie("You don't know that. Say something you know.")], [near(-1, JUNIE)]),
     ],
   }),
-  scene("january", "day", "talk", "between", person(JUNIE, "turn"), all(season, fresh, (n) => (herAvg(n) ?? 99) < 9), {
+  scene("january", "day", "talk", "between", person(JUNIE, ["open", "turn", "end"], { day: true }), all(season, fresh, (n) => (herAvg(n) ?? 99) < 9), {
     place: "bus",
     lines: [junie("There's a day in January. You know about it."), junie("Don't tell me Sunny's thing. He already told me Sunny's thing. Twice.")],
     choices: [
