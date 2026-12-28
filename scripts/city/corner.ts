@@ -93,6 +93,8 @@ town.mark("letters");
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 town.mark("light for the players");
 Object.assign(town, { r, env });
+// (Everybody's clothes are asked for now, beside the building: asked for after it, the street stood built and empty for 3.6 s.)
+if (q.get("four") !== "0") void loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]).catch(() => undefined);
 
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
@@ -306,7 +308,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
       // (Those on the court, who are never near, and all of crowd-full.ts in the lightest build: a quarter of the triangles, and the same face and clothes.)
       const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2, ...Object.fromEntries(MORE.map((m) => [m.id, 2 as const])) };
-      for (const q2 of [...FULL, ...NEAR, ...MORE]) {
+      // (The nearest to where he starts first: whoever the cover does not wait for is far off.)
+      const away = (id: string) => Math.hypot((where[id]?.[0] ?? 999) + 3, (where[id]?.[2] ?? 999) - 17);
+      for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
         const p = asParent(q2, home);
         const spot = where[p.id];
         if (!spot) continue;
@@ -326,6 +330,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
         if (dark) street.add(dark);
         both(p.id, one.ath.root, dark);
+        // (Made after the cover went: not seen until he is 80 ft off or looking elsewhere, so nobody appears beside him.)
+        let held = document.title === "walk" || document.title === "done";
+        const here = () => {
+          if (held) held = inSight(one.ath.root.position, cam, 9) && one.ath.root.position.distanceTo(cam.position) < 80;
+          if (dark) dark.visible = !held;
+          return !held;
+        };
+        if (held) one.ath.root.visible = false, dark && (dark.visible = false);
         if (goes) {
           rovers.push(one.ath.root);
           // (By day she turns short of the kids and their chalk.)
@@ -372,7 +384,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
             one.ath.root.rotation.y = way;
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
+            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE) {
@@ -391,7 +403,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             }, on);
           }
           movers.push((_t, dt) => {
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam))) one.step(dt, 0);
+            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, 0);
           });
         }
       }

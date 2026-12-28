@@ -6,9 +6,9 @@ import { town } from "./town";
 
 /** How many marks the way in makes, counted in a day and a night (town.steps). More than this: the bar waits, full. */
 const STEPS = 19;
-/** The longest it ever stays, in thousandths of a second from the start: only for a download that hangs. Everybody stands there first (at 12 s a busy phone
- * walked into an empty night street, and they turned up half a minute later beside him). */
-export const COVER_MOST = 45000;
+/** The longest it waits for people, in thousandths of a second from the start: nobody sits before a bar. They are made nearest first, and one made after
+ * that is kept out of sight until he is far off or looks away (corner.ts). */
+export const COVER_MOST = 15000;
 
 export function cover(): { lift(): void } {
   // (In the app the page already stands there with its words: public/park-town.html.)
