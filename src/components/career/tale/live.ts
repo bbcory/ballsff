@@ -3,6 +3,7 @@
  * It comes when all the pictures are there, one person at a time, and goes with the scene. A phone that can't keep up, or that would rather have less moving,
  * keeps the pictures: nothing waits for this, and nothing is missing without it.
  */
+import { faceOfShow, showOf } from "@/lib/career/tale/feel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { movesFor, saying } from "@/lib/career/tale/moves";
@@ -15,6 +16,8 @@ export interface LiveLine {
   id: string | null;
   t: string;
   mood: string | undefined;
+  /** The narrator's lines move no face. */
+  who?: string | undefined;
   /** Changes with every line. */
   key: string;
 }
@@ -83,7 +86,12 @@ export function useLive({ list, pics, line, order, turns: facing = {} }: { list:
     // (Nobody in the picture speaks: whoever spoke last stays, and is quiet.)
     const id = line?.id && s.here.has(line.id) ? line.id : null;
     const talk = s.view.turnOf(id ?? s.on ?? "", facing[id ?? s.on ?? ""]);
-    if (!id) return void talk?.speaks(false);
+    if (!id) {
+      // (Somebody else is talking: whoever is still live here listens to it.)
+      s.view.face(faceOfShow(showOf(line, false)));
+      return void talk?.speaks(false);
+    }
+    s.view.face(faceOfShow(showOf(line, true)));
     const at = [...el.querySelectorAll<HTMLElement>("[data-live]")].find((e) => e.dataset["live"] === id);
     if (!at || !talk) return;
     if (s.on !== id || s.canvas.parentElement !== at) {

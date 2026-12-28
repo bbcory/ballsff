@@ -4,6 +4,7 @@
  * whoever he built, everybody else with a look of their own. Away from the game (home, the bus) people wear their own clothes, him too. Only a
  * phone that can't draw them shows flat shapes (`Extra` in extra.tsx). A person looks the same every time: it all comes from his id and the seed.
  */
+import { faceOfShow, type Show } from "@/lib/career/tale/feel";
 import { useEffect, useState } from "react";
 import { BEARDS, HAIRS, HEADS, SKINS } from "@/components/rebuild/athlete/hero-look";
 import { myOutfit } from "@/components/park/clothes/mine";
@@ -58,57 +59,61 @@ export function lookFor(w: Someone, age: number): CareerLook {
   return { skin: w.skin, head: pick(heads.length ? heads : HEADS).v, face: {}, hair: { style: pick(cuts.length ? cuts : HAIRS).v, color }, beard: { style: age < 20 || r.next() < 0.4 ? "none" : pick(BEARDS.slice(1)).v, color }, shape: {}, tattoos: {}, brow: { style: 11 }, marks: {} };
 }
 
-const drawn = keeper(12);
+const drawn = keeper(32);
 /** One picture after another: two models built at once is a stutter on a phone. */
 let line: Promise<unknown> = Promise.resolve();
 type Model = Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">;
 const keyOf = (p: Model, colors: Colors, turn?: number) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors, turn]);
-async function still(p: Model, colors: Colors, turn?: number): Promise<string | null> {
+/** His picture, and one more for each face he pulls in the scene (`id#show`), all from the one time he is made. */
+async function still(p: Model, colors: Colors, turn?: number, faces: readonly Show[] = []): Promise<Record<string, string> | null> {
   const key = keyOf(p, colors, turn);
-  const had = drawn.get(key);
-  if (had) return had;
+  const had = drawn.get(key), more = faces.map((f) => drawn.get(key + f));
+  if (had && more.every(Boolean)) return Object.fromEntries([["", had], ...faces.map((f, i) => [f, more[i]!])]);
   const { PlayerView, lookPatch } = await import("../player3d-view");
   // (Clothes come down as small files of their own; without them he would be drawn in a plain uniform.)
   const worn = p.gear["home"];
   if (worn?.["clTop"]) await Promise.all([loadPrints().catch(() => undefined), loadStreet(0, piecesOf({ top: worn["clTop"], low: worn["clLow"], chain: worn["clChain"], shoes: worn["clShoes"], bag: worn["clBag"] } as Parameters<typeof piecesOf>[0])).catch(() => undefined)]);
   // (One painter for everybody, kept while there is somebody to paint: a new drawing surface for every person, scene after scene, is what a
   // phone runs out of.)
+  const made: Record<string, string> = {};
   const pic = await painter.use(
     () => new PlayerView(560),
     (view) => {
       // (A child is framed as a grown man would be, and so stands small in his picture.)
       view.stageHt = p.body.ht < 62 ? 74 : 0;
       const gear = p.gear["home"] ?? {};
-      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn);
+      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn, faces.map(faceOfShow), (i, shot) => void (made[faces[i]!] = shot));
     },
   );
-  if (pic) drawn.set(key, pic);
-  return pic;
+  if (!pic) return null;
+  drawn.set(key, pic);
+  for (const [f, shot] of Object.entries(made)) drawn.set(key + f, shot);
+  return { "": pic, ...made };
 }
 const painter = lender<import("../player3d-view").PlayerView>(5000);
 /** A game or the closet is opening: the painter gives the phone its graphics back now, not in a moment. */
 export const freePainter = () => painter.free();
-/** The pictures of these players, all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
-export function useStills(list: { id: string; model: Model; colors: Colors; /** How far he is turned to the picture's right (left below zero). */ turn?: number | undefined }[]): Record<string, string | null> {
+/** The pictures of these players (and `id#show` for each face asked of one), all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
+export function useStills(list: { id: string; model: Model; colors: Colors; /** How far he is turned to the picture's right (left below zero). */ turn?: number | undefined; faces?: readonly Show[] | undefined }[]): Record<string, string | null> {
   const [pics, setPics] = useState<Record<string, string | null>>(() => {
-    const had = list.map((x) => [x.id, drawn.get(keyOf(x.model, x.colors, x.turn))] as const);
+    const had = list.flatMap((x) => ["" as const, ...(x.faces ?? [])].map((f) => [f ? `${x.id}#${f}` : x.id, drawn.get(keyOf(x.model, x.colors, x.turn) + f)] as const));
     return had.every(([, pic]) => pic) ? Object.fromEntries(had as [string, string][]) : {};
   });
-  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors, x.turn)}`).join("|");
+  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors, x.turn)}${(x.faces ?? []).join()}`).join("|");
   useEffect(() => {
     let gone = false;
     // (On the screen from here on: none of these is thrown out to make room.)
-    const leave = drawn.hold(list.map((x) => keyOf(x.model, x.colors, x.turn)));
+    const leave = drawn.hold(list.flatMap((x) => ["", ...(x.faces ?? [])].map((f) => keyOf(x.model, x.colors, x.turn) + f)));
     const jobs = list.map((x) => {
-      const job = line.then(() => (gone ? null : still(x.model, x.colors, x.turn).catch(() => null)));
+      const job = line.then(() => (gone ? null : still(x.model, x.colors, x.turn, x.faces).catch(() => null)));
       line = job;
-      return job.then(async (pic) => {
+      return job.then(async (pics) => {
         // (Unpacked too, or the biggest picture would still come a moment after the others.)
-        if (pic && !gone) await Object.assign(new Image(), { src: pic }).decode().catch(() => undefined);
-        return [x.id, pic] as const;
+        if (pics && !gone) await Promise.all(Object.values(pics).map((src) => Object.assign(new Image(), { src }).decode().catch(() => undefined)));
+        return ["" as const, ...(x.faces ?? [])].map((f) => [f ? `${x.id}#${f}` : x.id, pics ? (pics[f] ?? pics[""]!) : null] as const);
       });
     });
-    void Promise.all(jobs).then((all) => !gone && setPics(Object.fromEntries(all)));
+    void Promise.all(jobs).then((all) => !gone && setPics(Object.fromEntries(all.flat())));
     return () => {
       gone = true;
       leave();

@@ -1037,7 +1037,7 @@ interface Paint {
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
-uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
+uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 moodK; uniform vec2 moodE; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
 ${HAIR_GLSL}${NOISE}
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
@@ -1155,14 +1155,15 @@ float open = mix( kind == 0 ? 0.86 : 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) )
 if ( kind == 0 ) {
   isSkin = 1.0; float ear = vK.z; float front = step( 0.028, q.z );
   // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
-  float ml = ax / 0.0238; float md = max( 0.0, 1.0 - ml * ml ); float my = q.y - 0.8987 - 0.0012 * ml * ml;
+  float ml = ax / ( 0.0238 * ( 1.0 + 0.24 * max( moodK.x, 0.0 ) ) ); float md = max( 0.0, 1.0 - ml * ml ); float my = q.y - 0.8987 - ( 0.0012 + 0.0112 * moodK.x ) * ml * ml + 0.0036 * moodK.x; float gap = 0.0125 * moodK.y * pow( md, 0.7 );
   float upL = smoothstep( 0.0012, -0.0006, my - 0.0056 * pow( md, 0.7 ) * ( 0.84 + 0.30 * exp( - pow( ( ml - 0.30 ) / 0.22, 2.0 ) ) ) ) * step( 0.0, my );
-  float loL = smoothstep( 0.0014, -0.0006, - my - 0.0072 * pow( md, 0.8 ) ) * step( my, 0.0 );
+  float loL = smoothstep( 0.0014, -0.0006, - my - gap - 0.0072 * pow( md, 0.8 ) ) * step( my, - gap );
   float lip = ( upL + loL ) * front * step( ml, 1.02 );
   col = mix( toneC, lipC, clamp( upL * 0.62 + loL * 0.85, 0.0, 1.0 ) * front * step( ml, 1.02 ) ); col *= 1.0 - 0.16 * upL * front * step( ml, 1.02 );
   col *= 1.0 + 0.16 * front * exp( - pow( ( my + 0.0040 ) / 0.0016, 2.0 ) - ml * ml * 5.0 );
   col *= 1.0 - 0.30 * front * exp( - pow( ( my + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
   col *= 1.0 - 0.78 * front * aa( abs( my ) - 0.00085 * ( 1.0 - 0.55 * ml ) ) * step( ml, 1.0 );
+  if ( moodK.y > 0.01 ) { float in_ = aa( max( my, - my - gap ) ) * step( ml, 0.96 ) * front; vec3 mc = mix( vec3( 0.045, 0.012, 0.012 ), vec3( 0.82, 0.80, 0.76 ), aa( - my - gap * 0.30 ) * step( ml, 0.82 ) * step( 0.0, moodK.x - 0.3 ) ); col = mix( col, mc, in_ ); isSkin *= 1.0 - in_; }
   col *= 1.0 - 0.34 * front * exp( - pow( ( ax - 0.0246 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 ) / 0.0026, 2.0 ) );
   col *= 1.0 - 0.62 * smoothstep( 1.0, 0.55, length( ( vec3( ax, q.yz ) - vec3( 0.0074, 0.9142, 0.0885 ) ) * vec3( 230.0, 330.0, 130.0 ) ) );
   float face = smoothstep( 0.866, 0.876, q.y ) * step( 0.02, q.z );
@@ -1201,7 +1202,7 @@ if ( kind == 0 ) {
   float bd = beardAt( q, lip, ear ); float br0 = bd * rootK.y;
   col = mix( col, beardC * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
-  float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 );
+  float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
   float br = max( abs( q.y - mid ) - browK.x * 0.5 * sqrt( clamp( 1.0 - pow( max( abs( bx ), 0.0 ), 5.0 ), 0.0, 1.0 ) ) * mix( 1.12, 0.62, smoothstep( -0.6, 1.0, bx ) ), ( abs( bx ) - 1.0 ) * 0.02 );
   float hb = vn( vec2( ( ax * 0.86 + q.y * 0.5 ) * 1150.0, ( q.y * 0.86 - ax * 0.5 ) * 260.0 ) ); float b = aa( br + ( hb - 0.6 ) * 0.0008 ) * step( 0.03, q.z ) * mix( 0.93, 1.0, hb );
   if ( cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 ); if ( cutK > 1.5 ) s = min( s, abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0352 ) ); b *= smoothstep( 0.0007, 0.0011, s ); }
@@ -1212,7 +1213,7 @@ if ( kind == 0 ) {
   float u = ax - 0.0318, v = q.y - 0.9428 - 0.13 * u; float sd = q.x < 0.0 ? -1.0 : 1.0; float s = abs( u ) / 0.0202;
   if ( front > 0.5 && s < 1.45 && abs( v ) < 0.030 ) {
     float t = clamp( abs( u + 0.0016 ) / 0.0202, 0.0, 1.0 );
-    float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ), dn = - lidK.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
+    float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
     float up = mix( up0, dn + 0.0004, lookK.z ); float edge = aa( s - 1.0 );
     // The fold over it, and the shade it lies in.
     float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
@@ -1418,6 +1419,9 @@ function bodyMat(
       value: new THREE.Vector4(b[0] / 1000 + 0.0012, b[1] / 1000, b[2] / 1000, b[3] / 1000),
     },
     lidK: { value: new THREE.Vector4(l.lid[0], l.lid[1], l.lid[2], 0) },
+    // (What he shows while he talks or listens in a career's scene: career/tale/feel.ts. As it stands, the face he was made with.)
+    moodK: { value: new THREE.Vector4(0, 0, 0, 0) },
+    moodE: { value: new THREE.Vector2(1, 1) },
     lookK: { value: l.look },
     coilK: { value: (l.map.h.curl ?? 0) >= 0.8 ? 1 : 0 },
     cutK: { value: l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0 },
@@ -1481,6 +1485,7 @@ function bodyMat(
       );
   };
   m.customProgramCacheKey = () => `${st ? `arcade-6-${st.key}` : "arcade-6"}+${[...worn].sort().join(".")}`;
+  m.userData["face"] = { mouth: u.moodK.value, eyes: u.moodE.value };
   return m;
 }
 /**

@@ -227,7 +227,7 @@ export const CALL: Moment[] = [
       iff(texting, text("wait are you the tiny one by the cones?? wave if that's you")),
       iff(texting, text("also i ran a forty in the parking lot. i'm not telling you my time")),
       iff(tullIn, see("Emory Tull is stretching next to you, in two brand-new sleeves.")),
-      iff(tullIn, tull("Oh, hello! I brought you a towel. Don't worry, I've got my own, I packed two.")),
+      iff(tullIn, tull("Oh, hello! I brought you a water. Don't worry, I've got my own, I packed two.")),
       iff(tullIn, tull("Can I ask what you're hoping to run? You don't have to say.")),
       iff(not(tullIn), rusk("You're up! Toes behind the tape!")),
     ],
@@ -353,14 +353,14 @@ export const CALL: Moment[] = [
     lines: [
       see((n) => `The second visit: the ${teamName(n, laundry(n))}. A man in a tracksuit finds you in the parking lot and takes you in the back way, through the laundry.`),
       doug("Hi, I'm Doug! I'd be your position coach. Probably. They haven't told me about July yet."),
-      doug("So this is our room. You could sit anywhere, except that one. He's had that chair since the old stadium and he gets upset."),
+      doug("So this is our room. Touch anything you want, except that remote. He's had it since the old stadium and he gets upset."),
       see((n) => `There's a screen on the wall, paused on you, in ${college(n)}'s colors.`),
       doug("Oh, right, I wanted to ask about this one. What were you looking at there?"),
     ],
     choices: [
       a("saw", "Tell him what you saw.", [see("He runs it back twice."), doug("Wait, that guy? He isn't even there yet when you... no, hold on. He is! I've watched this forty times."), doug(L14)]),
       a("forget", "I don't remember.", [doug("Oh, thank you. Everybody makes something up, and then I have to nod."), doug(L14)]),
-      a("behind", "Who would I be behind?", [see("He turns the screen off and checks the hallway."), doug("The guy with the chair. Please don't tell him I said that. He's right down the hall."), doug(L14)]),
+      a("behind", "Who would I be behind?", [see("He turns the screen off and checks the hallway."), doug("The guy with the remote. Please don't tell him I said that. He's right down the hall."), doug(L14)]),
     ],
   }),
   scene("signing", {

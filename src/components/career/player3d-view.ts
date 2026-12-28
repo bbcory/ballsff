@@ -3,6 +3,7 @@
  * Both sports use the same body here (he's out of his helmet), in his team's colors. One small scene, drawn only while
  * it's on screen, thrown away when it isn't.
  */
+import { PLAIN_FACE, type FaceNow } from "@/lib/career/tale/feel";
 import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surface";
 import * as THREE from "three";
@@ -166,7 +167,7 @@ export class PlayerView {
   }
   private report: Watched | null = null;
   /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
-  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number): Promise<string | null> {
+  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number, faces: readonly FaceNow[] = [], each?: (i: number, pic: string) => void): Promise<string | null> {
     await this.show(v);
     if (this.dead || !this.rig) return null;
     this.look(shot);
@@ -176,7 +177,24 @@ export class PlayerView {
     this.to = [...this.at];
     // (Twice: the first settles his pose and puts his head where the camera looks for it.)
     for (const dt of [0.2, 0.2]) this.draw(dt);
-    return this.canvas.toDataURL("image/webp", 0.8);
+    const pic = this.canvas.toDataURL("image/webp", 0.8);
+    // (The same man with each of the faces he pulls: only numbers his head's paint reads, so he is not made again.)
+    faces.forEach((f, i) => {
+      this.face(f);
+      this.draw(0);
+      each?.(i, this.canvas.toDataURL("image/webp", 0.8));
+    });
+    if (faces.length) this.face(PLAIN_FACE);
+    return pic;
+  }
+  /** What the face of whoever is on now shows. A head without a painted face stays as it is. */
+  face(f: FaceNow) {
+    this.rig?.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      const on = m?.userData?.["face"] as { mouth: THREE.Vector4; eyes: THREE.Vector2 } | undefined;
+      on?.mouth.set(f.mouth, f.open, f.inner, f.lift);
+      on?.eyes.set(f.over, f.under);
+    });
   }
   /** What is on it now, to stand in while the next screen gets its own one ready. */
   keep(): string | null {

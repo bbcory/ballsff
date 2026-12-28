@@ -1,4 +1,5 @@
 /** Career — a scene, played. The phone, a place with people in it, microphones, the news, the talk show: each looks like what it is. */
+import { showOf, type Show } from "@/lib/career/tale/feel";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Heart, MessageCircle, Mic, Phone, PhoneOff, X } from "lucide-react";
@@ -67,8 +68,12 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
   // (Arcade: whoever he is talking with stands there with him, a still picture as in the new story. Only where he is in the picture himself.)
   const other = arcade && !phone && !paper && scene.kind !== "call" && scene.place && SUITED.has(scene.place) && scene.place !== "press" ? scene.beats.find((b) => b.who !== "me" && b.who !== "narrator") : undefined;
   const them = other ? modelOf(someone(save, other.who, other.name, colors.c), me, colors) : null;
-  const pics = useStills(them ? [them] : []);
-  const theirs = them ? pics[them.id] : undefined;
+  // (Their face goes with what is being said: theirs while they talk, a little of it back while he does.)
+  const face = (l: Line | undefined) => showOf(l, l?.who !== "me");
+  const faces = [...new Set(lines.concat((scene.choices ?? []).flatMap((c) => (c.then ?? []) as Line[])).map(face).filter((f): f is Show => !!f))];
+  const pics = useStills(them ? [{ ...them, faces }] : []);
+  const now = face(lines[Math.min(shown, lines.length) - 1]);
+  const theirs = them ? ((now ? pics[`${them.id}#${now}`] : undefined) ?? pics[them.id]) : undefined;
 
   const tap = () => {
     if (!all) return paper ? setShown(lines.length) : setShown((n) => n + 1);

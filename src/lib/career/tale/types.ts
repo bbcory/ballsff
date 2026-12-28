@@ -103,6 +103,8 @@ export interface Moment {
   lapses?: string[];
   /** Once this has come, these can't happen any more: one he put off drops out without a word (a lesson on the floor, after the knee). */
   drops?: string[];
+  /** In the picture without saying anything: somebody the narrator describes. */
+  shows?: string[];
 }
 /** What a part hands over. Paths: `src/lib/career/nba/tale/index.ts` and `src/lib/career/nfl/tale/index.ts` export `PACK`; `src/lib/career/tale/shared.ts` exports `SHARED`. */
 export interface TalePack {

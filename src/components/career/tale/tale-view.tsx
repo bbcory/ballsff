@@ -2,6 +2,7 @@
  * Career, the new story, on screen: a talk (a place, two or three people, a camera that cuts to whoever speaks), a face-off before a game, and a
  * moment with nothing but a caption. Its texts and headlines are the phone and the paper that were already here (story-view.tsx).
  */
+import { showOf, type Show } from "@/lib/career/tale/feel";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
@@ -52,14 +53,17 @@ const PLAYS = ["field", "gym", "locker", "tunnel", "training"];
 const TURN = 0.6, BACK = "~";
 
 /** What the narrator says of where they are. */
-const placeOf = (scene: TaleShow) => whereIs(scene.beats.map(said).filter((b) => b.who === "narrator").slice(0, 2).map((b) => b.t).join(" "), scene.place);
+const placeOf = (scene: TaleShow) => whereIs(scene.beats.map(said).filter((b) => b.who === "narrator").slice(0, 2).map((b) => b.t).join(" "), scene.place, scene.title);
 
+const saidBy = (b: { who: string; id?: string | undefined }, id: string) => (id === "me" ? b.who === "me" : b.who === "anon" && b.id === id);
+/** His picture for this line: with the face it calls for, where there is one. */
+const posedPic = (pics: Record<string, string | null>, key: string, show: Show | null) => (show ? (pics[`${key}#${show}`] ?? pics[key]) : pics[key]);
 /** Everybody in it, with a picture each as it gets ready. */
 function useCast({ scene, save, colors }: TaleProps) {
   const cast = useMemo(() => {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id && !FAR.test(b.id)) names.set(b.id, b.name);
-    for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
+    for (const w of [...scene.tale.with, ...(scene.tale.shows ?? [])]) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
     // (Everybody who speaks has a figure: a fifth voice with nobody in the picture was a voice out of the air.)
     return [...names].slice(0, 6).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +75,10 @@ function useCast({ scene, save, colors }: TaleProps) {
   const list = [mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))];
   // (Everybody stands turned to who they talk with: him to the left, they to the right. The one in the middle has both ways.)
   const all = list.map((x) => ({ ...x, turn: x.id === "me" ? -TURN : TURN }));
-  const pics = useStills([...all, ...all.slice(1).map((x) => ({ ...x, id: x.id + BACK, turn: -TURN }))]);
+  const every = [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said);
+  const faces = (id: string) => [...new Set(every.map((b) => showOf(b, saidBy(b, id))).concat((scene.choices ?? []).map((c) => showOf({ t: c.t }, id === "me"))).filter((f): f is Show => !!f))];
+  const posed = all.map((x) => ({ ...x, faces: faces(x.id) }));
+  const pics = useStills([...posed, ...posed.slice(1).map((x) => ({ ...x, id: x.id + BACK, turn: -TURN }))]);
   return { cast, pics, list };
 }
 function Body({ w, pic, c, x, quiet, speaking, mood, back }: { w: Someone | null; pic: string | null | undefined; c: string; x?: number; quiet?: boolean; speaking?: boolean; mood?: string | undefined; back?: boolean }) {
@@ -147,7 +154,7 @@ function Talk(p: TaleProps) {
   const toLeft = who === 0 && cast.length > 1 ? cast[1]!.id : null;
   const turns = Object.fromEntries(list.map((p) => [p.id, p.id === "me" || p.id === toLeft ? -TURN : TURN]));
   // (Whoever speaks is live, in the same frame as his picture; the others stay pictures.)
-  const live = useLive({ list, pics, turns, line: quiet || !l ? null : { id: l.who === "me" ? "me" : l.who === "anon" ? (l.id ?? null) : null, t: l.t, mood: l.mood, key: `${pick ?? ""}${at}` }, order: [...lines, ...(scene.choices ?? []).flatMap((c) => (c.then ?? []).map(said))].map((b) => (b.who === "me" ? "me" : (b.id ?? ""))) });
+  const live = useLive({ list, pics, turns, line: quiet || !l ? null : { id: l.who === "me" ? "me" : l.who === "anon" ? (l.id ?? null) : null, t: l.t, mood: l.mood, who: l.who, key: `${pick ?? ""}${at}` }, order: [...lines, ...(scene.choices ?? []).flatMap((c) => (c.then ?? []).map(said))].map((b) => (b.who === "me" ? "me" : (b.id ?? ""))) });
   const next = () => {
     if (asking) return;
     if (!last) return setAt(at + 1);
@@ -176,9 +183,9 @@ function Talk(p: TaleProps) {
         <div className="ct-cam" data-cam={cam} ref={live}>
           {set ? <Set3Art set={set} /> : <Place place={save.player.sport === "nba" && scene.place === "field" ? "gym" : (scene.place ?? "tunnel")} colors={colors} />}
           {cast.map((w, i) => (
-            <Body key={w.id} w={w} pic={pics[w.id === toLeft ? w.id + BACK : w.id]} c={colors.c} x={x[i]!} back={car && i === 1} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
+            <Body key={w.id} w={w} pic={posedPic(pics, w.id === toLeft ? w.id + BACK : w.id, showOf(l, !!l && saidBy(l, w.id)))} c={colors.c} x={x[i]!} back={car && i === 1} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
           ))}
-          <Body w={null} pic={pics["me"]} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
+          <Body w={null} pic={posedPic(pics, "me", showOf(l, l?.who === "me"))} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
           {set && <i className="ct-light" aria-hidden />}
         </div>
       </div>
@@ -243,8 +250,8 @@ function FaceOff(p: TaleProps) {
           {over ? "Skip" : "Later"}
         </button>
       </div>
-      {side(false, w ? <Body w={w} pic={pics[w.id]} c={colors.c} mood={theirs?.mood} /> : null, theirs?.who === "narrator" ? "" : (w?.name ?? ""), theirs?.t, them)}
-      {side(true, <Body w={null} pic={pics["me"]} c={colors.c} />, save.player.first, mine, colors.c)}
+      {side(false, w ? <Body w={w} pic={posedPic(pics, w.id, showOf(theirs, true))} c={colors.c} mood={theirs?.mood} /> : null, theirs?.who === "narrator" ? "" : (w?.name ?? ""), theirs?.t, them)}
+      {side(true, <Body w={null} pic={posedPic(pics, "me", showOf(mine ? { t: mine } : null, true))} c={colors.c} />, save.player.first, mine, colors.c)}
       <div className="ct-foot">
         {over ? (
           <div className="ct-time" style={{ "--for": `${pick ? HOLD * 0.6 : HOLD}ms` } as React.CSSProperties}>
