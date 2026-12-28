@@ -58,6 +58,8 @@ export const outX = (z: number): number => Math.max(DOOR_IN, ...BOXES.filter((b)
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
 export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
+/** Where he comes out of one, by the barriers as they are now (they are taken from what stands once the street is built, after `ROOMS` was worked out). */
+export const outOf = (room: Room): readonly [number, number, number] => (room === "PACK DAY" ? ROOMS[room] : [outX(ROOMS[room][1]), ROOMS[room][1], ROOMS[room][2]]);
 /** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
   if (!pushing) return null;
