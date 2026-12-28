@@ -3,6 +3,7 @@ import type { Build, BuilderTable, CareerPlayer, CareerSport } from "@/lib/caree
 import type { Kit } from "@/lib/career/core";
 import { overallFor } from "@/lib/career/open";
 import { feet } from "@/lib/career/stats";
+import { useArcade } from "./arcade-place";
 import { Chips } from "./bits";
 import { Figure } from "./figure";
 
@@ -27,6 +28,8 @@ export const newWho = (sport: CareerSport, pos?: string): Who => ({ first: "", l
 
 export function NameStep({ kit, table: t, build, preview, colors, who, onWho, origin, onOrigin }: { kit: Kit; table: BuilderTable; build: Build; preview: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; who: Who; onWho: (w: Who) => void; origin: string; onOrigin: (id: string) => void }) {
   const from = kit.world.origins.find((o) => o.id === origin);
+  // (The arcade look's careers: his play decides what kind of prospect he is, nobody picks it. lib/career/prospect.ts)
+  const picks = !useArcade();
   const grown = overallFor(t, build, build.ceil);
   return (
     <div className="grid gap-3.5">
@@ -39,13 +42,13 @@ export function NameStep({ kit, table: t, build, preview, colors, who, onWho, or
         <Field label="Hometown" value={who.town} max={24} onChange={(town) => onWho({ ...who, town })} />
         <Field label="Number" value={who.num} max={2} number onChange={(num) => onWho({ ...who, num: num.replace(/\D/g, "") })} />
       </div>
-      <div className="min-w-0">
+      {picks && <div className="min-w-0">
         <span className="rx-set-h mb-1.5 block">His story so far</span>
         <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={onOrigin} />
-      </div>
-      <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>
+      </div>}
+      {picks && <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>}
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">
-        {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts around {overallFor(t, build, t.start(build, 17))} overall and can grow to {grown}. Big moments in his career can take him higher.
+        {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts {build.open ? "at 60" : `around ${overallFor(t, build, t.start(build, 17))}`} overall and can grow to {grown}. Big moments in his career can take him higher.
       </p>
     </div>
   );

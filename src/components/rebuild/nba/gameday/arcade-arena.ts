@@ -123,12 +123,34 @@ export interface Mood {
   run: boolean;
 }
 
+/** What the fans' boards say, one under the other: words that fit any game (no names: nobody's career is this one, as far as the building knows). */
+function signWords(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, 128, 256);
+  x.fillStyle = "#fff";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  ["LET'S GO", "LOUD", "HI MOM", "DEFENSE"].forEach((w, i) => {
+    x.font = `900 ${w.length > 4 ? 34 : 52}px Impact, "Arial Black", sans-serif`;
+    x.fillText(w, 64, i * 64 + 34, 116);
+  });
+  return new THREE.CanvasTexture(c);
+}
+
 export class ArcadeArena {
   readonly group = new THREE.Group();
   private trash: { dispose(): void }[] = [];
   private u = {
     t: { value: 0 },
     loud: { value: 0 },
+    /** Seconds since the home side's last big play (a dunk, a block, a basket on the buzzer): the rows rise for it. */
+    surge: { value: 99 },
+    /** 1 while the visitors are on a run: everybody sits still. */
+    still: { value: 0 },
     wave: { value: 9 },
     night: { value: NIGHT },
     haze: { value: new THREE.Color() },
@@ -861,7 +883,8 @@ export class ArcadeArena {
         });
     }
 
-    const mat = this.crowdMat();
+    const mat = this.crowdMat(false);
+    const flatMat = this.crowdMat(true);
     // Three casts, so no two neighbors are cut from the same mold.
     const deal = (all: Fan[], fine: boolean) => {
       const hands: Fan[][] = [[], [], []];
@@ -873,7 +896,7 @@ export class ArcadeArena {
           const q = Math.floor(rnd() * (j + 1));
           [h[j], h[q]] = [h[q]!, h[j]!];
         }
-        if (h.length) this.cast(this.fan(i, fine), mat, h, rnd);
+        if (h.length) this.cast(fine ? this.fan(i, true) : this.flatFan(i), fine ? mat : flatMat, h, rnd);
       });
     };
     deal(near, true);
@@ -991,6 +1014,22 @@ export class ArcadeArena {
     if (fine)
       for (const s of [-1, 1])
         put(new THREE.CircleGeometry(0.095, 5).scale(1, 1.4, 1).translate(s * 0.22, 3.2, 0.665), 5);
+    if (fine) {
+      // The rows right behind the play have faces: brows (not under a cap), a mouth, a glint in each eye, a nose, ears.
+      // (Dark on every face, no whites and no teeth: on a dark face they make a caricature.)
+      for (const s of [-1, 1]) {
+        if (cast !== 2)
+          put(new THREE.PlaneGeometry(0.2, 0.055).rotateZ(s * 0.12).translate(s * 0.22, 3.43, 0.635), 5);
+        put(new THREE.CircleGeometry(0.035, 4).translate(s * 0.22 + 0.03, 3.25, 0.676), 9);
+        put(new THREE.OctahedronGeometry(0.14).scale(0.6, 1, 0.8).translate(s * 0.62, 3.18, 0.04), 1);
+      }
+      put(new THREE.RingGeometry(0.11, 0.15, 6, 1, Math.PI * 1.2, Math.PI * 0.6).translate(0, 3.06, 0.645), 5);
+      put(new THREE.OctahedronGeometry(0.085).scale(0.9, 1.1, 1).translate(0, 3.08, 0.66), 1);
+      // Fuller hair: down past the ears on one, at the temples on another.
+      for (const s of [-1, 1])
+        if (cast === 1) put(new THREE.OctahedronGeometry(0.3, 1).scale(0.7, 1.7, 0.9).translate(s * 0.6, 2.92, -0.12), 2);
+        else if (cast === 0) put(new THREE.OctahedronGeometry(0.2).scale(0.6, 1.3, 1).translate(s * 0.55, 3.34, 0.14), 2);
+    }
     for (const s of [-1, 1]) {
       const sleeve = new THREE.CapsuleGeometry(0.24, 0.5, 1, fine ? 6 : 4).translate(0, -0.3, 0);
       const fore = new THREE.CapsuleGeometry(0.19, 0.62, 1, fine ? 6 : 4).translate(0, -0.95, 0);
@@ -1001,6 +1040,7 @@ export class ArcadeArena {
           .translate(s * 0.86, 2.42, 0.08);
       put(pose(sleeve), 0, s);
       put(pose(fore), 1, s);
+      if (fine) put(pose(new THREE.SphereGeometry(0.23, 5, 3).scale(0.9, 1.15, 0.8).translate(0, -1.52, 0)), 1, s);
       if (cast === 2 && s === 1) {
         // The foam hand.
         put(pose(new THREE.BoxGeometry(0.72, 0.85, 0.3).translate(0, -1.75, 0)), 4, s);
@@ -1011,8 +1051,8 @@ export class ArcadeArena {
       } else if (cast === 1 && s === 1) {
         // A sign, for the few who brought one.
         put(new THREE.BoxGeometry(2.1, 1.35, 0.08).translate(0, 3.1, 1.15), 7);
-        put(new THREE.BoxGeometry(1.5, 0.3, 0.1).translate(0, 3.3, 1.16), 8);
-        put(new THREE.BoxGeometry(1.1, 0.24, 0.1).translate(0, 2.85, 1.16), 8);
+        // What it says is painted on the board's face (signWords).
+        put(new THREE.PlaneGeometry(1.86, 1.2).translate(0, 3.1, 1.2), 8);
       }
     }
     if (fine) put(new THREE.BoxGeometry(1.3, 0.55, 1.15).translate(0, 0.95, 0.55), 3);
@@ -1024,15 +1064,93 @@ export class ArcadeArena {
     return g;
   }
 
-  private crowdMat() {
+  /**
+   * A fan from the fourth row up: a flat shape of the same man, some forty triangles for two hundred. Round in the light (his normals lean
+   * out to his edges), three kinds by his hair, and the same arms, towel, foam hand and board.
+   */
+  private flatFan(cast: number): THREE.BufferGeometry {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const part: number[] = [];
+    const arm: number[] = [];
+    /** A many-cornered flat piece round (cx, cy), at depth z. */
+    const fan = (pts: readonly (readonly [number, number])[], cx: number, cy: number, z: number, p: number, side = 0) => {
+      for (let i = 0; i < pts.length; i++)
+        for (const [x, y] of [[cx, cy], pts[i]!, pts[(i + 1) % pts.length]!] as const) {
+          pos.push(x, y, z);
+          const [dx, dy] = [x - cx, y - cy];
+          const d = Math.hypot(dx, dy);
+          const out = d > 0 ? 0.75 / Math.max(d, 0.6) : 0;
+          const len = Math.hypot(dx * out, dy * out, 1);
+          nor.push((dx * out) / len, (dy * out) / len, 1 / len);
+          part.push(p);
+          arm.push(side);
+        }
+    };
+    const ring = (x: number, y: number, rx: number, ry: number, n: number, from = 0, to = TAU) =>
+      Array.from({ length: to - from >= TAU ? n : n + 1 }, (_, i) => {
+        const a = from + ((to - from) * i) / n;
+        return [x + Math.cos(a) * rx, y + Math.sin(a) * ry] as const;
+      });
+    const bar = (x0: number, y0: number, x1: number, y1: number, w: number, z: number, p: number, side = 0) => {
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      const [nx, ny] = [(-(y1 - y0) / d) * w, ((x1 - x0) / d) * w];
+      const c = [
+        [x0 + nx, y0 + ny],
+        [x0 - nx, y0 - ny],
+        [x1 - nx, y1 - ny],
+        [x1 + nx, y1 + ny],
+      ] as const;
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        pos.push(c[i]![0], c[i]![1], z);
+        nor.push(0, 0, 1);
+        part.push(p);
+        arm.push(side);
+      }
+    };
+    fan([[-0.62, 0.95], [0.62, 0.95], [0.9, 2.1], [0.72, 2.56], [0.32, 2.75], [-0.32, 2.75], [-0.72, 2.56], [-0.9, 2.1]], 0, 1.9, 0, 0);
+    fan(ring(0, 3.2, 0.6, 0.64, 8), 0, 3.2, 0.04, 1);
+    if (cast === 1) {
+      // Big hair, round the back of the head.
+      fan(ring(0, 3.42, 0.86, 0.8, 9), 0, 3.42, -0.02, 2);
+      // The few who brought a board.
+      bar(-1.05, 3.1, 1.05, 3.1, 0.68, 0.2, 7);
+      const at = [[-0.93, 2.5], [0.93, 2.5], [0.93, 3.7], [-0.93, 3.7]] as const;
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        pos.push(at[i]![0], at[i]![1], 0.22);
+        nor.push(0, 0, 1);
+        part.push(8);
+        arm.push(0);
+      }
+    } else {
+      const cap = cast === 2;
+      fan(ring(0, cap ? 3.34 : 3.3, 0.66, cap ? 0.62 : 0.6, 6, 0, Math.PI), 0, 3.5, 0.06, cap ? 4 : 2);
+      if (cap) bar(-0.5, 3.38, 0.5, 3.38, 0.07, 0.08, 4);
+    }
+    for (const s of [-1, 1]) {
+      bar(s * 0.74, 2.5, s * 0.98, 1.85, 0.22, -0.01, 0, s);
+      bar(s * 0.98, 1.9, s * 0.92, 1.05, 0.17, 0.01, 1, s);
+    }
+    if (cast === 2) bar(0.92, 1.1, 0.95, 0.15, 0.3, 0.03, 4, 1);
+    if (cast === 0) bar(0.95, 1.1, 1.05, -0.3, 0.5, 0.03, 6, 1);
+    const g = this.keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+    g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 1));
+    return g;
+  }
+
+  private crowdMat(flat: boolean) {
     return this.keep(
       new THREE.ShaderMaterial({
-        uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow } },
+        defines: flat ? { FLAT: "" } : {},
+        uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
-        uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform vec3 foam;
+        uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform float surge; uniform float still; uniform vec3 foam;
         ${ROOM}
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
-        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
         void main() {
           vec3 p = position; vec3 n = normal;
           vec3 seat = instanceMatrix[3].xyz;
@@ -1043,6 +1161,20 @@ export class ArcadeArena {
           float jump = clamp(aMood.x * loud * 1.25 + exp(-d * d * 9.0) * step(wave, 8.0), 0.0, 1.25) * (1.0 - hush);
           float beat = abs(sin(t * (2.6 + loud * 3.4) + aMood.w * 1.3 + aMood.y * (0.7 + loud))) * (1.0 - hush * 0.95);
           float stand = aMood.z * (1.0 - hush * 0.6);
+          float lit = 0.0;
+          // A big play: up row by row, the front first, hold three seconds, and down again the same way.
+          if (surge < 6.0) {
+            float since = surge - min(ringOut(seat.xz) * 0.09, 1.9) - aMood.y * 0.14;
+            float rise = smoothstep(0.0, 0.28, since) * (1.0 - smoothstep(3.0, 3.5, since));
+            jump = rise;
+            stand = rise * 1.35;
+            // (Everybody waits in his seat for his row's turn, and the ones on their feet catch the light: that is what makes it a wave to look at.)
+            lit = rise;
+          }
+          // The visitors are running: nobody moves.
+          jump *= 1.0 - still;
+          stand *= 1.0 - still;
+          beat *= 1.0 - still * 0.9;
           float up = clamp(max(jump, stand * 0.35), 0.0, 1.0);
           if (aPart > 5.5 && aPart < 6.5) {
             // Towels: only some have one, and it whips.
@@ -1052,7 +1184,7 @@ export class ArcadeArena {
             p.z += sin(t * 9.0 + ph + q * 2.0) * 0.3 * q * up;
             p = mix(vec3(0.86, 2.0, 0.1), p, has);
           }
-          if (aPart > 6.5) {
+          if (aPart > 6.5 && aPart < 8.5) {
             float has = step(0.86, fract(aMood.y * 5.17));
             p.y += up * 2.1 + (1.0 - up) * -0.4;
             p = mix(vec3(0.0, 2.0, 0.0), p, has);
@@ -1060,12 +1192,21 @@ export class ArcadeArena {
           if (aArm != 0.0) {
             // Arms swing up over the head, each a little differently.
             float a = up * (0.75 + 0.25 * sin(t * 7.0 + ph)) * (aMood.y > 0.75 && aArm < 0.0 ? 0.35 : 1.0) * 2.1;
+#ifdef FLAT
+            vec2 pv = vec2(aArm * 0.78, 2.42);
+            float cs = cos(aArm * a * 1.2), sn = sin(aArm * a * 1.2);
+            p.xy -= pv;
+            p.xy = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+            n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs);
+            p.xy += pv;
+#else
             vec3 pv = vec3(aArm * 0.86, 2.42, 0.08);
             float cs = cos(-a), sn = sin(-a);
             p -= pv;
             p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
             n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
             p += pv;
+#endif
           }
           // Somebody is away with it: they come forward off their seats.
           float fwd = lean * (0.55 + 0.45 * aMood.x);
@@ -1075,28 +1216,50 @@ export class ArcadeArena {
           float sway = sin(t * 1.5 + ph) * 0.05 * (1.0 - hush * 0.7) + sin(t * 4.0 + aMood.w) * 0.09 * up;
           p.x += p.y * sway;
           p.y += beat * (0.07 * aMood.x + jump * 0.95) + max(stand, jump) * 0.85;
+#ifdef FLAT
+          // A flat man always shows the camera his face of it, so he never goes thin from the side.
+          vec2 to = normalize(cameraPosition.xz - seat.xz);
+          vec3 fwd3 = vec3(to.x, 0.0, to.y), right = vec3(to.y, 0.0, -to.x);
+          float wide = length(instanceMatrix[0].xyz), tall = length(instanceMatrix[1].xyz);
+          vec4 w = vec4(seat + right * (p.x * wide) + vec3(0.0, p.y * tall, 0.0) + fwd3 * (p.z * wide), 1.0);
+          vW = w.xyz;
+          vN = normalize(right * n.x + vec3(0.0, n.y, 0.0) + fwd3 * n.z);
+#else
           vec4 w = instanceMatrix * vec4(p, 1.0);
           vW = w.xyz;
           vN = normalize(mat3(instanceMatrix) * n);
+#endif
           // The floor is the lamp they are lit by.
           vL = normalize(vec3(clamp(w.x, -14.0, 14.0), 9.0, clamp(w.z, 18.0, 76.0)) - w.xyz);
-          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : foam * 0.7;
+          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : aPart < 8.5 ? vec3(0.6, 0.62, 0.72) : vec3(0.7, 0.66, 0.62);
+          // Which of the names is on his board, and where on it this corner is.
+          vSign = aPart > 7.5 && aPart < 8.5 ? vec3(position.x / 1.86 + 0.5, (position.y - 3.1) / 1.2 + 0.5, floor(fract(aMood.y * 13.7) * 4.0)) : vec3(-1.0);
+          // What his shirt is like: plain, a band across the chest, or darker below (his sleeves stay plain).
+          vShirt = aPart < 0.5 && aArm == 0.0 ? vec2(position.y, fract(aMood.y * 9.7)) : vec2(0.0);
           vO = ringOut(seat.xz);
           vG = vec4(throwOff(w.xyz, vO), bounce(seat));
           // Dark where he meets his seat.
           vC *= 0.45 + 0.55 * smoothstep(0.7, 2.1, position.y);
+          // From the third row up they sit further back in the dark, so the play and the faces near it stand out.
+          vC *= mix(1.0, 0.62, smoothstep(4.2, 5.2, seat.y));
+          vC *= 1.0 + 0.8 * lit * (1.0 - still);
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
         fragmentShader: `
-        uniform float loud; uniform float dark; uniform vec3 rim;
+        uniform float loud; uniform float dark; uniform vec3 rim; uniform sampler2D words;
         ${ROOM}
-        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
         void main() {
           vec3 n = normalize(vN);
           vec3 v = normalize(cameraPosition - vW);
           float k = smoothstep(0.0, 0.45, dot(n, vL));
+          vec3 base = vC;
+          if (vShirt.y > 0.72) base = mix(base, vec3(0.55, 0.57, 0.66), step(1.95, vShirt.x) * step(vShirt.x, 2.25));
+          else if (vShirt.y > 0.5) base *= 0.4 + 0.6 * step(1.9, vShirt.x);
+          if (vSign.x >= 0.0) base = mix(base, base * 0.08, texture2D(words, vec2(vSign.x, (vSign.y + 3.0 - floor(vSign.z + 0.5)) * 0.25)).r);
           // Cloth: two soft steps, nothing shines. Warm off the floor in front, the boards' color where they are near.
-          vec3 c = vC * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
+          vec3 c = base * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
+          c *= 1.0 + 0.8 * (1.0 - smoothstep(0.0, 4.0, vO));
           // The rig behind them draws a line round heads and shoulders.
           float edge = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.1, 0.7, n.y);
           c += (rim * 0.5 + vG.rgb * 0.5) * edge * (0.24 + loud * 0.25) * (0.35 + 0.65 * uHouse + dark * 0.4);
@@ -1207,7 +1370,7 @@ export class ArcadeArena {
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         uniforms: { ...this.beamU, t: this.u.t },
-        vertexShader: `uniform vec3 targets[${N0}]; uniform vec3 from[${N0}]; attribute float aI; attribute vec3 aC; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp;
+        vertexShader: `uniform vec3 targets[${N0}]; uniform vec3 from[${N0}]; attribute float aI; attribute vec3 aC; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp; varying float vTwo;
         void main() {
           int i = int(aI + 0.5);
           vec3 a = from[i], to = targets[i];
@@ -1215,19 +1378,20 @@ export class ArcadeArena {
           vec3 sx = normalize(cross(ax, vec3(0.0, 0.0, 1.0)));
           vec3 sz = cross(sx, ax);
           vUp = step(5.5, aI);
+          vTwo = abs(aI - 7.5) > 1.0 ? 1.0 : 0.0;
           vY = position.y; vC = aC;
           vec3 ring = sx * position.x + sz * position.z;
-          vW = mix(a, to, vY) + ring * mix(vUp > 0.5 ? 1.6 : 0.7, 7.5, vY);
+          vW = mix(a, to, vY) + ring * mix(vUp > 0.5 ? 0.6 : 0.7, vUp > 0.5 ? 3.2 : 7.5, vY);
           vN = ring; vV = cameraPosition - vW;
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
-        fragmentShader: `uniform float k; uniform float back; uniform float t; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp;
+        fragmentShader: `uniform float k; uniform float back; uniform float t; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp; varying float vTwo;
         void main() {
           float e = abs(dot(normalize(vN), normalize(vV)));
           // Haze hanging in the light, drifting.
           float h = sin(vW.x * 0.31 + t * 0.5 + sin(vW.y * 0.23 - t * 0.37) * 1.7) * sin(vW.y * 0.27 - t * 0.31 + vW.z * 0.12);
           float a = e * e * (0.72 + 0.38 * h) * smoothstep(0.0, 0.05, vY);
-          a *= vUp > 0.5 ? (1.0 - smoothstep(0.15, 1.0, vY)) * back : mix(1.0, 0.16, smoothstep(0.3, 0.8, vY)) * (1.0 - smoothstep(0.93, 1.0, vY)) * k;
+          a *= vUp > 0.5 ? (1.0 - smoothstep(0.15, 1.0, vY)) * back * 2.6 * vTwo : mix(1.0, 0.16, smoothstep(0.3, 0.8, vY)) * (1.0 - smoothstep(0.93, 1.0, vY)) * k;
           gl_FragColor = vec4(vC * a, a);
           #include <colorspace_fragment>
         }`,
@@ -1288,10 +1452,11 @@ export class ArcadeArena {
             float wink = step(1.0 - 0.012 - loud * 0.3, fract(sin(w * 12.9898 + aI.y * 78.233) * 43758.5453));
             // Lights down: they hold their phones up and sway.
             float held = step(fract(aI.y * 9.7), dark * 0.9) * 0.55;
+            float phone = step(0.9, fract(aI.y * 23.3)) * 0.6;
             q.x += held * sin(t * 1.7) * 0.5;
             q.y += held * 0.9;
-            vA = max(wink, held);
-            if (wink < 0.5) { size *= 0.62; vS = 0.25; }
+            vA = max(max(wink, held), phone);
+            if (wink < 0.5) { size *= phone > 0.0 ? 0.42 : 0.62; vS = 0.25; }
           }
           vec4 p = modelViewMatrix * vec4(q, 1.0);
           gl_PointSize = max(size * h * projectionMatrix[1][1] / -p.z, 1.5);
@@ -1533,10 +1698,21 @@ export class ArcadeArena {
     }
   }
 
+  /** A dunk, a block or a basket on the buzzer by the home side: the stands come up row by row from the front, and sit again. */
+  surge() {
+    this.rose = this.u.t.value;
+    this.u.surge.value = 0;
+  }
+  /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
+  private rose = -99;
+  /** The visitors' points since the home side last scored. */
+  private theirs = 0;
+
   setScore(home: number, away: number, q: number, time: string) {
     const text = `${home}|${away}|${q}|${time}`;
     if (text === this.scoreText) return;
     this.scoreText = text;
+    this.theirs = home > this.score.home || away < this.score.away ? 0 : this.theirs + (away - this.score.away);
     this.score = { home, away, q, time };
     if (!this.call) this.paintScreen();
   }
@@ -1590,8 +1766,11 @@ export class ArcadeArena {
     u.dark.value = ease(u.dark.value, low, 3);
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
+    u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
+    u.still.value = ease(u.still.value, this.theirs >= 6 ? 1 : 0, 2.5);
     const rm = this.o.room;
-    rm.uHouse.value = 1 - u.dark.value * 0.86;
+    // (The stands sit in the dusk, so the floor is the bright thing in the room.)
+    rm.uHouse.value = (1 - u.dark.value * 0.86) * 0.27;
     rm.uCourt.value = 1 - md.show * 0.74;
     rm.uCall.value = ease(rm.uCall.value, this.call ? 1 : 0, 8);
     rm.uBoard.value
@@ -1639,8 +1818,8 @@ export class ArcadeArena {
         0,
         this.ball.y,
       );
-    this.beamU.k.value = 0.24 + L * 0.05 + s * 0.12 + u.dark.value * 0.16;
-    this.beamU.back.value = 0.5 + L * 0.12 + s * 0.2 + u.dark.value * 0.18;
+    this.beamU.k.value = 0.08 + L * 0.05 + s * 0.12 + u.dark.value * 0.16;
+    this.beamU.back.value = 0.16 + L * 0.12 + s * 0.2 + u.dark.value * 0.18;
     const zb = this.end ? 2 * MID + 13.2 : -13.2;
     for (let i = 0; i < 4; i++) {
       const x = [-30, -13, 13, 30][i]!;

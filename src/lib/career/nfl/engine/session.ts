@@ -19,14 +19,15 @@ import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
-import type { PlayResult } from "@/lib/rebuild/play/sim";
+import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { aimMet } from "../../aim";
 import { footballBox } from "../../box";
-import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
+import type { FootballPos, GameAsk, GameResult, GameStory, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
-import { RATED, STAR, star } from "@/lib/rebuild/play/rated";
-import { keenOf } from "./keen";
+import { craft, RATED, STAR, star } from "@/lib/rebuild/play/rated";
+import { keenOf, keepOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
@@ -167,6 +168,8 @@ export function lineGrowth(job: Job, s: Record<string, number>, snaps: number): 
 
 const sum = (a: Partial<Record<string, number>>, b: Partial<Record<string, number>>) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 
+/** What the engine calls a down with twenty-two men in it (not a kick). */
+const SNAPS = new Set(["run", "pass", "inc", "int", "sack", "fum", "kneel", "spike", "scr"]);
 export class CareerSession {
   readonly ask: GameAsk;
   readonly me: Player;
@@ -184,6 +187,8 @@ export class CareerSession {
   private drive = 0;
   /** The drive his last pass play was in, whether a ball came to him in it, and how many before it went by without one. */
   private fedIn = { drive: 0, got: false, without: 0 };
+  /** A quarterback, arcade: whom he threw to, for the story. Read-only on the game. */
+  private threw = new Map<string, { id: string; name: string; passes: number; caught: number; yds: number; td: number }>();
   private inDrive = true;
   private unitDrives = 0;
   private played = false;
@@ -253,6 +258,37 @@ export class CareerSession {
   get over() {
     return this.game.over;
   }
+  /** The last word on it: somebody else had his place on that down (it wasn't his drive, or he was having a rest). */
+  private sat = false;
+  /** It is over, and he was out there for the last down of it: his own last one ("now"), or one that was counted for him, a knee say ("later"). Null: he saw it from the side. */
+  get outThere(): "now" | "later" | null {
+    if (!this.over || !this.reports.length) return null;
+    const rest = this.game.plays.slice(this.from).filter((p) => p.k !== "end" && p.k !== "pen" && p.k !== "turnover");
+    if (!rest.length) return "now";
+    const last = rest[rest.length - 1]!;
+    return !this.sat && last.o === (this.job === "def" ? 1 - this.side : this.side) && SNAPS.has(last.k) ? "later" : null;
+  }
+  /** Who scored last for his team, if that was late: the one they run to. */
+  get lateScorer(): string | null {
+    return [...this.game.plays].reverse().find((p) => p.td && p.q >= 4 && p.o === this.side)?.w ?? null;
+  }
+  /** "later": that last down as it stood at the whistle. Only to be looked at. */
+  lastDown(): PlaySim | null {
+    const at = [...this.game.plays].reverse().find((p) => SNAPS.has(p.k)), d = this.job === "def";
+    for (let k = 0; k < 12; k++) {
+      const rng = makeRng(mixSeed(this.ask.seed, `last:${k}`)), los = clamp(at?.yl ?? 40, 8, 84);
+      const s = new PlaySim({ off: d ? this.them : this.mine.inn, def: d ? this.mine.inn : this.them, play: pickOffPlay(2, 8, los, rng), look: "zone", los, rng, ...(this.arcade ? { arcade: { o: 0, d: 0 } } : {}) });
+      if (!s.byId.has(this.me.id) || s.o.play.kind !== "pass") continue;
+      s.snap();
+      for (let i = 0; i < 66 && !s.result && s.phase === "live"; i++) botStep(s), s.step();
+      if (s.result || s.phase !== "live") continue;
+      s.result = { kind: "run", yards: 0, air: 0, td: false, note: "" };
+      s.phase = "done";
+      s.events.length = 0;
+      return s;
+    }
+    return null;
+  }
   /** [his team, the other team]. */
   get score(): [number, number] {
     const s = this.game.score;
@@ -271,6 +307,14 @@ export class CareerSession {
   }
   private get duels(): boolean {
     return DUELS.on && !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
+  }
+  /** The same, and how far along he is (0 to 1). */
+  private get grown(): number | undefined {
+    return (this.me as Player & { grown?: number }).grown;
+  }
+  /** Of the builder in which every build goes from 60 to 95. */
+  private get made(): boolean {
+    return (this.me as Player & { worth?: number }).worth !== undefined;
   }
   private lateIdle = 0;
   private broke: (-1 | 1)[] = [];
@@ -303,6 +347,7 @@ export class CareerSession {
     if (this.rota) {
       const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
       this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
+      this.sat = !!why;
       if (why) {
         const d = this.job === "def";
         if (!this.out.n) this.out.first = { side: d ? "d" : "o", off: d ? this.them : this.mine.out, def: d ? this.mine.out : this.them, los: q.yl, down: q.down, togo: q.togo, seed: mixSeed(this.ask.seed, `off:${this.snapNo}`) };
@@ -310,7 +355,7 @@ export class CareerSession {
         this.out.why[why] = (this.out.why[why] ?? 0) + 1;
         return null;
       }
-    } else if (!this.inDrive) return null;
+    } else if ((this.sat = !this.inDrive)) return null;
     // (Most of his offense's snaps are runs, or go to somebody else: over in no time, and nothing of his happens on them. The ones he plays are the ones
     // that look for him: about a dozen a game, more of them when it matters.)
     if (this.few && this.ask.mode === "full") {
@@ -496,7 +541,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -507,9 +552,13 @@ export class CareerSession {
     if (this.job !== "skill") return 0;
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
-    // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
-    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
+    const due = this.due;
     return thrown < 5 || this.forgotten ? 0 : his / thrown / due;
+  }
+
+  /** The share of the throws his quarterback's trust earns him. (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.) */
+  private get due(): number {
+    return (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) + craft(this.me, "due") : 0);
   }
 
   /** Arcade career: nobody forgets the best receiver there is. A while without a ball, and the next play is drawn up for him and the passer looks at him first. */
@@ -527,6 +576,8 @@ export class CareerSession {
    * today, the more: it is earned with the thumb, and it ends near the best season anybody ever had. Nobody else has such a limit.
    */
   private get most(): number | undefined {
+    // (Of the new builder: by asking he gets to about this share of all the throws, whatever he is built like, and to more while he isn't finished.)
+    if (this.arcade && this.pos === "WR" && this.grown !== undefined) return (STAR.share + (1 - clamp(this.grown, 0, 1)) * 0.4) / this.due;
     if (!this.arcade || this.job !== "skill" || !RATED.has(this.pos) || !star(this.me)) return undefined;
     const passes = this.reports.filter((r) => r.result.kind !== "run"), cuts = passes.filter((r) => (r.feats["rec.cut"] ?? 0) > 0).length;
     return clamp(STAR.most + ((cuts + STAR.cuts * 5) / (passes.length + 5) - STAR.cuts) * STAR.thumb, STAR.least, STAR.top) + (1 - star(this.me)) * STAR.fade;
@@ -544,7 +595,7 @@ export class CareerSession {
     if (this.job !== "skill" || this.pos === "RB") return false;
     const got = this.reports.slice(-14).reduce((t, r) => t + (r.extra["tgt"] ? (r.result.kind === "pass" ? 1 + (r.result.yards >= 15 ? 0.6 : 0) + (r.result.td ? 0.8 : 0) : 0.3) : 0), 0);
     // (Arcade career: the more they mind him for what he has done, the more often he sees two.)
-    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : 0;
+    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : 0;
     return (mixSeed(seed, "double") % 1000) / 1000 < Math.max(clamp((got - 1.6) * 0.17, 0, 0.6), Math.min(0.92, minds * 0.35 + (minds || this.arcade && RATED.has(this.pos) ? Math.max(0, this.me.ovr - 84) * 0.03 : 0)));
   }
 
@@ -579,6 +630,13 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    if (this.arcade && this.pos === "QB" && (r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== this.me.id) {
+      const id = r.target;
+      const row = this.threw.get(id) ?? { id, name: (this.ask.us.roster as Player[]).find((p) => p.id === id)?.n ?? "", passes: 0, caught: 0, yds: 0, td: 0 };
+      row.passes++;
+      if (r.kind === "pass") (row.caught++, (row.yds += r.yards), (row.td += r.td ? 1 : 0));
+      this.threw.set(id, row);
+    }
     if (r.kind !== "run") {
       const f = this.fedIn, ball = !!report.extra["tgt"];
       this.fedIn = f.drive === this.drive ? { ...f, got: f.got || ball } : { drive: this.drive, got: ball, without: f.drive && !f.got ? f.without + 1 : 0 };
@@ -735,6 +793,12 @@ export class CareerSession {
       out.injury = { what, weeks: 1 + roll.int(4) };
     }
     if (this.ask.goals?.length) out.goals = this.ask.goals.map((g) => (stats[g.k] ?? 0) >= g.v);
+    if (this.arcade) {
+      const story: GameStory = this.threw.size ? { threw: [...this.threw.values()].sort((a, b) => b.passes - a.passes) } : {};
+      const met = this.ask.aim ? aimMet(this.ask.aim, stats, this.pos === "QB" && this.reports.length ? { threw: [], ...story } : undefined) : undefined;
+      if (met !== undefined) story.aim = met;
+      if (Object.keys(story).length) out.story = story;
+    }
     return out;
   }
 

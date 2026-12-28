@@ -2,6 +2,9 @@
  * Career · Football, the new story: the doors from a scene into the career (`TalePack.world`). Each takes a save and gives back the changed one.
  * A door that has nothing to do gives the save back as it was, so a late or a repeated answer can't break anything. Pure.
  *
+ * arcade           this career was made with the arcade look
+ * last             he has said it: this season is his last
+ * agent.signed     the story's agent takes the name of the one he signed with
  * begin            the friend and the fast sophomore are on the team (safe to call twice; scene 1 calls it as well)
  * friend.bond n    the teammate the world follows moves with the story's closeness (one point = ten)
  * friend.star      half a star
@@ -17,6 +20,7 @@
 import type { CareerSave, Fact } from "../../contract";
 import { doVisit } from "../world/hs";
 import { friendSchool, seatGuys } from "../world/guys";
+import { castName } from "../world/run";
 import { signMe } from "../world/pro";
 import { school, schoolsIn } from "../world/schools";
 import type { NflWorld } from "../world/state";
@@ -26,15 +30,26 @@ import { FRIEND, friendIn, rivalIn, type Road } from "./friend";
 import { namesFor } from "./names";
 
 const worldOf = (s: CareerSave) => s.world as NflWorld;
+/** Old scenes that would tell again what the rookie season tells, or tell it weeks late: marked as already had. */
+const HAD = ["nfl.pro.draft-slide", "nfl.pro.the-call", "nfl.pro.playoff-exit", "nfl.pro.draft-day-three", "all.pro.drafted-first", "all.pro.drafted-late", "all.pro.undrafted", "nfl.pro.undrafted", "all.predraft.agent-first", "all.predraft.interview-worst", "all.predraft.night-before", "nfl.predraft.agent-pick", "nfl.predraft.interview-room", "nfl.predraft.interview-odd", "nfl.predraft.workout", "nfl.predraft.combine-bad"];
 type Say = string | number | boolean | undefined;
 
 export function door(s: CareerSave, name: string, value?: Say): CareerSave {
   if (name === "begin") return begin(s);
   if (!worldOf(s).tale) return s;
+  if (name === "agent.signed") return signedWith(s);
   const w = structuredClone(worldOf(s));
   const facts: Fact[] = [];
   if (!open(w, s, name, value, facts)) return s;
+  if (name === "arcade") return { ...s, world: w, story: { ...s.story, seen: { ...s.story.seen, ...Object.fromEntries(HAD.map((id) => [id, { at: 0 }])) } } };
   return { ...s, world: w, ...(facts.length ? { facts: [...s.facts, ...facts.map((f) => ({ ...f, s: w.year, at: s.story.step }))] } : {}) };
+}
+
+/** He signed with somebody else than the one in the booth (call.ts): from here on "the agent" is the one he signed with. */
+function signedWith(s: CareerSave): CareerSave {
+  const id = worldOf(s).pre?.agent, p = s.tale?.people["agent"];
+  if (!id || !s.tale || !p) return s;
+  return { ...s, tale: { ...s.tale, people: { ...s.tale.people, agent: { ...p, name: castName(worldOf(s).seed, "agent", id) } } } };
 }
 
 function begin(s: CareerSave): CareerSave {
@@ -51,6 +66,15 @@ function open(w: NflWorld, s: CareerSave, name: string, value: Say, facts: Fact[
   const t = w.tale!, f = friendIn(w), r = rivalIn(w), hs = w.stage === "hs" ? w.hs : undefined;
   const say = (g: NonNullable<typeof f>, x: string) => void g.log.push({ season: w.year, t: x });
   switch (name) {
+    case "arcade":
+      t.arcade = true;
+      t.mended = true;
+      return true;
+    case "last":
+      // (Said once, for good. Between two seasons it is the one to come.)
+      if (t.bye || w.stage !== "pro" || !w.pro) return false;
+      t.bye = { y: w.pro.league.season + (w.pro.phase === "decide" ? 1 : 0) };
+      return true;
     case "friend.bond":
       if (!f) return false;
       f.bond = clamp(f.bond + Number(value ?? 0) * 10, 0, 100);
@@ -83,7 +107,7 @@ function open(w: NflWorld, s: CareerSave, name: string, value: Say, facts: Fact[
     case "friend.sit": {
       const g = hs?.run.games.find((x) => !x.res);
       // (Only the fourth game: an answer that comes later than that comes too late.)
-      if (!g || hs!.run.games.indexOf(g) !== 3) return false;
+      if (!g || hs!.run.games.indexOf(g) !== (w.short ? 1 : 3)) return false;
       t.sit = { g: g.id, series: Number(value ?? 0) };
       return true;
     }

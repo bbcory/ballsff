@@ -622,8 +622,9 @@ function newHeadCoach(w: NflWorld, salt: number, facts: Fact[], notes: string[])
   notes.push(`New head coach: ${name}. Everyone starts over with him.`);
 }
 
-export function canDeclare(col: ColState) {
-  return col.years >= DECLARE_AFTER;
+/** `short`: the draft is open after one season played. */
+export function canDeclare(col: ColState, short = false) {
+  return short ? col.played >= 1 : col.years >= DECLARE_AFTER;
 }
 
 export function mustLeave(col: ColState) {
@@ -637,9 +638,11 @@ function offseasonTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (mustLeave(col)) return [{ id: "c:declare", kind: "decision", title: "Your college career is done", note: "No eligibility left. Next stop: the draft.", options: [{ id: "declare", label: "Enter the draft" }] }];
   const opts = [{ id: "stay", label: `Stay at ${school(col.ab).name}`, note: `Year ${col.years + 1}` }, { id: "portal", label: "Enter the transfer portal", note: col.coachLeftFor ? `${school(col.coachLeftFor).name} has your old coach` : undefined }];
-  if (canDeclare(col)) opts.push({ id: "declare", label: "Declare for the draft", note: undefined });
+  if (w.short && canDeclare(col, true)) opts.unshift({ id: "declare", label: "Go to the draft", note: "The story goes on there" });
+  else if (w.short) opts.push({ id: "declare", label: "Go to the draft", note: undefined, locked: "Play a season first" } as never);
+  else if (canDeclare(col)) opts.push({ id: "declare", label: "Declare for the draft", note: undefined });
   else opts.push({ id: "declare", label: "Declare for the draft", note: undefined, locked: `Football players can declare ${DECLARE_AFTER} years out of high school` } as never);
-  return [{ id: "c:next", kind: "decision", title: "Stay, transfer or declare", note: "Decide what next year looks like.", options: opts.map((o) => ({ id: o.id, label: o.label, ...(o.note ? { note: o.note } : {}), ...((o as { locked?: string }).locked ? { locked: (o as { locked?: string }).locked } : {}) })) }];
+  return [{ id: "c:next", kind: "decision", title: w.short && canDeclare(col, true) ? "The draft, or another year?" : "Stay, transfer or declare", note: w.short && canDeclare(col, true) ? "Staying is yours to choose, up to four seasons. Nothing is lost by it." : "Decide what next year looks like.", options: opts.map((o) => ({ id: o.id, label: o.label, ...(o.note ? { note: o.note } : {}), ...((o as { locked?: string }).locked ? { locked: (o as { locked?: string }).locked } : {}) })) }];
 }
 
 function portalNote(w: NflWorld, p: CareerPlayer, ab: string): string {

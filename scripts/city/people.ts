@@ -26,7 +26,7 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
-  holds: "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
+  holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;
   /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */
@@ -129,7 +129,7 @@ export const FULL: readonly FullPerson[] = [
  * together, hips a little wider than the waist; a small jaw, no brow bone, high thin brows, big eyes, full lips; hair with some volume; clothes
  * with a waist or a skirt. The chest stays flat, as everybody's.
  */
-const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
+export const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
 const NURSE = wear(["tee", TEAL, SEA], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA]);
 const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["none", CREAM, BRICK], { topX: "dots" });
 const LADY = wear(["ltee", ROSE, CREAM], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });

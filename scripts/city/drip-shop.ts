@@ -5,7 +5,7 @@
  */
 import type { Outfit } from "@/components/park/clothes/wear";
 import { DRIP_ONE, dripOn, type DripPiece } from "@/components/park/clothes/drip-one";
-import type { Ground } from "./walk-map";
+import { DOOR_IN, outX, type Ground } from "./walk-map";
 
 export const ROOM = { wide: 22, deep: 18, tall: 16 };
 /** Where the room stands in the world: well off the street, which is not drawn while one is inside. */
@@ -28,7 +28,7 @@ export const SHOP: Ground = {
 /** Where he stands when he comes in, and which way he looks (into the room). */
 export const IN_AT: [number, number, number] = [0, -1.4, Math.PI];
 /** Where he stands on the street when he comes out, and which way he looks (across it). */
-export const OUT_AT: [number, number, number] = [-22.4, -39.35, Math.PI / 2];
+export const OUT_AT: [number, number, number] = [outX(-39.35), -39.35, Math.PI / 2];
 
 export interface Piece {
   name: string;
@@ -81,9 +81,9 @@ export const wears = (o: Outfit, p: Piece): boolean => Object.entries(p.set).eve
 /** His clothes with a piece put on. (Socks show with shorts only; boots and joggers need none said.) */
 export const puton = (o: Outfit, p: Piece): Outfit => (p.drip ? dripOn(o, p.drip) : { ...o, ...p.set });
 /** On the street, at DRIP SHOP's door and walking at it: in he goes. `way` is where he walks (0 looks toward +z, -PI/2 at the shop fronts). */
-export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < -21.6 && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.55;
+export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < DOOR_IN && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.7;
 /** In the room, on the mat in the doorway and walking out of the picture: out he goes. */
-export const goesOut = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && Math.abs(x) < 2.4 && z > -0.9 && Math.cos(way) > 0.55;
+export const goesOut = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && Math.abs(x) < 2.4 && z > -0.9 && Math.cos(way) > 0.7;
 /** The camera for the room: fixed, from the door's side; further back and higher when the phone is upright. */
 export const roomCam = (upright: boolean): { from: [number, number, number]; to: [number, number, number]; fov: number } =>
   upright ? { from: [0, 18, 31], to: [0, 4.5, -9], fov: 70 } : { from: [0, 9.4, 12.6], to: [0, 4.5, -9], fov: 45 };

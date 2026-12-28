@@ -158,11 +158,11 @@ export interface Watched {
 }
 const NOBODY: Watched = { up() {}, frame() {}, close() {} };
 let ids = 0;
-/** A screen with 3D opens. `facts` is asked only when it is written down. `name` may be found out later. */
-export function watchScreen(name: string | (() => string), facts: () => ScreenFacts = () => ({}), s: Store | null = store()): Watched {
+/** A screen with 3D opens. `facts` is asked only when it is written down. `name` may be found out later. `began`: when he asked for it, if that was earlier (`performance.now()`). */
+export function watchScreen(name: string | (() => string), facts: () => ScreenFacts = () => ({}), s: Store | null = store(), began?: number): Watched {
   if (!arcadeOn()) return NOBODY;
   listen();
-  const t0 = performance.now(), at = (Date.now() + (++ids % 100) / 100) / 60000, pics = new Pictures();
+  const t0 = began ?? performance.now(), at = (Date.now() + (++ids % 100) / 100) / 60000, pics = new Pictures();
   let up: number | null = null, last = 0, over = false, later: ReturnType<typeof setTimeout> | undefined;
   /** The friend game's line, held on to: the link may be closed before this screen is. Only a game's screen has one. */
   let line2: LinkTally | null = null;

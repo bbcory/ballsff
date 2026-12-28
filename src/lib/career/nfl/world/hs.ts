@@ -12,11 +12,13 @@ import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
+import { OFFERS, OPEN, poorNight } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 export const HS_GAMES = 5;
+export const SHORT_HS_GAMES = 2;
 export const MAX_VISITS = 2;
 
 export interface Origin {
@@ -38,7 +40,12 @@ export const ORIGINS: Origin[] = [
   { id: "coachkid", name: "Coach's kid", note: "Grew up in film rooms. Coaches trust you from day one.", stars: 2.9, team: 52, trust: 72, points: 1, fans: 1200 },
 ];
 
-export const originOf = (id: string) => ORIGINS.find((o) => o.id === id) ?? (ORIGINS[1] as Origin);
+/** Where everybody starts who didn't pick one (prospect.ts): some people around here know the name, no list has it. The same for everybody, whatever he is made of. */
+export const START: Origin = { id: OPEN, name: "", note: "", stars: 2.3, team: 52, trust: 61, points: 2, fans: 1200 };
+/** Nobody picked: how far above the field he plays, all through school. */
+export const START_GAP = 6;
+
+export const originOf = (id: string) => id === OPEN ? START : ORIGINS.find((o) => o.id === id) ?? (ORIGINS[1] as Origin);
 
 /** What each school needs at each position this cycle, 0…1. Seeded by school and year. */
 export function needAt(seed: number, ab: string, pos: string, year: number): number {
@@ -66,6 +73,16 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 }
 
 export const OFFER_AT = 62;
+/** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
+const offersDue = (w: NflWorld, hs: HsState) => {
+  if (!w.prospect) return 0;
+  const all = hs.run.games.every((g) => g.res), camps = hs.camps?.length ?? 0, last = w.prospect.nights.at(-1);
+  const due = Math.round(OFFERS[starsShown(hs.stars) as 2]! * (all ? 1 : 0.5)) + camps;
+  // (A D or an F brings none: what he held before it stays. Nobody is left without one at the end.)
+  return poorNight(last) ? Math.min(due, Math.max(last!.had! + camps, all ? 1 : 0)) : due;
+};
+/** A school that isn't interested at all doesn't offer because the number says so. */
+const SOME = 35;
 /** Interest at his own level, and how far below it schools still offer (program-pull points). */
 const BASE = 46;
 /** How much a school's need at his position moves its interest: most schools that offer need the spot. */
@@ -77,15 +94,16 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const team = hsTeam(rng, p.town || "Central");
   const str = o.team;
   const games: SchedGame[] = [];
-  for (let i = 0; i < HS_GAMES; i++) {
-    // (Nobody twice in five games.)
+  const count = w.short ? SHORT_HS_GAMES : HS_GAMES;
+  for (let i = 0; i < count; i++) {
+    // (Nobody twice in a season.)
     let vs = otherHs(rng, p.town);
     for (let k = 0; k < 8 && (vs.name === team.name || games.some((g) => g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town);
-    const last = i === HS_GAMES - 1;
+    const last = i === count - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }
   // Stars start from how good he is now (most seniors sit 57 to 63): a five-star has to be earned on the field.
-  const stars = clamp(o.stars + (overallNow(p) - 60) / 6, 2, 4.6);
+  const stars = o === START ? o.stars : clamp(o.stars + (overallNow(p) - 60) / 6, 2, 4.6);
   const hs: HsState = { team, str, stars, starsLine: [round1(stars)], interest: {}, offers: [], visits: [], top3: null, signed: null, promise: {}, coach: { name: castName(w.seed, "hsCoach"), trust: o.trust, yrs: 3 }, run: newRun(w.start, games) };
   refreshInterest(w, hs, p, []);
   return hs;
@@ -105,11 +123,20 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       continue;
     }
     hs.interest[s.ab] = v;
-    if (v >= OFFER_AT && !hs.offers.includes(s.ab)) {
+    if (w.origin !== OPEN && v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
       fresh.push(s.ab);
     }
   }
+  // (The biggest names his stars can get call first.)
+  const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
+  if (w.origin === OPEN)
+    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
+      if (hs.offers.length >= offersDue(w, hs)) break;
+      if (v < SOME) continue;
+      hs.offers.push(ab);
+      fresh.push(ab);
+    }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
   // Best programs first.
@@ -130,8 +157,9 @@ export function campSeen(w: NflWorld, hs: HsState, p: CareerPlayer, facts: Fact[
 }
 
 /** Stars after a game: a big night moves the needle, a bad one pulls it back. */
-export function starsAfter(stars: number, grade: number): number {
-  return clamp(stars + clamp((grade - 60) / 110, -0.14, 0.24), 2, 5);
+export function starsAfter(stars: number, grade: number, short = false): number {
+  // (Two games say what five did: each counts for more.)
+  return clamp(stars + clamp((grade - 60) / 110, -0.14, 0.24) * (short ? 2.5 : 1), 2, 5);
 }
 
 export const starsShown = (stars: number) => clamp(Math.round(stars), 2, 5);
@@ -144,8 +172,9 @@ export function hsTodos(w: NflWorld): Todo[] {
   if (i >= 0) {
     const g = run.games[i] as SchedGame;
     const out: Todo[] = [];
-    // Official visits sit between games 3 and 5.
-    if (i >= 3 && hs.visits.length < Math.min(MAX_VISITS, i - 2) && hs.offers.length) out.push(visitTodo(hs));
+    // Official visits sit between games 3 and 5 (the short school: between its two).
+    const open = w.short ? i : i - 2;
+    if (hs.visits.length < Math.min(MAX_VISITS, open) && (w.short || i >= 3) && hs.offers.length) out.push(visitTodo(hs));
     if (!run.chose.includes(i)) out.push({ id: `hs:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("hs", w.followers) });
     out.push({ id: g.id, kind: "game", title: `${g.when}: ${g.home ? "vs" : "at"} ${g.vs.name}`, note: scoutsLine(hs) });
     return out;

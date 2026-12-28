@@ -10,12 +10,14 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
+import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
 import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
+import { cityYou } from "./city-you";
 
 /**
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
@@ -25,6 +27,7 @@ export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => voi
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
+const cover = roomCover(shell, "THE SHOE WALL");
 const off = new AbortController();
 
 const q = new URLSearchParams(location.search), night = has.night ?? q.get("hour") === "night";
@@ -32,17 +35,22 @@ const own: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain
 const started = performance.now(), stats: Record<string, number | string> = {};
 if (!(window as { STATS?: unknown }).STATS) Object.assign(window, { STATS: stats });
 const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
+r.debug.checkShaderErrors = false;
+const forget = forgetful(r);
 r.toneMapping = THREE.ACESFilmicToneMapping;
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints)]);
+const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
+const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
+const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };
+await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints), loadFull([1], FULL.filter((p) => p.id === "city-lou").flatMap((p) => piecesOf(p.day))), loadStreet(1, piecesOf(fit)).then(loadPrints)]);
 
 const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
 type Man = ReturnType<typeof makeHero>;
 const d = new Drive();
 const make = (wear: Outfit): [Athlete, Man] => {
   const a = new Athlete(6.5, ap.build, "arcade", true);
-  return [a, withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]))];
+  return [a, withPaint([own, ...PAIRS.map((_, i) => feet(own, i))], () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]))];
 };
 const lights = (s: THREE.Scene, dim: boolean) => {
   const key = new THREE.DirectionalLight(dim ? "#ffc58a" : "#fff0d6", dim ? 1.7 : 2.7);
@@ -131,15 +139,12 @@ const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);
 const TURN = 0.62;
 let stand: Stand, wall: Wall, things: { dispose(): void }[] = [], place = new THREE.Group();
 let on: number | null = null, was: number | null = null;
+// (The foot mirror draws the room a second time, with shaders of its own: a plain plate stands there until they are made.)
+let mirror: { glass: THREE.Object3D; plate: THREE.Object3D } | null = null, mirrorReady = false;
+const showMirror = () => mirror && ((mirror.glass.visible = mirrorReady), (mirror.plate.visible = !mirrorReady));
 let [ath, man] = make(own);
 const shade = shadowOf(0, 0, night, (o) => o);
 scene.add(ath.root, shade);
-await loadFull([1], FULL.filter((p) => p.id === "city-lou").flatMap((p) => piecesOf(p.day)));
-const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
-// The keeper: an older man in an apron, on the step by his wall. He never sits.
-const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
-const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };
-await loadStreet(1, piecesOf(fit)).then(loadPrints);
 const keeper = alive({ ...plain, id: "city-wall", name: "", size: 0.92, look: { ...amos.look, skin: "#c58f63" }, day: fit, night: fit, pose: "i_tall", holds: null, apron: "#e8735a", bow: 0.06, tilt: [-0.2, 0, 0] } as typeof lou, night, 1, -42);
 scene.add(keeper.ath.root);
 
@@ -173,7 +178,10 @@ function build() {
   const foot = new THREE.Group();
   const frame = new THREE.Mesh(keep(new THREE.BoxGeometry(2.1, 1.35, 0.08)), keep(new THREE.MeshBasicMaterial({ color: night ? "#7a5a2c" : "#f0b84a", toneMapped: false })));
   frame.position.z = -0.06;
-  foot.add(frame, glass);
+  const plate = new THREE.Mesh(glass.geometry, keep(new THREE.MeshBasicMaterial({ color: "#b8c4c8", toneMapped: false })));
+  foot.add(frame, glass, plate);
+  mirror = { glass, plate };
+  showMirror();
   foot.position.set(stand.youX + 2.3, 0.66, -0.7);
   foot.rotation.set(-0.3, -0.5, 0, "YXZ");
   place.add(foot);
@@ -241,7 +249,7 @@ function putOn(next: number | null) {
 word.style.cssText = "position:fixed;z-index:3;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif;line-height:1.3;pointer-events:none";
 leave.style.cssText = "position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif";
 leave.textContent = "‹ Street";
-leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(feet(own, on)));
+leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(on === null && has.own ? (has.own as Outfit) : feet(own, on)));
 shell.append(word, leave);
 build();
 addEventListener("resize", build, { signal: off.signal });
@@ -261,6 +269,12 @@ r.domElement.addEventListener("pointerdown", (e) => {
 });
 step(0, true);
 for (let i = 0; i < 60; i++) step(1 / 60);
+await roomShaders(r, scene, cam, false);
+cover.gone();
+const mirroring = roomShaders(r, scene, cam, true).then(() => {
+  mirrorReady = true;
+  showMirror();
+});
 let before = performance.now();
 /** For looks without a hand: `n` pictures on, then drawn once. */
 const draw = () => {
@@ -281,8 +295,21 @@ else draw();
 return () => {
   off.abort();
   r.setAnimationLoop(null);
-  r.dispose();
-  r.forceContextLoss();
   shell.remove();
+  // (What holds the room after he has left goes first: the test handle, and the full-size pictures, kept alive by it.)
+  delete (window as { SHOE?: unknown }).SHOE;
+  // (Not before the mirror's shaders are in: thrown away under them, the asking breaks.)
+  void mirroring.finally(() => {
+    for (const t of things) t.dispose();
+    things = [];
+    man.dispose();
+    keeper.gone();
+    env.dispose();
+    r.dispose();
+    r.forceContextLoss();
+    forget();
+    // (A lost picture's canvas and the pairs' pictures keep their full size for as long as anything points at them.)
+    for (const c of [r.domElement, art]) c.width = c.height = 1;
+  });
 };
 }

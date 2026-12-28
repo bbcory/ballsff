@@ -6,6 +6,24 @@
 import type { CareerSave } from "../contract";
 import type { Moment, TaleChoice, TaleEffect, TaleLine, TaleNow, TalePack, Test } from "./types";
 
+// ---------------------------------------------------------------- careers made since the mends
+
+/** His club's place in the league's list; under 0 or missing: unsigned. */
+const teamOf = (save: CareerSave) => (save.world as { pro?: { t?: number } }).pro?.t;
+type Night = { h: number; a: number; hs?: number; as?: number; po?: unknown; k?: string };
+/** His club has won under four in ten of this season's games, ten or more in. */
+export function badYear(save: CareerSave): boolean {
+  const w = save.world as { pro?: { league?: { schedule?: Night[] } }; lg?: { games?: Night[] } }, t = teamOf(save);
+  if (t === undefined || t < 0) return false;
+  let won = 0, played = 0;
+  for (const g of (save.sport === "nfl" ? w.pro?.league?.schedule : w.lg?.games) ?? []) {
+    if (g.po || (g.k ?? "reg") !== "reg" || g.hs === undefined || g.as === undefined || (g.h !== t && g.a !== t)) continue;
+    played++;
+    if (g.h === t ? g.hs > g.as : g.as > g.hs) won++;
+  }
+  return played >= 10 && won < played * 0.4;
+}
+
 // ---------------------------------------------------------------- small words
 
 const mark = (...ks: string[]): Test => (n) => ks.some((k) => !!n.tale.marks[k]);
@@ -14,12 +32,29 @@ const all = (...ts: Test[]): Test => (n) => ts.every((t) => t(n));
 /** That moment has played at least so many steps ago. */
 const after = (id: string, gap: number): Test => (n) => !!n.tale.seen[id] && n.step - n.tale.seen[id]!.at >= gap;
 const games = (at: number): Test => (n) => n.games >= at;
+/** (A short school's senior year is two games: what waits for the third comes with the first.) */
+const third: Test = (n) => n.games >= (n.stage === "hs" && (n.save.world as { short?: true } | undefined)?.short ? 1 : 3);
 const age = (at: number): Test => (n) => n.save.player.age >= at;
 /** It has happened in his career, at most `within` steps ago. */
 const fact = (k: string, within = Infinity): Test => (n) => n.save.facts.some((f) => f.k === k && n.step - f.at <= within);
 const won: Test = (n) => !!n.last?.won;
 const lost: Test = (n) => !!n.last && !n.last.won;
 const sat: Test = (n) => !!n.last && !n.last.started;
+/** What these four ask of football's world, in a career whose league story is told with the later chapters (NflWorld.tale.mended). */
+type League = { tale?: { mended?: true }; pro?: { role?: { now: string }; lines?: Record<string, { gp: number; gs: number }>; league?: { season: number; players: { id: string; t: number }[] } } };
+const league = (n: TaleNow): League["pro"] | null => { const w = n.save.world as League | undefined; return n.save.sport === "nfl" && w?.tale?.mended ? w.pro : null; };
+/**
+ * Football's league story: the kid only has the job when it is really gone (told so for two weeks, and most of the season's games not started), and when it isn't the story's
+ * own drafted man who is there for it. Everywhere else, as it always was.
+ */
+const gone: Test = (n) => {
+  const pro = league(n), l = pro?.league;
+  if (pro === null) return true;
+  const me = l?.players.find((x) => x.id.startsWith("me-")), book = l ? pro?.lines?.[String(l.season)] : undefined;
+  return pro?.role?.now === "backup" && !!me && !!book && book.gs * 2 < book.gp && !l!.players.some((x) => x.id === "g-story-vickery" && x.t === me.t);
+};
+/** Football's league story: he had it to the end. */
+const kept: Test = (n) => league(n)?.role?.now !== "backup";
 const started: Test = (n) => !!n.last?.started;
 const called = (id: string) => (n: TaleNow) => n.tale.people[id]!.name;
 const parent = called("parent"), writer = called("writer");
@@ -353,7 +388,7 @@ const PRESS: Moment[] = [
 
 const KID: Moment[] = [
   m("kid", "marker", {
-    kind: "talk", when: "after-game", stage: MEET, place: "tunnel", if: all(games(3), met),
+    kind: "talk", when: "after-game", stage: MEET, place: "tunnel", if: all(third, met),
     lines: [
       l("narrator", "There's a kid by the exit, eight or so, in a jersey down to his knees. He's got a marker and nothing to write on."),
       l("kid", "I'm going to play your position. I already told my school."),
@@ -406,7 +441,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "two-stalls-down", {
-    kind: "talk", when: "between", stage: ["pro"], place: "locker", if: all(age(29), after("all.kid.camp", 30)),
+    kind: "talk", when: "between", stage: ["pro"], place: "locker", if: all(age(29), after("all.kid.camp", 30), (n) => !n.save.player.sight || (teamOf(n.save) ?? -1) >= 0),
     lines: [
       l("narrator", "The rookie two stalls down plays your position. He told his school he would, a long time ago."),
       l("kid", "Hi. Sir. Hi. So, this is weird."),
@@ -423,7 +458,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-your-seat", {
-    kind: "talk", when: "after-game", stage: ["pro"], place: "tunnel", end: "his turn", do: [{ trust: 2 }], if: all(sat, after("all.kid.two-stalls-down", 6), mark("kid.taught", "kid.raced")),
+    kind: "talk", when: "after-game", stage: ["pro"], place: "tunnel", end: "his turn", do: [{ trust: 2 }], if: all(sat, gone, after("all.kid.two-stalls-down", 6), mark("kid.taught", "kid.raced")),
     lines: [
       l("narrator", "They called his name in the lineup tonight and not yours. Now he's standing in the hallway in his socks, waiting for you."),
       l("kid", "I didn't know what to do with my hands."),
@@ -438,7 +473,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-strangers", {
-    kind: "talk", when: "after-game", stage: ["pro"], place: "locker", end: "strangers", if: all(sat, after("all.kid.two-stalls-down", 6), mark("kid.nodded")),
+    kind: "talk", when: "after-game", stage: ["pro"], place: "locker", end: "strangers", if: all(sat, gone, after("all.kid.two-stalls-down", 6), mark("kid.nodded")),
     lines: [
       l("narrator", "He started in your spot tonight. He nods at you on his way to the shower, the way you'd nod at a man on an elevator."),
       l("narrator", "He got that nod from you."),
@@ -452,7 +487,7 @@ const KID: Moment[] = [
     ],
   }),
   m("kid", "end-still-yours", {
-    kind: "phone", when: "event", stage: ["retired"], end: "he never got it", if: all(after("all.kid.two-stalls-down", 1)),
+    kind: "phone", when: "event", stage: ["retired"], end: "he never got it", if: all(after("all.kid.two-stalls-down", 1), kept),
     lines: [
       l("kid", "they just told me im starting next year because you quit"),
       l("kid", "i didnt want it like that. i wanted to take it off you"),
@@ -488,6 +523,13 @@ export const SHARED: TalePack = {
     if (door !== "promiser" || !people?.["promiser"]) return save;
     const name = save.tale!.notes["base.coach"];
     return typeof name === "string" ? { ...save, tale: { ...save.tale!, people: { ...people, promiser: { ...people["promiser"], name } } } } : save;
+  },
+  aside: (scene, save) => {
+    if (!save.player.sight) return false;
+    if (scene.id === "all.pro.losing-year") return !badYear(save);
+    // The kid from the door is the story's rookie: nobody hears him as a teammate before he has said hello in the locker room.
+    const seen = save.tale?.seen;
+    return !!seen?.["all.kid.marker"] && !seen["all.kid.two-stalls-down"] && (scene.from === "rookie" || scene.beats.some((b) => b.who === "rookie"));
   },
   feeling: (t) => ({ parent: t.people["parent"]?.close ?? 40, writer: t.people["writer"]?.close ?? 0, rookie: t.people["kid"]?.close ?? 0 }),
 };

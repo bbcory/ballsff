@@ -14,7 +14,7 @@ import type { GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { asLeague, meId, mePlayer, overall } from "./ratings";
 import { simBadgeXp } from "../engine/badges";
 import { ageCurve } from "../engine/growth";
-import { sitFirst, watchedIn } from "../tale/floor";
+import { sitFirst, storyIn, watchedIn } from "../tale/floor";
 
 /**
  * A game he sims should be the night an ordinary thumb would have had: by hand more of the offense goes through him than the box gave him. Added to
@@ -77,6 +77,7 @@ export interface FullBox {
   ids: string[];
   /** 0 = he's the home side in the box. */
   at: 0 | 1;
+  eng?: NGameSim;
 }
 
 /** Both teams ready for the engine (0 = home), the seed's two sides built the one way a sim and a played game share. */
@@ -112,7 +113,8 @@ export function sidesOf(ask: GameAsk) {
 }
 export function boxOf(ask: GameAsk): FullBox {
   const { h, w, all, at, mins } = sidesOf(ask);
-  return { box: new NGameSim(h, w, ask.seed, { mins }).runAll(), ids: all.map((p) => p.id), at };
+  const eng = new NGameSim(h, w, ask.seed, { mins });
+  return { box: eng.runAll(), ids: all.map((p) => p.id), at, eng };
 }
 
 /** What a player of his position usually puts up in 36 minutes (game score), by level: the bar his grade is read against. */
@@ -176,7 +178,7 @@ export function momentsOf(s: Line, won: boolean, score: [number, number], ot = 0
 }
 
 export function simGame(ask: GameAsk): GameResult {
-  const { box, ids, at } = boxOf(ask);
+  const { box, ids, at, eng } = boxOf(ask);
   const id = meId(ask.player);
   const mine = at === 0 ? box.hl : box.al;
   const s = lineOf(mine.find((ln) => ids[ln[BX.i]!] === id));
@@ -202,6 +204,7 @@ export function simGame(ask: GameAsk): GameResult {
     wear: Math.round(clamp((((s.min * 48) / LEVELS[ask.level].mins / 36) * 4.2) + s.fta * 0.12 + s.reb * 0.05, 0, 10) * 10) / 10,
     moments,
     ...watchedIn(ask, box, ids),
+    ...storyIn(ask, eng!, id),
   };
   if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
     const inj = rollInjury(rng);

@@ -8,13 +8,14 @@ import { Atlas } from "./corner-kit";
 import { cuts, walls } from "./corner-paint";
 import { tonight } from "./hoops-boss";
 import { signs } from "./hoops-paint";
+import { doorPictures } from "./street-doors";
 
 const forever = <T extends { dispose(): void }>(o: T): T => o;
 const make = () => {
   // (Whichever street is built first: the wall is painted once for all of them, so it has to be known now who is on it.)
   tonight();
-  const [sheet, holes, own] = [new Atlas(2048, 2048), new Atlas(1024, 512), new Atlas(2048, 1280)];
-  return { sheet, holes, own, L: walls(sheet), K: cuts(holes), M: signs(own) };
+  const [sheet, holes, own] = [new Atlas(2048, 2048), new Atlas(1024, 512), new Atlas(2048, 1536)];
+  return { sheet, holes, own, L: walls(sheet), K: cuts(holes), M: signs(own), D: doorPictures(own) };
 };
 let all: ReturnType<typeof make> | null = null;
 let up: { walls: THREE.Texture; cuts: THREE.Texture; own: THREE.Texture } | null = null;
@@ -28,6 +29,7 @@ export function repaint(aniso: number) {
   if (!all || !up) return;
   const own = new Atlas(all.own.w, all.own.h);
   signs(own);
+  doorPictures(own);
   Object.assign(up.own, { image: own.solid(forever, aniso).image, needsUpdate: true });
   all.own = own;
 }

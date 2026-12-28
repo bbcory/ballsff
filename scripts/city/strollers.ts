@@ -1,0 +1,301 @@
+/**
+ * City · those who walk (the plain figures, and Dad and Mrs. Pell): on a pavement like people. They keep to the right, see him and each
+ * other a few steps ahead and bend their way a little, wait where there is no room, and nobody walks through anybody or pushes him.
+ * One of these for a street: `add` whoever walks, `step(t)` once a picture, `at()` for who is in his way. Pure but for `figs`.
+ * Feet, seconds, radians (0 looks toward +z).
+ */
+import { he } from "./notice";
+
+export interface Figs {
+  walker(i: number, x: number, z: number, turn: number, phase: number, how?: number): void;
+  glance?(i: number, yaw: number): void;
+}
+export interface Way {
+  figs: Figs;
+  i: number;
+  /** Where the walk begins, which way it goes and how far, before they come back. */
+  x: number;
+  z: number;
+  turn: number;
+  far: number;
+  /** How far one whole stride takes them, and their pace (feet a second). */
+  stride: number;
+  pace: number;
+  /** How far along they are to begin with. */
+  off: number;
+}
+export interface Body2 {
+  x: number;
+  z: number;
+  /** How wide (half), and how fast they go. */
+  r: number;
+  vx?: number;
+  vz?: number;
+}
+type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; look: number; side: number; seen: number; away?: boolean };
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Half of somebody who walks; how far ahead they look (seconds); how far off their line they go at the most; how far right of it they keep. */
+export const WIDE = 0.85;
+const AHEAD = 2.4;
+const OFF = 3.4;
+const RIGHT = 0.85;
+/** Half of him, and a hand's width. */
+const HIM = 1.15;
+
+/** So near already that it holds him no more: he can always walk away. (0.95: half of him, walk-map.ts.) */
+export const touching = (w: { x: number; z: number; r: number }, me: { x: number; z: number }): boolean => Math.hypot(w.x - me.x, w.z - me.z) < w.r + 0.95;
+
+export class Strollers {
+  readonly all: Walker[] = [];
+  private last = NaN;
+  /** `may`: can somebody stand here at all (walls, stands)? `more`: who else is about: who stands, and who goes by rules of their own. */
+  constructor(
+    private readonly may: (x: number, z: number) => boolean = () => true,
+    private readonly more: () => readonly Body2[] = () => [],
+  ) {}
+
+  add(w: Way) {
+    const m = w.off % (2 * w.far);
+    const back = m >= w.far;
+    const along = back ? 2 * w.far - m : m;
+    const [fx, fz] = [Math.sin(w.turn), Math.cos(w.turn)];
+    this.all.push({ ...w, px: w.x + fx * along, pz: w.z + fz * along, vx: 0, vz: 0, back, h: w.turn + (back ? Math.PI : 0), went: w.off, wait: 0, rest: 0, how: 1, look: 0, side: 0, seen: 0 });
+  }
+  /** He is out, or not at this hour: then nobody has to go round him. */
+  here(figs: Figs, i: number, on: boolean) {
+    for (const w of this.all) if (w.figs === figs && w.i === i) w.away = !on;
+  }
+  /** Who is where, for whoever has to go round them. */
+  at(): [number, number][] {
+    return this.all.filter((w) => !w.away).map((w) => [w.px, w.pz]);
+  }
+  bodies(): Body2[] {
+    return this.all.filter((w) => !w.away).map((w) => ({ x: w.px, z: w.pz, r: WIDE, vx: w.vx, vz: w.vz }));
+  }
+
+  step(t: number) {
+    const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
+    this.last = t;
+    const him: Body2 | null = he.on ? { x: he.x, z: he.z, r: HIM, vx: he.vx, vz: he.vz } : null;
+    const rest = this.more();
+    for (const w of this.all) if (dt > 0 && !w.away) this.go(w, dt, him, rest);
+    for (const w of this.all) {
+      w.figs.walker(w.i, w.px, w.pz, w.h, w.went / w.stride, w.how);
+      w.figs.glance?.(w.i, w.look);
+    }
+  }
+
+  private go(w: Walker, dt: number, him: Body2 | null, rest: readonly Body2[]) {
+    const dir = w.back ? -1 : 1;
+    const [fx, fz] = [Math.sin(w.turn) * dir, Math.cos(w.turn) * dir];
+    // To the right of whoever goes this way.
+    const [rx, rz] = [-fz, fx];
+    const [ox, oz] = [w.px - w.x, w.pz - w.z];
+    const along = (ox * Math.sin(w.turn) + oz * Math.cos(w.turn)) * dir + (w.back ? w.far : 0);
+    const off = ox * rx + oz * rz;
+    const left = w.far - along;
+    // Where he would go with nobody about: on, and over to his side of the line. (Slower to the end of it.)
+    let [ahead, across] = [w.pace * clamp(left / 1.4, 0.25, 1), clamp((RIGHT - off) * 1.1, -1.4, 1.4)];
+    if (w.rest > 0) [ahead, across, w.rest] = [0, 0, w.rest - dt];
+
+    // ── who is in the way, now or in a moment ──
+    let [push, brake] = [0, 1];
+    let blocked = false;
+    const sees = (o: Body2, him2: boolean) => {
+      const [dx, dz] = [o.x - w.px, o.z - w.pz];
+      const far = Math.hypot(dx, dz);
+      if (far > 16) return;
+      const need = o.r + WIDE + (him2 ? 0.5 : 0.25);
+      const [ux, uz] = [fx * ahead - (o.vx ?? 0), fz * ahead - (o.vz ?? 0)];
+      const s = ux * ux + uz * uz;
+      const t = s > 0.01 ? clamp((dx * ux + dz * uz) / s, 0, AHEAD) : 0;
+      // (How it will be when they are nearest: the other ahead of him by `a`, to his right by `b`.)
+      const [ex, ez] = [dx - ux * t, dz - uz * t];
+      const b = ex * rx + ez * rz;
+      const d = Math.hypot(ex, ez);
+      const front = dx * fx + dz * fz;
+      if (d < need && (front > -0.4 || far < need)) {
+        // Round on the side that is nearer; head on, each to his right. The one he has begun is the one he keeps to.
+        const sd = Math.abs(b) > 0.35 ? -Math.sign(b) : w.side || 1;
+        if (!w.side || far > 5) w.side = sd;
+        const k = (1 - d / need) * (1 - (t / AHEAD) * 0.65);
+        push += w.side * k * 6.5;
+      }
+      // Right in front of him: he slows down, and stands before he is there.
+      const lat = Math.abs(dx * rx + dz * rz);
+      if (front > 0 && lat < need * 0.85 && front < need + 2.2) {
+        const slow = clamp((front - need - 0.15) / 1.8, 0, 1);
+        if (slow < brake) brake = slow;
+        if (slow < 0.15) blocked = true;
+      }
+    };
+    if (him) sees(him, true);
+    for (const o of this.all) if (o !== w && !o.away) sees({ x: o.px, z: o.pz, r: WIDE, vx: o.vx, vz: o.vz }, false);
+    for (const o of rest) sees(o, false);
+    if (!push) w.side = 0;
+    w.wait = blocked ? w.wait + dt : Math.max(0, w.wait - dt * 2);
+    // (No room ahead: past them sideways. And if that doesn't go either he thinks better of it and turns back.)
+    if (brake < 0.9) push += (w.side || 1) * 3.4 * (1 - brake);
+    if (w.wait > 4.5) {
+      this.turns(w);
+      return;
+    }
+    across = clamp(across + push, -4.2, 4.2);
+    // (Past him sideways he still gets on a little: nobody stands there and thinks about it.)
+    ahead *= Math.max(brake, w.wait > 0.5 ? 0.12 : 0);
+    // (Never further from his line than he may.)
+    if (Math.abs(off) > OFF && Math.sign(across) === Math.sign(off)) across = -Math.sign(off) * 0.6;
+
+    const [tx, tz] = [fx * ahead + rx * across, fz * ahead + rz * across];
+    const e = 1 - Math.exp(-7 * dt);
+    w.vx += (tx - w.vx) * e;
+    w.vz += (tz - w.vz) * e;
+    let [nx, nz] = [w.px + w.vx * dt, w.pz + w.vz * dt];
+    // Nobody inside anybody, whatever came of it: it is always the one who walks who gives way.
+    const parts = (o: Body2, gap: number) => {
+      const [dx, dz] = [nx - o.x, nz - o.z];
+      const d = Math.hypot(dx, dz);
+      const need = o.r + WIDE + gap;
+      if (d >= need) return;
+      const [ax, az] = d > 0.02 ? [dx / d, dz / d] : [rx, rz];
+      const m = Math.min(need - d, 9 * dt);
+      [nx, nz] = [nx + ax * m, nz + az * m];
+    };
+    for (const o of this.all) if (o !== w && !o.away) parts({ x: o.px, z: o.pz, r: WIDE }, -0.35);
+    for (const o of rest) parts(o, -0.35);
+    if (him) parts(him, 0);
+    // (Where the line itself goes over ground that isn't for walking, he may as well.)
+    if (!this.may(nx, nz) && this.may(w.px, w.pz)) {
+      if (this.may(nx, w.pz)) nz = w.pz;
+      else if (this.may(w.px, nz)) nx = w.px;
+      else [nx, nz] = [w.px, w.pz];
+    }
+    const [mx, mz] = [nx - w.px, nz - w.pz];
+    [w.px, w.pz] = [nx, nz];
+    const v = Math.hypot(mx, mz) / dt;
+
+    // ── his legs, the way he faces, his head ──
+    const how = v < 0.25 ? 0 : clamp(v / w.pace, 0.35, 1);
+    w.how += clamp(how - w.how, -4.5 * dt, 4.5 * dt);
+    w.went += (v * dt) / Math.max(0.35, w.how);
+    const face = v > 0.5 ? Math.atan2(mx, mz) : w.rest > 0 ? w.h : Math.atan2(fx, fz);
+    // (He goes a little sideways round somebody: he doesn't turn his back on where he is going.)
+    const mean = Math.atan2(fx, fz) + clamp(near(face - Math.atan2(fx, fz)), -0.9, 0.9);
+    const round = near(mean - w.h);
+    w.h += clamp(round * Math.min(1, dt * 7), -4 * dt, 4 * dt);
+    let look = 0;
+    if (him) {
+      const [dx, dz] = [him.x - w.px, him.z - w.pz];
+      const far = Math.hypot(dx, dz);
+      const a = near(Math.atan2(dx, dz) - w.h);
+      // A glance as they pass: not at once, and not for long.
+      w.seen = far < 12 && Math.abs(a) < 1.7 ? w.seen + dt : Math.max(0, w.seen - dt * 0.4);
+      if (w.seen > 0.25 && w.seen < 2.6 + (w.i % 3) * 0.7 && far < 12) look = clamp(a, -1.15, 1.15);
+    }
+    w.look += (look - w.look) * (1 - Math.exp(-7 * dt));
+    if (left < 0.35 && w.rest <= 0) this.turns(w);
+  }
+  /** At the end of his way, or it doesn't go on: a moment, and back. */
+  private turns(w: Walker) {
+    w.back = !w.back;
+    w.rest = 0.25 + ((w.i * 7 + Math.floor(w.went)) % 5) * 0.22;
+    w.wait = w.side = 0;
+  }
+}
+
+/**
+ * Somebody who goes round a loop of their own (Dad, Mrs. Pell with Biscuit): `along(dt)` is how far on they are; they slow down and
+ * stand before they walk into anybody, and after a moment go round, `aside` feet to their right.
+ */
+export class Loop {
+  private s = NaN;
+  private speed = 0;
+  private wait = 0;
+  private over = 0;
+  aside = 0;
+  constructor(
+    private readonly pace: number,
+    private readonly place: (s: number) => readonly [x: number, z: number, turn: number],
+    private readonly more: () => readonly Body2[],
+    private readonly wide = 1.1,
+    /** Where on the round they begin (feet along it). Not said: where the clock would have them. */
+    private readonly begin?: number,
+  ) {}
+  /** Where they are now, which way they go, and how fast. */
+  step(t: number, dt: number): { x: number; z: number; turn: number; speed: number } {
+    if (Number.isNaN(this.s)) [this.s, this.speed] = [this.begin ?? this.pace * t, this.pace];
+    const [x0, z0, h] = this.place(this.s);
+    const [fx, fz] = [Math.sin(h), Math.cos(h)];
+    const [rx, rz] = [-fz, fx];
+    const [x, z] = [x0 + rx * this.aside, z0 + rz * this.aside];
+    let want = this.pace;
+    let close = false;
+    const sees = (o: Body2) => {
+      const [dx, dz] = [o.x - x, o.z - z];
+      const front = dx * fx + dz * fz;
+      const lat = dx * rx + dz * rz;
+      const need = o.r + this.wide;
+      if (front < -need || front > need + 5) return;
+      // (Side by side already: whoever is behind lets the other go first.)
+      if (front > 0.02 && Math.hypot(dx, dz) < need + 0.5) want = 0;
+      if (Math.abs(lat) < need) {
+        close = true;
+        if (front > 0) want = Math.min(want, this.pace * clamp((front - need - 0.3) / 2.5, 0, 1));
+      } else if (Math.abs(lat - this.aside) < need + 0.6) close = true;
+    };
+    if (he.on) sees({ x: he.x, z: he.z, r: HIM });
+    for (const o of this.more()) sees(o);
+    if (dt > 0) {
+      this.wait = want < 0.4 ? this.wait + dt : Math.max(0, this.wait - dt);
+      if (this.wait > 1.4) this.over = 3.1;
+      else if (!close) this.over = 0;
+      // (Stepping aside he goes on slowly, or he would never get round.)
+      const step = clamp(this.over - this.aside, -1.9 * dt, 1.9 * dt);
+      this.aside += step;
+      if (Math.abs(step) > 0.4 * dt) want = Math.max(want, this.aside > 1.6 ? 1.6 : 0.5);
+      this.speed += clamp(want - this.speed, -14 * dt, 7 * dt);
+      this.s += Math.max(0, this.speed) * dt;
+    }
+    return { x, z, turn: h, speed: Math.max(0, this.speed) };
+  }
+}
+
+/**
+ * Somebody whose whole round is written by the clock (the porter with his hand truck, who gets on and off the tram): with him in their
+ * way their clock stands still, and afterwards it hurries until it is right again. `time` once a picture; `now` between.
+ */
+export class Patience {
+  private late = 0;
+  private last = NaN;
+  private rate = 1;
+  private waited = 0;
+  constructor(
+    private readonly at: (t: number) => { x: number; z: number; turn: number } | null,
+    /** How far ahead of them what they push reaches, and how late they may be at the most (seconds: the tram doesn't wait). */
+    private readonly reach = 0,
+    private readonly most = 25,
+  ) {}
+  get now() {
+    return Number.isNaN(this.last) ? 0 : this.last - this.late;
+  }
+  time(t: number): number {
+    const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
+    this.last = t;
+    const p = this.at(t - this.late);
+    let stop = false;
+    if (p && he.on) {
+      const [dx, dz] = [he.x - p.x, he.z - p.z];
+      const front = dx * Math.sin(p.turn) + dz * Math.cos(p.turn);
+      const lat = Math.abs(dx * Math.cos(p.turn) - dz * Math.sin(p.turn));
+      stop = front > -0.2 && front < HIM + WIDE + this.reach + 0.9 && lat < HIM + WIDE - 0.1;
+    }
+    // (Not for ever: he who stands there on purpose is walked past at last.)
+    this.waited = stop ? this.waited + dt : Math.max(0, this.waited - dt);
+    const want = stop && this.late < this.most && this.waited < 20 ? 0 : this.late > 0 ? 1.4 : 1;
+    this.rate += clamp(want - this.rate, -6 * dt, 3 * dt);
+    this.late = Math.max(0, this.late + (1 - this.rate) * dt);
+    return t - this.late;
+  }
+}

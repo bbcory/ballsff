@@ -49,7 +49,14 @@ async function renderVideo(post, out) {
     data = { ...data, ...(await captureFeature({ feature: data.feature, sport: data.sport }, shots)), dir: shots };
   }
   writeFileSync(ep, JSON.stringify(data));
-  execFileSync("bash", [join(ROOT, "social/templates/render.sh"), post.template, ep, out], { stdio: "inherit", timeout: 15 * 60_000 });
+  try {
+    execFileSync("bash", [join(ROOT, "social/templates/render.sh"), post.template, ep, out], { stdio: ["ignore", "inherit", "pipe"], maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60_000 });
+  } catch (e) {
+    // Stopped by one of the two checks (lib/layoutcheck.py, lib/videocheck.py): say which fault, not just "command failed".
+    const err = String(e.stderr ?? ""), why = err.split("\n").filter((l) => /^(layout|video) check:/.test(l));
+    console.error(err.slice(-4000));
+    throw new Error(why.length ? why.slice(0, 4).join("; ") : e instanceof Error ? e.message.slice(0, 600) : String(e));
+  }
   if (!existsSync(out) || statSync(out).size < 100_000) throw new Error("The video came out empty.");
 }
 

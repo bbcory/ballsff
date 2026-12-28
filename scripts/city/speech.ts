@@ -1,0 +1,180 @@
+/**
+ * City · the street's speech bubbles as a game draws them (Cory, Dec 28: "the text bubbles need a lot of improvement"): warm paper, an
+ * ink outline that is a little uneven, a tail that points at the speaker's mouth, the name on a colored tab in the City's lettering.
+ * Shouted is jagged, whispered is dashed and small, asked has a "?" on its tab; far off there is only a small one with three dots.
+ * HTML and SVG over the picture: no draw, and a frame costs no more than moving it. `split`, `kindOf`, `readTime`, `place` are pure.
+ */
+import { colorOf } from "@/lib/city/tab-colors";
+import { HAND, SIGN } from "./corner-paint";
+
+// (Who has which color: one table for the street, its stories and the career's pages.)
+export { colorOf };
+
+export type Kind = "say" | "shout" | "whisper" | "ask" | "chip";
+export type Box = readonly [number, number, number, number];
+const INK = "#1b2233", PAPER = "#fff5df";
+export const kindOf = (s: string): Kind => (/^\s*(\(|psst)/i.test(s) ? "whisper" : /!["”]?\s*$/.test(s) ? "shout" : /\?["”]?\s*$/.test(s) ? "ask" : "say");
+/**
+ * Up to three short lines stay one bubble. Longer: two, one after the other, cut where one would breathe (after a sentence or a comma,
+ * else before a small word); cut inside a sentence, the first ends with "…" and the second begins with it.
+ */
+export function split(s: string, most = 72): string[] {
+  if (s.length <= most) return [s];
+  const mid = s.length / 2;
+  const at = (re: RegExp, after: boolean) => [...s.matchAll(re)].map((m) => m.index + (after ? m[0].length : 0)).filter((i) => i > 12 && i < s.length - 8).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  const whole = at(/[.!?…]\s+/g, true);
+  if (whole !== undefined && Math.abs(whole - mid) < s.length * 0.3) return [s.slice(0, whole).trim(), s.slice(whole).trim()];
+  const cut = at(/[,;:]\s+/g, true) ?? at(/\s+(?=(?:and|but|so|or|because|since|when|while|till|until|then|been|with|without|for|from|at|on|in|to|of|that|who|if)\b)/gi, false) ?? at(/\s+/g, false);
+  return cut === undefined ? [s] : [`${s.slice(0, cut).trim().replace(/[,;:]$/, "")}…`, `…${s.slice(cut).trim()}`];
+}
+export const readTime = (s: string) => Math.max(3.6, 1.6 + s.length * 0.065);
+
+/** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
+export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
+  const [mx, my] = o.mouth, { w, h, W, H } = o;
+  const him = o.no[0];
+  const spots: [number, number][] = [
+    [mx - w / 2, o.head - h - 18],
+    [mx + 34, o.head - h * 0.65],
+    [mx - 34 - w, o.head - h * 0.65],
+    [mx - w * 0.15, o.head - h - 18],
+    [mx - w * 0.85, o.head - h - 18],
+    [mx - w / 2, (him ? him[1] : o.head) - h - 16],
+    [mx - w / 2, my + 44],
+    // (Just under the shop signs, beside them: on a narrow screen there is often no room above the head.)
+    [mx + 34, o.signs],
+    [mx - 34 - w, o.signs],
+  ];
+  const narrow = W < H ? 4 : 1;
+  const lap = (x: number, y: number, [l, t, r, b]: Box) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
+  let best = { x: 0, y: 0, side: 0, cost: Infinity };
+  spots.forEach(([sx, sy], side) => {
+    const x = Math.max(8, Math.min(W - w - 8, sx)), y = Math.max(58, Math.min(H - h - 8, sy));
+    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 * narrow + side * 250 + (side === 6 ? 2500 : 0);
+    if (him && lap(x, y, him) > 0) cost += 30000 + lap(x, y, him) * 20;
+    for (const box of o.no) cost += lap(x, y, box) * 6;
+    cost += lap(x, y, [0, H - 190, 180, H]) * 6;
+    if (side === o.was) cost -= 1200;
+    if (cost < best.cost) best = { x, y, side, cost };
+  });
+  return best;
+}
+
+/** The outline: rounded with corners and edges not quite alike, or jagged. */
+function outline(w: number, h: number, kind: Kind): string {
+  if (kind === "shout") {
+    const pts: string[] = [];
+    const edge = (x0: number, y0: number, x1: number, y1: number, nx: number, ny: number) => {
+      const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 24));
+      for (let i = 0; i < n; i++) pts.push(`${x0 + ((x1 - x0) * i) / n},${y0 + ((y1 - y0) * i) / n}`, `${x0 + ((x1 - x0) * (i + 0.5)) / n + nx},${y0 + ((y1 - y0) * (i + 0.5)) / n + ny}`);
+    };
+    edge(2, 2, w - 2, 2, 0, -8);
+    edge(w - 2, 2, w - 2, h - 2, 8, 0);
+    edge(w - 2, h - 2, 2, h - 2, 0, 8);
+    edge(2, h - 2, 2, 2, -8, 0);
+    return `M${pts.join("L")}Z`;
+  }
+  const r = Math.min(17, h / 2 - 1);
+  return `M${r} 1Q${w * 0.5} -2.5 ${w - r - 2} 0Q${w + 1} 0 ${w} ${r}Q${w + 2.5} ${h * 0.55} ${w - 1} ${h - r}Q${w - 1} ${h + 1} ${w - r} ${h}Q${w * 0.45} ${h + 2.5} ${r + 2} ${h - 1}Q0 ${h} 1 ${h - r}Q-2 ${h * 0.45} 0 ${r + 1}Q0 0 ${r} 1Z`;
+}
+
+const CSS = `.bbs{position:fixed;left:0;top:0;z-index:8;display:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:opacity .25s}
+.bbs.out{opacity:0;pointer-events:none}.bbs>div{position:relative;animation:bbpop .28s cubic-bezier(.2,1.7,.4,1)}
+.bbs svg{position:absolute;left:0;top:0;overflow:visible;filter:drop-shadow(0 3px 0 rgba(20,24,38,.35))}
+.bbs p{position:relative;margin:0;width:max-content;max-width:min(24ch,calc(100vw - 40px));padding:13px 14px 9px;font:${SIGN(19)};line-height:1.14;letter-spacing:.01em;color:${INK};text-align:center}
+.bbs p i{font-style:normal;animation:bbword .12s both}.bbs b{position:absolute;left:12px;top:-12px;padding:2px 9px 1px;border:2.5px solid ${INK};border-radius:8px;transform:rotate(-2deg);font:${HAND(15)};letter-spacing:.05em;color:#fff;white-space:nowrap}
+.bbs.whisper p{font-size:16px;color:#4a5068}.bbs.chip p{padding:4px 12px 6px;font-size:18px;letter-spacing:.12em}.bbs.chip b{display:none}
+@keyframes bbpop{from{transform:scale(.5);opacity:0}}@keyframes bbword{from{opacity:0;transform:translateY(3px)}}`;
+
+export class Speech {
+  readonly el = document.createElement("div");
+  private readonly body = document.createElement("div");
+  private readonly svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  private readonly tab = document.createElement("b");
+  private readonly words = document.createElement("p");
+  private kind: Kind = "say";
+  private size: [number, number] = [0, 0];
+  private drawn = "";
+  private hiding = 0;
+  private was: number | undefined;
+  constructor(tap: () => void) {
+    if (!document.getElementById("bbs-css")) document.head.append(Object.assign(document.createElement("style"), { id: "bbs-css", textContent: CSS }));
+    this.el.className = "bbs";
+    this.body.append(this.svg, this.words, this.tab);
+    this.el.append(this.body);
+    this.el.onpointerdown = (e) => (e.stopPropagation(), tap());
+    document.body.append(this.el);
+  }
+  /** New words; null: the small one with three dots, which says there is more for a tap. */
+  say(id: string, name: string, line: string | null) {
+    this.kind = line === null ? "chip" : kindOf(line);
+    this.el.className = `bbs ${this.kind}`;
+    this.tab.textContent = this.kind === "ask" ? `${name} ?` : name;
+    this.tab.style.background = colorOf(id);
+    this.words.replaceChildren(...(line === null ? ["•••"] : line.split(" ").flatMap((word, i) => [Object.assign(document.createElement("i"), { textContent: word, style: `animation-delay:${i * 55}ms` }), " "])));
+    // (The pop again for new words.)
+    this.body.style.animation = "none";
+    this.show();
+    void this.body.offsetWidth;
+    this.body.style.animation = "";
+    const tab = line === null ? 0 : this.tab.offsetWidth + 30;
+    this.words.style.minWidth = `${Math.max(0, tab - 28)}px`;
+    this.size = [this.words.offsetWidth, this.words.offsetHeight];
+    this.drawn = "";
+  }
+  private show() {
+    window.clearTimeout(this.hiding);
+    this.hiding = 0;
+    this.el.style.display = "block";
+    this.el.classList.remove("out");
+  }
+  /** Goes softly. */
+  hide() {
+    if (this.el.style.display !== "block" || this.hiding) return;
+    this.el.classList.add("out");
+    this.hiding = window.setTimeout(() => ((this.el.style.display = "none"), (this.hiding = 0), (this.was = undefined)), 250);
+  }
+  /** Each picture: beside the speaker, its tail at their mouth. Gives back the room it takes. */
+  at(mouth: [number, number], head: number, signs: number, no: readonly Box[]): Box {
+    this.show();
+    const [w, h] = this.size;
+    const chip = this.kind === "chip";
+    const p = place({ mouth, head, signs, w, h: h + 10, W: window.innerWidth, H: window.innerHeight, no, was: this.was });
+    this.was = p.side;
+    // (A small one that would lie on another stays away: the words come first.)
+    if (chip && no.some(([l, t, r, b]) => p.x < r && p.x + w > l && p.y < b && p.y + h > t)) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
+    this.el.style.visibility = "";
+    const x = Math.round(p.x), y = Math.round(p.y) + 10;
+    this.el.style.transform = `translate(${x}px,${y}px)`;
+    const tx = Math.round((mouth[0] - x) / 3) * 3, ty = Math.round((mouth[1] - y) / 3) * 3;
+    const key = `${tx},${ty}`;
+    if (key !== this.drawn) {
+      this.drawn = key;
+      const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+      const off = mouth[0] < 0 || mouth[0] > window.innerWidth || mouth[1] < 0 || mouth[1] > window.innerHeight;
+      // The tail leaves from the side the mouth is further out of, so it is never a sliver along an edge.
+      const dx = tx < 0 ? -tx : tx > w ? tx - w : 0, dy = ty < 0 ? -ty : ty > h ? ty - h : 0;
+      const flat = dy >= dx;
+      const out = flat ? (ty < h / 2 ? -1 : 1) : tx < w / 2 ? -1 : 1;
+      const edge = flat ? (out < 0 ? 4 : h - 4) : out < 0 ? 4 : w - 4;
+      const along = flat ? clamp(tx, 28, w - 28) : clamp(ty, 16, h - 16);
+      const pt = (a: number, b: number): [number, number] => (flat ? [a, b] : [b, a]);
+      const base = [pt(along - 11, edge), pt(along + 11, edge)];
+      const reach = clamp((flat ? dy : dx) - 5, chip ? 9 : 15, chip ? 14 : 40) + 4;
+      const lean = clamp((flat ? tx : ty) - along, -reach, reach);
+      const tip = pt(along + lean, edge + out * reach);
+      const tail = `M${base[0]}L${tip}L${base[1]}`;
+      const dash = this.kind === "whisper" ? ' stroke-dasharray="7 6"' : "";
+      const pen = `fill="${PAPER}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"${dash}`;
+      this.svg.setAttribute("width", `${w}`);
+      this.svg.setAttribute("height", `${h}`);
+      const body = `<path d="${outline(w, h, this.kind)}" ${pen}/>`;
+      // (Out of the picture: a small arrow off the edge says which way, not a tail to nobody.)
+      const arrow = `<path d="M${pt(along - 8, edge + out * 11)}L${pt(along, edge + out * 22)}L${pt(along + 8, edge + out * 11)}Z" fill="${INK}" stroke="${PAPER}" stroke-width="2"/>`;
+      // (The paper again over the root of the tail, so no ink runs across it.)
+      const [sx, sy] = pt(0, -out * 2.5);
+      this.svg.innerHTML = off ? body + arrow : `<path d="${tail}Z" ${pen}/>${body}<path d="${tail}Z" fill="${PAPER}" transform="translate(${sx} ${sy})"/>`;
+    }
+    return [x, y - 12, x + w, y + h];
+  }
+}

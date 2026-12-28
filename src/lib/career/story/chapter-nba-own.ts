@@ -61,6 +61,20 @@ export const NBA_OWN_CHAPTER: Scene[] = [
     ],
   },
 
+  // (Nobody picked where he comes from: his play says what he is, later.)
+  {
+    id: "nba.hs.open-flyer", kind: "scene", stage: ["hs"], sport: "nba", from: "hsCoach", place: "gym", rank: 3,
+    if: [{ origin: ["open"] }, ...NEW],
+    beats: [
+      { who: "narrator", t: "The schedule is taped to the gym door. Somebody has circled two dates in pen and written your number next to them." },
+      { who: "hsCoach", t: "That's the lady from the diner. She asked me if you're any good. I told her to bring a cushion and find out." },
+    ],
+    choices: [
+      { id: "really", t: "What do you really think?", then: [{ who: "hsCoach", t: "I think you're in here before I am, and I've got the key. The rest I'll know in a few weeks." }], do: [{ rel: "hsCoach", by: 8 }] },
+      { id: "good", t: "You could have said yes.", then: [{ who: "hsCoach", t: "Then she'd expect it. Go get loose." }], do: [{ rel: "hsCoach", by: 4 }, { persona: "loud", by: 5 }] },
+      { id: "cushion", t: "She'll need the cushion.", then: [{ who: "hsCoach", t: "Those bleachers are older than me. Everybody needs the cushion." }], do: [{ rel: "hsCoach", by: 6 }] },
+    ],
+  },
   {
     id: "nba.hs.first-offer", insteadOf: "all.hs.first-offer", kind: "scene", stage: ["hs"], sport: "nba", from: "parent", place: "home", rank: 3,
     // (Not on the night of a loss by twenty-five or more, as before.)
@@ -72,7 +86,8 @@ export const NBA_OWN_CHAPTER: Scene[] = [
     choices: [
       { id: "in", t: "We could go in.", then: [{ who: "parent", t: "In a minute. In there it turns into laundry and dinner." }], do: [{ rel: "parent", by: 10 }] },
       { id: "again", t: "Ask me again what he said.", then: [{ who: "narrator", t: "You tell it again from the start. It's better the second time." }], do: [{ rel: "parent", by: 9 }] },
-      { id: "one", t: "It's one school.", then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "one", t: "It's one school.", if: [{ any: [{ noFlag: "sight" }, { count: "offer", lte: 1 }] }], then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "letter", t: "It's one letter.", if: [{ flag: "sight" }, { count: "offer", gte: 2 }], then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
     ],
   },
   {

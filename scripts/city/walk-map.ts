@@ -11,12 +11,20 @@ export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number 
 /** Half a body. */
 export const BODY = 0.95;
 /** The street as far as one may go: the shop fronts on the left, the court's fence on the right, the tram stop's kerb, the top of the street. */
-export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 31 };
+export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
+/** The newsstand's block and the pole of the street's own hoop beside it (corner-scene.ts builds both from these): a body gets between them with a foot to spare. */
+export const NEWS = { x0: 23.5, x1: 30.5, z0: -73, z1: -68.6, /** The shelf of papers sticks out this far. */ shelf: 1.1 };
+export const HOOP = { x: 20, z: -63, /** The pole stands this far behind the board. */ pole: 3.2, r: 0.3 };
+/** By day the skater comes and goes along the pavement from here up the street, well clear of the newsstand: its side is the way past (he walked it, and held him there). */
+export const SKATER: ["skater", number, number, number, number, "walk"] = ["skater", 17, -61, 0.12, 0.5, "walk"];
+/**
+ * Who waits at Lou's counter [x, z] (corner-scene.ts): Dee right at it, Renata and Moe behind her after dark, a body's room between each two. (Dee stood
+ * two feet off the counter and Renata close behind: coming back from Hoops Street one ran straight into the nook between them and stayed there.)
+ */
+export const QUEUE = { dee: [12.8, 2], renata: [8.4, 2.6], moe: [3.6, 1.6] } as const;
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
-  // (The gap between the stand's back and the court's fence: no room for a camera behind him there.)
-  { name: "behind Lou's", x0: 21, x1: 26, z0: -11, z1: -5.2 },
   { name: "Lou's board", x0: 11.5, x1: 14, z0: 8.8, z1: 10 },
   { name: "the game board", x0: -19.5, x1: -16.3, z0: 2.3, z1: 3.6 },
   { name: "the barber's bench", x0: -23.6, x1: -21.5, z0: -53.2, z1: -46.8 },
@@ -27,6 +35,9 @@ export const BOXES: readonly Box2[] = [
   { name: "a planter", x0: -24, x1: -22.4, z0: -4.5, z1: -2.3 },
   { name: "the delivery bike", x0: -11.5, x1: -9.7, z0: -39.1, z1: -33.9 },
   { name: "the scooter", x0: -11.5, x1: -10.3, z0: -10.7, z1: -7 },
+  // (Taken from what stands, seen from above: CITY-WALLS.md.)
+  { name: "the front at the drip shop", x0: -24, x1: -23, z0: -46, z1: -37.5 },
+  { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf },
 ];
 export const POSTS: readonly Post[] = [
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
@@ -50,16 +61,22 @@ export const DOORS: readonly { name: string; x: number; z: number }[] = [
   { name: "PACK DAY", x: -18.5, z: -74 },
 ];
 export const NEAR_DOOR = 7;
+/** Nearer the fronts than this and walking at a door, he goes in. */
+export const DOOR_IN = -21.6;
+/** Where he stands coming out of a door on the left fronts: past the door's line, and past whatever stands at that front, by half a body. */
+export const outX = (z: number): number => Math.max(DOOR_IN, ...BOXES.filter((b) => b.x0 <= BOUNDS.x0 && z > b.z0 - BODY && z < b.z1 + BODY).map((b) => b.x1 + BODY)) + BODY;
+// (PACK DAY's is at the crossing, clear of the palm: right at the kerb the camera has no room behind him but looking at the shop, and the thumb up walked him into the corner.)
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
-export const ROOMS = { "THE SHOE WALL": [-22.2, 1.85, Math.PI / 2], "FRESH CUTS": [-22.2, -61.9, Math.PI / 2], "YOUR PLACE": [-22.2, -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
+export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-12, -67.5, Math.PI / 4] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
 /** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
   if (!pushing) return null;
-  if (x < -21.6 && Math.abs(z - 1.85) < 2.6 && Math.sin(way) < -0.55) return "THE SHOE WALL";
-  if (x < -21.6 && Math.abs(z - -61.9) < 2.6 && Math.sin(way) < -0.55) return "FRESH CUTS";
-  if (x < -21.6 && Math.abs(z - -22.3) < 2.3 && Math.sin(way) < -0.55) return "YOUR PLACE";
-  if (z < BOUNDS.z0 + 1.6 && x > -22 && x < -8 && Math.cos(way) < -0.55) return "PACK DAY";
+  // (Facing it within 45 degrees; corner.ts asks for that a quarter of a second, so running along the wall is running past.)
+  if (x < DOOR_IN && Math.abs(z - 1.85) < 2.6 && Math.sin(way) < -0.7) return "THE SHOE WALL";
+  if (x < DOOR_IN && Math.abs(z - -61.9) < 2.6 && Math.sin(way) < -0.7) return "FRESH CUTS";
+  if (x < DOOR_IN && Math.abs(z - -22.3) < 2.3 && Math.sin(way) < -0.7) return "YOUR PLACE";
+  if (z < BOUNDS.z0 + 1.6 && x > -22 && x < -8 && Math.cos(way) < -0.7) return "PACK DAY";
   return null;
 }
 
@@ -121,6 +138,120 @@ export function walk(x: number, z: number, dx: number, dz: number, more: readonl
   }
   return [x, z];
 }
+/** His own from one picture to the next: `walk`'s way round, how long he has got nowhere (seconds) and from where, whether he stands against something, and how fast his legs go. */
+export type Press = { side: number; clear?: number; t: number; x: number; z: number; held: boolean; legs: number; /** Where he last stood so, and whether he came back to it: then he looks further on before he goes again. */ was: [number, number]; again: boolean; /** On his way out of a corner, and the thumb's way the last time he went clear round something. */ out?: Out | undefined; went?: number | undefined };
+export const pressing = (): Press => ({ side: 0, t: 0, x: 0, z: 0, held: false, legs: 0, was: [Infinity, 0], again: false });
+/** Less than this part of the way he wants, for `after` seconds: he gets nowhere. `ahead`: how far on he looks for a way out, seconds (`again`: once he has come back to within `near` feet of where he stood). `ease`: his legs run out, feet a second each second. */
+export const HELD = { part: 0.15, after: 0.15, ahead: 0.4, again: 1.2, near: 2, ease: 17 / 0.12 };
+/**
+ * Out of a corner. Pushed slantwise into two walls at once (a stand and a fence, a board and a stand, a bench and the house fronts) he would stand
+ * there for good. So he looks round him, near first, for a spot from which the same push takes him on, and goes there; then on as the thumb says.
+ * Each way out leaves him further the way he pushes, so it never goes round and round; where there is none (the very end of a street) he stands.
+ * Every move of it is one of `walk`'s own steps, so it goes through nothing.
+ * `round`: where no spot takes him further (behind the newsstand, between it and the rail), one that takes him clear round the thing instead; once a push,
+ * or he would go from one side of it to the other and back.
+ */
+export type Out = { path: [number, number][]; i: number; /** The thumb's way when he began. */ hx: number; hz: number };
+/** `cell`: how fine he looks. `far`: how far round him. `tail`: from a spot he pushes on this far (in steps of `step`), and it must leave him `gain` further. */
+const OUT = { cell: 0.5, far: 16, steps: [0.283, 0.1], tail: 6, rest: 30, near: 9, slant: 0.17, gain: 2.5, round: 4.5 };
+type Step = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => [number, number];
+/** Does a step go just as it is asked, neither held nor bent? */
+const goesAsAsked = (step: Step, x: number, z: number, dx: number, dz: number): boolean => {
+  const [a, b] = step(x, z, dx, dz, { side: 0 });
+  return Math.hypot(a - x - dx, b - z - dz) < 0.01;
+};
+export function wayOut(step: Step, x: number, z: number, hx: number, hz: number, round = false): Out | null {
+  // (Round a thing, only out of a true corner: held both across and along. Along one flat wall he slides or stands.)
+  if (round && (Math.abs(hx) < OUT.slant || Math.abs(hz) < OUT.slant || goesAsAsked(step, x, z, Math.sign(hx) * 0.3, 0) || goesAsAsked(step, x, z, 0, Math.sign(hz) * 0.3))) return null;
+  const n = Math.round((round ? OUT.near : OUT.far) / OUT.cell), seen = new Set<number>([0]);
+  const open: { i: number; j: number; x: number; z: number; from: number }[] = [{ i: 0, j: 0, x, z, from: -1 }];
+  /** Pushed on from here, how much further the thumb's way does he end up than where he is stuck? Round: where does he come to rest, well away from it? */
+  const gains = (a: number, b: number, long: number): boolean => {
+    const keep = { side: 0 };
+    for (let t = 0; t < (round ? OUT.rest : OUT.tail) / long; t++) {
+      const [na, nb] = step(a, b, hx * long, hz * long, keep);
+      const still = Math.hypot(na - a, nb - b) < 0.01;
+      [a, b] = [na, nb];
+      if (!round && (a - x) * hx + (b - z) * hz > OUT.gain) return true;
+      if (still) break;
+    }
+    return round && Math.hypot(a - x, b - z) > OUT.round;
+  };
+  for (let q = 0; q < open.length; q++) {
+    const c = open[q]!;
+    // (Both at a run's steps and a walk's: round a corner the two can go different ways.)
+    // (Looking for a way round, every other spot each way will do: it pushes on much further from each.)
+    if ((!round || (c.i % 2 === 0 && c.j % 2 === 0)) && OUT.steps.every((long) => gains(c.x, c.z, long))) {
+      const path: [number, number][] = [];
+      for (let at = c; at.from >= 0; at = open[at.from]!) path.unshift([at.x, at.z]);
+      return path.length ? { path, i: 0, hx, hz } : null;
+    }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [i, j] = [c.i + di, c.j + dj], key = i * 1000 + j;
+      if (Math.abs(i) > n || Math.abs(j) > n || i * i + j * j > n * n || seen.has(key) || !goesAsAsked(step, c.x, c.z, di * OUT.cell, dj * OUT.cell)) continue;
+      seen.add(key);
+      open.push({ i, j, x: c.x + di * OUT.cell, z: c.z + dj * OUT.cell, from: q });
+    }
+  }
+  return null;
+}
+/**
+ * A moment of pushing one way, for every street and room: a step by `step` (`walk` with its ground), except that somebody who gets nowhere
+ * stands. (In a nook the ways round send him to and fro by inches, and his legs ran for it.) Standing he looks a few steps on each picture,
+ * and goes at once when they lead somewhere. Gives where he is and how fast his legs go.
+ */
+export function press(k: Press, x: number, z: number, heading: number, want: number, dt: number, step: (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => [number, number]): [number, number, number] {
+  if (want <= 0.05 || dt <= 0) {
+    if (dt > 0) [k.t, k.held, k.legs, k.was, k.out, k.went] = [0, false, 0, [Infinity, 0], undefined, undefined];
+    return [x, z, k.legs];
+  }
+  const [sx, sz] = [Math.sin(heading) * want, Math.cos(heading) * want];
+  const far = (a: number, b: number, secs: number) => Math.hypot(a - x, b - z) > HELD.part * want * secs;
+  const o = k.out;
+  if (o) {
+    // (Till he is there, the thumb says otherwise, or somebody has stepped into the way.)
+    if (Math.sin(heading) * o.hx + Math.cos(heading) * o.hz > 0.9) {
+      let [a, b, left] = [x, z, want * dt];
+      while (left > 1e-6 && o.i < o.path.length) {
+        const [tx, tz] = o.path[o.i]!, far = Math.hypot(tx - a, tz - b), part = Math.min(left, far);
+        if (far < 1e-3) {
+          o.i++;
+          continue;
+        }
+        const [nx, nz] = step(a, b, ((tx - a) / far) * part, ((tz - b) / far) * part, { side: 0 });
+        if (Math.hypot(nx - a, nz - b) < part * 0.5) break;
+        [a, b, left] = [nx, nz, left - part];
+        if (part >= far) o.i++;
+      }
+      const went = Math.hypot(a - x, b - z) / dt;
+      if (went > HELD.part * want) {
+        if (o.i >= o.path.length) [k.out, k.side, k.t, k.held] = [undefined, 0, 0, false];
+        k.legs = Math.max(went, k.legs - HELD.ease * dt);
+        return [a, b, k.legs];
+      }
+    }
+    [k.out, k.side, k.t, k.held] = [undefined, 0, 0, false];
+  }
+  const on = k.again ? HELD.again : HELD.ahead;
+  if (k.held && far(...step(x, z, sx * on, sz * on, { side: k.side, clear: k.clear ?? 0 }), on)) [k.held, k.t] = [false, 0];
+  let went = 0;
+  if (!k.held) {
+    if (k.t === 0) [k.x, k.z] = [x, z];
+    const [nx, nz] = step(x, z, sx * dt, sz * dt, k);
+    went = Math.hypot(nx - x, nz - z) / dt;
+    [x, z, k.t] = [nx, nz, k.t + dt];
+    if (k.t >= HELD.after - 1e-6) [k.held, k.t] = [Math.hypot(x - k.x, z - k.z) <= HELD.part * want * k.t, 0];
+    if (k.held) {
+      const [hx, hz] = [Math.sin(heading), Math.cos(heading)];
+      k.out = wayOut(step, x, z, hx, hz) ?? undefined;
+      if (!k.out && !(k.went !== undefined && Math.cos(heading - k.went) > 0.9) && (k.out = wayOut(step, x, z, hx, hz, true) ?? undefined)) k.went = heading;
+      if (k.out) k.held = false;
+    }
+    if (k.held) [k.again, k.was] = [Math.hypot(x - k.was[0], z - k.was[1]) < HELD.near, [x, z]];
+  }
+  k.legs = Math.max(went, k.legs - HELD.ease * dt);
+  return [x, z, k.legs];
+}
 /** How high the ground is: the road, or a pavement a kerb higher (the step up is taken over a foot, not at once). */
 export function groundY(x: number): number {
   const k = Math.min(1, Math.max(0, (Math.abs(x) - 11.5) / 1));
@@ -133,7 +264,7 @@ export function doorAt(x: number, z: number): string | null {
 }
 
 // ── the thumb ───────────────────────────────────────────────────────────────────────────────────────────────────────
-export const STICK = { reach: 56, dead: 0.14, walk: 4.6, jog: 9.5, jogFrom: 0.72 };
+export const STICK = { reach: 56, dead: 0.08, walk: 6, run: 17 };
 /** Where the thumb is from where it came down (dots; down the screen is +y), as a push: x to the right, y up the screen, each -1..1, the length never over 1. */
 export function push(dx: number, dy: number): { x: number; y: number; much: number } {
   const len = Math.hypot(dx, dy) / STICK.reach;
@@ -142,74 +273,39 @@ export function push(dx: number, dy: number): { x: number; y: number; much: numb
   const k = much / (len * STICK.reach);
   return { x: dx * k, y: -dy * k, much };
 }
-/** How fast for how far the thumb is out: a walk, and past most of the way a jog (feet a second). */
-export const paceOf = (much: number): number => (much <= 0 ? 0 : much < STICK.jogFrom ? STICK.walk * (0.45 + 0.55 * (much / STICK.jogFrom)) : STICK.walk + (STICK.jog - STICK.walk) * ((much - STICK.jogFrom) / (1 - STICK.jogFrom)));
+/** How fast for how far the thumb is out (feet a second): a walk for a small push, a run from half way. */
+export const paceOf = (much: number): number => (much <= 0 ? 0 : much < 0.42 ? STICK.walk * (0.45 + 0.55 * (much / 0.42)) : much < 0.46 ? STICK.walk + (STICK.run - STICK.walk) * ((much - 0.42) / 0.04) : STICK.run);
 
 // ── the camera behind him ─────────────────────────────────────────────────────────────────────────────────────────────
-export const CAM = { back: 17.5, up: 6.6, side: 3.4, ahead: 60, eye: 6.4, most: (40 * Math.PI) / 180, turn: 1.6, hold: { x0: -17, x1: 24, z1: 44 } };
+/** The camera behind him (you-walk.ts): how far and how high, and how far behind the street's start it may stand. */
+export const CAM = { back: 19, up: 6.6, side: 3.4, ahead: 60, eye: 6.4, hold: { z1: 44 } };
 /** Inside something as big as a stand (with a little room round it)? */
-const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
+// (The game board is wide but stands no higher than his hip: the camera sees over it.)
+const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0 > 3 && b.name !== "the game board" && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
 /** The shortest way round from one heading to another. */
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** What the camera may do on this street: inside its walls, never in a stand or through one. */
 /**
- * Which way the camera looks (as a heading; PI is down the street) for which way he goes. It never turns more than `most` off the street's
- * line, so what isn't built behind the corner stays out of the picture; walking back toward it, it looks down the street again.
+ * Out of a door of Coral Street's fronts the camera looks down the street along them, a little toward the road: up on the thumb leads away. (It looked at the
+ * shop: the first push took him straight back in, or into the wall.) Out of PACK DAY it looks the way he faces, over the crossing.
  */
-export const camWants = (heading: number): number => Math.PI + CAM.most * Math.sin(turnTo(Math.PI, heading));
-/** The camera's heading a moment later: it swings after him slowly, and only while he moves. */
-export function camTurn(yaw: number, heading: number, moving: boolean, dt: number): number {
-  if (!moving) return yaw;
-  const d = turnTo(yaw, camWants(heading));
-  return yaw + Math.sign(d) * Math.min(Math.abs(d), CAM.turn * dt * Math.min(1, Math.abs(d) / 0.35 + 0.08));
-}
-/**
- * Where the camera stands and what it looks at, for where he is. (It keeps off the shop fronts: by a wall it looks along the pavement
- * from the kerb.) `back` is how far behind him: less when something stands between (camBack).
- */
-export function camAt(x: number, y: number, z: number, yaw: number, back: number = CAM.back): { from: [number, number, number]; to: [number, number, number] } {
-  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-  // (To his right as the camera looks, so he stands left of the middle and the street is open before him.)
-  const [rx, rz] = [-fz, fx];
-  const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
-  let cx = Math.min(CAM.hold.x1, Math.max(CAM.hold.x0, x - fx * back + rx * side));
-  let cz = Math.min(CAM.hold.z1, z - fz * back + rz * side);
-  // (Never inside a stand: it steps toward him until it is out.)
-  for (let i = 0; i < 40 && inStand(cx, cz); i++) {
-    const d = Math.hypot(x - cx, z - cz) || 1;
-    [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
-  }
-  return { from: [cx, y + CAM.up - (CAM.back - back) * 0.13, cz], to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye, cz + fz * CAM.ahead - rz * 2.2] };
-}
-/** How near (x, z) comes to the straight way from a to b. */
-const off = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
-  const [dx, dz] = [bx - ax, bz - az];
-  const k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(x - ax - dx * k, z - az - dz * k);
-};
-export const BACKS = [CAM.back, 15, 12.5, 10, 8] as const;
-/**
- * How far behind him the camera may stand so that he is seen: the furthest of a few distances at which no post, palm or person stands
- * between it and him or right at the lens, and it is not inside a stand. Those beside him (within a step) are not in the way.
- */
-export function camBack(x: number, y: number, z: number, yaw: number, more: readonly Post[] = []): number {
-  for (const back of BACKS) {
-    const [cx, , cz] = camAt(x, y, z, yaw, back).from;
-    // (Up to a step short of him.)
-    const len = Math.hypot(x - cx, z - cz) || 1;
-    const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
-    // (Not inside a stand, and not looking through one: the way to him is walked a foot at a time.)
-    let through = false;
-    for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) {
-      const [px, pz] = [cx + (ex - cx) * k, cz + (ez - cz) * k];
-      through = BOXES.some((b) => b.x1 - b.x0 > 3 && px > b.x0 - 0.8 && px < b.x1 + 0.8 && pz > b.z0 - 0.8 && pz < b.z1 + 0.8);
+export const OUT_VIEW = Math.PI - 0.26;
+export const outView = (door: string): number => (door === "PACK DAY" ? ROOMS["PACK DAY"][2] : OUT_VIEW);
+/** Where he is put down: there, or if somebody or something stands there just now the nearest place that is free. */
+export function putAt(x: number, z: number, more: readonly Post[] = [], may: (x: number, z: number, more: readonly Post[]) => boolean = free): [number, number] {
+  for (let r = 0; r <= 12; r += 0.5)
+    for (let i = 0; i < (r ? 16 : 1); i++) {
+      const [px, pz] = [x + Math.sin((i * Math.PI) / 8) * r, z + Math.cos((i * Math.PI) / 8) * r];
+      if (may(px, pz, more)) return [px, pz];
     }
-    if (through) continue;
-    if ([...POSTS, ...more].some((p) => Math.hypot(p.x - x, p.z - z) > 2.6 && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7)) continue;
-    return back;
-  }
-  // Nothing fits: near him, whoever is in the way. (camAt itself never stands inside a stand.)
-  return 7.5;
+  return [x, z];
 }
+export const SEAT = {
+  hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
+  tall: (cx: number, cz: number): boolean => inStand(cx, cz),
+  // (Poles, palms and lamps never move the camera: they thin away, ghost.ts.)
+  posts: [] as readonly Post[],
+};
 /**
  * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)
  */

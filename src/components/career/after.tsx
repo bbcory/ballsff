@@ -47,7 +47,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
         <div key={x.title} className={`rx-panel flex items-center gap-3 p-4 ${i ? "mt-3" : "mt-4"} ${i === news.length - 1 ? "mb-5" : ""}`}>
           {x.k === "offer" && <Mail className="h-7 w-7 shrink-0 text-primary" aria-hidden />}
           <span className="min-w-0 flex-1">
-            {x.k === "stars" && (
+            {x.k !== "offer" && (
               <span className="mb-1.5 flex gap-1" aria-hidden>
                 {[1, 2, 3, 4, 5].map((i) => (
                   <Star key={i} className={i <= (x.stars ?? 0) ? "h-7 w-7 fill-primary text-primary" : "h-7 w-7 text-muted-foreground/40"} />
@@ -70,6 +70,25 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
           ))}
         </dl>
       </div>
+      {out.overall && (
+        <div className="rx-panel mt-4 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[15px] font-semibold">Overall</span>
+            <b className="font-display text-[1.9rem] leading-none tabular-nums">
+              {out.overall.to > out.overall.from ? (
+                <>
+                  <span className="text-muted-foreground">{out.overall.from}</span> <ArrowUp className="inline h-5 w-5 text-success" aria-label="up to" /> {out.overall.to}
+                </>
+              ) : (
+                out.overall.to
+              )}
+            </b>
+          </div>
+          <span className="mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${Math.round(out.overall.toward * 100)}% of the way to ${out.overall.to + 1}`}>
+            <span className="block h-full bg-primary" style={{ width: `${out.overall.toward * 100}%` }} />
+          </span>
+        </div>
+      )}
       {moment && <p className="mt-4 text-[15px] font-semibold leading-snug">{moment}</p>}
       {result.box && (
         <button type="button" onClick={() => setBox(true)} className="rx-alt mt-4">

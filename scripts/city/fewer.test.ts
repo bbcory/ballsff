@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { inSight, looking, Shades } from "./fewer";
+import { inSight, looking, Shades, spared } from "./fewer";
 
 describe("fewer draws", () => {
   it("one draw for every shadow, each where it was, and none for one that is hidden", () => {
@@ -24,5 +24,17 @@ describe("fewer draws", () => {
     }
     expect(inSight(new THREE.Vector3(0, 0, 50), cam)).toBe(false);
     expect(inSight(new THREE.Vector3(60, 0, 20), cam)).toBe(false);
+  });
+});
+
+describe("steps spared for who is far off", () => {
+  it("no time is lost, and near ones move every picture", () => {
+    for (const [far, times] of [[10, 12], [30, 12], [60, 4]] as const) {
+      const got: number[] = [];
+      const step = spared((dt) => got.push(dt));
+      for (let i = 0; i < 12; i++) step(0.1, 4, far);
+      expect(got.length).toBe(times);
+      expect(got.reduce((a, b) => a + b, 0)).toBeCloseTo(1.2);
+    }
   });
 });

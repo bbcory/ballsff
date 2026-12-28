@@ -14,6 +14,7 @@ import { overallOf } from "@/lib/rebuild/nba/ratings";
 import type { NAttrs } from "@/lib/rebuild/nba/types";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { man, type Kind } from "./teams";
+import { standIn } from "@/lib/park/stand-in";
 
 /** One line of the list the Park page offers: a career player on this phone. */
 export interface ParkPick {
@@ -87,7 +88,7 @@ export function parkOverall(p: PPlayer): number {
  * and a 57 has teammates who don't play the game for him.
  */
 export function parkSquad(you?: PPlayer | null): PPlayer[] {
-  const me = you ?? rated("you", "You", 1, "guard", PARK_PAR);
+  const me = you ?? rated("you", "You", Number(standIn.num) || 0, "guard", PARK_PAR);
   const want = Math.round(PARK_PAR + (parkOverall(me) - PARK_PAR) * 0.5);
   const others = (["guard", "wing", "big"] as const).filter((k) => k !== kindOf(me));
   const NAMES: Record<Kind, [string, number]> = { guard: ["Dash", 5], wing: ["Tee", 7], big: ["Moose", 44] };

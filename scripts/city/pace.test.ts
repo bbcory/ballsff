@@ -1,34 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { PACE, pacer, sharpen, startRatio } from "./pace";
+import { at, fresh, PACE, pacer, sharpen, startRatio } from "./pace";
 
 describe("the City on a phone", () => {
-  it("starts less sharp on a phone than on a computer", () => {
-    expect(startRatio(true, 3)).toBe(1.25);
+  it("starts sharp", () => {
+    expect(startRatio(true, 3)).toBe(2);
     expect(startRatio(false, 3)).toBe(2);
     expect(startRatio(true, 1)).toBe(1);
   });
-  it("goes down while slow, gives up the glow last, and goes up only the first time", () => {
-    let s = { ratio: 1.25, glow: true };
-    s = sharpen(s, 34, true, 3);
-    expect(s.ratio).toBe(1);
-    s = sharpen(s, 34, false, 3);
-    expect(s.ratio).toBe(0.8);
-    s = sharpen(s, 40, false, 3);
-    expect(s).toEqual({ ratio: 0.8, glow: false });
-    expect(sharpen({ ratio: 1.25, glow: true }, 90, true, 3).ratio).toBe(0.8);
-    expect(sharpen({ ratio: 1.25, glow: true }, 9, true, 3).ratio).toBe(1.75);
-    expect(sharpen({ ratio: 1, glow: true }, 9, false, 3).ratio).toBe(1);
+  it("gives up the moving shadow, the shadow, the beams, the sparkle, then sharpness to 1.6, never for an even 30, never the glow", () => {
+    let s = fresh(2);
+    expect(sharpen(s, 16.7).level).toBe(0);
+    expect(sharpen(s, 33.4)).toEqual(s);
+    const seen: number[] = [];
+    for (let i = 0; i < 10; i++) seen.push((s = sharpen(s, 25)).ratio);
+    expect(seen).toEqual([2, 2, 2, 2, 1.9, 1.8, 1.7, 1.6, 1.6, 1.6]);
+    expect(at(1, 2)).toEqual({ sunLive: false, sun: true, beams: true, glitter: true, ratio: 2 });
+    expect(at(2, 2)).toEqual({ sunLive: false, sun: false, beams: true, glitter: true, ratio: 2 });
+    expect(at(4, 2)).toEqual({ sunLive: false, sun: false, beams: false, glitter: false, ratio: 2 });
+    expect(s.glow).toBe(true);
+    let low = fresh(1);
+    for (let i = 0; i < 8; i++) low = sharpen(low, 90);
+    expect([low.ratio, low.level]).toEqual([1, 4]);
   });
-  it("builds only with the thumb off for a while and pictures coming quickly", () => {
-    const p = pacer();
-    for (let i = 0; i < 100; i++) p.frame(16, true);
-    expect(p.calm()).toBe(false);
-    for (let i = 0; i < 70; i++) p.frame(16, false);
-    expect(p.calm()).toBe(true);
-    for (let i = 0; i < 12; i++) p.frame(40, false);
-    expect(p.calm()).toBe(false);
+  it("comes back up after a long good while, and is slower to try a step that was too much", () => {
+    let s = sharpen(sharpen(fresh(2), 25), 25);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(1);
+    s = sharpen(s, 25);
+    expect(s.level).toBe(2);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(2);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(1);
   });
-  it("judges the walking after two seconds of it", () => {
+  it("judges the walking after five seconds of it", () => {
     const p = pacer();
     let said: number | null = null, n = 0;
     while (said === null) (said = p.frame(50, true)), n++;

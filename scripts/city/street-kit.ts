@@ -3,6 +3,11 @@
  * and glued into a few draws (corner-kit.ts). The corner of Coral Street has its own inside corner-scene.ts; every later part takes these.
  */
 import * as THREE from "three";
+import { type Surf, Surfaces } from "./surface";
+import { growPalm } from "./palm";
+import type { Passing } from "./day-parts";
+import { daylight } from "./town-day";
+import { LAMP } from "./town-light";
 import { at, chunk, col, cones, dots, TAU, type Keep } from "@/components/park/courts/kit";
 import { Atlas, Faces, Twin, type Box, type Hours, type UV, type V3 } from "./corner-kit";
 import type { Caster } from "./corner-ground";
@@ -22,6 +27,8 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
+  /** By day and night. */
+  const smoke: Parameters<typeof dots>[0] = [];
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: More = {}) => T.add(chunk(x1 - x0, y1 - y0, z1 - z0, 0.07), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
   const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: More = {}) =>
     T.add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
@@ -43,42 +50,34 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(1, 1, 1));
     return (g: THREE.BufferGeometry, c: THREE.Color, px: number, py: number, pz: number, more: More = {}, tilt = 0) => T.add(g, c, m.clone().multiply(at(px, py, pz)).multiply(new THREE.Matrix4().makeRotationX(tilt)), more);
   };
+  /** What is made of real stuff (surface.ts): a round piece from a to b. */
+  const U = new Surfaces(H);
+  const skin = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, s: Surf = "metal") => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = vb.clone().sub(va);
+    U.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), s, c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+  };
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.26, 0.16, iron);
-    bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
-    bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
+    const ends = [0.21, 0.13] as const;
+    skin([x, 1.5, z], [x, 13.2, z], ends[0], iron, ends[1]);
+    skin([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
+    skin([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
-    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) });
+    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
-    if (night) {
-      halos.push({ at: [lx, 12.4, z], size: 7, kind: 0, c: c3(1.0, 0.66, 0.3) });
+    {
+      halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
   };
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number]) => {
-    const top: V3 = [x + lean[0], h, z + lean[1]];
-    const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 6; i++) bar(at2(i / 6), at2((i + 1) / 6), 0.72 - i * 0.05, col(i % 2 ? "#8a6f55" : "#7a614b"), 0.67 - i * 0.05);
-    ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
-    for (let i = 0; i < 11; i++) {
-      const an = (i / 11) * TAU + rnd() * 0.4;
-      const len = 10 + rnd() * 4;
-      const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
-      const w = new THREE.Vector3().crossVectors(dir, UP).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
-      const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(...top).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.25) * len * 0.62, 0));
-      const tint = c3(0.8 + rnd() * 0.4, 0.9 + rnd() * 0.3, 0.7 + rnd() * 0.3);
-      for (let k = 0; k < 3; k++) {
-        const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
-        C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
-      }
-    }
+    growPalm(T, C, K.frond, rnd, x, z, h, lean);
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
   };
   /** A line of small lamps slung from a to b; `flags` hangs pennants on it instead. */
@@ -87,15 +86,15 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
       const p = mid(a, b, k);
       return [p[0], p[1] - sag * 4 * k * (1 - k), p[2]];
     };
-    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.035, col("#2b2f36"));
+    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.018, col("#575b66"));
     const cloth = [col("#e8735a"), col("#f3e6cc"), col("#1f8f95"), col("#f0b84a")];
     const d = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().multiplyScalar(0.7);
     for (let i = 0; i < n; i++) {
       const p = pt((i + 0.5) / n);
       if (flags) C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], K.pennant, { tint: cloth[i % 4]!, cell: 9, sway: [0.05, 0.05], k: 1.2 });
       else {
-        ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: c3(7, 4.6, 2.0), dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: 1.5, kind: 0, c: c3(0.9, 0.55, 0.2) });
+        ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: LAMP.bulb, dayGlow: paleBulb }, 0);
+        halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -118,10 +117,10 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
     casters.push({ line: [a[0], a[2], b[0], b[2]], h: tall, a: 0.2 });
   };
   /** Everything of it as meshes: solid shapes, walls with their pictures, things with holes, wire, the halos and the beams. */
-  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture): THREE.Object3D[] => {
+  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture, pass?: Passing): THREE.Object3D[] => {
     const cut = up ?? holes.cut(keep, aniso);
-    return [T.mesh(keep, u.n), F.mesh(walls, "solid", keep, u), C.mesh(cut, "cut", keep, u), X.mesh(cut, "blend", keep, u), ...(halos.length ? [dots(halos, keep, u.t)] : []), ...(beams.length && !lite ? [cones(beams, keep, u.t, 0.2)] : [])];
+    return [...(U.triangles ? [U.mesh(keep, u, aniso, true)] : []), T.mesh(keep, u.n, daylight, true), F.mesh(walls, "solid", keep, u, daylight, "whole"), C.mesh(cut, "cut", keep, u, daylight, "whole"), X.mesh(cut, "blend", keep, u, daylight), ...(halos.length ? [pass ? pass.glows(halos, u.t) : dots(halos, keep, u.t)] : []), ...(smoke.length ? [dots(smoke, keep, u.t)] : []), ...(beams.length && !lite ? [pass ? pass.air(beams, u.t) : cones(beams, keep, u.t, 0.2)] : [])];
   };
-  return { T, F, C, X, K, casters, halos, beams, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
+  return { U, skin, T, F, C, X, K, casters, halos, beams, smoke, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
 }
 export type StreetKit = ReturnType<typeof streetKit>;

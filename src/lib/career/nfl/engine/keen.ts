@@ -15,16 +15,35 @@ interface Rule {
   free: readonly [at70: number, at97: number];
   per: number;
   most: number;
+  /** The same for a player of the builder since Dec 28, 2026 (60 to 95, fewer points): he has less to break them with. */
+  now?: readonly [number, number];
 }
 const carried = (r: PlayResult, me: string) => (r.target === me && (r.kind === "run" || r.kind === "pass") ? Math.max(0, r.yards) + (r.td ? 8 : 0) : 0);
 export const KEEN: Partial<Record<FootballPos, Rule>> = {
-  RB: { last: 24, worth: carried, free: [30, 30], per: 0.9, most: 6 },
+  RB: { last: 24, worth: carried, free: [30, 30], per: 0.9, most: 6, now: [60, 100] },
   WR: { last: 40, worth: carried, free: [6, 12], per: 1.2, most: 7 },
   TE: { last: 40, worth: carried, free: [2, 5], per: 1.6, most: 7 },
 };
-export function keenOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], ovr = 80): number {
+export function keenOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], ovr = 80, made = false): number {
   const k = KEEN[pos];
   if (!k) return 0;
   const did = played.slice(-k.last).reduce((s, x) => s + k.worth(x.result, me), 0);
-  return Math.max(0, Math.min(k.most, ((did - k.free[0] - (k.free[1] - k.free[0]) * Math.max(0, Math.min(1, (ovr - 70) / 27))) / 10) * k.per));
+  const free = (made ? k.now : undefined) ?? k.free;
+  return Math.max(0, Math.min(k.most, ((did - free[0] - (free[1] - free[0]) * Math.max(0, Math.min(1, (ovr - 70) / 27))) / 10) * k.per));
+}
+
+/**
+ * A finished man of the builder since Dec 28, 2026 ends near the best season anybody ever had, not past it: every one he already has today (interceptions for a
+ * corner, sacks for a rusher) makes the next one harder. What he loses is a ball knocked down, or a passer who had to throw it away. Nothing for a beginner, all of it at 95.
+ */
+export const KEEP: Partial<Record<FootballPos, { of: "int" | "sack"; odds: readonly number[] }>> = {
+  CB: { of: "int", odds: [0.6, 0.12] },
+  EDGE: { of: "sack", odds: [0.72, 0.3, 0.1, 0.04] },
+  LB: { of: "sack", odds: [0.72, 0.3, 0.1, 0.04] },
+};
+export function keepOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], grown: number | undefined): number {
+  const k = KEEP[pos];
+  if (!k || grown === undefined) return 1;
+  const n = played.filter((x) => x.result.kind === k.of && x.result.by === me).length, g = Math.max(0, Math.min(1, grown));
+  return 1 - (1 - (k.odds[Math.min(n, k.odds.length - 1)] as number)) * g;
 }

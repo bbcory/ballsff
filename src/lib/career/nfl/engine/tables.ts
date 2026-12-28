@@ -534,17 +534,18 @@ export function tidy(t: BuilderTable, b: Build): Build {
  * The open builder at each position (career/open.ts): the pool, and how much a role counts its own skills and the others. Found by
  * scripts/career-review/open-tune.ts: the most different builds whose overall stays within 5 points of the plain formula (3 on average).
  */
+// (Dec 28, 2026: pools are 78% of what they were, so a finished player is great at about five of his twelve ratings, not nine. Every finished build is a 95 all the same.)
 const OPEN: Record<FootballPos, { pool: number; lead: number; rest: number; body?: number; idle?: string[] }> = {
   // (`idle`: Football gameplay measured these at nothing, Dec 26: a corner is never sent, a quarterback hardly ever stripped, and so on.)
-  QB: { pool: 2150, lead: 2, rest: 0.55, idle: ["bsc"] },
-  RB: { pool: 2150, lead: 2, rest: 0.55 },
+  QB: { pool: 1680, lead: 2, rest: 0.55, idle: ["bsc"] },
+  RB: { pool: 1680, lead: 2, rest: 0.55 },
   // (His own formula already counts his legs.)
-  WR: { pool: 2150, lead: 3.4, rest: 0.35, body: 0 },
-  TE: { pool: 2080, lead: 2, rest: 0.55, idle: ["pbk"] },
-  EDGE: { pool: 1850, lead: 2, rest: 0.55, idle: ["zon"] },
-  LB: { pool: 2150, lead: 2.6, rest: 0.45 },
-  CB: { pool: 2000, lead: 2.6, rest: 0.45, idle: ["bli"] },
-  S: { pool: 2000, lead: 2, rest: 0.55, idle: ["bli", "prs"] },
+  WR: { pool: 1560, lead: 3.4, rest: 0.35, body: 0 },
+  TE: { pool: 1620, lead: 2, rest: 0.55, idle: ["pbk"] },
+  EDGE: { pool: 1440, lead: 2, rest: 0.55, idle: ["zon"] },
+  LB: { pool: 1680, lead: 2.6, rest: 0.45 },
+  CB: { pool: 1560, lead: 2.6, rest: 0.45, idle: ["bli"] },
+  S: { pool: 1560, lead: 2, rest: 0.55, idle: ["bli", "prs"] },
 };
 
 let made: Record<FootballPos, BuilderTable> | null = null;

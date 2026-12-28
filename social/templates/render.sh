@@ -8,6 +8,8 @@ WORK="$(mktemp -d)"; mkdir -p "$WORK/compositions" "$WORK/assets"
 python3 "$HERE/$ID/build.py" "$WORK" "$SPEC"
 BB_SPEC="$SPEC" python3 "$HERE/$ID/audio.py" "$WORK/cues.json" "$WORK/assets/mix.wav"
 python3 "$HERE/lib/placeholders.py" "$WORK"
+python3 "$HERE/lib/layoutcheck.py" "$WORK"
 npx --yes hyperframes@0.10.45 render "$WORK" --output "$OUT" --quality delivery --fps 30
 python3 "$HERE/lib/mux.py" "$OUT" "$WORK/assets/mix.wav"
+python3 "$HERE/lib/videocheck.py" "$OUT"   # a glitchy video never leaves this machine
 echo "rendered $OUT"

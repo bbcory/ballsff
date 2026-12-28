@@ -181,6 +181,10 @@ export type Tier = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface CareerPlayer {
   id: string;
+  /** Made with the arcade look since the mends from two whole readings: what they change is for these careers only. */
+  sight?: true;
+  /** Made from Dec 28, 2026 on: his high school nights are remembered by grade (prospect.ts). */
+  scouts?: true;
   first: string;
   last: string;
   nick?: string;
@@ -195,6 +199,10 @@ export interface CareerPlayer {
   ceil: Ratings;
   /** Made in the open builder (career/open.ts). Missing on everybody made before: they keep the rules they were made under. */
   open?: true;
+  /** With `open`: what his ceilings were worth the day he was made. At them he is a 95 (open.ts `overallFor`). Missing = taken from his ceilings today. */
+  norm?: number;
+  /** With `norm`: what he was worth on his first day. That day he is a 60, whatever he is built for. Missing on open players made before Dec 28, 2026. */
+  base?: number;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
   /**
@@ -208,6 +216,8 @@ export interface CareerPlayer {
   part: Ratings;
   /** How well he has been playing, 0…1 (career/form.ts, arcade). Missing on careers from before it (Dec 27, 2026). */
   form?: number;
+  /** Made since school is one season and his overall goes up with how he plays (climb.ts): what he has toward the next point, his overall before his first game, and his first college season. Without it: as it always was. */
+  climb?: { f: number; o?: number; y?: number };
   /** Training points not placed yet. */
   points: number;
   /** Ceiling raises earned by feats and not placed yet. */
@@ -394,6 +404,10 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
+  note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   sport: CareerSport;
   mode: GameMode;
   level: Level;
@@ -528,6 +542,31 @@ export interface GameResult {
   goals?: boolean[];
   /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
   box?: BoxScore;
+  /** Basketball, arcade: what was seen on the floor, for the story (nba/engine/told.ts). Absent = not known. */
+  story?: GameStory;
+}
+
+/** A stat of his (`stat`), or a teammate (`to`) who scores or catches from his passes: at least `min` of it. */
+export interface GameAim {
+  stat?: string;
+  to?: string;
+  min: number;
+}
+
+/** What a played game can tell the story about him. */
+export interface GameStory {
+  /** Teammates he passed to (and the story's own men, passed to or not): passes, baskets that came straight from them, their points, the man's minutes. Most passes first. */
+  to?: { id: string; name: string; passes: number; scored: number; missed: number; pts: number; min: number }[];
+  /** His team's shot in the last 24 seconds, the last of them. */
+  last?: { id: string; name: string; mine: boolean; open: boolean; made: boolean; fromMe: boolean };
+  /** Drives to the basket by the side he came down. */
+  drives?: { left: number; right: number };
+  /** His first shot of the night. */
+  first?: { open: boolean; made: boolean };
+  /** Football, a quarterback: whom he threw to on the snaps he played, and what became of it. Most passes first. */
+  threw?: { id: string; name: string; passes: number; caught: number; yds: number; td: number }[];
+  /** Was the small line's target done (`GameAsk.aim`)? Absent: there was none, or it was not seen. */
+  aim?: boolean;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -551,6 +590,8 @@ export interface Todo {
   kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
   title: string;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   /** For choice/decision/contract: what he can pick. */
   options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
   /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
@@ -588,6 +629,8 @@ export interface Person {
   /** 0…100 where it applies. */
   trust?: number;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
 }
 
 export interface DraftView {
@@ -678,7 +721,7 @@ export interface Step<W> {
   world: W;
   facts: Fact[];
   /** Changes to the player the world decides (age at a new season, wear from rest, training points, a ceiling raise). */
-  player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string };
+  player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string; /** What kind of prospect his play has made him, and how many times more people follow him for it (prospect.ts). */ origin?: string; fans?: number };
   /** Small lines to show right away ("Coach moved you up to second on the depth chart"). */
   notes?: string[];
   /** Games of his that were simmed inside this step (skipping ahead), in order. The core grows him and his badges from each; their wear is ignored because `player.wear` is already final. */

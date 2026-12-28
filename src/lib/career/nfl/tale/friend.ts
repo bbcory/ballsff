@@ -21,6 +21,12 @@ export type Road = "came" | "bags" | "away" | "stopped" | "left";
 /** The story's part of the football world. */
 export interface TaleWorld {
   names: Names;
+  /** The career was made with the arcade look: it has the rookie season (rookie.ts). */
+  arcade?: true;
+  /** Made since the league story's faults were mended (Dec 28, 2026): what the world does differently for it asks for this. Missing: as it always was. */
+  mended?: true;
+  /** The season he said would be his last, and whether he has had his one more year after it. */
+  bye?: { y: number; more?: true };
   /** His number in high school, never the player's. */
   num: string;
   /** His roster id in high school, and the fast sophomore's. */

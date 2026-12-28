@@ -3,10 +3,10 @@
  * camera stands, and the ring at the Lot's gate that opens the real game. Pure: no drawing, no page. Feet; you walk toward -z (east on the
  * map), the cars are on the left (-x), the Lot on the right (+x). It uses the street's own steps (walk-map.ts).
  */
-import { BODY, CAM, turnTo, type Box2, type Ground, type Post } from "./walk-map";
+import { BODY, turnTo, type Box2, type Ground, type Post } from "./walk-map";
 
 /** The two posts one walks through: how far from the middle, how high, and the bar across. */
-export const GATE = { x: 13.2, z: 0, high: 38, bar: 15.5 } as const;
+export const GATE = { x: 16, z: 0, high: 38, bar: 15.5 } as const;
 /** The road's half, the pavements' far edge, the end of what one may walk in this step. */
 export const FIELD_ST = { road: 12, walk: 24, z0: -258, z1: 44 } as const;
 /** Where the cars stand, open to the pavement along its whole front. */
@@ -96,6 +96,13 @@ export const FIELD_GROUND: Ground = { bounds: { x0: CARS_AT.x0, x1: RAMP.x1, z0:
 /** At the Lot's gate? */
 export const atRing = (x: number, z: number): boolean => Math.hypot(x - RING.x, z - RING.z) < RING.r;
 
+/** Before the Lot's gate, near enough to be offered it: in the ring, or at the gate's own mouth. */
+export const atGate = (x: number, z: number): boolean => atRing(x, z) || (x > LOT_AT.fence - 7 && x < LOT_AT.fence + 6 && z > LOT_AT.gate[0] - 2 && z < LOT_AT.gate[1] + 2);
+/** In by the gate only when he goes AT it: pushing, at its mouth or in it (the gate stands open), facing in; the page asks a quarter of a second. */
+export const goesInLot = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x > LOT_AT.fence - 3 && x < LOT_AT.fence + 8 && z > LOT_AT.gate[0] - 1 && z < LOT_AT.gate[1] + 1 && Math.sin(way) > 0.5;
+/** Out again: on the pavement by the gate, looking down the street, with room behind him for the camera. */
+export const LOT_OUT = { x: LOT_AT.fence - 6, z: (LOT_AT.gate[0] + LOT_AT.gate[1]) / 2, heading: Math.PI } as const;
+
 /** How high the ground is: the road, or half a foot up on the pavements and in the cars' lot. */
 export function groundAt(x: number, z = 0): number {
   // (At the corner the road goes on round it: no kerb between the two.)
@@ -111,45 +118,20 @@ const HOLD = { x0: -66, x1: 22.4, z1: 64 } as const;
 const soft = (k: number) => ((k = Math.min(1, Math.max(0, k))), k * k * (3 - 2 * k));
 /** Which way the street runs where he is (a heading): down Field Street, and round the corner to the sea. */
 export const lineAt = (x: number, z: number): number => Math.PI - (Math.PI / 2) * (z < RAMP.walk[1] + 6 ? soft((x - 4) / 34) : 0);
-/** The camera's heading a moment later: as on Coral Street, never far off the street's own line, which at the corner turns with him. */
-export function yawAt(yaw: number, x: number, z: number, heading: number, moving: boolean, dt: number): number {
-  if (!moving) return yaw;
-  const line = lineAt(x, z), want = line + CAM.most * Math.sin(turnTo(line, heading)), d = turnTo(yaw, want);
-  return yaw + Math.sign(d) * Math.min(Math.abs(d), CAM.turn * dt * Math.min(1, Math.abs(d) / 0.35 + 0.08));
-}
 /** (Only what is as tall as he is hides him: the grill, a table, a bench do not.) */
 const TALL = BOXES.filter((b) => /houses|wall|car|the Lot/.test(b.name));
 const inside = (x: number, z: number, by = 0.8): boolean => TALL.some((b) => x > b.x0 - by && x < b.x1 + by && z > b.z0 - by && z < b.z1 + by);
-/** Behind him and a little to his right, as on Coral Street, looking down the street. `back`: how far. */
-export function camFor(x: number, y: number, z: number, yaw: number, back: number): { from: [number, number, number]; to: [number, number, number] } {
-  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-  const [rx, rz] = [-fz, fx];
-  const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
-  let cx = Math.max(HOLD.x0, x - fx * back + rx * side), cz = Math.min(HOLD.z1, z - fz * back + rz * side);
-  // (Field Street's right edge is the fence; on Ramp Street it stays between the garage and the Lot's far fence.)
-  if (cz > RAMP.walk[1] - 1.5) x > HOLD.x1 + 3 ? (cz = RAMP.walk[1] - 1.5) : (cx = Math.min(HOLD.x1, cx));
-  if (cx > HOLD.x1) cz = Math.max(RAMP.walk[0] + 5.5, cz);
-  return { from: [cx, y + CAM.up - (CAM.back - back) * 0.13, cz], to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye, cz + fz * CAM.ahead - rz * 2.2] };
-}
-const near = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
-  const [dx, dz] = [bx - ax, bz - az];
-  const k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(x - ax - dx * k, z - az - dz * k);
+/** What the camera may do here (you-walk.ts): Field Street's right edge is the fence; on Ramp Street it stays between the garage and the Lot's far fence. */
+export const SEAT = {
+  hold(cx: number, cz: number, x: number): [number, number] {
+    [cx, cz] = [Math.max(HOLD.x0, cx), Math.min(HOLD.z1, cz)];
+    if (cz > RAMP.walk[1] - 1.5) x > HOLD.x1 + 3 ? (cz = RAMP.walk[1] - 1.5) : (cx = Math.min(HOLD.x1, cx));
+    if (cx > HOLD.x1) cz = Math.max(RAMP.walk[0] + 5.5, cz);
+    return [cx, cz];
+  },
+  tall: (cx: number, cz: number): boolean => inside(cx, cz),
+  posts: POSTS,
 };
-/** The farthest it may stand so that nothing is between it and him, and it is in nothing itself. */
-export function backFor(x: number, y: number, z: number, yaw: number, more: readonly Post[] = []): number {
-  for (const back of [CAM.back, 15, 12.5, 10, 8]) {
-    const [cx, , cz] = camFor(x, y, z, yaw, back).from;
-    const len = Math.hypot(x - cx, z - cz) || 1;
-    const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
-    let through = false;
-    for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) through = inside(cx + (ex - cx) * k, cz + (ez - cz) * k);
-    if (through) continue;
-    if ([...POSTS, ...more].some((p) => Math.hypot(p.x - x, p.z - z) > 2.6 && near(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7)) continue;
-    return back;
-  }
-  return 7.5;
-}
 /** The way to the ring from where he is: the angle on the ground, for a small arrow (0 = straight ahead as the camera looks, + = to the right). */
 export const toRing = (x: number, z: number, yaw: number): number => -turnTo(yaw, Math.atan2(RING.x - x, RING.z - z));
 export { BODY };

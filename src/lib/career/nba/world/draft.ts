@@ -1,3 +1,4 @@
+import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the draft. A grade built the way front offices talk: what he did and against whom, how
  * he tested, what they think he becomes, his body for the spot, age, health and how he came across. It lands on the
@@ -19,6 +20,9 @@ import { SCHOOLS } from "./schools";
 import type { HoopsWorld, Log } from "./state";
 import { toPlayer } from "@/lib/rebuild/nba/play/sim";
 import { fans, goalsFor, side } from "./week";
+import { boardPlace, worthAt } from "../../climb";
+import { heardOf } from "../../prospect";
+import { starsOf } from "./hs";
 
 // ---------------------------------------------------------------- the grade
 
@@ -75,6 +79,15 @@ export function gradeNow(w: HoopsWorld, p: CareerPlayer): number {
   }
   return clamp(Math.round((sum / of) * 10) / 10, 1, 99);
 }
+/** What is not his game, in points of overall: how he tested, his health, how he came across. It moves him a few places, no more. */
+const besides = (l: Part[]) => clamp(l.filter((x) => /^(combine|health|talk)$/.test(x.k)).reduce((n, x) => n + (x.v - 60) / 90, 0), -0.7, 0.7);
+/** A career that climbs (climb.ts): where his overall has him in this class, on its own scale. */
+function climbValue(w: HoopsWorld, p: CareerPlayer, more = 0): number {
+  const id = meId(p), by = boardPlace("nba", overall(p) + (p.climb?.f ?? 0) + besides(parts(w, p)) + more);
+  // (Four years of school cost him nothing: what the years take off is put back.)
+  return worthAt(prospects(w.lg).filter((x) => x.id !== id).map(viewOf), by) + Math.max(0, draftAge(p) - 21) * 0.5;
+}
+const valueOf = (w: HoopsWorld, p: CareerPlayer) => (p.climb ? climbValue(w, p) : boardValue(gradeNow(w, p)));
 /** The grade on the league's own scale for the class (about 83 for a first pick, 71 at thirty, 67 at sixty). */
 export const boardValue = (grade: number) => 53.6 + grade * 0.305;
 const viewOf = (x: NPlayer) => x.ovr * 0.45 + x.pot * 0.55 - Math.max(0, x.age - 21) * 0.5;
@@ -89,7 +102,9 @@ export function mockPick(w: HoopsWorld, p: CareerPlayer, key: string): number | 
   const rng = makeRng(mixSeed(w.seed, `mock:${w.season}:${key}`));
   // A crowd changes its mind slowly: most of the error lasts about a month.
   const slow = makeRng(mixSeed(w.seed, `mood:${w.season}:${Math.floor(w.mock.length / 5)}`));
-  const v = boardValue(gradeNow(w, p)) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
+  // (The first boards of a freshman season go by what he was in high school, until there are games to go by: prospect.ts.)
+  const heard = w.prospect?.id && w.hs && w.col?.yr === 1 && w.stage === "college" ? heardOf(starsOf(w.hs.rs), w.col.gp) : 0;
+  const v = (heard ? climbValue(w, p, heard) : valueOf(w, p)) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
   const r = rankAt(w.lg, v, meId(p));
   return r > SPOTS ? null : r;
 }
@@ -117,7 +132,7 @@ const starterAt = (save: NbaSave, t: number, pos: NPos) => rosterOf(save, t).fil
 /** Teams showing interest: a hole at his spot, a pick in his range, a system he fits, a good workout. */
 export function suitors(w: HoopsWorld, p: CareerPlayer, n = 6): { t: number; why: string; v: number; at: number }[] {
   const save = w.lg;
-  const me = rankAt(save, boardValue(gradeNow(w, p)), meId(p));
+  const me = rankAt(save, valueOf(w, p), meId(p));
   const pos = p.pos as NPos;
   const slots = draftSlots(save);
   return save.teams
@@ -137,8 +152,8 @@ export function suitors(w: HoopsWorld, p: CareerPlayer, n = 6): { t: number; why
 
 export function draftView(w: HoopsWorld, p: CareerPlayer): DraftView | null {
   if (w.stage === "pro" || w.stage === "retired" || w.stage === "hs") return null;
-  const grade = gradeNow(w, p);
-  const v = boardValue(grade) - Math.max(0, draftAge(p) - 21) * 0.5;
+  const grade = p.climb ? clamp((climbValue(w, p) - 53.6) / 0.305, 1, 99) : gradeNow(w, p);
+  const v = valueOf(w, p) - Math.max(0, draftAge(p) - 21) * 0.5;
   const lo = rankAt(w.lg, v + 1.3, meId(p));
   const hi = rankAt(w.lg, v - 1.3, meId(p));
   const list = parts(w, p).sort((a, b) => b.v - a.v);
@@ -173,6 +188,13 @@ export const AGENTS = [
   { id: "shark", name: "Vic Sorrentino", label: "The dealmaker", note: "Gets top dollar and says so. Teams pick up the phone, then complain about him." },
   { id: "family", name: "Denise Oakley", label: "The family friend", note: "Twelve clients, answers at midnight. Cares where you live and who you play for." },
   { id: "brand", name: "Rafe Lindqvist", label: "The brand builder", note: "Knows every company with a camera. Your name gets around before your game does." },
+];
+
+/** Her three ways: what each does is what today's three agents do. */
+const WAYS = [
+  { id: "shark", label: "Hard for the money", note: "She gets top dollar and says so. Teams pick up the phone, then complain about her." },
+  { id: "family", label: "For the right team", note: "Answers at midnight. Cares where you live and who you play for." },
+  { id: "brand", label: "For the deals", note: "Knows every company with a camera. Your name gets around before your game does." },
 ];
 
 const QUESTIONS: { q: string; a: { id: string; label: string; v: number; note: string }[] }[] = [
@@ -219,6 +241,8 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   const name = (t: number) => `${w.lg.teams[t]!.city} ${w.lg.teams[t]!.n}`;
   switch (e.step) {
     case "agent":
+      // With the new story he has one agent, and the choice is how she works.
+      if (w.tale?.chair) return [{ id: "agent", kind: "decision", title: "How should Vance work for you?", note: "Vance is your agent. She has three ways of going about it.", options: WAYS.map((a) => ({ ...a })) }];
       return [{ id: "agent", kind: "decision", title: "Pick an agent", note: "All three want you. Only one gets the call.", options: AGENTS.map((a) => ({ id: a.id, label: `${a.name}, ${a.label.toLowerCase()}`, note: a.note })) }];
     case "show":
       return [{ id: "game:show", kind: "game", title: "The showcase", note: "Ten of the best prospects in one gym. Every general manager in the league has a seat." }];
@@ -289,7 +313,8 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     const a = AGENTS.find((x) => x.id === input.option);
     if (!a) return "no";
     e.agent = a.id;
-    log.fact("agent", a.name, `Signed with ${a.name}`);
+    const name = w.tale?.chair ? CHAPTER_AGENT : a.name;
+    log.fact("agent", name, `Signed with ${name}`);
     if (a.id === "brand") fans(w, log, 1.4);
     e.step = "show";
     return "ok";
@@ -334,6 +359,7 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo.startsWith("workout:")) {
     const t = e.work[e.worked]!;
     const s = clamp(input.score ?? 58, 0, 100);
+    e.lastWork = s;
     e.tv[t] = Math.round(((e.tv[t] ?? 0) + (s - 54) * 0.06) * 100) / 100;
     const n = `The ${w.lg.teams[t]!.n}`;
     log.note((s >= 78 ? [`${n} asked if you could stay another hour.`, `${n} sent somebody running for the owner halfway through.`, `${n} rebounded for you themselves by the end.`] : s >= 52 ? [`${n} thanked you and gave nothing away.`, `${n} shook your hand, wrote for a while, and shook it again.`, `${n} asked for one more trip. You couldn't tell if that was good.`] : [`${n} cut it short.`, `${n} said they'd seen what they needed. It had been twenty minutes.`, `${n} were very polite about it.`])[e.worked % 3]!);
@@ -433,7 +459,7 @@ export function runNight(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const me = byId(save, id)!;
   me.age = draftAge(p);
   const agentLift = e.agent === "shark" ? 0.35 : 0;
-  me.pr = { ...me.pr!, v: boardValue(gradeNow(w, p)) + (e.show !== undefined ? (e.show - 58) * 0.02 : 0) + agentLift };
+  me.pr = { ...me.pr!, v: valueOf(w, p) + (e.show !== undefined ? (e.show - 58) * 0.02 : 0) + agentLift };
   me.pr.tv = {};
   const f = save.teams.map((_, t) => fit(save, t, p));
   save.teams.forEach((_, t) => (me.pr!.tv![t] = (e.tv[t] ?? 0) + f[t]! * 0.8));

@@ -3,6 +3,7 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
 import { followersFrom, isWeek, moreFans, moved } from "./week";
@@ -10,7 +11,9 @@ import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
-import { overallFor, takeovers } from "./open";
+import { openNorm, overallFor, takeovers } from "./open";
+import { climbFrom } from "./climb";
+import { OPEN } from "./prospect";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -39,6 +42,8 @@ export interface Out {
   moves?: { name: string; mine: boolean }[];
   /** What a practice brought (arcade). */
   practice?: Practice;
+  /** A career that climbs (climb.ts): his overall before and after the game, and how far he is toward the next point. */
+  overall?: { from: number; to: number; toward: number };
   /** What the night's goals paid (arcade). */
   goalPay?: GoalPay;
 }
@@ -69,18 +74,23 @@ export interface NewPlayer {
   gear: CareerPlayer["gear"];
 }
 /** `year`: startYear(sport, nextDraft(sport, today)). */
+/** Draft night and the way into camp: the screen opens these by itself, so their news waits behind them. */
+export const opensAtOnce = (id: string) => /^(nfl|nba)\.call\.(night-|bus$|door$|drive$)/.test(id);
+
 export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number, one = false): CareerSave {
   const t = k.engine.tables[n.build.pos];
   if (!t) throw new Error("That position isn't ready yet.");
   const age = 17;
   const player: CareerPlayer = {
     id: `me-${seed.toString(36)}`,
+    ...(one ? { sight: true as const, scouts: true as const } : {}),
     first: n.first,
     last: n.last,
     ...(n.nick ? { nick: n.nick } : {}),
     num: n.num,
     town: n.town,
-    origin: n.origin,
+    // (The arcade look's careers: nobody picks it, his play decides: prospect.ts.)
+    origin: one ? OPEN : n.origin,
     sport,
     pos: n.build.pos,
     age,
@@ -90,9 +100,11 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: n.build.pie.open ? (n.build.pie.main ?? takeovers(t, n.build.ceil)[0]!.ability.id) : abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     // Made with a top: the builder gives 95, and the rest is earned.
     marks: [],
-    ...(n.build.open ? { open: true as const } : {}),
+    ...(n.build.open ? { open: true as const, norm: openNorm(t, { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil }) } : {}),
     now: t.start(n.build, age),
     part: {},
+    // (The arcade look's careers from here on.)
+    ...(one ? { climb: { f: 0 } } : {}),
     points: 0,
     breaks: 0,
     look: n.look,
@@ -107,11 +119,16 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   // A rating no builder point buys (basketball's feel for the game) has no limit but the scale: experience raises it.
   for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
+  if (player.open) player.base = Math.min(openNorm(t, player.now), (player.norm ?? 95) - 1);
   const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
+  // (The story's own conditions can only ask a flag.)
+  if (one) save.story.flags["sight"] = true;
   const begun = (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "begin") ?? s, { ...save, storyMode: "light" });
-  return tell(k, k.tale?.length ? startTale(k.tale, begun) : save, undefined, one);
+  // (Football: a career made with the arcade look has the rookie season as well.)
+  const marked = one && sport === "nfl" ? (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "arcade") ?? s, begun) : begun;
+  return tell(k, k.tale?.length ? startTale(k.tale, marked) : save, undefined, one);
 }
 
 export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryNow {
@@ -124,12 +141,24 @@ export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryN
 function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step: TaleStep = {}): CareerSave {
   // (What comes of a step is headed with the week it was done in: by now the world is a week on.)
   const now = { ...storyNow(k, s, last), ...(step.when ? { when: step.when } : {}) };
-  if (s.tale && k.tale) return tellTale(k.tale, k, s, now, one, step);
+  if (s.tale && k.tale) {
+    if (!spreads(k.tale, s)) return tellTale(k.tale, k, s, now, one, step);
+    const out = tellTale(k.tale, k, gathered(s), now, one, step);
+    return spread(k.tale, s, out, { games: step.games ?? 0, inSeason: gameAhead(k, out) });
+  }
   return { ...s, story: advance(k.scenes, s, now, one) };
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
-  return facts.length ? { ...s, facts: [...s.facts, ...facts.map((f) => ({ ...f, s: season, at: s.story.step + 1 }))] } : s;
+  if (!facts.length) return s;
+  const out = [...s.facts];
+  for (const f of facts) {
+    // (A starting spot won or lost is news once a season; after that it happens without a line.)
+    const told = !!s.player.sight && (f.k === "starter" || f.k === "benched") && out.some((x) => x.k === f.k && x.s === season && x.t);
+    const { t, ...quiet } = f;
+    out.push({ ...(told ? quiet : { ...quiet, ...(t === undefined ? {} : { t }) }), s: season, at: s.story.step + 1 });
+  }
+  return { ...s, facts: out };
 }
 /** Takes what the world gave back into the save. */
 function take(k: Kit, s: CareerSave, step: Step<unknown>, extra: Fact[] = []): CareerSave {
@@ -137,7 +166,7 @@ function take(k: Kit, s: CareerSave, step: Step<unknown>, extra: Fact[] = []): C
   let p = s.player;
   // Birthdays go one at a time, so a skipped year still fades the body.
   if (c.age !== undefined) while (p.age < c.age) p = birthday(p, k.engine);
-  p = { ...p, wear: clamp(c.wear ?? p.wear, 0, 100), points: p.points + (c.points ?? 0), breaks: p.breaks + (c.breaks ?? 0), num: c.num ?? p.num };
+  p = { ...p, wear: clamp(c.wear ?? p.wear, 0, 100), points: p.points + (c.points ?? 0), breaks: p.breaks + (c.breaks ?? 0), num: c.num ?? p.num, ...(c.origin ? { origin: c.origin } : {}) };
   const next: CareerSave = { ...s, player: p, world: step.world };
   return file(next, [...extra, ...step.facts], k.world.now(step.world, p).season);
 }
@@ -193,9 +222,9 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const badges: BadgeUp[] = [];
   if (step.results?.length) {
     // Games he skipped past still teach him: the same growth a simmed game gives, one after another.
-    const stage = k.world.now(s.world, s.player).stage;
+    const { stage, season } = k.world.now(s.world, s.player);
     for (const r of step.results) {
-      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show, stage);
+      const grown = from.player.climb && o?.show ? climbFrom(from.player, { ...r, wear: 0 }, k.engine, stage, season) : growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show, stage);
       const b = badgesAfter(grown.player, r.badgeXp, k.engine, stage, featsOf(s));
       badges.push(...b.ups);
       from = { ...from, player: b.player };
@@ -216,7 +245,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, when: k.world.now(s.world, s.player).when, ...(final ? { last: taleGame(final) } : {}) }));
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
-    notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
+    notes.push(`${n === 1 ? "A game" : `${n} games`} went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
   }
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
@@ -227,7 +256,9 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
 /** A game in the new story's words. */
 const taleGame = (r: GameResult, started = r.role?.starter ?? false) => ({ won: r.won, margin: r.score[0] - r.score[1], stats: r.stats, started });
 /** He is about to play: what the new story has to say before this game, in the queue. */
-export const beforeGame = (k: Kit, s: CareerSave, todo: string): CareerSave => (s.tale && k.tale ? taleBefore(k.tale, k, s, todo) : s);
+export const beforeGame = (k: Kit, s: CareerSave, todo: string): CareerSave =>
+  !s.tale || !k.tale ? s : !spreads(k.tale, s) ? taleBefore(k.tale, k, s, todo) : spread(k.tale, s, taleBefore(k.tale, k, gathered(s), todo), { games: 0, inSeason: true });
+const gameAhead = (k: Kit, s: CareerSave): boolean => k.world.now(s.world, s.player).todos.some((t) => t.kind === "game");
 
 /** How well he's taught: his staff, and how much film he watches. */
 function coachingOf(k: Kit, s: CareerSave): Record<string, number> {
@@ -263,7 +294,8 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: 
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult, o?: { show?: boolean }): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
-  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s), !!o?.show, now.stage);
+  const tired = { ...r, wear: r.wear * (1 - iron * 0.07) };
+  const grown = s.player.climb && o?.show ? climbFrom(s.player, tired, k.engine, now.stage, now.season) : growFrom(s.player, tired, k.engine, coachingOf(k, s), !!o?.show, now.stage);
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, ask.role.mins === undefined ? r : { ...r, role: ask.role });
@@ -272,7 +304,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const extra: Fact[] = [];
   if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
   if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
-  const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
+  const followers = Math.round(followersAfter(s, now.stage, ovrOf(k, s.player), r.grade) * (step.player?.fans ?? 1));
   let mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   // The night's goals pay a little (arcade: goals.ts).
   let goalPay: GoalPay | undefined;
@@ -287,7 +319,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   }
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];
-  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
+  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), ...(o?.show && s.player.climb ? { overall: { from: ovrOf(k, s.player), to: ovrOf(k, save.player), toward: save.player.climb?.f ?? 0 } } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean; show?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);
@@ -297,7 +329,10 @@ export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolea
 
 /** He read a scene, and answered it if it asked something. */
 export function reply(k: Kit, s: CareerSave, id: string, pick?: string): CareerSave {
-  if (s.tale && k.tale && isTale(s.story.queue.find((q) => q.id === id))) return answerTale(k.tale, k, s, id, pick);
+  if (s.tale && k.tale && isTale(s.story.queue.find((q) => q.id === id))) {
+    if (!spreads(k.tale, s)) return answerTale(k.tale, k, s, id, pick);
+    return spread(k.tale, s, answerTale(k.tale, k, gathered(s), id, pick), { games: 0, inSeason: gameAhead(k, s) });
+  }
   const a = answer(k.scenes, s.story, id, pick);
   let p = s.player;
   let world = s.world;

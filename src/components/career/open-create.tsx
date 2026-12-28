@@ -6,8 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { startAt, type StartWhere } from "@/lib/career/start-at";
 import { blankBuild, fillRest } from "@/lib/career/math";
-import { canSpend, openBody, openSpent, openStyles, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
+import { canSpend, openBody, openFinish, openSpent, openStyles, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
@@ -30,7 +31,7 @@ const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
 /** Who he is making, half done: kept on this phone only. */
 interface Draft {
-  v: 1;
+  v: 2;
   way: OpenStep[];
   build: Build;
   look: CareerLook;
@@ -54,7 +55,7 @@ function readDraft(sport: CareerSport, kit: Kit): Draft | null {
   try {
     const d = JSON.parse(localStorage.getItem(draftKey(sport)) ?? "null") as Draft | null;
     const t = d && kit.engine.tables[d.build.pos];
-    if (d?.v !== 1 || !t || !d.build.pie?.open || !d.way.length || !d.way.every((x) => x === "pos" || OPEN_STEPS.includes(x)) || !d.look || !d.who) return null;
+    if (d?.v !== 2 || !t || !d.build.pie?.open || !d.way.length || !d.way.every((x) => x === "pos" || OPEN_STEPS.includes(x)) || !d.look || !d.who) return null;
     // (The rules may have moved since: whatever his size doesn't hold any more comes down.)
     return { ...d, build: openBody(t, d.build, d.build.body) };
   } catch {
@@ -111,7 +112,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
   // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
   useEffect(() => {
-    if (!left && far.current.length > 1) writeDraft(sport, { v: 1, way: far.current, build, look, gear, moves, two, base, who, origin });
+    if (!left && far.current.length > 1) writeDraft(sport, { v: 2, way: far.current, build, look, gear, moves, two, base, who, origin });
   }, [left, sport, way, build, look, gear, moves, two, base, who, origin]);
   const carryOn = (d: Draft) => {
     setPast([d.build]);
@@ -167,7 +168,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     setPast([b]);
   };
   const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
-  /** Points still in his pocket when he moves on: he is asked once, and can go on without. */
+  /** Points still in his pocket when he moves on: every one has to be spent (Dec 28, 2026), by him or for him. */
   const [ask, setAsk] = useState(false);
   const next = () => (step === "ratings" && canSpend(t, build) ? (haptic("light"), setAsk(true)) : go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!));
   /** Somebody else in his place. With points of his own spent that is asked first: one stray tap must not cost him his player. */
@@ -178,7 +179,15 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     else then();
   };
   const arcade = useArcade();
+  const [where, setWhere] = useState<StartWhere>("hs");
+  const [busy, setBusy] = useState(false);
+  /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
+    if (!arcade || where === "hs") return begin();
+    setBusy(true);
+    setTimeout(begin, 60);
+  };
+  const begin = () => {
     haptic("medium");
     try {
       const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
@@ -187,9 +196,12 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
       // (What he was so far is let go by whoever keeps him, once he is kept: tab.tsx.)
-      firstGame(save.seed);
-      onDone({ ...save, player: { ...save.player, anims } });
+      const his = { ...save, player: { ...save.player, anims } };
+      const at = arcade ? startAt(kit, his, where) : his;
+      if (at === his) firstGame(save.seed);
+      onDone(at);
     } catch (e) {
+      setBusy(false);
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   };
@@ -238,6 +250,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           </>
         ) : step === "start" ? (
           <StartFoot
+            busy={busy}
+            where={arcade ? where : "hs"}
             named={!!named}
             err={err}
             built={built}
@@ -284,6 +298,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       )}
       {step === "start" && (
         <StartStep
+          where={where}
+          onWhere={setWhere}
           sport={sport}
           ready={(p) => !!kit.engine.tables[p]}
           pos={build.pos}
@@ -315,16 +331,13 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       {step === "ratings" && <RatingsStep {...props} said={was && single && <Did table={t} was={was} now={build} k={single} />} />}
       {ask && (
         <Sheet title={`${pointsLeft(t, build)} ${pointsLeft(t, build) === 1 ? "point" : "points"} left`} onClose={() => setAsk(false)}>
-          <p className="cr-op-why">They only count if you use them. Spent for you, they go where they help what you already raised.</p>
+          <p className="cr-op-why">Every point has to be spent. That's what makes him a 95. Spent for you, they go where they help what you already raised.</p>
           <div className="mt-3 grid gap-2">
-            <button type="button" className="rx-cta" onClick={() => (setAsk(false), set(fillRest(t, build)), go("moves"))}>
+            <button type="button" className="rx-cta" onClick={() => (setAsk(false), set(openFinish(t, fillRest(t, build))), go("moves"))}>
               Spend them for me
             </button>
             <button type="button" className="rx-alt" onClick={() => setAsk(false)}>
               I'll spend them
-            </button>
-            <button type="button" className="cr-op-quick" onClick={() => (setAsk(false), go("moves"))}>
-              Go on without them
             </button>
           </div>
         </Sheet>

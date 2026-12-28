@@ -97,6 +97,6 @@ export function when(years: readonly number[]): string {
 /** What is said of a thing he taps. */
 export const saysOf = {
   trophy: (t: Trophy): [string, string] => (t.years.length ? [`${t.name} · ${when(t.years)}`, t.says] : [`${t.name} · still to win`, t.says]),
-  shirt: (s: Shirt): [string, string] => [s.team, `Number ${s.num}, ${s.from === s.to ? s.from : `${s.from} to ${s.to}`}${s.games ? `. ${s.games} games` : ". It starts here"}.`],
-  shoes: (s: Shirt): [string, string] => [`Worn for ${s.team}`, s.games ? `${s.games} games in these.` : "Still clean."],
+  shirt: (s: Shirt): [string, string] => [s.team, `Number ${s.num}, ${s.from === s.to ? s.from : `${s.from} to ${s.to}`}${s.games ? `. ${s.games === 1 ? "One game" : `${s.games} games`}` : ". It starts here"}.`],
+  shoes: (s: Shirt): [string, string] => [`Worn for ${s.team}`, s.games === 1 ? "One game in these." : s.games ? `${s.games} games in these.` : "Still clean."],
 };

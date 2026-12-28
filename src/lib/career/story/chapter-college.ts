@@ -32,7 +32,7 @@ export const COLLEGE_CHAPTER: Scene[] = [
     id: "all.college.parent-far-seat", kind: "scene", stage: ["college"], from: "parent", place: "tunnel", rank: 2,
     if: [{ fact: "starter", within: 4 }, { last: "won", gte: 1 }],
     beats: [
-      { who: "narrator", t: "{parent} is by the ropes in a {team} shirt with the size sticker still on the front." },
+      { who: "narrator", t: "{parent} is by the ropes in a new {team} shirt with the size sticker still on the front." },
       { who: "parent", t: "We were so high up I watched most of it on the screen. A man next to me said, that {last} kid is something. I said, is he." },
       { who: "parent", t: "I let him talk about you for an hour. I never said a word." },
     ],
@@ -329,7 +329,8 @@ export const COLLEGE_CHAPTER: Scene[] = [
   },
   {
     id: "all.predraft.mock-high", kind: "show", stage: ["predraft"], from: "voice", rank: 2, title: "How high can {last} go?",
-    if: [{ fact: "mock", within: 2, lte: 12 }],
+    // (0 = in nobody's mock at all.)
+    if: [{ fact: "mock", within: 2, gte: 1, lte: 12 }],
     beats: [
       { who: "voice", t: "I called four teams this week and asked about {last}. Three of them said they love him." },
       { who: "voice", t: "The fourth one said no comment and hung up. That's the one that wants him." },

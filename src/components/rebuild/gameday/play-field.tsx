@@ -279,6 +279,7 @@ export function PlayField({
   board,
   calling = false,
   onShown,
+  onDark,
   busy = false,
   shownN = 0,
   onLine,
@@ -300,7 +301,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
+  career?: { me: string; /** The game is over: how they take it, and nothing is pressed any more (last-whistle.ts). */ last?: import("./last-whistle").LastWhistle | null | undefined; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -320,8 +321,10 @@ export function PlayField({
   buzz?: boolean | undefined;
   /** On defense: switch to the defender nearest the ball by itself. Off unless the setting is on. */
   autoSwitch?: boolean | undefined;
-  /** Called once, when the first picture of the field is there (at once with the classic look; with the arcade look, when the men's paints are built). */
+  /** Called when the first picture of the field is there (at once with the classic look; with the arcade look, when the men's paints are built). */
   onShown?: (() => void) | undefined;
+  /** The phone dropped the graphics in the middle of the game: the cover is over the field again, until `onShown`. Not against a person in a ranked match, whose clock waits for nobody. */
+  onDark?: (() => void) | undefined;
   /** The other side is a person on another phone: no computer offense, no auto-snap. */
   human?: boolean | undefined;
   /** Another person's game on a second phone, shown here (the Lot with a friend): only the picture asks. */
@@ -429,8 +432,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, park, pair };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -616,11 +619,13 @@ export function PlayField({
     const w = (report.current = watchScreen(() => `Football, ${cb.current.park ? "five on five" : cb.current.career ? "career" : cb.current.human ? "ranked" : "big game"}`, () => stage.current?.facts() ?? {}));
     return () => w.close();
   }, []);
+  const drops = useRef(0);
   useEffect(() => {
+    if (fieldUp) return;
     // (Said to whoever waits for it as well: what is there now is all there will be.)
     const t = setTimeout(() => !upSaid.current && ((upSaid.current = true), setFieldUp(true), cb.current.onShown?.()), 60_000);
     return () => clearTimeout(t);
-  }, []);
+  }, [fieldUp]);
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
@@ -703,6 +708,15 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
+      const o9 = stage.current;
+      if (o9) {
+        o9.recovers = !cb.current.human && o9.ahead;
+        // (The phone let go of the graphics: all of it has to be built again. The cover, and the play stands still, as when it was first loading.)
+        if (o9.chip !== drops.current) {
+          drops.current = o9.chip;
+          if (upSaid.current) ((upSaid.current = false), setFieldUp(false), cb.current.onDark?.());
+        }
+      }
       if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
       if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
@@ -910,6 +924,7 @@ export function PlayField({
         under: cb.current.career?.under,
         comes: cb.current.career?.comes,
         star: cb.current.career?.star,
+        last: cb.current.career?.last,
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
@@ -964,6 +979,7 @@ export function PlayField({
         // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
         else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
         Object.assign(want, cb.current.career?.cam?.(s, want));
+        if (cb.current.career?.last) Object.assign(want, o3.lastShot(s, cb.current.career.last));
         // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
         if (cb.current.career && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
         if (cb.current.career && inHole(s)) Object.assign(want, holeShot(s, v.w > v.h));

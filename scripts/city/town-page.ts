@@ -1,13 +1,27 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
-// The title says "walk" once Coral Street can be walked, "done" right after (the rest waits for him: pace.ts). window.TOWN has the times.
+// A cover with a bar until Coral Street is whole, people and all (cover.ts). The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
-import { nightAt } from "./hour";
-import { pacer, sharpen, type Sharp } from "./pace";
+import { beginsAt, lastLeft } from "./town-clock";
+import { clock, lookAt, takeHour } from "./town-day";
+import { COVER_MOST, cover } from "./cover";
+import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
+import { weather } from "./rain";
+import { watchScreen } from "../../src/lib/rebuild/phone-report";
+
+// (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
+const report = watchScreen("The City", () => ({ level: (window as unknown as { SHARP?: { level: number } }).SHARP?.level ?? 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
+// (Back takes the whole frame away: that is leaving, not falling over.)
+window.addEventListener("pagehide", () => report.close());
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");
-// One hour for the whole town: what was asked for, and else what the phone's clock says (every street reads it here).
-if (!q.has("hour")) q.set("hour", nightAt(null) ? "night" : "day");
+// One hour for the whole town. Asked for by day or by night it stands; else it runs, from the phone's own hour, or where he left it, or `clock=7` (a scene that needs a morning).
+if (!q.has("hour") || q.get("runs") === "1") {
+  town.hour = q.has("clock") ? Number(q.get("clock")) || 0 : beginsAt(lastLeft(), new Date());
+  town.wants = (h) => void (clock.next = h);
+  q.set("runs", "1");
+  q.set("hour", lookAt(town.hour).n > 0.5 ? "night" : "day");
+}
 history.replaceState(null, "", `${location.pathname}?${q}`);
 const dark = document.createElement("div");
 dark.style.cssText = "position:fixed;inset:0;z-index:7;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none";
@@ -23,6 +37,7 @@ town.cross = (to: Part, x, push) => {
     const from = town.at;
     // (Not standing yet, for somebody who ran: it stays dark until it does.)
     while (town.there[to]?.() === false) (void town.beside?.(to), await new Promise((ok) => setTimeout(ok, 30)));
+    takeHour();
     town.at = to;
     come(comesOut(from, to, x), push);
     dark.style.opacity = "0";
@@ -35,37 +50,45 @@ Object.assign(window, { TOWN: { town, times } });
 // (place=field: straight to the football part.)
 const straight = q.has("at") || q.has("place"), field = q.get("place") === "field";
 if (straight) dark.style.opacity = "1";
+const over = cover();
 await import("./corner");
-times["coral"] = Math.round(performance.now() - t0);
-document.title = "walk";
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
-// From here nothing heavy happens by itself (a phone never got a picture free, and nobody could move): the eight in full one at a time when
-// there is a picture to spare, the other streets when he walks up toward them, and how sharp it is drawn goes by how the walking goes.
-const pace = pacer(), held = new Set<number>(), waiting: (() => void)[] = [];
+// From here: the eight in full one at a time, a picture between two, whether a thumb is down or not; the other streets when he walks up
+// toward them; how sharp it is drawn goes by how the walking goes.
+const pace = pacer(), held = new Set<number>();
 window.addEventListener("pointerdown", (e) => void held.add(e.pointerId), true);
 for (const k of ["pointerup", "pointercancel"] as const) window.addEventListener(k, (e) => void held.delete(e.pointerId), true);
 window.addEventListener("blur", () => held.clear());
-town.calm = () => new Promise<void>((ok) => void waiting.push(ok));
-let sharp: Sharp = { ratio: town.r!.getPixelRatio(), glow: true }, first = true, last = 0;
+let sharp: Sharp = fresh(town.r!.getPixelRatio()), last = 0;
 const tick = (at: number) => {
   requestAnimationFrame(tick);
+  report.frame(at);
   const ms = pace.frame(last ? at - last : 0, held.size > 0);
   last = at;
-  if (pace.calm() && waiting.length) pace.took(), waiting.shift()!();
   if (ms === null || q.has("pr")) return;
-  const next = sharpen(sharp, ms, first, window.devicePixelRatio);
-  first = false;
+  const next = sharpen(sharp, ms);
+  const what = ladder(next.level, next.from);
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
   if (next.ratio !== sharp.ratio) {
     town.r!.setPixelRatio(next.ratio);
     town.picture?.resize(town.r!);
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
+  // (Two steps down the ladder: this phone has enough to do without a shower.)
+  weather.weak = next.level >= 2;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);
+// (level=N: every step of the ladder down to N taken at once, to look at it.)
+if (q.has("level")) {
+  const what = ladder(Number(q.get("level")), sharp.from);
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
+  town.r!.setPixelRatio(what.ratio);
+  town.picture?.resize(town.r!);
+}
 let hoops: Promise<unknown> | null = null, foot: Promise<unknown> | null = null;
 const getHoops = () =>
   (hoops ??= import("./hoops").then(
@@ -75,7 +98,12 @@ const getHoops = () =>
 // (Hoops Street first: it says when the football side stands.)
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
-void town.later?.().then(() => town.mark("the eight in full"));
+// (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
+await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
+over.lift();
+times["coral"] = Math.round(performance.now() - t0);
+document.title = "walk";
+report.up();
 if (field) {
   await getFoot();
   await town.beside?.("field");
@@ -88,4 +116,7 @@ if (field) {
   town.come.hoops?.(NaN, null);
   dark.style.opacity = "0";
 }
+// The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
+// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
+else void getFoot().catch(() => undefined);
 document.title = "done";

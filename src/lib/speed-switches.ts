@@ -32,8 +32,8 @@ export const SPEED_SWITCHES = {
     blurb: "Once the screen you are on has finished loading, quietly fetches the data for the other bottom tabs (Home, Scores, My Team, Trades, Players), so the first tap on each shows at once. Skipped on very slow connections and when the phone asks to save data. Off = a tab's data loads when you tap it, as before.",
   },
   quickSaves: {
-    title: "Speed: saves show at once (lineup, add player, chat)",
-    blurb: "A lineup save, an added player and a sent chat message show as done the moment you tap, then confirm with the server. If the server says no, the change is put back with a message. Off = the screen waits for the server first, as before.",
+    title: "Speed: saves show at once (add player, chat)",
+    blurb: "An added player and a sent chat message show as done the moment you tap, then confirm with the server. If the server says no, the change is put back with a message. Off = the screen waits for the server first, as before.",
   },
   fastLive: {
     title: "Speed: faster live updates during games",
@@ -45,8 +45,12 @@ export type SpeedSwitch = keyof typeof SPEED_SWITCHES;
 export const SPEED_SWITCH_NAMES = Object.keys(SPEED_SWITCHES) as SpeedSwitch[];
 export type SpeedModes = Record<SpeedSwitch, SpeedMode>;
 
-/** Everything starts admin-only: Cory sees it first, then turns it on for everyone or off. */
-export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin", warmTabs: "admin", quickSaves: "admin", fastLive: "admin" };
+/**
+ * On for everyone unless Site Admin says otherwise (Dec 28, 2026, Cory: "if the speed switch is better keep it on for everyone").
+ * They started admin-only on Dec 14 and ran on his account for two weeks first. A switch saved in Site Admin still wins,
+ * so any one of them can be turned back to admin-only or off there without a new build.
+ */
+export const DEFAULT_MODES: SpeedModes = { keepScreens: "everyone", fastSignIn: "everyone", lateStartup: "everyone", appCache: "everyone", warmTabs: "everyone", quickSaves: "everyone", fastLive: "everyone" };
 
 const isMode = (v: unknown): v is SpeedMode => v === "off" || v === "admin" || v === "everyone";
 

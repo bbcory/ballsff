@@ -62,7 +62,7 @@ script = deck_script(starts, D) + open_script(T_ASK, T_HOOK, clear=True)
 for i, (t, it) in enumerate(zip(starts, I)):
     script += stagger([f"x{i}_{j}" for j in range(len(it["lines"]))] + [f"t{i}"], t + (0.5 if i == 0 else 0.9), 0.85)
 script += 'tl.set("#n", { opacity: 0 }, %.3f);\n' % T_CTA
-script += f'tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
+script += f'tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
 ev = [[0.05, "impact"], [0.1, f"roll:{T_ASK - 0.1:.2f}"], [T_ASK, "stamp"], [T_ASK + 0.16, "impact"]] + [[t, "whoosh"] for t in starts] + [[t + 1.0 + j * 0.9, "tick"] for t, it in zip(starts, I) for j in range(len(it["lines"]))] + \
      [[t + 1.0 + len(it["lines"]) * 0.9, "ding"] for t, it in zip(starts, I)] + [[T_CTA, "impact"]]
 write(OUT, "ir", css, body, script, TOTAL, {"events": ev, "quiet": [[0.1, T_ASK]]})

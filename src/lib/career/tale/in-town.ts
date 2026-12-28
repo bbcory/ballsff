@@ -1,0 +1,93 @@
+/**
+ * Career, the new story, in the town: a scene that has a real place in the City may be played there. Which scenes, where they wait, and what he
+ * answered. Nothing is ever only in the town: a scene stays in `save.story.queue` until it is answered, here or in the career.
+ *
+ * The town never writes a career. It leaves a small note on this phone, and the career takes it up the next time it opens (`takeUp`), through the
+ * same door as an answer given on the career's own screen.
+ */
+import type { CareerSave } from "../contract";
+import type { TaleShow } from "./engine";
+
+export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL";
+/** The scenes that have a place in the town: the room, and what is said about it at the door. */
+export const IN_TOWN: Readonly<Record<string, { room: TownRoom; line: string }>> = {
+  "nba.town.two-chairs": { room: "FRESH CUTS", line: "they're talking about you" },
+  "nba.town.quade": { room: "LOU", line: "you're on his TV" },
+  "nba.town.board": { room: "LOU", line: "look at the board" },
+  "nba.town.earned-back": { room: "LOU", line: "look at the board" },
+  "nba.junie.left": { room: "JUNIE", line: "has a question" },
+  "nba.eat.asked": { room: "YOUR PLACE", line: "your phone is ringing" },
+  "nba.town.wall": { room: "THE WALL", line: "the painter is waiting" },
+};
+/** An answer given in the town. `pick` is "" where nothing was asked: he has been through it. */
+export interface TownAnswer { sport: string; slot: number; seed: number; id: string; pick: string }
+export interface TownScene { of: Omit<TownAnswer, "id" | "pick">; show: TaleShow; room: TownRoom; line: string }
+type Save = Pick<CareerSave, "sport" | "slot" | "seed" | "story" | "storyMode" | "tale">;
+
+const same = (a: Omit<TownAnswer, "id" | "pick">, s: Save) => a.sport === s.sport && a.slot === s.slot && a.seed === s.seed;
+const tales = (s: Save) => s.story.queue.filter((q): q is TaleShow => "tale" in q);
+
+/** The scenes that wait for him in the town, one for a place. One he has been through there already doesn't wait any more. */
+export function waitingInTown(save: Save | null | undefined, told: readonly TownAnswer[] = []): TownScene[] {
+  const out: TownScene[] = [];
+  if (!save || save.storyMode === "off" || !save.tale) return out;
+  for (const show of tales(save)) {
+    const at = IN_TOWN[show.id];
+    if (at && !out.some((x) => x.room === at.room) && !told.some((a) => a.id === show.id && same(a, save))) out.push({ of: { sport: save.sport, slot: save.slot, seed: save.seed }, show, ...at });
+  }
+  return out;
+}
+/** A scene is behind him: he answered it here, or it is out of the career's queue. */
+const behind = (save: Save, told: readonly TownAnswer[], id: string): boolean => told.some((a) => a.id === id && same(a, save)) || (!!save.tale?.seen[id] && !tales(save).some((q) => q.id === id));
+/** What the board at Lou's says: nothing yet, his name since the night before his first game, the other man's, or his again and bigger. */
+export function louBoard(save: (Save & { player: { last: string } }) | null | undefined, told: readonly TownAnswer[] = []): { words: string; big: boolean } | null {
+  if (!save?.tale) return null;
+  const his = `THE ${save.player.last}`.toUpperCase(), is = (id: string) => behind(save, told, `nba.town.${id}`);
+  if (is("earned-back")) return { words: his, big: true };
+  if (is("board")) return { words: "THE SUNNY", big: false };
+  return save.tale.seen["nba.eat.asked"] || save.tale.seen["nba.town.board"] ? { words: his, big: false } : null;
+}
+/** The first panel on the wall: chalked out while the painter waits, then what he chose. */
+export function wallOf(save: Save | null | undefined, told: readonly TownAnswer[] = []): string | null {
+  const id = "nba.town.wall";
+  if (!save?.tale) return null;
+  const here = told.find((a) => a.id === id && same(a, save))?.pick;
+  return here ?? save.tale.seen[id]?.pick ?? (tales(save).some((q) => q.id === id) ? "chalk" : null);
+}
+/** What the barber wrote on the mirror stays there for good: the shop's last scene has him leave it, whatever he is told. */
+export const soapOnMirror = (save: Save | null | undefined, told: readonly TownAnswer[] = []): boolean =>
+  !!save?.tale && (save.tale.seen["nba.town.two-chairs"]?.pick === "alright" || told.some((a) => a.id === "nba.town.two-chairs" && a.pick === "alright" && same(a, save)));
+
+/** The answers given in the town, put into the career. `done`: those of this career, which need not be kept any longer. */
+export function takeUp(save: CareerSave, told: readonly TownAnswer[], reply: (s: CareerSave, id: string, pick?: string) => CareerSave): { save: CareerSave; done: TownAnswer[] } {
+  const done = told.filter((a) => same(a, save));
+  let s = save;
+  // (Answered in the career meanwhile: that answer stands.)
+  for (const a of done) if (tales(s).some((q) => q.id === a.id && (q.choices?.length ? q.choices.some((c) => c.id === a.pick) : !a.pick))) s = reply(s, a.id, a.pick || undefined);
+  return { save: s, done };
+}
+
+const KEY = "bb-town-said";
+const isAnswer = (a: unknown): a is TownAnswer => {
+  const x = a as TownAnswer | null;
+  return !!x && typeof x.sport === "string" && typeof x.slot === "number" && typeof x.seed === "number" && typeof x.id === "string" && typeof x.pick === "string";
+};
+export function toldInTown(): TownAnswer[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter(isAnswer) : [];
+  } catch {
+    return [];
+  }
+}
+const put = (list: TownAnswer[]) => {
+  try {
+    if (list.length) localStorage.setItem(KEY, JSON.stringify(list));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // (No room on the phone: the scene waits in the career, as if he had not been asked.)
+  }
+};
+const is = (a: TownAnswer) => (b: TownAnswer) => a.id === b.id && a.sport === b.sport && a.slot === b.slot && a.seed === b.seed;
+export const tellTown = (a: TownAnswer) => put([...toldInTown().filter((b) => !is(a)(b)), a]);
+export const forget = (done: readonly TownAnswer[]) => put(toldInTown().filter((b) => !done.some((a) => is(a)(b))));

@@ -236,31 +236,55 @@ export function recoverFromSavedCopy(qc: QueryClient): boolean {
 /** For tests. */
 export function unconfirmedCount() { return unconfirmed.size; }
 
+/** The blob this app instance last wrote and its entries as text, so a save only turns what changed into text again. */
+let written: { json: string; texts: Map<string, { at: number; text: string }> } | null = null;
+
+/** Entries already on the phone that are still usable, as text. Reads the blob again only if something else changed it. */
+function savedTexts(owner: string): Map<string, { at: number; text: string }> {
+  let raw: string | null = null;
+  try { raw = window.localStorage.getItem(PERSIST_KEY); } catch { /* blocked */ }
+  if (written && raw === written.json) return written.texts;
+  const out = new Map<string, { at: number; text: string }>();
+  const prev = readBlob();
+  // Same account; this build, or any build when copies are kept.
+  if (prev && prev.v === PERSIST_VERSION && prev.owner === owner) for (const [id, e] of Object.entries(prev.entries ?? {})) if (looksSound(e) && copyFits(e)) out.set(id, { at: e.at, text: JSON.stringify(e) });
+  return out;
+}
+
+/** At most one write this often while the app is open (and one when it is put away). During games screens refresh every few seconds, and each write of up to 3 MB froze the phone for a moment, taps included (Dec 27, 2026). */
+export const FLUSH_GAP_MS = 15_000;
+
 /** Start saving successful allowlisted queries for this account. Returns stop(). */
 export function startPersisting(qc: QueryClient, owner: string): () => void {
   const pending = new Map<string, Entry>();
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let lastFlush = 0;
+  written = null;
 
   const flush = () => {
+    if (timer) clearTimeout(timer);
     timer = null;
     if (!pending.size) return;
-    const prev = readBlob();
-    // Carry over what is still usable (same account; this build, or any build when copies are kept).
-    const entries: Record<string, Entry> = {};
-    if (prev && prev.v === PERSIST_VERSION && prev.owner === owner) for (const [id, e] of Object.entries(prev.entries ?? {})) if (looksSound(e) && copyFits(e)) entries[id] = e;
-    for (const [id, e] of pending) entries[id] = e;
-    pending.clear();
-    let list = Object.entries(entries).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
-    let json = "";
-    while (list.length) {
-      json = JSON.stringify({ v: PERSIST_VERSION, owner, entries: Object.fromEntries(list) } satisfies Blob);
-      if (json.length <= MAX_TOTAL_CHARS) break;
-      list = list.slice(0, Math.floor(list.length * 0.75));
+    lastFlush = Date.now();
+    const texts = new Map(savedTexts(owner));
+    for (const [id, e] of pending) {
+      let text = "";
+      try { text = JSON.stringify(e); } catch { continue; }
+      // Too big to keep: the older copy stays, as before.
+      if (text.length <= MAX_ENTRY_CHARS) texts.set(id, { at: e.at, text });
     }
+    pending.clear();
+    let list = [...texts].sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
+    let size = 0;
+    const fits = list.findIndex(([id, e]) => (size += id.length + e.text.length + 8) > MAX_TOTAL_CHARS);
+    if (fits >= 0) list = list.slice(0, fits);
+    const json = `{"v":${PERSIST_VERSION},"owner":${JSON.stringify(owner)},"entries":{${list.map(([id, e]) => `${JSON.stringify(id)}:${e.text}`).join(",")}}}`;
     try {
       window.localStorage.setItem(PERSIST_KEY, json);
+      written = { json, texts: new Map(list) };
     } catch {
       clearPersisted(); // storage full — the live fetch still fills screens
+      written = null;
     }
   };
 
@@ -268,15 +292,15 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     if (event.type !== "updated" || event.action.type !== "success") return;
     const q = event.query as Query;
     if (!isPersistable(q.queryKey) || q.state.data === undefined || q.state.dataUpdatedAt === 0) return;
-    let size = 0;
-    try { size = JSON.stringify(q.state.data).length; } catch { return; }
+    const entry: Entry = { key: q.queryKey, at: Date.now(), data: q.state.data, s: shapeVersion(q.queryKey), b: BUILD };
     if (isBig(q.queryKey)) {
-      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, entry: { key: q.queryKey, at: Date.now(), data: q.state.data, s: shapeVersion(q.queryKey), b: BUILD } });
+      let size = 0;
+      try { size = JSON.stringify(q.state.data).length; } catch { return; }
+      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, entry });
       return;
     }
-    if (size > MAX_ENTRY_CHARS) return;
-    pending.set(q.queryHash, { key: q.queryKey, at: Date.now(), data: q.state.data, s: shapeVersion(q.queryKey), b: BUILD });
-    if (!timer) timer = setTimeout(flush, 1500);
+    pending.set(q.queryHash, entry);
+    if (!timer) timer = setTimeout(flush, Math.max(1500, lastFlush + FLUSH_GAP_MS - Date.now()));
   });
 
   const onHide = () => { if (document.visibilityState === "hidden") flush(); };
@@ -284,7 +308,6 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
   return () => {
     unsub();
     document.removeEventListener("visibilitychange", onHide);
-    if (timer) clearTimeout(timer);
     flush();
   };
 }

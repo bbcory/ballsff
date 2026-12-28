@@ -21,7 +21,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -115,6 +115,8 @@ export interface Ent {
   done: boolean;
   /** Seconds since his route ended (he starts working open after a beat). */
   doneT?: number;
+  /** He won his release clean: so much more often he is by his man on the way up (rated.ts CLEAN). */
+  clean?: number;
   /** Man defender: the release against his receiver's vertical stem has been decided (once a play). */
   stemmed?: boolean;
   // rush / block
@@ -268,6 +270,8 @@ export interface PlayOptions {
   arcade?: ArcadeStart | undefined;
   /** Arcade career: the man the person plays. Every rating of his does something (sight.ts). Left out, nothing here changes. */
   rated?: string | undefined;
+  /** Arcade career: how often a ball he would take away is his, and a passer he gets to goes down (career/nfl/engine/keen.ts `keepOf`): else it is knocked down, or thrown away. Left out, always. */
+  keep?: { id: string; odds: number } | undefined;
   /** Arcade: this receiver (a person's) and the man on him play the game inside the game (duel.ts). `seen` = which way his last breaks went, newest first. */
   /** The back against the man in the hole (hole.ts): his id, when a run is his. Arcade only. */
   hole?: { me: string } | undefined;
@@ -1051,7 +1055,7 @@ export class PlaySim {
       if (held || how === "side") p -= CARRY.arms(own);
       // The first man to get to him on this run.
       p -= this.met ? CARRY.next(own) : CARRY.first(own);
-      if (end.kind === "pass") p += SHADOWED.after(own) + star(own) * STAR.after - CARRY.loose(own);
+      if (end.kind === "pass") p += SHADOWED.after(own) + star(own) * STAR.after - CARRY.loose(own) - craft(own, "after");
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
@@ -1259,7 +1263,11 @@ export class PlaySim {
       const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press") + (this.mine(r) ? FEET.release(this.mine(r)!) : 0);
       if (x > 1) this.fire(r, "release");
       else if (x < -1) this.fire(d, "press");
-      if (x > 1) {
+      const own = this.mine(r), clean = own ? CLEAN(own) : 0;
+      if (x > 1 && clean) {
+        r.clean = clean;
+        this.events.push(`release:${r.id}`);
+      } else if (x > 1) {
         d.beat = clamp(0.16 + (x - 1) * 0.14, 0.16, 0.4);
         [d.bdx, d.bdy] = [0, 0];
         this.events.push(`release:${r.id}`);
@@ -1283,11 +1291,16 @@ export class PlaySim {
     const p = this.mine(e);
     return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "live" && !e.role.startsWith("DL") && this.rushes(e) ? COVER.blitz(p) : 0) + (this.phase === "run" || this.phase === "air" ? (e.role.startsWith("DL") ? CHASE(p) : COVER.chases(p, this.o.play.kind === "run")) : 0) : 1;
   }
+  /** This one isn't his after all (`keep`). Only a man who has it uses the down's dice. */
+  private gotAway(e: Ent): boolean {
+    const k = this.o.keep;
+    return !!k && k.id === e.id && k.odds < 1 && this.o.rng.next() >= k.odds;
+  }
   /** The passer feels him coming and throws it away. */
   private ridOf(e: Ent): boolean {
     const p = this.mine(e);
-    if (!p || this.o.rng.next() >= RESPECT.rid(p)) return false;
-    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${p.n.split(" ").slice(-1)[0]} on him` });
+    if (!this.gotAway(e) && (!p || this.o.rng.next() >= RESPECT.rid(p))) return false;
+    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${e.p.n.split(" ").slice(-1)[0]} on him` });
     return true;
   }
   private shove(e: Ent, b: Ent, to: { x: number; y: number }, dt: number) {
@@ -1297,6 +1310,12 @@ export class PlaySim {
     for (const x of [e, b]) [x.x, x.y] = [clamp(x.x + dx, 0.3, FIELD_W - 0.3), x.y + dy];
   }
   /** Arcade career: this is the man the person plays, and his ratings count for more than the formulas have for them (rated.ts). */
+  /** Career: a corner they know covers this man, and he isn't wide open: the computer's passer looks at somebody else (rated.ts `shy`; never the down's dice). */
+  shyOf(r: Ent): boolean {
+    const d = this.arc && this.o.rated ? this.byId.get(this.o.rated) : undefined;
+    if (!d || d.side !== "d" || d.man !== r.id || this.rings[r.id] === 2) return false;
+    return (Math.imul(Math.round(d.sx * 97 + r.sx * 31 + d.sy * 13 + this.qb.sx * 7) + this.o.los * 7919, 2654435761) >>> 8) / 2 ** 24 < shy(d.p);
+  }
   private mine(e: Ent | undefined): Player | null {
     if (!this.arc || !e || this.o.rated !== e.id) return null;
     const { surge = [], keen } = this.o;
@@ -2403,7 +2422,7 @@ export class PlaySim {
   private battle(e: Ent, d: Ent, turn: number, sx: number, sy: number, cutUp: number) {
     const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
     // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(this.mine(e)!) - SHADOWED.cut(this.mine(e)!) : 0) - (this.mine(d) ? COVER.stays(this.mine(d)!) : 0);
+    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(this.mine(e)!) + craft(this.mine(e)!, "cut") - SHADOWED.cut(this.mine(e)!) : 0) - (this.mine(d) ? COVER.stays(this.mine(d)!) : 0);
     d.jumpT = 0;
     let beat = 0;
     // (For the man who throws: the cut as he reads it, with this corner's habit. Won, the corner is beaten for as long as the window is open.)
@@ -2579,6 +2598,7 @@ export class PlaySim {
   private pickedOff(e: Ent, base: { yards: number; air: number; target?: string | undefined; td: boolean }) {
     const own = this.mine(this.qb);
     if (own && this.luck(PASS.saved(own))) return this.finish({ ...base, kind: "inc", by: e.id, note: `Thrown where ${e.p.n} can't get it` });
+    if (this.gotAway(e)) return this.finish({ ...base, kind: "inc", by: e.id, note: `Broken up by ${e.p.n}` });
     this.ret = { id: e.id, y0: e.y, t: 0, base: { yards: 0, air: base.air, target: base.target, td: false } };
     this.phase = "ret";
     this.ball.air = null;
@@ -3128,7 +3148,7 @@ export class PlaySim {
             if (!e.stemmed) {
               e.stemmed = true;
               const edge = (A(r.p, "rte", 65) + A(r.p, "spd", 80)) / 2 - (A(e.p, "man", 65) + A(e.p, "spd", 80)) / 2;
-              if (this.o.rng.next() < clamp(0.3 + edge * 0.02 + (r.ab === "burner" ? 0.15 : 0) - (e.ab === "lockdown" ? 0.12 : 0) + this.ease * 0.08, 0.08, 0.7)) {
+              if (this.o.rng.next() < clamp(0.3 + edge * 0.02 + (r.ab === "burner" ? 0.15 : 0) - (e.ab === "lockdown" ? 0.12 : 0) + this.ease * 0.08 + (r.clean ?? 0), 0.08, r.clean ? 0.9 : 0.7)) {
                 // Stacked: his hips are a beat late turning to run.
                 e.beat = Math.max(e.beat, 0.35 + this.o.rng.next() * 0.3);
                 [e.bdx, e.bdy] = [0, 0];
@@ -4287,7 +4307,7 @@ export class PlaySim {
     const cov = (d.man === r.id ? A(d.p, "man", 65) * 0.75 + A(d.p, "zon", 65) * 0.25 : A(d.p, "zon", 65) * 0.75 + A(d.p, "man", 65) * 0.25) + (d.ab === "lockdown" ? 6 : 0);
     const jump = kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
     const own = this.mine(r);
-    if (own) p += HANDS.hard(own) + HANDS.crowd(own) - SHADOWED.ball(own);
+    if (own) p += HANDS.hard(own) + HANDS.crowd(own) + craft(own, "ball") - SHADOWED.ball(own);
     p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump, 0.03, 0.9);
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.
@@ -4681,7 +4701,7 @@ export function botStep(sim: PlaySim) {
   }
   const order = [...sim.targets].sort((a, b) => (a.role === sim.o.play.read ? -1 : b.role === sim.o.play.read ? 1 : 0));
   const look = order[Math.floor((sim.t - start) / (quick ? 0.4 : 0.55)) % order.length];
-  if (!look) return;
+  if (!look || sim.shyOf(look)) return;
   if (!sim.lookAt(look.id)) return;
   const ring = sim.rings[look.id];
   const hot = sim.pressure > 0.7;

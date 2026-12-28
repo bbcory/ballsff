@@ -4,6 +4,8 @@ import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
+import { pigskin, word } from "./corner-road";
+import { chalkPlays } from "./street-catch";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
@@ -23,9 +25,9 @@ export function fieldGround(): Atlas {
       both((x) => x.fillRect(Math.min(x0, x1), Math.min(z0, z1), Math.abs(x1 - x0), Math.abs(z1 - z0)));
     };
     const rnd = roll(77);
-    area(A.x0, A.z0, A.x0 + A.w, A.z0 + A.d, "#6a665f", ROAD);
+    area(A.x0, A.z0, A.x0 + A.w, A.z0 + A.d, "#57514c", ROAD);
     // The road: warm grey, patched, a broken line down the middle.
-    area(-FIELD_ST.road, A.z0, FIELD_ST.road, A.z0 + A.d, "#5b5a5e", ROAD);
+    area(-FIELD_ST.road, A.z0, FIELD_ST.road, A.z0 + A.d, "#3f3937", ROAD);
     for (let i = 0; i < 34; i++) {
       const [x, z, w, d] = [-11 + rnd() * 20, A.z0 + rnd() * A.d, 2 + rnd() * 5, 2 + rnd() * 9];
       c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
@@ -52,10 +54,23 @@ export function fieldGround(): Atlas {
       area(-12, (z as number) + 7, 12, (z as number) + 7.7, "rgba(239,232,214,0.85)", PAINT);
       big(s as string, 0, z as number, 9, "rgba(239,232,214,0.85)");
     });
+    word(c, "FIELD ST", 0, -16, 19, 8);
+    pigskin(c, 0, -52, 8.4);
+    chalkPlays(c);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
+    // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
+    for (const [x0, z0, x1, z1] of [[-92, -30, -58, -12], [-92, -118, -58, -98], [41, -58, 142, 24], [142.5, -214, 262, -58]] as const) {
+      area(x0, z0, x1, z1, "#5d7a42", WALK);
+      for (let i = Math.round((x1 - x0) * (z1 - z0) / 26); i > 0; i--) {
+        c.fillStyle = `rgba(${rnd() < 0.5 ? "52,84,40" : "140,164,84"},${0.35 + rnd() * 0.35})`;
+        c.beginPath();
+        c.ellipse(x0 + rnd() * (x1 - x0), z0 + rnd() * (z1 - z0), 0.3 + rnd() * 0.9, 0.2 + rnd() * 0.6, rnd() * 3, 0, 7);
+        c.fill();
+      }
+    }
     // The lot outside the Lot: old tarmac, bays in white, oil where cars have stood.
-    area(CARS_AT.x0 - 2, CARS_AT.z0, CARS_AT.x1, CARS_AT.z1, "#7a7670", ROAD);
+    area(CARS_AT.x0 - 2, CARS_AT.z0, CARS_AT.x1, CARS_AT.z1, "#57514c", ROAD);
     for (let z = CARS_AT.z1 - 4; z > CARS_AT.z0; z -= 13) area(CARS_AT.x0, z, CARS_AT.x0 + 18, z - 0.4, "#ddd6c6", PAINT);
     for (let x = -60; x < -24; x += 13) area(x, CARS_AT.z0, x + 0.4, CARS_AT.z0 + 18, "#ddd6c6", PAINT);
     for (let i = 0; i < 12; i++) {
@@ -84,8 +99,8 @@ export function fieldGround(): Atlas {
     {
       const [r0, r1] = RAMP.road, [w0, w1] = RAMP.walk, x1 = RAMP.x1;
       area(-12, w0, x1, w1, "#b9b1a2", WALK);
-      area(-12, r0, x1, r1, "#5b5a5e", ROAD);
-      area(-12, r1, 12, w1, "#5b5a5e", ROAD);
+      area(-12, r0, x1, r1, "#3f3937", ROAD);
+      area(-12, r1, 12, w1, "#3f3937", ROAD);
       for (let i = 0; i < 16; i++) {
         c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
         c.fillRect(20 + rnd() * 230, r0 + rnd() * 22, 3 + rnd() * 9, 2 + rnd() * 5);
@@ -182,12 +197,12 @@ export function fieldSigns(a: Atlas): FieldLooks {
     lot: a.slot(760, 300, (c, g, w, h) => {
       plate(c, w, h, "#16203a", SUN);
       text(c, "THE LOT", w * 0.5, h * 0.56, SIGN(172), SUN);
-      text(c, "FIVE ON FIVE  ·  TARMAC", w * 0.5, h * 0.83, TEXT(44), CREAM);
+      text(c, "FIVE ON FIVE  ·  ASPHALT", w * 0.5, h * 0.83, TEXT(44), CREAM);
       worn(c, w, h, 6, 0.4);
       // (After dark the letters shine, the board only a little.)
       shine(g, w, h, 0.14);
       text(g, "THE LOT", w * 0.5, h * 0.56, SIGN(172), "#fff");
-      text(g, "FIVE ON FIVE  ·  TARMAC", w * 0.5, h * 0.83, TEXT(44), "#fff");
+      text(g, "FIVE ON FIVE  ·  ASPHALT", w * 0.5, h * 0.83, TEXT(44), "#fff");
     }),
     board: a.slot(300, 420, (c, g, w, h) => {
       c.fillStyle = "#1c2230";

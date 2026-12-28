@@ -1,11 +1,12 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
-import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, opensAtOnce, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
@@ -33,6 +34,7 @@ import { GameShell } from "./game-shell";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
+import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
@@ -75,6 +77,9 @@ const TABS = [
   ["legacy", "Legacy", Trophy],
 ] as const;
 export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === v);
+
+/** The painter's finished wall is the last thing: whatever else is still waiting after the last game comes before it. */
+const WALL = /^(nfl\.lastpanel\.a|nba\.lastsquare\.ladder)$/;
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
   const arcade = useArcade();
@@ -147,6 +152,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it. (Up here with the others: every
   // render has to run the same hooks, also the ones before the career has loaded.)
   const unread = useRef(false);
+  /** After the last game everything still waiting comes, three at a time: how many of these three have been read. */
+  const run = useRef(0);
+  useEffect(() => void (reading || (run.current = 0)), [reading]);
   useEffect(() => {
     if (!held || reading || unread.current) return;
     tellNotes(held.notes, held.when);
@@ -184,7 +192,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const LEAD_MAX = 230;
   /** Shown before and put off: it waits behind everything new. */
   const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
-  const waiting = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
+  const over = !!arcade && now.stage === "retired";
+  const inTurn = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
+  const waiting = over ? [...inTurn.filter((q) => !WALL.test(q.id)), ...inTurn.filter((q) => WALL.test(q.id))] : inTurn;
   const front = waiting[0] && readsOn(waiting[0], save);
   const led = !!front && lead?.id === `${front.id}${front.at}`;
   const scene = !front || !led ? front : isTale(front) ? { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t, id: "narrator" }, ...front.beats] } : { ...front, beats: [{ who: "narrator" as const, name: "", t: lead!.t }, ...front.beats] };
@@ -208,6 +218,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const was = new Set(save.story.queue.map((q) => `${q.id}${q.at}`));
     const fresh = out.save.storyMode === "off" ? undefined : out.save.story.queue.find((q) => !was.has(`${q.id}${q.at}`));
     if (!fresh) return tellNotes(out.notes, now.when);
+    // Draft night and the way into camp open by themselves: the news of them waits until they have been read.
+    if (arcade && out.save.player.sight && out.save.story.queue.some((q) => !was.has(`${q.id}${q.at}`) && opensAtOnce(q.id))) setReading(true);
     // Arcade, after a pick: the talk it brought opens at once, and what the card would have said is its first line (job 46).
     if (arcade && picked) {
       setReading(true);
@@ -328,6 +340,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const waits = isTale(scene) && !!s.tale?.open.includes(scene.id);
     if (waits) setLater((was) => [...was, scene.id]);
     if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q))) setReading(false);
+    else if (over && ++run.current >= 3) (setReading(false), go("home"));
   };
   const night = draft ? kit.world.draftNight(save.world) : null;
 
@@ -383,6 +396,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 {waiting.length > 1 && <i>{waiting.length}</i>}
               </button>
             )}
+            {over && scene && !reading && (
+              <button type="button" onClick={() => (haptic("light"), setReading(true))} className="rx-cta mt-2">
+                Go on
+              </button>
+            )}
             {freeBadges > 0 && (
               <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className={arcade ? "cr-ping mt-1.5" : "cr-ping"}>
                 <i className="cr-gem" data-tier={3} aria-hidden />
@@ -401,6 +419,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </span>
               </button>
             )}
+            {arcade && (save.world as { short?: true }).short && <Story at={mainStory(save, kit.world.history(save.world), now.stage)} of={`bb-main-story:${save.sport}:${save.slot}:${save.seed}`} />}
             {did && <Practised did={did} />}
             {next ? (
               <section className="cr-next">
@@ -433,6 +452,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </button>
               </section>
             )}
+            {arcade && <LegacyCard kit={kit} save={save} onOpen={() => go("legacy")} />}
           </>
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} first={first} />}
@@ -624,6 +644,30 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** The main story: how far he is, and the chapter. Said as new when it has just moved. */
+function Story({ at, of }: { at: MainStory; of: string }) {
+  // (What it said last time, so a chapter that has just closed is said as one.)
+  const [{ was, is }, setMoved] = useState(() => ({ was: Number(localStorage.getItem(of) ?? at.pct), is: at.pct }));
+  if (at.pct !== is) setMoved({ was: is, is: at.pct });
+  useEffect(() => localStorage.setItem(of, String(at.pct)), [of, at.pct]);
+  return (
+    <section className="rx-panel relative z-[2] mt-3 p-4" aria-label="Main story">
+      <p className="flex items-baseline justify-between gap-3">
+        <b className="font-display text-[1.5rem] leading-none">Main story</b>
+        <b className="font-display text-[1.5rem] leading-none tabular-nums text-primary">{at.pct}%</b>
+      </p>
+      <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={at.pct}>
+        <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${at.pct}%` }} />
+      </span>
+      <p className="mt-2 text-[15px] leading-snug">
+        {at.pct > was ? `Up ${at.pct - was}%. ` : ""}
+        {at.chapter}
+        {at.waits ? `. ${at.waits}` : ""}
+      </p>
+    </section>
   );
 }
 

@@ -29,9 +29,11 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
+import { along, eyeAt, glide, pick, type Post, VIEW, type View } from "./pile-view";
 import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -50,6 +52,8 @@ import { koGround, koMove, koPride, KNOCKOUTS, readKo, type KoEvent } from "./kn
 import type { FootballMove } from "../athlete/football-data";
 import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { finish } from "@/components/rebuild/athlete/finish";
+import { type Sway, sway } from "@/components/rebuild/athlete/sway";
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
@@ -513,6 +517,8 @@ export class Rig {
         this.man = makeHero(ath, { ap, build, gear: worn, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: worn["shoeC"] ?? c.shoe, accent: worn["trimC"] ?? c.trim, sole: worn["soleC"] ?? "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
+        // (Cloth, shell, skin and shoes: athlete/finish.ts.)
+        if (arcadeFootball()) finish(ath.root);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
@@ -642,8 +648,21 @@ export class Rig {
     [this.lx, this.ly] = to ?? [0, 0];
   }
 
+  /** What hangs on him comes along a moment later (athlete/sway.ts). Null: it is part of him, as ever. */
+  private sway: Sway | null = null;
+  /** Asked for before he is drawn the first time: it is part of his paint. */
+  hangs() {
+    if (arcadeFootball() && this.modelled && this.ath) this.sway ??= sway(this.ath.root);
+  }
+  /** Last thing before a picture, wherever he has been put since his pose was made. `cut`: it has nothing to do with the one before. */
+  sways(dt: number, cut: boolean) {
+    this.sway?.step(dt, cut || this.newDown);
+    this.newDown = false;
+  }
+  private newDown = true;
   /** The same man on a new down: stand him up and put him where he belongs. */
   reset() {
+    this.newDown = true;
     this.lx = this.ly = 0;
     this.seen = false;
     this.act = null;
@@ -977,6 +996,10 @@ export class Rig {
     this.quit(0.28);
   }
   /** Where his chest is (scene). */
+  /** Where one of his joints is drawn (its number in the skeleton); null = he isn't there yet. */
+  joint(b: number): THREE.Vector3 | null {
+    return this.ath?.bones[b]?.getWorldPosition(new THREE.Vector3()) ?? null;
+  }
   chest(out: THREE.Vector3) {
     return this.ath!.bones[BI.chest]!.getWorldPosition(out);
   }
@@ -2474,6 +2497,8 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x05070d);
     canvas.addEventListener("webglcontextlost", paintBack);
+    canvas.addEventListener("webglcontextlost", () => this.recovers && this.chipGone());
+    canvas.addEventListener("webglcontextrestored", () => this.recovers && (this.scene.environment = nightRoom(this.renderer)));
     this.renderer.info.autoReset = false;
     // (For checking a level: scripts/athlete/football/look.ts.)
     const set = (globalThis as { __LOOK?: number }).__LOOK;
@@ -2782,6 +2807,17 @@ export class Stage {
   /** A build is going on; and the first one is through (no picture is drawn before that). */
   private painting = false;
   private ready = false;
+  /** The phone let go of the graphics: this many times (a paint that was being built for the ones before says nothing). */
+  chip = 0;
+  /** Its screen covers the field again when that happens, and waits (play-field.tsx). Else all is drawn anew by the next picture, however long the page stands still for it. */
+  recovers = false;
+  private chipGone() {
+    this.chip++;
+    this.screen++;
+    this.painted = new WeakMap();
+    this.painting = this.ready = this.seen = this.settling = false;
+    this.blank = true;
+  }
   /** Seconds of paint built off the frame so far (the phone report, lib/rebuild/phone-report.ts). */
   private paintSecs = 0;
   facts() {
@@ -2808,12 +2844,15 @@ export class Stage {
   private matsFor(e: Ent, kit: Kit): TeamMats {
     return (kit.swap ? e.side === "d" : e.side === "o") ? this.mats!.a : this.mats!.b;
   }
+  /** Cloth and hair that lag, for the men of this stage. Settled once: a stage that gets slower keeps the paint it has. Not on the light build or the plainest picture. */
+  private readonly lags = arcadeFootball() && !parkField()?.lite && savedTier() < 3;
   private put(e: Ent, kit: Kit) {
     const m = this.matsFor(e, kit);
     const key = arcadeFootball() ? this.keyOf(e, m) : "";
     const kept = key ? this.closet.get(key) : undefined;
     if (kept) (this.closet.delete(key), kept.reset());
     const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
+    if (this.lags) rig.hangs();
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
     this.wore.set(e.id, wearing(e.id));
@@ -3369,6 +3408,52 @@ export class Stage {
   private lay = new Map<string, Line2>();
   /** Who is in the tackle: from its first picture until each is on his feet again. */
   private inPile = new Set<string>();
+  /** The way from the camera to the two on the ground is kept clear, from the hit on. */
+  private gate(sim: PlaySim, men: readonly Body[]): { at: { x: number; y: number }; to: { x: number; y: number } } | null {
+    const two = sim.phase === "done" ? men.filter((m) => this.inPile.has(m.id)) : [], eye = this.camera.position;
+    if (!two.length) return null;
+    return { at: { x: two.reduce((q, m) => q + m.x + m.sx, 0) / two.length, y: two.reduce((q, m) => q + m.y + m.sy, 0) / two.length }, to: { x: eye.x + HALF, y: -eye.z } };
+  }
+  /** After a tackle: where the camera goes to see the two (pile-view.ts), and how far it is. */
+  private spy: { of: PlaySim; to: View; turn: number; up: number; vt: number; vu: number; go: number; vg: number; sx: number; vx: number; look: number } | null = null;
+  /** The camera is where it always is; from here on round the two on the ground, so that nobody stands before them. `ahead` = what it looks at. */
+  private spyPile(sim: PlaySim, dt: number, ahead: THREE.Vector3): void {
+    if (!arcadeFootball() || this.twoPhones || sim.free || sim.phase !== "done" || !sim.result || sim.result.td || this.crowdOf !== sim || Math.abs(this.cam.orbit) > 0.01 || this.atFence) return void (this.spy = null);
+    const s = this.spy?.of === sim ? this.spy : (this.spy = { of: sim, to: { turn: 0, up: 0 }, turn: 0, up: 0, vt: 0, vu: 0, go: 0, vg: 0, sx: 0, vx: 0, look: 0 }), at = this.camera.position, mid = { x: 0, y: 0, z: 0 }, points: { x: number; y: number; z: number }[] = [];
+    for (const id of this.inPile) {
+      for (const b of [0, 4, 9, 15, 19, 23]) {
+        const p = this.rigs.get(id)?.joint(b);
+        if (p) points.push(p);
+      }
+    }
+    if (!points.length) return;
+    for (const p of points) (mid.x += p.x / points.length), (mid.z += p.z / points.length);
+    [s.go, s.vg] = glide(s.go, s.vg, along(mid.z + this.cam.fy), VIEW.along, dt);
+    at.z += s.go;
+    ahead.z += s.go;
+    const half = Math.hypot(at.x - mid.x, at.y, at.z - mid.z) * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
+    [s.sx, s.vx] = glide(s.sx, s.vx, along(mid.x - at.x, half * VIEW.middle), VIEW.across, dt);
+    at.x += s.sx;
+    ahead.x += s.sx;
+    if ((s.look -= dt) <= 0) {
+      s.look = VIEW.again;
+      const others: Post[] = [];
+      for (const [id, r] of this.rigs) {
+        const a = r.joint(0), b = r.joint(4);
+        if (!a || !b || this.inPile.has(id) || LYING.test(r.doing)) continue;
+        if (Math.hypot(a.x - mid.x, a.z - mid.z) < 14) others.push({ a: { x: a.x, y: 0, z: a.z }, b });
+      }
+      // (Never farther out over a side line than it stands anyway: stands, a fence.)
+      const side = Math.max(HALF - 1, Math.abs(at.x));
+      s.to = pick(at, mid, points, others, s.to, (p) => Math.abs(p.x) <= side);
+    }
+    [s.turn, s.vt] = glide(s.turn, s.vt, s.to.turn, VIEW.swing, dt);
+    [s.up, s.vu] = glide(s.up, s.vu, s.to.up, VIEW.rise, dt);
+    if (!s.turn && !s.up && !s.go && !s.sx) return;
+    const p = eyeAt(at, mid, s), q = eyeAt(ahead, mid, { turn: s.turn, up: 0 });
+    at.set(p.x, p.y, p.z);
+    this.camera.lookAt(q.x, q.y, q.z);
+  }
   /** Everybody's step aside in the crowd round the ball (crowd.ts), from the hand-off or the catch until the next line-up. Not in free football, which has a way of its own. */
   private crowd(sim: PlaySim, dt: number, me: string | undefined): Map<string, [number, number]> | null {
     if (!arcadeFootball() || this.twoPhones || sim.free) return (this.crowdOf = null);
@@ -3383,7 +3468,8 @@ export class Stage {
         const [sx, sy] = r.step1;
         if (!sx && !sy) continue;
         const to = goHome(r.step1, dt);
-        if (r.rooted) r.slip(...to);
+        // (In a move with a place of its own the place goes back by what this picture takes off his step, not by all that is left of it.)
+        if (r.rooted) r.slip(to[0] - sx, to[1] - sy);
         back.set(e.id, to);
       }
       return back;
@@ -3412,13 +3498,13 @@ export class Stage {
         }
         this.lay.set(e.id, now);
       } else this.lay.delete(e.id);
-      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
+      men.push({ id: e.id, x: x - sx, y: y - sy, sx, sy, still: (this.inPile.has(e.id) && down) || e.id === has || ((e.id === sim.userDef || e.id === me) && sim.phase !== "done"), lies, room: this.inPile.has(e.id) ? CROWD.ring : undefined, holds: this.twos.length && this.twoWith(e.id) ? this.twoWith(e.id) : r.lock?.foe ?? (r.doing ? (doing.get(`${r.doing}b`) ?? (r.doing.endsWith("b") ? doing.get(r.doing.slice(0, -1)) : undefined)) : undefined) });
     }
     // (Whoever is about to bring him down is let near.)
     const he = has && sim.phase !== "done" ? men.find((m) => m.id === has) : undefined, foes = he ? men.filter((m) => !m.still && !m.lies && !m.holds && sim.byId.get(m.id)?.side !== sim.byId.get(he.id)?.side) : [];
     const gap = (m: Body) => Math.hypot(m.x + m.sx - he!.x - he!.sx, m.y + m.sy - he!.y - he!.sy);
     if (foes.length) foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)).near = CROWD.chase;
-    const by = keepApart(men, dt, { x0: 0, x1: FIELD_W, y0: -sim.o.los - 10, y1: 110 - sim.o.los });
+    const by = keepApart(men, dt, { x0: 0, x1: FIELD_W, y0: -sim.o.los - 10, y1: 110 - sim.o.los }, this.gate(sim, men));
     // (Who stands at its edge looks at them.)
     const two = men.filter((m) => this.inPile.has(m.id) && m.lies);
     if (two.length) {
@@ -4105,7 +4191,7 @@ export class Stage {
         return;
       }
       // (Arcade: the big men let go of each other: a last shove, a step or two apart and out of the way of the ball, and they look round.)
-      if (arcadeFootball() && !r.back && !r.mood && !sim.result?.td && /^(OL|DL)/.test(e.role) && e.pose !== "down" && this.over > 0.12 + (m.seed % 13) / 30) {
+      if (arcadeFootball() && !this.ended && !r.back && !r.mood && !sim.result?.td && /^(OL|DL)/.test(e.role) && e.pose !== "down" && this.over > 0.12 + (m.seed % 13) / 30) {
         const foe = r.locked ? sim.byId.get(r.locked) : undefined;
         const [dx, dy] = foe ? [e.x - foe.x, e.y - foe.y] : [0, 0];
         const d = Math.hypot(dx, dy) || 1;
@@ -4235,6 +4321,7 @@ export class Stage {
     }
     const { plan, n } = this.ways!;
     if (e.pose === "down" && !r.risen) return;
+    if (this.twos.some((p) => p.a === e.id || p.b === e.id)) return;
     // (Two who are going to do one together have somewhere to be.)
     if (this.pair && (this.pair.a === e.id || this.pair.b === e.id)) return;
     // Something of his own coming: he pulls up for it.
@@ -4269,7 +4356,7 @@ export class Stage {
       leg = legs[r.lap];
     }
     // Home, and nobody has called anything yet: he shifts about, never far.
-    if (!leg && !r.doing && this.over - r.lapAt > 1.1 + 2.2 * roll(m.seed, n + r.lap)) {
+    if (!leg && !this.ended && !r.doing && this.over - r.lapAt > 1.1 + 2.2 * roll(m.seed, n + r.lap)) {
       const h = this.home(sim, e);
       const [a, d] = [roll(m.seed, n + r.lap * 3) * Math.PI * 2, 0.5 + 0.6 * roll(m.seed, n + r.lap * 5)];
       legs.push({ ...h, x: h.x + Math.sin(a) * d, y: h.y + Math.cos(a) * d, pace: 1 });
@@ -4327,7 +4414,7 @@ export class Stage {
       if (!r?.real) return [];
       const down = (e.pose === "down" && !r.risen) || r.lying;
       const [vx, vy] = r.drift;
-      return [{ id: e.id, x: r.spot[0], y: r.spot[1], vx, vy, down, fixed: down || (!!r.doing && !r.amble), with: this.pair ? (this.pair.a === e.id ? this.pair.b : this.pair.b === e.id ? this.pair.a : undefined) : undefined }];
+      return [{ id: e.id, x: r.spot[0], y: r.spot[1], vx, vy, down, fixed: down || (!!r.doing && !r.amble), touch: !!this.ended, with: this.ended ? this.twoWith(e.id) : this.pair ? (this.pair.a === e.id ? this.pair.b : this.pair.b === e.id ? this.pair.a : undefined) : undefined }];
     });
     const give = giveWay(men);
     for (const r of this.rigs.values()) r.give = [0, 0];
@@ -4645,7 +4732,54 @@ export class Stage {
    *  there as men walk anywhere after the whistle, and start when both are standing where they belong. */
   private pair: { a: string; b: string; id: string } | null = null;
   private paired = false;
+  /** Career: the last whistle is being seen (last-whistle.ts), and who does something together in it. */
+  private ended: LastWhistle | null = null;
+  private twos: Two[] = [];
+  private endedAt = 0;
+  private twoWith(id: string): string | undefined {
+    const t = this.twos.find((p) => p.a === id || p.b === id);
+    return t && (t.a === id ? t.b : t.a);
+  }
+  /** From here on everybody goes where the end of the game takes him. */
+  private lastWhistle(sim: PlaySim, end: LastWhistle, /** Another field than the picture before: nobody is drawn on it yet. */ cut: boolean) {
+    [this.ended, this.endedAt] = [end, this.over];
+    const men = sim.ents.flatMap((x) => { const o = this.rigs.get(x.id); return o ? [{ id: x.id, side: x.side, role: x.role, seed: o.about(x).seed, x: cut ? x.x : o.spot[0], y: cut ? x.y : o.spot[1], down: (x.pose === "down" && !o.risen) || (!cut && o.lying) }] : []; });
+    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1);
+    this.ways = { of: sim.result!, plan: ways, made: null, n: Math.round(sim.o.los * 7) };
+    this.twos = twos;
+    [this.pair, this.paired] = [null, true];
+    for (const r of this.rigs.values()) {
+      [r.mood, r.moment, r.wild, r.apart, r.halt, r.back] = [null, null, null, false, false, null];
+      [r.lap, r.lapAt, r.said] = [0, this.over, false];
+      // (What he was saying with his arms on his way back is over.)
+      if (r.amble) r.quit();
+    }
+    for (const t of twos) {
+      const [a, b] = [this.rigs.get(t.a)!, this.rigs.get(t.b)!], [near, side] = DUO[t.id]!, T = (a.tall + b.tall) / 2;
+      const wide = (id: string, r: Rig) => clamp((r.about(sim.byId.get(id)!).wt - 240) / 90, 0, 1) * 0.07;
+      const g = ((near + 0.04 + wide(t.a, a) + wide(t.b, b)) * T) / 2, l = side * T;
+      a.back = { x: t.x - g, y: t.y + l, lx: t.x + 9, ly: t.y + l, pace: 5.5 };
+      b.back = { x: t.x + g, y: t.y - l, lx: t.x - 9, ly: t.y - l, pace: 5.5 };
+    }
+  }
+  /** The last whistle's camera: in on the man it is about, from where it is. Null: as the down has it. */
+  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
+    const won = sim.byId.get(end.me)?.side === end.won, e = sim.byId.get(won ? end.hero : end.me);
+    if (!e) return null;
+    const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
+    // (Closer and closer, and slower and slower.)
+    const k = this.ended === end ? Math.exp(-(this.over - this.endedAt) * 1.6) : 1;
+    return { fx: x, fy: y, back: (won ? 8.6 : 7.8) + 4.5 * k, height: (won ? 3.2 : 2.8) + 1.2 * k, ahead: 0, pan: 1, lift: 0, speed: 3, lookUp: 1 };
+  }
   private together(sim: PlaySim, e: Ent, r: Rig): boolean {
+    if (this.ended) {
+      const t = this.twos.find((p) => p.a === e.id || p.b === e.id);
+      if (!t) return false;
+      const both = [this.rigs.get(t.a)!, this.rigs.get(t.b)!];
+      if (!both.every((k) => !k.going && !k.doing && !!k.back && Math.hypot(k.spot[0] - k.back.x, k.spot[1] - k.back.y) < 0.6 && Math.abs(turn(k.heading, Math.atan2(k.back.lx - k.back.x, k.back.ly - k.back.y))) < 0.35)) return false;
+      for (const k of both) k.show(t.id, { in: 0.2, out: 0.35, ground: { x: k.back!.x, y: k.back!.y, face: Math.atan2(k.back!.lx - k.back!.x, k.back!.ly - k.back!.y) } });
+      return true;
+    }
     if (!this.paired && this.over > 2.2 && this.over < 6 && (sim.result?.td || r.last["cheer"]) && r.last[sim.result?.td ? "td" : "cheer"] && (e.pose !== "down" || r.risen)) {
       const id = duo2(r.about(e), this.when(sim, r), r.last["duo"]);
       let near = 6;
@@ -5382,6 +5516,8 @@ export class Stage {
    * paint counts as new when its material is new or its key (customProgramCacheKey) has changed.
    */
   private aheadOf(sim: PlaySim): THREE.Object3D[] | null {
+    // (Nothing can be built while the graphics are gone.)
+    if (this.recovers && this.lost) return null;
     const late = this.late;
     late.length = 0;
     const fresh = this.fresh;
@@ -5402,8 +5538,9 @@ export class Stage {
     if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
       this.painting = true;
       const began = performance.now();
-      const these = fresh.slice();
+      const these = fresh.slice(), chip = this.chip;
       const done = () => {
+        if (chip !== this.chip) return;
         for (const [x, key] of these) this.painted.set(x, key);
         this.painting = false;
         this.paintSecs += (performance.now() - began) / 1000;
@@ -5428,8 +5565,9 @@ export class Stage {
     this.toGo = o.toGo;
     if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
     this.now = o.clock;
+    const cut = sim !== this.sim;
     this.over = sim.result ? this.over + dt : 0;
-    if (!sim.result) [this.pair, this.paired, this.ways] = [null, false, null];
+    if (!sim.result) [this.pair, this.paired, this.ways, this.ended, this.twos] = [null, false, null, null, []];
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
     if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size + this.toMake.length !== sim.ents.length) {
@@ -5447,6 +5585,7 @@ export class Stage {
       if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id) && this.wore.get(e.id) === wearing(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
+    if (o.last && this.ended !== o.last && this.real && sim.result) this.lastWhistle(sim, o.last, cut);
     // (Not with a kicker out there, nor while a man walks off between plays: career.)
     this.waiting = arcadeFootball() && this.real && !!o.plain && sim.phase === "pre" && !sim.result && !sim.byId.has("K") && !sim.ents.some((e) => e.pose === "run") ? { up: this.cameUp && !o.star, but: o.star ? o.me : undefined } : null;
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
@@ -5502,6 +5641,7 @@ export class Stage {
     this.camera.up.set(0, 1, 0);
     if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
     else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
+    this.spyPile(sim, dt, new THREE.Vector3(panX, c.lookUp, -(c.fy + c.side * c.ahead)));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
@@ -6085,6 +6225,8 @@ export class Stage {
       this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, o.star ? 9 : dt, hit);
     }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
+    // (The shot after a score can look back at him: the back light then stands behind the lens, so it is turned down or it burns white cloth flat.)
+    if (arcadeFootball() && sim.result?.td && this.camera.getWorldDirection(_b1).z * this.cam.side > 0) this.rimLight.intensity *= 0.45;
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
     // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
@@ -6095,6 +6237,8 @@ export class Stage {
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
     // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
+    // (Hems, sleeves and long hair: when everybody is where this picture has him.)
+    if (this.lags) for (const r of this.rigs.values()) r.sways(dt, cut);
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
     // (Nothing more is asked of the chip while the first picture is on its way through it.)
     this.blank = !late || this.settling;

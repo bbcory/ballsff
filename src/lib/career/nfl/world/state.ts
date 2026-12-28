@@ -6,6 +6,7 @@ import type { Player } from "@/lib/rebuild/types";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { MateBook } from "../../box";
 import type { BoxScore, DraftPick, Person, SeasonLine, Squad, Stage, Guy } from "../../contract";
+import type { Prospect } from "../../prospect";
 import type { TaleWorld } from "../tale/friend";
 import type { Rec } from "./league";
 
@@ -137,6 +138,8 @@ export interface PreState {
   /** How each combine event went when he played it, 0…100. */
   scores?: Record<string, number>;
   interviews: Record<string, number>;
+  /** What he answered in each team's room (tale/call.ts reads it back to him). */
+  said?: Record<string, string>;
   workouts: string[];
   agent?: string;
   showcase?: SchedGame;
@@ -191,6 +194,12 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** Made since the mends from two whole readings: a quiet offseason is one screen. */
+  sight?: true;
+  /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
+  short?: true;
+  /** Made since Dec 28, 2026: a title is filed once, and nobody but him signs his contract. Missing: as it always was. */
+  own?: true;
   /** Where each rotating line is up to (run.ts turn). */
   said?: Record<string, number>;
   v: number;
@@ -202,6 +211,8 @@ export interface NflWorld {
   year: number;
   stage: Stage;
   origin: string;
+  /** Careers where nobody picked an origin (`origin` is "open"): his nights and the name they gave him. */
+  prospect?: Prospect;
   /** Counts every action, so seeds never repeat. */
   n: number;
   /** How many people follow him. */

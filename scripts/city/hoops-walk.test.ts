@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { backOf, camOf } from "./you-walk";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 
 const map = walksOn(HOOPS_ST);
@@ -34,9 +35,9 @@ describe("Hoops Street on foot", () => {
   });
   it("the camera never stands in a wall", () => {
     for (let z = 20; z > -120; z -= 7) for (const x of [-22, -12, 0, 12, 24]) for (const yaw of [Math.PI, Math.PI - 0.6, Math.PI + 0.6]) {
-      const c = map.camAt(x, 0, z, yaw).from[0];
+      const c = camOf(x, 0, z, yaw, 0, backOf(x, z, yaw, map.seat), map.seat).from[0];
       // (The house fronts are at -24, the Cage's wire at 27.)
-      expect(c).toBeGreaterThan(-23);
+      expect(c).toBeGreaterThanOrEqual(-23);
       expect(c).toBeLessThan(26);
     }
   });

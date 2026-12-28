@@ -10,6 +10,8 @@
 import type { Outfit } from "@/components/park/clothes/wear";
 import { mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../contract";
+import { AGENTS } from "../nfl/world/predraft";
+import { castName } from "../nfl/world/run";
 import { born, faceOf, HERS_FACE, HERS_SHAPE, inMood, parentFace, wear, type TaleFace } from "./faces";
 
 const [INK, CREAM, WHITE, SAND, NAVY, SLATE, COAL, BROWN, ASH] = ["#20242c", "#f3e6cc", "#f4f4f0", "#d8c39a", "#27324f", "#5d6673", "#3a3f49", "#6d4a35", "#8b919c"];
@@ -19,6 +21,7 @@ const WALK: Shoe = ["court", COAL, COAL, INK], LIGHT: Shoe = ["runner", WHITE, W
 const bare: [Outfit["hat"], string, string] = ["none", INK, CREAM];
 
 // ── coaches: his own of every year, each in his team's color (`TEAM` is put on in `whoIs`) ──
+type Hair = Parameters<typeof born>[0]["hair"];
 const TEAM = "#000001";
 const COACHES: readonly TaleFace[] = [
   { id: "coach-1", name: "Coach", ht: 72, wt: 222, num: "",
@@ -73,7 +76,104 @@ const kid = (grown: boolean): TaleFace => ({ id: grown ? "kid-grown" : "kid", na
     hair: [grown ? "afrofade" : "miniafro", DARK], beard: [grown ? "shadow" : "none", DARK], brow: [7, DARK], eye: "#4a2a16", ...(grown ? {} : { shape: { shoulders: 0.82, chest: 0.86, waist: 0.92, arms: 0.88, legs: 0.92, neck: 0.8 } }) }),
   wear: { usual: wear(["tee", "#f0b84a", CREAM], ["shorts", NAVY, CREAM], ["hightop", "#e8735a", "#e8735a", WHITE], bare, { socks: "high", sockC: WHITE }) } });
 
-export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true)];
+// ── the football rookie season's own people (nfl/tale/rookie.ts) ──
+const man = (id: string, name: string, ht: number, wt: number, look: Parameters<typeof born>[0], usual: Outfit, num = ""): TaleFace => ({ id, name, ht, wt, num, ...(num ? { game: { game: num } } : {}), look: born(look), wear: { usual } });
+const HOUSE = wear(["polo", SLATE, WHITE], ["longs", SAND, BROWN], WALK, bare);
+/** Two who play, the rest who don't. */
+const CRANDALL = man("crandall", "Crandall", 74, 228, { skin: "#a87450", head: "e", frame: "thick", face: { age: 0.7, fold: 0.4, bags: 0.5 }, hair: ["buzz", DARK], beard: ["circle", DARK], brow: [4, DARK], eye: "#2a1509" }, HOUSE, "54");
+const SUT = man("sut", "Sut", 72, 196, { skin: "#d9a684", head: "l", frame: "lean", face: { age: -0.3, eyes: 0.2, smile: 0.1 }, hair: ["messy", "#4f3322"], beard: ["shadow", "#4f3322"], brow: [3, GRAY], eye: "#4a6a7a" }, HOUSE, "83");
+const MULGREW = man("mulgrew", "Coach Mulgrew", 70, 204, { skin: "#d5a27c", head: "h", frame: "soft", flesh: { belly: 0.4 }, face: { age: 0.7, bags: 0.5, fold: 0.5 }, hair: ["crew", SALT], beard: ["mustache", SALT], brow: [6, GRAY], eye: "#4a6a7a" }, wear(["zipped", INK, ASH], ["track", INK, ASH], LIGHT, ["cap", INK, ASH]));
+const HOLLINGS = man("hollings", "Coach Hollings", 75, 210, { skin: "#5f3a26", head: "b", frame: "lean", face: { age: 0.8, fold: 0.6, brow: 0.3, smile: -0.2 }, hair: ["bald", DARK], beard: ["none", DARK], brow: [4, DARK], eye: "#2a1509" }, wear(["polo", NAVY, WHITE], ["longs", INK, ASH], LIGHT, bare, { glasses: "round", glassC: INK }));
+const MARI = man("mari", "Mari", 65, 140, { skin: "#c78d63", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.3, smile: 0.2 }, hair: ["long", DARK], beard: ["none", DARK], brow: [5, DARK], eye: "#2a1509", shape: HERS_SHAPE }, wear(["polo", CREAM, NAVY], ["track", NAVY, CREAM], LIGHT, bare));
+const HAROLD = man("harold", "Harold", 68, 182, { skin: "#8d5a3c", head: "t", frame: "natural", face: { age: 0.95, fold: 0.7, bags: 0.7 }, hair: ["crew", SALT], beard: ["stubble", SALT], brow: [6, GRAY], eye: "#4a2a16" }, wear(["ltee", ASH, INK], ["longs", BROWN, SAND], WALK, bare));
+const BARBER = man("barber", "The barber", 71, 190, { skin: "#6f442d", head: "m", frame: "natural", face: { age: 0.5, smile: 0.4 }, hair: ["twistfade", "#15110f"], beard: ["circle", "#15110f"], brow: [0, "#15110f"], eye: "#2a1509" }, wear(["tee", CREAM, NAVY], ["jeans", INK, SAND], WALK, bare));
+const CHAIR = man("chair", "Chair Two", 73, 232, { skin: "#a87450", head: "p", frame: "thick", flesh: { belly: 0.5 }, face: { age: 0.6, smile: -0.2 }, hair: ["buzz", GRAY], beard: ["mustache", GRAY], brow: [7, DARK], eye: "#4a2a16" }, wear(["jacket", BROWN, SAND], ["jeans", NAVY, SAND], WALK, ["cap", BROWN, SAND]));
+const PLAYERS = [CRANDALL, SUT];
+const ROOKIE_STAFF = [MULGREW, HOLLINGS, MARI, HAROLD, BARBER, CHAIR];
+
+// ── football's chapter 1 (nfl/tale/call.ts): declaring to draft night. Ids are the lines' own `who`. ──
+const SUIT = (jacket: string, shirt: string, more: Partial<Outfit> = {}) => wear(["jacket", jacket, shirt], ["longs", INK, ASH], WALK, bare, more);
+/** Cold hands and a form. */
+const PRUETT = man("Doc Pruett", "Doc Pruett", 66, 138, { skin: "#dcae8c", head: "f", frame: "lean", face: { ...HERS_FACE, age: 0.65, fold: 0.5, smile: -0.3, lids: 0.3 }, hair: ["long", GRAY], beard: ["none", GRAY], brow: [5, GRAY], eye: "#4a6a7a", shape: HERS_SHAPE }, wear(["jacket", WHITE, SLATE], ["track", NAVY, ASH], LIGHT, bare, { glasses: "round", glassC: SLATE }));
+/** A watch in each hand. */
+const RUSK = man("Rusk", "Rusk", 70, 176, { skin: "#d08f62", head: "t", frame: "lean", face: { age: 0.75, fold: 0.6, cheeks: -0.4, smile: -0.2 }, hair: ["crew", GRAY], beard: ["none", GRAY], brow: [9, GRAY], eye: "#4a6a7a", marks: { rough: 0.6, blush: 0.4 } }, wear(["zipped", "#2e4a6b", WHITE], ["track", INK, WHITE], LIGHT, ["cap", WHITE, "#2e4a6b"]));
+const SPOTTER = man("Spotter", "Spotter", 72, 255, { skin: "#8d5a3c", head: "e", frame: "thick", face: { age: 0.2, open: 0.4, smile: 0.5, jaw: 0.3 }, hair: ["shaved", DARK], beard: ["beard", DARK], brow: [8, DARK], eye: "#2a1509" }, wear(["tank", INK, ASH], ["shorts", COAL, ASH], LIGHT, bare));
+const RECEIVER = man("Receiver", "Receiver", 72, 190, { skin: "#603a26", head: "g", frame: "cut", face: { age: -0.5, smile: 0.2, eyes: 0.15 }, hair: ["cornrows", "#15110f"], beard: ["none", "#15110f"], brow: [0, "#15110f"], eye: "#2a1509" }, wear(["ltee", "#f0b84a", INK], ["shorts", INK, ASH], LIGHT, bare));
+/** Has been told he was rude. */
+const ABEL = man("Mr. Abel", "Mr. Abel", 69, 210, { skin: "#d9a684", head: "r", frame: "soft", flesh: { belly: 0.4 }, face: { age: 0.95, bags: 0.7, fold: 0.7, brow: 0.3, smile: -0.4 }, hair: ["straight", SALT, "back"], beard: ["none", SALT], brow: [8, SALT], eye: "#4a6a7a", marks: { blush: 0.5 } }, wear(["polo", "#7d332c", CREAM], ["longs", SAND, BROWN], WALK, bare, { glasses: "round", glassC: BROWN }));
+const HEAD = man("Head coach", "Head coach", 74, 218, { skin: "#a87450", head: "k", frame: "natural", face: { age: 0.55, fold: 0.4, lids: 0.45, smile: -0.35, jaw: 0.3 }, hair: ["sidepart", DARK], beard: ["shadow", DARK], brow: [4, DARK], eye: "#4a2a16", marks: { rough: 0.3 } }, wear(["zipped", INK, WHITE], ["longs", SLATE, INK], WALK, bare));
+const CLIPBOARD = man("Woman with a clipboard", "Woman with a clipboard", 67, 145, { skin: "#6f442d", head: "j", frame: "slight", face: { ...HERS_FACE, age: 0.3, smile: -0.1, lids: 0.2 }, hair: ["longbraids", "#15110f"], beard: ["none", "#15110f"], brow: [5, "#15110f"], eye: "#2a1509", shape: HERS_SHAPE }, wear(["polo", CREAM, NAVY], ["longs", INK, ASH], WALK, bare, { glasses: "round", glassC: INK }));
+/** Somebody's: everything on him was bought for him. */
+const SON = man("Somebody's son", "Somebody's son", 71, 165, { skin: "#dcae8c", head: "a", frame: "slight", face: { age: -0.4, smile: 0.35, jaw: -0.3, ears: 0.4 }, hair: ["slick", "#74502f"], beard: ["none", "#74502f"], brow: [3, "#74502f"], eye: "#4a6a7a" }, wear(["polo", WHITE, "#e8735a"], ["longs", SAND, BROWN], WALK, bare));
+/** One man from a club, in shoes that are wrong for grass. */
+const THE_MAN = man("The man", "The man", 72, 200, { skin: "#c78d63", head: "c", frame: "natural", face: { age: 0.6, fold: 0.4, smile: -0.1, brow: 0.2 }, hair: ["slick", "#35231a"], beard: ["shadow", "#35231a"], brow: [6, "#35231a"], eye: "#4a2a16" }, SUIT(COAL, WHITE));
+const DESK = man("Desk", "Desk", 64, 150, { skin: "#c78d63", head: "h", frame: "soft", face: { ...HERS_FACE, age: 0.55, fold: 0.4, smile: 0.25, lids: 0.35 }, hair: ["bigcurl", "#4f3322"], beard: ["none", "#4f3322"], brow: [5, "#4f3322"], eye: "#4a2a16", shape: HERS_SHAPE }, wear(["ltee", "#d98a7c", CREAM], ["jeans", NAVY, SAND], WALK, bare, { glasses: "round", glassC: BROWN }));
+/** Does the money. */
+const KOVAL = man("Mr. Koval", "Mr. Koval", 68, 172, { skin: "#d5a27c", head: "l", frame: "slight", face: { age: 0.7, cheeks: -0.3, lids: 0.2, smile: -0.15 }, hair: ["bald", DARK], beard: ["none", DARK], brow: [3, "#35231a"], eye: "#2a1509" }, SUIT(NAVY, WHITE, { glasses: "round", glassC: INK }));
+const DOUG = man("Doug", "Doug", 73, 225, { skin: "#d9a684", head: "p", frame: "thick", flesh: { belly: 0.3 }, face: { age: 0.45, smile: 0.1, jaw: 0.2 }, hair: ["messy", "#8a4526"], beard: ["circle", "#8a4526"], brow: [8, "#74502f"], eye: "#4a6a7a", marks: { freckles: 0.6, blush: 0.4 } }, wear(["zipped", "#69704a", SAND], ["track", COAL, ASH], LIGHT, bare));
+const CALL_PEOPLE = [PRUETT, RUSK, SPOTTER, RECEIVER, ABEL, HEAD, CLIPBOARD, SON, THE_MAN, DESK, KOVAL, DOUG];
+// ── the three agents: which one he has is told by his name (nfl/world/run.ts castName) ──
+const AGENT_FACES: Readonly<Record<string, TaleFace>> = {
+  deal: man("agent-deal", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.4, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
+  brand: man("agent-brand", "Your agent", 68, 142, { skin: "#d9a684", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.15, smile: 0.7 }, hair: ["long", "#8a4526"], beard: ["none", "#8a4526"], brow: [5, "#74502f"], eye: "#4a6a7a", shape: HERS_SHAPE }, SUIT("#e8735a", CREAM)),
+  steady: man("agent-steady", "Your agent", 72, 205, { skin: "#a87450", head: "r", frame: "natural", flesh: { belly: 0.25 }, face: { age: 0.8, fold: 0.5, bags: 0.5, smile: 0.2 }, hair: ["crew", GRAY], beard: ["stubble", GRAY], brow: [6, GRAY], eye: "#4a2a16" }, SUIT(BROWN, SAND)),
+};
+
+// ── everybody else who speaks: a face of their own for each, so that no name is ever given whatever body comes (a child got a grown man's) ──
+/** A child is a child: small, round in the face, narrow in the shoulders. */
+const child = (id: string, name: string, skin: string, head: string, hair: Hair, usual: Outfit, her = false): TaleFace => ({ id, name, ht: 54, wt: 72, num: "",
+  look: born({ skin, head, frame: "soft", face: { ...(her ? HERS_FACE : {}), eyes: 0.6, open: 0.4, jaw: -0.4, brow: -1, nose: -0.5, nlen: -0.5, headl: -0.3, age: -1, smile: 0.3 }, hair, beard: ["none", hair[1]], brow: [her ? 5 : 7, hair[1]], eye: "#4a2a16", shape: { shoulders: 0.82, chest: 0.86, waist: 0.92, arms: 0.88, legs: 0.92, neck: 0.86 } }),
+  wear: { usual } });
+/** A grown one: age 0 is about twenty-five, 1 is old. */
+const grown = (id: string, name: string, ht: number, wt: number, skin: string, head: string, hair: Hair, age: number, usual: Outfit, more: { her?: boolean; beard?: string; frame?: Parameters<typeof born>[0]["frame"]; num?: string } = {}): TaleFace =>
+  man(id, name, ht, wt, { skin, head, frame: more.frame ?? (more.her ? "slight" : "natural"), face: { ...(more.her ? HERS_FACE : {}), age, fold: Math.max(0, age - 0.2), bags: Math.max(0, age - 0.4), smile: 0.1 }, hair, beard: [more.beard ?? "none", hair[1]], brow: [more.her ? 5 : 6, hair[1]], eye: "#2a1509", ...(more.her ? { shape: HERS_SHAPE } : {}) }, usual, more.num ?? "");
+const PLAIN = (top: Outfit["top"], color: string, trim: string, low: Outfit["low"] = "jeans", more: Partial<Outfit> = {}) => wear([top, color, trim], [low, low === "jeans" ? NAVY : COAL, SAND], WALK, bare, more);
+/** By the id the lines give them. Those in a uniform have a number. */
+const UNIFORMED = [
+  grown("Perry", "Perry", 77, 205, "#8d5a3c", "g", ["twistfade", "#15110f"], -0.5, PLAIN("hoodie", SLATE, WHITE), { num: "3", frame: "cut" }),
+  grown("A kid", "A kid", 76, 195, "#d9a684", "a", ["messy", "#4f3322"], -0.6, PLAIN("tee", "#4a6a5a", CREAM), { num: "24", frame: "lean" }),
+  grown("A rookie", "A rookie", 78, 210, "#603a26", "m", ["cornrows", "#15110f"], -0.5, PLAIN("hoodie", INK, ASH, "track"), { num: "9", frame: "cut" }),
+  grown("The rookie", "The rookie", 74, 215, "#c78d63", "c", ["buzz", "#35231a"], -0.5, PLAIN("hoodie", SLATE, WHITE, "track"), { num: "41", frame: "cut" }),
+  grown("A teammate", "A teammate", 77, 225, "#a87450", "r", ["shaved", "#15110f"], 0.2, PLAIN("zipped", INK, ASH, "track"), { num: "17", beard: "circle" }),
+  grown("Dooley", "Dooley", 76, 312, "#d9a684", "p", ["buzz", "#8a4526"], 0.25, PLAIN("tee", "#69704a", SAND, "longs"), { num: "68", beard: "beard", frame: "thick" }),
+  grown("Vickery", "Vickery", 74, 214, "#dcae8c", "o", ["sidepart", "#74502f"], -0.35, PLAIN("polo", NAVY, WHITE, "longs"), { num: "14" }),
+];
+const EXTRAS: readonly TaleFace[] = [
+  child("A boy with cereal", "A boy with cereal", "#c78d63", "q", ["curly", "#35231a"], wear(["tee", "#f0b84a", CREAM], ["shorts", NAVY, CREAM], WALK, bare)),
+  child("A girl in the front row", "A girl in the front row", "#8d5a3c", "f", ["longbraids", "#15110f"], wear(["ltee", "#d98a7c", CREAM], ["jeans", NAVY, SAND], LIGHT, bare), true),
+  child("A child you don't know", "A child you don't know", "#d9a684", "a", ["messy", "#74502f"], wear(["hoodie", "#4a6a7a", CREAM], ["jeans", INK, SAND], LIGHT, bare)),
+  grown("quade", "Quade", 79, 236, "#6f442d", "b", ["bald", "#241812"], 0.6, PLAIN("zipped", "#6a2f4a", CREAM, "longs"), { beard: "circle" }),
+  grown("oduya", "Mr. Oduya", 70, 184, "#5f3a26", "h", ["crew", SALT], 0.75, SUIT(NAVY, WHITE, { glasses: "round", glassC: INK }), { beard: "mustache" }),
+  grown("ray", "Cousin Ray", 72, 228, "#a87450", "e", ["shaved", "#15110f"], 0.25, PLAIN("tee", "#a5533c", CREAM, "shorts", { hat: "cap", hatA: INK, hatB: CREAM }), { beard: "stubble", frame: "thick" }),
+  grown("farrell", "Ms. Farrell", 66, 148, "#d5a27c", "f", ["bigcurl", "#8a4526"], 0.55, SUIT("#4a4f5c", CREAM, { glasses: "round", glassC: BROWN }), { her: true }),
+  grown("middle", "Middle pullover", 73, 205, "#d9a684", "l", ["buzz", "#74502f"], 0.35, PLAIN("zipped", SLATE, WHITE, "longs")),
+  grown("left", "Left pullover", 69, 170, "#8d5a3c", "j", ["sidepart", "#15110f"], 0.15, PLAIN("zipped", COAL, ASH, "longs", { glasses: "round", glassC: INK })),
+  grown("The man with the lanyard", "The man with the lanyard", 71, 200, "#d08f62", "t", ["slick", "#35231a"], 0.45, PLAIN("polo", NAVY, WHITE, "longs")),
+  grown("The man beside you", "The man beside you", 70, 215, "#d5a27c", "h", ["straight", SALT, "back"], 0.8, PLAIN("ltee", "#69704a", SAND, "longs"), { frame: "soft" }),
+  grown("Man in chair three", "Man in chair three", 69, 178, "#603a26", "k", ["bald", "#241812"], 0.9, PLAIN("polo", BROWN, CREAM, "longs", { glasses: "round", glassC: BROWN }), { beard: "stubble" }),
+  grown("A writer", "A writer", 70, 165, "#d9a684", "k", ["messy", "#4f3322"], 0.4, SUIT(BROWN, SAND, { glasses: "round", glassC: BROWN }), { beard: "shadow" }),
+  grown("Man with a tape", "Man with a tape", 72, 190, "#c78d63", "c", ["crew", GRAY], 0.65, wear(["jacket", "#69704a", SAND], ["cargo", BROWN, SAND], WALK, ["cap", BROWN, SAND]), { beard: "stubble" }),
+  grown("The painter", "The painter", 68, 150, "#8d5a3c", "j", ["manbun", "#15110f"], 0.3, wear(["ltee", CREAM, SLATE], ["cargo", "#4a6a7a", CREAM], WALK, ["bucket", CREAM, SLATE])),
+  grown("Man with oranges", "Man with oranges", 67, 160, "#a87450", "t", ["straight", SALT], 0.95, PLAIN("jacket", SLATE, CREAM, "longs", { bag: "yes", bagC: BROWN }), { beard: "mustache" }),
+  grown("A radio man", "A radio man", 71, 205, "#dcae8c", "r", ["sidepart", GRAY], 0.6, PLAIN("polo", "#a5533c", CREAM, "longs"), { beard: "circle" }),
+  grown("A man with a brochure", "A man with a brochure", 73, 195, "#d9a684", "o", ["slick", "#94693a"], 0.35, SUIT("#4a6a7a", WHITE)),
+  grown("The chairwoman", "The chairwoman", 65, 142, "#6f442d", "j", ["curly", GRAY], 0.75, SUIT("#6a2f4a", CREAM, { chain: "gold" }), { her: true }),
+  grown("The chairman", "The chairman", 71, 200, "#dcae8c", "l", ["straight", SALT, "back"], 0.9, SUIT(INK, WHITE)),
+  grown("The manager", "The manager", 68, 148, "#c78d63", "h", ["long", "#35231a"], 0.45, SUIT(SLATE, CREAM), { her: true }),
+  grown("A voice from the league", "A voice from the league", 72, 190, "#8d5a3c", "m", ["crew", SALT], 0.6, SUIT(NAVY, CREAM)),
+  grown("Woman", "Woman", 65, 140, "#d08f62", "f", ["wavy", "#4f3322"], 0.4, PLAIN("jacket", "#4a6a5a", CREAM), { her: true }),
+  grown("The new caller", "The new caller", 73, 188, "#a87450", "p", ["afrofade", "#15110f"], 0.05, PLAIN("zipped", "#4a4f5c", CREAM), { beard: "shadow" }),
+  grown("Ms. Orr", "Ms. Orr", 67, 150, "#603a26", "f", ["miniafro", "#241812"], 0.45, SUIT("#27324f", CREAM, { glasses: "round", glassC: INK }), { her: true }),
+  grown("A man from the stadium", "A man from the stadium", 70, 210, "#d5a27c", "e", ["buzz", "#77726c"], 0.55, PLAIN("polo", "#4a6a5a", WHITE, "longs"), { frame: "thick" }),
+  grown("The bus driver", "The bus driver", 69, 205, "#a87450", "e", ["buzz", "#77726c"], 0.6, PLAIN("zipped", SLATE, WHITE, "longs"), { beard: "circle" }),
+  grown("The GM", "The GM", 72, 195, "#d9a684", "r", ["sidepart", "#35231a"], 0.55, SUIT("#3a3f49", WHITE, { glasses: "round", glassC: SLATE })),
+  grown("A man you have never met", "A man you have never met", 69, 176, "#8d5a3c", "g", ["curly", "#35231a"], 0.3, PLAIN("ltee", "#8b919c", INK)),
+];
+/** Two of them are people the story has already made. */
+const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };
+const BY_ID = new Map([...UNIFORMED, ...EXTRAS].map((f) => [f.id, f]));
+
+export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true), ...PLAYERS, ...ROOKIE_STAFF, ...CALL_PEOPLE, ...UNIFORMED, ...EXTRAS, ...Object.values(AGENT_FACES)];
 
 /** First names the story gives to women (story/engine.ts); everybody else on its list is a man. */
 export const HERS = new Set(["Dana", "Renee", "Carla", "Denise", "Monica", "Tamika", "Elena", "Janelle", "Patrice", "Nadia", "Bianca", "Gwen", "Yolanda", "Sofia"]);
@@ -116,7 +216,20 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (football && id === "friend") return uniform(faceOf("manny")!);
   if (id === "tull") return uniform(TULL);
   if (id === "tre") return uniform(TRE);
-  if (id === "bell" || id === "tay") return uniform(faceOf(id)!);
+  if (PLAYERS.some((x) => x.id === id)) return uniform(PLAYERS.find((x) => x.id === id)!);
+  const staff = ROOKIE_STAFF.find((x) => x.id === id);
+  if (staff) return as(staff, staff.wear["usual"], false);
+  const call = football ? CALL_PEOPLE.find((x) => x.id === id) : undefined;
+  if (call) return as(call, call.wear["usual"], false);
+  if (football && (id === "agent" || id === "Your agent")) {
+    const seed = (save.world as { seed?: number } | undefined)?.seed ?? save.seed;
+    const f = AGENT_FACES[AGENTS.find((a) => castName(seed, "agent", a.id) === (id === "agent" ? name : save.tale?.people["agent"]?.name))?.id ?? "steady"]!;
+    return as(f, f.wear["usual"], false);
+  }
+  if (id === "bell" || id === "tay" || id === "dez" || id === "nickel" || id === "dell") return uniform(faceOf(id)!);
+  // Everybody with no other place here.
+  const extra = BY_ID.get(id) ?? SAME[id];
+  if (extra) return UNIFORMED.includes(extra) ? uniform(extra) : as(extra, extra.wear["usual"], false);
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {
     const f = parentFace({ look: p.look, ht: p.body.ht }, /dad/i.test(id === "parent" ? name : id) ? "dad" : "mom", save.seed);
@@ -124,6 +237,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   }
   if (id === "friend.mom") return as(faceOf("reyes")!, undefined, false);
   // People of the town and the papers.
+  // (Once she is on a team she is grown: nba/tale/roster.ts puts her on the floor.)
+  if (id === "junie" && (save.world as { tale?: { chair?: { jn?: unknown } } } | undefined)?.tale?.chair?.jn) return uniform(faceOf("junie-grown")!);
   if (id === "amos" || id === "junie" || id === "lou") return as(faceOf(id)!, undefined, false);
   if (id === "kid") { const g = p.age >= 22; return g ? { ...uniform(kid(true)), mate: p.age >= 29 } : as(kid(false), undefined, false); }
   if (id === "dunn") return as(DUNN, undefined, false);
@@ -134,7 +249,7 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (COACH.test(`${id} ${name}`)) {
     // (Three men for three stages: high school's, the college's who made the promise, the club's. Which is which, the career's seed says.)
     const at = (save.world as { stage?: string } | undefined)?.stage;
-    const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" ? 1 : 2;
+    const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" || at === "predraft" ? 1 : 2;
     const f = COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!;
     const on = f.wear["usual"]!, usual = { ...on, topA: on.topA === TEAM ? team : on.topA, hatA: on.hatA === TEAM ? team : on.hatA };
     return as({ ...f, wear: { usual } }, usual, true);
