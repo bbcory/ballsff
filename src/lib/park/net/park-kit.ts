@@ -261,7 +261,7 @@ export class SquadCopy implements LinkCopy {
     // (A seat of the other team, 3 to 5, is found by its own man in `apply`: the game's one player is a squad man.)
     const mine = seat < AWAY ? setup.squad[setup.seats[seat] ?? -1] : undefined;
     if (this.sim.career && mine) this.sim.career.id = mine.id;
-    this.link = new GuestLink(this.sim, 0);
+    this.link = new GuestLink(this.sim, 0, true);
     this.buttons = new EarlyButtons(this.sim);
   }
   /** This seat's man. */
@@ -430,7 +430,7 @@ export class SquadCopy implements LinkCopy {
     this.threw = null;
     this.off = [0, 0];
     this.ball = [0, 0];
-    this.link = new GuestLink(this.sim, 0);
+    this.link = new GuestLink(this.sim, 0, true);
   }
 }
 
