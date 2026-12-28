@@ -55,13 +55,16 @@ void main() {
   if ( uMow > 1.5 && uMow < 2.5 ) { float c2 = bands( p.x / 5.33 + 40.5, f.x / 10.6 + 0.012 ); s = s * c2 + ( 1.0 - s ) * ( 1.0 - c2 ); }
   if ( uMow > 2.5 ) s = bands( ( p.y + p.x * 0.42 ) / 5.0 + 40.0, ( f.y + f.x * 0.42 ) / 10.0 + 0.012 );
   float lean = s * 2.0 - 1.0;
-  vec3 grass = mix( uGrassB, uGrassA, s * 0.5 + 0.25 ) * ( 1.0 + lean * V.z * 0.3 );
+  vec3 grass = mix( uGrassB, uGrassA, s * 0.86 + 0.07 ) * ( 1.0 + lean * ( 0.07 + V.z * 0.3 ) );
   // Tone: a little yellower here, a little bluer there; a little worn down the middle, where the game is played.
   grass *= vec3( 1.0 + tone * 0.62, 1.0 + tone * 0.3, 1.0 - tone * 0.16 );
   float worn = smoothstep( 0.02, 0.3, tone + 0.1 * exp( - ax * ax / 60.0 ) ) * exp( - ax * ax / 190.0 ) * inside;
   grass = mix( grass, vec3( 0.155, 0.185, 0.062 ), worn * 0.3 );
   // The blades: lit tips, dark between them. The strips that lean away show more tip.
-  grass *= ( 0.44 + 0.66 * thick + 0.16 ) * ( 1.0 + bl * ( 1.6 + 0.3 * lean * V.z ) );
+  // (Close by one sees into it: the roots go deep and cool, the tips warm.)
+  float deep = calm * smoothstep( 46.0, 12.0, vFar );
+  grass *= ( 0.44 + 0.66 * thick + 0.16 ) * ( 1.0 + bl * ( 1.6 + 0.9 * deep + 0.3 * lean * V.z ) );
+  grass *= mix( vec3( 1.0 ), mix( vec3( 0.82, 0.9, 1.04 ), vec3( 1.2, 1.12, 0.84 ), smoothstep( -0.16, 0.2, bl ) ), deep * 0.8 );
   // Clumps a few yards across, so the eye has something to judge the distance by.
   grass *= 1.0 + ( texture2D( uTurf, p / 17.0 + 0.53 ).b - 0.5 ) * 0.55;
   // Shine: a wide soft glare where the grass lies toward the lamps, strongest at a low angle, broken up by the blades.
@@ -116,7 +119,7 @@ void main() {
   float pool = mix( uPool.y, uPool.x * ( 0.9 + 0.16 * each ), mid ) * mix( 1.0, 0.52, smoothstep( 0.5, 7.5, out_ ) );
   // The brightest of it is where the game is, like a camera set for the ball.
   vec2 from = ( p - uPlay ) * vec2( 0.05, 0.042 );
-  pool *= 0.64 + 0.66 * exp( - dot( from, from ) * 0.8 );
+  pool *= 0.68 + 0.68 * exp( - dot( from, from ) * 0.8 );
   vec3 light = vec3( pool );
   float shadow = getShadowMask();
   if ( uSunCol.r > 0.6 ) {
@@ -124,7 +127,7 @@ void main() {
     float edge = p.x + 13.0 + 2.2 * floor( 2.0 * sin( p.y * 0.11 ) ) + p.y * 0.05; float sunny = smoothstep( -0.9, 0.9, edge );
     light *= mix( vec3( 0.66, 0.7, 0.95 ), vec3( 1.12, 0.98, 0.78 ), sunny );
   }
-  c *= light * mix( uShade, vec3( 1.0 ), shadow );
+  c *= light * mix( uShade * vec3( 0.62, 0.7, 0.86 ), vec3( 1.0 ), shadow );
   // Screens and signs color what is in front of them.
   float wall = 10.0 - out_, hum = 0.88 + 0.12 * sin( uTime * 1.7 + p.y * 0.15 );
   vec3 glow = uHome * exp( - max( wall, 0.0 ) / 2.6 ) * 0.75 * hum;
@@ -138,9 +141,9 @@ void main() {
     float rp = soft2( p * vec2( 3.1, 1.3 ) + vec2( 0.0, uTime * 0.6 ) ) - 0.5;
     vec3 Rv = reflect( - V, normalize( vec3( rp * 0.075, 1.0, ( soft2( p * 2.3 + 9.0 ) - 0.5 ) * 0.06 ) ) );
     float st = 0.0;
-    for ( int i = 0; i < 8; i ++ ) { vec3 L = normalize( uTowers[ i ] - vec3( p.x, 0.0, - p.y ) ); vec2 h1 = normalize( Rv.xz ), h2 = normalize( L.xz ); float side = h1.x * h2.y - h1.y * h2.x; st += exp( - side * side * 420.0 ) * step( 0.0, dot( h1, h2 ) ) * exp( - pow( ( Rv.y - L.y ) * 2.6, 2.0 ) ); }
+    for ( int i = 0; i < 8; i ++ ) { vec3 L = normalize( uTowers[ i ] - vec3( p.x, 0.0, - p.y ) ); vec2 h1 = normalize( Rv.xz ), h2 = normalize( L.xz ); float side = h1.x * h2.y - h1.y * h2.x; st += ( exp( - side * side * 2600.0 ) + 0.12 * exp( - side * side * 300.0 ) ) * step( 0.0, dot( h1, h2 ) ) * exp( - pow( ( Rv.y - L.y ) * 2.6, 2.0 ) ); }
     float puddle = mix( 0.45, 1.0, smoothstep( 0.4, 0.7, soft2( p * vec2( 0.21, 0.13 ) + 5.0 ) ) );
-    c += uLampCol * st * 0.42 * smoothstep( 0.92, 0.45, V.y ) * puddle * ( 1.0 - 0.6 * max( line, white ) ) * mix( 0.4, 1.0, shadow );
+    c += vec3( 0.72, 0.86, 1.0 ) * uLampCol * st * 0.5 * smoothstep( -0.1, 0.22, bl + 0.1 ) * smoothstep( 0.92, 0.45, V.y ) * puddle * ( 1.0 - 0.6 * max( line, white ) ) * mix( 0.4, 1.0, shadow );
     c += uHome * exp( - max( wall, 0.0 ) / 7.0 ) * 0.12 * puddle;
     vec2 g = p * 0.9; vec2 id = floor( g ); float h = hash2( id ), ph = fract( uTime * 1.6 + h * 7.0 ); float d = length( fract( g ) - vec2( 0.3 + 0.4 * h, 0.3 + 0.4 * fract( h * 9.0 ) ) );
     c += 0.2 * smoothstep( 0.03, 0.0, abs( d - ph * 0.3 ) ) * ( 1.0 - ph ) * calm * step( 0.35, h ) * smoothstep( 0.09, 0.03, f.y );

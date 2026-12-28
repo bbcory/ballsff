@@ -15,7 +15,7 @@ import { SeeMen } from "./see-men";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
-import { ArcadeRibbons, ArcadeSparks, Contact, Party, Rings, type Shared } from "./arcade-marks";
+import { ArcadeRibbons, ArcadeSparks, Casts, Contact, Party, Rings, type Shared } from "./arcade-marks";
 import { Air } from "./arcade-air";
 import { GROUND_FRAG, GROUND_VERT, groundUniforms } from "./arcade-ground";
 import { type Home, homeOf, type Hour, type HourId, HOURS, hourOf } from "./arcade-hours";
@@ -45,6 +45,8 @@ const STEEL = new THREE.Color("#414b93");
 const INK = new THREE.Color("#141a44");
 const WHITE = new THREE.Color("#f4f6ff");
 const LAMP = new THREE.Color(9, 8, 6.4);
+/** (Near enough to be seen one by one: bright, but not one white patch.) */
+const LOWLAMP = new THREE.Color(2.6, 2.4, 2.05);
 /** Pictures and shapes are kept between downs: a new field is made for every one of them. */
 const kept = new Map<string, unknown>();
 function keep<T>(kind: string, key: string, make: () => T): T {
@@ -254,6 +256,8 @@ function lampsOf(h: Home): Lamps {
         : [...corners, [-88, 60, -84], [88, 60, -84], [-88, 60, -16], [88, 60, -16]],
   };
 }
+/** x, z of the small lamp stands behind the wall: two behind each goal, two down each side. */
+const LOWLAMPS: readonly (readonly [number, number])[] = [-1, 1].flatMap((sx) => [[sx * 28.5, -50 - B - 0.6], [sx * 28.5, -50 + B + 0.6], [sx * (A + 0.8), -14], [sx * (A + 0.8), -86]] as const);
 /** Flags: x, top, z, which way is out. Along the rim, wherever the rim is. */
 function flagsOf(h: Home) {
   const up = deckAt(h);
@@ -509,6 +513,18 @@ function standing(t: Teams, h: Home): Baked {
           [0, face, 0],
         );
       }
+  }
+  // Low lamps along the wall too: the big towers are over the top of the picture while one plays, these are in it.
+  for (const [x, z] of LOWLAMPS) {
+    const face = Math.atan2(x, (z + 50) * 0.6);
+    const [c, sn] = [Math.cos(face), Math.sin(face)];
+    const off = (dx: number, dy: number, dz = 0): [number, number, number] => [x + dx * c + dz * sn, dy, z - dx * sn + dz * c];
+    b.shiny(0.75);
+    for (const k of [-1, 1]) b.add(box(0.3, 3.6, 0.3, 0.08), STEEL, off(k * 1.7, 1.8), [0, face, 0]);
+    b.add(box(6.4, 3.1, 0.6, 0.25), INK, off(0, 4.5), [0, face, 0]);
+    b.add(box(6.7, 0.32, 0.8, 0.14), t.home, off(0, 6.2), [0, face, 0]);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) b.add(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 12).rotateX(Math.PI / 2), LOWLAMP, off((i - 1.5) * 1.5, 3.82 + j * 1.38, -0.42), [0, face, 0], true);
   }
   // Behind each goal: two low screens on thick legs and the giant board over the crowd, all in chunky frames.
   for (const far of [true, false]) {
@@ -839,6 +855,7 @@ export class Arena {
   };
   private air: Air;
   private contact: Contact;
+  private casts = new Casts();
   /** This game's evening, and this team's own place. */
   private hour: Hour = HOURS.night;
   private home: Home = homeOf("");
@@ -882,7 +899,7 @@ export class Arena {
     this.ribbons = new ArcadeRibbons(this.shared);
     this.sparks = new ArcadeSparks(this.shared, this.high);
     this.party = new Party(this.shared);
-    this.over.add(this.rings.group, this.party.group);
+    this.over.add(this.casts.mesh, this.rings.group, this.party.group);
 
     // The ground, all of it: field, border and the walk round it, in one shape.
     const plane = new THREE.PlaneGeometry(124, 196).rotateX(-Math.PI / 2).translate(0, 0, -50);
@@ -1487,6 +1504,7 @@ export class Arena {
   /** Everybody on the field learns to go thin (once for each new body). */
   seeThrough(bodies: THREE.Object3D) {
     this.men.learnAll(bodies);
+    this.casts.set(bodies);
   }
   /** Once a frame, after the camera has moved (see-men.ts). */
   watch(...a: Parameters<SeeMen["watch"]>) {
@@ -1505,13 +1523,13 @@ export class Arena {
   shine(l: Lights, scene: THREE.Scene, flash: number, color: THREE.Color) {
     const { key, fill, rim } = this.hour;
     l.sun.color.set(key.color);
-    l.sun.intensity = key.k;
+    l.sun.intensity = key.k * 1.16;
     l.hemi.color.set(fill.sky).lerp(color, flash * 0.5);
     l.hemi.groundColor.set(fill.ground);
     l.hemi.intensity = fill.k + flash * 0.9;
     l.rim.color.set(rim.color);
-    l.rim.intensity = rim.k;
-    scene.environmentIntensity = 0.36;
+    l.rim.intensity = rim.k * 2.1;
+    scene.environmentIntensity = 0.46;
     this.uFlash.copy(color).multiplyScalar(flash * flash * 0.55);
   }
 
@@ -1586,6 +1604,7 @@ export class Arena {
     this.high.value = high * 0.62;
     this.air.level(n);
     this.crowd?.fill(n < 3);
+    this.casts.mesh.visible = n < 3;
   }
 
   private dispose() {
