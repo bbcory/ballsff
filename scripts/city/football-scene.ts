@@ -22,6 +22,7 @@ import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_
 import { HOME } from "./catch-plays";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldThings } from "./street-things";
+import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -77,9 +78,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const { box, slab, tube, bar, ball, block } = S;
   const sheet = had?.sheet ?? new Atlas(2048, 2048);
   const L = had?.L ?? walls(sheet);
-  const signs = new Atlas(2048, 1536);
+  const signs = new Atlas(2048, 1792);
   await rest();
   const W = fieldSigns(signs);
+  const D = doorPictures(signs);
   await rest();
   const G = new Faces(H);
 
@@ -131,6 +133,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     roofline(-24.4, top, z0, z1, trim);
     box(-24.2, -23.5, 12.1, 12.7, z1, z0, col(trim));
     block({ x0: -60, x1: -24, y0: 0, y1: top, z0: z1, z1: z0 });
+    // (A shop instead, where there is one: street-doors.ts.)
+    if (FIELD_DOORS.some((d) => Math.abs(d.z - (z0 + z1) / 2) < 1)) return;
     // A door with two steps, a lamp over it.
     const dz = (z0 + z1) / 2;
     S.F.wall([-23.9, 1.5, dz + 2.1], [-23.9, 1.5, dz - 2.1], 8.6, L.door, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
@@ -147,6 +151,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   house(-132, -164, 2, "cream");
   house(-164, -214, 1, "brick");
   house(-214, -262, 2, "coral");
+  doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
   // Behind the cars: a low wall, trees over it, the backs of far houses.
   S.F.wall([CARS_AT.x0 - 2, 0, CARS_AT.z0], [CARS_AT.x0 - 2, 0, CARS_AT.z1], 7, L.brickPlain, { cell: 5 });
   block({ x0: CARS_AT.x0 - 4, x1: CARS_AT.x0 - 2, y0: 0, y1: 7, z0: CARS_AT.z0, z1: CARS_AT.z1 });

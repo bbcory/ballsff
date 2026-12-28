@@ -18,6 +18,7 @@ import { courtOn, type Slab } from "./hoops-ground";
 import { chevrons, middle, word } from "./corner-road";
 import { cat } from "./street-bits";
 import { gymThings, hoopsThings } from "./street-things";
+import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -287,6 +288,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   await hoopsThings({ slab, bar, ball }, rest);
+  doors(k, k.D, HOOPS_DOORS, night);
   post(-15, 6, 1);
   await rest();
   post(15, -34, -1);
@@ -585,6 +587,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
+  doors(k, k.D, GYM_DOORS, night);
   post(-15, 4, 1);
   await rest();
   post(15, -92, -1);

@@ -32,7 +32,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const X = new Faces(H);
   // (A gate that stands open into the street: its wire thins away when it is between him and the camera, ghost.ts.)
   const XT = new Faces(H);
-  const { sheet, L, holes, K, own, M } = sheets();
+  const { sheet, L, holes, K, own, M, D } = sheets();
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
@@ -222,7 +222,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { U, skin, H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
+  return { U, skin, H, T, F, C, X, G, L, K, M, D, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
 }
 export type Tools = ReturnType<typeof tools>;
 
