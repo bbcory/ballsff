@@ -86,7 +86,7 @@ const builds = new Map<string, { job: Promise<unknown>; version: Promise<number 
  * caller is asking about. The caller waits for it and builds again. This is what made a just-saved lineup snap back
  * to the old one on screen now and then.
  */
-export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined; /** A job made the first copy of this key: don't let it count as opened (live refresh only keeps opened copies current). */ unopened?: boolean; /** false = the caller signals the league itself once its whole batch is done. */ signal?: boolean | undefined }): Promise<T> {
+export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean; want?: number | undefined; /** A job made the first copy of this key: don't let it count as opened (live refresh only keeps opened copies current). */ unopened?: boolean; /** With `unopened`: the read time to give a new row (ms). Default: never. */ readAt?: number; /** false = the caller signals the league itself once its whole batch is done. */ signal?: boolean | undefined }): Promise<T> {
   const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
   for (let i = 0; i < 3; i++) {
     const running = builds.get(key);
@@ -118,7 +118,7 @@ export async function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolea
             week: spec.week ?? null,
             version,
             built_at: now,
-            ...(opts.fromRead ? { read_at: now } : opts.unopened ? { read_at: new Date(0).toISOString() } : {}),
+            ...(opts.fromRead ? { read_at: now } : opts.unopened ? { read_at: new Date(opts.readAt ?? 0).toISOString() } : {}),
             live: Boolean((clean as { live?: unknown } | null)?.live),
             player_ids: ids,
             payload: clean,
@@ -167,13 +167,26 @@ function touchRead(key: string, readAt: number) {
 }
 
 /**
+ * The copy's two lookups, started early (Dec 28, 2026). Every trip from this server to the database costs about half a
+ * second however small the read is (the read itself takes 2 ms there), and a screen's request used to make four to six
+ * of them one after another: membership, sport, the week, then these. Handlers now start this at once and do their
+ * checks beside it; `sharedCopy(spec, ahead)` picks the answer up. Nothing is shown from it until the checks pass.
+ */
+export interface CopyAhead { key: string; at: number; state: Promise<Read | null> }
+export function readAhead(kind: CopyKind, leagueId: string, teamId?: string | null, week?: number | null): CopyAhead {
+  const key = copyKey(kind, leagueId, teamId, week);
+  const state = readState(key, leagueId).catch(() => null);
+  return { key, at: Date.now(), state };
+}
+
+/**
  * The screen's answer from its shared copy. `refreshing: true` means an older
  * copy was shown while a new one builds; screens ask again in a couple of seconds.
  */
-export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing: boolean }> {
-  const t0 = Date.now();
+export async function sharedCopy<T>(spec: CopySpec<T>, ahead?: CopyAhead): Promise<T & { refreshing: boolean }> {
   const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
-  const state = await readState(key, spec.leagueId).catch(() => null);
+  const t0 = ahead?.key === key ? ahead.at : Date.now();
+  const state = await (ahead?.key === key ? ahead.state : readState(key, spec.leagueId).catch(() => null));
   if (!state) {
     const data = await spec.build();
     recordPerf({ source: "server", screen: spec.screen, path: "nocache", ms: Date.now() - t0, buildMs: Date.now() - t0, leagueId: spec.leagueId });

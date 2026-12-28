@@ -45,7 +45,7 @@ export function NameStep({ kit, table: t, build, preview, colors, who, onWho, or
       </div>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">
-        {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts around {overallFor(t, build, t.start(build, 17))} overall and can grow to {grown}. Big moments in his career can take him higher.
+        {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts {build.open ? "at 60" : `around ${overallFor(t, build, t.start(build, 17))}`} overall and can grow to {grown}. Big moments in his career can take him higher.
       </p>
     </div>
   );

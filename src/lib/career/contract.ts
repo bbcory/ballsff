@@ -195,6 +195,10 @@ export interface CareerPlayer {
   ceil: Ratings;
   /** Made in the open builder (career/open.ts). Missing on everybody made before: they keep the rules they were made under. */
   open?: true;
+  /** With `open`: what his ceilings were worth the day he was made. At them he is a 95 (open.ts `overallFor`). Missing = taken from his ceilings today. */
+  norm?: number;
+  /** With `norm`: what he was worth on his first day. That day he is a 60, whatever he is built for. Missing on open players made before Dec 28, 2026. */
+  base?: number;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
   /**

@@ -100,7 +100,7 @@ export class ArcadeSet {
     scene.add(this.arena.group, ...this.hoops.list.map((h) => h.group));
 
     // (The bright edge behind the men; dispose puts it out.)
-    EDGE.uEdge.value.setRGB(0.28, 0.35, 0.49);
+    EDGE.uEdge.value.setRGB(0.14, 0.175, 0.245);
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
     this.key = key;
     key.color.set("#fff1d6");
@@ -140,7 +140,8 @@ export class ArcadeSet {
   frame(
     dt: number,
     clock: number,
-    s: { x: number; z: number; end: number; turn: number; netT: number; mood: Mood },
+    /** `tick`: how far the building's clock goes on with this picture (it is ticked here and nowhere else). */
+    s: { x: number; z: number; end: number; turn: number; netT: number; mood: Mood; tick: number },
   ) {
     // The badge at center court turns with the camera, so it reads the right way up at both ends.
     this.badge.rotation.z = s.turn;
@@ -155,7 +156,7 @@ export class ArcadeSet {
     put(this.back[1]!, 28, 20, -30);
     this.arena.follow(s.end, s.x, s.z);
     this.arena.mood = s.mood;
-    this.arena.tick(dt, clock);
+    this.arena.tick(s.tick, clock);
     // The show before the tip: the players are shapes with bright edges until the lights come up.
     const on = this.light.uCourt.value;
     this.key.intensity = 3.3 * on;

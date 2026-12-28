@@ -308,6 +308,10 @@ export class CareerSession {
   private get duels(): boolean {
     return DUELS.on && !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
+  /** Of the builder in which every build goes from 60 to 95. */
+  private get made(): boolean {
+    return (this.me as Player & { worth?: number }).worth !== undefined;
+  }
   private lateIdle = 0;
   private broke: (-1 | 1)[] = [];
   /** How the corners stood on him, newest first. */
@@ -533,7 +537,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -581,7 +585,7 @@ export class CareerSession {
     if (this.job !== "skill" || this.pos === "RB") return false;
     const got = this.reports.slice(-14).reduce((t, r) => t + (r.extra["tgt"] ? (r.result.kind === "pass" ? 1 + (r.result.yards >= 15 ? 0.6 : 0) + (r.result.td ? 0.8 : 0) : 0.3) : 0), 0);
     // (Arcade career: the more they mind him for what he has done, the more often he sees two.)
-    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : 0;
+    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : 0;
     return (mixSeed(seed, "double") % 1000) / 1000 < Math.max(clamp((got - 1.6) * 0.17, 0, 0.6), Math.min(0.92, minds * 0.35 + (minds || this.arcade && RATED.has(this.pos) ? Math.max(0, this.me.ovr - 84) * 0.03 : 0)));
   }
 

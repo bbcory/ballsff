@@ -18,12 +18,18 @@ export const CALL_PEOPLE: [string, string][] = [[RAY, "Cousin Ray"], [ODUYA, "Mr
 const ours: Test = (n) => !!n.tale.people[RAY];
 const pre = (n: TaleNow) => W(n).pre;
 /** In the run-up to the draft, at one of these steps. */
+/** Of all the times they met, the one he scored the most in. */
+const night = (n: TaleNow) => [...(W(n).tale?.nights ?? []), ...(W(n).tale?.met ?? [])].flatMap((x) => (x.his?.["pts"] !== undefined && x.pts > 0 ? [{ pts: x.pts, his: x.his["pts"] }] : [])).sort((a, b) => b.pts - a.pts)[0];
+const metHim: Test = (n) => !!night(n);
+const ONES = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"], TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const count = (k: number) => ONES[k] ?? `${TENS[Math.floor(k / 10)] ?? k}${k % 10 ? `-${ONES[k % 10]!.toLowerCase()}` : ""}`;
 const at = (...steps: string[]): Test => (n) => ours(n) && n.stage === "predraft" && steps.includes(pre(n)?.step ?? "");
 const inSummer: Test = (n) => ours(n) && n.stage === "pro" && W(n).pro?.ph === "summer" && W(n).hist.every((h) => h.stage !== "pro");
 const atCamp: Test = (n) => {
   if (!ours(n) || n.stage !== "pro" || W(n).hist.some((h) => h.stage === "pro")) return false;
   const ph = W(n).pro?.ph, gp = byId(W(n).lg, W(n).id)?.s.gp ?? 0;
-  return ph === "camp" || (ph === "season" && gp === 0);
+  // (Before camp, not after it: once the summer league is over.)
+  return ph === "camp" || (ph === "summer" && W(n).pro?.sl?.left === 0) || (ph === "season" && gp === 0);
 };
 const seen = (id: string): Test => (n) => !!n.tale.seen[`nba.call.${id}`];
 
@@ -109,7 +115,8 @@ export const CALL_MOMENTS: Moment[] = [
     place: "gym",
     lines: [
       act((n) => `The showcase gym, after. Everybody in the same gray shirt with a number. You are ${n.save.player.num}. At the next basket, not looking at you: Bell.`),
-      bel("Forty-one."), me("What?"), bel("Points you scored the one time. Forty-one. I had thirty-three that night."), act("He shoots. It goes in."), bel("Just saying it once."),
+      // (The night he had the most against him: the real one.)
+      bel((n) => `${count(night(n)!.pts)}.`, metHim), me("What?", metHim), bel((n) => `Points you scored the one time. ${count(night(n)!.pts)}. I had ${count(night(n)!.his).toLowerCase()} that night.`, metHim), act("He shoots. It goes in."), bel("Just saying it once.", metHim),
       v("Are those your shoes? Those are your shoes. Okay."),
       act("A man with a lanyard and no name reads off a sheet."),
       ...first("sheet",
