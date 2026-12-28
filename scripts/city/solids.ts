@@ -109,7 +109,7 @@ export function standing(root: THREE.Object3D, ground: Ground2): void {
     if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes.aWho) return;
     const m = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
     const pos = mesh.geometry.attributes.position;
-    if (!pos || !solid(m)) return;
+    if (!pos || !(mesh.userData.stands || solid(m))) return;
     const ix = mesh.geometry.index;
     const n = ix ? ix.count : pos.count;
     for (let k = 0; k < (mesh.isInstancedMesh ? mesh.count : 1); k++) {
@@ -133,5 +133,6 @@ export function takeSolids(root: THREE.Object3D, ground: Ground): void {
   standing(root, g);
   const boxes = ground.boxes as Box2[];
   boxes.splice(0, boxes.length, ...g.boxes());
-  if (typeof window !== "undefined") (window as unknown as { MADE: Box2[] }).MADE = boxes;
+  // (For the check that walks them: BB Players/webkit-test/reach.ts.)
+  if (typeof window !== "undefined") ((window as unknown as { MADE?: Ground[] }).MADE ??= []).push(ground);
 }
