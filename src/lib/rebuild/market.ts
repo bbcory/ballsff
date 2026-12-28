@@ -230,6 +230,7 @@ export function aiResign(save: RebuildSave, skip: Skip = save.team) {
   for (let t = 0; t < save.teams.length; t++) {
     if (skipped(skip, t)) continue;
     for (const p of expiring(save, t)) {
+      if (p.id === save.own) continue;
       if (t === save.team && save.off?.talks[p.id]?.done === "walked") continue;
       const kind = resignKind(p);
       const starterBar = 72 + (needAt(save, t, p.p) < 1 ? 4 : 0);
@@ -266,7 +267,7 @@ export function aiExtend(save: RebuildSave, skip: Skip = save.team) {
   for (let t = 0; t < save.teams.length; t++) {
     if (skipped(skip, t)) continue;
     for (const p of finalYear(save, t)) {
-      if (p.ovr < 78 || p.age > 29 || rng.next() > 0.55) continue;
+      if (p.id === save.own || p.ovr < 78 || p.age > 29 || rng.next() > 0.55) continue;
       if (canOption(save, p) && p.ovr < 84) {
         exerciseOption(save, p.id, t);
         continue;

@@ -27,7 +27,7 @@ const [TIMED, LONGEST] = [45, 30];
 /** The first person may take this long to be made (ms): longer, and the taps would wait for the others. */
 const MADE = 900;
 
-export function useLive({ list, pics, line, order }: { list: Person[]; pics: Record<string, string | null>; line: LiveLine | null; order: string[] }) {
+export function useLive({ list, pics, line, order, turns: facing = {} }: { list: Person[]; pics: Record<string, string | null>; line: LiveLine | null; order: string[]; /** How far each is turned to who he talks with. */ turns?: Record<string, number> }) {
   const root = useRef<HTMLDivElement | null>(null);
   const stage = useRef<{ view: PlayerView; canvas: HTMLCanvasElement; here: Set<string>; on: string | null } | null>(null);
   const [there, setThere] = useState(0);
@@ -82,7 +82,7 @@ export function useLive({ list, pics, line, order }: { list: Person[]; pics: Rec
     if (!s || !el) return;
     // (Nobody in the picture speaks: whoever spoke last stays, and is quiet.)
     const id = line?.id && s.here.has(line.id) ? line.id : null;
-    const talk = s.view.turnOf(id ?? s.on ?? "");
+    const talk = s.view.turnOf(id ?? s.on ?? "", facing[id ?? s.on ?? ""]);
     if (!id) return void talk?.speaks(false);
     const at = [...el.querySelectorAll<HTMLElement>("[data-live]")].find((e) => e.dataset["live"] === id);
     if (!at || !talk) return;

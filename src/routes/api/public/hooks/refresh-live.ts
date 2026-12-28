@@ -54,6 +54,16 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
             if (changed?.length) (await import("@/lib/fantasy-pulse.server")).afterScheduledPull(changed);
           }
 
+          // No game on: make the copies this week doesn't have yet, a few a minute, so nobody's first open waits on one
+          // (fantasy-prebuild.server.ts seedWeekCopies). After the reply, and never beside the live work.
+          if (!live) {
+            const [{ runInBackground }, { claimRefresh }] = await Promise.all([import("@/lib/background.server"), import("@/lib/shared-refresh.server")]);
+            const seed = async () => {
+              if (await claimRefresh("fantasy-seed-week", 50_000)) await (await import("@/lib/fantasy-prebuild.server")).seedWeekCopies({ budgetMs: 20_000 }).catch(() => null);
+            };
+            if (!runInBackground(seed)) void seed().catch(() => null);
+          }
+
           return { season: state.season, week, games, live, fantasy };
         });
 

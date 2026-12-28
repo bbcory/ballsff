@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cleanModes, DEFAULT_MODES, parseDeviceCopy, SPEED_SWITCH_NAMES, speedOn, switchOn } from "@/lib/speed-switches";
 
 describe("speed switches", () => {
-  it("start admin-only (the app worker starts off)", () => {
-    expect(DEFAULT_MODES).toEqual({ keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin", warmTabs: "admin", quickSaves: "admin", fastLive: "admin" });
+  it("start on for everyone (a value saved in Site Admin still wins)", () => {
+    expect(DEFAULT_MODES).toEqual({ keepScreens: "everyone", fastSignIn: "everyone", lateStartup: "everyone", appCache: "everyone", warmTabs: "everyone", quickSaves: "everyone", fastLive: "everyone" });
   });
   it("off is off for everyone, admin only for the admin, everyone for all", () => {
     expect([switchOn("off", true), switchOn("admin", true), switchOn("admin", false), switchOn("everyone", false)]).toEqual([false, true, false, true]);

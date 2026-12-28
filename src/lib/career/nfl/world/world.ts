@@ -21,7 +21,7 @@ import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guys
 import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
 import { seatRoom } from "../tale/room";
@@ -73,7 +73,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(p.climb ? { short: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(p.climb ? { short: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -301,7 +301,7 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     return;
   }
   if (todo === "c:next") {
-    if (opt === "declare" && canDeclare(col, w.short)) return declare(w, p, facts, notes);
+    if (opt === "declare" && canDeclare(col, w.short)) return declare(w, p, facts, notes, player);
     if (opt === "portal") {
       col.portal = portalOffers(w, p);
       facts.push({ k: "portal.in", t: "Entered the transfer portal" });
@@ -310,7 +310,7 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     }
     return nextCollegeYear(w, p, col.ab, facts, notes, player);
   }
-  if (todo === "c:declare") return declare(w, p, facts, notes);
+  if (todo === "c:declare") return declare(w, p, facts, notes, player);
   if (todo === "c:portal-pick") {
     if (!opt || opt === "stay") {
       delete col.portal;
@@ -345,14 +345,21 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
 }
 
 /** He declares: the league (and its real draft class) is set up now. */
-function declare(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
+function declare(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
   if (w.col) guysCollegeSeason(w, w.col, notes);
   delete w.pitch;
   w.stage = "predraft";
   w.pre = newPre();
   w.pre.showcase = showcaseGame(w);
   w.year = (w.col?.run.year ?? w.year) + 1;
-  facts.push({ k: "declare", t: "Declared for the draft" });
+  // (Nobody is drafted before his third year out of high school: a short school plays one season, and the others go by here.)
+  const by = w.short && w.tale?.mended && w.col ? Math.max(0, w.start + 4 - w.year) : 0;
+  if (by) {
+    w.year += by;
+    player.age = p.age + by;
+    notes.push(`${by === 1 ? "Another season" : "Two more seasons"} at ${school(w.col!.ab).name} went by. You're ${player.age}.`);
+  }
+  facts.push({ k: "declare", t: by ? "Declared for the draft after his third year of college" : "Declared for the draft" });
   facts.push({ k: "stage", v: "predraft", t: "Draft season" });
   buildLeague(w, p, notes);
 }
@@ -454,26 +461,27 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
+    if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
   }
   if (todo === "p:contract" && me) {
     done.push("contract");
     if (opt === "resign") {
-      const offer = resignOffer(save, me);
+      const offer = lastOne(w, resignOffer(save, me));
       if (offer) {
-        signMe(save, me, me.t, offer.years, agentApy(w, offer.apy));
-        facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} years` });
+        signMe(save, me, me.t, offer.years, agentApy(w, offer.apy), w.tale?.mended);
+        facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}` });
         return;
       }
     }
-    pro.offers = faOffers(save, me, w.seed).map((o) => ({ ...o, apy: agentApy(w, o.apy) }));
+    pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
     facts.push({ k: "freeagent", t: "Became a free agent" });
     return;
   }
   if (todo === "p:fa" && me) {
     const o = pro.offers?.find((x) => String(x.t) === opt);
     if (o) {
-      signMe(save, me, o.t, o.years, o.apy);
+      signMe(save, me, o.t, o.years, o.apy, w.tale?.mended);
       facts.push({ k: "team", v: save.teams[o.t]?.ab ?? "", t: `Signed with the ${save.teams[o.t]?.n}` });
       facts.push({ k: "contract", v: o.years, t: `${o.years}-year deal` });
     } else {
@@ -512,7 +520,7 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   facts.push({ k: "retire", t: `Retired after ${w.hist.filter((h) => h.stage === "pro").length} pro seasons` });
   facts.push({ k: "stage", v: "retired" });
   // The shared legacy score and vote (math.ts), so the Legacy screen's "how close" and the vote agree.
-  const legacy = legacyOf((w.factLog ?? []).map((f) => ({ ...f, s: 0, at: 0 })), w.hist);
+  const legacy = legacyOf(votedOn(w.factLog ?? [], w.hist), w.hist);
   const vote = sharedHofVote(legacy.score, 1, rngFor(w.seed, "hof").next());
   w.hof = { score: legacy.score, inputs: legacy.parts.map((x) => ({ k: x.t, t: x.t, v: x.v })), result: vote.inn ? "in" : "out", pct: vote.pct };
   facts.push({ k: "hof", v: vote.inn ? "in" : "out", t: vote.inn ? `Voted into the Hall of Fame with ${vote.pct} percent of the vote` : `Fell short of the Hall of Fame with ${vote.pct} percent of the vote` });

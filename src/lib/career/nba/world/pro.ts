@@ -267,8 +267,8 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     case "review":
       return [{ id: "review", kind: "advance", title: "Season's over", note: "Exit meeting, then summer." }];
     case "retire":
-      // (Who has said it was the last one, and has been said goodbye to, is asked about that.)
-      if (w.tale?.bye === save.season || w.tale?.bye === w.season) return [{ id: "retire", kind: "decision", title: "That was the last one", note: `You said so yourself. You're ${p.age}.`, options: [{ id: "done", label: "Retire", note: "It can't be undone." }, { id: "play", label: "One more year after all", note: "Your call, nobody else's." }] }];
+      // (Who has said it was the last one, and has been said goodbye to, is asked this once.)
+      if (w.tale?.bye !== undefined) return [{ id: "retire", kind: "decision", title: "One more year?", note: `You said it was the last one. You're ${p.age}.`, options: [{ id: "done", label: "No. That was it", note: "It can't be undone." }, { id: "play", label: "One more after all", note: "Only this once. Then it's over." }] }];
       return [{ id: "retire", kind: "decision", title: "One more year?", note: `You're ${p.age}. ${yearsLeft(me, save.season + 1) ? "You're under contract." : "Your deal is up."}`, options: [{ id: "play", label: "Keep playing", note: "The body says maybe. You say yes." }, { id: "done", label: "Retire", note: "Your call, nobody else's. It can't be undone." }] }];
     case "deal":
     case "free":
@@ -677,7 +677,8 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   if (!w.book) {
     const old = new Log();
     for (const h of me.hon ?? []) honor(h, old);
-    w.book = old.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
+    // (A title says its own year: the score counts one a season.)
+    w.book = old.facts.map((f) => ({ ...f, s: (f.k === "title" && Number(f.t?.slice(0, 4))) || w.season, at: w.n }));
   }
   const now = log.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
   const pts = legacyOf([...w.book, ...now], w.hist).score;
@@ -771,6 +772,15 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   }
   if (todo === "review") {
     review(w, p, log);
+    // He said it was the last one, and it was: no contract talks. One way out, once: after that it is really over.
+    if (w.tale?.bye !== undefined && w.tale.bye <= w.season) {
+      if (w.tale.again !== undefined) {
+        retire(w, p, log);
+        return true;
+      }
+      pro.ph = "retire";
+      return true;
+    }
     if (p.age >= 33 || (p.age >= 30 && me.t < 0)) {
       pro.ph = "retire";
       return true;
@@ -782,6 +792,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo === "retire") {
     if (input.option === "done") retire(w, p, log);
     else if (input.option === "play") {
+      if (w.tale?.bye !== undefined) (w.tale.again = w.season), (w.tale.bye = w.season + 1);
       if (summerDeals(w, p)) pro.ph = "deal";
       else summer(w, p, log);
     } else return false;

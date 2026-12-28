@@ -39,12 +39,16 @@ export function place(o: { mouth: [number, number]; head: number; signs: number;
     [mx - w * 0.85, o.head - h - 18],
     [mx - w / 2, (him ? him[1] : o.head) - h - 16],
     [mx - w / 2, my + 44],
+    // (Just under the shop signs, beside them: on a narrow screen there is often no room above the head.)
+    [mx + 34, o.signs],
+    [mx - 34 - w, o.signs],
   ];
+  const narrow = W < H ? 4 : 1;
   const lap = (x: number, y: number, [l, t, r, b]: Box) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
   let best = { x: 0, y: 0, side: 0, cost: Infinity };
   spots.forEach(([sx, sy], side) => {
     const x = Math.max(8, Math.min(W - w - 8, sx)), y = Math.max(58, Math.min(H - h - 8, sy));
-    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 + side * 250 + (side === 6 ? 2500 : 0);
+    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 * narrow + side * 250 + (side === 6 ? 2500 : 0);
     if (him && lap(x, y, him) > 0) cost += 30000 + lap(x, y, him) * 20;
     for (const box of o.no) cost += lap(x, y, box) * 6;
     cost += lap(x, y, [0, H - 190, 180, H]) * 6;
