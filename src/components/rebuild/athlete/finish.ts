@@ -51,34 +51,9 @@ const FOLDS = /* glsl */ `
       vec2 g = vec2( ( r.x + r.z ) * 190.0, r.y * 190.0 );
       float near = 1.0 - smoothstep( 0.3, 0.75, max( fwidth( g.x ), fwidth( g.y ) ) );
       float knit = kind == 2 ? - smoothstep( 0.36, 0.20, length( fract( g ) - 0.5 ) ) * 0.30 : sin( g.x * 6.2832 ) * sin( g.y * 6.2832 ) * 0.11;
-      outgoingLight *= 1.0 + knit * near * cityCloth * ( 0.35 + 0.65 * smoothstep( 0.55, 0.66, r.y ) );
+      outgoingLight *= 1.0 + knit * near * cityCloth;
     }
 `;
-
-/**
- * Lit as an illustration (Valve, Team Fortress 2): the light wraps round him, the shade is cool and never black, a narrow warmer and richer
- * band runs where light turns to shade (on skin above all), and he is darkest at the feet so the eye goes to chest and face. Every step is
- * a tint of what he already is: nobody's colour changes.
- */
-const DRAWN = /* glsl */ `
-  #if NUM_DIR_LIGHTS > 0
-    vec3 keyDir = directionalLights[ 0 ].direction;
-  #else
-    vec3 keyDir = normalize( vec3( 0.3, 0.8, 0.5 ) );
-  #endif
-  float wrap = dot( normal, keyDir ) * 0.5 + 0.5;
-  outgoingLight *= mix( vec3( 0.84, 0.89, 1.14 ), vec3( 1.07, 1.03, 0.97 ), smoothstep( 0.22, 0.86, wrap ) );
-  outgoingLight += diffuseColor.rgb * ( vec3( 0.030, 0.040, 0.105 ) * ( 1.0 - wrap ) + 0.055 * wrap * wrap );
-  float band = exp( - pow( ( wrap - 0.50 ) / 0.13, 2.0 ) ) * ( 0.35 + 0.65 * clamp( isSkin * 2.0, 0.0, 1.0 ) );
-  float grey = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
-  outgoingLight = max( mix( outgoingLight, mix( vec3( grey ), outgoingLight, 1.32 ) * vec3( 1.10, 0.96, 0.90 ), band ), 0.0 );
-  // Feet and shins a fifth darker, chest and face the lightest.
-  outgoingLight *= mix( 0.79, 1.07, smoothstep( 0.04, 0.70, vR.y ) );
-`;
-
-/** An edge only where he is seen all but edge-on, and more the more that surface looks up: a line on shoulders, head and arms. */
-const RIM_WAS = "float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) );";
-const RIM = "float upward = saturate( dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) );\nfloat rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ) * ( 0.25 + 1.9 * upward );";
 
 /** The City's two edges from behind (the games have their own: the paint's rim and edge.ts). */
 const EDGES = /* glsl */ `
@@ -116,10 +91,12 @@ const PLATE = /* glsl */ `
 
 const last = (how: { edges: boolean }) => /* glsl */ `
 {
-  float ndv = saturate( dot( normal, normalize( vViewPosition ) ) ), edge = pow( 1.0 - ndv, 4.0 ) * ( 0.3 + 1.6 * saturate( dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ) ) * ( 1.0 - 0.7 * smoothstep( 0.8, 0.97, normal.y ) ); // (grazing only; less on what is flat to the sky: a brim)
-${DRAWN}${how.edges ? "" : PLATE}  if ( cityCloth > 0.0 ) {
+  float ndv = saturate( dot( normal, normalize( vViewPosition ) ) ), edge = pow( 1.0 - ndv, 2.2 ) * ( 1.0 - 0.85 * smoothstep( 0.55, 0.9, normal.y ) ); // (not on what faces the sky: a brim edge-on lit up like a lamp)
+  // Shade under, light over: the body reads round.
+  outgoingLight *= 0.80 + 0.30 * saturate( normal.y * 0.55 + normal.x * -0.25 + 0.6 );
+${how.edges ? "" : PLATE}  if ( cityCloth > 0.0 ) {
 ${how.edges ? FOLDS : DEEP}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
-    outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.07 * cityCloth * uLarge${how.edges ? "" : ` * ( kind == ${K.fpants} ? 0.2 : 1.0 )`};
+    outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.20 * cityCloth * uLarge${how.edges ? "" : ` * ( kind == ${K.fpants} ? 0.2 : 1.0 )`};
     // Side seams, sewn twice.
     float seam = uLarge * smoothstep( 0.0022, 0.0008, abs( abs( vR.z - 0.004 ) - 0.002 ) ) * step( 0.05, abs( vR.x ) ) * step( 0.37, vR.y ) * step( vR.y, 0.72 );
     outgoingLight *= 1.0 - 0.28 * seam * cityCloth;
@@ -183,9 +160,8 @@ export function finish(root: THREE.Object3D, how: { edges: boolean } = { edges: 
         // Cloth stays matte, skin isn't plastic, leather and rubber catch a light.
         .replace("float roughnessFactor = rough;", "float roughnessFactor = kind == 3 || kind == 6 || kind == 36 || kind == 37 || kind == 44 || kind == 52 || kind == 53 ? 0.34 : isSkin > 0.5 ? max( rough, 0.66 ) : rough;")
         .replace("#include <normal_fragment_maps>", MARK)
-        .replace(RIM_WAS, RIM)
         .replace("#include <opaque_fragment>", last(how));
     };
-    m.customProgramCacheKey = () => `${key}+coat-5${how.edges ? "e" : ""}`;
+    m.customProgramCacheKey = () => `${key}+coat-6${how.edges ? "e" : ""}`;
   });
 }
