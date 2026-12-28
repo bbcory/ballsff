@@ -3,7 +3,7 @@
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
 import { sunPass } from "./sun";
-import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
+import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -20,6 +20,7 @@ import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
+import { SUN } from "./hoops-tools";
 import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
@@ -73,7 +74,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   scene.environment = env;
   // (Dark in its corners: soft.ts. Asked for beside the rest, and there when it is there.)
   void softFor(`hoops-${id}`);
-  softStreet(scene, `hoops-${id}`, () => daylight.n.value);
+  softStreet(scene, `hoops-${id}`, () => daylight.n.value, sunOf(SUN));
   softly(place.group);
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.

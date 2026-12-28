@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { lanes, shafts as sunShafts } from "./shafts";
 import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
@@ -1570,6 +1571,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   if (!o.lite) {
     sweep.add(air([{ from: [0, 0, 0], to: [900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }, { from: [0, 0, 0], to: [-900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }]));
     group.add(sweep);
+  }
+  if (!o.lite) {
+    const fall = sunShafts(lanes(H.onRoad, 14, -90), H.sun, keep);
+    if (fall) group.add(fall);
   }
   const shafts = beams.length && !o.lite ? air(beams) : null;
   if (shafts) group.add(shafts);
