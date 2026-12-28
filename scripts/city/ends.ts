@@ -57,6 +57,20 @@ export function closedEnds(t: EndTools): void {
   // The sea end: a low rail between him and the tram's rails.
   for (const y of [1.6, 3.2]) bar([-7, y, -72.8], [21, y, -72.8], 0.12, steel);
   for (let x = -7; x <= 21; x += 4) bar([x, 0, -72.8], [x, 3.3, -72.8], 0.16, steel);
+  // Gull Lane, the tram's street: the backs of houses along it, and a brick arch it comes out of, so it does not run into nothing.
+  const glass = col(t.night ? "#6a5a3a" : "#3b5566");
+  const house = (x0: number, x1: number, h: number, z: number, out: 1 | -1, c: THREE.Color) => {
+    slab(x0, x1 - 0.4, 0, h, z - out * 4, z, c);
+    slab(x0 - 0.3, x1 - 0.1, h, h + 0.8, z - out * 4.3, z + out * 0.3, steel);
+    for (let y = 4; y + 4 < h; y += 7) for (let x = x0 + 2; x + 3 < x1; x += 6) slab(x, x + 2.6, y, y + 3.6, z, z + out * 0.08, glass);
+  };
+  const faces = [cream, coral, teal, cream, coral].map((c) => c.clone().multiplyScalar(0.85));
+  for (let i = 0, x = -26; x > -150; i++, x -= 25) house(x - 25, x, [24, 19, 28, 21, 26][i % 5]!, -70, -1, faces[i % 5]!);
+  for (let i = 0, x = -92; x > -150; i++, x -= 20) house(x - 20, x, [22, 27, 18][i % 3]!, -98, 1, faces[(i + 2) % 5]!);
+  const brick = col("#a5533c");
+  for (const [z0, z1] of [[-98, -90], [-77, -70]] as const) slab(-154, -150, 0, 30, z0, z1, brick);
+  slab(-154, -150, 14, 30, -90, -77, brick);
+  slab(-160, -154, 0, 14, -90, -77, col("#14171c"));
   // What the arch says. (Walking up, x below nothing is on the right: that way football, the other the courts.)
   if (typeof document === "undefined") return;
   for (const [words, x] of [["FOOTBALL", -5.4], ["HOOPS STREET", 5.4]] as const) {
