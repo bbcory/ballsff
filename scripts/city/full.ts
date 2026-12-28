@@ -10,6 +10,7 @@ import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/her
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
+import { Notice } from "./notice";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -299,11 +300,16 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     });
     ath.root.updateMatrixWorld(true);
   };
+  // (He comes by: they look, and who talks to him talks with a hand too. notice.ts)
+  const idle = ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
+  const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
+  const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes }) : null;
   const step = (dt: number, speed: number) => {
     if (!live) return;
     if (!goes) {
       clock += dt;
       breathe(clock);
+      notice?.step(dt);
       return;
     }
     clock += dt;
@@ -316,6 +322,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.updateMatrixWorld(true);
     tall(dt);
     adjust();
+    notice?.step(dt);
     follow?.(far, Math.min(1, pace / 2.5));
     hang?.(far, Math.min(1, pace / 2.5));
   };
