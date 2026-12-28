@@ -448,7 +448,7 @@ const GRATES: readonly (readonly [number, number, number, number])[] = [[-11.25,
  * A pavement's edge as it is laid: stones a yard long with a rounded nose that catches the light, a gap between two,
  * here and there a piece knocked out. `put` takes a quad with how brightly each of its two sides is lit.
  */
-function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: number) => void, r: () => number): void {
+export function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: number) => void, r: () => number, only?: (ax: number, bx: number) => boolean): void {
   // Along each of the four edges: from, to, which way is out.
   const edges = [
     [s.x0, s.z1, s.x1, s.z1, 0, 1, 0.84],
@@ -457,6 +457,7 @@ function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: n
     [s.x0, s.z0, s.x0, s.z1, -1, 0, 0.62],
   ] as const;
   for (const [ax, az, bx, bz, ox, oz, face] of edges) {
+    if (only && !only(ax, bx)) continue;
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.5) continue;
     const [ux, uz] = [(bx - ax) / long, (bz - az) / long];
@@ -490,54 +491,20 @@ function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: n
   }
 }
 
-/** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab }): Promise<THREE.Mesh> {
-  const A = of?.area ?? AREA;
-  const pos: number[] = [];
-  const side: number[] = [];
-  const kerb: number[] = [];
-  const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
-    for (const v of [a, b, c, a, c, d]) {
-      pos.push(...v);
-      side.push(k);
-      kerb.push(0);
-    }
+export type Wet = { pud: typeof PUDDLES; covers: typeof COVERS; grates: typeof GRATES };
+const NONE: Wet = { pud: PUDDLES, covers: COVERS, grates: GRATES };
+/** Water and iron for a straight street whose road is `edge` feet either side of its middle: along the gutters and between the wheel tracks. */
+export function wetFor(edge: number): Wet {
+  const g = edge - 2.4, grate = edge - 0.75;
+  return {
+    pud: [[-g, -18, 1.7, 4.4], [g - 1, -46, 3.2, 2.2], [-g + 2, -68, 2.4, 1.5], [g, -96, 1.6, 4.5], [-g, -150, 2.2, 3.4], [g - 2, 12, 2.4, 3]],
+    covers: [[3.6, -28, 1.35], [-4.5, -40, 1.15], [3, -72, 1.35], [4, -5, 1.2], [-3, -112, 1], [5, -135, 1.2]],
+    grates: [[-grate, -26, 0.65, 1.35], [grate, -38, 0.65, 1.35], [-grate, -58, 0.65, 1.35], [grate, -4, 0.65, 1.35], [-grate, -100, 0.65, 1.35], [grate, -78, 0.65, 1.35]],
   };
-  const flat = (s: Slab, y: number) => quad([s.x0, y, s.z1], [s.x1, y, s.z1], [s.x1, y, s.z0], [s.x0, y, s.z0], 1);
-  flat(of?.all ?? { x0: -700, x1: 700, z0: -214, z1: 80 }, 0);
-  for (const s of of ? p.walks : [...p.walks, p.boards]) {
-    flat(s, 0.5);
-    quad([s.x0, 0, s.z1], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x0, 0.5, s.z1], 0.82);
-    quad([s.x0, 0, s.z0], [s.x1, 0, s.z0], [s.x1, 0.5, s.z0], [s.x0, 0.5, s.z0], 0.6);
-    quad([s.x1, 0, s.z0], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x1, 0.5, s.z0], 0.9);
-    quad([s.x0, 0, s.z0], [s.x0, 0, s.z1], [s.x0, 0.5, s.z1], [s.x0, 0.5, s.z0], 0.6);
-  }
-  // (Coral Street first: its kerbs are laid stone by stone.)
-  if (!of)
-    for (const s of p.walks)
-      kerbStones(s, (a, b, c, d, k0, k1) => {
-        for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
-      }, roll(23));
-  const g = keep(new THREE.BufferGeometry());
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
-  g.setAttribute("aKerb", new THREE.Float32BufferAttribute(kerb, 1));
-  const near = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
-  // (Painted and sent to the graphics chip a piece at a time, as the other streets' is.)
-  const a = of?.paint ?? painting(p);
-  await rest();
-  const paint = await sheetOf(a, keep, aniso, rest);
-  await rest();
-  const b = lighting(p, A);
-  await rest();
-  const light = await sheetOf(b, keep, 1, rest);
-  // (Light and the stuff it lies on are numbers, not colors.)
-  light.colorSpace = THREE.NoColorSpace;
-  light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
-  // The road's own tar and stones are the kit's (surface.ts): a colour and a bump, mipmapped, so nothing glitters.
-  await surfacesReady(rest);
-  const kit = surfaceArrays(aniso);
-  const m = keep(
+}
+/** THE ground's material, on every street: what was painted, the light on it, and close to, what years and weather do to it. */
+export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>, paint: THREE.DataTexture, light: THREE.DataTexture, A: Area, sun: THREE.Vector3, l: GroundLight, wet: Wet | null, near: GroundPlan["lamps"]): THREE.ShaderMaterial {
+  return keep(
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
@@ -547,7 +514,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
-        sun: { value: p.sun },
+        sun: { value: sun },
         sunC: { value: l.sunC },
         dayAmb: { value: l.dayAmb },
         nightAmb: { value: l.nightAmb },
@@ -558,10 +525,10 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         thick: { value: l.thick },
         clear: { value: l.clear },
         area: { value: new THREE.Vector4(A.x0, A.z0, A.w, A.d) },
-        hi: { value: of ? 0 : 1 },
-        pud: { value: PUDDLES.map((v) => new THREE.Vector4(...v)) },
-        covers: { value: COVERS.map((v) => new THREE.Vector3(...v)) },
-        grates: { value: GRATES.map((v) => new THREE.Vector4(...v)) },
+        hi: { value: wet ? 1 : 0 },
+        pud: { value: (wet ?? NONE).pud.map((v) => new THREE.Vector4(...v)) },
+        covers: { value: (wet ?? NONE).covers.map((v) => new THREE.Vector3(...v)) },
+        grates: { value: (wet ?? NONE).grates.map((v) => new THREE.Vector4(...v)) },
         lampAt: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...(near[i]?.at ?? [0, -50, 0]))) },
       },
       vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
@@ -741,7 +708,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
             seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94), 0.5), low * 0.6);
             seenN = mix(seenN, max(seenN, skyN), low * 0.6);
             float mirror = 0.62 + 0.3 * low;
-            day = mix(day, mix(c * 0.35, seenD * 0.95, mirror), water);
+            day = mix(day, mix(c * 0.35, seenD * 0.84, mirror), water);
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
@@ -752,6 +719,57 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
       }`,
     }),
   );
+}
+
+/** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab; wet?: Wet; edge?: number }): Promise<THREE.Mesh> {
+  const A = of?.area ?? AREA;
+  const pos: number[] = [];
+  const side: number[] = [];
+  const kerb: number[] = [];
+  const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
+    for (const v of [a, b, c, a, c, d]) {
+      pos.push(...v);
+      side.push(k);
+      kerb.push(0);
+    }
+  };
+  const flat = (s: Slab, y: number) => quad([s.x0, y, s.z1], [s.x1, y, s.z1], [s.x1, y, s.z0], [s.x0, y, s.z0], 1);
+  flat(of?.all ?? { x0: -700, x1: 700, z0: -214, z1: 80 }, 0);
+  for (const s of of ? p.walks : [...p.walks, p.boards]) {
+    flat(s, 0.5);
+    quad([s.x0, 0, s.z1], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x0, 0.5, s.z1], 0.82);
+    quad([s.x0, 0, s.z0], [s.x1, 0, s.z0], [s.x1, 0.5, s.z0], [s.x0, 0.5, s.z0], 0.6);
+    quad([s.x1, 0, s.z0], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x1, 0.5, s.z0], 0.9);
+    quad([s.x0, 0, s.z0], [s.x0, 0, s.z1], [s.x0, 0.5, s.z1], [s.x0, 0.5, s.z0], 0.6);
+  }
+  // (Coral Street first: its kerbs are laid stone by stone.)
+  const edge = of?.edge;
+  if (!of || edge)
+    for (const s of p.walks)
+      kerbStones(s, (a, b, c, d, k0, k1) => {
+        for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
+      }, roll(23), edge ? (ax, bx) => ax === bx && Math.abs(Math.abs(ax) - edge) < 0.5 : undefined);
+  const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
+  g.setAttribute("aKerb", new THREE.Float32BufferAttribute(kerb, 1));
+  const near = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
+  // (Painted and sent to the graphics chip a piece at a time, as the other streets' is.)
+  const a = of?.paint ?? painting(p);
+  await rest();
+  const paint = await sheetOf(a, keep, aniso, rest);
+  await rest();
+  const b = lighting(p, A);
+  await rest();
+  const light = await sheetOf(b, keep, 1, rest);
+  // (Light and the stuff it lies on are numbers, not colors.)
+  light.colorSpace = THREE.NoColorSpace;
+  light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
+  // The road's own tar and stones are the kit's (surface.ts): a colour and a bump, mipmapped, so nothing glitters.
+  await surfacesReady(rest);
+  const kit = surfaceArrays(aniso);
+  const m = groundMaterial(keep, kit, paint, light, A, p.sun, l, of ? (of.wet ?? null) : { pud: PUDDLES, covers: COVERS, grates: GRATES }, near);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
