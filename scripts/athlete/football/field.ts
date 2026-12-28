@@ -10,6 +10,7 @@ import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
+import { offenseThumb } from "@/lib/rebuild/play/thumbs";
 import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 // @ts-expect-error made by vite.lab.config.ts out of play-field.tsx
 import { camFor } from "virtual:football-cam";
@@ -76,7 +77,17 @@ const find = (los: number, ok: (s: any) => boolean, run = true, more = {}) => {
   }
   return make(run, 0, 1, los, more);
 };
-interface Shot { sim: () => any; until?: (s: any) => boolean; extra?: number; onD?: boolean; cam?: any; snap?: boolean; toGo?: number }
+/** A down of arcade football with somebody at the buttons (play/thumbs.ts) in which such an event comes; and how that one is played again. */
+const pressed = (ok: (e: string) => boolean) => {
+  for (let k = 0; k < 600; k++) {
+    const one = () => { const s = make(k % 3 !== 2, k % (k % 3 !== 2 ? 12 : 8), k, 35 + ((k * 7) % 30), { arcade: { o: 0, d: 0 } }); s.thumb = makeRng(k + 9); return s; }, s = one();
+    s.snap();
+    for (let i = 0; i < 1400 && !s.result; i++) (offenseThumb(s, 0.95, s.thumb), s.step());
+    if (s.events.some(ok)) return one();
+  }
+  throw new Error("no such down");
+};
+interface Shot { sim: () => any; until?: (s: any) => boolean; extra?: number; onD?: boolean; cam?: any; snap?: boolean; toGo?: number; /** The camera as play-field.tsx has it now. */ game?: boolean }
 const shots: Record<string, Shot> = {
   pre: { sim: () => make(false, 0, 7, 40) },
   pocket: { sim: () => make(false, 2, 7, 40), until: (s) => s.t > 1.5 },
@@ -86,6 +97,13 @@ const shots: Record<string, Shot> = {
   redzone: { sim: () => make(false, 0, 7, 86) },
   own: { sim: () => make(false, 0, 7, 6) },
   td: { sim: () => find(93, (s) => s.result.td), until: (s) => !!s.result, extra: 50, toGo: 0 },
+  // What the place answers with, from the game's own camera: right at the touchdown, a sack, a man run over, a knockout; and a moment after.
+  ...Object.fromEntries([0, 8, 30, 75].flatMap((n) => [
+    [`atd${n}`, { sim: () => find(93, (s) => s.result.td), until: (s: any) => !!s.result, extra: n, toGo: 0, game: true }],
+    [`asack${n}`, { sim: () => find(45, (s) => s.result.kind === "sack", false), until: (s: any) => !!s.result, extra: n, game: true }],
+    [`atruck${n}`, { sim: () => pressed((e) => e.startsWith("ko:koTruck")), until: () => heard.startsWith("ko:koTruck"), extra: n, game: true }],
+    [`ako${n}`, { sim: () => pressed((e) => e.startsWith("ko:") && !e.startsWith("ko:koTruck")), until: () => heard.startsWith("ko:") && !heard.startsWith("ko:koTruck"), extra: n, game: true }],
+  ])),
   tdlate: { sim: () => find(93, (s) => s.result.td), until: (s) => !!s.result, extra: 100, toGo: 0, cam: { height: 6, back: 16, lookUp: 6, orbit: 0.5, ahead: 0 } },
   tackle: { sim: () => find(45, (s) => s.result.yards > 3 && !s.result.td), until: (s) => !!s.result, extra: 12 },
   def: { sim: () => make(false, 0, 7, 40), until: (s) => s.t > 1.2, onD: true },
@@ -96,6 +114,8 @@ const shots: Record<string, Shot> = {
   bowl: { sim: () => make(false, 0, 7, 50), cam: { fx: 26.65, fy: -20, back: 44, height: 17, ahead: 40, lift: 0, orbit: 0.35, lookUp: 6 } },
 };
 let clock = 0;
+/** The last of the big moments the game has told of. */
+let heard = "";
 const small: ImageBitmap[] = [];
 const g = out.getContext("2d")!, oc = ov.getContext("2d")!;
 const shoot = async (name: string) => {
@@ -107,17 +127,19 @@ const shoot = async (name: string) => {
     clock += 1 / 60;
     over.clock = clock;
     const ev = sim.events.splice(0);
+    for (const e of ev) if (e === "truck" || e.startsWith("ko:")) heard = e;
     for (const e of ev) fx.on(e, sim, kit);
     st.events(sim, ev);
     fx.step(1 / 60, sim);
-    st.aim({ ...cam(sim, onD), ...o.cam }, 1 / 60, snap);
+    st.aim({ ...(o.game ? camFor(sim, onD, 0, H, !tall) : cam(sim, onD)), ...o.cam }, 1 / 60, snap);
     st.frame(sim, kit, over, 1 / 60);
   };
+  heard = "";
   for (let i = 0; i < 40; i++) step(i === 0);
   if (o.until && !o.until(sim)) {
     sim.snap();
-    for (let i = 0; i < 1500 && !o.until(sim); i++) (sim.phase === "run" && sim.o.play.kind === "pass" ? cpuCarry(sim) : botStep(sim), sim.step(), step());
-    for (let i = 0; i < (o.extra ?? 0); i++) (sim.step(), step());
+    for (let i = 0; i < 1500 && !o.until(sim); i++) (sim.thumb ? offenseThumb(sim, 0.95, sim.thumb) : sim.phase === "run" && sim.o.play.kind === "pass" ? cpuCarry(sim) : botStep(sim), sim.step(), step());
+    for (let i = 0; i < (o.extra ?? 0); i++) (sim.thumb && offenseThumb(sim, 0.95, sim.thumb), sim.step(), step());
   }
   eye.render = draw;
   step();
