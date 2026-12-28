@@ -297,7 +297,7 @@ export const SOMEBODY: Moment[] = [
       a("money", "The money.", [L.agent("Good. I can work with that. Most guys take an hour to say it."), iff(L.chose("nfl.van.notebooks", "call"), L.agent("And ask them about your friend Sut now, while they still like you."))]),
       a("snaps", "I want the snaps.", [L.agent("Over the money? At your age? No, hold on, I like it. I'll call them.")]),
       a("here", "I want to stay here.", [L.agent("I know you do. They know it too, and that's why it's the lowest one.")]),
-      a("today", "I'll sign today.", [see("Your agent puts both hands flat on the table."), ...firstOf("today", L.agent("I'll say the bad one now: they'd love that.", { if: L.boothOne }), L.agent("Please don't. They're sitting over there right now hoping you'll say that."))]),
+      a("today", "I'll sign today.", [see("Your agent puts both hands flat on the table."), ...firstOf("today", L.agent("Okay, bad news first: they'd love that.", { if: L.boothOne }), L.agent("Please don't. They're sitting over there right now hoping you'll say that."))]),
     ],
   }),
   scene("night.off", who("friend", "turn", { team: ["losing"] }), all(L.friendOk, any(L.lostRow(2), L.hurtFor(3))), {

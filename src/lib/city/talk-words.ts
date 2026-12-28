@@ -21,7 +21,7 @@ export interface Talker {
 export const TALK: Record<string, Talker> = {
   "city-dad": {
     hour: {
-      morning: ["Home by six, okay? Tell the fish.", "There's coffee in the truck. Take it, just don't ask me how old it is."],
+      morning: ["Home by six, okay? I'm not reheating it twice.", "There's coffee in the truck. Take it, just don't ask me how old it is."],
       day: ["Hey. Let me see those hands.", "Man, those are soft. What do they have you doing all day, just playing?"],
       evening: ["Six-fifteen. The fish is gonna be mad.", "I drove by the court. Didn't stop, you looked busy and I looked like this."],
       night: ["Don't wait up for me, I mean it.", "You should be asleep. I should be asleep. Look at the two of us."],

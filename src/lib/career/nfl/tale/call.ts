@@ -188,7 +188,7 @@ export const CALL: Moment[] = [
     lines: [
       see("A booth at the back of a sandwich place. It's only a first meeting, nothing gets signed. The agent has a folder on the table, shut."),
       agent("I take three percent. I like to get that out first, so you don't sit there wondering."),
-      agent("Now I'll say the bad one. I can't get you picked. If somebody tells you they can, make them write it down."),
+      agent("Okay, bad news first. I can't get you picked. If somebody tells you they can, make them write it down."),
       iff(kind("deal"), agent("You don't have to like me, by the way. You just need somebody who reads page nine of a contract before you sign it.")),
       iff(kind("brand"), agent("Hey, do that smile again. No, the one before. When you didn't know I was looking. People will love that.")),
       iff(kind("steady"), agent("And if you have a bad day out there, I'll tell you it was bad. You'll hate me until about lunchtime the next day.")),
@@ -432,7 +432,7 @@ export const CALL: Moment[] = [
     parent((n) => `${college(n)}! He went to ${college(n)}! Oh, who cares, that's you!`),
     see("Your phone rings. It's the scout from room 614, and it's raining wherever he is.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
     scoutCalls("There you are! I've been telling them about you since February. They never listen to me till Saturday.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
-    agentCalls((n) => `Congratulations, you've got a chair. ${sameAgent(n) ? "Now I'll say the bad one: nothing" : "Just so you know, nothing"} about it is guaranteed. So go show them it's yours.`),
+    agentCalls((n) => `Congratulations, you've got a chair. ${sameAgent(n) ? "Bad news first: nothing" : "Just so you know, nothing"} about it is guaranteed. So go show them it's yours.`),
   ]),
   nightScene(
     "night-none",

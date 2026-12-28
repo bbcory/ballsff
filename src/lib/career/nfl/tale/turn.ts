@@ -246,8 +246,8 @@ export const TURN: Moment[] = [
     place: "home", title: "The panel", end: "painted",
     lines: [L.painter("I saved you a spot up here. I just wanted to wait and see how the year turned out. So what do you want?")],
     choices: [
-      a("porch", "Paint the porch.", [L.painter("Your porch? Okay. Who's on it?"), see("You tell her. She draws two dinners.")], { if: L.seen("nfl.porch.tie") }),
-      a("cart", "Paint the cart.", [L.painter("Are you sure? People don't like walking by that kind of thing."), see("She's already mixing the color.")], { if: L.seen("nfl.noise.cart") }),
+      a("porch", "Paint the porch.", [L.painter("Your porch? Okay. Who's on it?"), see("You explain, and two dinners go up in chalk.")], { if: L.seen("nfl.porch.tie") }),
+      a("cart", "Paint the cart.", [L.painter("Are you sure? People don't like walking by that kind of thing."), see("The paint's already getting mixed.")], { if: L.seen("nfl.noise.cart") }),
       a("lot", "Paint the Lot.", [L.painter("Oh, nice. I've been wanting to do that post for years.")], { if: L.seen("nfl.court.sign") }),
       a("grey", "Leave it gray this year.", [L.painter("Sure. It'll be here if you change your mind.")]),
     ],

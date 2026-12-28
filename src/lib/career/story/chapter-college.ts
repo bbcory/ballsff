@@ -320,7 +320,7 @@ export const COLLEGE_CHAPTER: Scene[] = [
     if: [{ fact: "mock", within: 2, gte: 33 }],
     beats: [
       { who: "friend", t: "ok so i got mad and made my own mock draft" },
-      { who: "friend", t: "you go first overall. i also go, in the sixth round, just to be nice to me" },
+      { who: "friend", t: "you go first overall. i also go, in the last round, just to be nice to me" },
     ],
     choices: [
       { id: "who", t: "Who drafts you", then: [{ who: "friend", t: "same team as you obviously. they need a guy who knows what you eat" }], do: [{ rel: "friend", by: 8 }, { wear: -2 }] },

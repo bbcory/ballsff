@@ -362,7 +362,7 @@ export const NAME_MOMENTS: Moment[] = [
     place: "home", end: "beside",
     lines: [painter("Some man from the club asked for a big one of just your face. I told him I only paint what happened.")],
     choices: [
-      pick("face", "\"Just paint the face.\"", [narr("He gives you a long look."), painter("And when did your face happen?")], [rate(-1, LOU)]),
+      pick("face", "\"Just paint the face.\"", [narr("That gets you a long look."), painter("And when did your face happen?")], [rate(-1, LOU)]),
       pick("sunny", "\"Put Sunny next to me.\"", [painter("The one with the photo. All right, then.")], [near(2, SUNNY), note("beside-sunny")]),
       pick("bell", "\"Put Bell next to me.\"", [painter("Is he looking at you, or past you?")], [near(2, BELL), note("beside-bell")]),
       pick("dez", "\"Put Dez next to me.\"", [painter("In his socks?")], [near(2, DEZ), note("beside-dez")]),
