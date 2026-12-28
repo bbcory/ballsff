@@ -5,7 +5,7 @@ import { blankBuild } from "../../math";
 import { openNorm, rolesOf, scratch, spendFor } from "../../open";
 import { pieOf } from "../../pie";
 import { CLEAN, COVER, craft, CROWD, KEYED, ratedAt, SHADOWED, shy, star } from "@/lib/rebuild/play/rated";
-import { keenOf, keepOf } from "./keen";
+import { keenOf, keepOf, throwsOf } from "./keen";
 import { toPlayer } from "./me";
 import { tables } from "./tables";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -44,6 +44,14 @@ describe("what the defense minds", () => {
       expect([keepOf(pos, "me", had(3, kind), 0), keepOf(pos, "me", had(3, kind), undefined)]).toEqual([1, 1]);
     }
     expect(keepOf("WR", "me", had(3, "int"), 1)).toBe(1);
+  });
+  it("a passer with every throw and the arm at once has a little less of each on the field, no other build and nobody made before", () => {
+    const t = tables().QB, roles = [...rolesOf(t).keys()];
+    const all = { ths: 96, thm: 96, thd: 96, thp: 95 };
+    expect(Math.min(...Object.values(throwsOf("QB", all, true)))).toBeGreaterThan(90);
+    expect([throwsOf("QB", all, false), throwsOf("WR", all, true), throwsOf("QB", { ...all, thp: 91 }, true)]).toEqual([{}, {}, {}]);
+    const less = roles.filter((r) => Object.keys(throwsOf("QB", made("QB", r, true).now, true)).length).map((r) => rolesOf(t)[r % rolesOf(t).length]!.skill.join("+"));
+    expect([...new Set(less)]).toEqual(["acc+arm"]);
   });
   it("being a route runner is his own: both ratings, never a loss, nobody made before", () => {
     const p = toPlayer(made("WR", 1, true)) as any, at = (rte: number, rel: number, more = {}) => craft({ ...p, a: { ...p.a, rte, rel }, ...more }, "ball");
