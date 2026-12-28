@@ -85,6 +85,12 @@ function paintHalf(kit: ArcadeKit, k: Colors, st: Style): HTMLCanvasElement {
         if (b > a) {
           c.fillStyle = tones[t]!;
           c.fillRect(px(x), py(a), bw * PX + 1, (b - a) * PX + 1);
+          // Grain: a few long streaks of darker and paler wood down each board.
+          for (let g = 0; g < 6; g++) {
+            const [gx, gy, gl] = [x + 0.06 + rnd() * (bw - 0.12), a + rnd() * (b - a) * 0.6, 1 + rnd() * (b - a)];
+            c.fillStyle = g % 3 ? `rgba(120,55,12,${0.07 + rnd() * 0.12})` : "rgba(255,226,170,0.11)";
+            c.fillRect(px(gx), py(gy), (0.02 + rnd() * 0.06) * PX, Math.min(gl, b - gy) * PX);
+          }
           c.fillStyle = "rgba(255,236,190,0.2)";
           c.fillRect(px(x) + 2, py(a), 2.5, (b - a) * PX);
           c.fillStyle = "rgba(104,40,8,0.34)";
@@ -298,9 +304,9 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
           bool wood = abs(vFl.x) < 25.0 && abs(vFl.z - 47.0) < 47.0;
           float end = 47.0 - abs(vFl.z - 47.0);
           bool lane = (abs(vFl.x) < 8.0 && end < 19.0 && end > 0.0) || length(vec2(vFl.x, end - 19.0)) < 6.0;
-          vec3 lit = mix(vec3(0.17, 0.13, 0.36), wood ? vec3(1.1, 0.98, 0.84) : vec3(0.62, 0.52, 0.6), pool);
+          vec3 lit = mix(vec3(0.17, 0.13, 0.36), wood ? vec3(1.2, 1.06, 0.86) : vec3(0.62, 0.52, 0.6), pool);
           vec3 shade = vec3(0.3, 0.2, 0.5);
-          outgoingLight = paint * mix(shade * (0.3 + 0.8 * pool), lit, sun) * mix(vec3(0.62, 0.5, 1.15), vec3(1.0), uCourt) * uCourt;
+          outgoingLight = paint * mix(shade * (0.2 + 0.6 * pool), lit, sun) * mix(vec3(0.62, 0.5, 1.15), vec3(1.0), uCourt) * uCourt;
           for (int i = 0; i < 4; i++) {
             float d = length(vFl.xz - uSpot[i].xy) / uSpot[i].z;
             outgoingLight += (paint * 0.85 + 0.1) * uSpotC[i] * uSpot[i].w * (1.0 - smoothstep(0.35, 1.0, d));
@@ -327,7 +333,7 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
           // The rig, stretched toward whoever is looking.
           vec2 up = vFl.xz + r.xz / r.y * 54.0;
           float bank = pow(0.5 + 0.5 * cos(up.x * 0.2618), 5.0) * (0.55 + 0.45 * cos(up.y * 0.11));
-          vec3 sheen = vec3(1.0, 0.92, 0.8) * bank * 1.5 * uCourt * (0.3 + 0.7 * pool);
+          vec3 sheen = vec3(1.0, 0.92, 0.8) * bank * 2.2 * uCourt * (0.3 + 0.7 * pool);
           // The boards and the big screen at the end he is looking at, lying in the varnish.
           float zr = r.z < 0.0 ? -26.8 : 120.8;
           float run = (zr - vFl.z) / (abs(r.z) < 0.02 ? 0.02 : r.z);
@@ -339,7 +345,7 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
             vec2 suv = gl_FragCoord.xy / uRes;
             suv.y = 1.0 - suv.y;
             vec3 rf = textureLod(tRefl, suv, 1.5).rgb * 0.55 + textureLod(tRefl, suv, 3.0).rgb * 0.45;
-            outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.12 + fr * 0.6) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
+            outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.5 + fr * 0.6) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
           }
         }
         #include <opaque_fragment>`,

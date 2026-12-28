@@ -115,8 +115,8 @@ WP.forEach((v, i) => {{
 }});
 tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05, immediateRender: false }}, {T_WTOT:.3f});
 tl.to("#redflash", {{ opacity: 0, duration: 0.4 }}, {T_WTOT + 0.05:.3f});
-tl.to(".row.worst", {{ opacity: 0, duration: 0.2 }}, {T_BEAT - 0.2:.3f});
-tl.fromTo("#beat", {{ opacity: 0, scale: 1.15 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "power4.in" }}, {T_BEAT:.3f});
+tl.set(".row.worst", {{ opacity: 0 }}, {T_BEAT:.3f});
+tl.fromTo("#beat", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.25, ease: "power3.out" }}, {T_BEAT:.3f});
 tl.fromTo("#bvs", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.3, ease: "back.out(2)" }}, {T_BEAT + 1.4:.3f});
 tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_CTA:.3f});
 """

@@ -42,6 +42,7 @@ import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
+import type { Sway } from "@/components/rebuild/athlete/sway";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
 
@@ -2676,6 +2677,8 @@ export class Rig {
   private shotF = 0;
   /** The dunk or layup he will do next (court3d.ts says, from the game's events), and the one he is in. */
   finish: Finish | null = null;
+  /** What hangs on him comes along a moment later (athlete/sway.ts). Null: it is part of him, as ever. */
+  sway: Sway | null = null;
   private now: Finish | null = null;
   /** How high he is, which is what the game says except while he hangs on the rim, and how far off his spot that has him. */
   up = 0;

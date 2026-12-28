@@ -33,8 +33,16 @@ export const after = (id: string): Test => (n) => answered(n, id);
 
 // ---- the five games
 export const played = (n: TaleNow) => (n.stage === "hs" ? (T(n)?.nights.length ?? 0) : 5);
-export const night = (n: TaleNow, g: number): Night | undefined => T(n)?.nights[g - 1];
-export const inWeek = (g: number): Test => (n) => n.stage === "hs" && !!T(n) && played(n) === g;
+/**
+ * The short school plays the first and the last of the five: what was written for the weeks between happens in the time between
+ * its two games, and what reads one of those nights reads the opener.
+ */
+const short = (n: TaleNow) => !!W(n).short;
+/** What the lines call the night written as game three, and the fifth. */
+export const third = (n: TaleNow) => (short(n) ? "the opener" : "game three");
+export const fifth = (n: TaleNow) => (short(n) ? "THE FINAL" : "GAME FIVE");
+export const night = (n: TaleNow, g: number): Night | undefined => T(n)?.nights[short(n) ? (g === 5 ? 1 : 0) : g - 1];
+export const inWeek = (g: number): Test => (n) => n.stage === "hs" && !!T(n) && (short(n) && played(n) === 1 ? g >= 1 && g <= 4 : short(n) && played(n) === 2 ? g === 5 : played(n) === g);
 export const pts = (n: TaleNow, g: number) => night(n, g)?.pts ?? 0;
 export const his = (n: TaleNow, g: number): number => night(n, g)?.his?.["pts"] ?? drawn(n.save.seed, g);
 export const won = (n: TaleNow, g: number) => !!night(n, g)?.won;

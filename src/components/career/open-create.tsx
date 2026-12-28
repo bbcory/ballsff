@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { startAt, type StartWhere } from "@/lib/career/start-at";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { canSpend, openBody, openSpent, openStyles, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
@@ -178,7 +179,15 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     else then();
   };
   const arcade = useArcade();
+  const [where, setWhere] = useState<StartWhere>("hs");
+  const [busy, setBusy] = useState(false);
+  /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
+    if (!arcade || where === "hs") return begin();
+    setBusy(true);
+    setTimeout(begin, 60);
+  };
+  const begin = () => {
     haptic("medium");
     try {
       const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
@@ -187,9 +196,12 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
       // (What he was so far is let go by whoever keeps him, once he is kept: tab.tsx.)
-      firstGame(save.seed);
-      onDone({ ...save, player: { ...save.player, anims } });
+      const his = { ...save, player: { ...save.player, anims } };
+      const at = arcade ? startAt(kit, his, where) : his;
+      if (at === his) firstGame(save.seed);
+      onDone(at);
     } catch (e) {
+      setBusy(false);
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   };
@@ -238,6 +250,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           </>
         ) : step === "start" ? (
           <StartFoot
+            busy={busy}
+            where={arcade ? where : "hs"}
             named={!!named}
             err={err}
             built={built}
@@ -284,6 +298,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       )}
       {step === "start" && (
         <StartStep
+          where={where}
+          onWhere={setWhere}
           sport={sport}
           ready={(p) => !!kit.engine.tables[p]}
           pos={build.pos}
