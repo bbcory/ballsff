@@ -197,11 +197,14 @@ void main() {
   v = mix(v, vec3(q), 0.16 * smoothstep(1.2, 4.0, p));
   v = mix(v * 12.92, 1.055 * pow(max(v, 0.0), vec3(0.41667)) - 0.055, step(0.0031308, v));
   float l = dot(v, vec3(0.299, 0.587, 0.114));
-  v = mix(vec3(l), v, mix(1.12, 1.14, dark));
-  v = mix(v, v * v * (3.0 - 2.0 * v), mix(0.16, 0.2, dark));
+  // (The full day's own finish: 0 while the sky is gold or rose, and after dark, so those hours are untouched.)
+  float noon = (1.0 - smoothstep(0.0, 0.25, dark)) * (1.0 - smoothstep(0.0, 0.25, gold));
+  v = mix(vec3(l), v, mix(mix(1.12, 1.14, dark), 1.1, noon));
+  v = mix(v, v * v * (3.0 - 2.0 * v), mix(mix(0.16, 0.2, dark), 0.3, noon));
   v += mix(vec3(0.0, 0.008, 0.028), vec3(-0.012, 0.0, 0.03), dark) * (1.0 - smoothstep(0.0, 0.5, l)) + (mix(vec3(0.03, 0.014, -0.012), vec3(0.02, 0.008, -0.004), dark) + vec3(0.03, 0.008, -0.02) * gold) * smoothstep(0.5, 1.0, l);
+  v += (vec3(-0.022, -0.004, 0.027) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.02, 0.004, -0.02) * smoothstep(0.5, 1.0, l)) * noon;
   float r = length((vUv - 0.5) * vec2(1.0, 0.92));
-  v *= mix(vec3(1.0), mix(vec3(0.62, 0.5, 0.5), vec3(0.3, 0.34, 0.55), dark), smoothstep(0.34, 0.8, r) * mix(0.32, 0.5, dark));
+  v *= mix(vec3(1.0), mix(mix(vec3(0.62, 0.5, 0.5), vec3(0.3, 0.34, 0.55), dark), vec3(0.48, 0.46, 0.6), noon), smoothstep(0.34, 0.8, r) * mix(mix(0.32, 0.5, dark), 0.44, noon));
   v += (fract(sin(dot(gl_FragCoord.xy + n, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(clamp(v, 0.0, 1.0), 1.0);
 }`;

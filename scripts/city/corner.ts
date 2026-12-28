@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import * as THREE from "three";
+import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -32,6 +33,7 @@ import { setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
+import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
@@ -50,7 +52,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { CAM, OUT_VIEW, SEAT, doorAt, outOf, goes, groundY, paceOf, roomAt, turnTo, walk, STREET, type Post, type Room } from "./walk-map";
+import { CAM, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
@@ -98,6 +100,8 @@ Object.assign(town, { r, env });
 // (Everybody's clothes are asked for now, beside the building: asked for after it, the street stood built and empty for 3.6 s.)
 if (q.get("four") !== "0") void loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]).catch(() => undefined);
 
+// (Dark in its corners: asked for beside everything else, and there when it is there.)
+void softFor("coral");
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
@@ -252,6 +256,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       ath.root.updateMatrixWorld(true);
       const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
+      takesSun(ath.root);
+      sunHim(ath.root);
       if (walking) {
         let body = new Body(ath);
         let home = scene;
@@ -277,6 +283,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             man.dispose();
             home.add(a.root);
             [ath, man, body] = [a, m, new Body(a)];
+            takesSun(a.root);
+            sunHim(a.root);
           },
         };
         if (town.on) kept = you;
@@ -313,6 +321,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
       // (Those on the court, who are never near, and all of crowd-full.ts in the lightest build: a quarter of the triangles, and the same face and clothes.)
       const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2, ...Object.fromEntries(MORE.map((m) => [m.id, 2 as const])) };
+      // (By night the street has most to draw: Dee, Lou and Mrs. Pell, the furthest of those still made finer, take the light build too.)
+      if (night) Object.assign(far, { "city-dee": 2, "city-lou": 2, "city-pell": 2 });
       // (The nearest to where he starts first: whoever the cover does not wait for is far off.)
       const away = (id: string) => Math.hypot((where[id]?.[0] ?? 999) + 3, (where[id]?.[2] ?? 999) - 17);
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
@@ -480,10 +490,13 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
     scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
     r.info.reset();
+    sunPass(r, scene, cam, night);
     if (picture) picture.render(r, scene, cam);
     else r.render(scene, cam);
   };
   frame();
+  softly(scene);
+  softStreet(scene, "coral", night ? 1 : 0);
   return {
     // (Not what it was built at: what it is now.)
     get night() {
@@ -692,7 +705,7 @@ if (LIVE) {
 const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
-  const round = { side: 0 };
+  const round = pressing();
   const sign = document.createElement("div");
   /** The timer that takes the sign away again. */
   let told = 0;
@@ -720,10 +733,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.eye) : me.heading;
       me.heading = turned(me.heading, way, want, dt);
-      const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
-      went = Math.hypot(x - me.x, z - me.z) / dt;
-      [me.x, me.z] = [x, z];
     }
+    [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep));
     // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
     if (town.on && leaves("coral", me.z)) {
       const over = wayTo("coral", me.x);
@@ -863,9 +874,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       town.back?.();
       if (room === "FRESH CUTS") void tales();
       sound.room(null);
-      const [x, z, heading] = outOf(room);
-      Object.assign(me, { x, z, heading, yaw: OUT_VIEW, back: CAM.back, door: null, wait: true });
-      hand!.look(OUT_VIEW);
+      const [ax, az, heading] = ROOMS[room], [x, z] = putAt(ax, az, now.others), yaw = outView(room);
+      Object.assign(me, { x, z, heading, yaw, back: CAM.back, door: null, wait: true });
+      hand!.look(yaw);
       away = false;
       tellWithin(false);
       stride(0, hour());
@@ -980,12 +991,12 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const through = (inn: boolean, his = false) => {
     ghostOff();
     const leaving = me.home && !inn;
-    const [x, z, heading] = inn ? (his ? HOME_IN : IN_AT) : leaving ? outOf("YOUR PLACE") : OUT_AT;
+    const [ax, az, heading] = inn ? (his ? HOME_IN : IN_AT) : leaving ? ROOMS["YOUR PLACE"] : OUT_AT;
+    const [x, z] = inn ? [ax, az] : putAt(ax, az, now.others), yaw = inn ? heading : outView(leaving ? "YOUR PLACE" : "DRIP SHOP");
     sound.life("door", 0, 0.1);
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
-    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : OUT_VIEW, back: CAM.back, door: null, rack: "", wait: true });
-    // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
-    hand!.look(inn ? heading : OUT_VIEW);
+    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw, back: CAM.back, door: null, rack: "", wait: true });
+    hand!.look(yaw);
     now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();
@@ -1040,11 +1051,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const way = p.much > 0 ? goes(p, Math.PI + swing) : me.heading;
     if (want > 0.05 && dt > 0) {
       me.heading = turned(me.heading, way, want, dt);
-      const pace = Math.min(want, 6.5);
-      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, me.home && home ? home.ground : SHOP);
-      went = Math.hypot(x - me.x, z - me.z) / dt;
-      [me.x, me.z] = [x, z];
     }
+    [me.x, me.z, went] = press(round, me.x, me.z, way, Math.min(want, 6.5), dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, [], keep, me.home && home ? home.ground : SHOP));
     me.speed = went;
     u.put(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z, me.heading);
     him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
@@ -1086,7 +1094,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     };
     town.come.coral = (x, pushed) => {
       now.you?.into(now.scene);
-      Object.assign(me, { x: across(x), z: MEET.coral.into, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), by: pushed ?? 0, back: CAM.back, way: "" });
+      const [ax, az] = putAt(across(x), MEET.coral.into, now.others);
+      Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), by: pushed ?? 0, back: CAM.back, way: "" });
       (window as unknown as { WALK: unknown }).WALK = me;
       hand!.look(Math.PI);
       was = hour();

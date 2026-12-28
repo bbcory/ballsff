@@ -2,6 +2,7 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
+import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
@@ -18,9 +19,9 @@ import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
-import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
@@ -182,6 +183,7 @@ const draw = () => {
   r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
   now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
   r.info.reset();
+  sunPass(r, now.scene, cam, night);
   if (picture) picture.render(r, now.scene, cam);
   else r.render(now.scene, cam);
 };
@@ -343,7 +345,7 @@ if (LIVE) {
     let map = walksOn(now.street);
     /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
     const me = { eye: Math.PI, x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
-    const round = { side: 0 };
+    const round = pressing();
     const el = (tag: string, css: string) => {
       const e = document.createElement(tag);
       e.style.cssText = "position:fixed;z-index:8;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;" + css;
@@ -475,7 +477,8 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;
@@ -507,10 +510,9 @@ if (LIVE) {
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
-        Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
-        // (The Cage: from the street, so its fence is not between the camera and him.)
-        hand.look(at.id === "cage" ? CAGE_VIEW : me.heading);
-        me.yaw = at.id === "cage" ? CAGE_VIEW : me.heading;
+        Object.assign(me, outOf(at.id));
+        // (The Cage: along the street, so its fence is neither between the camera and him nor where the thumb leads.)
+        hand.look(me.yaw);
         [here, inside] = [null, false];
         within(false);
       });
@@ -519,7 +521,7 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
-    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2, yaw: -Math.PI / 2 }), hand.look(-Math.PI / 2));
+    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, ...outOf(from.id) }), hand.look(me.yaw));
     (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
       const p = hand.push();
@@ -540,10 +542,8 @@ if (LIVE) {
       if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.eye) : me.heading;
         me.heading = turned(me.heading, way, want, dt);
-        const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
-        went = Math.hypot(x - me.x, z - me.z) / dt;
-        [me.x, me.z] = [x, z];
       }
+      [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
       if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();

@@ -1,4 +1,5 @@
 // People never move the camera: whoever stands between it and him thins away (a fine weave of holes) and is whole again behind him.
+import { softly } from "./soft";
 import * as THREE from "three";
 
 /** Where the middle of him is (x, y, z), and whether it counts (w). One for all the people's paint. */
@@ -22,6 +23,8 @@ export const ghostBody = (q: string): string => `
 const done = new WeakSet<THREE.Material>();
 /** A body of the full kind (standard paint) thins too. Never his own. */
 export function ghostly(root: THREE.Object3D): void {
+  // (Whoever is made for a street stands in its light too, dark corners and all: soft.ts.)
+  softly(root);
   root.traverse((o) => {
     for (const mat of [(o as THREE.Mesh).material].flat()) {
       if (!(mat instanceof THREE.MeshStandardMaterial) || done.has(mat)) continue;

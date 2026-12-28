@@ -70,7 +70,7 @@ const tick = (at: number) => {
   if (ms === null || q.has("pr")) return;
   const next = sharpen(sharp, ms);
   const what = ladder(next.level, next.from);
-  [FINE.beams, FINE.glitter.value] = [what.beams, what.glitter ? 1 : 0];
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
   if (next.ratio !== sharp.ratio) {
     town.r!.setPixelRatio(next.ratio);
     town.picture?.resize(town.r!);
@@ -85,7 +85,7 @@ requestAnimationFrame(tick);
 // (level=N: every step of the ladder down to N taken at once, to look at it.)
 if (q.has("level")) {
   const what = ladder(Number(q.get("level")), sharp.from);
-  [FINE.beams, FINE.glitter.value] = [what.beams, what.glitter ? 1 : 0];
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
   town.r!.setPixelRatio(what.ratio);
   town.picture?.resize(town.r!);
 }

@@ -2,6 +2,7 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
+import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -12,7 +13,7 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
-import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
+import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
@@ -83,6 +84,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
       r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
       scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
       r.info.reset();
+      sunPass(r, scene, cam, night);
       if (picture) picture.render(r, scene, cam);
       else r.render(scene, cam);
     },
@@ -96,7 +98,7 @@ const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
 const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
-const round = { side: 0 };
+const round = pressing();
 /** How far the camera has come over his shoulder (0 to 1): the kid's game. */
 let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
@@ -148,10 +150,8 @@ function stride(dt: number, t: number) {
   if (want > 0.05 && dt > 0) {
     const way = p.much > 0 ? goes(p, me.eye) : me.heading;
     me.heading = turned(me.heading, way, want, dt);
-    const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round, FIELD_GROUND);
-    went = Math.hypot(x - me.x, z - me.z) / dt;
-    [me.x, me.z] = [x, z];
   }
+  [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
   // (His body: in the town it is Coral Street's man.)
@@ -243,7 +243,10 @@ if (town.on) {
   };
   town.come.field = (x, push2) => {
     fits();
-    if (Number.isFinite(x)) Object.assign(me, { x: across(x), z: MEET.field.into, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    if (Number.isFinite(x)) {
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    }
     hand.look(Math.PI);
     held.bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
     held.by = push2 ?? 0;

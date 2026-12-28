@@ -3,6 +3,7 @@
  * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
  */
 import * as THREE from "three";
+import { SUN_HEAD, SUNU } from "./sun";
 import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
@@ -181,6 +182,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   uniforms: {
     ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look } } : {}),
     uGhost: GHOST,
+    ...SUNU,
     key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
     fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) }, mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
   },
@@ -254,6 +256,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   }`,
   fragmentShader: `
   ${GHOST_HEAD}
+  ${SUN_HEAD}
   uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
   varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vKind; varying vec3 vR;
   float hash_(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -281,6 +284,8 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
     float edge = pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y) * flat_;
     float sunny = smoothstep(-0.5, 0.6, dot(n, vL));
     c += rim * edge * 0.6 + (vC * 0.7 + 0.03) * edge * mix(vec3(0.35, 0.5, 0.85), vec3(1.2, 0.85, 0.5), sunny) * (1.0 - step(2.5, vKind));
+    // (In a house's shadow. Looked up a step toward the sun, clear of the stand-in that casts for them.)
+    c *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + sunWay * 1.4));
     c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
     c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
     gl_FragColor = vec4(c, 1.0);
