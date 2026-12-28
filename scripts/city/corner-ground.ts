@@ -578,6 +578,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         ...SUNU,
         ...WET,
         uTint: daylight.tint,
+        uHigh: daylight.high,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
@@ -604,7 +605,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       fragmentShader: wetted(`uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       ${SUN_HEAD}
-      uniform float uPainted; uniform float uT; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
+      uniform float uPainted; uniform float uT; uniform float uHigh; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float glitter;
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -741,6 +742,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
         day /= 1.0 + 0.3 * max(max(day.r, max(day.g, day.b)) - 0.45, 0.0) * road;
+        // (High sun: whiter light than the evening's gold, and shadows one can see into.)
+        day *= mix(vec3(1.0), mix(vec3(0.9, 1.03, 1.3), vec3(1.6, 1.42, 1.2), clamp(sh, 0.0, 1.0)), uHigh);
         vec3 pools = lt.rgb * lt.rgb * 1.9;
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.

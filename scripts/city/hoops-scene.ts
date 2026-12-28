@@ -575,6 +575,25 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     slab(25.1, 26.4, 3, 17, -53.4, -51.5, pale, lift);
     slab(25.1, 26.4, 3, 17, -36.5, -34.6, pale, lift);
   }
+  if (WALLS && !night) {
+    // Things apart, not brighter: each tall window in a pale frame, the lamps on behind two of them, a big bill on the plain brick.
+    const frame = col("#efe6d2"), lift = { dayGlow: c3(0.34, 0.3, 0.24) };
+    for (const [z0, z1] of [[-104, -80], [-80, -56], [-32, -8]] as const)
+      for (const x of [58, 232]) {
+        const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
+        const [a, b] = [at(x - 6), at(x + 116)];
+        for (const z of [a, b]) slab(27.5, 28, 9, 22.4, z - 0.25, z + 0.25, frame, lift);
+        slab(27.3, 28, 8.6, 9.6, a - 0.5, b + 0.5, frame, lift);
+        const arc = (i: number): V3 => [27.6, 22.2 + Math.sin((Math.PI * i) / 8) * 6, (a + b) / 2 - (Math.cos((Math.PI * i) / 8) * (b - a)) / 2];
+        for (let i = 0; i < 8; i++) bar(arc(i), arc(i + 1), 0.28, frame);
+      }
+    for (const [z0, z1, x] of [[-32, -8, 232], [-80, -56, 58]] as const) {
+      const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
+      G.quad([27.9, 10, at(x)], [27.9, 10, at(x + 110)], [27.9, 22.2, at(x + 110)], [27.9, 22.2, at(x)], k.sub(M.gymWall, x / 400, (x + 110) / 400, 100 / 330, 222 / 330), { flat: c3(1.5, 1.12, 0.66) });
+    }
+    F.wall([27.85, 5, -6.4], [27.85, 5, 0.4], 9.4, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 17, -6.4], [27.85, 17, 0.4], 9.4, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+  }
   await rest();
   wall(g0, -80);
   await rest();
@@ -867,7 +886,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 40, from: [-2.4, 6.2, 33], to: [3.4, 7.2, -60], you: [-6.8, 0, 14, Math.PI - 0.5] }, tall: { fov: 64, from: [-2, 5.4, 33], to: [5, 11, -46], you: [-3.2, 0, 14, Math.PI - 0.4] } },
   });
   const moon = new THREE.Vector3(...MOON).normalize();
-  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), tint: daylight.tint, streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
+  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), tint: daylight.tint, streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
+    // (The bridge's two towers, red, and the lamps along its road.)
+    { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   takeSolids(p.group, GYM_ST);

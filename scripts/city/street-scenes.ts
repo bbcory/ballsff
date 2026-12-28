@@ -155,12 +155,11 @@ function field(night: boolean): Scene {
 
 // ── Gym: the press at the bench (street-front.ts "weights" at 10.1, 4: the rack is at its -z end) ──
 function gym(night: boolean): Scene {
+  // (In the colors of the rack it comes off: street-front.ts "weights".)
+  const plate = (r: number, w: number, color: string, x: number): [THREE.BufferGeometry, string] => [new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2).translate(x, 0, 0), color];
   const bar = thing([
-    [new THREE.CylinderGeometry(0.11, 0.11, 6, 6).rotateZ(Math.PI / 2), "#c9cdd2"],
-    ...[-1, 1].flatMap((s): [THREE.BufferGeometry, string][] => [
-      [new THREE.CylinderGeometry(1.05, 1.05, 0.45, 12).rotateZ(Math.PI / 2).translate(s * 2.2, 0, 0), "#24262c"],
-      [new THREE.CylinderGeometry(0.75, 0.75, 0.4, 10).rotateZ(Math.PI / 2).translate(s * 2.7, 0, 0), "#27324f"],
-    ]),
+    [new THREE.CylinderGeometry(0.13, 0.13, 6.2, 6).rotateZ(Math.PI / 2), "#aeb9c8"],
+    ...[-1, 1].flatMap((s) => [plate(1.05, 0.42, "#f2b632", s * 2.15), plate(0.8, 0.36, "#2fb3a8", s * 2.6), plate(0.24, 0.2, "#aeb9c8", s * 2.95)]),
   ]);
   const RACK = [10.1, 3.9, 0.8] as const;
   if (night) {

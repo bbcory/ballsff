@@ -38,7 +38,9 @@ import { shower } from "./day-parts";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
+import { louCounter } from "./lou-counter";
 import { louStand } from "./lou-stand";
+import { Shine, shines } from "./shine";
 import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
@@ -230,7 +232,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     piece(u, 1, 0, 1);
   };
   /** Cloth out over a shopfront from the wall line a to b, `out` feet into the street: full over its frame, sagging between the ribs, a scalloped edge. */
-  const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV) => {
+  const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV, short = 1) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 4.6));
     const far = Math.hypot(out[0], out[2]);
@@ -257,7 +259,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
           }
         }
         const [p, q] = [at3(s0, 1), at3(s1, 1)];
-        const hang = (k: number) => 0.55 + 0.4 * Math.sin((Math.PI * k) / 4);
+        const hang = (k: number) => (0.55 + 0.4 * Math.sin((Math.PI * k) / 4)) * short;
         ROOF.quad([p[0], p[1] - hang(u), p[2]], [q[0], q[1] - hang(u + 1), q[2]], q, p, sub(strip, 0, 1, 0.55, 1), { cell: 9, sway: [0.03, 0.03] });
       }
     }
@@ -310,12 +312,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
   };
   const pits: [number, number][] = [];
   /** A palm: a trunk ringed and scaled with old leaf stumps, and a head of folded leaves the wind moves, the light coming through them. */
-  const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
+  const palm = (x: number, z: number, h: number, lean: [number, number], pit = true, skirt = false) => {
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
     // (One you never come near is drawn with a third of it.)
     const near = z > -100 && Math.abs(x) < 30;
-    palmTrunk(T, rnd, at2, h, near);
+    palmTrunk(T, rnd, at2, h, near, true);
     bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56, undefined, near ? 6 : 4);
     ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
     for (let j = 0; near && j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
@@ -333,7 +335,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const parts = near ? 4 : 2;
       for (let k = 0; k < parts; k++) {
         const [p, q] = [sp(k / parts), sp((k + 1) / parts)];
-        const sway: [number, number] = [0.11 * k, 0.11 * (k + 1)];
+        const sway: [number, number] = [0.26 * k, 0.26 * (k + 1)];
         // (Folded along its spine like a roof: one half takes the light, the other shines through.)
         for (const s of [-1, 1]) {
           const wing = side.clone().multiplyScalar(s * 2.35).add(new THREE.Vector3(0, -1.0, 0));
@@ -345,6 +347,19 @@ export async function corner(o: CornerOf): Promise<Corner> {
           else C.quad(spine[0], spine[1], edge[1], edge[0], half, { tint: t, cell: 99, sway });
         }
       }
+    }
+    // (A skirt of dry leaves under the crown, on the two one walks by: straw, the hem torn into hanging points, each its own length.)
+    if (near && skirt) {
+      const g = new THREE.CylinderGeometry(0.36, 1.45, 3.4, 16, 1, true);
+      const p = g.getAttribute("position");
+      for (let v = 0; v < p.count; v++) {
+        if (p.getY(v) > 0) continue;
+        // (By its place round the trunk, so the seam's two corners agree.)
+        const i = v % 17 % 16;
+        const out = [1.2, 0.6, 1.05, 0.55, 1.3, 0.7][i % 6]!;
+        p.setXYZ(v, p.getX(v) * out, [-1.7, 1.5, -0.6, 1.9, -1.2, 1.1, -2.1, 1.7][i % 8]!  + p.getY(v), p.getZ(v) * out);
+      }
+      T.add(g, col("#b3904a"), new THREE.Matrix4().makeTranslation(top[0] - lean[0] * 0.1, h - 2.9, top[2] - lean[1] * 0.1));
     }
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
     if (pit) pits.push([x, z]);
@@ -412,7 +427,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     for (const [z, h] of [[25.4, 2.1], [27.3, 1.5]] as const) {
       slab(-24, -23.4, 0.9, 0.9 + h, z, z + 1.5, col("#8a9096"));
       slab(-23.4, -23.34, 0.9 + h * 0.55, 0.9 + h * 0.82, z + 0.35, z + 1.15, col("#d7dde2"));
-      tube(-23.7, z + 0.75, 0.9 + h, 6.6, 0.07, 0.07, col("#50565c"));
     }
   }
   await rest();
@@ -754,22 +768,23 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];
-  F.wall([sx0, 0.5, sz0], [sx0, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
-  F.wall([sx0, 0.5, sz1], [sx1, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
+  const glossy = shines() ? new Shine(H) : undefined;
+  const louSmoke = louCounter({ T, S: glossy, group, night, sx0, sx1, sz0, sz1 });
+  if (glossy) group.add(glossy.mesh(keep));
   mbox(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, c3(0.9, 0.88, 0.86), "wood");
   box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#b9a27c"));
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
   louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
-  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) mtube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
+  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 - 0.15, sz1 + 0.15], [sx1 - 0.2, sz1 - 0.2]] as const) mtube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
   ROOF.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
-  awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-4, 0, 0], 1.6, L.awnRed);
-  awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 4], 1.6, L.awnRed);
+  awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-2, 0, 0], 0.3, L.awnRed, 0.6);
+  awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 2], 0.3, L.awnRed, 0.6);
   block({ x0: sx0, x1: sx1, y0: 0, y1: 11, z0: sz0, z1: sz1 });
-  casters.push({ box: { x0: sx0 - 4, x1: sx0, z0: sz0, z1: sz1 }, y0: 6.9, h: 8.5 }, { box: { x0: sx0, x1: sx1, z0: sz1, z1: sz1 + 4 }, y0: 6.9, h: 8.5 });
+  casters.push({ box: { x0: sx0 - 2, x1: sx0, z0: sz0, z1: sz1 }, y0: 8, h: 8.5 }, { box: { x0: sx0, x1: sx1, z0: sz1, z1: sz1 + 2 }, y0: 8, h: 8.5 });
   await rest();
   // Inside: the grill, a row of bottles, a lamp; a pipe through the roof with the smoke coming out.
   box(21, 24, 4.3, 5.1, -3, 0, col("#23262c"));
@@ -823,6 +838,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
   // (Where the street stops, one sees why: ends.ts.)
   closedEnds({ slab, bar, col, fence, group, keep, night });
+  // (Seen from beside Lou's the hoarding was one empty blue board: bills pasted along it.)
+  if (WALLS) for (const [i, z] of [-9, -4.6, -0.2, 4.2, 8.6].entries()) F.wall([31.55, 1.8 + (i % 2) * 0.5, z], [31.55, 1.8 + (i % 2) * 0.5, z + 3.8], 5.2, L.posters[(i * 5 + 1) % 6]!, { cell: 5, tint: c3(1.5, 1.45, 1.35) });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
     mtube(mx, z - face * HOOP.pole, 0, 11.6, HOOP.r, 0.24, steel);
@@ -877,9 +894,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (On its post: that had been moved, and the bush hung in the air.)
   C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   // (Short and upright beside tall and leaning: no two alike.)
-  palm(14.6, -22, 24, [0.6, -1]);
-  palm(14.6, -58, 33, [-2.6, 2.8]);
-  palm(-14.6, -49, 34, [3.2, 1.2]);
+  palm(14.6, -22, 22, [2.2, -1]);
+  palm(14.6, -58, 34, [-2.6, 2.8], true, true);
+  palm(-14.6, -49, 29, [3.2, 1.2], true, true);
   palm(14.6, -120, 25, [0.5, 1]);
   palm(-14.6, -150, 34, [-3, -2.5]);
   palm(14.6, -182, 25, [2.6, 0]);
@@ -1540,6 +1557,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const smoke: Parameters<typeof dots>[0] = [];
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: c3(1.3, 1.2, 1.1), rise: 4 });
+  for (const at of louSmoke) for (let i = 0; i < 4; i++) smoke.push({ at, size: 1.1, kind: 1, c: c3(1.35, 1.25, 1.15), rise: 3.5 });
   await rest();
   // (Out of the lid in the road, after dark.)
   const steam: typeof smoke = [];
