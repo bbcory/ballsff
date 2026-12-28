@@ -115,6 +115,8 @@ export interface RoomState {
   members: Member[];
   /** The leader's name (for "waiting for Sam to start"). */
   by: string;
+  /** Their name once their phone has said it is leaving the room (not merely gone quiet, or in another app). */
+  makerLeft?: string;
   foe: string;
   /** People on both teams: up to three a side, in place of one squad against the computer. */
   versus: boolean;
@@ -235,6 +237,7 @@ export class ParkRoom {
   private wish: 0 | 1 | null = null;
   /** Members who left while a game was on: off the list when the room is open again. */
   private readonly left = new Set<string>();
+  private went = "";
   /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
   private wishLeft = 0;
   private goSaid = 0;
@@ -279,6 +282,7 @@ export class ParkRoom {
         return { ...m, ...(c ? { card: c.card } : {}), ...(lost ? { away: true } : {}) };
       }),
       by: this.by,
+      ...(this.went ? { makerLeft: this.went } : {}),
       foe: this.foe,
       versus: this.versus,
       go: this.go
@@ -632,6 +636,10 @@ export class ParkRoom {
     if (!id || id === this.me.id) return;
     if (this.hearCard(id, m)) return;
     if (m["y"] === "B") {
+      if (!this.leader && id === this.leaderId && this.at === "in") {
+        this.went = this.by;
+        this.changed();
+      }
       if (this.leader) {
         if (this.go) this.left.add(id);
         else if (this.members.some((x) => x.id === id)) {

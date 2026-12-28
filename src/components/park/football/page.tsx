@@ -145,9 +145,9 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
           ...(twoOn() ? [{ name: "Warm up", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
           // (Park online's: TWO ON TWO with a friend, both receivers. Behind its own switch, off: lib/park/net/two-on.ts.)
-          ...(twoOn() && twoFriendsOn() ? [{ name: "With a friend", line: "Two on two, same team, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),
+          ...(twoOn() && twoFriendsOn() ? [{ name: "Same team with a friend", line: "Two on two, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
-          ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
+          ...(footFriendsOn() ? [{ name: "Against a friend", line: "One on each side, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
         teams={FOOTBALL_TEAMS}
         record={record}

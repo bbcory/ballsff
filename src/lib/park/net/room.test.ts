@@ -661,6 +661,17 @@ describe("the room after a game", () => {
     expect(names(c)).toEqual(["Sam", "Jo", "Max"]);
   });
 
+  it("the others are told the maker left, by name, also once one of them is the maker; silence alone says nothing", () => {
+    const { t, a, b, c } = three();
+    for (const r of [a, b, c]) r.again();
+    t.run(4);
+    expect(b.state().makerLeft).toBeUndefined();
+    t.close(0);
+    t.run(5);
+    expect(b.state().makerLeft).toBe("Cory");
+    expect(c.state().makerLeft).toBe("Cory");
+  });
+
   it("the maker leaves from the card after the game: the room goes on with the next person as the maker", () => {
     const { t, a, b, c } = three();
     for (const r of [a, b, c]) r.again();

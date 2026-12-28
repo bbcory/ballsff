@@ -89,6 +89,10 @@ export interface LotDrive {
   early?(sim: PlaySim): string[];
   /** "Play again" at the end of a game: leaves it and says he is in for the next one, in one tap. */
   again?(): void;
+  /** "Leave" at the end of a game: out of the friend's room, in one tap. */
+  leave?(): void;
+  /** The friend who made the game, once they have left: the end screen says so, and offers no other game. */
+  makerLeft?: string | undefined;
   /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
   them?: string | undefined;
   /**
@@ -512,11 +516,19 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
             {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
         </div>
+        {drive?.makerLeft && <p role="status" className="text-[15px] font-semibold">{drive.makerLeft} left. You can start a new game.</p>}
         <div className="flex justify-center gap-3">
-          <button type="button" onClick={drive?.again ?? onLeave} className={`${big} border border-border bg-background/85`}>
-            {/* (With a friend: the room's card after a game, already saying he is in.) */}
-            {drive ? "Play again" : "Other teams"}
-          </button>
+          {!drive?.makerLeft && (
+            <button type="button" onClick={drive?.again ?? onLeave} className={`${big} border border-border bg-background/85`}>
+              {/* (With a friend: the room's card after a game, already saying he is in.) */}
+              {drive ? "Play again" : "Other teams"}
+            </button>
+          )}
+          {drive?.leave && (
+            <button type="button" onClick={drive.leave} className={`${big} border border-border bg-background/85`}>
+              Leave
+            </button>
+          )}
           {!drive && (
             <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
               Play again
