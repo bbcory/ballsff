@@ -64,11 +64,17 @@ const SHEEN = /* glsl */ `
   if ( cityLid > 0.0 ) outgoingLight += vec3( 0.85 ) * pow( saturate( dot( normal, normalize( vec3( 0.28, 0.72, 0.62 ) ) ) ), 60.0 ) + vec3( 0.07, 0.08, 0.11 ) * smoothstep( 0.2, 0.9, normal.y ) * ( kind == ${K.helmet} ? 1.0 : 0.4 );
   // White cloth is a little grey in its shade and doesn't burn out under the lamps: the number and the folds stay.
   float pale = smoothstep( 0.45, 0.8, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * ( 1.0 - clamp( isSkin * 2.0, 0.0, 1.0 ) ) * ( 1.0 - cityShoe ) * ( 1.0 - cityHair ) * ( 1.0 - cityLid );
-  outgoingLight *= 1.0 - pale * ( 0.17 + 0.17 * saturate( 0.8 - normal.y ) );
+  outgoingLight *= 1.0 - pale * ( 0.17 + 0.17 * saturate( 0.8 - normal.y ) + ( kind == ${K.fpants} ? 0.10 : 0.0 ) );
 `;
 
-/** In the games the camera stands further off: the big folds are twice as deep, with one more from the armpit to the waist. The weave is as it was. */
-const DEEP = FOLDS.replace("outgoingLight *= 1.0 + 0.30 * clamp( fold", "fold += 0.9 * smoothstep( 0.585, 0.62, r.y ) * smoothstep( 0.745, 0.70, r.y ) * smoothstep( 0.075, 0.105, abs( r.x ) ) * sin( r.y * 120.0 - abs( r.x ) * 90.0 + 5.0 * n );\n    outgoingLight *= 1.0 + 0.52 * clamp( fold");
+/**
+ * In the games the camera stands further off: the big folds are twice as deep, with one more from the armpit to the waist. Football pants are
+ * stretched over pads, so they take only a few long folds from hip to knee and hardly any weave (more of it read as dirt).
+ */
+const DEEP = FOLDS.replace("outgoingLight *= 1.0 + 0.30 * clamp( fold", `fold += 0.9 * smoothstep( 0.585, 0.62, r.y ) * smoothstep( 0.745, 0.70, r.y ) * smoothstep( 0.075, 0.105, abs( r.x ) ) * sin( r.y * 120.0 - abs( r.x ) * 90.0 + 5.0 * n );
+    if ( kind == ${K.fpants} ) fold = sin( atan( r.z, abs( r.x ) - 0.06 ) * 5.0 + r.y * 24.0 + 1.2 * n ) * smoothstep( 0.37, 0.42, r.y ) * smoothstep( 0.575, 0.52, r.y );
+    outgoingLight *= 1.0 + 0.52 * clamp( fold`)
+  .replace("outgoingLight *= 1.0 + knit * near * cityCloth;", `outgoingLight *= 1.0 + knit * near * cityCloth * ( kind == ${K.fpants} ? 0.25 : 1.0 );`);
 
 /** In the games his number and name are read from the camera: the cloth is all but smooth where they are printed. */
 const PLATE = /* glsl */ `
@@ -82,7 +88,7 @@ const last = (how: { edges: boolean }) => /* glsl */ `
   outgoingLight *= 0.80 + 0.30 * saturate( normal.y * 0.55 + normal.x * -0.25 + 0.6 );
 ${how.edges ? "" : PLATE}  if ( cityCloth > 0.0 ) {
 ${how.edges ? FOLDS : DEEP}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
-    outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.20 * cityCloth;
+    outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.20 * cityCloth${how.edges ? "" : ` * ( kind == ${K.fpants} ? 0.2 : 1.0 )`};
     // Side seams, sewn twice.
     float seam = smoothstep( 0.0022, 0.0008, abs( abs( vR.z - 0.004 ) - 0.002 ) ) * step( 0.05, abs( vR.x ) ) * step( 0.37, vR.y ) * step( vR.y, 0.72 );
     outgoingLight *= 1.0 - 0.28 * seam * cityCloth;
@@ -121,6 +127,6 @@ export function finish(root: THREE.Object3D, how: { edges: boolean } = { edges: 
         .replace("#include <normal_fragment_maps>", MARK)
         .replace("#include <opaque_fragment>", last(how));
     };
-    m.customProgramCacheKey = () => `${key}+coat-3${how.edges ? "e" : ""}`;
+    m.customProgramCacheKey = () => `${key}+coat-4${how.edges ? "e" : ""}`;
   });
 }
