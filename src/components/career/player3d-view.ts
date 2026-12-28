@@ -299,6 +299,8 @@ export class PlayerView {
     const c = this.cast.get(who);
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
+    // (He was a picture since his last line: what he felt then is over.)
+    if (this.talker !== c.talker) c.faced.feels("calm"), c.faced.still();
     [this.rig, this.ent, this.pads, this.held, this.talker, this.faced] = [c.rig, c.ent, c.pads, c.held, c.talker, c.faced];
     // (A child stands small, as in the still picture: people.ts.)
     this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
