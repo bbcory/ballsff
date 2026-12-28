@@ -9,7 +9,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
-import { farPose, WAYS, type WayName } from "./stances";
+import { farPose, wayFor, WAYS, type WayName } from "./stances";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -26,6 +26,8 @@ export interface Spot {
   /** Only by day (false) or only after dark (true), and dressed for it, whatever the hour the street is built at. */
   night?: boolean;
 }
+/** How somebody at this spot stands. (None: he walks, sits, or hangs on a fence.) */
+export const standsAs = (s: Spot): WayName | undefined => s.way ?? wayFor(s.pose ?? s.look.pose, s.x, s.z);
 /** Two poses the courts don't have. The legs are straight here; `one` makes the step. */
 const STEPS: Record<string, (typeof POSES)[string]> = {
   walk: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.14, right: { elbow: [1.08, 3.72, 0.42], hand: [0.86, 3.2, 1.05], raise: 1 }, left: { elbow: [1.1, 3.72, -0.5], hand: [1.02, 2.86, -0.62], raise: 1 } },
@@ -50,7 +52,7 @@ const DARK = "#17131c";
 function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
-  const pose = (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
+  const pose = (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as] ?? EASY[as]!);
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;
@@ -346,7 +348,7 @@ export class CityFigures {
     list.forEach((s, i) => {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       const m = moves ? new THREE.Matrix4() : new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w));
-      one(s.look, (s.way ? `way-${s.way}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
+      one(s.look, (standsAs(s) ? `way-${standsAs(s)}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
       while (who.length < out.p.length / 3) who.push(from + i);
     });
     const loose = new THREE.BufferGeometry();

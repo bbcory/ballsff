@@ -221,7 +221,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       lid.position.y = 0.26;
       m.add(lid, band);
     }
-    m.position.copy(mid).addScaledVector(out, phone ? 0.05 : 0.17).addScaledVector(along, phone ? 0.12 : 0.02);
+    m.position.copy(mid).addScaledVector(out, phone ? 0.05 : 0.17).addScaledVector(along, phone ? 0.24 : 0.02);
     m.castShadow = true;
     ath.root.parent?.add(m);
     ath.root.updateMatrixWorld(true);

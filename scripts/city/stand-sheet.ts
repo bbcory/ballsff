@@ -6,6 +6,7 @@ import { CityFigures } from "./figures";
 import { alive, loadFull } from "./full";
 import { FIGURES, FULL, NEAR } from "./people";
 import { WAYS, type WayName } from "./stances";
+import { sunPass } from "./sun";
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 await loadFull([1]);
@@ -40,6 +41,7 @@ names.forEach((n, i) => {
     r.setViewport(col * W, y, W, h), r.setScissor(col * W, y, W, h);
     cam.aspect = W / h, cam.updateProjectionMatrix();
     cam.position.set(0, look + far * 0.08, far), cam.lookAt(0, look, 0);
+    sunPass(r, s, cam, true);
     r.render(s, cam);
   };
   shot(0, H, 3.2, 18.5);

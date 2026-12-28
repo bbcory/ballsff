@@ -38,7 +38,7 @@ export interface Way {
 /** Loose at the side: palm to the thigh, elbow a little back, fingers down. `s`: 1 left, -1 right. */
 const loose = (s: 1 | -1, o: { out?: number; fore?: number; y?: number } = {}): Arm => ({ at: [s * (0.172 + (o.out ?? 0)), 0.505 + (o.y ?? 0), 0.028 + (o.fore ?? 0)], elbow: [s * 0.55, 0, -1], palm: [-s, 0, -0.25], along: [-s * 0.06, -1, 0.16] });
 /** In the trouser pocket, the elbow out behind. */
-const pocket = (s: 1 | -1): Arm => ({ at: [s * 0.142, 0.532, 0.055], elbow: [s * 1, 0, -0.75], palm: [-s, 0, -0.35], along: [-s * 0.25, -1, 0.25], hand: "fist" });
+const pocket = (s: 1 | -1): Arm => ({ at: [s * 0.146, 0.548, 0.012], elbow: [s * 1, 0, -0.75], palm: [-s, 0, -0.2], along: [-s * 0.42, -1, 0.02], hand: "fist" });
 /** On the hip, the elbow well out. */
 const onHip = (s: 1 | -1): Arm => ({ at: [s * 0.15, 0.585, 0.02], elbow: [s * 1, -0.05, -0.3], palm: [-s, -0.2, -0.2], along: [-s * 0.62, -0.35, 0.72] });
 
@@ -62,7 +62,7 @@ export const WAYS = {
   /** Looks at the phone in one hand, the other in the pocket. */
   phone: {
     on: 1, free: [0.045, 0.05, 0.38], trunk: [0.05, 0, 0], head: [0.38, 0.03, -0.12], holds: { hand: 1, what: "phone" }, beat: "scroll",
-    arms: [pocket(1), { at: [-0.052, 0.655, 0.185], elbow: [-0.6, -1, -0.1], palm: [0.05, 0.75, -0.7], along: [0.3, 0.62, 0.7] }],
+    arms: [pocket(1), { at: [-0.05, 0.675, 0.205], elbow: [-0.7, -1, -0.1], palm: [0.1, 0.55, -0.85], along: [0.18, 0.8, 0.5] }],
     then: { head: [0.2, 0, 0.3] },
   },
   /** A paper cup before the chest, a sip now and then. */
@@ -135,7 +135,12 @@ export const WAYS = {
 export type WayName = keyof typeof WAYS;
 /** An arm that only hangs: it is the one that may talk along (notice.ts). */
 export const idleArm = (w: Way): 0 | 1 | null => ([1, 0] as const).find((s) => w.arms[s].at[1] < 0.53 && !w.arms[s].hand && !w.then?.arms?.[s]) ?? null;
-export const wayOf = (n: WayName): Way => WAYS[n];
+/** The old standing poses, each as the ways it may be now. Which one is by where they stand: neighbours differ, and it is the same at every visit. */
+const INSTEAD: Record<string, readonly WayName[]> = { pocket: ["pockets", "easy", "hip", "cup", "pockets", "akimbo"], fold: ["folded", "chin", "folded", "hip", "akimbo"], film: ["phone", "cup", "phone"], rail: ["rail"] };
+export const wayFor = (pose: string, x: number, z: number): WayName | undefined => {
+  const of = INSTEAD[pose];
+  return of?.[Math.abs(Math.round(x * 7.3 + z * 3.1)) % of.length];
+};
 
 /** How far `then` has it at a moment (0 to 1). `own`: who they are, so no two do it together; those who play a hand game share the clock and leave it out. */
 export function beatAt(kind: NonNullable<Way["beat"]>, t: number, own: number): number {

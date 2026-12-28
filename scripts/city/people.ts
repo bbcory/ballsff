@@ -149,7 +149,7 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 7, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.2 },
       },
     },
-    day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
+    day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", way: "tells", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
     skirt: { color: TEAL, low: 0.485 },
     reach: [[0.13, 0.9, 0.3], null], tilt: [0.1, -0.12, 0], laughs: true,
   },
@@ -163,7 +163,7 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
       },
     },
-    day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", holds: null, head: 1.04,
+    day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", way: "laughs", holds: null, head: 1.04,
     reach: [[0.05, 0.61, 0.26], null], tilt: [0.3, 0.1, 0], laughs: true,
   },
   {
