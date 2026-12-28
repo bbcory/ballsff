@@ -22,6 +22,7 @@ import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
+import type { Swap } from "./near-far";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
@@ -53,6 +54,7 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
   /** Where the street's plain people stand still (x, z): walking, one goes round them. */
   stood: [number, number][];
+  swaps: Swap[];
   /** Where those who walk are at a moment (x, z). */
   walkers(t: number): [number, number][];
   /** Those who walk, and who else they have to go round. */
@@ -994,9 +996,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (pose !== 1) casters.push({ pole: [x, z], h: 5.6 * size, r: 0.75 });
   };
   const spots: Spot[] = [];
+  /** The same ones, for whoever comes near to be made in full (near-far.ts). */
+  const swaps: Swap[] = [];
   for (const [id, x, z, turn, y, pose] of seen) {
     const f = FIGURES.find((q) => q.id === id)!;
     spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry" });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
@@ -1089,6 +1094,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (const [i, list] of sets) {
     const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, rest);
     group.add(figs.group);
+    list.forEach((sp, k) => {
+      const s = swaps[spots.indexOf(sp)];
+      if (s) (s.figs = figs), (s.i = k);
+    });
     if (o.live)
       list.forEach((sp, k) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -1373,6 +1382,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + Object.keys(MORE_AT).length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
+    swaps,
     stood,
   };
 }
