@@ -21,7 +21,8 @@ export function toPlayer(c: CareerPlayer): Player {
   const a = { ...c.now } as Attrs;
   // Made since every build starts at 60 and ends at 95 (`base`): his number says how far along he is, not how good, and a finished one has fewer points than the
   // league's own 95s. The defense minds him as the 87 he is, whatever he put them in: a point he spends must never make him worse.
-  const ovr = overallFor(tables()[pos], c, c.now), worth = c.open && c.base !== undefined ? { worth: 60 + (ovr - 60) * REAL } : {};
+  // (`grown`: how far along he is, from 0 to 1, whatever league he is in.)
+  const ovr = overallFor(tables()[pos], c, c.now), worth = c.open && c.base !== undefined ? { worth: 60 + (ovr - 60) * REAL, grown: (ovr - 60) / 35 } : {};
   return withLift({
     ...worth,
     id: c.id, n: `${c.first} ${c.last}`.trim(), p: pos, t: 0, j: c.num, age: c.age, ht: c.body.ht, wt: c.body.wt, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "",

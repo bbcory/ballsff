@@ -26,7 +26,7 @@ import { aimMet } from "../../aim";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GameStory, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
-import { RATED, STAR, star } from "@/lib/rebuild/play/rated";
+import { craft, RATED, STAR, star } from "@/lib/rebuild/play/rated";
 import { keenOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
@@ -549,7 +549,7 @@ export class CareerSession {
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
     // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
-    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
+    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) + craft(this.me, "due") : 0);
     return thrown < 5 || this.forgotten ? 0 : his / thrown / due;
   }
 

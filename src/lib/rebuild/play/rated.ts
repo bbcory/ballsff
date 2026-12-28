@@ -14,6 +14,11 @@ import type { AttrKey, Player } from "../types";
 export const RATED = new Set<string>(["RB", "WR", "TE"]);
 
 /**
+ * Is he rated? The positions above, and a corner of the builder since Dec 28, 2026 (`worth`): finished, he was hardly more than a rookie. A corner made before is as he was.
+ */
+export const ratedAt = (pos: string, me?: Player & { worth?: number }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined);
+
+/**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
  * badges do with it, so it shows in the very things those ratings are for.)
  */
@@ -114,38 +119,44 @@ export const HANDS = {
   hard: (p: Player) => up(p, "cth", 0.0065),
   crowd: (p: Player) => up(p, "cit", 0.006),
 };
+/** A corner of the builder since Dec 28, 2026 (`grown`, 0 to 1): all of it comes with how far along he is, next to nothing at first and well over the usual when he is finished (less so for the ball itself: a season has only so many interceptions in it). */
+export const GROWN = { cover: 2.6, ball: 2.5 };
+const cup = (p: Player & { grown?: number }, key: AttrKey, k: number): number => up(p, key, k) * (p.grown === undefined || p.p !== "CB" ? 1 : (key === "bsk" ? GROWN.ball : GROWN.cover) * Math.max(0, p.grown) ** 2);
 /** In coverage, and against a man who wants to block him. */
 export const COVER = {
   /** Up on his man at the snap: how often he gets his hands on him and holds him up (Press). */
-  jam: (p: Player) => up(p, "prs", 0.02),
+  jam: (p: Player) => cup(p, "prs", 0.02),
   /** His man's breaks are that much harder to win (Man coverage), and a beat he does lose, or time on the ground after a miss, is this much shorter (Agility). */
-  stays: (p: Player) => up(p, "man", 0.028),
-  back: (p: Player) => Math.min(0.7, up(p, "agi", 0.02)),
+  stays: (p: Player) => cup(p, "man", 0.028),
+  back: (p: Player) => Math.min(0.7, cup(p, "agi", 0.02)),
   /** Guarding grass he breaks on a throw this much sooner (Zone coverage), and gets there faster (Acceleration): speed over his own. */
-  sooner: (p: Player) => Math.min(0.75, up(p, "zon", 0.022)),
-  close: (p: Player) => up(p, "acc", 0.006),
+  sooner: (p: Player) => Math.min(0.75, cup(p, "zon", 0.022)),
+  close: (p: Player) => cup(p, "acc", 0.006),
   /** In his area he is on the man, not on the grass: this much nearer (Zone coverage). */
-  match: (p: Player) => Math.min(0.32, up(p, "zon", 0.011)),
+  match: (p: Player) => Math.min(0.32, cup(p, "zon", 0.011)),
   /** A safety: how much farther off a throw is still his to go and get (Zone coverage), yards. */
-  range: (p: Player) => up(p, "zon", 0.22),
+  range: (p: Player) => cup(p, "zon", 0.22),
   /** A throw going by him: yards farther he reaches for it (Ball skills). */
-  arms: (p: Player) => up(p, "bsk", 0.032),
+  arms: (p: Player) => cup(p, "bsk", 0.032),
   /** He jumps a route that isn't coming, and sees it in time (Awareness). */
-  sees: (p: Player) => Math.min(0.8, up(p, "awr", 0.024)),
+  sees: (p: Player) => Math.min(0.8, cup(p, "awr", 0.024)),
   /** Playing the ball: knocked down, or his (Ball skills). */
-  swat: (p: Player) => up(p, "bsk", 0.009),
-  pick: (p: Player) => up(p, "bsk", 0.011),
+  swat: (p: Player) => cup(p, "bsk", 0.009),
+  pick: (p: Player) => cup(p, "bsk", 0.011),
   /** This much less of a block's time on a run (Run stopping, some Strength), and how much more often his hits knock the ball loose (Strength). */
-  sheds: (p: Player) => Math.min(0.7, up(p, "rsh", 0.012) + up(p, "str", 0.009)),
-  jars: (p: Player) => up(p, "str", 0.0022),
+  sheds: (p: Player) => Math.min(0.7, cup(p, "rsh", 0.012) + cup(p, "str", 0.009)),
+  jars: (p: Player) => cup(p, "str", 0.0022),
   /** Going to the ball: speed over his own (Pursuit), or coming up to a run if that is more (Run stopping). The two don't add up: he would be everywhere. */
-  chases: (p: Player, run: boolean) => Math.max(up(p, "pur", 0.0022), run ? up(p, "rsh", 0.0022) : 0),
+  chases: (p: Player, run: boolean) => Math.max(cup(p, "pur", 0.0022), run ? cup(p, "rsh", 0.0022) : 0),
   /** A sure tackler's second try, and his reach, are worth this much of an edge rusher's: he gets to far more of them. */
   grip: 0.42,
   /** Sent after the passer: speed over his own (Blitzing), and this much less of the time somebody who picks him up can hold him. */
-  blitz: (p: Player) => up(p, "bli", 0.007),
-  past: (p: Player) => Math.min(0.85, up(p, "bli", 0.028)),
+  blitz: (p: Player) => cup(p, "bli", 0.007),
+  past: (p: Player) => Math.min(0.85, cup(p, "bli", 0.028)),
 };
+/** The other side's passer knows such a corner: how often, on a down, he looks past the man he covers unless that man is wide open. Nothing at 60. */
+export const SHY = { most: 0.6 };
+export const shy = (p: Player & { grown?: number }): number => (p.p !== "CB" ? 0 : Math.max(0, Math.min(1, p.grown ?? 0)) ** 1.5 * SHY.most);
 /** Throwing. */
 const DEPTH = (yards: number): AttrKey => (yards < 10 ? "ths" : yards < 20 ? "thm" : "thd");
 export const PASS = {
@@ -174,6 +185,12 @@ export const PASS = {
  * point of Release cost him yards. Now it is what it says: he is by his man on the way up, so much more often, and the long ball is on.
  */
 export const CLEAN = (p: Player & { worth?: number }): number => (p.worth === undefined || p.p !== "WR" ? 0 : 0.28);
+/**
+ * A route runner of the builder since Dec 28, 2026: a finished one had 55 yards where the others had 85. What being one is worth to him besides (from 80 to 95 in both Route running and Release, so it is his and hardly any other receiver's): he wins more of
+ * his breaks (`cut`), has his body between the man and the ball (`ball`), catches it in stride (`after`), and is looked for more (`due`, share of the throws).
+ */
+export const CRAFT = { cut: 1.4, ball: 0.24, after: 0.55, due: 0.09 };
+export const craft = (p: Player & { worth?: number }, what: keyof typeof CRAFT): number => (p.worth === undefined || p.p !== "WR" ? 0 : Math.max(0, Math.min(1, (Math.min(p.a.rte ?? 60, p.a.rel ?? 60) - 80) / 15)) * CRAFT[what]);
 /** Running a route with his own feet. */
 export const FEET = {
   /** Against a corner up on him at the snap; and his first steps off the line whoever is there: speed over his own, for this long (Release). */
