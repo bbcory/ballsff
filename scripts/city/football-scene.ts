@@ -25,6 +25,7 @@ import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
 import { FRONT_WHO, streetFront } from "./street-front";
+import { Shine, shines } from "./shine";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
 import { fieldThings } from "./street-things";
@@ -502,7 +503,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // On the sand, barefoot: six at it.
   for (const [i, [x, z]] of ([[288, -250], [296, -262], [304, -246], [310, -258], [294, -238], [306, -270]] as const).entries()) spots.push({ look: { ...who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
   // By the big things near the gate (street-front.ts).
-  await streetFront(S, "field", rest);
+  const glossy = shines() ? new Shine(H) : undefined;
+  await streetFront({ ...S, S: glossy }, "field", rest);
   for (const [id, x, y, z, turn, pose] of FRONT_WHO.field) stand(id, x, y, z, turn, pose);
   // Those who walk the street.
   stand("student", -17, 0.5, -20, Math.PI, "walk");
@@ -624,6 +626,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
+  if (glossy) group.add(glossy.mesh(keep));
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)

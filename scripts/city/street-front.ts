@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import { at, chunk, col } from "@/components/park/courts/kit";
+import type { Shine } from "./shine";
 
 type C2 = CanvasRenderingContext2D;
 type Box = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number };
@@ -14,6 +15,8 @@ export interface Kit {
   T: { add(g: THREE.BufferGeometry, c: THREE.Color, m?: THREE.Matrix4, o?: { glow?: THREE.Color }): unknown };
   /** A shadow on the ground (and in the sun's way). */
   block(b: Box, onGround?: boolean): void;
+  /** Where what shines goes (shine.ts); without it, among the rest. */
+  S?: Shine | undefined;
 }
 export type Street = "hoops" | "gym" | "field";
 type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks" | "line";
@@ -97,7 +100,7 @@ export const KERB: Record<Street, number> = { hoops: 13.5, gym: 13.5, field: 12 
 const IRON = "#2b3038", CREAM = "#f3e6cc", WOOD = "#b88a58", BLACK = "#1d1f26", STEEL = "#c9cdd2", ORANGE = "#e8803a";
 const Y = new THREE.Vector3(0, 1, 0);
 
-type Add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4) => void;
+type Add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4, gloss?: number) => void;
 /** A side view (z along the car, y up) given thickness across it, its edges rounded by `round`. */
 function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
@@ -110,65 +113,64 @@ function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THRE
  * posts, bumpers, lamps and mirrors. Its nose is toward -z.
  */
 function car(add: Add, color: string): void {
-  const paint = col(color), dark = paint.clone().multiplyScalar(0.55), GLASS = "#8fbbdc", SKY = "#e6f4ff";
-  // The body, the wheels' arches cut out of it.
+  const paint = col(color), dark = paint.clone().multiplyScalar(0.55), GLASS = "#5f8fb8";
+  const [PAINT, PANE] = [0.5, 1];
+  // The body, the wheels' arches cut out of it: a low nose, a waist at three feet.
   add(side((s) => {
-    s.moveTo(-6, 1);
-    s.lineTo(-5.55, 1);
-    s.absarc(-3.9, 1.2, 1.65, Math.PI + 0.12, -0.12, true);
-    s.lineTo(2.25, 1);
-    s.absarc(3.9, 1.2, 1.65, Math.PI + 0.12, -0.12, true);
-    s.lineTo(5.9, 1);
-    s.quadraticCurveTo(6.4, 1.3, 6.3, 2.2);
-    s.quadraticCurveTo(6.25, 3.1, 5.3, 3.15);
-    s.lineTo(-2.9, 3.15);
-    s.quadraticCurveTo(-6.1, 3, -6.35, 2.1);
-    s.quadraticCurveTo(-6.45, 1.2, -6, 1);
-  }, 6, 0.35), paint, 0, 0, 0);
-  // The cabin.
+    s.moveTo(-6, 0.95);
+    s.lineTo(-5.55, 0.95);
+    s.absarc(-3.9, 1.2, 1.65, Math.PI + 0.15, -0.15, true);
+    s.lineTo(2.25, 0.95);
+    s.absarc(3.9, 1.2, 1.65, Math.PI + 0.15, -0.15, true);
+    s.lineTo(5.9, 0.95);
+    s.quadraticCurveTo(6.4, 1.25, 6.3, 2.1);
+    s.quadraticCurveTo(6.25, 2.95, 5.3, 3.0);
+    s.lineTo(-2.9, 2.95);
+    s.quadraticCurveTo(-6.1, 2.8, -6.35, 1.95);
+    s.quadraticCurveTo(-6.45, 1.15, -6, 0.95);
+  }, 6, 0.35), paint, 0, 0, 0, undefined, undefined, PAINT);
+  // The cabin: low, its roof long and gently bowed.
   add(side((s) => {
-    s.moveTo(-3, 3);
-    s.lineTo(-1.6, 4.65);
-    s.quadraticCurveTo(-1, 5.25, 0.6, 5.25);
-    s.lineTo(2.6, 5.2);
-    s.quadraticCurveTo(4.1, 5.1, 4.5, 4.3);
-    s.lineTo(5.1, 3);
-    s.lineTo(-3, 3);
-  }, 5.3, 0.3), paint, 0, 0, 0);
+    s.moveTo(-2.7, 2.85);
+    s.lineTo(-1.1, 4.35);
+    s.quadraticCurveTo(-0.5, 4.75, 0.9, 4.75);
+    s.lineTo(2.7, 4.7);
+    s.quadraticCurveTo(3.8, 4.6, 4.2, 4.1);
+    s.lineTo(5.1, 2.85);
+    s.lineTo(-2.7, 2.85);
+  }, 5.3, 0.3), paint, 0, 0, 0, undefined, undefined, PAINT);
   // Side glass, two panes a side with the post between.
-  for (const pane of [[[-2.3, 3.3], [-1.15, 4.65], [-0.6, 4.85], [0.7, 4.85], [0.7, 3.3]], [[1.15, 3.3], [1.15, 4.85], [2.8, 4.8], [3.65, 4.35], [4.25, 3.3]]] as [number, number][][])
-    add(side((s) => pane.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))), 5.38, 0), GLASS, 0, 0, 0);
-  const tilt = (a: number) => new THREE.Matrix4().makeRotationX(a);
-  // The windscreen and the back window lie on the cabin's two slopes, each with a streak of sky across it.
-  for (const [z, y, a, out] of [[-2.3, 3.85, 0.7, -1], [4.77, 3.82, -0.44, 1]] as const) {
-    const [nz, ny] = [out * Math.cos(a), Math.abs(Math.sin(a))];
-    add(new THREE.BoxGeometry(4.5, 1.65, 0.12), GLASS, 0, y + ny * 0.02, z + nz * 0.02, undefined, tilt(a));
-    add(new THREE.BoxGeometry(0.55, 1.6, 0.1), SKY, -0.9, y + ny * 0.07, z + nz * 0.07, undefined, tilt(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)));
-    add(new THREE.BoxGeometry(0.2, 1.5, 0.1), SKY, -0.1, y + ny * 0.07, z + nz * 0.07, undefined, tilt(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)));
-  }
+  for (const pane of [[[-2.0, 3.12], [-0.85, 4.2], [-0.35, 4.4], [0.85, 4.4], [0.85, 3.12]], [[1.25, 3.12], [1.25, 4.4], [2.75, 4.36], [3.55, 3.95], [4.15, 3.12]]] as [number, number][][])
+    add(side((s) => pane.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))), 5.38, 0), GLASS, 0, 0, 0, undefined, undefined, PANE);
+  // The windscreen and the back window lie on the cabin's two slopes.
+  for (const [z, y, a, out] of [[-1.93, 3.62, 0.82, -1], [4.6, 3.55, -0.62, 1]] as const)
+    add(new THREE.BoxGeometry(4.5, 1.6, 0.12), GLASS, 0, y + Math.abs(Math.sin(a)) * 0.04, z + out * Math.cos(a) * 0.04, undefined, new THREE.Matrix4().makeRotationX(a), PANE);
   for (const s of [-1, 1]) {
-    for (const z of [-0.5, 2.3]) add(new THREE.BoxGeometry(0.04, 1.5, 0.28), SKY, s * 2.71, 4.05, z, undefined, tilt(0.6));
-    // The darker lower half, between and past the arches.
-    add(chunk(0.14, 0.85, 4.5, 0.06), dark, s * 3, 1.5, 0);
-    add(new THREE.BoxGeometry(0.06, 0.1, 0.55), STEEL, s * 3.02, 2.75, 0.9);
+    // The darker lower half, between the arches.
+    add(chunk(0.14, 0.8, 4.5, 0.06), dark, s * 3, 1.45, 0, undefined, undefined, 0.3);
+    add(new THREE.BoxGeometry(0.06, 0.1, 0.55), STEEL, s * 3.02, 2.6, 0.9);
+    // (Only the outer face of a wheel is ever seen: its sides, one cap, a disc of chrome and the axle's cap.)
+    const face = (r: number, n: number, c: string, out: number, z: number, gloss: number) => add(new THREE.CircleGeometry(r, n).rotateY((s * Math.PI) / 2), c, s * (2.72 + out), 1.32, z, undefined, undefined, gloss);
     for (const z of [-3.9, 3.9]) {
-      add(new THREE.TorusGeometry(1.62, 0.17, 3, 8, Math.PI).rotateY(Math.PI / 2), dark, s * 2.98, 1.2, z);
-      for (const [r, w, c, n] of [[1.32, 0.8, BLACK, 14], [0.78, 0.86, STEEL, 8], [0.26, 0.94, IRON, 5]] as const) add(new THREE.CylinderGeometry(r, r, w, n).rotateZ(Math.PI / 2), c, s * 2.72, 1.32, z);
+      add(new THREE.TorusGeometry(1.62, 0.17, 3, 8, Math.PI).rotateY(Math.PI / 2), dark, s * 2.98, 1.2, z, undefined, undefined, 0.3);
+      add(new THREE.CylinderGeometry(1.34, 1.34, 0.8, 14, 1, true).rotateZ(Math.PI / 2), BLACK, s * 2.72, 1.32, z);
+      face(1.34, 14, BLACK, 0.4, z, 0);
+      face(0.82, 10, STEEL, 0.43, z, 0.95);
+      face(0.24, 6, IRON, 0.45, z, 0.5);
     }
     // Lamps with their glass, and a mirror on its stalk.
-    add(chunk(1.35, 0.72, 0.3, 0.14), STEEL, s * 1.95, 2.35, -6.18);
-    add(chunk(1.05, 0.48, 0.3, 0.14), "#fff6d6", s * 1.95, 2.35, -6.26, { glow: new THREE.Color(1.6, 1.4, 0.9) });
-    add(chunk(1.2, 0.75, 0.3, 0.14), "#e2483a", s * 2.1, 2.5, 6.22, { glow: new THREE.Color(1.3, 0.18, 0.1) });
-    add(new THREE.BoxGeometry(0.4, 0.2, 0.1), "#ffd9a0", s * 2.1, 2.35, 6.38);
-    add(new THREE.BoxGeometry(0.45, 0.14, 0.14), dark, s * 2.75, 3.3, -2.3);
+    add(chunk(1.35, 0.72, 0.3, 0.14), STEEL, s * 1.95, 2.2, -6.18);
+    add(chunk(1.05, 0.48, 0.3, 0.14), "#fff6d6", s * 1.95, 2.2, -6.26, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
+    add(chunk(1.2, 0.7, 0.3, 0.14), "#e2483a", s * 2.1, 2.38, 6.22, { glow: new THREE.Color(1.9, 0.2, 0.12) }, undefined, 0.6);
+    add(new THREE.BoxGeometry(0.45, 0.14, 0.14), dark, s * 2.75, 3.1, -2.1);
     // (No farther out than the arches: one sliding along the side caught on it.)
-    add(chunk(0.42, 0.62, 0.8, 0.18), paint, s * 2.94, 3.55, -2.3);
+    add(chunk(0.42, 0.62, 0.8, 0.18), paint, s * 2.94, 3.35, -2.1, undefined, undefined, PAINT);
   }
-  // The floor, the bumpers, the grille and the plate.
-  add(new THREE.BoxGeometry(4.4, 0.7, 11), "#23262e", 0, 1.4, 0);
-  for (const s of [-1, 1]) add(chunk(5.9, 0.75, 0.7, 0.3), "#59616e", 0, 1.35, s * 6.15);
-  add(chunk(2.1, 0.55, 0.2, 0.08), BLACK, 0, 2.15, -6.36);
-  add(new THREE.BoxGeometry(1.7, 0.5, 0.1), CREAM, 0, 2.15, 6.34);
+  // The floor, the chrome bumpers, the grille and the plate.
+  add(new THREE.BoxGeometry(4.4, 0.6, 11), "#23262e", 0, 1.35, 0);
+  for (const s of [-1, 1]) add(chunk(5.9, 0.6, 0.7, 0.26), "#aab4bf", 0, 1.3, s * 6.15, undefined, undefined, 0.85);
+  add(chunk(2.1, 0.5, 0.2, 0.08), BLACK, 0, 2.0, -6.36, undefined, undefined, 0.5);
+  add(new THREE.BoxGeometry(1.7, 0.5, 0.1), CREAM, 0, 2.0, 6.34);
 }
 
 /** Everything of one street, a piece between two rests. */
@@ -184,20 +186,22 @@ export function one(k: Kit, t: Thing, street: Street): void {
   // (On the road it stands on the road, on a pavement half a foot up.)
   const ground = Math.abs(t.x) > KERB[street] ? 0.5 : 0;
   const home = new THREE.Matrix4().makeTranslation(t.x, ground, t.z).multiply(turn);
-  const add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4) => {
+  const add: Add = (g, c, x, y, z, o, m, gloss = c === STEEL ? 0.9 : 0) => {
     const local = new THREE.Matrix4().makeTranslation(x, y, z);
     if (m) local.multiply(m);
-    k.T.add(g, typeof c === "string" ? col(c) : c, home.clone().multiply(local), o);
+    const paint = typeof c === "string" ? col(c) : c, at = home.clone().multiply(local);
+    if (gloss && k.S) k.S.add(g, paint, at, o, gloss);
+    else k.T.add(g, paint, at, o);
   };
   const block = (w: number, h: number, d: number, c: string, x: number, y: number, z: number) => add(new THREE.BoxGeometry(w, h, d), c, x, y, z);
   const soft = (w: number, h: number, d: number, c: string | THREE.Color, x: number, y: number, z: number, r = 0.2) => add(chunk(w, h, d, r), c, x, y, z);
-  const rod = (a: [number, number, number], b: [number, number, number], r: number, c: string, sides = 6) => {
+  const rod = (a: [number, number, number], b: [number, number, number], r: number, c: string, sides = 6, capped = false) => {
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), long = d.length();
-    add(new THREE.CylinderGeometry(r, r, long, sides), c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())));
+    add(new THREE.CylinderGeometry(r, r, long, sides, 1, !capped), c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())));
   };
   /** A wheel or a plate standing, its axle along x. */
   const wheel = (r: number, w: number, c: string, x: number, y: number, z: number, sides = 14) => add(new THREE.CylinderGeometry(r, r, w, sides).rotateZ(Math.PI / 2), c, x, y, z);
-  const ball = (r: number, c: string, x: number, y: number, z: number) => add(new THREE.IcosahedronGeometry(r, 1), c, x, y, z);
+  const ball = (r: number, c: string, x: number, y: number, z: number) => add(new THREE.IcosahedronGeometry(r, r > 0.4 ? 1 : 0), c, x, y, z);
   /** A striped umbrella on its pole, high enough to walk under. */
   const umbrella = (x: number, z: number, r: number, high: number, c: string) => {
     rod([x, 0, z], [x, high + 0.6, z], 0.12, STEEL);
@@ -214,8 +218,8 @@ export function one(k: Kit, t: Thing, street: Street): void {
     shade(4.4);
   } else if (t.kind === "cart") {
     const c = t.color!;
-    soft(3.4, 2.2, 5.6, c, 0, 2.4, 0, 0.25);
-    soft(3.7, 0.3, 6, CREAM, 0, 3.65, 0, 0.1);
+    add(chunk(3.4, 2.2, 5.6, 0.25), c, 0, 2.4, 0, undefined, undefined, 0.55);
+    add(chunk(3.7, 0.3, 6, 0.1), "#c9cdd2", 0, 3.65, 0, undefined, undefined, 0.85);
     block(3.5, 0.45, 5.7, CREAM, 0, 2.5, 0);
     for (const s of [-1, 1]) {
       wheel(1.05, 0.3, BLACK, s * 1.85, 1.05, -1.6);
@@ -226,7 +230,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     // What is for sale on top: a box of fruit and bottles.
     soft(2.4, 0.6, 1.8, WOOD, 0, 4.1, -1.6, 0.08);
     for (let i = 0; i < 6; i++) ball(0.34, i % 2 ? ORANGE : "#e0c03a", -0.8 + (i % 3) * 0.8, 4.55, -2 + Math.floor(i / 3) * 0.75);
-    for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!);
+    for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!, 6, true);
     umbrella(0, 0.4, 4.2, 8.6, c);
     shade(3.8);
   } else if (t.kind === "table") {
@@ -239,7 +243,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
       block(1.6, 1.5, 0.16, t.color!, 0, 2.6, z + s * 0.72);
       for (const dx of [-0.7, 0.7]) for (const dz of [-0.6, 0.6]) rod([dx, 0, z + dz], [dx, 1.6, z + dz], 0.07, IRON);
     }
-    for (const [x, z, c] of [[-0.5, -0.3, ORANGE], [0.55, 0.35, "#c8503f"]] as const) rod([x, 2.7, z], [x, 3.25, z], 0.2, c, 8);
+    for (const [x, z, c] of [[-0.5, -0.3, ORANGE], [0.55, 0.35, "#c8503f"]] as const) rod([x, 2.7, z], [x, 3.25, z], 0.2, c, 8, true);
     umbrella(0, 0, 3.6, 8.2, t.color!);
     shade(2.7);
   } else if (t.kind === "hoop") {
@@ -263,9 +267,9 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (const [x, z] of [[-1.2, 1.2], [0.9, 2.6]] as const) ball(0.45, ORANGE, x, 1.55, z - 1.4);
     shade(1.2);
   } else if (t.kind === "tyres") {
-    const lay = (x: number, y: number, z: number) => add(new THREE.TorusGeometry(1.2, 0.55, 7, 14).rotateX(Math.PI / 2), BLACK, x, y, z);
+    const lay = (x: number, y: number, z: number) => add(new THREE.TorusGeometry(1.2, 0.55, 6, 12).rotateX(Math.PI / 2), BLACK, x, y, z);
     for (let i = 0; i < 3; i++) lay((i % 2) * 0.2 - 0.1, 0.55 + i * 1.1, 0);
-    add(new THREE.TorusGeometry(1.15, 0.5, 7, 14).rotateY(0.3), BLACK, -0.1, 1.65, -1.9);
+    add(new THREE.TorusGeometry(1.15, 0.5, 6, 12).rotateY(0.3), BLACK, -0.1, 1.65, -1.9);
     block(0.3, 0.1, 1.4, "#f0b84a", 0, 3.4, 0);
     shade(3.3);
   } else if (t.kind === "plyo") {
@@ -315,7 +319,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (const z of [-4.4, 4.4]) rod([-1.05, 0.2, z], [1.05, 0.2, z], 0.2, IRON);
     for (const [z, c] of [[-3.2, "#c8503f"], [0, "#27324f"], [3.2, "#c8503f"]] as const) {
       add(new THREE.CylinderGeometry(1.1, 1.25, 0.6, 12), BLACK, 0, 0.3, z);
-      add(new THREE.CylinderGeometry(0.85, 0.95, 4, 12), c, 0, 2.6, z);
+      add(new THREE.CylinderGeometry(0.85, 0.95, 4, 12, 1, true), c, 0, 2.6, z);
       add(new THREE.SphereGeometry(0.85, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 4.6, z);
       add(new THREE.CylinderGeometry(0.93, 0.93, 0.6, 12), "#f0b84a", 0, 3.3, z);
     }
@@ -326,7 +330,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     block(2.45, 1.1, 6.05, "#27324f", 0, 2.1, 0);
     for (const x of [-0.9, 0.9]) for (const z of [-2.7, 2.7]) rod([x, 0, z], [x, 1.6, z], 0.1, IRON);
     for (const [z, c] of [[-1.9, "#f07a28"], [0.2, "#f07a28"]] as const) {
-      add(new THREE.CylinderGeometry(0.8, 0.8, 1.9, 12), c, 0, 3.75, z);
+      add(new THREE.CylinderGeometry(0.8, 0.8, 1.9, 12, 1, true), c, 0, 3.75, z, undefined, undefined, 0.6);
       add(new THREE.CylinderGeometry(0.84, 0.84, 0.25, 12), CREAM, 0, 4.8, z);
       block(0.35, 0.25, 0.25, IRON, -0.9, 3.2, z);
     }
