@@ -21,6 +21,14 @@ export const TOWN_FRAME = "bb-town";
 /** What Park's screen hands the page, on its own window, for as long as the town is open: where the town's code is. */
 export const TOWN_KEY = "BB_TOWN";
 
+/** What a career hands the town when it opens it: which one, and the one next thing with its place (scripts/city/next-mark.ts). */
+export interface CityAsk {
+  sport: "nba" | "nfl";
+  slot: number;
+  next: { at: "home" | "gym" | "lot"; title: string; go: string } | null;
+}
+/** Which street he starts on, so that the thing is on it. */
+export const townPage = (ask?: CityAsk | null): string => (ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);
 /**
  * Whether the page may run the code at this address: only the app's own (the same site as the page), never one from elsewhere.
  * (The page asks this before it loads anything, so a made-up link to it can start nothing.)
