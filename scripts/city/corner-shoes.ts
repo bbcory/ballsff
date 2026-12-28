@@ -45,3 +45,27 @@ export function shoeThings(X: number): Piece[] {
   });
   return out;
 }
+
+/**
+ * The record shop beyond PACK DAY (cream-front.ts paints it 17 by 9.6 feet): its two shelves stand out, a sleeve on each place with its
+ * record showing, so that along the pavement it has a depth.
+ */
+export function recordThings(): Piece[] {
+  const out: Piece[] = [];
+  const x = -23.86;
+  const z = (px: number) => -145.5 + 8.5 - (px * 17) / 512;
+  const y = (py: number) => 10.1 - (py * 9.6) / 288;
+  const disc = (r: number, segments: number, dx: number, yy: number, zz: number, color: string) => out.push({ g: new THREE.CircleGeometry(r, segments).rotateY(Math.PI / 2).translate(x + dx, yy, zz), color });
+  [112, 196].forEach((row, j) => {
+    out.push({ g: new THREE.BoxGeometry(0.55, 0.22, 11.1).translate(x + 0.27, y(row + 52), z(188)), color: "#a8743f" });
+    for (let i = 0; i < 4; i++) {
+      const [mz, my] = [z(32 + i * 80 + 35), y(row + 11)];
+      out.push({ g: new THREE.BoxGeometry(0.14, 2.3, 2.3).translate(x + 0.3, my, mz), color: ["#c8423a", "#27324f", "#2c9aa0", "#f6efe2", "#58a85a"][(i + j * 2) % 5]! });
+      // (Half out of its sleeve, one in three.)
+      const out_ = (i + j) % 3 === 0 ? 0.55 : 0;
+      disc(0.82, 16, 0.39, my + out_ * 0.3, mz - out_, "#1b1b22");
+      disc(0.24, 10, 0.4, my + out_ * 0.3, mz - out_, "#f0b84a");
+    }
+  });
+  return out;
+}

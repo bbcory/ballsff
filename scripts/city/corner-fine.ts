@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { col, type Keep } from "@/components/park/courts/kit";
 import { SIGN } from "./corner-paint";
 import { type Piece, windowThings } from "./corner-windows";
-import { shoeThings } from "./corner-shoes";
+import { recordThings, shoeThings } from "./corner-shoes";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -131,6 +131,11 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   broken(-33.2, 24.2, 1.3, 0.7, 3);
   broken(-19.6, 39.5, 1.1, 1.3, 4);
 
+  // ── the sandstone block across Gull Lane: its ground floor in cut stone (the floors above are painted so: corner-paint.ts) ──
+  const sand = col("#e9c49a").multiply(new THREE.Color(1.08, 1.09, 1.1));
+  skin([-135, -190, 0.5, 11.55], [], "stone", sand, 0.5);
+  S.wall([-64, 0.5, -99.94], [X, 0.5, -99.94], 11.05, "stone", sand, { cell: 3, foot: 0.5 });
+
   // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
   const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
   const brickT = col("#fff2ee");
@@ -214,7 +219,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X)])];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings()])];
 }
 
 /**
