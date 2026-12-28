@@ -97,25 +97,41 @@ export function pigskin(c: C2, x: number, z: number, r: number) {
 }
 
 // ── what years of use leave on a road, big enough to be seen on a phone (every street: the road runs along z, `half` to each kerb) ──
-/** Where it was dug up and laid again, hard at the edges: tar nearly black and old concrete grey, by turns. UNDER the street's paint. */
-export function roadPatches(c: C2, roll: () => number, half: number) {
-  c.lineWidth = 0.45;
-  c.strokeStyle = "rgba(10,10,12,0.9)";
-  for (let z = -200; z < 40; z += 26)
-    for (let i = 0; i < 3; i++) {
-      const w = 3 + roll() * 4, d = 3 + roll() * 6, x = i === 2 ? -half + 2 + roll() * (2 * half - 4 - w) : -5 + roll() * (10 - w), at = z + i * 8.5 + roll() * 3;
-      c.fillStyle = i === 1 ? "rgba(150,140,124,0.72)" : "rgba(12,12,16,0.8)";
-      c.fillRect(x, at, w, d);
-      c.strokeRect(x, at, w, d);
-    }
+/**
+ * Where it was dug up and laid again: a few big squares of new tar, darker than the old road and never lighter, hard at the
+ * edge with a thin sealed seam, the corners not quite true. `start` is where one arrives: the first three lie just before it.
+ * UNDER the street's paint.
+ */
+export function roadPatches(c: C2, roll: () => number, half: number, start = 14) {
+  const lay = (x0: number, x1: number, z0: number, z1: number) => {
+    const off = () => roll() * 0.9 - 0.45;
+    c.beginPath();
+    c.moveTo(x0 + off(), z0 + off());
+    c.lineTo(x1 + off(), z0 + off());
+    c.lineTo(x1 + off(), z1 + off());
+    c.lineTo(x0 + off(), z1 + off());
+    c.closePath();
+    c.fill();
+    c.stroke();
+  };
+  c.fillStyle = "rgba(9,9,12,0.86)";
+  c.strokeStyle = "#050507";
+  c.lineWidth = 0.34;
+  lay(-7.5, -1.2, start - 13, start - 4);
+  lay(1.4, 8.8, start - 29, start - 20);
+  lay(-1.8, 5.4, start + 3, start + 9);
+  for (let z = start - 80; z > -200; z -= 44) {
+    const w = 5 + roll() * 3, x = -half + 3 + roll() * (2 * half - 6 - w);
+    lay(x, x + w, z, z + 7 + roll() * 4);
+  }
 }
 /** The darker tracks of the wheels, grit along both kerbs, oil where things park. OVER the street's paint, so that wears too. */
 export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 = 50) {
-  for (const x of [-8.6, -3.4, 3.4, 8.6]) {
+  for (const [x, dark] of [[-8.6, 0.6], [-3.4, 0.8], [3.4, 0.8], [8.6, 0.6]] as const) {
     const band = c.createLinearGradient(x - 1.4, 0, x + 1.4, 0);
     band.addColorStop(0, "rgba(14,13,16,0)");
-    band.addColorStop(0.3, "rgba(14,13,16,0.55)");
-    band.addColorStop(0.7, "rgba(14,13,16,0.55)");
+    band.addColorStop(0.25, `rgba(12,11,15,${dark})`);
+    band.addColorStop(0.75, `rgba(12,11,15,${dark})`);
     band.addColorStop(1, "rgba(14,13,16,0)");
     c.fillStyle = band;
     c.fillRect(x - 1.4, z0, 2.8, z1 - z0);
@@ -163,11 +179,12 @@ export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 
 export function walkWear(c: C2, s: { x0: number; x1: number; z0: number; z1: number }) {
   if (s.x1 - s.x0 < 5) return;
   const out = s.x0 + s.x1 < 0 ? s.x0 : s.x1, inward = out === s.x0 ? 1 : -1;
-  const dirt = c.createLinearGradient(out, 0, out + inward * 2.2, 0);
-  dirt.addColorStop(0, "rgba(48,36,26,0.5)");
+  const dirt = c.createLinearGradient(out, 0, out + inward * 4.2, 0);
+  dirt.addColorStop(0, "rgba(40,29,20,0.82)");
+  dirt.addColorStop(0.45, "rgba(44,33,23,0.45)");
   dirt.addColorStop(1, "rgba(48,36,26,0)");
   c.fillStyle = dirt;
-  c.fillRect(Math.min(out, out + inward * 2.2), s.z0, 2.2, s.z1 - s.z0);
+  c.fillRect(Math.min(out, out + inward * 4.2), s.z0, 4.2, s.z1 - s.z0);
 }
 
 export function roadArt(c: C2, roll: () => number) {

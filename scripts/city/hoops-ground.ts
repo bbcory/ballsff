@@ -105,7 +105,7 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
     kind(255, all);
     // Old tar: patches, cracks poured shut, bands where wheels ran.
     for (let i = 0; i < 16; i++) {
-      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "90,88,86"},${0.16 + r() * 0.14})`;
+      c.fillStyle = `rgba(${r() < 0.5 ? "20,20,24" : "32,30,32"},${0.16 + r() * 0.14})`;
       c.fillRect(-12 + r() * 17, -230 + r() * 250, 3 + r() * 6, 4 + r() * 14);
     }
     c.strokeStyle = "rgba(18,18,20,0.7)";
