@@ -34,7 +34,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
   const arcade = useArcade();
   const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
   // (Arcade: the one line under his grade. The rest of the night sits smaller, further down.)
-  const headline = line.slice(0, 2).map((x) => `${x.v} ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}`).join(", ");
+  const headline = line.slice(0, 2).map((x) => `${x.v} ${x.name.charAt(0).toLowerCase()}${String(x.v) === "1" ? x.name.slice(1).replace(/ches$/, "ch").replace(/s$/, "") : x.name.slice(1)}`).join(", ");
   const score = (
     <div className={arcade ? "ar-score" : "cr-score"} style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
       <span data-won={result.won ? "1" : undefined}>
