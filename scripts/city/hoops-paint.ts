@@ -421,8 +421,26 @@ export function signs(a: Atlas): Signs {
   });
   const shutter = a.slot(240, 150, (c, _g, w, h) => {
     plaster(c, w, h, 81, "#c9a06a");
-    c.fillStyle = "#8b98a0";
+    c.fillStyle = TEAL;
     c.fillRect(16, 26, w - 32, h - 26);
+    // Painted by somebody from the street: two bands of the sun, a ball, the name of the day the court fills.
+    c.save();
+    c.beginPath();
+    c.rect(16, 26, w - 32, h - 26);
+    c.clip();
+    c.fillStyle = "#f0b84a";
+    (c.beginPath(), c.moveTo(16, h), c.lineTo(110, 26), c.lineTo(146, 26), c.lineTo(52, h), c.fill());
+    c.fillStyle = "#e8735a";
+    (c.beginPath(), c.moveTo(58, h), c.lineTo(152, 26), c.lineTo(170, 26), c.lineTo(76, h), c.fill());
+    c.fillStyle = "#e8803a";
+    (c.beginPath(), c.arc(178, 82, 36, 0, 7), c.fill());
+    c.strokeStyle = INK;
+    c.lineWidth = 3;
+    (c.beginPath(), c.moveTo(142, 82), c.lineTo(214, 82), c.moveTo(178, 46), c.lineTo(178, 118), c.stroke());
+    for (const s of [-1, 1]) (c.beginPath(), c.moveTo(178 + s * 25, 56), c.quadraticCurveTo(178 + s * 4, 82, 178 + s * 25, 108), c.stroke());
+    text(c, "RUN IT", 72, 62, SIGN(34), CREAM);
+    text(c, "BACK", 72, 96, SIGN(34), CREAM);
+    c.restore();
     for (let y = 26; y < h; y += 7) {
       c.fillStyle = "rgba(20,26,32,0.3)";
       c.fillRect(16, y, w - 32, 2);
