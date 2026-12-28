@@ -223,6 +223,8 @@ export class GuestLink {
   constructor(
     readonly sim: HoopSim,
     readonly me: 0 | 1 = 1,
+    /** The ball in the air goes on between pictures. Only friends' games in the Park and unranked arcade ones: ranked stays as it was. */
+    readonly glide = false,
   ) {}
 
   /** Take a snap from the host. Returns false for one that arrived out of order. */
@@ -313,11 +315,11 @@ export class GuestLink {
     const b = sim.ball;
     const state = BALL[s.b[0]] ?? "held";
     // The same pass or shot as the last picture's: how fast it is going is known from the two of them.
-    const same = state !== "held" && this.ball !== null && b.state === state && b.to === s.b[5] && gap > 0 && gap < 0.5;
+    const same = this.glide && state !== "held" && this.ball !== null && b.state === state && b.to === s.b[5] && gap > 0 && gap < 0.5;
     const at: [number, number, number] = [s.b[1] / 20, s.b[2] / 20, s.b[3] / 20];
     let v: [number, number, number] = [0, 0, 0];
     if (same) v = [(at[0] - this.ball![0]) / gap, (at[1] - this.ball![1]) / gap, (at[2] - this.ball![2]) / gap];
-    else if (state === "pass") {
+    else if (this.glide && state === "pass") {
       // Its first picture: on its way to the man it is for.
       const t = sim.ents[s.b[5]];
       const d = t ? Math.hypot(t.x - at[0], t.y - at[1]) : 0;
@@ -325,7 +327,7 @@ export class GuestLink {
     }
     // Drawn where it was, the difference closed over the next few frames: no snap back and forth.
     this.err = same ? [b.x - at[0], b.y - at[1], b.z - at[2]] : [0, 0, 0];
-    this.ball = state === "held" ? null : at;
+    this.ball = !this.glide || state === "held" ? null : at;
     this.ballV = v;
     b.state = state;
     b.x = at[0] + this.err[0];
