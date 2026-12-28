@@ -70,7 +70,7 @@ const vec3 SUN_COOL = vec3(0.52, 0.62, 0.86);
 /** Color is strongest right where light turns to shade: dim 0 in the sun, 1 in the shade. */
 vec3 sunEdge(vec3 c, float dim) {
   float edge = 4.0 * dim * (1.0 - dim);
-  return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.6 * edge), vec3(0.0)) * mix(vec3(1.0), vec3(1.06, 0.95, 0.88), edge);
+  return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.32 * edge), vec3(0.0)) * mix(vec3(1.0), vec3(1.02, 0.97, 0.94), edge);
 }
 // (The paint can be far brighter than white: shade is laid on what the screen would have shown, or it would not be seen.)
 vec3 sunLit(vec3 c, vec3 w) {
