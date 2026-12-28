@@ -48,6 +48,7 @@ const FOLDS = /* glsl */ `
 
 /** The City's two edges from behind (the games have their own: the paint's rim and edge.ts). */
 const EDGES = /* glsl */ `
+  vec3 sunV = normalize( ( viewMatrix * vec4( 0.5, 0.27, -0.83, 0.0 ) ).xyz ); float side = sunV.x < 0.0 ? -1.0 : 1.0;
   // Two edges from behind, as the games light their players: warm and bright on the sun's side, cool on the other.
   float warm = saturate( dot( normal, vec3( 0.84 * side, 0.42, -0.34 ) ) + 0.15 ), cool = saturate( dot( normal, vec3( -0.84 * side, 0.42, -0.34 ) ) + 0.15 );
   // (Less on what is already light, or white socks and shoes glow and lose what is on them.)
@@ -56,6 +57,7 @@ const EDGES = /* glsl */ `
 
 /** In the games: one soft highlight on skin that faces up, at the shoulders, the arms and the forehead. */
 const SHEEN = /* glsl */ `
+  float side = 1.0;
   outgoingLight += vec3( 0.10, 0.075, 0.06 ) * pow( saturate( dot( normal, normalize( vec3( 0.25, 0.85, 0.45 ) ) ) ), 9.0 ) * isSkin * smoothstep( 0.55, 0.68, vR.y );
 `;
 
@@ -80,7 +82,6 @@ ${FOLDS}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
   outgoingLight += diffuseColor.rgb * vec3( 0.16, 0.055, 0.03 ) * isSkin * ( 1.0 - ndv );
   // Strands: thin lines of light along the head's round.
   if ( cityHair > 0.0 ) outgoingLight += ( diffuseColor.rgb * 0.9 + 0.012 ) * pow( saturate( 1.0 - abs( normal.y - 0.45 ) * 2.4 ), 3.0 ) * ( 0.35 + 0.65 * vn( vec2( atan( vR.x, vR.z ) * 90.0, vR.y * 40.0 ) ) ) * 0.9;
-  vec3 sunV = normalize( ( viewMatrix * vec4( 0.5, 0.27, -0.83, 0.0 ) ).xyz ); float side = sunV.x < 0.0 ? -1.0 : 1.0;
 ${how.edges ? EDGES : SHEEN}  if ( cityShoe > 0.0 ) {
     // A shine on the toe and along the quarter, a stitched midsole, a treaded outsole, and the laces' own shade.
     // (And their own shade below, so the shape of the shoe reads.)
@@ -111,6 +112,6 @@ export function finish(root: THREE.Object3D, how: { edges: boolean } = { edges: 
         .replace("#include <normal_fragment_maps>", MARK)
         .replace("#include <opaque_fragment>", last(how));
     };
-    m.customProgramCacheKey = () => `${key}+coat-1${how.edges ? "e" : ""}`;
+    m.customProgramCacheKey = () => `${key}+coat-2${how.edges ? "e" : ""}`;
   });
 }
