@@ -43,12 +43,14 @@ function make() {
   const line = document.createElement("button");
   line.type = "button";
   line.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:5;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:36px;padding:6px 14px;border:0;border-radius:999px;background:rgba(13,19,32,.82);color:#f3e6cc;font:700 13px system-ui,sans-serif";
-  line.textContent = `Next: ${next.title} · ${SPOT[next.at].said} ›`;
+  line.textContent = ask.game ? `Next game: ${ask.game.title} ›` : `Next: ${next.title} · ${SPOT[next.at].said} ›`;
   const go = document.createElement("button");
   go.type = "button";
   go.textContent = next.go;
   go.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:6;min-height:52px;padding:0 28px;border:0;border-radius:14px;background:#f0b84a;color:#1b2233;font:800 17px system-ui,sans-serif;display:none";
-  go.onclick = line.onclick = () => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: () => void } }).BB_TOWN?.go?.());
+  const start = (game?: boolean) => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: (game?: boolean) => void } }).BB_TOWN?.go?.(game));
+  go.onclick = () => start();
+  line.onclick = () => start(!!ask.game);
   document.body.append(line, go);
   return { at: next.at, mark, line, go };
 }
