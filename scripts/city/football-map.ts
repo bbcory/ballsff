@@ -6,7 +6,7 @@
 import { BODY, turnTo, type Box2, type Ground, type Post } from "./walk-map";
 
 /** The two posts one walks through: how far from the middle, how high, and the bar across. */
-export const GATE = { x: 13.2, z: 0, high: 38, bar: 15.5 } as const;
+export const GATE = { x: 16, z: 0, high: 38, bar: 15.5 } as const;
 /** The road's half, the pavements' far edge, the end of what one may walk in this step. */
 export const FIELD_ST = { road: 12, walk: 24, z0: -258, z1: 44 } as const;
 /** Where the cars stand, open to the pavement along its whole front. */

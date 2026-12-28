@@ -15,6 +15,7 @@ import { behind } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
+import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
@@ -265,6 +266,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (pit) pits.push([x, z]);
   };
 
+  // A cat on an upturned crate against the Shoe Wall.
+  slab(-23.9, -22.2, 0.5, 2.3, 5.2, 7.1, col("#b0844f"));
+  slab(-22.19, -22.15, 0.9, 1.9, 5.45, 6.85, col("#7a5a34"));
+  cat({ bar, ball }, [-23, 2.3, 6.15], 1.4, "#4a4e59");
   await rest();
   // ── the left side of Coral Street ───────────────────────────────────────
   const CREAM = col("#f1e2c2");

@@ -12,7 +12,7 @@ const CORAL = "#c4604a";
 const AMBER = "#d9a23c";
 
 /** A painted ball in its ring, as at the middle of a court. */
-function middle(c: C2, x: number, z: number, r: number) {
+export function middle(c: C2, x: number, z: number, r: number) {
   const disc = (k: number, fill: string) => {
     c.fillStyle = fill;
     c.beginPath();
@@ -42,7 +42,7 @@ function middle(c: C2, x: number, z: number, r: number) {
 }
 
 /** A word laid on the road, drawn long so that it reads at a slant. */
-function word(c: C2, text: string, x: number, z: number, wide: number, long: number) {
+export function word(c: C2, text: string, x: number, z: number, wide: number, long: number) {
   c.save();
   c.font = "900 10px 'Arial Black', Arial, sans-serif";
   c.textAlign = "center";
@@ -59,7 +59,7 @@ function word(c: C2, text: string, x: number, z: number, wide: number, long: num
 }
 
 /** Arrows of colour across the road before a crossing: three, one behind the other. */
-function chevrons(c: C2, z: number) {
+export function chevrons(c: C2, z: number) {
   [CORAL, AMBER, CREAM].forEach((fill, i) => {
     const at = z + i * 2.6;
     c.fillStyle = fill;
@@ -73,6 +73,27 @@ function chevrons(c: C2, z: number) {
     c.closePath();
     c.fill();
   });
+}
+
+/** A painted football in its ring, for the football side. */
+export function pigskin(c: C2, x: number, z: number, r: number) {
+  const disc = (k: number, fill: string) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(x, z, r * k, r * k * 1.15, 0, 0, 7);
+    c.fill();
+  };
+  disc(1, CREAM);
+  disc(0.91, "#27466f");
+  c.fillStyle = CORAL;
+  c.beginPath();
+  c.moveTo(x, z - r * 0.82);
+  c.quadraticCurveTo(x + r * 0.86, z, x, z + r * 0.82);
+  c.quadraticCurveTo(x - r * 0.86, z, x, z - r * 0.82);
+  c.fill();
+  c.fillStyle = CREAM;
+  c.fillRect(x - r * 0.04, z - r * 0.3, r * 0.08, r * 0.6);
+  for (let i = -2; i <= 2; i++) c.fillRect(x - r * 0.16, z + i * r * 0.13 - r * 0.03, r * 0.32, r * 0.06);
 }
 
 export function roadArt(c: C2, roll: () => number) {
