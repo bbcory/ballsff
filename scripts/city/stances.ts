@@ -22,6 +22,8 @@ export interface Way {
   free: V3;
   /** How far the hips go over the leg he stands on, and how far they drop on the free side (radians). */
   sway?: number;
+  /** Leaning back on something: how far his feet are before him. */
+  ahead?: number;
   hip?: number;
   /** The trunk: bent forward +, to his left +, turned to his left +. The head: nod down +, to his left shoulder +, turned to his left +. */
   trunk?: V3;
@@ -40,7 +42,7 @@ const loose = (s: 1 | -1, o: { out?: number; fore?: number; y?: number } = {}): 
 /** In the trouser pocket, the elbow out behind. */
 const pocket = (s: 1 | -1): Arm => ({ at: [s * 0.146, 0.548, 0.012], elbow: [s * 1, 0, -0.75], palm: [-s, 0, -0.2], along: [-s * 0.42, -1, 0.02], hand: "fist" });
 /** On the hip, the elbow well out. */
-const onHip = (s: 1 | -1): Arm => ({ at: [s * 0.15, 0.585, 0.02], elbow: [s * 1, -0.05, -0.3], palm: [-s, -0.2, -0.2], along: [-s * 0.62, -0.35, 0.72] });
+const onHip = (s: 1 | -1): Arm => ({ at: [s * 0.166, 0.585, -0.008], elbow: [s * 1, -0.05, -0.3], palm: [-s, -0.2, -0.2], along: [-s * 0.62, -0.35, 0.72] });
 
 export const WAYS = {
   /** Weight on one leg, both arms loose. */
@@ -103,9 +105,9 @@ export const WAYS = {
   },
   /** Leans over to look, hands behind his back. */
   peeks: { on: 1, free: [0.05, -0.02, 0.35], trunk: [0.2, 0, -0.1], head: [0.2, 0, -0.2], arms: [{ at: [0.05, 0.55, -0.12], elbow: [1, 0, -0.2], palm: [0, 0, -1], along: [-0.9, -0.3, 0] }, { at: [-0.05, 0.545, -0.125], elbow: [-1, 0, -0.2], palm: [0, 0, -1], along: [0.9, -0.3, 0] }] },
-  /** His back against a wall or a pole, one foot up on it, arms folded low. */
+  /** His back against a wall or a pole, ankles crossed before him, hands in his pockets. */
   leans: {
-    on: -1, free: [0.0, -0.1, 0.15], sway: 0.012, hip: 0.04, trunk: [-0.12, 0, 0], head: [0.1, 0, 0.2],
+    on: -1, free: [-0.085, 0.09, 0.1], ahead: 0.1, sway: 0.012, hip: 0.05, trunk: [-0.17, 0, 0], head: [0.16, 0, 0.25],
     arms: [pocket(1), pocket(-1)],
   },
   /** Both forearms on a rail before him. */
@@ -216,7 +218,7 @@ export function takeStance(ath: Athlete, w: Way): void {
     const [dx, dz, yaw] = free ? w.free : ([w.on ? -0.012 : w.free[0] * 0.5, 0, w.on ? 0.12 : w.free[2] * 0.6] as V3);
     // (Feet as the game has them stand ready to run: closer together for somebody who waits.)
     at.x = out * (Math.min(Math.abs(at.x), 0.062 * H) + dx * H);
-    at.z = at.z * 0.3 + dz * H;
+    at.z = at.z * 0.3 + (dz + (w.ahead ?? 0)) * H;
     return { at: root.localToWorld(at), way: way.premultiply(about(UP, out * yaw)), yaw: out * yaw };
   });
   const hips = bones[BI.hips]!, tilt = (w.hip ?? 0.085) * w.on;
