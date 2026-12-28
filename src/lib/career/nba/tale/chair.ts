@@ -565,7 +565,7 @@ const hisCoach: Test = (n) => {
   return t === undefined || (byId(w.lg, w.id)?.t === t && w.lg.fo[t]!.coach.n === CHAPTER_COACH);
 };
 /** The turning points, where three things may come between two games: the first day, the tenth of January, the last home game. */
-const TURN = /^nba\.(chair\.(first-day|young-man|knee)|nickel\.(tenth|kettering)|night\.(november|last-home)|town\.wall)/;
+const TURN = /^nba\.(chair\.(first-day|good-stall|young-man|knee)|nickel\.(tenth|kettering)|night\.(november|last-home)|town\.wall)/;
 const paced = (m: Moment): Moment => {
   const his = /"renner"|Renner/.test(JSON.stringify(m.lines));
   return { ...m, ...(his ? { if: (n: TaleNow) => hisCoach(n) && m.if(n) } : {}), ...(TURN.test(m.id) ? { turn: true as const } : {}) };
@@ -573,6 +573,10 @@ const paced = (m: Moment): Moment => {
 
 export const CHAIR: TalePack = {
   pace: true,
+  hush: (save) => {
+    const w = save.world as HoopsWorld;
+    return !!w.tale?.chair && w.stage === "pro" && !w.hist.some((h) => h.stage === "pro") && (byId(w.lg, w.id)?.s.gp ?? 0) === 0;
+  },
   people: (save) => [
     person(DEZ, "Dez Hollis"), person(SUNNY, "Sunny Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
     person(PIKE, "Mr. Pike"), person(QUADE, "Quade", 0, "other"), person(PARENT, save.story.cast.parent ?? "Mom", 2, "home"),
@@ -582,6 +586,13 @@ export const CHAIR: TalePack = {
   moments: [...CALL_MOMENTS, ...CHAIR_MOMENTS.map(paced)],
   /** Today's scenes that tell what this chapter tells, or bring a second mentor beside Dez. Trades, cuts, injuries and titles stay. */
   quiet: [
+    "all.pro.drafted-first",
+    "all.pro.drafted-late",
+    "all.pro.undrafted",
+    "nba.pro.draft-pick-top",
+    "nba.pro.draft-pick-mid",
+    "nba.pro.draft-pick-late",
+    "nba.pro.undrafted-night",
     "predraft.agent-first-call",
     "predraft.hotel-ironing",
     "predraft.interview-table",

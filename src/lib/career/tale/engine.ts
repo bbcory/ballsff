@@ -321,7 +321,7 @@ export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: 
   const quiet = new Set(packs.flatMap((x) => x.quiet));
   const own = s.story.queue.filter((q) => !isTale(q));
   const paced = !!s.tale && packs.some((x) => x.pace);
-  const room = paced ? Math.max(0, 2 - Number(s.tale!.notes["base.came"] ?? 0)) : MOST - came;
+  const room = !paced ? MOST - came : packs.some((x) => x.hush?.(s)) ? 0 : Math.max(0, 2 - Number(s.tale!.notes["base.came"] ?? 0));
   const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, room);
   let more = story.queue.slice(own.length);
   if (!paced) return { ...s, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...more] } };

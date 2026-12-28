@@ -106,6 +106,8 @@ export interface TalePack {
   moments: Moment[];
   /** A story with a pace of its own: at most two things between two games, one of them a question (three on a turning point). */
   pace?: true;
+  /** While this is so, today's scenes say nothing: the new story has the floor (the days between the draft and opening night). */
+  hush?: (save: CareerSave) => boolean;
   /** Ids of today's scenes (`src/lib/career/story`, world scenes) that stay quiet in a career that has the new story. */
   quiet: string[];
   /** Pure: gives back the changed save. */
