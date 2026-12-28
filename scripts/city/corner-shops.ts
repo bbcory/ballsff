@@ -207,8 +207,8 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   c.fillStyle = "#0e2236";
   c.fillRect(x - 5, y - 5, ww + 10, hh + 10);
   const back = c.createLinearGradient(0, y, 0, y + hh);
-  back.addColorStop(0, "#f4fbff");
-  back.addColorStop(1, "#bfe3ee");
+  back.addColorStop(0, "#fbe6c4");
+  back.addColorStop(1, "#e3ad7c");
   c.fillStyle = back;
   c.fillRect(x, y, ww, hh);
   c.fillStyle = "#8aa6b0";
@@ -223,7 +223,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
     c.fill();
     c.fillRect(x + 24 + i * 28, y + 97, 15, 3);
   }
-  g.fillStyle = "#fff";
+  g.fillStyle = "#444";
   g.fillRect(x, y, ww, hh);
   sheen(c, x, y, ww, hh, 0.2);
   text(c, "NEW TODAY", x + ww / 2, y + hh - 12, TEXT(11), "#0e2236");
@@ -231,9 +231,17 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   const [dx, dy, dw, dh] = DRIP.panes[1]!;
   c.fillStyle = DROP;
   c.fillRect(dx - 5, dy - 5, dw + 10, dh + 5);
-  c.fillStyle = "#d9f1f8";
+  c.fillStyle = "#f2d2a6";
   c.fillRect(dx, dy, dw, dh);
-  g.fillStyle = "#eee";
+  c.fillStyle = "#3d6c7c";
+  c.fillRect(dx + 3, dy + 96, dw - 6, 3);
+  [CORAL, NAVY, SUN].forEach((k, i) => shirt(c, dx + 4 + i * ((dw - 8) / 3), dy + 99, (dw - 14) / 3, k));
+  for (const sy of [dy + 160, dy + 196]) {
+    c.fillStyle = "#3d6c7c";
+    c.fillRect(dx + 3, sy, dw - 6, 4);
+    [NAVY, TEAL, CORAL].forEach((k, i) => { c.fillStyle = k; c.fillRect(dx + 6 + i * ((dw - 10) / 3), sy - 13, (dw - 20) / 3, 13); });
+  }
+  g.fillStyle = "#3a3a3a";
   g.fillRect(dx, dy, dw, dh);
   sheen(c, dx, dy, dw, dh, 0.26);
   drop(c, dx + dw / 2, dy + 46, 12);
@@ -248,83 +256,185 @@ export const CUTS_AT = { w: 480, h: 260, panes: [[28, 84, 290, 144], [346, 78, 1
 export function freshCuts(c: C2, g: C2, w: number, h: number) {
   plaster(c, w, h, 31, "#e58a6e");
   c.fillStyle = "#f6efe2";
-  c.fillRect(0, 16, w, 50);
+  c.fillRect(16, 16, w - 16, 50);
+  c.strokeStyle = NAVY;
+  c.lineWidth = 3;
+  c.strokeRect(19, 19, w - 22, 44);
   text(c, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#c8423a");
   text(c, "BARBER", w * 0.83, 42, SIGN(26), NAVY);
-  g.fillStyle = "#fff";
-  g.fillRect(0, 16, w, 50);
+  // (After dark the board glows softly and the letters shine: all white, it was a slab one couldn't read.)
+  g.fillStyle = "#4c4c4c";
+  g.fillRect(16, 16, w - 16, 50);
+  text(g, "FRESH CUTS", w * 0.44, 42, SIGN(42), "#fff");
+  text(g, "BARBER", w * 0.83, 42, SIGN(26), "#fff");
   for (let x = 0; x < w; x += 24) {
     c.fillStyle = (x / 24) % 2 ? "#c8423a" : NAVY;
     c.fillRect(x, 66, 12, 6);
   }
-  // Through the glass: the back wall is one long mirror with three round ones on it, and the street stands in it.
+  // Through the glass: a warm room. Mirrors in gold frames, lamps hung low, the shelf, a tiled floor running in.
   const [x, y, ww, hh] = CUTS_AT.panes[0]!;
   c.fillStyle = "#f6efe2";
   c.fillRect(x - 5, y - 5, ww + 10, hh + 10);
-  const sky = c.createLinearGradient(0, y, 0, y + hh);
-  sky.addColorStop(0, "#bfe0ee");
-  sky.addColorStop(0.5, "#f1d9b8");
-  sky.addColorStop(0.52, "#8a8f92");
-  sky.addColorStop(1, "#5f6468");
-  c.fillStyle = sky;
-  c.fillRect(x, y, ww, hh);
-  // (What the mirror has of the street: a palm, the stand's red, somebody going by.)
-  c.fillStyle = "#6a5642";
-  c.fillRect(x + 196, y + 20, 5, 56);
-  c.fillStyle = "#3f8a4a";
-  for (let k = 0; k < 6; k++) {
-    c.beginPath();
-    c.ellipse(x + 198 + Math.cos(k) * 16, y + 20 + Math.sin(k) * 7, 20, 4, k, 0, 7);
-    c.fill();
-  }
-  c.fillStyle = "#c8423a";
-  c.fillRect(x + 232, y + 44, 50, 14);
-  c.fillStyle = "#f6efe2";
-  c.fillRect(x + 232, y + 58, 50, 18);
+  const wall = c.createLinearGradient(0, y, 0, y + 101);
+  wall.addColorStop(0, "#c46f45");
+  wall.addColorStop(1, "#eab273");
+  c.fillStyle = wall;
+  c.fillRect(x, y, ww, 101);
+  g.fillStyle = "#737373";
+  g.fillRect(x, y, ww, hh);
+  // (Panelling under the mirrors.)
+  c.fillStyle = "#1f6f74";
+  c.fillRect(x, y + 72, ww, 29);
+  c.fillStyle = "rgba(255,255,255,0.18)";
+  for (let i = 0; i < 24; i++) c.fillRect(x + 6 + i * 12, y + 76, 2, 24);
   for (let i = 0; i < 3; i++) {
-    c.strokeStyle = "#e9c46a";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.ellipse(x + 50 + i * 95, y + 50, 30, 36, 0, 0, 7);
-    c.stroke();
-    c.fillStyle = "rgba(255,255,255,0.28)";
+    const [mx, my] = [x + 18 + i * 96, y + 12];
+    c.fillStyle = "#e9b84a";
+    rr(c, mx - 5, my - 5, 72, 72, 30);
     c.fill();
+    const glass = c.createLinearGradient(mx, my, mx + 62, my + 62);
+    glass.addColorStop(0, "#d8eef2");
+    glass.addColorStop(1, "#6f9aa8");
+    c.fillStyle = glass;
+    rr(c, mx, my, 62, 62, 26);
+    c.fill();
+    c.save();
+    rr(c, mx, my, 62, 62, 26);
+    c.clip();
+    if (i === 1) {
+      c.fillStyle = "#6a5642";
+      c.fillRect(mx + 30, my + 22, 4, 40);
+      c.fillStyle = "#3f8a4a";
+      for (let k = 0; k < 6; k++) {
+        c.beginPath();
+        c.ellipse(mx + 32 + Math.cos(k) * 13, my + 22 + Math.sin(k) * 6, 16, 3.5, k, 0, 7);
+        c.fill();
+      }
+    }
+    c.fillStyle = "rgba(255,255,255,0.45)";
+    for (const [dx, dw] of [[8, 9], [22, 3]] as const) {
+      c.beginPath();
+      c.moveTo(mx + dx + 20, my);
+      c.lineTo(mx + dx + 20 + dw, my);
+      c.lineTo(mx + dx + dw - 8, my + 62);
+      c.lineTo(mx + dx - 8, my + 62);
+      c.fill();
+    }
+    c.restore();
   }
-  // The shelf under the mirror: bottles, a jar of combs.
+  // (Two small cards of haircuts between the mirrors.)
+  for (let i = 0; i < 2; i++) {
+    const [px, py] = [x + 87 + i * 96, y + 18];
+    for (let k = 0; k < 2; k++) {
+      c.fillStyle = "#f6efe2";
+      c.fillRect(px, py + k * 26, 20, 23);
+      c.fillStyle = "#9a6a48";
+      c.beginPath();
+      c.arc(px + 10, py + k * 26 + 14, 6, 0, 7);
+      c.fill();
+      c.fillStyle = "#20242c";
+      c.beginPath();
+      c.arc(px + 10, py + k * 26 + 11, 6.5, Math.PI, 0);
+      c.fill();
+    }
+  }
+  // The shelf under the mirrors: bottles, a jar of combs.
   c.fillStyle = "#3b2a22";
-  c.fillRect(x, y + 94, ww, 7);
+  c.fillRect(x, y + 80, ww, 6);
   for (let i = 0; i < 16; i++) {
     c.fillStyle = [TEAL, "#c8423a", "#f6efe2", SUN, NAVY][i % 5]!;
-    c.fillRect(x + 10 + i * 17.4, y + 80 + (i % 3) * 3, 7, 14 - (i % 3) * 3);
+    c.fillRect(x + 10 + i * 17.4, y + 66 + (i % 3) * 3, 7, 14 - (i % 3) * 3);
   }
-  c.fillStyle = "#d8c9b0";
-  c.fillRect(x, y + 101, ww, hh - 101);
-  for (let i = 0; i < 12; i++)
-    for (let j = 0; j < 2; j++) {
-      c.fillStyle = (i + j) % 2 ? "#20242c" : "#f6efe2";
-      c.fillRect(x + i * 24.2, y + 101 + j * 22, 24.2, 22);
+  // The floor: black and cream squares that get bigger toward the glass.
+  const rows = [101, 108, 117, 129, hh];
+  for (let j = 0; j < 4; j++) {
+    const [t0, t1] = [rows[j]!, rows[j + 1]!];
+    const [s0, s1] = [1 + ((t0 - 101) / (hh - 101)) * 0.7, 1 + ((t1 - 101) / (hh - 101)) * 0.7];
+    for (let i = -8; i < 8; i++) {
+      c.fillStyle = (i + j) % 2 ? "#2b2a30" : "#eadfc8";
+      c.save();
+      c.beginPath();
+      c.rect(x, y + t0, ww, t1 - t0);
+      c.clip();
+      c.beginPath();
+      c.moveTo(x + ww / 2 + i * 22 * s0, y + t0);
+      c.lineTo(x + ww / 2 + (i + 1) * 22 * s0, y + t0);
+      c.lineTo(x + ww / 2 + (i + 1) * 22 * s1, y + t1);
+      c.lineTo(x + ww / 2 + i * 22 * s1, y + t1);
+      c.fill();
+      c.restore();
     }
-  g.fillStyle = "#fff";
-  g.fillRect(x, y, ww, hh);
-  sheen(c, x, y, ww, hh, 0.16);
-  // The door stands open: the floor goes on inside, a coat on a hook.
+  }
+  // Lamps on cords, and the light they lay on the wall.
+  for (const lx of [x + 96, x + 192]) {
+    const lit = g.createRadialGradient(lx, y + 26, 2, lx, y + 26, 62);
+    lit.addColorStop(0, "rgba(255,255,255,0.9)");
+    lit.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = lit;
+    g.fillRect(x, y, ww, hh);
+    const warm = c.createRadialGradient(lx, y + 26, 2, lx, y + 26, 46);
+    warm.addColorStop(0, "rgba(255,226,150,0.55)");
+    warm.addColorStop(1, "rgba(255,226,150,0)");
+    c.fillStyle = warm;
+    c.fillRect(x, y, ww, 101);
+    c.strokeStyle = "#20242c";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(lx, y);
+    c.lineTo(lx, y + 14);
+    c.stroke();
+    c.fillStyle = NAVY;
+    c.beginPath();
+    c.moveTo(lx - 14, y + 26);
+    c.lineTo(lx - 5, y + 12);
+    c.lineTo(lx + 5, y + 12);
+    c.lineTo(lx + 14, y + 26);
+    c.fill();
+    c.fillStyle = "#fff6d0";
+    c.beginPath();
+    c.ellipse(lx, y + 27, 8, 4, 0, 0, 7);
+    c.fill();
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.ellipse(lx, y + 27, 8, 4, 0, 0, 7);
+    g.fill();
+  }
+  sheen(c, x, y, ww, hh, 0.1);
+  // The door stands open: warm wall inside, a clock, a coat on a hook, the floor going on.
   const [dx, dy, dw, dh] = CUTS_AT.panes[1]!;
   c.fillStyle = NAVY;
   c.fillRect(dx - 6, dy - 6, dw + 12, dh + 6);
   const room = c.createLinearGradient(0, dy, 0, dy + dh);
-  room.addColorStop(0, "#f3dcb4");
-  room.addColorStop(1, "#b98a5e");
+  room.addColorStop(0, "#c46f45");
+  room.addColorStop(1, "#eab273");
   c.fillStyle = room;
   c.fillRect(dx, dy, dw, dh);
+  c.fillStyle = "#f6efe2";
+  c.beginPath();
+  c.arc(dx + 30, dy + 34, 14, 0, 7);
+  c.fill();
+  c.strokeStyle = NAVY;
+  c.lineWidth = 3;
+  c.beginPath();
+  c.arc(dx + 30, dy + 34, 14, 0, 7);
+  c.moveTo(dx + 30, dy + 34);
+  c.lineTo(dx + 30, dy + 25);
+  c.moveTo(dx + 30, dy + 34);
+  c.lineTo(dx + 38, dy + 37);
+  c.stroke();
+  c.fillStyle = "#1f6f74";
+  c.fillRect(dx, dy + dh - 74, dw, 34);
+  c.fillStyle = "#27324f";
+  rr(c, dx + 64, dy + 44, 26, 60, 8);
+  c.fill();
+  c.fillStyle = "#3b2a22";
+  c.fillRect(dx + 56, dy + 40, 42, 4);
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 2; j++) {
-      c.fillStyle = (i + j) % 2 ? "#20242c" : "#f6efe2";
+      c.fillStyle = (i + j) % 2 ? "#2b2a30" : "#eadfc8";
       c.fillRect(dx + i * 21, dy + dh - 40 + j * 20, 21, 20);
     }
-  c.fillStyle = "#27324f";
-  rr(c, dx + 60, dy + 30, 26, 60, 8);
-  c.fill();
-  g.fillStyle = "#fff";
+  g.fillStyle = "#8c8c8c";
   g.fillRect(dx, dy, dw, dh);
   c.fillStyle = "#8a8782";
   c.fillRect(0, h - 10, w, 10);

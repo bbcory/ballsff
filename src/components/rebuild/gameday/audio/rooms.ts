@@ -3,7 +3,7 @@
  * Nothing before the first touch, and quiet when the phone is on silent.
  *   import { roomSound } from "@/components/rebuild/gameday/audio/rooms";  roomSound("tear")
  */
-import { dice, RATE } from "./bodies";
+import { dice, making, RATE } from "./bodies";
 import { LOUDNESS } from "./level";
 import { volumeOf } from "./volumes";
 import { appEngine } from "./play";
@@ -131,4 +131,38 @@ export function sceneSound(kind: string, place?: string): () => void {
   // (The hum may come in later too: at the first tap in the scene, if the one before it didn't count.)
   if (place === "gym" || place === "tunnel") return soon(gymHum, 60);
   return () => undefined;
+}
+
+let cheer: Float32Array | null = null;
+let cheering = false;
+/**
+ * City: a few people by a fence go up, about a second and a half (Field Street's tailgate). The made crowd the games
+ * have switched off; it is made the first time it is asked for, in slices, so nothing stops.
+ */
+export function tailgateCheer(pan = 0): void {
+  const c = engine();
+  if (!c || cheering) return;
+  cheering = true;
+  const g = cheer ? null : making("fenceRoar", 0);
+  const go = () => {
+    if (g) {
+      const t0 = performance.now();
+      let s = g.next();
+      while (!s.done && performance.now() - t0 < 6) s = g.next();
+      if (!s.done) return void setTimeout(go, 16);
+      cheer = s.value;
+    }
+    cheering = false;
+    const b = c.createBuffer(1, cheer!.length, RATE);
+    b.getChannelData(0).set(cheer!);
+    const src = c.createBufferSource(),
+      gain = c.createGain();
+    src.buffer = b;
+    gain.gain.value = 0.12 * LOUDNESS * volumeOf("bed");
+    const p = c.createStereoPanner ? c.createStereoPanner() : null;
+    if (p) ((p.pan.value = pan), src.connect(gain).connect(p).connect(c.destination));
+    else src.connect(gain).connect(c.destination);
+    src.start();
+  };
+  go();
 }

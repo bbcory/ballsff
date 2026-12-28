@@ -9,6 +9,7 @@ import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT } from "./town-light";
 import { Passing } from "./day-parts";
 import { daylight } from "./town-day";
+import { takeSolids } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground } from "./corner-ground";
@@ -16,7 +17,12 @@ import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
-import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { type Body2, Strollers, WIDE } from "./strollers";
+import { free } from "./walk-map";
+import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { HOME } from "./catch-plays";
+import { streetCatch, type Catch } from "./street-catch";
+import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -33,6 +39,8 @@ export interface Part {
   /** Who stands about, and where those who walk are at a moment (x, z). */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  /** The kid who runs the chalk plays (street-catch.ts). */
+  catching: Catch;
   counts: Record<string, number>;
 }
 
@@ -242,6 +250,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     G.wall([x - 0.95, 10.2, g0 - 0.4], [x - 0.95, 10.2, g1 + 0.4], 5.1, W.lot, { cell: 3, glow: c3(2.3, 1.75, 0.95) });
     S.fence([x + 0.4, 0.5, g0 + 0.7], [x + 5.8, 0.5, g0 - 1.2], 9, 9);
     S.fence([x + 0.4, 0.5, g1 - 0.7], [x + 5.8, 0.5, g1 + 1.2], 9, 9);
+    // (Where the town stops, a fence one sees: the empty backs of the houses past the car lot, the bare ground past the Lot, the near end.)
+    S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
+    S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
+    S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
+    for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
+    S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
@@ -279,6 +293,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
+  fieldThings({ slab, bar, ball });
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -424,6 +439,13 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
+  // (And whose they are.)
+  stand("mother", -21.4, 0.5, -35, R, "sitB");
+  stand("grandpa", -21, 0.5, -40.5, R, "sitB");
+  stand("shopkeeper", -18.4, 0.5, -46.4, -R);
+  stand("teen", 18, 0.5, -10, R, "fold");
+  stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
+  stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
   if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");
@@ -481,8 +503,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   const near = (x: number, z: number) => lamps.reduce((b, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) / l.r < Math.hypot(lamps[b]!.at[0] - x, lamps[b]!.at[2] - z) / lamps[b]!.r ? i : b), 0);
   const lit = (i: number): PeopleLight => pass.people(lamps[i]!);
-  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other.)
+  let stands: Body2[] = [];
+  const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
+  const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
+  const shown = new Map<number, CityFigures>();
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -490,18 +516,29 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [i, list] of sets) {
     await rest();
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
+    shown.set(i, figs);
     group.add(figs.group);
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
-      goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
+      goerSpot.push(spots.indexOf(sp));
+      goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
     });
   }
-  const placeOf = (w: (typeof goers)[number], t: number): [number, number, boolean, number] => {
-    const m = (w.off + w.pace * t) % (2 * w.far);
-    const along = m < w.far ? m : 2 * w.far - m;
-    return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along, m >= w.far, along];
-  };
+  /** The three at the tailgate who jump up for a third catch: as they sit now, and how to take them away meanwhile. */
+  function tailgate() {
+    const at = ([[-21.4, -35], [-21, -40.5], [-18.4, -46.4]] as const).map(([x, z]) => spots.findIndex((s) => s.x === x && s.z === z)).filter((i) => i >= 0);
+    return {
+      light: lit(night ? near(-20, -40) : 0),
+      spots: at.map((i) => ({ ...spots[i]!, x: spots[i]!.x + 1, turn: 1.9 })),
+      hide: (yes: boolean) => {
+        for (const i of at) {
+          const where = night ? near(spots[i]!.x, spots[i]!.z) : 0;
+          shown.get(where)?.lift(sets.get(where)!.indexOf(spots[i]!), yes ? -40 : (spots[i]!.y ?? 0));
+        }
+      },
+    };
+  }
   // A soft dark spot under everybody, one draw.
   let under: THREE.BufferAttribute;
   {
@@ -566,12 +603,19 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   ring.renderOrder = 2;
   group.add(ring);
 
+  // The kid with the ball on the road (street-catch.ts).
+  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: "#a05a30" }));
   pass.color(leather.color, "#a05a30", "#6a3a22");
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(group, FIELD_GROUND);
+  // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
+  group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
     const p = (q: number): V3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * high, a[2] + (b[2] - a[2]) * q];
     const [n, e] = [p(k), p(Math.min(1, k + 0.02))];
@@ -584,20 +628,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   const lights = pass.lights([-9, 12, -24]);
   pass.done();
+  stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
     lights,
     you: [1.5, 0, 33, Math.PI],
     stood: spots.filter((q) => q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
-    walkers: (t) => goers.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => placeOf(w, t)).map(([x, z]) => [x, z]),
+    walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const [x, z, home, along] = placeOf(w, t);
-        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
-        w.figs.walker(w.i, x, z, w.turn + (home ? Math.PI : 0), (w.off + w.pace * t) / w.stride, how);
-        const [r, y] = [1.7 * spots[w.spot]!.look.size, (spots[w.spot]!.y ?? 0) + 0.05];
-        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(w.spot * 4 + k, x + dx!, y, z + dz!));
+      goers.step(t);
+      for (const [j, [x, z]] of goers.at().entries()) {
+        const spot = goerSpot[j]!;
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(spot * 4 + k, x + dx!, y, z + dz!));
         under.needsUpdate = true;
       }
       ringM.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);
@@ -612,6 +656,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       if (q < 1.2) (balls[1]!.position.set(-6.5, 0.95, 12), balls[1]!.rotation.set(-R + 0.25, 0, 0));
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
+    catching,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

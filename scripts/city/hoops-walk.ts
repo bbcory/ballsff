@@ -16,6 +16,8 @@ export interface StreetMap {
   /** Where one leaves it: into which street, where one stands there and which way one faces, and which way on the screen the way goes on there (x right, y up). */
   exits: readonly { from: { x0: number; x1: number; z0: number; z1: number }; to: "street" | "gym"; at: readonly [number, number, number]; on: readonly [number, number] }[];
 }
+/** Out of the Cage's gate the camera looks from the street side. */
+export const CAGE_VIEW = Math.PI / 2 - 0.35;
 export function walksOn(m: StreetMap) {
   /** Inside the street's own walls? */
   const inside = (x: number, z: number): boolean => x >= m.bounds.x0 + BODY && x <= m.bounds.x1 - BODY && z >= m.bounds.z0 + BODY && z <= m.bounds.z1 - BODY;
@@ -105,6 +107,15 @@ const kerb = (x: number) => {
   const k = Math.min(1, Math.max(0, Math.abs(x) - 13.5));
   return 0.5 * k * k * (3 - 2 * k);
 };
+/** The painter's ladder and his tins: there by day, gone at night, and so is its wall. */
+const LADDER = { name: "the painter's ladder", x0: -24, x1: -17.6, z0: -89.8, z1: -84.4 };
+export function ladderStands(yes: boolean): void {
+  const boxes = HOOPS_ST.boxes as (typeof LADDER)[];
+  const i = boxes.indexOf(LADDER);
+  if (yes && i < 0) boxes.push(LADDER);
+  else if (!yes && i >= 0) boxes.splice(i, 1);
+}
+
 /** From behind the gate to just past the Cage. (hoops-scene.ts builds it.) */
 export const HOOPS_ST: StreetMap = {
   bounds: { x0: -32, x1: 26.8, z0: -132, z1: 34 },

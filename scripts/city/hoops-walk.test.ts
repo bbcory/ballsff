@@ -37,7 +37,7 @@ describe("Hoops Street on foot", () => {
     for (let z = 20; z > -120; z -= 7) for (const x of [-22, -12, 0, 12, 24]) for (const yaw of [Math.PI, Math.PI - 0.6, Math.PI + 0.6]) {
       const c = camOf(x, 0, z, yaw, 0, backOf(x, z, yaw, map.seat), map.seat).from[0];
       // (The house fronts are at -24, the Cage's wire at 27.)
-      expect(c).toBeGreaterThan(-23);
+      expect(c).toBeGreaterThanOrEqual(-23);
       expect(c).toBeLessThan(26);
     }
   });

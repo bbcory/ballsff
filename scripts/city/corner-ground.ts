@@ -7,6 +7,8 @@ import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
+import { ASPHALT, roadArt } from "./corner-road";
+import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
 export const AREA = { x0: -64, z0: -226, w: 128, d: 256 } as const;
@@ -78,7 +80,7 @@ function painting(p: GroundPlan): Atlas {
     };
     const all: Slab = { x0: AREA.x0, x1: AREA.x0 + AREA.w, z0: AREA.z0, z1: AREA.z0 + AREA.d };
     // The road: old asphalt, a lighter strip where feet and wheels go, patches where it was dug up.
-    c.fillStyle = "#4a4a4f";
+    c.fillStyle = ASPHALT;
     c.fillRect(all.x0, all.z0, AREA.w, AREA.d);
     kind(255, all);
     c.fillStyle = "rgba(255,245,230,0.05)";
@@ -97,7 +99,7 @@ function painting(p: GroundPlan): Atlas {
       c.fillRect(all.x0, z - 0.1, AREA.w, 0.2);
     }
     // A faded line down the middle, and a word.
-    c.fillStyle = "rgba(240,232,210,0.5)";
+    c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     // The crossings: wide bars, worn where everybody walks.
@@ -108,8 +110,9 @@ function painting(p: GroundPlan): Atlas {
       c.fillRect(-23, z, 9, 1.9);
       c.fillRect(14, z, 9, 1.9);
     }
-    c.fillStyle = "rgba(74,74,79,0.35)";
+    c.fillStyle = "rgba(59,53,51,0.35)";
     for (let i = 0; i < 60; i++) c.fillRect(-12 + r() * 24, -74 + r() * 10, 0.8 + r() * 2, 0.5 + r() * 2);
+    roadArt(c, roll(11));
     // Covers and drains.
     for (const [x, z] of [
       [4, 4],
@@ -221,7 +224,7 @@ function painting(p: GroundPlan): Atlas {
       }
     }
     // Puddles from the morning's hosing: the sky lies in them.
-    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [8.4, -30, 2.6, 4.2], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
+    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
       c.fillStyle = "rgba(24,30,40,0.6)";
       c.beginPath();
       c.ellipse(x, z, rx * 1.12, rz * 1.12, 0.2, 0, 7);
@@ -249,6 +252,7 @@ function painting(p: GroundPlan): Atlas {
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
     }
+    litter(c, roll(19), p.walks);
     // Where the pavement dips to the crossings: pads of yellow studs. The kerb painted red by the hydrant, yellow where the tram stops.
     for (const [x, z, w, d] of [[-14.4, -72.6, 2.4, 6.8], [12, -72.6, 2.4, 6.8], [-14.4, -100.6, 2.4, 6.8], [12, -100.6, 2.4, 6.8], [-22.6, -75.4, 8.4, 1.4], [14.2, -75.4, 8.4, 1.4]] as const) {
       c.fillStyle = "#d9a83a";
@@ -580,6 +584,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
         float graze = pow(1.0 - V.y, 3.0);
         vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
+        // (What is painted on the road keeps some of its color after dark, more under a lamp.)
+        night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));

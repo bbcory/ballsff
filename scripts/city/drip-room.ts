@@ -21,7 +21,8 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     const [n, cols] = [geo.getAttribute("normal"), new Float32Array(geo.getAttribute("position").count * 3)];
     for (let i = 0; i < n.count; i++) {
       const k = flat ? 1 : 0.62 + 0.3 * Math.max(0, n.getY(i)) + 0.14 * Math.max(0, n.getZ(i)) + 0.06 * n.getX(i) - 0.2 * Math.max(0, -n.getY(i));
-      cols.set([color.r * k, color.g * k, color.b * k], i * 3);
+      const dim = night && !flat ? [0.8, 0.66, 0.6] : [1, 1, 1];
+      cols.set([color.r * k * dim[0]!, color.g * k * dim[1]!, color.b * k * dim[2]!], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
     geo.deleteAttribute("uv");
@@ -34,20 +35,39 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const [CREAM, TEAL, NAVY, CORAL, WOOD, SUNC] = ["#f6efe0", "#1f8f95", "#27324f", "#e8735a", "#c79a62", "#f0b84a"];
 
   // ── the room itself: a pale board floor with a teal runner from the door to the counter, cream walls with a teal foot
-  box(-W, W, -0.6, 0, D, 1.2, "#e9dcc4");
-  // (Round the room, where the picture looks past it: the dark of a cut-away, not nothing.)
-  box(-90, 90, -1.2, -0.6, D - 30, 60, "#141c2e", true);
-  box(-90, 90, -1.2, 60, D - 31, D - 30, "#141c2e", true);
-  for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, "#d2c2a4", true);
+  box(-W, W, -0.6, 0, D, 1.2, "#c99e66");
+  // (Round the room, where the picture looks past it: the wall's own colour, in shade.)
+  box(-90, 90, -1.2, -0.6, D - 30, 60, "#a87458", true);
+  box(-90, 90, -1.2, 60, D - 31, D - 30, "#a87458", true);
+  for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, night ? "#6e4a30" : "#a97f4b", true);
   box(-1.9, 1.9, 0, 0.03, -12.6, -0.4, TEAL);
   box(-1.6, 1.6, 0.03, 0.045, -12.3, -0.7, "#2aa3a9");
   box(-2.6, 2.6, 0, 0.05, -0.2, 1.2, NAVY);
-  box(-W, W, 0, tall, D - 0.5, D, CREAM);
-  box(-W - 0.5, -W, 0, tall, D, 0.4, "#efe6d3");
-  box(W, W + 0.5, 0, tall, D, 0.4, "#efe6d3");
-  box(-W, W, 0, 1.1, D, D + 0.12, TEAL);
-  box(-W, -W + 0.12, 0, 1.1, D, 0.4, TEAL);
-  box(W - 0.12, W, 0, 1.1, D, 0.4, TEAL);
+  box(-W, W, 0, tall, D - 0.5, D, "#f2c9a0");
+  box(-W - 0.5, -W, 0, tall, D, 0.4, "#e8a87c");
+  box(W, W + 0.5, 0, tall, D, 0.4, "#e8a87c");
+  box(-W, W, 0, 2.4, D, D + 0.12, TEAL);
+  box(-W, -W + 0.12, 0, 2.4, D, 0.4, TEAL);
+  box(W - 0.12, W, 0, 2.4, D, 0.4, TEAL);
+  box(-W, W, 2.4, 2.6, D, D + 0.16, CREAM);
+  box(-W, -W + 0.16, 2.4, 2.6, D, 0.4, CREAM);
+  box(W - 0.16, W, 2.4, 2.6, D, 0.4, CREAM);
+  // A window in each side wall behind the rails, the town outside: sky, roofs, their windows.
+  for (const s of [-1, 1]) {
+    const at = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => box(s > 0 ? W - x1 : -W + x0, s > 0 ? W - x0 : -W + x1, y0, y1, z0, z1, c, true);
+    const [z0, z1] = [-15.8, -11.6];
+    at(0, 0.14, 3.7, 9.9, z0 - 0.3, z1 + 0.3, CREAM);
+    at(0.14, 0.18, 4, 9.6, z0, z1, night ? "#1a2348" : "#8fd0f0");
+    at(0.14, 0.19, 4, 6.2, z0, z1, night ? "#2b2f5c" : "#cfe9f2");
+    [3.1, 2.2, 3.8, 2.6].forEach((h, i) => {
+      const z = z0 + i * 1.05;
+      at(0.18, 0.22, 4, 4 + h, z + 0.04, z + 1.01, (night ? ["#3a2c48", "#2a2e50"] : ["#e8735a", "#f3d9a8"])[i % 2]!);
+      for (let y = 4.4; y < 3.6 + h; y += 0.8) at(0.22, 0.24, y, y + 0.4, z + 0.3, z + 0.72, night ? (i + Math.round(y)) % 3 ? "#ffd27a" : "#14162c" : "#3d6c86");
+    });
+    at(0.14, 0.26, 4, 9.6, (z0 + z1) / 2 - 0.07, (z0 + z1) / 2 + 0.07, CREAM);
+    at(0.14, 0.26, 7.3, 7.44, z0, z1, CREAM);
+    at(0, 0.55, 3.55, 3.75, z0 - 0.4, z1 + 0.4, WOOD);
+  }
   // (A coral line round the room at the height of a hand, and a shelf of folded things high on the back wall.)
   box(-W, 3.0, 10.9, 11.05, D, D + 0.1, CORAL, true);
   box(-10.4, -5.6, 11.6, 11.8, D, D + 1.3, WOOD);
@@ -155,6 +175,8 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     add(new THREE.ConeGeometry(0.95, 0.9, 14, 1, true), C(x ? TEAL : CORAL), new THREE.Matrix4().makeTranslation(x, 11.2, -9));
     add(new THREE.SphereGeometry(0.34, 10, 8), C(night ? "#fff0c4" : "#fff7e0"), new THREE.Matrix4().makeTranslation(x, 10.85, -9), true);
   }
+
+  if (night) for (const x of [-6, 0, 6]) [[2.6, "#a8713f"], [1.7, "#b27b48"], [0.9, "#bd8653"]].forEach(([r, c], i) => add(new THREE.CircleGeometry(r as number, 28), C(c as string), new THREE.Matrix4().compose(new THREE.Vector3(x, 0.014 + i * 0.002, -8.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1)), true));
 
   const group = new THREE.Group();
   const room = new THREE.Mesh(keep(mergeGeometries(parts, false)!), keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
