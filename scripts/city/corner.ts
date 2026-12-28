@@ -617,6 +617,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let hand: You | null = null;
   const round = { side: 0 };
   const sign = document.createElement("div");
+  /** The timer that takes the sign away again. */
+  let told = 0;
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
@@ -690,6 +692,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       sign.style.pointerEvents = door ? "auto" : "none";
       sign.onclick = () => door && enter(door);
       sign.style.opacity = door || on ? "1" : "0";
+      // (Where the street goes on is said for three seconds and goes: a door's sign stays.)
+      clearTimeout(told);
+      if (!door && on) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
     const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
@@ -718,7 +723,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     homing = false;
   };
   /** A tap (no drag) on something in his place says what it is. */
-  let downAt: [number, number, number] | null = null, told = 0;
+  let downAt: [number, number, number] | null = null;
   cv.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY, e.timeStamp]));
   cv.addEventListener("pointerup", (e) => {
     const d = downAt;
@@ -987,6 +992,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();
+      // (And nothing of this street's stays written over the other one.)
+      [sign.style.opacity, me.way, me.door] = ["0", "", null];
       [last, was] = [0, hour()];
       return void requestAnimationFrame(step);
     }

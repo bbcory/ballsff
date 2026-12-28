@@ -441,7 +441,7 @@ export interface GroundLight {
 /** Water left lying after the morning's hosing: middle, and half as far across and along (feet). */
 const PUDDLES: readonly (readonly [number, number, number, number])[] = [[-9.9, -30, 1.9, 4.6], [8.4, -55, 3.6, 2.3], [-7.6, -61, 2.4, 1.5], [-10.4, -9, 1.6, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]];
 /** Iron in the road: covers (middle and how far out) and gully grates (middle, half across and along). */
-const COVERS: readonly (readonly [number, number, number])[] = [[4, -38.5, 1.35], [-5, -47, 1.15], [3.2, -63, 1.35], [4, 4, 1.2], [-3, -20, 0.9], [6, -84, 1.2]];
+const COVERS: readonly (readonly [number, number, number])[] = [[4, -38.5, 1.35], [-5, -47, 1.15], [3.2, -63, 1.35], [6.5, -10, 1.2], [-3, -20, 0.9], [6, -84, 1.2]];
 const GRATES: readonly (readonly [number, number, number, number])[] = [[-11.25, -40, 0.7, 1.35], [10.9, -51, 0.7, 1.35], [-11.25, -63, 0.7, 1.35], [10.9, -2, 0.7, 1.35], [-11.25, -2, 0.7, 1.35], [10.9, -27, 0.7, 1.35]];
 
 /**

@@ -1,7 +1,7 @@
 /**
  * City · ONE kit of materials (CITY-GRAPHICS.md, 1, 2, 3 and 10): brick, plaster, stone, asphalt, wood, painted metal, cloth. Each has a
  * colour, a bump (normal) picture, a roughness and the dark in its joints, all made here in code, tiling without a seam. Everything that uses
- * the kit can be ONE draw and is ONE shader: the seven lie on top of each other in two array textures (512: 19.6 MB with mipmaps).
+ * the kit can be ONE draw and is ONE shader: the eight lie on top of each other in two array textures (512: 22.4 MB with mipmaps).
  *
  * Three ways in:
  *   Surfaces            — for the town's baked light (like Twin): `add(geometry, "brick", tint, matrix)`, `wall(a, b, tall, "brick")`, `mesh()`.
@@ -10,18 +10,19 @@
  * A tint multiplies the colour: plaster, painted metal and cloth are near white (the tint is their colour); brick, stone, asphalt and wood
  * have their own (tint white, or shift it). Feet everywhere.
  */
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Keep } from "@/components/park/courts/kit";
 import type { Hours, V3 } from "./corner-kit";
 
-export const SURFACES = ["brick", "plaster", "stone", "asphalt", "wood", "metal", "cloth"] as const;
+export const SURFACES = ["brick", "plaster", "stone", "asphalt", "wood", "metal", "cloth", "tile"] as const;
 export type Surf = (typeof SURFACES)[number];
 /** Feet of wall one picture covers. */
-export const TILE: Record<Surf, number> = { brick: 4, plaster: 8, stone: 6, asphalt: 8, wood: 4, metal: 4, cloth: 1 };
-export const ROUGH: Record<Surf, number> = { brick: 0.88, plaster: 0.92, stone: 0.72, asphalt: 0.9, wood: 0.62, metal: 0.36, cloth: 0.96 };
+export const TILE: Record<Surf, number> = { brick: 4, plaster: 8, stone: 6, asphalt: 8, wood: 4, metal: 4, cloth: 1, tile: 4 };
+export const ROUGH: Record<Surf, number> = { brick: 0.88, plaster: 0.92, stone: 0.72, asphalt: 0.9, wood: 0.62, metal: 0.36, cloth: 0.96, tile: 0.16 };
 /** How deep its relief is, in feet (a little more than life: seen on a phone). */
-const DEPTH: Record<Surf, number> = { brick: 0.07, plaster: 0.03, stone: 0.09, asphalt: 0.035, wood: 0.035, metal: 0.014, cloth: 0.008 };
+const DEPTH: Record<Surf, number> = { brick: 0.07, plaster: 0.03, stone: 0.09, asphalt: 0.035, wood: 0.035, metal: 0.006, cloth: 0.008, tile: 0.02 };
 export const SIZE = 512;
 
 // ── noise that wraps ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -126,21 +127,13 @@ function painter(s: Surf, size: number): Dot {
     };
   }
   if (s === "plaster") {
-    const run = lumps(size, 40, 3, 31), peel = lumps(size, 7, 7, 32), ragged = lumps(size, 48, 48, 33), line = cracks(size, 7, 16, 34, 1.3 * k);
+    // (Quiet: nothing in it is a thing one could count coming round again. Chips and stains are laid by whoever builds the wall.)
+    const run = lumps(size, 40, 3, 31);
     return (_x, _y, i) => {
-      // Flaked off in a few places: the coat under it shows, a step down.
-      const off = smooth(0.755, 0.775, peel[i]! * 0.72 + ragged[i]! * 0.14 + huge[i]! * 0.14);
-      const lip = smooth(0.737, 0.755, peel[i]! * 0.72 + ragged[i]! * 0.14 + huge[i]! * 0.14) * (1 - off);
-      const v = 0.95 + (grain[i]! - 0.5) * 0.08 + (mid[i]! - 0.5) * 0.07 + (big[i]! - 0.5) * 0.13;
-      const stain = smooth(0.56, 0.85, run[i]!) * smooth(0.3, 0.8, huge[i]!);
-      let r = 240 * v - stain * 18, g = 237 * v - stain * 22, b = 232 * v - stain * 30;
-      if (off > 0) {
-        const u = 0.84 + (grain[i]! - 0.5) * 0.3 + (fine[i]! - 0.5) * 0.14;
-        (r += (222 * u - r) * off), (g += (204 * u - g) * off), (b += (184 * u - b) * off);
-      }
-      const c = line[i]!;
-      const h = 0.7 + (grain[i]! - 0.5) * 0.3 + (fine[i]! - 0.5) * 0.22 + lip * 0.18 - off * 0.5 - c * 0.45;
-      return [r * (1 - c * 0.3), g * (1 - c * 0.32), b * (1 - c * 0.32), h, 0.92 + off * 0.05, 1 - c * 0.25 - lip * 0.12 - off * 0.08];
+      const v = 0.96 + (grain[i]! - 0.5) * 0.04 + (mid[i]! - 0.5) * 0.035 + (big[i]! - 0.5) * 0.07;
+      const stain = smooth(0.62, 0.92, run[i]!) * smooth(0.35, 0.85, huge[i]!);
+      const h = 0.7 + (grain[i]! - 0.5) * 0.16 + (fine[i]! - 0.5) * 0.2 + (mid[i]! - 0.5) * 0.45;
+      return [240 * v - stain * 9, 237 * v - stain * 11, 232 * v - stain * 14, h, 0.92, 1];
     };
   }
   if (s === "asphalt") {
@@ -173,16 +166,23 @@ function painter(s: Surf, size: number): Dot {
     };
   }
   if (s === "metal") {
-    const scratch = cracks(size, 26, 3, 61, 0.9 * k), flake = lumps(size, 32, 32, 62), dent = lumps(size, 9, 9, 63);
+    // (Painted and kept: no spots. Wear belongs on edges where hands and shoes come, and is laid there by whoever builds.)
+    const dent = lumps(size, 9, 9, 63);
     return (_x, _y, i) => {
-      const bare = smooth(0.815, 0.84, flake[i]! * 0.8 + fine[i]! * 0.2) * smooth(0.45, 0.7, huge[i]!);
-      const rust = smooth(0.775, 0.815, flake[i]! * 0.8 + fine[i]! * 0.2) * smooth(0.45, 0.7, huge[i]!);
-      const c = scratch[i]!;
-      const v = 0.95 + (big[i]! - 0.5) * 0.08 + (grain[i]! - 0.5) * 0.03;
-      let r = 234 * v, g = 236 * v, b = 238 * v;
-      (r += (168 - r) * rust), (g += (112 - g) * rust), (b += (80 - b) * rust);
-      (r += (120 - r) * bare), (g += (100 - g) * bare), (b += (92 - b) * bare);
-      return [r + c * 14, g + c * 14, b + c * 14, 0.6 + (dent[i]! - 0.5) * 0.35 - rust * 0.3 - c * 0.12, 0.34 + rust * 0.4 + bare * 0.2 + (big[i]! - 0.5) * 0.12, 1 - rust * 0.06];
+      const v = 0.96 + (big[i]! - 0.5) * 0.06 + (grain[i]! - 0.5) * 0.02;
+      return [234 * v, 236 * v, 238 * v, 0.6 + (dent[i]! - 0.5) * 0.3 + (mid[i]! - 0.5) * 0.08, 0.36 + (big[i]! - 0.5) * 0.1, 1];
+    };
+  }
+  if (s === "tile") {
+    // Glazed tiles half a foot square, a thin dark joint between them; each sits a hair differently and shines on its own.
+    const n = 8, t = size / n, joint = 3 * k;
+    return (x, y, i) => {
+      const cx = Math.floor(x / t), cy = Math.floor(y / t);
+      const edge = Math.min(x - cx * t, (cx + 1) * t - x, y - cy * t, (cy + 1) * t - y) - joint / 2;
+      if (edge <= 0) return [96, 108, 116, 0.2, 0.9, 0.75];
+      const own = hash(cx, cy, 71), v = 0.96 + own * 0.06 + (big[i]! - 0.5) * 0.04;
+      const tilt = ((x - cx * t) / t - 0.5) * (hash(cx, cy, 72) - 0.5) * 0.35;
+      return [236 * v, 242 * v, 243 * v, 0.5 + smooth(0, 7 * k, edge) * 0.45 + tilt, 0.14 + own * 0.08, 0.92 + 0.08 * smooth(0, 4 * k, edge)];
     };
   }
   // Cloth: threads over and under.
@@ -260,7 +260,13 @@ export function surfaceArrays(aniso = 4, size = SIZE) {
 
 const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+#endif
 void main() {
+#ifdef THIN
+  vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;
+#endif
   vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay, aNight, n);
   vLit = clamp(dot(aDay, vec3(0.4)), 0.0, 1.0);
   vec4 w = modelMatrix * vec4(position, 1.0);
@@ -270,7 +276,14 @@ void main() {
 const FRAGMENT = `precision highp sampler2DArray;
 uniform sampler2DArray colour; uniform sampler2DArray relief; uniform float n; uniform vec3 sunDir; uniform vec3 moonDir;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+${GHOST_HEAD}
+#endif
 void main() {
+#ifdef THIN
+  ${ghostBody("vQ")}
+#endif
   vec4 c = texture(colour, vec3(vUv, float(vLayer)));
   vec4 r = texture(relief, vec3(vUv, float(vLayer)));
   // (So that no picture is seen to come round again: a second, far larger and turned, leans on its tone.)
@@ -292,13 +305,15 @@ void main() {
   vec3 shine = mix(vec3(1.3, 1.0, 0.72) * vLit, vec3(0.12, 0.15, 0.24), n) * spec * 1.6;
   gl_FragColor = vec4(base * vL * shade + shine, 1.0);
 }`;
-const materials = new WeakMap<object, THREE.ShaderMaterial>();
+const materials = new WeakMap<object, THREE.ShaderMaterial>(), thinned = new WeakMap<object, THREE.ShaderMaterial>();
 /** THE material: one for each hour-dial `n` (and one shader for all of them). */
-export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88]): THREE.ShaderMaterial {
-  let m = materials.get(n);
+export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88], thin = false): THREE.ShaderMaterial {
+  // (`thin`: the street's own, with its poles in it: what stands between him and the camera thins away, ghost.ts.)
+  const cache = thin ? thinned : materials;
+  let m = cache.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    materials.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...(thin ? { uGhost: GHOST } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }
@@ -377,7 +392,7 @@ export class Surfaces {
   get triangles() {
     return this.pos.length / 9;
   }
-  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4): THREE.Mesh {
+  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4, thin = false): THREE.Mesh {
     const g = keep(new THREE.BufferGeometry());
     const put = (name: string, a: number[], k: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
     put("position", this.pos, 3);
@@ -386,7 +401,7 @@ export class Surfaces {
     put("aLayer", this.layer, 1);
     put("aDay", this.day, 3);
     put("aNight", this.night, 3);
-    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso));
+    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso, undefined, thin));
     mesh.frustumCulled = false;
     return mesh;
   }
