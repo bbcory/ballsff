@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { atRing, backFor, BODY, BOXES, camFor, CARS, FIELD_GROUND, FIELD_ST, groundAt, lineAt, POSTS, RAMP, RING, toRing, yawAt } from "./football-map";
+import { atRing, BODY, BOXES, CARS, FIELD_GROUND, FIELD_ST, groundAt, lineAt, POSTS, RAMP, RING, toRing, SEAT } from "./football-map";
+import { backOf, camOf } from "./you-walk";
 import { CAM, free, walk } from "./walk-map";
 
 /** Walks from a to b as a thumb would: always straight at it. */
@@ -46,25 +47,21 @@ describe("Field Street, from the goal posts to the Lot", () => {
         if (!free(x, z, [], FIELD_GROUND)) continue;
         for (const off of [0, -0.6, 0.6]) {
           const yaw = lineAt(x, z) + off;
-          const back = backFor(x, 0, z, yaw), [cx, , cz] = camFor(x, 0, z, yaw, back).from;
+          const back = backOf(x, z, yaw, SEAT), [cx, , cz] = camOf(x, 0, z, yaw, 0, back, SEAT).from;
           expect(back).toBeLessThanOrEqual(CAM.back);
           if (back > 7.5) for (const b of BOXES) if (/houses|wall|car|the Lot/.test(b.name)) expect(cx > b.x0 && cx < b.x1 && cz > b.z0 && cz < b.z1, `${b.name} at ${x.toFixed(0)},${z.toFixed(0)}`).toBe(false);
         }
       }
   });
-  it("goes round the corner down Ramp Street to the rail by the sea, the camera with him, never at a jump", () => {
-    let [x, z, yaw, heading] = [0, -150, Math.PI, Math.PI];
+  it("goes round the corner down Ramp Street to the rail by the sea", () => {
+    let [x, z] = [0, -150];
     const keep = { side: 0 };
     for (const [tx, tz] of [[0, -232], [40, -236], [250, -236]] as const)
       for (let i = 0; i < 60 * 40 && Math.hypot(tx - x, tz - z) > 2; i++) {
-        const d = Math.hypot(tx - x, tz - z), p = 9.5 / 60, was = yaw;
-        heading = Math.atan2(tx - x, tz - z);
+        const d = Math.hypot(tx - x, tz - z), p = 17 / 60;
         [x, z] = walk(x, z, ((tx - x) / d) * p, ((tz - z) / d) * p, [], keep, FIELD_GROUND);
-        yaw = yawAt(yaw, x, z, heading, true, 1 / 60);
-        expect(Math.abs(yaw - was)).toBeLessThan(0.03);
       }
     expect(x).toBeGreaterThan(245);
-    expect(yaw).toBeCloseTo(Math.PI / 2, 1);
     expect(x).toBeLessThan(RAMP.x1);
   });
   it("steps up a kerb and says which way the ring is", () => {

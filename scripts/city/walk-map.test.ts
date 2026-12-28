@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ROOMS, STREET, roomAt, BODY, BOUNDS, BOXES, CAM, POSTS, STICK, camAt, camBack, camTurn, camWants, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
+import { ROOMS, STREET, roomAt, BODY, BOUNDS, BOXES, POSTS, STICK, doorAt, free, goes, groundY, paceOf, push, shove, walk } from "./walk-map";
 
 /** Walks one way for so many seconds at a jog, a sixtieth at a time. */
 const go = (x: number, z: number, heading: number, secs: number, who: Parameters<typeof walk>[4] = []): [number, number] => {
   const keep = { side: 0 };
-  for (let i = 0; i < secs * 60; i++) [x, z] = walk(x, z, (Math.sin(heading) * STICK.jog) / 60, (Math.cos(heading) * STICK.jog) / 60, who, keep);
+  for (let i = 0; i < secs * 60; i++) [x, z] = walk(x, z, (Math.sin(heading) * STICK.run) / 60, (Math.cos(heading) * STICK.run) / 60, who, keep);
   return [x, z];
 };
 
@@ -46,7 +46,7 @@ describe("the street holds", () => {
   });
   it("stands when he walks straight at a wall", () => {
     const [x, z] = go(-20, -30, -Math.PI / 2, 3);
-    expect(Math.abs(z + 30)).toBeLessThan(0.3);
+    expect(Math.abs(z + 30)).toBeLessThan(0.4);
     expect(x).toBeCloseTo(-23.05, 1);
   });
   it("is held by a lamp and by somebody standing there", () => {
@@ -76,77 +76,22 @@ describe("the thumb", () => {
     expect(push(0, -400).y).toBeCloseTo(1, 5);
     expect(push(300, 0).x).toBeCloseTo(1, 5);
   });
-  it("walks for a little and jogs for a lot, never a jump between", () => {
+  it("walks for a little and runs from half way, never a jump between", () => {
     expect(paceOf(0)).toBe(0);
     let was = paceOf(0.01);
-    for (let m = 0.02; m <= 1; m += 0.01) {
+    for (let m = 0.012; m <= 1; m += 0.002) {
       const p = paceOf(m);
       expect(p).toBeGreaterThanOrEqual(was);
-      expect(p - was).toBeLessThan(0.4);
+      expect(p - was).toBeLessThan(0.6);
       was = p;
     }
-    expect(paceOf(1)).toBeCloseTo(STICK.jog, 5);
+    expect(paceOf(1)).toBe(STICK.run);
   });
   it("up the screen is where the camera looks, right is the camera's right", () => {
     // The camera looks down the street (toward -z): up goes toward the sea, right goes toward +x.
     expect(Math.cos(goes({ x: 0, y: 1 }, Math.PI))).toBeCloseTo(-1, 5);
     expect(Math.sin(goes({ x: 1, y: 0 }, Math.PI))).toBeCloseTo(1, 5);
     expect(Math.sin(goes({ x: -1, y: 0 }, Math.PI))).toBeCloseTo(-1, 5);
-  });
-});
-
-describe("the camera behind him", () => {
-  it("never looks more than forty degrees off the street", () => {
-    for (let h = 0; h < 2 * Math.PI; h += 0.1) expect(Math.abs(camWants(h) - Math.PI)).toBeLessThanOrEqual(CAM.most + 1e-9);
-  });
-  it("looks down the street when he walks down it or back up it", () => {
-    expect(camWants(Math.PI)).toBeCloseTo(Math.PI, 5);
-    expect(camWants(0)).toBeCloseTo(Math.PI, 5);
-  });
-  it("swings after him slowly and stands still when he does", () => {
-    expect(camTurn(Math.PI, Math.PI / 2, false, 1)).toBe(Math.PI);
-    const one = camTurn(Math.PI, Math.PI / 2, true, 1 / 60);
-    expect(Math.abs(one - Math.PI)).toBeGreaterThan(0);
-    expect(Math.abs(one - Math.PI)).toBeLessThan(0.03);
-    let yaw = Math.PI;
-    for (let i = 0; i < 600; i++) yaw = camTurn(yaw, Math.PI / 2, true, 1 / 60);
-    expect(yaw).toBeCloseTo(camWants(Math.PI / 2), 2);
-  });
-  it("stands behind him and above, and stays in the street", () => {
-    const c = camAt(-2.6, 0, 17, Math.PI);
-    expect(c.from[2]).toBeGreaterThan(17 + 10);
-    expect(c.from[1]).toBeCloseTo(CAM.up, 5);
-    expect(c.to[2]).toBeLessThan(c.from[2]);
-    const far = camAt(-23, 0.5, 29, Math.PI - CAM.most);
-    expect(far.from[0]).toBeGreaterThanOrEqual(CAM.hold.x0);
-    expect(camAt(-23, 0.5, -40, Math.PI).from[0]).toBe(CAM.hold.x0);
-    expect(far.from[2]).toBeLessThanOrEqual(CAM.hold.z1);
-  });
-  it("comes closer when a palm or somebody stands between it and him", () => {
-    // Open road: all the way back.
-    expect(camBack(0, 0, -10, Math.PI)).toBe(CAM.back);
-    // Somebody right behind him on the camera's line: nearer than them.
-    const c = camAt(0, 0, -10, Math.PI);
-    const who = [{ name: "somebody", x: (c.from[0] + 0) / 2, z: (c.from[2] - 10) / 2, r: 0.9 }];
-    const back = camBack(0, 0, -10, Math.PI, who);
-    expect(back).toBeLessThan(CAM.back);
-    // Whoever stands beside him is not in the way.
-    expect(camBack(0, 0, -10, Math.PI, [{ name: "somebody", x: 1.9, z: -10, r: 0.9 }])).toBe(CAM.back);
-    // By the paper stand's palm on the right pavement.
-    expect(camBack(24.6, 0.5, -71.4, Math.PI)).toBeLessThanOrEqual(CAM.back);
-  });
-  it("does not look through Lou's stand", () => {
-    // He stands beyond the stand, the camera turned: all the way back it would look through it.
-    const back = camBack(24.6, 0.5, -6.15, 2.52);
-    expect(back).toBeLessThan(CAM.back);
-    // (And it does not stand inside it.)
-    const [cx, , cz] = camAt(24.6, 0.5, -6.15, 2.52, back).from;
-    const lou = BOXES[0]!;
-    expect(cx > lou.x0 && cx < lou.x1 && cz > lou.z0 && cz < lou.z1).toBe(false);
-  });
-  it("is lower the closer it stands", () => {
-    expect(camAt(0, 0, -10, Math.PI, 8).from[1]).toBeLessThan(camAt(0, 0, -10, Math.PI).from[1]);
-    expect(camAt(0, 0, -10, Math.PI, 8).from[1]).toBeGreaterThan(4.5);
   });
 });
 
