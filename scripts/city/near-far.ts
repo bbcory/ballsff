@@ -68,7 +68,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     for (const q of here.sort((p, n) => p.d - n.d)) {
       if (q.a.on || q.d >= FAR || !q.unseen) continue;
       if (full >= MOST) {
-        const out = here.findLast((o) => o.a.on && o.unseen && o.d > q.d + 12);
+        const out = [...here].reverse().find((o) => o.a.on && o.unseen && o.d > q.d + 12);
         if (!out) continue;
         (set(out.a, false), full--);
       }
