@@ -1,7 +1,7 @@
 /**
  * In the games the two or three curly heads nearest the camera wear small round curls; everybody else keeps the bigger ones, which from
- * across the floor look the same and cost a sixth. Both sets are built with the man; only which of the two is drawn changes, from one
- * picture to the next.
+ * across the floor look the same and cost a sixth. Both sets are built into the one man; only which stretch of his triangles is drawn
+ * changes, so nothing that reshapes him afterwards can leave one set behind.
  */
 import * as THREE from "three";
 
@@ -24,8 +24,14 @@ export function choose(heads: Head[]): void {
 
 const floors = new WeakMap<THREE.WebGLRenderer, { frame: number; last: number; heads: Head[] }>();
 
-/** Watches `mesh` and hands it `fine` while he is one of the near ones. */
-export function nearCurls(mesh: THREE.Mesh, coarse: THREE.BufferGeometry, fine: THREE.BufferGeometry): void {
+/** A stretch of a triangle list. */
+export interface Stretch {
+  start: number;
+  count: number;
+}
+
+/** Watches `mesh` and draws `fine` of it while he is one of the near ones. */
+export function nearCurls(mesh: THREE.Mesh, coarse: Stretch, fine: Stretch): void {
   const head: Head = { tall: 0, close: false, seen: -1 };
   const was = mesh.onBeforeRender.bind(mesh);
   const at = new THREE.Vector3();
@@ -47,6 +53,7 @@ export function nearCurls(mesh: THREE.Mesh, coarse: THREE.BufferGeometry, fine: 
     const far = at.setFromMatrixPosition(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld));
     head.tall = (high * camera.projectionMatrix.elements[5]!) / (2 * Math.max(far, 0.01));
     floor.heads.push(head);
-    mesh.geometry = head.close ? fine : coarse;
+    const draw = head.close ? fine : coarse;
+    mesh.geometry.setDrawRange(draw.start, draw.count);
   };
 }

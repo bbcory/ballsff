@@ -28,7 +28,7 @@ import {
   tube,
   type V3,
 } from "./hero-mesh";
-import { nearCurls } from "./near-curls";
+import { nearCurls, type Stretch } from "./near-curls";
 
 type Level = 0 | 1 | 2;
 /** The sheet of tattoo drawings: one small picture for everybody, fetched the first time someone with ink stands there. */
@@ -1896,22 +1896,19 @@ export function makeArcade(
     pic,
     shell,
   );
-  const split = g.ix.length;
-  if (again) {
+  // His triangles laid out as: the curls he has always had, all the rest of him, the small ones. Either set is then one stretch of the list.
+  let curled: [Stretch, Stretch] | undefined;
+  if (far && again) {
+    const [from, to] = far;
+    const end = g.ix.length;
     g.mode = "hair";
     again();
     g.mode = "raw";
+    g.ix = [...g.ix.slice(from, to), ...g.ix.slice(0, from), ...g.ix.slice(to, end), ...g.ix.slice(end)];
+    curled = [{ start: 0, count: end }, { start: to - from, count: g.ix.length - (to - from) }];
   }
   const geo = g.build();
-  // Two lists of triangles over the same points: each leaves the other's curls out.
-  const listed = (ix: number[]) => new THREE.BufferAttribute(g.size > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1);
-  let fine: THREE.BufferGeometry | null = null;
-  if (far) {
-    fine = new THREE.BufferGeometry();
-    for (const [name, a] of Object.entries(geo.attributes)) fine.setAttribute(name, a);
-    fine.setIndex(listed([...g.ix.slice(0, far[0]), ...g.ix.slice(far[1])]));
-    geo.setIndex(listed(g.ix.slice(0, split)));
-  }
+  if (curled) geo.setDrawRange(curled[0].start, curled[0].count);
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -1935,13 +1932,13 @@ export function makeArcade(
     };
   }
   else mesh.onBeforeRender = (r) => lettering.again(r);
-  if (fine) nearCurls(mesh, geo, fine);
+  if (curled) nearCurls(mesh, ...curled);
   return {
     meshes: [mesh],
     dispose() {
       mesh.removeFromParent();
       mesh.skeleton.dispose();
-      for (const o of [geo, fine, mat, pic]) o?.dispose();
+      for (const o of [geo, mat, pic]) o.dispose();
     },
   };
 }
