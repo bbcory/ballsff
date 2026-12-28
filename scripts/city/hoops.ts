@@ -349,7 +349,8 @@ if (LIVE) {
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
     let map = walksOn(now.street);
-    const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
+    /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+    const me = { eye: Math.PI, x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = { side: 0 };
     const el = (tag: string, css: string) => {
       const e = document.createElement(tag);
@@ -488,14 +489,14 @@ if (LIVE) {
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
       const view = hand.view(dt);
       me.yaw = view.yaw;
-      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
+      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
       const all = [...others, ...walkers];
       [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
       let went = 0;
       if (want > 0.05 && dt > 0) {
-        const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+        const way = p.much > 0 ? goes(p, me.eye) : me.heading;
         me.heading = turned(me.heading, way, want, dt);
         const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
         went = Math.hypot(x - me.x, z - me.z) / dt;
@@ -511,6 +512,7 @@ if (LIVE) {
       const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
+      me.eye = c.seen;
       if (Ht > W) c.to[1] -= 9.4;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
