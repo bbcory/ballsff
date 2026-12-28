@@ -32,7 +32,7 @@ export interface Body2 {
   vx?: number;
   vz?: number;
 }
-type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; reach: number; look: number; side: number; seen: number; keen?: number; away?: boolean };
+type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; reach: number; look: number; side: number; seen: number; keen?: number | undefined; away?: boolean };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
