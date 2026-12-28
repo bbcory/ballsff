@@ -229,6 +229,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  /** The City, from any button or result of his career. */
+  const openCity = () => (haptic("light"), setCity(true));
   /** What he answered out in the City comes home with him. */
   const heard = () => {
     const got = fromTown(kit, save);
@@ -418,7 +420,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 <LegacyCard kit={kit} save={save} onOpen={() => go("legacy")} />
               </>
             }
-            city={townOn(true) ? { back: fromCity, open: () => setCity(true) } : null}
+            city={townOn(true) ? { back: fromCity, open: openCity } : null}
             onNext={(t) => (setFromCity(false), drills(t) ? void practise(t) : start(t))}
             onAlso={start}
             onSkip={next && drills(next) ? (t) => practised(t, 60, true) : null}
@@ -624,7 +626,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), setCity(true)) } : {})} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), openCity()) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
