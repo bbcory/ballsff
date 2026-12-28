@@ -12,7 +12,7 @@ import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
 import { drillById, drillReward } from "./drills";
-import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
+import { climbPick, draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
 import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
@@ -69,10 +69,10 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 
 // ---------------------------------------------------------------- create
 
-export function createWorld(input: { player: CareerPlayer; seed: number; year: number; short?: boolean }): NflWorld {
+export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(input.short ? { short: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(p.climb ? { short: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -764,7 +764,7 @@ function collegeMock(w: NflWorld, p: CareerPlayer, when: string) {
   // In-season production counts before the season is filed.
   const sc = seasonScore(col, p.pos);
   if (sc) parts.prod = clamp((((w.prod ?? []).reduce((s, x) => s + x.sc, 0) + sc) / ((w.prod?.length ?? 0) + 1) - 55) * 2.4, 0, 100);
-  const pick = pickFromGrade(draftGrade(parts));
+  const pick = p.climb ? climbPick(p, parts) : pickFromGrade(draftGrade(parts));
   const noise = rngFor(w.seed, "cmock", w.n).normal();
   w.mocks.push({ when: `${col.run.year} ${when}`, pick: pick == null ? null : Math.max(1, Math.round(pick + noise * Math.max(2, pick * 0.15))) });
   if (w.mocks.length > 40) w.mocks.splice(0, w.mocks.length - 40);
