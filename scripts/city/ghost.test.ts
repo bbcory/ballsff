@@ -178,6 +178,38 @@ describe("a bench is one thing", () => {
     }
     expect(turns).toBe(2);
   });
+  it("walking past trunks and lamps and turning the camera, each goes softly, never blinks, and never twice in a row", () => {
+    const posts: [number, number, number][] = [[14.6, -22, 0.6], [14.6, -58, 0.6], [12.4, -40, 0.25]], dt = 1 / 60;
+    const mine = pieces(posts.map(([x, z, r]) => [x - r, x + r, 0, 26, z - r, z + r])), here = (i: number) => (THINGS.value.image.data as Uint8Array)[mine.first[i]! * 4]!;
+    let [paths, went, quick] = [0, 0, 0];
+    // (Down the pavement and the road, at a walk and a run, the camera swinging now and then as a thumb turns it.)
+    for (const x of [6, 9, 11, 12.5, 16, 18]) for (const v of [4.5, 11]) for (const swing of [0, 0.35, 0.8]) for (const beat of [0.6, 1.7]) {
+      paths++;
+      const was = posts.map(() => 255), last = posts.map(() => -9);
+      let t = 0;
+      for (let z = 14; z > -84; z -= v * dt, t += dt) {
+        const yaw = Math.PI + swing * Math.sin(t * beat), eye = { x: x - Math.sin(yaw) * 13, y: 7, z: z - Math.cos(yaw) * 13 };
+        ghostAt(x, 0, z);
+        ghostStep(eye, dt);
+        posts.forEach((_, i) => {
+          const k = here(i);
+          // (Never from all to nothing in one picture.)
+          expect(Math.abs(k - was[i]!)).toBeLessThan(40);
+          if (was[i] === 255 && k < 255) {
+            went++;
+            if (t - last[i]! < 0.5) quick++;
+          }
+          if (k === 255 && was[i]! < 255) last[i] = t;
+          was[i] = k;
+        });
+      }
+      ghostAt(400, 0, 400);
+      for (let i = 0; i < 60; i++) ghostStep({ x: 400, y: 7, z: 413 }, dt);
+    }
+    mine.free();
+    expect(went).toBeGreaterThan(paths);
+    expect(quick, `${quick} of ${went}`).toBe(0);
+  });
   it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
     expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
     expect(thingGoes([1.2, 6, 0, 2.6, -15, -13.5], EYE, HIM, false)).toBe(false);

@@ -91,7 +91,7 @@ export function bars(b: Box, eye: V, him: V | null, was: boolean): boolean {
   if (!him || b[2] > 1.5 || b[3] - b[2] < 8 || Math.max(b[1] - b[0], b[5] - b[4]) > 6) return false;
   const [x, z] = [(b[0] + b[1]) / 2 - eye.x, (b[4] + b[5]) / 2 - eye.z], [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, more = was ? 1 : 0;
   const along = (x * dx + z * dz) / long, off = Math.abs(x * dz - z * dx) / long;
-  return along > 0.5 && along < Math.min(12, long) + more && off < along * (0.4 + 0.05 * more) + 0.4;
+  return along > 0.5 && along < Math.min(12, long) + 2.5 * more && off < along * (0.4 + 0.25 * more) + 0.4 + 0.6 * more;
 }
 /** One step of the number toward where it belongs. */
 export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
@@ -101,7 +101,9 @@ interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boole
 export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
 const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
 const known = new WeakMap<THREE.Object3D, One>();
-const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [];
+const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [], calm: number[] = [];
+/** A trunk or a pole that has gone comes back only when it has been out of the way this long (seconds): a thumb that swings the camera to and fro would make it come and go. */
+const STAYS = 1.6;
 export const crowd = (m: Many): void => void crowds.add({ of: new WeakRef(m), gone: [] });
 /** Numbers for pieces of a street; the answer gives them back. */
 export function pieces(list: readonly Box[]): { first: number[]; free(): void } {
@@ -110,7 +112,7 @@ export function pieces(list: readonly Box[]): { first: number[]; free(): void } 
   for (const b of list) {
     while (i < PIECES && boxes[i]) i++;
     if (i >= PIECES) (mine.push(0));
-    else (boxes[i] = b), (goneThing[i] = false), (there[i * 4] = 255), mine.push(i);
+    else (boxes[i] = b), (goneThing[i] = false), (barThing[i] = false), (calm[i] = 9), (there[i * 4] = 255), mine.push(i);
   }
   THINGS.value.needsUpdate = true;
   return { first: mine, free: () => void mine.forEach((n) => n && ((boxes[n] = undefined), (there[n * 4] = 255))) };
@@ -156,7 +158,9 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
-    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i])), away = gone || bar;
+    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i])), slim = b[2] <= 1.5 && b[3] - b[2] >= 8 && Math.max(b[1] - b[0], b[5] - b[4]) <= 6;
+    calm[i] = gone || bar ? 0 : (calm[i] ?? 9) + dt;
+    const away = gone || bar || (slim && was < 255 && calm[i]! < STAYS && dt < 0.9);
     if (was === (away ? 0 : 255)) continue;
     there[i * 4] = Math.round(fades(was / 255, away, dt) * 255);
     told = true;
