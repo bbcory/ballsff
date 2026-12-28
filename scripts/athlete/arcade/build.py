@@ -3,6 +3,7 @@
 import bpy,bmesh,sys,os,time,glob,hashlib,re,json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from man import *
+import man
 ROOT=HERE+'/../../../'; OUT=ROOT+'public/rebuild-data/arcade/'; os.makedirs(OUT,exist_ok=True); T0=time.time(); ID={n:i for i,n in enumerate(BONES)}
 def say(*a): print('%4.0fs'%(time.time()-T0),*a,flush=True)
 sm=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)); PARTS=dict(skin=body,jersey=jersey,shorts=shorts,band=band,shoes=shoe,sock=sock); PADS=dict(fjersey=fjersey,fpants=fpants,helmet=helmet,cage=cage,strap=strap,visor=visor); RIGID=('helmet','cage','strap','visor')
@@ -182,17 +183,20 @@ def everything(p,more=CLOTH):
     return d
 RAW={}
 for k,f in {**PARTS,**PADS}.items():
-    lo,hi,h=LO[k]; V,Q=skin(f,lo,hi,h); V=seat(f,V,2)
-    if k=='skin':
-        out=np.minimum(np.minimum(jersey(V),shorts(V)),np.minimum(band(V),np.where(V[:,1]<.105,shoe(V),9))); pit=ell(mir(V),S+[.030,-.030,0],(.0850,.1050,.1200))<0; keep=(out[Q]>-.0045).any(1)|pit[Q].all(1); Q=Q[keep]; u=np.unique(Q); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V=V[u]; Q=m[Q]
-    RAW[k]=(V,Q); say(k,len(V))
+    for fine in ((False,True) if k=='skin' else (True,)):
+      man.FINE=fine
+      lo,hi,h=LO[k]; V,Q=skin(f,lo,hi,h); V=seat(f,V,2)
+      if k=='skin':
+          out=np.minimum(np.minimum(jersey(V),shorts(V)),np.minimum(band(V),np.where(V[:,1]<.105,shoe(V),9))); pit=ell(mir(V),S+[.030,-.030,0],(.0850,.1050,.1200))<0; keep=(out[Q]>-.0045).any(1)|pit[Q].all(1); Q=Q[keep]; u=np.unique(Q); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V=V[u]; Q=m[Q]
+      RAW[k if fine else 'far']=(V,Q); say(k,len(V))
 META=[]
 for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
     raw=b''; meta={}
     for k in(PADS if pads else PARTS):
         if k=='eyes': X,T,UV=ball(*[(8,18),(6,12),(4,8)][lod]); f=eyeball; N=unit((X-EYE*np.where(X[:,:1]<0,[-1,1,1],1))/ER**2)
         else:
-            f={**PARTS,**PADS}[k]; V,Q=RAW[k]; g=None
+            man.FINE=lod<2
+            f={**PARTS,**PADS}[k]; V,Q=RAW['far' if k=='skin' and lod==2 else k]; g=None
             if k=='skin':
                 q=mir(V)-[0,UP,0]; e=near(q,EYE0+V3(-.004,-.012,.015),(.055,.062,.060),.55)[:,0]*sm((q[:,1]-.868)/.01); hd=((q-W_-[0,-UP,0])@AL>-.01)*(q[:,1]<.75)*(q[:,0]>.2); cap=sm((q[:,1]-.952)/.02)*sm((.075-q[:,2])/.03); g=1-.86*e-.50*hd*(lod<2)-.42*cap*(1-e)   # (a bald head is round)
             X,T=thin(V,Q,WANT[k][lod],g); X=seat(f,X,3); N=slope(f,X); UV=np.zeros((len(X),2),F)

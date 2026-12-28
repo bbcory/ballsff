@@ -700,7 +700,7 @@ export function tramNose(c: C2, g: C2, w: number, h: number) {
     g.fill();
     sheen(c, x, 21, ww, 56, 0.3);
   }
-  // The driver.
+  // The driver, in the cap of the line.
   c.fillStyle = "#5a3a2a";
   c.beginPath();
   c.arc(68, 44, 7, 0, 7);
@@ -708,6 +708,14 @@ export function tramNose(c: C2, g: C2, w: number, h: number) {
   c.fillStyle = NAVY;
   rr(c, 58, 51, 20, 26, 4);
   c.fill();
+  c.fillStyle = "#1f8f95";
+  c.beginPath();
+  c.arc(68, 41, 8, Math.PI, 0);
+  c.fill();
+  c.fillStyle = INK;
+  c.fillRect(59, 40, 20, 3);
+  c.fillStyle = SUN;
+  c.fillRect(66, 35, 4, 3);
   c.fillStyle = INK;
   rr(c, 30, 1, w - 60, 14, 3);
   c.fill();
