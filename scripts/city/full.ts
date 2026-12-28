@@ -12,6 +12,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
 import { Notice } from "./notice";
 import { stand, swingIn } from "./stance";
+import { faced } from "./faces";
 import { mouth } from "./talk-mouth";
 import { asBuilt, beatAt, blend, idleArm, Groove, OWN_WAYS, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
 import type { FullPerson } from "./people";
@@ -96,13 +97,14 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // (Alive and standing: they breathe and glance about. Alive and walking: they go.)
   const dribbles = live && p.holds === "dribble", goes = live && (!!p.walks || dribbles);
   const o = night ? p.night : p.day;
-  const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
+  const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: faced(p) });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
   const man = withPaint(wardrobe.who ?? "all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
     kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
     ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
   }));
   finish(ath.root);
+  if (p.lips) for (const m of man.meshes) (((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Color }> | undefined)?.["lipC"])?.value.set(p.lips);
   if (p.mood) for (const m of man.meshes) {
     const u = (m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined;
     if (!u) continue;
@@ -159,8 +161,37 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   /** How they stand (stances.ts), if they do. */
   // (Nobody said how, and their hands are free: a way of their own, always the same.)
   const stands = !goes && !p.pack && !p.walks, ownWay = p.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  const named = p.way ?? (stands && !p.laughs && idleArms[0] && idleArms[1] ? OWN_WAYS[ownWay % OWN_WAYS.length]! : undefined);
+  // (Whoever has a cup or a phone in hand stands as one stands with it.)
+  const named = p.way ?? (stands && (p.holds === "cup" || p.holds === "phone") ? p.holds : undefined) ?? (stands && !p.laughs && idleArms[0] && idleArms[1] ? OWN_WAYS[ownWay % OWN_WAYS.length]! : undefined);
   const way: Way | null = named && stands ? asBuilt(WAYS[named], p.age, p.look.build?.waist ?? 1) : null;
+  // A hand with nothing to do: close by him, its palm turned to him (the game's own stand has them held out, ready to play).
+  const busy = p.holds === "cup" || p.holds === "phone" ? [1] : p.holds === "bag" || p.holds === "toolbox" || p.holds === "dog" ? [0] : p.holds === "spatula" ? [0, 1] : p.holds === "ball" ? [0] : p.holds ? [0, 1] : [];
+  const taken = (s: number) => busy.includes(s) && (p.holds === "ball" || p.holds === "pass" || p.holds === "spatula");
+  const wide = (p.look.build?.waist ?? 1) - 1 + (p.look.hero?.flesh?.["belly"] ?? 0) * 0.12;
+  const rest = (s: 0 | 1) => {
+    const how = busy.includes(s) ? "carry" : (p.arms?.[s] ?? "side");
+    const [x, y, z] = how === "pocket" ? [0.1, 0.49, 0.03] : how === "hip" ? [0.125, 0.575, 0.01] : how === "back" ? [0.045, 0.52, -0.105] : how === "carry" && (p.holds === "cup" || p.holds === "phone") ? [0.085, 0.665, 0.17] : [0.158, 0.43, 0.045];
+    const out = (s ? -1 : 1) * (x + (how === "back" || z > 0.1 ? 0 : wide * 0.11));
+    const at = (v: number) => ath.root.localToWorld(new THREE.Vector3(v, y, z).multiplyScalar(ath.H));
+    ath.stretch(s, at(out), 1);
+    // (The hand is turned whole: fingers down and palm to him; what carries something has the fingers forward, the palm inward.)
+    const hand = ath.bones[s ? BI.handn : BI.handp]!;
+    hand.updateWorldMatrix(true, true);
+    const [on, faces] = [new THREE.Vector3(), new THREE.Vector3()];
+    ath.palm(s, on, faces);
+    const along = on.sub(hand.getWorldPosition(new THREE.Vector3())).normalize();
+    const basis = (f: THREE.Vector3, p: THREE.Vector3) => {
+      const side = new THREE.Vector3().crossVectors(f, p).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, new THREE.Vector3().crossVectors(side, f), side));
+    };
+    const dir = (vx: number, vy: number, vz: number) => new THREE.Vector3(vx, vy, vz).normalize().applyQuaternion(ath.root.quaternion);
+    const k = s ? 1 : -1;
+    const want = z > 0.1 ? basis(dir(k * 0.15, 0.05, 1), dir(k, 0.25, 0)) : basis(dir(0, -1, 0.16), dir(k, 0, how === "back" ? 0.6 : 0.12));
+    const over = hand.parent!.getWorldQuaternion(new THREE.Quaternion());
+    const turn = want.multiply(basis(along, faces.normalize()).invert());
+    hand.quaternion.premultiply(over.clone().invert().multiply(turn).multiply(over));
+    hand.updateWorldMatrix(false, true);
+  };
   const adjust = () => {
   const Z = side.set(0, 0, 1).applyQuaternion(ath.root.quaternion);
   if (p.close && !goes) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
@@ -176,10 +207,10 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   ath.root.updateMatrixWorld(true);
   if (goes && !dribbles) swingIn(ath, idleArms);
   p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
+  // (Those with a way of standing have their arms from it.)
+  if (!way && !goes && !p.walks && !p.pack) for (const s of [0, 1] as const) if (!p.reach?.[s] && !taken(s)) rest(s);
   };
   adjust();
-  // (One hand is busy: the other hangs, stance.ts.)
-  if (!way && stands && !p.laughs) stand(ath, ownWay, idleArms);
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
@@ -272,6 +303,27 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       const flat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.03), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.6, roughness: 0.3 }));
       flat.position.y = 0.68;
       rod.add(flat);
+    }
+  }
+  if ((!way?.holds && (p.holds === "cup" || p.holds === "phone")) || p.holds === "bag") {
+    ath.root.updateMatrixWorld(true);
+    const s = p.holds === "bag" ? 0 : 1;
+    const h = ath.root.worldToLocal(ath.palm(s, new THREE.Vector3()));
+    if (p.holds === "cup") {
+      const c = thing(new THREE.CylinderGeometry(0.027 * H, 0.021 * H, 0.095 * H, 12), "#f4f4f0", h.clone().add(new THREE.Vector3(0, 0.02 * H, 0.012 * H)));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0266 * H, 0.0245 * H, 0.034 * H, 12), new THREE.MeshStandardMaterial({ color: "#a5533c" }));
+      c.add(band);
+    } else if (p.holds === "phone") {
+      const f = thing(new THREE.BoxGeometry(0.058 * H, 0.108 * H, 0.012 * H), "#20242c", h.clone().add(new THREE.Vector3(0, 0.025 * H, 0.014 * H)));
+      f.rotation.x = -0.5;
+    } else {
+      const sack = thing(new THREE.BoxGeometry(0.075 * H, 0.11 * H, 0.14 * H), "#d8b378", h.clone().add(new THREE.Vector3(0.03 * H, -0.085 * H, 0.02 * H)));
+      const grip = new THREE.Mesh(new THREE.TorusGeometry(0.03 * H, 0.005 * H, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: "#6d4a35" }));
+      grip.rotation.y = Math.PI / 2;
+      grip.position.y = 0.055 * H;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.028 * H, 0.07 * H, 8), new THREE.MeshStandardMaterial({ color: "#69904a" }));
+      leaf.position.set(0, 0.08 * H, 0.03 * H);
+      sack.add(grip, leaf);
     }
   }
   if (p.earrings) {
@@ -398,7 +450,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.updateMatrixWorld(true);
   };
   // (He comes by: they look, and who talks to him talks with a hand too. notice.ts)
-  const idle = way ? idleArm(way) : ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
+  const idle = way ? (p.holds ? null : idleArm(way)) : ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
   const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
   const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack && !groove, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
   // (A ball that is played with: up and down from the hand, not held.)

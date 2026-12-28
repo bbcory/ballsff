@@ -10,6 +10,7 @@ import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 const [CORAL, CREAM, BRICK, TEAL, SEA] = ["#e8735a", "#f3e6cc", "#a5533c", "#1f8f95", "#8fd0cc"];
 const [NAVY, DENIM, SAND, SLATE, INK, WHITE, SUN, OLIVE, ROSE, BROWN] = ["#27324f", "#4a6f9e", "#d8c39a", "#5d6673", "#20242c", "#f4f4f0", "#f0b84a", "#69704a", "#e7a79a", "#6d4a35"];
 
+export type Arm = "side" | "pocket" | "hip" | "back";
 export interface FullPerson {
   id: string;
   /** What people call them. */
@@ -29,7 +30,11 @@ export interface FullPerson {
   pack?: "nba-offball";
   /** How they stand, over `pose` (stances.ts): weight on one leg, arms with something to do. Not for those who walk or sit. */
   way?: WayName;
-  holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
+  holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | "cup" | "phone" | "bag" | null;
+  /** Where a hand with nothing to do is (left, right), for somebody standing: by the side (left out), in the pocket, on the hip, behind the back. */
+  arms?: readonly [Arm, Arm];
+  /** Lipstick. */
+  lips?: string;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;
   /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */
@@ -133,15 +138,15 @@ export const FULL: readonly FullPerson[] = [
  * with a waist or a skirt. The chest stays flat, as everybody's.
  */
 export const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
-const NURSE = wear(["tee", TEAL, SEA], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA]);
-const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["none", CREAM, BRICK], { topX: "dots" });
-const LADY = wear(["ltee", ROSE, CREAM], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
-const MOE = wear(["polo", SEA, "#7fc2be"], ["jeans", DENIM, SAND], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY]);
+const NURSE = wear(["zipped", TEAL, CREAM], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA], { topP: "block", bag: "yes", bagC: CORAL });
+const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["wrap", SUN, TEAL], { topX: "dots" });
+const LADY = wear(["jacket", ROSE, "#7a3f5c"], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
+const MOE = wear(["tee", SUN, NAVY], ["shorts", NAVY, SUN], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY], { topP: "stripes", chain: "gold" });
 /** Four of the sixteen, in full, for close by. */
 export const NEAR: readonly FullPerson[] = [
   {
     id: "city-renata", from: "nurse", name: "Renata", age: 45, doing: "Tells it again", story: "The nurse from the night shift. Has seen everything, and can tell it so that you laugh.",
-    size: 0.89,
+    size: 0.84,
     look: {
       skin: "#9a6845", build: { ...HERS.build, shoulders: 0.76, waist: 0.88, legs: 0.88 },
       hero: {
@@ -149,22 +154,22 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 7, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.2 },
       },
     },
-    day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", way: "tells", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
+    day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", way: "tells", holds: null, lips: "#a8434e", head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
     skirt: { color: TEAL, low: 0.485 },
     reach: [[0.13, 0.9, 0.3], null], tilt: [0.1, -0.12, 0], laughs: true,
   },
   {
     id: "city-moe", from: "big-man", name: "Moe", age: 41, doing: "Laughs at everything", story: "Loudest laugh on the street. Never heard to say no, or to be on time.",
-    size: 1,
+    size: 1.09,
     look: {
-      skin: "#7a4a33", build: { shoulders: 1.02, chest: 1.06, waist: 1.12, arms: 1, legs: 1, neck: 1.05 },
+      skin: "#7a4a33", build: { shoulders: 1.16, chest: 1.2, waist: 1.34, arms: 1, legs: 1, neck: 1.05 },
       hero: {
-        head: "n", face: { smile: 0.3, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.4, open: -0.6, eyea: -0.5, browa: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
+        head: "n", face: { smile: 0.3, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.4, open: -0.6, eyea: -0.5, browa: -0.3 }, frame: "soft", flesh: { belly: 1 },
         hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
       },
     },
     day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", way: "laughs", holds: null, head: 1.04,
-    reach: [[0.05, 0.61, 0.26], null], tilt: [0.3, 0.1, 0], laughs: true,
+    tilt: [0.3, 0.1, 0], laughs: true,
   },
   {
     id: "city-dee", from: "mother", name: "Dee", age: 37, doing: "Takes the fish", story: "Mother of the twins. Two fish, no onion, and one more because somebody will drop theirs.",
@@ -181,7 +186,7 @@ export const NEAR: readonly FullPerson[] = [
   },
   {
     id: "city-pell", from: "sunhat", name: "Mrs. Pell", age: 63, doing: "Walks with Biscuit", story: "Knows every door on the street. The dog, Biscuit, knows every kitchen.",
-    size: 0.86,
+    size: 0.79,
     look: {
       skin: "#ddae8d", build: { ...HERS.build, waist: 0.98, chest: 0.88 },
       hero: {
@@ -189,10 +194,19 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "bigcurl", color: "#c9c6c0" }, beard: { style: "none", color: "#c9c6c0" }, brow: { style: 5, color: "#77726c" }, eye: "#4a7a8c", marks: { blush: 0.5 },
       },
     },
-    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", walks: 1, bow: 0.15, tilt: [0.12, 0, 0], holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
+    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", walks: 1, holds: "dog", bow: 0.15, tilt: [0.12, 0, 0], lips: "#c0566a", head: 1.16, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
     reach: [[0.19, 0.55, 0.17], null], tilt: [-0.06, 0.1, 0.1],
   },
 ];
+
+/**
+ * What one of the plain ones has on, from their name: the same far off (figures.ts paints it) and near (near-far.ts dresses them in it).
+ * `paint`: 0 plain, 1 stripes, 2 two halves, 3 checks, 4 a second color over the shoulders, 5 a vest.
+ */
+export function styleOf(id: string): { n: number; paint: number; bag: boolean } {
+  const n = id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: [1, 3, 4, 3, 2, 0, 4, 3][n % 8]!, bag: n % 3 === 0 };
+}
 
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */
 export type FigureHead = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun" | "bald" | "bun" | "tail" | "long";

@@ -11,7 +11,7 @@ import { Hours, Twin, type V3 } from "./corner-kit";
 import { FIGURES, type FigureLook } from "./people";
 
 const like = (id: string, o: Partial<FigureLook>): FigureLook => ({ ...FIGURES.find((f) => f.id === id)!, ...o });
-const PORTER = like("shopkeeper", { id: "porter", size: 1, shirt: "#a5533c", second: "#f3e6cc", legs: "#27324f" });
+const PORTER = like("shopkeeper", { id: "porter", head: "cap", size: 1, shirt: "#a5533c", second: "#f3e6cc", legs: "#27324f" });
 const KIDS = [like("twin-a", { id: "chalk-a", size: 0.64, shirt: "#f0b84a", legs: "#4a6f9e" }), like("twin-b", { id: "chalk-b", size: 0.7, shirt: "#e8735a", legs: "#1f8f95", skin: "#e5bb9d", hair: "#94693a" })];
 
 /** What they draw: the sun over the bay, a ball, a star, a boat. Every stroke is painted with the moment it is drawn (red), which of three chalks (blue), and grain (alpha). */
