@@ -24,7 +24,8 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
 import { footballBox, footballStatLine, footballStats } from "../../box";
-import type { CareerPlayer, Fact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
+import { eachTitleOnce } from "../../math";
+import type { CareerPlayer, Fact, FiledFact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
 import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
 import type { NflWorld, ProState } from "./state";
@@ -212,6 +213,9 @@ function addLine(into: StatLine, line: StatLine) {
   for (const [k, v] of Object.entries(line) as [keyof StatLine, number][]) (into[k] as number) = ((into[k] as number | undefined) ?? 0) + v;
 }
 
+/** In `seen`: this season's title is filed already. */
+const titleKey = (season: number) => `title:${season}`;
+
 /** His game into the league: the league plays the whole week, then his game's score and his line become the ones he played. */
 export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fact[], notes: string[], started = false) {
   const pro = w.pro as ProState;
@@ -261,7 +265,10 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   const opp = save.teams[home ? played.a : played.h];
   facts.push({ k: r.won ? "game.win" : "game.loss", v: opp?.ab ?? "", t: `${r.won ? "Beat" : "Lost to"} the ${opp?.n ?? ""} ${r.score[0]}-${r.score[1]}` });
   for (const m of r.moments.slice(0, 2)) if (m.k !== "game.win" && m.k !== "game.loss") facts.push({ k: m.k, v: opp?.ab ?? "", t: m.text });
-  if (played.po === 4 && r.won) facts.push({ k: "title", v: "pro", t: "Won the championship" });
+  if (played.po === 4 && r.won) {
+    facts.push({ k: "title", v: "pro", t: "Won the championship" });
+    if (w.own) pro.seen.push(titleKey(save.season));
+  }
   trimLeague(save);
 }
 
@@ -415,7 +422,8 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
     pro.seen.push(key);
     facts.push({ k: "record", v: k, t: `Set the league record (${k}): ${r.v}` });
   }
-  if (save.champion != null && me && save.champion === me.t && !facts.some((f) => f.k === "title")) facts.push({ k: "title", v: "pro", t: "Won the championship" });
+  // (A title he won on the field was filed that night. This is for one his team won without him.)
+  if (save.champion != null && me && save.champion === me.t && !pro.seen.includes(titleKey(season))) facts.push({ k: "title", v: "pro", t: "Won the championship" });
   pro.filed.push(season);
   if (w.tale?.mended) facts.push({ k: "season.over", v: line?.finish ?? "Unsigned" });
   pro.unsigned = me && me.t >= 0 ? 0 : (pro.unsigned ?? 0) + 1;
@@ -573,6 +581,8 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   const pro = w.pro as ProState;
   const save = pro.league;
   const before = snapshot(save, p);
+  // (Without this the league gives him a new deal like anybody else, a year before he would be asked.)
+  if (w.own) save.own = meId(p);
   advanceToStage(save, p, "__none__");
   // advanceToStage stops when the offseason is over (the new season has started).
   if (save.off) {
@@ -600,6 +610,16 @@ export interface HofInput {
   v: number;
 }
 
+/**
+ * What the world kept for the vote, as the shared legacy score reads it. The log has no seasons, so a pro title takes one he was a champion in from
+ * his book: one filed twice (careers without `own`) lands on the same season and counts once.
+ */
+export function votedOn(log: readonly { k: string; v?: number | string }[], hist: readonly SeasonLine[]): FiledFact[] {
+  const won = hist.filter((h) => h.stage === "pro" && h.finish === "Champions").map((h) => h.season);
+  let n = 0;
+  return log.map((f, i) => ({ ...f, s: f.k === "title" && f.v === "pro" && won.length ? won[Math.min(n++, won.length - 1)]! : -1 - i, at: 0 }));
+}
+
 /** The Hall of Fame vote: awards, All-Pro and Pro Bowl years, titles, records and career numbers for his position. */
 export function hofVote(hist: SeasonLine[], facts: { k: string; v?: number | string }[], pos: string): { score: number; inputs: HofInput[]; result: "in" | "out" } {
   const pro = hist.filter((h) => h.stage === "pro");
@@ -611,7 +631,7 @@ export function hofVote(hist: SeasonLine[], facts: { k: string; v?: number | str
     { k: "allpro", t: "First-team All-Pro years", v: count("allpro") * 10 },
     { k: "allstar", t: "Pro Bowl years", v: count("allstar") * 3.5 },
     { k: "award", t: "Other league awards", v: count("award") * 5 },
-    { k: "title", t: "Championships", v: facts.filter((f) => f.k === "title" && f.v === "pro").length * 7 },
+    { k: "title", t: "Championships", v: eachTitleOnce(votedOn(facts, hist)).filter((f) => f.k === "title" && f.v === "pro").length * 7 },
     { k: "record", t: "League records", v: count("record") * 6 },
     { k: "seasons", t: "Seasons as a regular", v: Math.max(0, seasons - 5) * 2 },
   ];

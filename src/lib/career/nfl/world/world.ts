@@ -21,7 +21,7 @@ import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guys
 import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
 import { seatRoom } from "../tale/room";
@@ -73,7 +73,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(p.climb ? { short: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(p.climb ? { short: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -520,7 +520,7 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   facts.push({ k: "retire", t: `Retired after ${w.hist.filter((h) => h.stage === "pro").length} pro seasons` });
   facts.push({ k: "stage", v: "retired" });
   // The shared legacy score and vote (math.ts), so the Legacy screen's "how close" and the vote agree.
-  const legacy = legacyOf((w.factLog ?? []).map((f) => ({ ...f, s: 0, at: 0 })), w.hist);
+  const legacy = legacyOf(votedOn(w.factLog ?? [], w.hist), w.hist);
   const vote = sharedHofVote(legacy.score, 1, rngFor(w.seed, "hof").next());
   w.hof = { score: legacy.score, inputs: legacy.parts.map((x) => ({ k: x.t, t: x.t, v: x.v })), result: vote.inn ? "in" : "out", pct: vote.pct };
   facts.push({ k: "hof", v: vote.inn ? "in" : "out", t: vote.inn ? `Voted into the Hall of Fame with ${vote.pct} percent of the vote` : `Fell short of the Hall of Fame with ${vote.pct} percent of the vote` });
