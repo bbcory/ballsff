@@ -2,6 +2,7 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
+import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
@@ -86,6 +87,8 @@ const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
 const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
 const round = { side: 0 };
+/** How far the camera has come over his shoulder (0 to 1): the kid's game. */
+let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
 hand.look(me.yaw);
@@ -140,7 +143,9 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
-  const says2 = now.part.catching.tick(me, t) ?? "";
+  // (His body: in the town it is Coral Street's man.)
+  const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
+  const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";
   if (cheer.textContent !== says2) (cheer.textContent = says2), (cheer.style.display = says2 ? "block" : "none");
   const offer = now.part.catching.offers(me) ?? "";
   if (play.textContent !== offer) (play.textContent = offer), (play.style.display = offer ? "block" : "none");
@@ -154,8 +159,12 @@ function stride(dt: number, t: number) {
   const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, SEAT);
   me.eye = c.seen;
   if (Ht > W) c.to[1] -= 9.4;
-  now.cam.position.set(...c.from);
-  now.cam.lookAt(...c.to);
+  // While he plays the camera comes a step nearer and lower, over his throwing shoulder, and eases back after.
+  shoulder = dt ? shoulder + ((now.part.catching.playing() ? 1 : 0) - shoulder) * Math.min(1, dt * 3.5) : shoulder;
+  const k = shoulder * shoulder * (3 - 2 * shoulder);
+  const mixed = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i]! - v) * k) as [number, number, number];
+  now.cam.position.set(...mixed(c.from, [me.x + 2.8, y + 7.6, me.z + 10.5]));
+  now.cam.lookAt(...mixed(c.to, [me.x + 0.6, y + 3.6 - (Ht > W ? 6 : 0), me.z - 20]));
   if (town.on) {
     if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
