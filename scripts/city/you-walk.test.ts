@@ -38,6 +38,13 @@ describe("walking the City", () => {
     expect(back).toBeLessThan(10);
     expect(camOf(0, 0, 0, Math.PI / 2, 0, back, wall).from[0]).toBeGreaterThanOrEqual(-8);
   });
+  it("never leaves somebody at the lens", () => {
+    const c = camOf(0, 0, 0, Math.PI, 0, CAM.back, open).from;
+    const who = [{ name: "somebody", x: c[0] + 2, z: c[2], r: 0.9 }];
+    const back = backOf(0, 0, Math.PI, open, who);
+    const lens = camOf(0, 0, 0, Math.PI, 0, back, open).from;
+    expect(Math.hypot(who[0]!.x - lens[0], who[0]!.z - lens[2]) - 0.9).toBeGreaterThanOrEqual(3);
+  });
   it("comes in front of somebody who stands between", () => {
     expect(backOf(0, 0, Math.PI, open)).toBe(CAM.back);
     expect(backOf(0, 0, Math.PI, open, [{ name: "somebody", x: 1.6, z: 9, r: 0.9 }])).toBeLessThan(CAM.back);

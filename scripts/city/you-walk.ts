@@ -43,7 +43,7 @@ export function camOf(x: number, y: number, z: number, yaw: number, pitch: numbe
   const drop = Math.tan(pitch);
   return {
     // (Squeezed against a wall it goes up, over his shoulder, or he fills the picture.)
-    from: [cx, y + CAM.up - (CAM.back - back) * 0.13 + Math.max(0, 10 - back) * 0.75 + back * drop, cz],
+    from: [cx, y + CAM.up - (CAM.back - back) * 0.13 + Math.max(0, 10 - back) * 0.45 + back * drop, cz],
     to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye - CAM.ahead * drop, cz + fz * CAM.ahead - rz * 2.2],
   };
 }
@@ -53,9 +53,13 @@ const off = (x: number, z: number, ax: number, az: number, bx: number, bz: numbe
   return Math.hypot(x - ax - dx * k, z - az - dz * k);
 };
 export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6, 4] as const;
-/** The farthest it may stand: inside the walls, nothing big between, and if it can be, no post or person between either. */
+/** Nobody and nothing nearer the lens than this (feet), or a head fills the picture. */
+export const LENS = 3;
+/** The farthest it may stand: inside the walls, nothing big between, no post or person between or at the lens. In a crowd with no such place: where the lens has the most room. */
 export function backOf(x: number, z: number, yaw: number, seat: Seat, more: readonly Post[] = []): number {
-  let walls = 0;
+  // (Those beside him, within a step, are not in the way.)
+  const things = [...seat.posts, ...more].filter((p) => Math.hypot(p.x - x, p.z - z) > 2.6);
+  let [best, room] = [BACKS[BACKS.length - 1]! as number, -Infinity];
   for (const back of BACKS) {
     const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
     const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
@@ -68,11 +72,12 @@ export function backOf(x: number, z: number, yaw: number, seat: Seat, more: read
     let through = false;
     for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) through = seat.tall(cx + (ex - cx) * k, cz + (ez - cz) * k);
     if (through) continue;
-    walls ||= back;
-    if ([...seat.posts, ...more].some((p) => Math.hypot(p.x - x, p.z - z) > 2.6 && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7)) continue;
-    return back;
+    const lens = Math.min(99, ...things.map((p) => Math.hypot(p.x - cx, p.z - cz) - p.r));
+    const clear = !things.some((p) => off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7);
+    if (clear && lens >= LENS) return back;
+    if (Math.min(lens, LENS) + (clear ? 1 : 0) > room) [best, room] = [back, Math.min(lens, LENS) + (clear ? 1 : 0)];
   }
-  return walls ? Math.min(7.5, walls) : BACKS[BACKS.length - 1]!;
+  return best;
 }
 
 export interface You {
