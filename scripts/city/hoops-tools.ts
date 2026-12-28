@@ -299,7 +299,7 @@ export async function finishPlace(k: Tools, o: {
     return m;
   };
   // The painted crowd has no faces: whoever of them stands where he can walk up is one of the plain ones instead (who is in full, near).
-  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && p.y <= 1.5 && Math.abs(p.x) < 30;
+  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && p.y <= 1.5 && Math.abs(p.x) < 50;
   const faced = o.folk.filter(close).map((p, n) => {
     const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
     return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, ...(p.pose === 1 ? { pose: "sitB" as FigurePose } : {}) };
