@@ -94,5 +94,10 @@ export function louCounter(o: { T: Twin; S?: Shine | undefined; group: THREE.Gro
   o.group.add(menu);
   block(19.65, 24.55, 5.1, 7.7, sz0 + 0.38, sz0 + 0.41, brass);
 
+  // The lamp over him, hung just behind the front of the roof: warm, and lit by day too.
+  block(15.55, 15.65, 8.05, 8.5, 1.95, 2.05, iron);
+  put(new THREE.ConeGeometry(0.55, 0.4, 8, 1, true), col("#1f6f74"), 15.6, 7.95, 2);
+  put(new THREE.IcosahedronGeometry(0.24, 0), col("#ffe6b0"), 15.6, 7.72, 2, { glow: col("#ffcf78").multiplyScalar(5), dayGlow: col("#ffe0a0").multiplyScalar(1.5) });
+
   return [[g0 + 0.7, 5.3, z0 + 0.36], [g1 - 0.7, 5.3, z0 + 0.36]];
 }
