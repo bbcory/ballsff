@@ -1097,7 +1097,7 @@ export class ArcadeArena {
           float k = smoothstep(0.0, 0.45, dot(n, vL));
           // Cloth: two soft steps, nothing shines. Warm off the floor in front, the boards' color where they are near.
           vec3 c = vC * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
-          c *= 1.0 + 2.2 * (1.0 - smoothstep(0.0, 9.0, vO));
+          c *= 1.0 + 0.8 * (1.0 - smoothstep(0.0, 4.0, vO));
           // The rig behind them draws a line round heads and shoulders.
           float edge = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.1, 0.7, n.y);
           c += (rim * 0.5 + vG.rgb * 0.5) * edge * (0.24 + loud * 0.25) * (0.35 + 0.65 * uHouse + dark * 0.4);
