@@ -71,7 +71,7 @@ export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean 
   const at = [eye.x, eye.y, eye.z], to = [him.x - eye.x, him.y - eye.y, him.z - eye.z], long = Math.hypot(...(to as [number, number, number])) || 1;
   let [lo, hi] = [0, 1];
   for (const i of [0, 1, 2]) {
-    const wide = (i === 1 ? 1.7 : 0.9) + more * 0.4, [a, c] = [b[i * 2]! - wide - at[i]!, b[i * 2 + 1]! + wide - at[i]!];
+    const wide = (i === 1 ? 0.8 : 0.6) + more * 0.4, [a, c] = [b[i * 2]! - wide - at[i]!, b[i * 2 + 1]! + wide - at[i]!];
     if (Math.abs(to[i]!) < 1e-6) {
       if (a > 0 || c < 0) return false;
       continue;

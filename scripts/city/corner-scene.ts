@@ -1425,9 +1425,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await surfacesReady(rest);
   group.add(T.mesh(keep, u.n, daylight, true), S.mesh(keep, u, o.aniso, true));
   await rest();
-  group.add(F.mesh(wallTex, "solid", keep, u, daylight), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
+  group.add(F.mesh(wallTex, "solid", keep, u, daylight, "whole"), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
   await rest();
-  group.add(C.mesh(cutTex, "cut", keep, u, daylight), X.mesh(cutTex, "blend", keep, u, daylight));
+  group.add(C.mesh(cutTex, "cut", keep, u, daylight, "whole"), X.mesh(cutTex, "blend", keep, u, daylight));
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, STREET, rest, true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)

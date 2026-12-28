@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
 import { STAGGER } from "./town-day";
-import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS } from "./ghost";
+import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS, wholeBody } from "./ghost";
 import { Baker, Mass, type Keep, type Lamp, type Paint } from "@/components/park/courts/kit";
 
 export type V3 = [number, number, number];
@@ -195,7 +195,7 @@ export class Faces {
     return this.pos.length / 9;
   }
   /** `solid`: nothing see-through, the fourth channel shines. `cut`: holes cut out. `blend`: see-through (a fence). */
-  mesh(map: THREE.Texture, mode: "solid" | "cut" | "blend", keep: Keep, u: { n: { value: number }; t: { value: number } }, now: Now = { lamps: u.n, tint: NOON }, thin = false): THREE.Mesh {
+  mesh(map: THREE.Texture, mode: "solid" | "cut" | "blend", keep: Keep, u: { n: { value: number }; t: { value: number } }, now: Now = { lamps: u.n, tint: NOON }, /** `true`: also dot by dot (ghost.ts). `"whole"`: only as part of a thing, what is written on a board goes with the board. */ thin: boolean | "whole" = false): THREE.Mesh {
     const g = keep(new THREE.BufferGeometry());
     const put = (name: string, a: number[], k: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
     put("position", this.pos, 3);
@@ -209,9 +209,9 @@ export class Faces {
         side: THREE.DoubleSide,
         transparent: mode === "blend",
         depthWrite: mode !== "blend",
-        uniforms: { n: u.n, t: u.t, map: { value: map }, lamps: now.lamps, tint: now.tint, ...SUNU, ...(thin ? { uGhost: GHOST, uThings: THINGS } : {}) },
+        uniforms: { n: u.n, t: u.t, map: { value: map }, lamps: now.lamps, tint: now.tint, ...SUNU, ...(thin ? { uThings: THINGS } : {}), ...(thin === true ? { uGhost: GHOST } : {}) },
         vertexShader: `${STAGGER} uniform float lamps; uniform vec3 tint; attribute vec3 aDay; attribute vec3 aNight; attribute vec3 aGlow; attribute float aSway; uniform float n; uniform float t;
-        varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${thin ? "varying vec3 vQ; " + THING_HEAD : ""}
+        varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${thin === true ? "varying vec3 vQ;" : ""} ${thin ? THING_HEAD : ""}
         void main() {
           vUv = uv; vL = mix(aDay * tint, aNight, n); vG = aGlow * on1(lamps, aGlow);
           vec3 p = position;
@@ -221,11 +221,11 @@ export class Faces {
           p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * aSway * 0.45;
           p.z += sin(t * 1.3 + p.x * 0.5) * aSway * 0.5;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-          ${thin ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz; " + THING_BODY : ""}
+          ${thin === true ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz;" : ""} ${thin ? THING_BODY : ""}
         }`,
-        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${SUN_HEAD} ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""}
+        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${SUN_HEAD} ${thin === true ? "varying vec3 vQ; " + GHOST_HEAD : thin ? "varying float vGo;" : ""}
         void main() {
-          ${thin ? ghostBody("vQ") : ""}
+          ${thin === true ? ghostBody("vQ") : thin ? wholeBody("vGo") : ""}
           vec4 c = texture2D(map, vUv);
           ${mode === "cut" ? "if (c.a < 0.45) discard; gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * vG, 1.0);" : mode === "blend" ? "gl_FragColor = vec4(c.rgb * vL, c.a);" : "gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * c.a * vG, 1.0);"}
         }`,

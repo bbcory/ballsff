@@ -12,7 +12,9 @@ export const LONGEST = 9;
 const OUT = 250;
 type B6 = [number, number, number, number, number, number];
 const joined = (a: B6, b: B6): B6 => [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3]), Math.min(a[4], b[4]), Math.max(a[5], b[5])];
-const small = (b: B6) => b[1] - b[0] <= LONGEST && b[5] - b[4] <= LONGEST;
+/** (A palm's leaves, lamps on a wire, balconies: over his head nothing belongs to what he walks round.) */
+const OVER = 11;
+const small = (b: B6) => b[1] - b[0] <= LONGEST && b[5] - b[4] <= LONGEST && b[2] < OVER;
 const touch = (a: B6, b: B6, e = 0.06) => a[0] <= b[1] + e && b[0] <= a[1] + e && a[2] <= b[3] + e && b[2] <= a[3] + e && a[4] <= b[5] + e && b[4] <= a[5] + e;
 const root = (up: Int32Array, i: number) => {
   while (up[i] !== i) i = up[i] = up[up[i]!]!;
@@ -88,7 +90,7 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
       }
   }
   // (What lies flat on the ground, and what is up over everything, never stands in the way.)
-  const heads = order.filter((i) => root(up, i) === i && whole[i]![3] - whole[i]![2] > 0.5 && whole[i]![2] < 24 && Math.max(Math.abs(whole[i]![0]), Math.abs(whole[i]![1]), Math.abs(whole[i]![4]), Math.abs(whole[i]![5])) < OUT);
+  const heads = order.filter((i) => root(up, i) === i && whole[i]![3] - whole[i]![2] > 0.5 && Math.max(Math.abs(whole[i]![0]), Math.abs(whole[i]![1]), Math.abs(whole[i]![4]), Math.abs(whole[i]![5])) < OUT);
   const { first, free } = pieces(heads.map((i) => whole[i]! as Box));
   keep({ dispose: free });
   const num = new Map(heads.map((i, k) => [i, first[k]!]));

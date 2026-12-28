@@ -596,7 +596,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     ),
     pass.sky(u.t),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
-    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight),
+    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight, "whole"),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
