@@ -99,6 +99,8 @@ interface Fan {
   size: number;
   /** Has the boards right in front of him: nothing in his hands. */
   front?: boolean;
+  /** Which block between two aisles he sits in. */
+  b?: number;
 }
 
 export interface ArcadeOpts {
@@ -150,6 +152,8 @@ export class ArcadeArena {
     loud: { value: 0 },
     /** Seconds since the home side's last big play (a dunk, a block, a basket on the buzzer): the rows rise for it. */
     surge: { value: 99 },
+    /** Round 6: behind which basket that was (0 or 1). */
+    slamEnd: { value: 0 },
     /** 1 while the visitors are on a run: everybody sits still. */
     still: { value: 0 },
     wave: { value: 9 },
@@ -818,6 +822,7 @@ export class ArcadeArena {
             k: b.k * (0.7 + rnd() * 0.6),
             up,
             size: 0.9 + rnd() * 0.22,
+            b: Math.floor(u * AISLES),
           });
         }
       }
@@ -1155,7 +1160,7 @@ export class ArcadeArena {
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
 #ifdef SIX
-        varying float vBeam;
+        varying float vBeam; varying float vBlk; varying float vBench; uniform float slamEnd;
 #endif
         void main() {
           vec3 p = position; vec3 n = normal;
@@ -1259,12 +1264,17 @@ export class ArcadeArena {
           vC *= 1.0 + 0.8 * lit * (1.0 - still);
 #ifdef SIX
           // Round 6: the house in blocks, one lighter, the next darker; faces and hands by the floor in its light.
-          float bk = fract(sin(aMood.w * 12.9898 + 4.1) * 43758.5453);
-          vC *= mix(mix(0.18, 2.7, mix(bk, mod(aMood.w, 2.0), 0.7)), 1.3, 0.75 * (1.0 - smoothstep(1.0, 4.0, vO)));
-          if (aPart > 0.5 && aPart < 1.5) vC *= 1.0 + 0.75 * (1.0 - smoothstep(3.0, 9.0, vO));
+          // (Stage lights on every second block, from aisle to aisle; the ones between wait in the dark. The first rows and the bench have the floor's light.)
+          float first = 1.0 - smoothstep(0.5, 4.5, vO);
+          vBench = bench;
+          vBlk = max(mod(aMood.w + step(12.0, seat.y), 2.0) * (1.0 - 0.35 * step(12.0, seat.y)), first * 0.85);
+          vC *= mix(0.45, 1.0, max(vBlk, bench));
           // A dunk, a win: two beams run round the stands in the home color.
           float run = pow(max(cos(turn - t * 1.5), 0.0), 26.0) + pow(max(cos(turn + t * 1.15 + 2.0), 0.0), 26.0);
-          vBeam = run * smoothstep(0.35, 0.9, loud) * (1.0 - still);
+          // At the slam itself the whole end behind the basket is lit, and from there it runs round the house both ways.
+          float off = acos(clamp(cos(turn - (slamEnd > 0.5 ? 0.0 : 3.14159)), -1.0, 1.0));
+          float slam = surge < 2.6 ? smoothstep(1.15, 0.35, off) * exp(-surge * 2.2) * 1.5 + exp(-pow((off - surge * 1.7) * 2.6, 2.0)) * smoothstep(0.1, 0.35, surge) * (1.0 - surge / 2.6) * 1.3 : 0.0;
+          vBeam = (run * smoothstep(0.35, 0.9, loud) + slam) * (1.0 - still);
 #endif
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
@@ -1273,7 +1283,7 @@ export class ArcadeArena {
         ${ROOM}
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
 #ifdef SIX
-        varying float vBeam; uniform vec3 foam;
+        varying float vBeam; varying float vBlk; varying float vBench; uniform vec3 foam; uniform float surge;
 #endif
         void main() {
           vec3 n = normalize(vN);
@@ -1291,10 +1301,18 @@ export class ArcadeArena {
           c += (rim * 0.5 + vG.rgb * 0.5) * edge * (0.24 + loud * 0.25) * (0.35 + 0.65 * uHouse + dark * 0.4);
           c = air(c, vW, vO);
 #ifdef SIX
-          c += (base * 0.75 + 0.03) * mix(vec3(1.0, 0.92, 0.8), foam, 0.6) * vBeam * (0.35 + 0.65 * k);
+          float round6 = 0.4 + 0.6 * smoothstep(-0.2, 0.8, n.y + 0.4 * k);
+          c += base * vec3(1.0, 0.86, 0.7) * vBlk * round6 * (0.12 + 0.88 * uHouse / 0.27) * 0.42;
+          c += (base * 0.9 + 0.04) * mix(vec3(1.0, 0.92, 0.8), foam, 0.65) * vBeam * round6;
+          // The bench sits in the floor's own light, close to the camera or not.
+          c += base * vec3(1.0, 0.9, 0.78) * vBench * round6 * 0.75 * uCourt;
 #endif
           // Whoever sits right by the camera is only a shape.
-          c *= 0.3 + 0.7 * smoothstep(16.0, 52.0, distance(cameraPosition, vW));
+          float by = smoothstep(16.0, 52.0, distance(cameraPosition, vW));
+#ifdef SIX
+          by = max(by, vBench);
+#endif
+          c *= 0.3 + 0.7 * by;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1333,7 +1351,7 @@ export class ArcadeArena {
           f.k,
           f.front ? 0.02 + rnd() * 0.06 : rnd(),
           f.up,
-          Math.floor((Math.atan2(f.x, f.z - MID) / TAU) * AISLES),
+          this.six && f.b !== undefined ? f.b : Math.floor((Math.atan2(f.x, f.z - MID) / TAU) * AISLES),
         ],
         i * 4,
       );
@@ -1731,6 +1749,7 @@ export class ArcadeArena {
   surge() {
     this.rose = this.u.t.value;
     this.u.surge.value = 0;
+    this.u.slamEnd.value = this.end;
   }
   /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
   private rose = -99;
@@ -1849,6 +1868,11 @@ export class ArcadeArena {
         p.y += (MID + Math.cos(b * (i < 2 ? 1 : 0.7)) * (won > 0 ? 13 : i < 2 ? 3 : 24) - p.y) * k;
         p.z = 8 + (won > 0 ? 1 : i < 2 ? 5 : 1) * k;
         if (this.beams?.visible) p.w = Math.max(p.w, (won > 0 ? 1.25 : i < 2 ? 0.8 : 1.3) * k);
+      }
+      if (this.six && i === 0 && u.surge.value < 0.9) {
+        // Round 6: a slam, and the floor flashes once in the home color, out from under the basket.
+        const w = u.surge.value / 0.9;
+        p.set(0, u.slamEnd.value ? 88.75 : 5.25, 20 + 34 * w, 1.15 * (1 - w) ** 1.6);
       }
       this.beamU.targets.value[i]!.set(p.x, 0, p.y);
     }

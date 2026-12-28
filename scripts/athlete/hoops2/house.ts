@@ -35,10 +35,10 @@ const { sim, t } = make(num("seed", 2)); let seen = 0, dunks = 0, wait = -1;
 for (let i = 0; i < 26000 && sim.phase !== "final"; i++) {
   t.press(); sim.step(); const ev = sim.events.slice(seen); seen = sim.events.length; court.events(sim, ev);
   if (wait < 0 && dunks < 1 && want4.includes("dunk")) for (const e of ev) if (e.kind === "dunk" && e.k === "make" && sim.ents[e.e]?.team === 0) wait = sim.n;
-  const k = wait < 0 ? -1 : sim.n - wait, here = i === 500 || i === 900 || i === 1500 || k === 0 || k === 45 || k === 110;
+  const k = wait < 0 ? -1 : sim.n - wait, here = i === 500 || i === 900 || i === 1500 || k === 0 || k === 6 || k === 25 || k === 45 || k === 110;
   court.frame(sim, kits, 1 / 60, 0, here || i % 8 === 0);
   if (here && i < 1600 && k < 0 && want4.includes("play")) await shoot(`play-${i}`);
-  if (k === 0 || k === 45 || k === 110) await shoot(`dunk-${k}`);
+  if (k === 0 || k === 6 || k === 25 || k === 45 || k === 110) await shoot(`dunk-${k}`);
   if (k === 110) dunks++, (wait = -1);
   if (i >= 1600 && (dunks || !want4.includes("dunk"))) break;
   if (i % 400 === 0) await new Promise((r) => setTimeout(r));
