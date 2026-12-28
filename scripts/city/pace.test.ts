@@ -7,11 +7,14 @@ describe("the City on a phone", () => {
     expect(startRatio(false, 3)).toBe(2);
     expect(startRatio(true, 1)).toBe(1);
   });
-  it("steps down once when truly slow, never for an even 33, and keeps the glow", () => {
-    const sharp = { ratio: 2, glow: true };
-    expect(sharpen(sharp, 33.4)).toEqual(sharp);
-    expect(sharpen(sharp, 50)).toEqual({ ratio: 1.5, glow: true });
-    expect(sharpen(sharpen(sharp, 50), 90)).toEqual({ ratio: 1.5, glow: true });
+  it("steps down a little at a time to 1.6, never for an even 30, and keeps the glow", () => {
+    let s = { ratio: 2, glow: true };
+    expect(sharpen(s, 16.7)).toEqual(s);
+    expect(sharpen(s, 33.4)).toEqual(s);
+    const seen: number[] = [];
+    for (let i = 0; i < 6; i++) seen.push((s = sharpen(s, 25)).ratio);
+    expect(seen).toEqual([1.9, 1.8, 1.7, 1.6, 1.6, 1.6]);
+    expect(s.glow).toBe(true);
     expect(sharpen({ ratio: 1, glow: true }, 90)).toEqual({ ratio: 1, glow: true });
   });
   it("judges the walking after five seconds of it", () => {
