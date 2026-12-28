@@ -39,6 +39,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
 import { louStand } from "./lou-stand";
+import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
@@ -388,7 +389,29 @@ export async function corner(o: CornerOf): Promise<Corner> {
   block({ x0: -64, x1: -24, y0: 0, y1: 34, z0: -18, z1: 40 }, false);
   awning([-24, 14, 22], [-24, 14, -18], [5.5, 0, 0], 2, L.awnCoral);
   for (const z of [21.6, 8, -5, -17.6]) bar([-24, 15.2, z], [-18.6, 12.1, z], 0.06, col("#2b2f36"));
-  [0, 3, 1].forEach((k, i) => F.wall([-23.9, 3.2 + (i % 2) * 0.3, 37 - i * 3.6], [-23.9, 3.2 + (i % 2) * 0.3, 34.6 - i * 3.6], 3.4, L.posters[k]!, { cell: 5 }));
+  [0, 3, 1].forEach((k, i) => {
+    const [y, z0, z1] = [3.2 + (i % 2) * 0.3, 37 - i * 3.6, 34.6 - i * 3.6];
+    // (A corner of each has come unstuck and curls off the brick.)
+    const low = WALLS && i !== 1 ? 0.75 : 0, high = WALLS && i === 1 ? 0.7 : 0;
+    F.quad([-23.9, y, z0], [-23.9 + low, y + low * 0.8, z1 + low * 0.3], [-23.9 + high, y + 3.4 - high * 0.8, z1 + high * 0.3], [-23.9, y + 3.4, z0], L.posters[k]!, { cell: 5 });
+  });
+  if (WALLS) {
+    // Depth on the first house: jambs round the top windows and a shadowed head, pipes, the meters, bricked-up second brick.
+    for (let i = 0; i < 5; i++) {
+      const z0 = 40 - i * 11.6, [w0, w1] = [z0 - 11.6 * 0.26, z0 - 11.6 * 0.74];
+      for (const z of [w0, w1]) slab(-24, -23.55, 25.6, 32.1, z - 0.22, z + 0.22, STONE);
+      slab(-24, -23.3, 32.1, 32.45, w1 - 0.5, w0 + 0.5, col("#b9a58c"));
+    }
+    F.wall([-23.93, 8.2, 33.5], [-23.93, 8.2, 24.5], 4.4, L.brickPlain, { cell: 2.5, tint: col("#b0968a") });
+    ledge([-24, 0, 33.8], [-24, 0, 24.2], 12.6, 12.95, 0, 0.35, STONE);
+    tube(-23.6, 22.6, 0.5, 33.4, 0.24, 0.24, col("#8b8f8a"));
+    for (const y of [4, 13.6, 23]) slab(-24, -23.3, y, y + 0.3, 22.2, 23, col("#4a4540"));
+    for (const [z, h] of [[25.4, 2.1], [27.3, 1.5]] as const) {
+      slab(-24, -23.4, 0.9, 0.9 + h, z, z + 1.5, col("#8a9096"));
+      slab(-23.4, -23.34, 0.9 + h * 0.55, 0.9 + h * 0.82, z + 0.35, z + 1.15, col("#d7dde2"));
+      tube(-23.7, z + 0.75, 0.9 + h, 6.6, 0.07, 0.07, col("#50565c"));
+    }
+  }
   await rest();
   // Its sign over the pavement: a shoebox with the lid off, on an iron arm.
   bar([-24, 27.6, -9], [-18.2, 27.6, -9], 0.11, col("#23302f"));

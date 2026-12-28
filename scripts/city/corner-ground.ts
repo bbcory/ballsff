@@ -13,7 +13,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt, roadPatches, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, roadArt, leaves, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -110,7 +110,10 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
-    roadPatches(c, roll(31), 12, 17);
+    behind(c, 17);
+    // A crossing just behind where one arrives, worn where the wheels go: bars as wide as a man.
+    c.fillStyle = "rgba(243,230,204,0.85)";
+    for (let x = -11; x < 11; x += 3) c.fillRect(x, 21, 1.7, 7.5);
     // The crossings: wide bars, worn where everybody walks.
     c.fillStyle = "rgba(244,238,220,0.86)";
     for (let x = -10.5; x < 11; x += 3.6) c.fillRect(x, -73, 1.9, 8);
@@ -148,6 +151,7 @@ function painting(p: GroundPlan): Atlas {
     c.fillRect(-12, -11.7, 24, 0.22);
     // Where the wheels run, what lies along the kerbs; and the curve of whoever turned into Gull Lane too fast.
     roadWear(c, roll(37), 12, all.z0, all.z0 + AREA.d);
+    leaves(c, roll(59), 17);
     c.strokeStyle = "rgba(14,14,16,0.42)";
     c.lineWidth = 0.55;
     for (const k of [0, 5.2]) {

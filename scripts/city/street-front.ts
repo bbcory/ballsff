@@ -427,7 +427,16 @@ export function chalkFront(c: C2, street: Street): void {
     ink(1);
     sun(9, 18, 1.4);
   } else if (street === "gym") {
-    hop(-3.6, 18);
+    // Half a court worn into the road behind where one arrives: the key, its circle and the arc round them.
+    ink(0);
+    c.lineWidth = 0.55;
+    c.strokeRect(-7.5, 17.5, 8, 11);
+    ring(-3.5, 17.5, 4);
+    path([-11.6, 28.5], [4.6, 28.5]);
+    c.beginPath();
+    c.arc(-3.5, 28.5, 12.6, Math.PI, Math.PI * 2);
+    c.stroke();
+    c.lineWidth = 0.3;
     // A ladder for quick feet.
     ink(1);
     for (let z = 4; z >= -12; z -= 2) path([3, z], [6.4, z]);
