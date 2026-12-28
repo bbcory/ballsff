@@ -13,7 +13,13 @@ export type ProspectId = "bluechip" | "smalltown" | "latebloomer" | "coachkid" |
 export const PROSPECT: Record<ProspectId, string> = { bluechip: "Blue chip", latebloomer: "Late riser", coachkid: "Coach's favorite", smalltown: "Under the radar", [OPEN]: "Solid prospect" };
 
 /** A night of high school: how far over or under an ordinary one (-1 a lazy thumb, 0 ordinary, 1 a good one), and whether he saw everything and gave nothing away. */
-export interface Night { q: number; clean: boolean }
+export interface Night {
+  q: number;
+  clean: boolean;
+  /** His grade that night, and the offers he had going into it (camps apart). Careers made from Dec 28, 2026 on (`scouts`): the line at the end tells both nights, and a D or an F brings no new offer. */
+  g?: number;
+  had?: number;
+}
 /** What the world keeps of it: his nights, and the name he has (none before his last high school game). */
 export interface Prospect { nights: Night[]; id?: ProspectId }
 
@@ -71,6 +77,10 @@ export function nameOf(nights: readonly Night[], stars: number): ProspectId {
   return stars >= 5 ? "bluechip" : OPEN;
 }
 const COUNT = ["", "one", "two", "three", "four", "five"];
+/** As the letter on the page has it (bits.tsx): under 45 is a D or an F, 63 and up a B- or better. */
+const POOR = 45, FINE = 63;
+export const poorNight = (n: Night | undefined): boolean => n?.g !== undefined && n.g < POOR;
+const fineNight = (n: Night | undefined): boolean => n?.g !== undefined && n.g >= FINE;
 const WHY: Record<ProspectId, string> = {
   bluechip: "Two big nights.",
   latebloomer: "Good, then better.",
@@ -78,8 +88,16 @@ const WHY: Record<ProspectId, string> = {
   smalltown: "Nobody wrote much down.",
   [OPEN]: "The scouts wrote your name down.",
 };
-/** Said once, with the last game's result: "Blue chip: Two big nights. You're a five-star now." */
-export const nameLine = (id: ProspectId, stars: number): string => `${PROSPECT[id]}: ${WHY[id]} You're a ${COUNT[stars]}-star now.`;
+/**
+ * Said once, with the last game's result: "Blue chip: Two big nights. You're a five-star now." When the two nights were nothing alike it says so instead, so an F next to
+ * three stars reads as what it is. `was`: his stars going into the last night.
+ */
+export function nameLine(id: ProspectId, stars: number, nights: readonly Night[] = [], was = stars): string {
+  const first = nights[0], last = nights.at(-1), star = `${COUNT[stars]}-star`;
+  if (nights.length > 1 && fineNight(first) && poorNight(last)) return `${PROSPECT[id]}: One good night, one bad one. You're ${was === stars ? `still a ${star}` : `a ${star} now`}.`;
+  if (nights.length > 1 && poorNight(first) && fineNight(last)) return `${PROSPECT[id]}: You bounced back. You're a ${star} now.`;
+  return `${PROSPECT[id]}: ${WHY[id]} You're a ${star} now.`;
+}
 /** How many more people follow him once the stars are out. */
 export const fansFor = (stars: number): number => [1, 1, 1, 1.6, 4, 10][stars] ?? 1;
 

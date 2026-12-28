@@ -83,7 +83,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   const age = 17;
   const player: CareerPlayer = {
     id: `me-${seed.toString(36)}`,
-    ...(one ? { sight: true as const } : {}),
+    ...(one ? { sight: true as const, scouts: true as const } : {}),
     first: n.first,
     last: n.last,
     ...(n.nick ? { nick: n.nick } : {}),

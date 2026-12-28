@@ -146,6 +146,47 @@ describe("careers from before stay as they were", { timeout: 120_000 }, () => {
   it("football, arcade off", () => expect(BACK.map((o) => trace("nfl", make(kits.nfl, "nfl", o, false)))).toEqual(WAS.nflOff));
 });
 
+describe("two nights that were nothing alike (Dec 28, 2026)", () => {
+  const night = (g: number) => ({ q: 0, clean: false, g, had: 0 });
+  it("says both, and only then", () => {
+    expect(nameLine("open", 3, [night(78), night(30)], 3)).toBe("Solid prospect: One good night, one bad one. You're still a three-star.");
+    expect(nameLine("open", 3, [night(78), night(30)], 4)).toBe("Solid prospect: One good night, one bad one. You're a three-star now.");
+    expect(nameLine("open", 3, [night(30), night(78)], 2)).toBe("Solid prospect: You bounced back. You're a three-star now.");
+    for (const g of [78, 30]) expect(nameLine("open", 3, [night(g), night(g)])).toBe(nameLine("open", 3));
+    expect(newsOf([nameLine("open", 3, [night(78), night(30)])], true).news[0]).toMatchObject({ k: "name", stars: 3, title: "Solid prospect" });
+  });
+  /** His two games by hand at those grades: the offers he holds after each, and what was said. */
+  function two(sport: CareerSport, grades: [number, number]) {
+    const k = kits[sport], offers: number[] = [], notes: string[] = [];
+    let s = make(k, sport, "", true);
+    const [lazy, good] = k.engine.growth.hand!.of[s.player.pos]!;
+    for (let i = 0; i < 60 && offers.length < 2; i++) {
+      const td = next(k, s);
+      if (td.kind === "game") {
+        const g = grades[offers.length]!, ask = askFor(k, s, td.id, "sim"), r = k.world.sim(ask) as GameResult;
+        const o = finishGame(k, s, td.id, ask, { ...r, mode: "moments", grade: g, hand: { v: g >= 63 ? good : lazy, n: 60 } }, { show: true });
+        s = o.save;
+        notes.push(...(o.notes ?? []));
+        offers.push(W(s).hs.offers.length);
+      } else s = act(k, s, td.id, { option: td.options?.find((x) => !(x as { locked?: string }).locked)?.id, score: 60 } as never, { show: true }).save;
+    }
+    return { offers, said: notes.find((x) => x.includes("-star") && Object.values(PROSPECT).some((p) => x.startsWith(`${p}: `))) };
+  }
+  it.each(SPORTS)("%s: a D or an F brings no new offer, and the line names both nights", { timeout: 240_000 }, (sport) => {
+    const goodBad = two(sport, [80, 30]), badGood = two(sport, [30, 80]), goodGood = two(sport, [80, 80]), badBad = two(sport, [30, 30]);
+    expect(goodBad.offers[0]).toBeGreaterThan(0);
+    expect(goodBad.offers[1]).toBe(goodBad.offers[0]);
+    expect(goodBad.said).toContain("One good night, one bad one.");
+    expect(badGood.offers[0]).toBe(0);
+    expect(badGood.offers[1]).toBeGreaterThan(0);
+    expect(badGood.said).toContain("You bounced back.");
+    expect(goodGood.offers[1]).toBeGreaterThan(goodGood.offers[0]!);
+    expect(goodGood.said).not.toMatch(/bounced|bad one/);
+    expect(badBad.offers).toEqual([0, 1]);
+    expect(badBad.said).not.toMatch(/bounced|bad one/);
+  });
+});
+
 describe("the name for it", () => {
   const n = (q: number, clean = false) => ({ q, clean });
   it("huge twice, good then better, quiet, or sees everything", () => {
