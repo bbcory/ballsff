@@ -48,12 +48,13 @@ export class TaleMark {
     x.moveTo(48, 84);
     x.lineTo(62, 116);
     x.lineTo(80, 84);
-    x.fillStyle = "#e8735a";
-    x.strokeStyle = "#fff8ec";
-    x.lineWidth = 9;
+    // (The street's own bubble: paper with an ink line, speech.ts.)
+    x.fillStyle = "#fff5df";
+    x.strokeStyle = "#1b2233";
+    x.lineWidth = 11;
     x.stroke();
     x.fill();
-    x.fillStyle = "#fff8ec";
+    x.fillStyle = "#1b2233";
     for (const at of [38, 64, 90]) (x.beginPath(), x.arc(at, 50, 8.5, 0, 7), x.fill());
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
