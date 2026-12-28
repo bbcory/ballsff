@@ -59,7 +59,7 @@ CSS = f"""
 .cv {{ font-size:96px; line-height:1.02; }}
 #sub {{ position:absolute; left:{L}px; top:560px; width:{W}px; font-size:52px; font-weight:900; line-height:1.15; color:rgba(255,255,255,.92); }}
 #cta {{ position:absolute; left:{L}px; top:620px; width:{W}px; height:300px; border-radius:26px; border:3px solid {GOLD}; background:#16140c; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:0 30px; }}
-#c1 {{ font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; }}
+#c1 {{ text-wrap:balance; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; }}
 #c2 {{ font-size:28px; font-weight:800; color:rgba(255,255,255,.7); margin-top:14px; }}
 """
 
@@ -124,10 +124,10 @@ def deck_script(starts, dur, n_label=True):
 const CT = {[round(t, 3) for t in starts]}, CD = {[round(d, 3) for d in durs]}, N = {len(starts)};
 tl.fromTo("#title", {{ scale: 1.1, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
 CT.forEach((t, i) => {{
-  tl.set("#d" + i, {{ autoAlpha: 1 }}, t);
-  tl.fromTo("#d" + i, {{ x: 90, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.32, ease: "back.out(1.8)" }}, t);
-  tl.to("#d" + i, {{ x: -90, opacity: 0, duration: 0.22 }}, t + CD[i] - 0.24);
-  tl.set("#d" + i, {{ autoAlpha: 0 }}, t + CD[i]);
+  // One clean cut: the next card is whole on the frame the old one goes, then settles. No black gap, no doubled text.
+  tl.set("#d" + i, {{ visibility: "visible", opacity: 1 }}, t);
+  tl.fromTo("#d" + i, {{ x: 44 }}, {{ x: 0, duration: 0.24, ease: "power3.out" }}, t);
+  tl.set("#d" + i, {{ visibility: "hidden" }}, i + 1 < N ? CT[i + 1] : t + CD[i]);
   {"tl.fromTo({ v: 0 }, { v: 0 }, { v: 1, duration: 0.01, immediateRender: false, onUpdate: () => document.getElementById('n').textContent = (i + 1) + '/' + N }, t);" if n_label else ""}
 }});
 """

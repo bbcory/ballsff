@@ -62,7 +62,7 @@ BASE_CSS = f"""
 #root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
 #glow {{ position:absolute; left:-300px; top:-260px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.2), rgba(0,0,0,0) 60%); }}
 #grain {{ position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 2px, transparent 2px 64px); }}
-#flash {{ position:absolute; inset:0; background:#fff; opacity:0; }}
+#flash {{ position:absolute; inset:0; background:radial-gradient(circle at 42% 38%, rgba(255,214,102,.95), rgba(212,175,55,.4) 34%, rgba(212,175,55,0) 66%); opacity:0; }}
 #redflash {{ position:absolute; inset:0; background:{RED}; opacity:0; }}
 #hdr {{ position:absolute; left:{L}px; top:292px; width:{W}px; }}
 #eye {{ display:flex; justify-content:space-between; white-space:nowrap; gap:20px; font-size:28px; font-weight:800; letter-spacing:.12em; color:{GOLD}; }}
@@ -91,15 +91,19 @@ def write(out, comp_id, css, body, script, total, cues):
     body = re.sub(r'src="(assets/[^"#]+)"', _uniq, body)
     os.makedirs(f"{out}/compositions", exist_ok=True)
     os.makedirs(f"{out}/assets", exist_ok=True)
+    # A hit lights up the glow behind the content. White over a near-black screen turns the whole picture gray, which
+    # looked like a broken frame (Dec 27, 2026). Over a full-color opening the same glow goes on top.
+    full = 'id="op"' in body
+    flash = '<div id="flash"></div>'
     scene = f'''<template>
 <style>
 {BASE_CSS}
 {css}
 </style>
 <div id="root" data-composition-id="{comp_id}" data-width="1080" data-height="1920">
-  <div id="glow" data-layout-allow-overflow></div><div id="grain"></div>
+  <div id="glow" data-layout-allow-overflow></div><div id="grain"></div>{"" if full else flash}
 {body}
-  <div id="redflash"></div><div id="flash"></div>
+  <div id="redflash"></div>{flash if full else ""}
 </div>
 <script>
 const tl = gsap.timeline({{ paused: true }});
@@ -120,6 +124,20 @@ window.__timelines["{comp_id}"] = tl;
     c["total"] = total
     json.dump(c, open(f"{out}/cues.json", "w"), indent=1)
     print("total", round(total, 2))
+
+
+def swap_script(sel, times):
+    """Card to card as one clean cut: the next card is whole on the very frame the old one goes, then settles.
+    (Hiding one and then building the next left two or three black frames, which looked like flicker; fading one
+    into the other doubled the text.)"""
+    return f"""
+const SW = {[round(t, 3) for t in times]};
+SW.forEach((t, i) => {{
+  tl.set("{sel}" + i, {{ visibility: "visible", opacity: 1 }}, t);
+  tl.fromTo("{sel}" + i, {{ x: 44 }}, {{ x: 0, duration: 0.24, ease: "power3.out" }}, t);
+  if (i) tl.set("{sel}" + (i - 1), {{ visibility: "hidden" }}, t);
+}});
+"""
 
 
 def need(cond, msg):
