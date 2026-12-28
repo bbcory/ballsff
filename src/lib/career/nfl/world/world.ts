@@ -18,7 +18,8 @@ import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
+import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
+import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
@@ -72,7 +73,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
-  const o = originOf(p.origin);
+  const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
   const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(p.climb ? { short: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
@@ -298,6 +299,13 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     closeSeason(w, p, facts, notes);
     player.wear = Math.round(p.wear * 0.5);
     collegeMock(w, p, "End of season");
+    // (What the boards say at the end of a season can give him another name: prospect.ts.)
+    const next = w.prospect?.id ? nameAfterCollege(w.prospect.id, w.mocks.at(-1)?.pick ?? null, "nfl") : null;
+    if (next) {
+      w.prospect!.id = player.origin = next.id;
+      facts.push({ k: "prospect", v: next.id, t: next.line });
+      notes.push(next.line);
+    }
     return;
   }
   if (todo === "c:next") {
@@ -537,7 +545,7 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
     // he has. His own team is a step closer to him than the other one, and how good either is still varies by school, but not by much: a few
     // points across a whole line and the back behind it runs for ten a carry without him (Cory, Dec 23, 2026).
     const mine = overallNow(p);
-    const gap = clamp(6 + (hs.stars - 3) * 2.2, 3, 10);
+    const gap = w.origin === OPEN ? START_GAP : clamp(6 + (hs.stars - 3) * 2.2, 3, 10);
     const usStr = Math.round(mine - gap + 2.6 + (hs.str - 52) * 0.35);
     const themStr = Math.round(mine - gap + 0.5 + (g.str - hs.str) * 0.45);
     const us = seatHs(w, makeRoster(w.seed, `hs:${hs.team.ab}`, usStr, "hs", w.start), g.id);
@@ -704,7 +712,12 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       readGame(w, p.pos, g.id, r, true, g.vs.name, linkOf);
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
-      hs.stars = starsAfter(hs.stars, r.grade);
+      if (w.origin === OPEN) {
+        const night = nightOf("nfl", p.pos, r), ovr = overallNow(p);
+        (w.prospect ??= { nights: [] }).nights.push(night);
+        hs.stars = clamp(hs.stars + starsFrom(night, ovr - (hs.o ?? p.climb?.o ?? ovr)), 2, 5);
+        hs.o = ovr;
+      } else hs.stars = starsAfter(hs.stars, r.grade);
       hs.starsLine.push(Math.round(hs.stars * 10) / 10);
       const after = starsShown(hs.stars);
       if (after !== before) {
@@ -713,6 +726,14 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       }
       const fresh = refreshInterest(w, hs, p, facts);
       if (fresh.length) notes.push(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).map((ab) => school(ab).name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
+      if (w.prospect && !w.prospect.id && hs.run.games.every((x) => x.res)) {
+        const id = nameOf(w.prospect.nights, after);
+        w.prospect.id = player.origin = id;
+        player.fans = fansFor(after);
+        w.followers = Math.round(w.followers * player.fans);
+        facts.push({ k: "prospect", v: id, t: PROSPECT[id] });
+        notes.push(nameLine(id, after));
+      }
       hs.coach.trust = clamp(Math.round(hs.coach.trust + (r.grade - 60) / 8), 0, 100);
       facts.push({ k: r.won ? "game.win" : "game.loss", v: g.vs.ab, t: `${r.won ? "Beat" : "Lost to"} ${g.vs.name} ${r.score[0]}-${r.score[1]}` });
       for (const m of r.moments.slice(0, 2)) if (m.k !== "game.win" && m.k !== "game.loss") facts.push({ k: m.k, v: g.vs.ab, t: m.text });
@@ -805,7 +826,7 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       schedule: hs.run.games.map((g, i) => ({ when: g.when, vs: g.vs.name, ab: g.vs.ab, home: g.home, ...(g.res ? { result: `${g.res.won ? "W" : "L"} ${g.res.us}-${g.res.them}`, won: g.res.won } : {}), ...(i === next ? { next: true } : {}), ...boxAt(hs.run, g.id) })),
       team: bookRows(hs.run.mates ?? {}, meId(p), (id) => (id === meId(p) ? { year: "SR", ovr: overallNow(p) } : { year: "SR" })),
       stats: { ...hs.run.stats },
-      standing: `${record(hs.run).s} · ${starsShown(hs.stars)}-star recruit · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
+      standing: `${record(hs.run).s} · ${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${w.prospect?.id ? `${PROSPECT[w.prospect.id]}, ` : ""}${starsShown(hs.stars)}-star recruit`} · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
       table: hs.offers.slice(0, 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
       tableName: "Colleges after you",
       depth: [{ name: `${p.first} ${p.last}`, ovr: overallNow(p), year: "SR", me: true }],
@@ -969,7 +990,7 @@ export function peopleOf(w: NflWorld): Person[] {
 export function cardOf(w: NflWorld, p: CareerPlayer): { team: string; ab: string; c: string; c2: string; when: string; line: string } {
   const t = teamOf(w) ?? { name: "Free agent", ab: "FA", c: "#374151", c2: "#e5e7eb" };
   const base = { team: t.name, ab: t.ab, c: t.c, c2: t.c2 };
-  if (w.stage === "hs" && w.hs) return { ...base, when: `Senior year · ${w.year}`, line: `${starsShown(w.hs.stars)}-star ${p.pos} · ${w.hs.offers.length} offer${w.hs.offers.length === 1 ? "" : "s"}` };
+  if (w.stage === "hs" && w.hs) return { ...base, when: `Senior year · ${w.year}`, line: `${w.origin === OPEN && !w.prospect ? `Not ranked yet · ${p.pos}` : `${starsShown(w.hs.stars)}-star ${p.pos}`} · ${w.hs.offers.length} offer${w.hs.offers.length === 1 ? "" : "s"}` };
   if (w.stage === "college" && w.col) {
     const yr = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth year"][w.col.years] ?? "Senior";
     return { ...base, when: `${yr} · ${w.col.run.year}`, line: `${isStarter(w.col, p) ? "Starting" : `${ord(placeOf(w.col, p))} on the chart`} · ${record(w.col.run).s}` };

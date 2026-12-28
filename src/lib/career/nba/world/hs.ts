@@ -10,6 +10,7 @@ import { fullMate, makeMate, madeName, needAt, schoolRoster, STYLE_TEXT, makeCoa
 import { ceiling, mePlayer, overall } from "./ratings";
 import { benched, oppId, oppSeed, seatHs } from "../tale/world";
 import { CONFS, near, SCHOOLS } from "./schools";
+import { fansFor, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
 
@@ -21,6 +22,13 @@ export const ORIGINS = [
   { id: "coachkid", name: "Coach's kid", note: "You grew up in gyms. Coaches trust you from the first day." },
 ];
 
+/**
+ * Where everybody starts who didn't pick one (prospect.ts): some people around here know the name, no list has it. `per`: scouting score for one star.
+ * `gap`: how far above the kids around him he plays, the same for everybody and all through school.
+ */
+export const START = { rs: 31, top: 50, trust: 60, fans: 1_500, per: 23, gap: 6 };
+const isOpen = (w: HoopsWorld) => w.origin === OPEN;
+
 const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
 const HUES: [string, string][] = [["#7f1d1d", "#f5f5f4"], ["#1e3a8a", "#fbbf24"], ["#14532d", "#f5f5f4"], ["#4c1d95", "#e5e7eb"], ["#c2410c", "#111827"], ["#0f766e", "#f5f5f4"], ["#111827", "#facc15"], ["#9d174d", "#e5e7eb"]];
 const NOTES = ["Home opener. A few coaches in the corner seats.", "Road game in a small, loud gym.", "The best team on the schedule. A row of folding chairs marked for scouts.", "Rivalry night. The line goes around the building.", "Regional final. Win and they hang a banner."];
@@ -30,7 +38,7 @@ const STR = [44, 47, 55, 50, 54];
 export function startHs(w: HoopsWorld, p: CareerPlayer) {
   const rng = makeRng(mixSeed(w.seed, "hs"));
   const town = p.town.split(",")[0]?.trim() || "Union";
-  const top = ({ bluechip: 55, smalltown: 45, latebloomer: 48, coachkid: 50 } as Record<string, number>)[w.origin] ?? 48;
+  const top = ({ bluechip: 55, smalltown: 45, latebloomer: 48, coachkid: 50, [OPEN]: START.top } as Record<string, number>)[w.origin] ?? 48;
   const taken = new Set<string>([p.num]);
   const spots = rng.shuffle([...NPOS, ...NPOS]).filter((x, i, a) => !(x === p.pos && a.indexOf(x) === i));
   const mates = spots.map((x, i) => makeMate(rng, `h${i}`, x, top - i * 1.5 + rng.normal() * 1.2, i % 3 === 2 ? 3 : 4, taken, 1.6));
@@ -46,7 +54,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
     mates,
     coach: madeName(rng),
     trust: w.origin === "coachkid" ? 72 : 60,
-    rs: clamp(base + (ovr - 57) * 2.2 + (ceiling(p) - 85) * 0.6, 12, 82),
+    rs: isOpen(w) ? START.rs : clamp(base + (ovr - 57) * 2.2 + (ceiling(p) - 85) * 0.6, 12, 82),
     step: "games",
     offers: [],
     top3: [],
@@ -56,7 +64,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
   w.hs = hs;
   // Everybody has known his name since eighth grade, so the big programs got there before the season did.
   if (w.origin === "bluechip") recruit(w, p, null, 3);
-  w.fans = ({ bluechip: 24_000, smalltown: 600, latebloomer: 1_500, coachkid: 2_200 } as Record<string, number>)[w.origin] ?? 1500;
+  w.fans = ({ bluechip: 24_000, smalltown: 600, latebloomer: 1_500, coachkid: 2_200, [OPEN]: START.fans } as Record<string, number>)[w.origin] ?? 1500;
 }
 
 /** 2 to 5 stars. */
@@ -64,8 +72,18 @@ export const starsOf = (rs: number) => (rs >= 82 ? 5 : rs >= 60 ? 4 : rs >= 36 ?
 /** About where he'd sit in a national list. */
 export const rankOf = (rs: number) => Math.max(1, Math.round(rs >= 82 ? 28 - (rs - 82) * 1.5 : rs >= 60 ? 28 + (82 - rs) * 5.5 : rs >= 36 ? 150 + (60 - rs) * 11 : 420 + (36 - rs) * 18));
 
+/** Where the lists have him, in a line. Before his first game nobody who didn't pick is on one. */
+export function standingOf(w: HoopsWorld): string {
+  const hs = w.hs!, id = w.prospect?.id;
+  if (w.origin === OPEN && !w.prospect?.nights.length) return "Not ranked yet. A few people around here know the name.";
+  return `${id ? `${PROSPECT[id]}. ` : ""}${starsOf(hs.rs)}-star recruit, about No. ${rankOf(hs.rs)} in the country`;
+}
+
 /** A school's coach this season, the same one every time it's asked. */
 export const coachAt = (seed: number, s: number, season: number) => makeCoach(makeRng(mixSeed(seed, `coach:${s}:${Math.floor(season / 4)}`)));
+
+/** Nobody picked: how many schools have called after his last high school game, by his stars. */
+const OFFERS = [0, 0, 3, 7, 11, 15];
 
 /** Offers follow the stars, the hole at his spot, home, and a little of each coach's own taste. */
 function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
@@ -85,10 +103,10 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   list.sort((a, b) => b.v - a.v);
   const played = hs.games.filter((g) => g.res).length;
   // (The short school's two games bring the calls five did.)
-  const goal = early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  const goal = isOpen(w) ? OFFERS[starsOf(hs.rs)]! * (played > 1 ? 1 : 0.5) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
   const fresh: Offer[] = [];
   for (const x of list) {
-    if (hs.offers.length + fresh.length >= goal || fresh.length >= 4 || x.v < 0.42) break;
+    if (hs.offers.length + fresh.length >= goal || fresh.length >= (isOpen(w) ? 6 : 4) || x.v < 0.42) break;
     fresh.push({ s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role: roleAt(w, p, x.s) });
   }
   // One call a week comes from a school where he'd play right away, so choosing is a real choice: the name or the minutes.
@@ -108,7 +126,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
   }
-  if (fresh.length) log?.note(fresh.length === 1 ? `A college wants you: ${SCHOOLS[fresh[0]!.s]!.name} has offered you a place. You choose one on signing day.` : `Colleges want you: ${fresh.map((o) => SCHOOLS[o.s]!.name).join(", ")} have each offered you a place. You choose one on signing day.`);
+  if (fresh.length) log?.note(fresh.length === 1 ? `A college wants you: ${SCHOOLS[fresh[0]!.s]!.name} has offered you a place. You choose one on signing day.` : `Colleges want you: ${fresh.slice(0, 4).map((o) => SCHOOLS[o.s]!.name).join(", ")}${fresh.length > 4 ? ` and ${fresh.length - 4} more` : ""} have each offered you a place. You choose one on signing day.`);
 }
 
 /**
@@ -163,7 +181,7 @@ export function offerLine(w: HoopsWorld, o: Offer): string {
  * recruit is the best player in most gyms he walks into, more so the more stars he has. His own team is a step closer
  * to him than the other one, and how good either is still varies by school.
  */
-const gapOf = (rs: number) => clamp(6 + (starsOf(rs) - 3) * 2.5, 3, 11);
+const gapOf = (rs: number, open = false) => open ? START.gap : clamp(6 + (starsOf(rs) - 3) * 2.5, 3, 11);
 
 export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode, earn = false): GameAsk {
   const hs = w.hs!;
@@ -172,9 +190,9 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   const taken = new Set<string>();
   const mine = overall(p);
   const best = hs.mates.reduce((n, m) => Math.max(n, m.ovr), 0);
-  const foe = mine - gapOf(hs.rs) + 2.5 + (g.str - 50) * 0.6;
+  const foe = mine - gapOf(hs.rs, isOpen(w)) + 2.5 + (g.str - 50) * 0.6;
   // (A well-known school has better teammates for him than a small town does.)
-  const lift = mine - gapOf(hs.rs) + 4 + (best - 50) * 0.35 - best;
+  const lift = mine - gapOf(hs.rs, isOpen(w)) + 4 + (best - 50) * 0.35 - best;
   const mates = hs.mates.map((m) => ({ ...m, ovr: Math.round(clamp(m.ovr + lift, 36, 84)) }));
   const them: Mate[] = seatHs(w, i, mine, rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, oppId(w, i, k), x, foe - k * 1.6 + rng.normal(), 4, taken, 1.4)));
   // Nobody on the other bench shares his coach's surname: two Womacks in one night reads as one man. (Names from a die of their own, so nothing else about the night moves.)
@@ -262,7 +280,12 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   // (Shots fall easier for a good thumb than they do in a simulated game, so a night played by hand is held to more.)
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
-  hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1) * (w.short ? 2.5 : 1), 8, 99);
+  if (isOpen(w)) {
+    const night = nightOf("nba", p.pos, r);
+    (w.prospect ??= { nights: [] }).nights.push(night);
+    hs.rs = clamp(hs.rs + starsFrom(night, overall(p) - (hs.o ?? p.climb?.o ?? overall(p))) * START.per + (r.won ? 1 : -1), 8, 99);
+    hs.o = overall(p);
+  } else hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1) * (w.short ? 2.5 : 1), 8, 99);
   const now = starsOf(hs.rs);
   if (now !== was) {
     log.fact("stars", now, `Now a ${now}-star recruit`);
@@ -275,6 +298,14 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   if (i === hs.games.length - 1) {
     log.fact("regional", r.won ? "win" : "loss", r.won ? "Won the regional final" : "Lost the regional final");
     hs.step = "visits";
+    if (isOpen(w)) {
+      const stars = starsOf(hs.rs), id = nameOf(w.prospect!.nights, stars);
+      w.prospect!.id = log.origin = id;
+      log.fans = fansFor(stars);
+      fans(w, log, log.fans);
+      log.fact("prospect", id, PROSPECT[id]);
+      log.note(nameLine(id, stars));
+    }
     log.note(`${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"} on the table. Visits next.`);
   }
 }
