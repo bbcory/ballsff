@@ -788,9 +788,9 @@ export function paintMarks(
 
 export const FAN_W = 96;
 export const FAN_H = 144;
-export const FAN_KINDS = 10;
+export const FAN_KINDS = 16;
 /**
- * The people in the stands: ten of them, each sitting (top row) and on his feet with his arms up (bottom row). Red = what he
+ * The people in the stands: sixteen of them, each sitting (top row) and on his feet with his arms up (bottom row). Red = what he
  * wears, green = skin, blue = the extra (cap, foam finger, sign); black = hair and outlines. Two steps of light, no more.
  */
 export function paintFans(): HTMLCanvasElement {
@@ -937,6 +937,23 @@ export function paintFans(): HTMLCanvasElement {
           c.lineTo(4, top + 9),
           c.stroke());
       c.restore();
+      if (k === 10) {
+        c.strokeStyle = INK;
+        c.lineWidth = 2.6;
+        for (const s of [-1, 1]) (c.beginPath(), c.arc(s * 6.5, top + 1, 5.6, 0, 7), c.stroke());
+        c.beginPath();
+        c.moveTo(-1.5, top);
+        c.lineTo(1.5, top);
+        c.stroke();
+      }
+      if (k === 11) {
+        c.fillStyle = INK;
+        c.beginPath();
+        c.arc(0, top + 3, 17.5, 0.12 * Math.PI, 0.88 * Math.PI);
+        c.lineTo(-9, top + 9);
+        c.quadraticCurveTo(0, top + 3, 9, top + 9);
+        c.fill();
+      }
       // Hair, caps and the rest.
       c.fillStyle = INK;
       const cap = (col: string, brim: boolean) => {
@@ -953,9 +970,20 @@ export function paintFans(): HTMLCanvasElement {
         c.fillStyle = col;
         if (brim) (c.beginPath(), c.roundRect(-20, top - 6, 40, 4, 2), c.fill());
       };
-      if (k === 1 || k === 6 || k === 8) cap(k === 8 ? S(0.9) : A(1), true);
+      if (k === 1 || k === 6 || k === 8 || k === 13) cap(k === 8 ? S(0.9) : A(1), true);
       else if (k === 4) (cap(A(0.9), false), ball(0, top - 25, 5.5, A(1)));
-      else if (k === 2 || k === 9) {
+      else if (k === 14) {
+        // Nothing on top.
+      } else if (k === 15) {
+        c.beginPath();
+        c.arc(0, top - 4, 20, Math.PI, 0);
+        c.lineTo(15, top - 8);
+        c.lineTo(-15, top - 8);
+        c.fill();
+        c.beginPath();
+        c.ellipse(21, top + 4, 7.5, 17, -0.35, 0, 7);
+        c.fill();
+      } else if (k === 2 || k === 9 || k === 12) {
         // Long hair either side of the face.
         c.beginPath();
         c.arc(0, top - 3, 21, Math.PI, 0);
@@ -997,6 +1025,31 @@ export function paintFans(): HTMLCanvasElement {
         c.fillRect(-42, 4, 84, 26);
         c.fillStyle = S(0.8);
         for (const x of [-26, 0, 26]) (star(c, x, 17, 10), c.fill());
+      } else if (up && (k === 13 || k === 14)) {
+        // A name from the story, on a board over his head.
+        c.fillStyle = INK;
+        c.beginPath();
+        c.roundRect(-46, 0, 92, 36, 5);
+        c.fill();
+        c.fillStyle = A(1);
+        c.fillRect(-42, 4, 84, 28);
+        blockText(c, k === 13 ? "VICK" : "TULL", 0, 18, { tall: 21, max: 76, heavy: 1.6 }, [[INK, 0]]);
+      } else if (up && k === 12) {
+        // A towel swung over his head.
+        c.fillStyle = INK;
+        c.beginPath();
+        c.moveTo(30, sh - 40);
+        c.quadraticCurveTo(10, -4, -34, 8);
+        c.lineTo(-30, 34);
+        c.quadraticCurveTo(4, 22, 40, sh - 32);
+        c.fill();
+        c.fillStyle = A(1);
+        c.beginPath();
+        c.moveTo(30, sh - 38);
+        c.quadraticCurveTo(10, 1, -30, 12);
+        c.lineTo(-27, 30);
+        c.quadraticCurveTo(4, 18, 37, sh - 33);
+        c.fill();
       } else if (up && k === 7)
         limb(
           [

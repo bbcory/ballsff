@@ -5,6 +5,7 @@
  * over to this file; everything that uses players stays the same. Colors here are paint, not app theme. Lengths are heights.
  */
 import * as THREE from "three";
+import { EDGE, EDGE_GLSL } from "./edge";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
@@ -1442,7 +1443,7 @@ function bodyMat(
   m.userData["paint"] = u;
   const gold = !!st?.gold;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, EDGE);
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -1453,14 +1454,14 @@ function bodyMat(
         "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${cutPaint(glsl, paint)[0]}`)
+      .replace("#include <common>", `#include <common>\nuniform vec3 uEdge; uniform float uFade;\n${cutPaint(glsl, paint)[0]}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
       .replace("#include <map_fragment>", cutPaint(glsl, gold ? golden(paint) : paint)[1])
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       // A bright edge from behind and above, so he stands out from anything.
       .replace(
         "#include <opaque_fragment>",
-        (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
+        (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n" + EDGE_GLSL + "#include <opaque_fragment>",
       );
   };
   m.customProgramCacheKey = () => `${st ? `arcade-6-${st.key}` : "arcade-6"}+${[...worn].sort().join(".")}`;

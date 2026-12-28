@@ -49,6 +49,8 @@ export interface Lights {
   fog: { c: THREE.Color; near: number; far: number } | null;
   /** The patch under a man's feet. */
   blob: { c: string; a: number };
+  /** The bright edge behind the men (athlete/edge.ts): red, green, blue. */
+  edge?: [number, number, number];
 }
 
 export interface Made {

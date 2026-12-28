@@ -12,6 +12,8 @@
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
+import { finish } from "@/components/rebuild/athlete/finish";
 import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -879,7 +881,7 @@ export class Court3D {
     sun.layers.enableAll();
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
-    sun.shadow.radius = 2.5;
+    sun.shadow.radius = 3.5;
     const sc = sun.shadow.camera;
     sc.left = sc.bottom = -36;
     sc.right = sc.top = 36;
@@ -1342,7 +1344,10 @@ export class Court3D {
     r.setRenderTarget(rt);
     r.setClearColor(0x000000);
     r.clear();
+    // (Only the foot of each man is wanted in the wood: athlete/edge.ts.)
+    EDGE.uFade.value = this.arc ? 0.38 : 0;
     r.render(this.scene, c);
+    EDGE.uFade.value = 0;
     r.setRenderTarget(null);
     r.setClearColor(this.arc ? 0x0b0a24 : 0x07090d);
     this.scene.fog = fog;
@@ -1404,6 +1409,8 @@ export class Court3D {
         this.scene.add(rig.root, rig.blob);
         this.rigs[i] = rig;
       };
+      // (Cloth, skin and shoes: athlete/finish.ts. Not for a phone that is already being spared.)
+      if (arcadeOn() && !this.lite) finish(rig.root);
       // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
       if (!old || !arcadeOn()) return enter();
       const come = (this.coming[i] = { rig });
