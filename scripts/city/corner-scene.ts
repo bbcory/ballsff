@@ -544,6 +544,24 @@ export async function corner(o: CornerOf): Promise<Corner> {
   flats([-24, 12, -100], [-24, 12, -190], 12, 2, 10, 8, L.creamBay, 0.7, 5);
   F.wall([-64, 0.5, -100], [-24, 0.5, -100], 11.5, L.white, { cell: 5, tint: CREAM });
   flats([-64, 12, -100], [-24, 12, -100], 12, 2, 10, 3, L.creamBay, 0.7, 5);
+  // Its windows stand out of the wall: a sill and a head of stone round each, a box of flowers under some, a band between the floors.
+  for (const [a, b, n] of [[[-24, 0, -100], [-24, 0, -190], 8], [[-64, 0, -100], [-24, 0, -100], 3]] as [V3, V3, number][]) {
+    for (let f = 0; f < 2; f++)
+      for (let i = 0; i < n; i++) {
+        const [p, r] = [mid(a, b, (i + 0.29) / n), mid(a, b, (i + 0.71) / n)];
+        const y = 12 + f * 10;
+        ledge(p, r, y + 1.95, y + 2.3, 0, 0.55, STONE);
+        ledge(p, r, y + 7.9, y + 8.35, 0, 0.35, STONE);
+        if ((i + f * 2) % 3 === 0) {
+          const [u, v] = [mid(a, b, (i + 0.33) / n), mid(a, b, (i + 0.67) / n)];
+          ledge(u, v, y + 1.1, y + 1.95, 0.05, 0.75, col("#c06a4a"));
+          const out = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().cross(up).multiplyScalar(0.8);
+          C.wall([u[0] + out.x, y + 1.8, u[2] + out.z], [v[0] + out.x, y + 1.8, v[2] + out.z], 1.15, K.bush, { cell: 9, sway: [0.02, 0.03], k: 1.15 });
+        }
+      }
+    ledge(a, b, 11.55, 12.05, 0, 0.6, STONE);
+    ledge(a, b, 21.8, 22.15, 0, 0.3, STONE);
+  }
   [4, 2, 5].forEach((k, i) => F.wall([-52 + i * 4, 3.4, -99.9], [-49.6 + i * 4, 3.4, -99.9], 3.4, L.posters[k]!, { cell: 5 }));
   box(-25.1, -23.6, 31.6, 33, -190, -100, STONE);
   box(-64, -23.6, 31.6, 33, -100.9, -99.6, STONE);
@@ -981,6 +999,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(bx - 0.3, bx + 0.3, 2.8, 3.0, bz + 0.3, bz + 1.1, tyre);
     slab(bx - 0.85, bx + 0.85, 2.6, 4.3, bz + 1.3, bz + 3.0, col("#c8423a"));
     slab(bx - 0.88, bx + 0.88, 3.3, 3.6, bz + 1.27, bz + 3.03, col("#f0b84a"));
+    // (A lid, two straps over it, and the stand's mark: a ball.)
+    box(bx - 0.94, bx + 0.94, 4.3, 4.62, bz + 1.22, bz + 3.08, col("#8e2f2a"));
+    for (const x of [bx - 0.5, bx + 0.5]) slab(x - 0.09, x + 0.09, 2.62, 4.68, bz + 1.2, bz + 3.1, col("#20242c"));
+    T.add(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 14).rotateX(Math.PI / 2), col("#f3e6cc"), at(bx, 3.95, bz + 3.04));
+    T.add(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12).rotateX(Math.PI / 2), col("#d9722e"), at(bx, 3.95, bz + 3.08));
     casters.push({ pole: [bx, bz + 2], h: 4.3, r: 1.2 });
     const [sx, sz] = [-10.9, -9];
     for (const z of [sz - 1.5, sz + 1.5]) T.add(new THREE.TorusGeometry(0.55, 0.14, 4, 12).rotateY(Math.PI / 2), tyre, at(sx, 0.7, z));
