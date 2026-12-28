@@ -30,6 +30,7 @@ import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
+import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
@@ -172,6 +173,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
         a.finish(d, 1 / 60, i === 0);
       }
+      coat(a.root);
       return [a, m] as const;
     };
     return { dressed, d };
