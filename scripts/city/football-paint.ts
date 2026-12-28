@@ -4,13 +4,13 @@ import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
-import { leaves, pigskin, word } from "./corner-road";
+import { pigskin, word } from "./corner-road";
 import { chalkPlays } from "./street-catch";
 import { chalkFront } from "./street-front";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
-export const FIELD_AREA: Area = { x0: -92, z0: -266, w: 372, d: 302 };
+export const FIELD_AREA: Area = { x0: -92, z0: -266, w: 372, d: 318 };
 const [ROAD, WALK, PAINT] = ["#fff", "#a8a8a8", "#545454"];
 
 /** The ground: second sheet as on Coral Street (white road, two thirds pavement, one third smooth paint). */
@@ -61,17 +61,14 @@ export function fieldGround(): Atlas {
     chalkFront(c, "field");
     // Behind where one arrives (he stands at z 33), the lower half of an upright picture: the end of a playing field painted
     // on the tar, big enough for a phone. A yard line, its number, hash marks; an iron drain and leaves. Worn.
-    c.fillStyle = "rgba(239,232,214,0.82)";
+    c.fillStyle = "rgba(239,232,214,0.55)";
     c.fillRect(-11.4, 35, 22.8, 0.9);
     for (let z = 36.6; z <= 48; z += 1.8) for (const x of [-4.4, 4.8]) c.fillRect(x, z, 2.2, 0.55);
-    big("40", 1.5, 39.6, 7, "rgba(239,232,214,0.82)");
-    c.fillStyle = "rgba(63,57,55,0.75)";
-    for (let i = 0; i < 260; i++) c.fillRect(-6 + rnd() * 15, 35 + rnd() * 9, 0.2 + rnd() * 0.5, 0.15 + rnd() * 0.3);
+    big("40", 1.5, 39.8, 6, "rgba(239,232,214,0.5)");
     c.fillStyle = "#121014";
     c.fillRect(7.4, 29, 2.6, 3.6);
     c.fillStyle = "#6a635a";
     for (let i = 0; i < 6; i++) c.fillRect(7.7, 29.35 + i * 0.55, 2, 0.24);
-    leaves(c, roll(61), 31);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
     // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
