@@ -21,6 +21,7 @@ import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
+import { HOME_GROUND, HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
@@ -33,7 +34,6 @@ import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
-import { hisRoom } from "./his-room";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
@@ -110,7 +110,10 @@ interface Stand {
   voices(): { id: string; x: number; y: number; z: number }[];
   home(): FromHome | null;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
-  inside(on: boolean): void;
+  /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
+  inside(on: boolean, theirs?: THREE.Object3D): void;
+  /** The line of sight through a point of the picture (-1..1 each way). */
+  ray(x: number, y: number): THREE.Ray;
   /** The parts of `move`, for measuring them one by one (`live.parts`). */
   street(t: number): void;
   people: readonly ((t: number, dt: number) => void)[];
@@ -446,9 +449,16 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         .map(([id, sp]) => ({ id, x: roverOf[id]?.position.x ?? sp![0], y: sp![1] + 7.1, z: roverOf[id]?.position.z ?? sp![2] })),
       ...Object.entries(SAY_AT).map(([id, [x, y, z]]) => ({ id, x, y, z })),
     ],
-    inside(on) {
+    ray(x, y) {
+      const r = new THREE.Raycaster();
+      r.setFromCamera(new THREE.Vector2(x, y), cam);
+      return r.ray;
+    },
+    inside(on, theirs) {
       street.visible = !on;
-      if (room) room.visible = on;
+      if (room) room.visible = on && !theirs;
+      if (theirs && theirs.parent !== scene) scene.add(theirs);
+      if (theirs) theirs.visible = on;
       if (!on) {
         cam.near = 0.5;
         frame();
@@ -582,7 +592,7 @@ if (LIVE) {
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks. */
   /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
-const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
+const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
   const round = { side: 0 };
@@ -662,8 +672,39 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   const enter = (door: string) => {
     me.knock = 0;
     if (door === "DRIP SHOP") through(true);
+    else if (door === "YOUR PLACE") void goHome();
     else visit(door as Room);
   };
+  /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
+  let home: Home | null = null, homing = false;
+  const goHome = async () => {
+    if (homing) return;
+    homing = true;
+    me.wait = true;
+    try {
+      home ??= await buildHome(now.night, (o) => o);
+      home.group.position.set(...ROOM_AT);
+      through(true, true);
+    } catch (e) {
+      (window as { SAY?: (w: string) => void }).SAY?.(`YOUR PLACE did not open: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    homing = false;
+  };
+  /** A tap (no drag) on something in his place says what it is. */
+  let downAt: [number, number, number] | null = null, told = 0;
+  cv.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY, e.timeStamp]));
+  cv.addEventListener("pointerup", (e) => {
+    const d = downAt;
+    downAt = null;
+    if (!me.home || !home || !d || e.timeStamp - d[2] > 250 || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 10) return;
+    const b = cv.getBoundingClientRect();
+    const t = home.tap(now.ray(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2));
+    if (!t) return;
+    sign.textContent = t.says.join(": ");
+    sign.style.opacity = "1";
+    clearTimeout(told);
+    told = window.setTimeout(() => (sign.style.opacity = "0"), 4000);
+  });
   /**
    * Into a room that is a screen of its own, and back out: the picture goes dark, the street stands still behind it, the room opens over
    * it; its Out or Back button shuts it and he stands outside the door, facing the street.
@@ -715,7 +756,6 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     try {
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(host, () => void back());
-      else if (room === "YOUR PLACE") void hisRoom(host, () => void back(), now.night).then(opened, failed);
       else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
       else void freshCuts(host, (c) => void back(c), barber ?? {}).then(opened, failed);
     } catch (e) {
@@ -728,7 +768,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
   const talk = (t: number) => {
-    const at = me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
+    const at = me.home ? [] : me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
     const seenNow = new Set<string>();
     let busy = Object.values(heard).some((h) => h.show === "pass");
@@ -780,15 +820,16 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   };
   /** Through DRIP SHOP's door, in or out: the picture goes dark for a moment, and he stands on the other side. */
   const dim = document.createElement("div");
-  const through = (inn: boolean) => {
+  const through = (inn: boolean, his = false) => {
     ghostOff();
-    const [x, z, heading] = inn ? IN_AT : OUT_AT;
+    const leaving = me.home && !inn;
+    const [x, z, heading] = inn ? (his ? HOME_IN : IN_AT) : leaving ? ROOMS["YOUR PLACE"] : OUT_AT;
     sound.life("door", 0, 0.1);
     sound.room(inn ? "DRIP SHOP" : null);
-    Object.assign(me, { shop: inn, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
+    Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
     // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
     hand!.look(inn ? heading : Math.PI + 1.2);
-    now.inside(inn);
+    now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();
     sign.style.opacity = "0";
@@ -843,7 +884,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     if (want > 0.05 && dt > 0) {
       me.heading = turned(me.heading, way, want, dt);
       const pace = Math.min(want, 6.5);
-      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, SHOP);
+      const [x, z] = walk(me.x, me.z, Math.sin(way) * pace * dt, Math.cos(way) * pace * dt, [], round, me.home ? HOME_GROUND : SHOP);
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
@@ -856,7 +897,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
     const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
     now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
-    const rack = rackAt(me.x, me.z);
+    const rack = me.home ? null : rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
       cards(rack);
@@ -953,7 +994,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       await new Promise((ok) => setTimeout(ok, 30));
       try {
         const next = await stand(!now.night);
-        if (me.shop) next.inside(true);
+        if (me.shop) next.inside(true, me.home ? home?.group : undefined);
         next.move(hour(), 0);
         const old = now;
         now = next;
@@ -989,7 +1030,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
         walking = !walking;
         try {
           const next = await stand(now.night);
-          Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null, shop: false, rack: "" });
+          Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null, shop: false, home: false, rack: "" });
           hand!.look(Math.PI);
           shelf.style.display = "none";
           hush();
