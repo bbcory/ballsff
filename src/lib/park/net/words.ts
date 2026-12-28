@@ -56,9 +56,14 @@ export class ParkWords {
       this.stuckAt = now;
       if (s.k >= 0) this.everPlayed = true;
     }
+    // This phone ran the game and was put away: it has handed it over and doesn't yet know who took it. No name to give.
+    if (s.host < 0) return s.over ? "" : "Getting back into the game…";
     if (was && !s.over) {
       // (A later round on the same phone is that phone keeping the game: nobody dropped and nothing moved.)
-      if (s.round !== was.round && s.round > 1 && s.host !== was.host) {
+      if (s.round !== was.round && s.round > 1 && s.host !== was.host && was.host < 0) {
+        // (Back from being away: somebody else has it.)
+        if (s.host !== this.seat) this.tell(`You were away. ${this.name(s.host)}'s phone runs the game now.`, now);
+      } else if (s.round !== was.round && s.round > 1 && s.host !== was.host) {
         // (Somebody who put the app away, paused or left said so himself: he "stepped away", his phone didn't drop.)
         const old = s.away[was.host]
           ? `${this.name(was.host)} stepped away.`
