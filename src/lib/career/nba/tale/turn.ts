@@ -6,12 +6,14 @@ import type { CareerSave } from "../../contract";
 import { opensNext, seasonOf } from "../../tale/season";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { BARBER, bell, by, chose, dell, dellHere, dez, DEZ, door, echo, hurt, junie, JUNIE, just, lou, losing, over, PAINTER, par, PARENT, pike, PIKE, pts, quade, QUADE, quietly, renner, RENNER, scene, season, seen, since, summer, sunny, SUNNY, tagsOf, talks, TAPE, tay, THEN, vance, VANCE, won } from "./kit";
-import { chair, chapterIs, club, dezNear, homeClub, just as filed, L, nowAvg, ofBest, rennerHere, seasonsAvg, slump, sunnyHere, sunnyTeam, thisYear } from "./league";
+import { chair, chapterIs, club, dezNear, homeClub, just as filed, L, nowAvg, ofBest, rennerHere, rennerOut, seasonsAvg, slump, sunnyHere, sunnyTeam, thisYear } from "./league";
 import { act as narr, all, any, first, LOU, mark, near, not, note, pick, rate, say, TAY, W } from "./read";
 import { nameDoors } from "./name";
 import { BELL, game, worldOf } from "./world";
 
 const { part, person, town } = tagsOf("turn", "again", "last");
+/** The court's own story runs over the chapters around this one. */
+const GROUND = ["name", "turn", "again", "last"] as const;
 const MAN = "A man with a brochure", RADIO = "A radio man", CHAIRWOMAN = "The chairwoman", NAME5 = (n: TaleNow) => n.save.player.last;
 const man = by(TAPE), brochure = by(MAN), head = by(CHAIRWOMAN), painter = by(PAINTER), barber = by(BARBER);
 /** Hurt for a long time, this season. */
@@ -27,6 +29,8 @@ const ground: Test = any(mark("ground-pay"), mark("ground-play"), mark("ground-n
 /** He counts for the hall: paid; or the night was played; or the court stays on the ground and the man with the tape has shot one. */
 const stands: Test = any(mark("ground-pay"), all(mark("ground-play"), seen("bulbs.night")), all(mark("on-the-ground"), mark("tape-shot")));
 const losingClub: Test = (n) => { const h = W(n).lg.hist?.slice(-2) ?? [], t = homeClub(n); return t !== undefined && h.length === 2 && h.every((x) => { const r = x.rec?.[t]; return !!r && r[0] < r[1]; }); };
+/** So many seasons have ended since. */
+const ended = (id: string, k: number): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.save.facts.filter((f) => f.k === "season.over" && f.at > x.at).length >= k; };
 const lastOfIt: Test = (n) => { const d = seasonOf(n.tale); return !!d && d.ch === "turn" && opensNext(n.save, d); };
 const second: Test = (n) => { const d = seasonOf(n.tale), at = d?.th["nba.rect"]; return !!d && at !== undefined && d.n > at; };
 /** The first game after the injury; the first good one after the slump; the old building after the trade. */
@@ -55,8 +59,8 @@ export const TURN_MOMENTS: Moment[] = [
       pick("eat", "\"Did you eat?\"", [narr("A long breath."), par("No.")], [near(2, PARENT)]),
     ],
   }),
-  scene("gaspump", "gas", "phone", "between", part(["summer", "open", "turn", "end"], { day: true }), all(filed(5, "trade"), unasked, (n) => W(n).tale?.went?.from === homeClub(n)), {
-    must: true, end: "gone",
+  scene("gaspump", "gas", "phone", "between", part(["summer", "open", "turn", "end"], { day: true }), all(filed(1, "trade"), unasked, (n) => W(n).tale?.went?.from === homeClub(n) && chair(n).pf === undefined), {
+    must: true, hush: ["all.pro.trade"], end: "gone",
     lines: [
       narr("Mr. Pike, on the phone, at a gas pump."), pike("First, thank you. For everything, and I do mean the list of things."),
       pike((n) => `You'll love the ${club(n, W(n).tale?.went?.to)}. They've had a hard few years and they're so ready to share them.`),
@@ -114,7 +118,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("work", "\"Go back to work.\"", [tay("ok"), narr("An hour later, still on the floor:"), tay("going")], [near(1, TAY)]),
     ],
   }),
-  scene("junior", "half", "phone", "between", person(RENNER, ["turn", "end"]), all(low, (n) => chair(n).fired !== undefined), {
+  scene("junior", "half", "phone", "between", person(RENNER, ["turn", "end"]), all(low, rennerOut), {
     end: "called",
     lines: [
       narr("A voice you know, over a gym's echo."), renner("It's me. The. Me."), renner("I've got a junior team. Nine of. Twelve. They don't listen either."),
@@ -136,7 +140,8 @@ export const TURN_MOMENTS: Moment[] = [
   }),
 
   // ================================================================ C. the ground
-  scene("rect", "sign", "talk", "between", town("grounds", ["summer", "open", "turn", "end"], { day: true }), () => true, {
+  // (A year after the man with the tape said "till spring after next".)
+  scene("rect", "sign", "talk", "between", { ...town("grounds", ["summer", "open", "turn", "end"], { day: true }), chapter: GROUND }, any(chapterIs("turn", "again"), all(seen("rectangle.tape"), ended("rectangle.tape", 1))), {
     place: "gym",
     lines: [
       narr("The Cage. A board on the fence, with a date."), lou("Thirty days to say something. Then they say it for you."), narr("Junie, older, is holding the gate."),
@@ -150,7 +155,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("not", "\"Not this year.\"", [junie("Okay."), narr("She lets go of the gate.")], [near(-3, JUNIE)]),
     ],
   }),
-  scene("deed", "key", "talk", "between", town("grounds", ["open", "turn", "end"], { day: true }), all(mark("ground-pay"), since("rect.sign", 4)), {
+  scene("deed", "key", "talk", "between", { ...town("grounds", ["open", "turn", "end"], { day: true }), chapter: GROUND }, all(mark("ground-pay"), since("rect.sign", 4)), {
     place: "office", end: "signed",
     lines: [narr("A lawyer's table. Vance came anyway."), vance("Do you want to own a basketball court? Does anyone? Can you fix it when it cracks? Who has the key?")],
     choices: [
@@ -159,7 +164,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("tay", "\"The rec center holds the key.\"", [tay("me"), tay("oh no"), tay("ok")], [near(3, TAY)]),
     ],
   }),
-  scene("bulbs", "night", "talk", "between", town("grounds", ["summer", "open", "turn", "end"], { day: true }), all(mark("ground-play"), any(summer, over), since("rect.sign", 2)), {
+  scene("bulbs", "night", "talk", "between", { ...town("grounds", ["summer", "open", "turn", "end"], { day: true }), chapter: GROUND }, all(mark("ground-play"), any(summer, over), since("rect.sign", 2)), {
     place: "gym", end: "played",
     lines: [
       narr("Summer, strings of bulbs, the whole street on crates."), bell("i came. it doesn't count. i'm counting it", talks), sunny("I sold wristbands. They're hair ties. Nobody's complained.", (n) => chair(n).nt !== -1),
@@ -170,7 +175,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("junie", "\"Junie takes my spot.\"", [narr("She is already tying her shoes.")], [near(3, JUNIE)]),
     ],
   }),
-  scene("napkins", "garage", "talk", "between", town("grounds", ["open", "turn", "end"], { day: true }), all(mark("ground-name"), since("rect.sign", 4)), {
+  scene("napkins", "garage", "talk", "between", { ...town("grounds", ["open", "turn", "end"], { day: true }), chapter: GROUND }, all(mark("ground-name"), since("rect.sign", 4)), {
     place: "office", end: "printed",
     lines: [brochure((n) => `We love it. The ${NAME5(n)} Garage. Court on the roof. A very good rectangle, up high.`)],
     choices: [
@@ -179,7 +184,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("off", "\"Take my name off.\"", [brochure("It's printed."), narr("A moment."), brochure("It's on the napkins.")], [near(1, LOU)]),
     ],
   }),
-  scene("measured", "bench", "talk", "between", town("grounds", ["open", "turn"], { day: true }), all(second, not(seen("hall.town"))), {
+  scene("measured", "bench", "talk", "between", { ...town("grounds", ["open", "turn"], { day: true }), chapter: GROUND }, all(second, not(seen("hall.town"))), {
     place: "gym", end: "ate",
     lines: [
       narr("The man with the tape is sitting on your bench by the fence, eating."), man("I measured a playground on Tuesday. A little girl helped me hold the end."),
@@ -269,7 +274,7 @@ export const TURN_MOMENTS: Moment[] = [
   quietly("crooked", "unplayed", all(since("crooked.tunnel", 2), not(seen("crooked.after")))),
 
   // ================================================================ E. where it ends up
-  scene("hall", "town", "talk", "between", town("grounds", "end", { day: true }), all(over, second), {
+  scene("hall", "town", "talk", "between", { ...town("grounds", "end", { day: true }), chapter: GROUND }, all(over, second), {
     place: "stage",
     lines: [narr("The town hall. Folding chairs. The garage family from the sign is not here. They were never anybody."), head("Anyone to speak for the rectangle?")],
     choices: [

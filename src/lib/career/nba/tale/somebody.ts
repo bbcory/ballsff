@@ -7,7 +7,7 @@ import type { CareerSave } from "../../contract";
 import { opensNext, seasonOf } from "../../tale/season";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { BARBER, bell, chose, dez, DEZ, door, him, hurt, junie, JUNIE, just, known, losing, lou, me, over, PAINTER, par, PARENT, PERRY, pike, PIKE, pts, quade, QUADE, quietly, renner, RENNER, scene, season, seen, since, stat, summer, sunny, SUNNY, tagsOf, talks, TAPE, tay, THEN, THREE, TWO, vance, VANCE, vs, winning, won } from "./kit";
-import { chair, club, dezNear, hot, just as filed, L, lostRow, phase, rennerHere, sunnyAvg, sunnyHere, sunnyTeam, thisYear, years } from "./league";
+import { chair, club, dezNear, homeClub, hot, just as filed, L, lostRow, phase, rennerHere, sunnyAvg, sunnyHere, sunnyTeam, thisYear, years } from "./league";
 import { act as narr, all, any, first, LOU, mark, near, not, note, pick, rate, say, TAY, W } from "./read";
 import { BELL, bellIn, game, world, worldOf, youIn } from "./world";
 
@@ -108,8 +108,8 @@ export const SOMEBODY_MOMENTS: Moment[] = [
       pick("know", "\"I don't know yet.\"", [...first("a", dez("Good. That's the first sensible thing from your row.", dezNear), say(VET, () => "Good. That's the first sensible thing from your row."))], [rate(1, DEZ)]),
     ],
   }),
-  scene("traded", "gift", "talk", "between", some(["open", "turn", "end"], { day: true, is: ["traded"] }), all(filed(4, "trade"), (n) => W(n).tale?.went?.s === W(n).season), {
-    place: "office",
+  scene("traded", "gift", "talk", "between", some(["open", "turn", "end"], { day: true, is: ["traded"] }), all(filed(1, "trade"), (n) => W(n).tale?.went?.s === W(n).season && W(n).tale?.went?.from === homeClub(n) && chair(n).pf === undefined), {
+    place: "office", must: true, hush: ["all.pro.trade"],
     lines: [
       pike("First, I want to say what a gift."),
       pike((n) => `The growth. The punctuality. We've been so lucky, and the ${club(n, W(n).tale?.went?.to)} are about to be so lucky, and it's effective as of nine this morning.`),
@@ -151,7 +151,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   quietly("traded", "never", all(seen("traded.stool"), not(seen("traded.tunnel")), (n) => W(n).season > (W(n).tale?.went?.s ?? 0) + 1)),
-  scene("lawn", "sold", "phone", "between", some(["open", "turn", "end"], { day: true, chapter: ["somebody", "name", "turn"] }), all(thisYear("coach.fired"), (n) => chair(n).fired === undefined && rennerHere(n)), {
+  scene("lawn", "sold", "phone", "between", some(["open", "turn", "end"], { day: true, chapter: ["somebody", "name", "turn"] }), all((n) => chair(n).fired === undefined && chair(n).let === W(n).season && (chair(n).rt === undefined || chair(n).rt === L(n)?.t)), {
     end: "called",
     do: [door("renner-fired")],
     lines: [
@@ -180,7 +180,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   }),
   scene("sitting", "after", "phone", "after-game", THEN, just("sitting.tonight"), {
     must: true,
-    lines: [...first("how", dez("You were angry in a useful direction, young man.", (n) => pts(n) >= 12), narr("Your parent sends a picture of a plate. Nothing else."))],
+    lines: [...first("how", dez("You were angry in a useful direction, young man.", (n) => pts(n) >= 12), par("(A picture of a plate. Nothing else.)"))],
   }),
   scene("sitting", "again", "moment", "between", THEN, all(since("sitting.tonight", 2), (n) => W(n).pro?.starter === true), {
     place: "locker", end: "back", lines: [narr("You start again. The man who had your spot hands you the warmup top without looking at you.")],
@@ -596,7 +596,15 @@ export const SOMEBODY: TalePack = {
   people: (save) => [who(DEZ, "Dez Hollis"), who(SUNNY, "Sunny Reyes"), who(RENNER, "Coach Renner"), who(VANCE, "Vance"), who(PIKE, "Mr. Pike"), who(QUADE, "Quade"), who(PARENT, save.story.cast.parent ?? "Mom"), who(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!), who(LOU, "Lou"), who(JUNIE, "Junie"), who(BELL, "")],
   moments: SOMEBODY_MOMENTS,
   /** Today's scenes that would tell the same thing a second time. */
-  quiet: [],
+  quiet: ["nba.pro.traded"],
+  /** By his team's games: a season goes on while he is hurt. */
+  part: (save) => {
+    const w = worldOf(save), t = youIn(w)?.t ?? -1;
+    if (w.stage !== "pro" || w.pro?.ph !== "season" || t < 0) return undefined;
+    let [n, all] = [0, 0];
+    for (const g of w.lg.games ?? []) if ((g.h === t || g.a === t) && (g.k ?? "reg") === "reg") (all++, (n += +(g.hs !== undefined)));
+    return all ? n / all : undefined;
+  },
   world: doors,
   game,
   later: {

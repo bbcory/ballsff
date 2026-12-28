@@ -45,6 +45,8 @@ export interface TaleStep {
 }
 
 const MOST = 2;
+/** So many steps what a moment has told isn't told again by another scene. */
+const HUSH = 40;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // ---------------------------------------------------------------- starting one
@@ -90,8 +92,8 @@ export function taleCan(m: Moment, n: TaleNow): boolean {
 // ---------------------------------------------------------------- words
 
 /** Written in the lines by the name the script gave him; every career has its own: filled in here, so that no line can say it wrong. */
-const SCRIPTED: Record<string, string> = { Tay: "tay" };
-const called = (t: string, n: TaleNow): string => t.replace(/\bTay\b/g, (x) => n.tale.people[SCRIPTED[x]!]?.name || x);
+const surname = (x: string | undefined) => (x ? x.slice(x.indexOf(" ") + 1) : "");
+const called = (t: string, n: TaleNow): string => t.replace(/\bTay\b/g, (x) => n.tale.people["tay"]?.name || x).replace(/\bBell\b/g, (x) => surname(n.tale.people["bell"]?.name) || x);
 function speak(lines: TaleLine[], n: TaleNow): Said[] {
   const out: Said[] = [], had = new Set<string>();
   let waits = false;
@@ -115,9 +117,10 @@ const KIND: Record<Moment["kind"], Played["kind"]> = { talk: "scene", faceoff: "
 export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const beats = speak(m.lines, n);
   const who = voices(m);
-  const from = beats.find((b) => b.who === "anon")?.name ?? (who[0] ? (n.tale.people[who[0]]?.name ?? who[0]) : "");
   const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
   const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
+  // (Whoever speaks first, now or in an answer to him. Somebody who would have said something in another career isn't whose message this is.)
+  const from = [...beats, ...(choices ?? []).flatMap((c) => c.then ?? [])].find((b) => b.who === "anon")?.name ?? "";
   return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 
@@ -316,7 +319,7 @@ export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave[
 export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: CareerSave, now: StoryNow, one: boolean, o: TaleStep): CareerSave {
   const { save: told, came } = taleStep(packs, k, save, { ...o, ovr: now.ovr });
   const s = { ...told, story: { ...told.story, cast: apart(packs, told) } };
-  const quiet = new Set(packs.flatMap((x) => x.quiet));
+  const quiet = new Set(packs.flatMap((x) => [...x.quiet, ...x.moments.flatMap((m) => (m.hush && s.tale?.seen[m.id] && s.story.step - s.tale.seen[m.id]!.at < HUSH ? m.hush : []))]));
   const own = s.story.queue.filter((q) => !isTale(q));
   const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, MOST - came);
   return { ...s, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...story.queue.slice(own.length)] } };

@@ -254,6 +254,8 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     case "review":
       return [{ id: "review", kind: "advance", title: "Season's over", note: "Exit meeting, then summer." }];
     case "retire":
+      // (Who has said it was the last one, and has been said goodbye to, is asked about that.)
+      if (w.tale?.bye === save.season || w.tale?.bye === w.season) return [{ id: "retire", kind: "decision", title: "That was the last one", note: `You said so yourself. You're ${p.age}.`, options: [{ id: "done", label: "Retire", note: "It can't be undone." }, { id: "play", label: "One more year after all", note: "Your call, nobody else's." }] }];
       return [{ id: "retire", kind: "decision", title: "One more year?", note: `You're ${p.age}. ${yearsLeft(me, save.season + 1) ? "You're under contract." : "Your deal is up."}`, options: [{ id: "play", label: "Keep playing", note: "The body says maybe. You say yes." }, { id: "done", label: "Retire", note: "Your call, nobody else's. It can't be undone." }] }];
     case "deal":
     case "free":
