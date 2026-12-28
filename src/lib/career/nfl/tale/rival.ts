@@ -193,7 +193,7 @@ export const RIVAL_MOMENTS: Moment[] = [
     ],
     choices: [
       { id: "fix", t: "Fix it. Say thank you.", lines: [emory("It's nothing. It's an inch.")], do: [...nearerTo(2)] },
-      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order quite a lot.")], do: [...nearerTo(0, 2)] },
+      { id: "who", t: "Who else did you tell?", lines: [emory("You first. Then nobody. I thought about the order a lot.")], do: [...nearerTo(0, 2)] },
       { id: "watch", t: "Send him one of his own.", lines: [see("He blinks. Right before he goes, both eyes. It takes you most of a night to find."), emory("Nobody has ever sent me anything back."), emory("Is it both eyes?")], do: [...nearerTo(2, 3), mark("tull.both-eyes")] },
     ],
   },

@@ -27,6 +27,8 @@ import { FRIEND, friendIn, rivalIn, type Road } from "./friend";
 import { namesFor } from "./names";
 
 const worldOf = (s: CareerSave) => s.world as NflWorld;
+/** Old scenes that would tell again what the rookie season tells, or tell it weeks late: marked as already had. */
+const HAD = ["nfl.pro.draft-slide"];
 type Say = string | number | boolean | undefined;
 
 export function door(s: CareerSave, name: string, value?: Say): CareerSave {
@@ -35,6 +37,7 @@ export function door(s: CareerSave, name: string, value?: Say): CareerSave {
   const w = structuredClone(worldOf(s));
   const facts: Fact[] = [];
   if (!open(w, s, name, value, facts)) return s;
+  if (name === "arcade") return { ...s, world: w, story: { ...s.story, seen: { ...s.story.seen, ...Object.fromEntries(HAD.map((id) => [id, { at: 0 }])) } } };
   return { ...s, world: w, ...(facts.length ? { facts: [...s.facts, ...facts.map((f) => ({ ...f, s: w.year, at: s.story.step }))] } : {}) };
 }
 

@@ -12,6 +12,14 @@ const lou = says("lou"), barber = says("barber"), chair = says("chair");
 
 // ---------------------------------------------------------------- what the scenes ask
 
+/** The league's week, and whether his club plays Tull's in it. */
+const week = (n: TaleNow) => W(n).pro?.league.week ?? 0;
+const tullAhead: Test = (n) => {
+  const l = W(n).pro?.league, me = mine(n), him = l?.players.find((x) => x.id === "guy-tull");
+  if (!l?.schedule || !me || me.t < 0 || !him || him.t < 0 || him.t === me.t) return false;
+  return l.schedule.some((g) => g.week === l.week && ((g.h === me.t && g.a === him.t) || (g.a === me.t && g.h === him.t)));
+};
+
 const rookie: Test = (n) => W(n).stage === "pro" && !!W(n).tale?.arcade && pros(n) === 0;
 /** How high he went: the first round, the rounds after it, or the last two and not at all. */
 const pick = (n: TaleNow) => W(n).night?.find((x) => x.me)?.pick;
@@ -24,6 +32,11 @@ const cut: Test = (n) => (mine(n)?.t ?? -1) < 0;
 const made: Test = (n) => !cut(n) && !squad(n);
 const hurt: Test = (n) => (mine(n)?.inj?.w ?? 0) > 0;
 const games = (min: number): Test => (n) => n.games >= min;
+/** The calendar: before the first game is camp, and the season is over when the league says so. */
+const camp: Test = (n) => n.games === 0;
+const over: Test = (n) => (W(n).pro?.league.week ?? 0) >= 23;
+/** One of this chapter's scenes, and then a week before the next: a week never holds two of them. */
+const apart: Test = (n) => Object.entries(n.tale.seen).every(([id, s]) => !id.startsWith("nfl.tape.") || n.step - s.at >= 2);
 const played: Test = (n) => !!n.last && ["att", "car", "tgt", "tkl", "sack", "pd", "snaps"].some((k) => (n.last!.stats[k] ?? 0) > 0);
 const won: Test = (n) => !!n.last?.won;
 
@@ -42,7 +55,10 @@ const iff = (t: Test, l: TaleLine): TaleLine => ({ ...l, if: l.if ? all(t, l.if)
 const a = (id: string, t: string, said: TaleLine[], m?: string, o: Partial<TaleChoice> = {}): TaleChoice => ({ id, t, lines: said, ...(m ? { do: [mark(m)] } : {}), ...o });
 
 type Scene = Omit<Moment, "id" | "thread" | "stage" | "if" | "kind" | "when"> & { if?: Test; kind?: Moment["kind"]; when?: Moment["when"] };
-const scene = (name: string, s: Scene): Moment => ({ kind: "talk", when: "between", ...s, id: `nfl.tape.${name}`, thread: "nfl.tape", stage: ["pro"], if: s.if ? all(rookie, s.if) : rookie });
+const scene = (name: string, s: Scene): Moment => {
+  const base = s.must ? rookie : all(rookie, apart);
+  return { kind: "talk", when: "between", ...s, id: `nfl.tape.${name}`, thread: "nfl.tape", stage: ["pro"], if: s.if ? all(base, s.if) : base };
+};
 const after = (name: string, ago = 1) => saw(`nfl.tape.${name}`, ago);
 
 export const ROOKIE: Moment[] = [
@@ -64,7 +80,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("neighbor", {
-    when: "between", place: "locker", title: "Neighbor", if: after("cheap-tape"),
+    when: "between", place: "locker", title: "Neighbor", if: all(games(1), after("cheap-tape")),
     lines: [
       see("Your locker is next to Crandall's, twelfth season, your position. He is taping a knee that already has tape on it."),
       iff(high, see("His stool is already in front of your locker.")),
@@ -83,7 +99,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("page", {
-    place: "office", title: "What do we do", if: after("neighbor"),
+    place: "office", title: "What do we do", if: all(games(2), after("neighbor")),
     lines: [
       see("That night, the team hotel. Your tablet has the play book on it. A knock."),
       mulgrew("Are we asleep? We're not asleep. Page sixty-two. What do we do."),
@@ -102,15 +118,15 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("fourth-august", {
-    place: "locker", title: "Fourth August", if: after("cheap-tape", 2),
+    place: "locker", title: "Fourth August", if: all(games(1), (n) => !cut(n), after("cheap-tape")),
     lines: [
       see("Lunch, the last table. A man about twenty-six with two plates and a small notebook."),
       sut("Are you using that chair?"),
-      iff(high, sut("You're going to get every first rep. I had three camps of watching men get them.")),
-      iff(high, sut("This is my fourth August. If you were tired at the end of practice, you could be really tired. Nobody would check. You're you.")),
+      iff(high, sut("You get every first rep. I had three camps of watching men get them.")),
+      iff(high, sut("That was my fourth August. If you were tired at the end of practice, you could be really tired. Nobody would check. You're you.")),
       iff((n) => !high(n), sut("I have you down. Everybody gets a line.")),
-      iff((n) => !high(n), see("He shows you the notebook: a name on every line, and under his own, every rep he has had. This camp: nineteen.")),
-      iff((n) => !high(n), sut("This is my fourth August. I've been cut three times and signed back twice.")),
+      iff((n) => !high(n), see("He shows you the notebook: a name on every line, and under his own, every rep he got in camp. Nineteen.")),
+      iff((n) => !high(n), sut("That was my fourth August. I've been cut three times and signed back twice.")),
       iff((n) => !high(n), sut("I need film. Film is reps.")),
     ],
     choices: [
@@ -120,39 +136,33 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("fifty-three", {
-    place: "tunnel", title: "Fifty-three", must: true, if: after("fourth-august"),
+    place: "tunnel", title: "Fifty-three", must: true, when: "event", if: all(camp, after("cheap-tape", 1)),
     lines: [
       see("The last day of camp. Harold is in the hall with a roll of black bags."),
       iff(all(made, high), see("Nobody is coming for you, and everybody in the hall knows you slept.")),
-      iff(all(made, high), sut("Practice squad. It's all right. It's everything but Sunday.")),
-      iff(all(made, high), sut("You weren't worried. What's that like, the night before? I'd like to hear it once.")),
       iff(all(made, (n) => !high(n)), see("Harold takes your helmet. It comes back with your name printed. He hands you the strip of tape, rolled up.")),
       iff(all(made, (n) => !high(n)), harold("Some keep it.")),
-      iff(all(made, (n) => !high(n)), sut("Practice squad. That's all right. It's everything but Sunday.")),
       iff(squad, harold("Keep the tape. You're still tape.")),
-      iff(squad, sut("Welcome. Lunch is the same. The checks aren't.")),
+      iff(squad, see("Your locker stays. Your game check doesn't.")),
       iff(cut, see("Harold peels it off carefully and doesn't throw it away.")),
       iff(cut, harold("I'll hold it a while.")),
-      iff(cut, sut("Don't turn your phone off. Twice it rang before I got to the car.")),
-      iff(made, crandall("Roof's on. For one year.")),
-      iff((n) => !made(n), crandall("Roof's on, neighbor.")),
     ],
   }),
   scene("eleven-days", {
     kind: "talk", place: "home", title: "Eleven days", if: all(after("fifty-three"), cut),
     lines: [
       see("Your parent's kitchen. The phone is on the table, face up. It has been there for every meal."),
-      parent("Is it on? Did you check it's on? I rang it. From the hall. So we'd know."),
+      parent("Is it on? Did you check it's on? I called it. From the hall. So we'd know."),
       see("It rings. It is Sut."),
-      sut("It isn't them. I didn't want you to get up for nothing. Run. Every day. When it's them they ask if you've been running."),
+      sut("It's Sut. From camp. It isn't them. I didn't want you to get up for nothing. Run. Every day. When it's them they ask if you've been running."),
     ],
     choices: [
       a("run", "Run.", [see("Your parent times you from the car with the oven timer.")], "tape.ran"),
-      a("point", "What's the point?", [sut("Then I've rung for nothing."), see("He waits on the line until you have your shoes on.")], "tape.ran"),
+      a("point", "What's the point?", [sut("Then I've called for nothing."), see("He waits on the line until you have your shoes on.")], "tape.ran"),
     ],
   }),
   scene("containers", {
-    kind: "phone", title: "Four containers", if: after("fifty-three"),
+    kind: "phone", title: "Four containers", if: all(after("fifty-three"), (n) => n.games <= 3),
     lines: [
       parent("I froze you four containers. How do I send a container. Do you have a freezer. Do you have an address past Friday."),
     ],
@@ -193,7 +203,7 @@ export const ROOKIE: Moment[] = [
         iff(all(played, (n) => !!n.last?.started), crandall("You stood where I stand. How was the view.")),
         iff(all(played, didIt), crandall("One man, one thing. That's a day.")),
         iff(played, crandall("It's there next week. He's not dead.")),
-        crandall("We had a lovely afternoon, neighbor. Same view."),
+        crandall("We had a nice afternoon, neighbor. Same view."),
       ),
     ],
     choices: [
@@ -290,7 +300,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("sandwich", {
-    place: "home", title: "Lou's board", if: all(games(5), after("not-him", 0)),
+    place: "home", title: "Lou's board", if: all(games(5), after("not-him")),
     lines: [
       see("Lou's stand, chalk in hand."),
       lou("I'll put your name on a sandwich when you've done something twice."),
@@ -314,6 +324,60 @@ export const ROOKIE: Moment[] = [
       a("more", "One more year, then.", [crandall("Whose job do I have it in?"), see("He waits. You both know.")], "tape.one-more"),
       a("stop", "Stop.", [crandall("You'd say that. You'd get the whole room.")], "tape.stop"),
       a("talk", "Want me to talk to them?", [crandall("Talk to them. Who are you going to say you are?")], "tape.talk"),
+    ],
+  }),
+  scene("stool", {
+    when: "between", place: "locker", title: "Neighbor's stool", if: all(games(1), made, after("neighbor"), (n) => !!n.last?.started),
+    lines: [
+      see("Your locker. Crandall has put his stool in front of it."),
+      crandall("Sit on it. Don't say anything about it."),
+      iff(has("tape.card", "tape.copied"), crandall("Line four. Just line four.")),
+      hollings((n) => `${n.save.player.last.slice(0, -1)}. Eleven fifty-two. Two minutes.`),
+      crandall("He's close. He had me wrong till my second contract."),
+    ],
+    choices: [
+      a("sit", "Sit on it.", [crandall("There. Now it's been sat on. I can't have it looking new.")], "tape.sat"),
+      a("stand", "Stay standing.", [crandall("Suit yourself. It's going back where it was."), see("He leaves it where it is.")], "tape.stood"),
+    ],
+  }),
+  scene("film-of-him", {
+    when: "between", place: "office", title: "Do we know this man", if: all(tullAhead, (n) => !!n.tale.people["tull"]),
+    lines: [
+      see("Mulgrew has Tull on the screen. Tull does the thing you both do, very neatly."),
+      mulgrew("Do we know this man?"),
+      mulgrew("He's better at our footwork than we are. Why is that?"),
+      crandall("Because he means it."),
+      emory("I expect you're watching me. I've been watching you. It seemed only fair to say."),
+    ],
+    choices: [
+      a("taught", "He taught me some of it.", [mulgrew("Then why is he still using it and we're not?")], "tape.taught"),
+      a("beat", "He's beatable.", [mulgrew("By who?"), see("He waits for a name. You give yours. He writes it down with a question mark.")], "tape.beatable"),
+    ],
+  }),
+  scene("your-seat", {
+    kind: "phone", when: "between", title: (n) => n.tale.people["friend"]?.name ?? "A text", if: all((n) => week(n) >= 10 && week(n) <= 18, after("seats")),
+    lines: [
+      him("i'm in it"),
+      him("the seat. the real one"),
+      iff(has("tape.called-back"), him((n) => `your ${n.tale.people["parent"]?.name.toLowerCase() ?? "parent"} is next to me and brought a container. into a stadium. they took it`)),
+      iff((n) => !n.tale.marks["tape.called-back"], him("i bought it. it's fine. it's higher up than the other one. you can't see me so don't try")),
+    ],
+    choices: [
+      a("look", "Look up and find them.", [him("DON'T LOOK"), him("ok you looked")], "tape.looked-up"),
+      a("dont", "Don't look.", [him("good. professional."), see("A minute goes by."), him("little bit rude")], "tape.didnt-look"),
+    ],
+  }),
+  scene("last-one", {
+    when: "between", place: "locker", title: "The last one", if: all((n) => week(n) === 18, made, after("neighbor")),
+    lines: [
+      see("Crandall is taping the knee. He stops with the roll in his hand."),
+      crandall("I'm not saying this is it."),
+      crandall("I'm saying watch how I put my stuff away after."),
+      iff(has("tape.one-more"), crandall("And don't be nice out there. If you're nice I'll know what you think.")),
+    ],
+    choices: [
+      a("watch", "I'll watch.", [crandall("Not the whole time. It's a bag and a stool.")], "tape.watched"),
+      a("not", "It isn't.", [crandall("Did I ask you.")], "tape.said-no"),
     ],
   }),
   scene("how-long", {
@@ -348,7 +412,7 @@ export const ROOKIE: Moment[] = [
     ],
   }),
   scene("bags", {
-    when: "event", place: "office", title: "Black bags again", must: true, end: "packed", if: all(games(15), after("neighbor")),
+    when: "event", place: "office", title: "Black bags again", must: true, end: "packed", if: all(over, after("neighbor")),
     lines: [
       see("Monday, the season over. Mulgrew is packing a box."),
       mulgrew("Did we do enough?"),
@@ -372,6 +436,7 @@ export const ROOKIE_LATER: Record<string, string> = Object.fromEntries(
   [
     "tape.asked", "tape.spelled", "tape.over", "tape.level", "tape.fair", "tape.knee", "tape.fast", "tape.look", "tape.dunno", "tape.kept", "tape.why", "tape.ran", "tape.containers", "tape.later-call",
     "tape.first-thanks", "tape.first-enjoyed", "tape.seats-two", "tape.seats-buy", "tape.days", "tape.card", "tape.copied", "tape.liar", "tape.hush", "tape.no-chicken", "tape.tull-nervous", "tape.tull-held", "tape.tull-luck",
+    "tape.sat", "tape.stood", "tape.taught", "tape.beatable", "tape.looked-up", "tape.didnt-look", "tape.watched", "tape.said-no",
     "tape.shop-sheet", "tape.shop-three", "tape.shop-off", "tape.lou-bread", "tape.lou-friend", "tape.one-more", "tape.stop", "tape.talk", "tape.heard", "tape.called-back", "tape.parked",
   ].map((m) => [m, "the rest of the rookie season: the veteran on the roster, Tull's line, the in-game line, the wall"]),
 );

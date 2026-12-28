@@ -205,7 +205,7 @@ export const FRIEND_LATER: Moment[] = [
       see("He's calling from a parking lot. You can hear a trunk close, and then not quite close."),
       him("they took the playbook back. i'd drawn in mine. good drawings"),
       him("four lockers down there's a guy with my number on already. he said sorry. he didn't do anything", { mood: "hurt" }),
-      him("you've still got yours. right? look after it. draw in it a bit"),
+      him("you've still got yours. right? look after it. draw in it some"),
     ],
     choices: [
       { id: "stay", t: "Stay at mine. As long as you like.", lines: [him("i'm going to talk the whole time"), him("i'm telling you now so it's fair")], do: [...nearer(2), mark("friend.stayed-at-yours")] },
@@ -234,7 +234,7 @@ export const FRIEND_LATER: Moment[] = [
     id: "nfl.friend.the-back-door", thread: "friend.quiet", kind: "talk", when: "event", stage: ["pro"], place: "home", title: "The back door",
     if: has("friend.got-on-a-plane"),
     lines: [
-      see("Nobody comes to the door, so you go round the back. The kitchen light is on. He looks at you as if you're late."),
+      see("Nobody comes to the door, so you go around back. The kitchen light is on. He looks at you as if you're late."),
       him("She's asleep. Don't ring the bell."),
       see("He pushes a chair out with his foot. That's all either of you says until it gets light."),
     ],
