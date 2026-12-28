@@ -245,7 +245,7 @@ export const FIVE: Moment[] = [
       him((n) => `${friendAt(n)}. It's four hours from yours. I checked. Twice. In both directions, in case it was shorter one way.`, { if: somewhere, mood: "proud" }),
       see((n) => `${names(n).first} is standing behind the cameras.`, { if: nowhere }),
       him("Sign it. Don't look at me, sign it. I'm fine. I've got a very full day of being fine.", { if: all(nowhere, not(sight)), mood: "hurt" }),
-      him("Sit down. Don't look at me, go and sit down. I'm fine. I've got a very full day of being fine.", { if: all(nowhere, sight), mood: "hurt" }),
+      him(() => "Sit down. Don't look at me, go and sit down. I'm fine. I've got a very full day of being fine.", { if: all(nowhere, sight), mood: "hurt" }),
     ],
     choices: [
       sign("come.close", COME, all(somewhere, near(5)), [see("He folds his own paper in half."), him("Four hours was too far anyway.", { mood: "proud" })], "came"),
