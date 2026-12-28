@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI, Drive } from "@/components/rebuild/athlete/athlete";
+import { speaker } from "./notice";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (x: number) => {
@@ -20,12 +21,15 @@ const FLAT = 0.019;
 const HOLD = 0.2;
 /** His left arm, his right: shoulder blade, arm, forearm, hand, fingers. */
 const ARMS = [BI.clavp, BI.armp, BI.armp + 1, BI.handp, BI.fingp, BI.clavn, BI.armn, BI.armn + 1, BI.handn, BI.fingn] as const;
+const UP = new THREE.Vector3(0, 1, 0);
 const LEGS = [[BI.thighp, BI.footp], [BI.thighn, BI.footn]] as const;
 
 export class Body {
   clock = 0;
   /** Which way of going (arcade-walk.ts GAITS). */
   gait = "";
+  /** How he stands just now. */
+  stand = "i_tall";
   private readonly d = new Drive();
   private first = true;
   private at = { x: 0, z: 0, h: 0 };
@@ -62,6 +66,57 @@ export class Body {
   /** How much of his arms is out for a walk (0 to 1). */
   private loose = 0;
   private readonly swing = [0, 0];
+  private stoodFor = 0;
+  private ran = 0;
+  private n = 0;
+  private next = 7;
+  private rnd(k: number) {
+    return ((Math.imul(this.n * 17 + k, 2246822519) >>> 9) & 1023) / 1023;
+  }
+  /** Nobody touches the thumb: he stands; after a while hands on his hips; and after a long run he wipes his face first. */
+  private idles(dt: number, v: number) {
+    if (v > 1.6) this.ran = Math.min(9, this.ran + dt);
+    else this.ran = Math.max(0, this.ran - dt * 0.35);
+    this.stoodFor += dt;
+    const go = (how: string, secs: number) => ([this.stand, this.next, this.stoodFor, this.n] = [how, secs, 0, this.n + 1]);
+    if (v > 0.06 || Math.abs(this.round) > 0.6) {
+      if (this.stand !== "i_tall") go("i_tall", 6);
+      this.next = Math.max(this.next, this.stoodFor + 5);
+    } else if (this.stand === "i_tall" && this.ran > 5 && this.calm > 0.7) (this.ran = 0), go("i_wipe", 2.6);
+    else if (this.stoodFor > this.next) this.stand === "i_tall" ? go("i_hips", 6 + this.rnd(1) * 5) : go("i_tall", 8 + this.rnd(2) * 8);
+  }
+  private look = 0;
+  private lookV = 0;
+  private to = 0;
+  private until = 2;
+  /** His head: at whoever talks to him, round about while he stands, into the curve while he goes. */
+  private head(dt: number, v: number) {
+    const { ath } = this;
+    const h = ath.root.rotation.y;
+    const s = speaker(ath.root.position.x, ath.root.position.z);
+    const at = s ? near(Math.atan2(s.x - ath.root.position.x, s.z - ath.root.position.z) - h) : 9;
+    this.until -= dt;
+    if (Math.abs(at) < 1.7 && v < 1.4) this.to = clamp(at, -1.15, 1.15);
+    else if (v > 0.1) this.to = clamp(this.round * 0.11, -0.6, 0.6);
+    else if (this.until < 0) {
+      // (Somewhere, and back to straight ahead in between.)
+      this.n++;
+      this.to = this.to === 0 ? (this.rnd(3) - 0.5) * 1.5 : 0;
+      this.until = 1.4 + this.rnd(4) * 3;
+    }
+    if (this.first) [this.look, this.lookV] = [0, 0];
+    const w = v > 0.1 ? 11 : 6;
+    for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 90) {
+      const q = Math.min(left, 1 / 90);
+      this.lookV += (w * w * (this.to - this.look) - 2 * w * this.lookV) * q;
+      this.look += this.lookV * q;
+    }
+    if (Math.abs(this.look) < 0.003) return;
+    for (const [b, k] of [[BI.chest, 0.1], [BI.neck, 0.35], [BI.head, 0.55]] as const) {
+      ath.bones[b]!.rotateOnWorldAxis(UP, this.look * k);
+      ath.bones[b]!.updateWorldMatrix(false, true);
+    }
+  }
   private hang() {
     const { ath } = this;
     ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: true, clock: 0, seed: this.seed });
@@ -142,7 +197,7 @@ export class Body {
       al: this.side,
       low: false,
       ball: false,
-      stand: "i_tall" as never,
+      stand: this.stand as never,
       snap: this.first,
       clock: this.clock,
       seed: this.seed,
@@ -154,9 +209,11 @@ export class Body {
     ath.root.updateMatrixWorld(true);
     if (v < 0.03 && Math.abs(this.round) < 0.1) this.calm += dt;
     else this.calm = 0;
-    if (this.calm > 0.5) this.keepArms();
+    if (this.calm > 0.5 && this.stand === "i_tall" && this.stoodFor > 0.8) this.keepArms();
+    this.idles(dt, v);
     this.stands(dt, v);
     this.arms(dt, v);
+    this.head(dt, v);
     this.first = false;
   }
 
