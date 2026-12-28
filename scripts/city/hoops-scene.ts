@@ -7,8 +7,9 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
-import { GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
+import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
+import { daylight, whenDark } from "./town-day";
 import { takeSolids, takeSolidsSoft } from "./solids";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
@@ -63,7 +64,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     { at: [24, 12, -46], c: c3(2.2, 0.75, 0.45), r: 11 },
   ];
   const k = tools({ night, rnd: roll(411), lamps });
-  const { F, C, G, L, K, M, box, tube, bar, ball, block, mid, flats, ledge, slab, post, palm, fence, hoop, flood, slung, halos, casters } = k;
+  const { F, C, G, L, K, M, box, tube, bar, ball, block, mid, flats, ledge, slab, post, palm, fence, leaf, hoop, flood, slung, halos, casters } = k;
   const STONE = col("#e6dccb");
   const iron = col("#24506a");
 
@@ -98,7 +99,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
   await rest();
   G.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
-  if (night) halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
+  halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
   // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
   const [ry, rr2] = [10, 0.95];
   await rest();
@@ -145,7 +146,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   for (const z of [-40, -58, -76]) {
     slab(-19.7, -18.3, 0.5, 1.2, z - 0.8, z + 0.8, col("#2b2f36"));
     slab(-19.6, -18.4, 1.2, 1.26, z - 0.7, z + 0.7, k.paleBulb, { glow: c3(7, 5, 2.4), dayGlow: c3(0.6, 0.58, 0.5) });
-    if (night) halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
+    halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
   }
   // The painter's ladder and tins stay by day: the wall is new since this morning.
   ladderStands(!night);
@@ -187,7 +188,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   G.wall([40.2, 5.4, -39.4], [45, 5.4, -39.4], 2.9, M.next, { cell: 9 });
   await rest();
   for (const x of [40.4, 44.8]) tube(x, -39.6, 0.5, 8.2, 0.09, 0.09, col("#2b2f36"));
-  tube(18.2, -30, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
+  tube(BIN.x, BIN.z, 0.5, 3.6, 0.7, 0.55, col("#3f6b57"));
   // The Cage: high wire, white poles, the letters lit over its front, the boss's board by the gate.
   const T18 = 18;
   await rest();
@@ -203,11 +204,11 @@ export async function street(o: PlaceOptions): Promise<Place> {
   bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
   bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
   await rest();
-  fence([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
+  leaf([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
   await rest();
   G.wall([cx0 + 1, 12.6, cz1 + 0.5], [cx0 + 21, 12.6, cz1 + 0.5], 5.4, M.cage, { cell: 6, tint: c3(1.8, 1.7, 1.6), glow: c3(5.4, 1.7, 0.9) });
   box(cx0 + 0.8, cx0 + 21.2, 12.4, 18.2, cz1 - 0.1, cz1 + 0.4, col("#14161f"));
-  if (night) halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
+  halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
   await rest();
   G.wall([cx0 - 0.25, 4, -83], [cx0 - 0.25, 4, -71], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
   await rest();
@@ -219,7 +220,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   hoop((cx0 + cx1) / 2, cz1 - 5, -1);
   // (At night the light stands in it like water: seen from the Square, it is the one white thing in the part.)
-  if (night) for (const [x, z, sz] of [[40, -62, 46], [66, -70, 46], [48, -96, 46], [30, -74, 30]] as const) halos.push({ at: [x, 11, z], size: sz, kind: 0, c: c3(0.2, 0.24, 0.32) });
+  for (const [x, z, sz] of [[40, -62, 46], [66, -70, 46], [48, -96, 46], [30, -74, 30]] as const) halos.push({ at: [x, 11, z], size: sz, kind: 0, c: c3(0.2, 0.24, 0.32) });
   await rest();
   for (const [x, z] of [[cx0 + 1, cz1 - 1], [cx0 + 1, cz0 + 1], [cx1 - 1, cz1 - 1], [cx1 - 1, cz0 + 1]] as const) flood(x, z, 38, (cx0 + cx1) / 2, (cz0 + cz1) / 2, 19);
   // Behind it the back of a street: brick, stairs, a tank.
@@ -254,29 +255,88 @@ export async function street(o: PlaceOptions): Promise<Place> {
 
   // ── far off: the arena over the roofs, low houses, the hills behind ──
   for (let i = 0; i < 20; i++) {
-    const at = (a: number, r: number, y: number): V3 => [150 + Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
+    const at = (a: number, r: number, y: number): V3 => [Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
     const [a, b] = [(i / 20) * Math.PI * 2, ((i + 1) / 20) * Math.PI * 2];
     const u = (i % 5) / 5;
     G.quad(at(b, 176, 0), at(a, 176, 0), at(a, 192, 84), at(b, 192, 84), k.sub(M.arena, u, u + 0.2), { cell: 90, glow: c3(2.6, 2.2, 1.5) });
     G.quad(at(b, 192, 84), at(a, 192, 84), at(a, 60, 112), at(b, 60, 112), k.sub(M.arena, 0, 0.1, 0.93, 0.99), { cell: 90 });
   }
-  if (night) for (const x of [-20, 90, 220, 320]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
+  for (const x of [-170, -60, 70, 170]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
+  // The arena, straight ahead at the end of the street. As a landmark: a cream roof edge, a glass front with the light on inside, steps, flags and two banners (a step paler, being far).
+  const pale = (hex: string, by = 0.45) => col(hex).lerp(col("#99b8e0"), by);
+  const round = (top: number, bottom: number, y0: number, y1: number, c: THREE.Color, more: Parameters<typeof k.T.add>[3] = {}, from = 0, arc = Math.PI * 2) =>
+    k.T.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, arc < 6 ? 22 : 40, 1, true, from, arc), c, new THREE.Matrix4().compose(new THREE.Vector3(0, (y0 + y1) / 2, -560), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.62)), more);
+  const rim = (r: number, a: number, y: number): V3 => [Math.sin(a) * r, y, -560 + Math.cos(a) * r * 0.62];
+  round(198, 196, 83, 90, pale("#f3e6cc", 0.25));
+  // (A ring of light along the roof edge after dark.)
+  round(199.5, 199.5, 89, 92.5, pale("#f3e6cc", 0.2), { glow: c3(5.5, 3.8, 1.6), dayGlow: c3(1.0, 0.92, 0.78) });
+  // Glass in three heights, a third less bright toward the ground, so the ring of light on the roof wins.
+  const front = (y: number) => 178.5 + ((y - 7) / 39) * 8;
+  for (const [y0, y1, lit] of [[7, 19, 0.66], [19, 32, 0.82], [32, 46, 1]] as const)
+    round(front(y1), front(y0), y0, y1, pale("#ffd690", 0.15), { glow: c3(1.25 * lit, 0.78 * lit, 0.32 * lit), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+  // People inside, dark against the light, on each of the three floors.
+  for (let i = 0; i < 33; i++) {
+    const floor = [7, 21.2, 34.2][i % 3]!;
+    const tall = 6 + ((i * 7) % 4) * 0.5;
+    const [x, , z] = rim(front(floor + 4) + 1.8, -0.62 + i * 0.038 + Math.sin(i * 5.3) * 0.016, 0);
+    slab(x - 1.3, x + 1.3, floor, floor + tall, z - 0.2, z + 0.2, pale("#27324f", 0.15));
+    slab(x - 0.8, x + 0.8, floor + tall + 0.3, floor + tall + 2.1, z - 0.2, z + 0.2, pale("#27324f", 0.15));
+  }
+  round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
+  // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
+  for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
+  for (let a = -1.15; a <= 1.16; a += 0.115) bar(rim(179.5, a, 7), rim(187.5, a, 46), 0.7, pale("#27324f", 0.3));
+  for (const [y, z] of [[0, -436], [2.4, -440], [4.8, -444]] as const) slab(-38, 38, y, y + 2.4, z - 6, z, pale("#cfc6b4"));
+  // Its doors at the head of the steps, lit from inside, and the forecourt from the street up to them.
+  for (const x of [-18, 0, 18]) {
+    slab(x - 6.5, x + 6.5, 7.2, 22, -449, -445.6, pale("#27324f", 0.2));
+    k.T.add(new THREE.BoxGeometry(9, 12, 0.6), pale("#ffd690", 0.1), new THREE.Matrix4().makeTranslation(x, 13.2, -445.4), { glow: c3(3.0, 1.9, 0.8), dayGlow: c3(1.2, 0.95, 0.6) });
+  }
+  slab(-30, 30, -0.35, 0.02, -440, -190, pale("#b9ae9c", 0.15));
+  for (let i = 0; i < 7; i++) {
+    const [x, y, z] = rim(190, -1.2 + i * 0.4, 90);
+    bar([x, y, z], [x, y + 26, z], 0.6, pale("#e8e4da", 0.2));
+    slab(x, x + 15, y + 17, y + 26, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2));
+  }
+  for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
+    const [x, , z] = rim(196, a, 0);
+    slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2));
+    slab(x - 10, x + 10, 60, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
+  }
+  await rest();
+  // Houses in front of it and beside: each its own colour (warm in the sun, cool in the shade), a cornice, now and then a water tank.
+  let nth = 0;
   const far = (x0: number, x1: number, z: number, h: number, i: number, deep = 40) => {
-    F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
-    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+    const step = z > -260 ? 0.08 : z > -450 ? 0.25 : 0.45;
+    const warm = ["#e6c9a8", "#d8765c", "#c9a060"][nth % 3]!, cool = ["#7f9aa6", "#3f8a8e", "#8b93a8"][(nth + 1) % 3]!;
+    const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(warm), 0.55);
+    F.wall([x0, 0, z], [x1, 0, z], h, L.farBlock[i % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint });
+    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(i + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: new THREE.Color(1, 1, 1).lerp(new THREE.Color(cool), 0.7) });
+    slab(x0 - 1.4, x1 + 1.4, h, h + 2.2, z - deep, z + 1.4, pale(nth % 2 ? "#f3e6cc" : "#a5533c", step));
+    slab(x0 + 2, x0 + (x1 - x0) * 0.45, h + 2.2, h + 6, z - deep * 0.7, z - 4, pale(cool, step));
+    if (nth % 3 === 0) {
+      const [tx, tz] = [x1 - 9, z - 10];
+      for (const dx of [-3, 3]) bar([tx + dx, h + 2, tz], [tx + dx, h + 9, tz], 0.4, pale("#6a6c72", step));
+      k.T.add(new THREE.CylinderGeometry(5, 5, 9, 10), pale("#8a5a44", step), new THREE.Matrix4().makeTranslation(tx, h + 13.5, tz));
+      k.T.add(new THREE.ConeGeometry(5.6, 3.4, 10), pale("#6d4a35", step), new THREE.Matrix4().makeTranslation(tx, h + 19.7, tz));
+    }
+    nth++;
   };
   await rest();
-  far(-90, -40, -230, 44, 0);
+  // (None of them in the way: the street runs straight at the arena's doors.)
+  far(-150, -104, -230, 44, 0);
   await rest();
-  far(-60, -26, -300, 58, 1);
+  far(-138, -100, -300, 34, 1);
   await rest();
-  far(-24, 6, -420, 40, 0);
+  far(100, 136, -240, 30, 1);
   await rest();
-  far(28, 70, -240, 34, 1);
+  far(118, 154, -292, 24, 0);
   await rest();
-  far(-170, -90, -520, 96, 0, 70);
+  far(160, 198, -236, 38, 1);
   await rest();
-  far(-60, 0, -700, 70, 1, 70);
+  far(-330, -250, -520, 96, 0, 70);
+  // (The lot with the fences has a floor: they stood on nothing seen from far off.)
+  slab(26.6, 84, -0.3, 0.45, -188, -126, col("#a48f72"));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, -10, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
   await rest();
   hill(-700, -2600, 1100, 230, 400, "#34605a");
@@ -414,7 +474,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined));
+  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   return made;
 }
 
@@ -494,7 +554,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   G.wall([22.6, 0.9, -18.4], [26.4, 0.9, -18.4], 5, M.winner, { cell: 9 });
   bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
   ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
-  if (night) {
+  {
     halos.push({ at: [22.4, 18.8, -44], size: 9, kind: 0, c: c3(1, 0.64, 0.28) }, { at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
     beams.push({ from: [25.6, 11, -44], to: [6, 0.4, -44], r0: 5, r1: 13, c: c3(0.75, 0.48, 0.2) });
   }
@@ -569,10 +629,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   slung([-14, 24, -199], [44, 24, -199], 4, 20);
   const boats: [number, number, number][] = [[-30, -640, 26], [60, -900, 22], [-90, -1300, 20], [200, -560, 28]];
   await rest();
-  for (const [x, z, s] of boats)
-    if (!night) C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
-    else halos.push({ at: [x, seaY(z) + 9, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
-  if (!night) ([[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [-14, 38, -230, 2.2]] as const).forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), sway: [0.25, 0.25] }));
+  for (const [x, z, s] of boats) {
+    C.wall([x - s * 0.33, seaY(z), z], [x + s * 0.33, seaY(z), z], s, K.sail, { cell: 99, k: 1.2, sway: [0.05, 0.05] });
+    halos.push({ at: [x, seaY(z) + 9, z], size: 3, kind: 2, c: c3(1.0, 0.8, 0.5) });
+  }
+  ([[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [-14, 38, -230, 2.2]] as const).forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), flatNight: c3(0.03, 0.045, 0.09), sway: [0.25, 0.25] }));
   const hill = (x: number, z: number, w: number, h: number, d: number, c: string) => k.T.add(new THREE.IcosahedronGeometry(1, 2), col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, seaY(z) - 3, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)));
   await rest();
   hill(1300, -2900, 1500, 200, 400, "#2a4f4a");
@@ -581,7 +642,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   await rest();
   hill(-300, -3600, 800, 120, 300, "#3a625c");
   await rest();
-  farShore({ night, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
+  farShore({ night: true, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
@@ -728,9 +789,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 40, from: [-2.4, 6.2, 33], to: [3.4, 7.2, -60], you: [-6.8, 0, 14, Math.PI - 0.5] }, tall: { fov: 64, from: [-2, 5.4, 33], to: [5, 11, -46], you: [-3.2, 0, 14, Math.PI - 0.4] } },
   });
   const moon = new THREE.Vector3(...MOON).normalize();
-  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
+  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), tint: daylight.tint, streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
   // (Moths at the lamp over the arch.)
-  if (night) p.group.add(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t));
+  p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   takeSolids(p.group, GYM_ST);
   return p;
 }

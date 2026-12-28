@@ -686,7 +686,7 @@ function SeasonAndResult({
               })()
             : streak > 2
               ? `${streak} straight`
-              : " "}
+              : "\u00a0"}
         </p>
         <div className="g-bar mx-auto mt-2 max-w-xs">
           <i style={{ width: `${(Math.min(i, games.length) / games.length) * 100}%` }} />

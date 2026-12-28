@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { softened, softly, unpack } from "./soft";
+import { flat, softened, softly, unpack } from "./soft";
 import { bake } from "./soft-bake";
 
 const open = (b: Uint8Array) => { const u = gunzipSync(b); return unpack(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer); };
@@ -22,9 +22,24 @@ describe("dark in the corners", () => {
   it("the street's file opens, and is small enough to come beside everything else", () => {
     const b = readFileSync(new URL("../../public/rebuild-data/city/soft-coral.bin", import.meta.url));
     expect(b.length).toBeLessThan(600_000);
+    // (A street half built, or walls taken for wire, made a file half as big.)
+    expect(b.length).toBeGreaterThan(250_000);
     const { head, fine, coarse } = open(b);
     expect(fine.length).toBe(head.n[0] * head.n[1] * head.n[2] * 2);
     expect(coarse.length).toBe(head.m[0] * head.m[1] * head.m[2] * 4);
+  });
+  it("lies flat in a picture any phone can hold, every cell in its place", () => {
+    for (const street of ["coral", "hoops-street", "hoops-gym", "field", "drip", "home", "pack", "shoe-wide", "shoe-up"]) {
+      const s = open(readFileSync(new URL(`../../public/rebuild-data/city/soft-${street}.bin`, import.meta.url))), f = flat(s), [n, m] = [s.head.n, s.head.m];
+      expect(Math.max(f.w, f.h), street).toBeLessThanOrEqual(2048);
+      expect(f.data.length, street).toBe(f.w * f.h * 4);
+      for (const [x, y, z] of [[0, 0, 0], [n[0] - 1, n[1] - 1, n[2] - 1], [3, 7, 11], [n[0] >> 1, n[1] >> 1, n[2] >> 1]] as const) {
+        const at = ((Math.floor(y / f.row[0]) * n[2] + z) * f.w + (y % f.row[0]) * n[0] + x) * 4;
+        expect(f.data[at], `${street} ${x} ${y} ${z}`).toBe(s.fine[((z * n[1] + y) * n[0] + x) * 2]);
+      }
+      const [x, y, z] = [m[0] - 1, m[1] - 1, m[2] - 1];
+      expect(f.data[((f.down + Math.floor(y / f.row[1]) * m[2] + z) * f.w + (y % f.row[1]) * m[0] + x) * 4]).toBe(s.coarse[((z * m[1] + y) * m[0] + x) * 4]);
+    }
   });
   it("is the last thing a shader does, once a material", () => {
     const [v, f] = softened("void main() { gl_Position = vec4(1.0); }", "void main() { if (true) { } gl_FragColor = vec4(1.0); }");

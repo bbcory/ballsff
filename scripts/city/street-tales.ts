@@ -77,6 +77,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
   // Up on the balcony over his own door, on the phone, with him down on the pavement.
   "YOUR PLACE": {
     sign: "YOUR PLACE",
+    // ("The night before your first game.")
+    evening: true,
     mark: [-20.6, 21.6, -25.6],
     him: { x: -17.2, z: -24.6, turn: -R },
     near: 6.5,
@@ -113,7 +115,7 @@ export function phone(ath: Athlete, head = false): THREE.Mesh {
   return m;
 }
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
-export interface Cast { step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
+export interface Cast { room: TownRoom; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
 const [CREAM, CORAL, SAND, TEAL] = ["#f3e6cc", "#e8735a", "#d8c39a", "#1f8f95"];
 const from = (id: string, more: Partial<FullPerson>): FullPerson => ({ ...FULL.find((p) => p.id === id)!, ...more });
 const CAST: Partial<Record<TownRoom, { at: [number, number, number, number]; who(home: FromHome | null): FullPerson; instead?: string; /** What stands there with them, on the ground. */ with?(): THREE.Object3D }>> = {
@@ -152,7 +154,7 @@ export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D,
     thing.rotation.y = Math.PI;
   }
   into.add(one.ath.root);
-  return { ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
+  return { room, ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
 }
 
 /** What a scene has at hand on the street. */

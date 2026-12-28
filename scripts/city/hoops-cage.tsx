@@ -11,6 +11,8 @@ import { ParkDoor, upAtShore } from "@/components/park/play";
 import { parkSquadFor } from "@/lib/park/game/squad";
 import { nextMan } from "./hoops-boss";
 import { setParkNight } from "@/lib/park/court";
+import { standIn } from "@/lib/park/stand-in";
+import { cityYou } from "./city-you";
 
 export type DoorId = "cage" | "gym" | "shore";
 /** What is said of it as he stands there. */
@@ -51,9 +53,10 @@ export function openGame(id: DoorId, night: boolean, gate: string, done: () => v
   const root = createRoot(over);
   const out = () => {
     // (Not in the middle of its own last picture.)
-    setTimeout(() => (lift(), root.unmount(), setParkNight(false), over.remove(), done()), 0);
+    setTimeout(() => (lift(), root.unmount(), setParkNight(false), (standIn.num = "1"), over.remove(), done()), 0);
   };
-  void parkSquadFor(null).then((squad) => {
+  // (His own number, the one on his back out here.)
+  void cityYou().then((y) => ((standIn.num = y.num), parkSquadFor(null))).then((squad) => {
     const page = () => (
       <div className="rebuild gmd min-h-[100dvh] text-foreground">
         {id === "cage" ? <CageOne me={squad[0]!} you={null} onDone={out} /> : <ParkDoor at={id} onDone={out} />}

@@ -24,7 +24,7 @@ export const loadFull = (levels: readonly Level[] = [0, 1, 2], pieces?: readonly
 
 /** Somebody of the corner, standing as they stand there. */
 /** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */
-function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): () => void {
+function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean, made?: THREE.Mesh[]): () => void {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
@@ -52,7 +52,41 @@ function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): ()
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   root.add(mesh);
+  made?.push(mesh);
   return () => (g.dispose(), mat.dispose());
+}
+/**
+ * Several of those pieces, each hanging from its own part of him, in one draw: every point goes with the part its piece hung from, as if
+ * it hung there still. (A walker's hands, head, hips and back were up to five draws each.)
+ */
+function asOne(under: THREE.Object3D, H: number, pieces: readonly THREE.Mesh[]): () => void {
+  if (pieces.length < 2) return () => undefined;
+  const [p, n, c, i, w] = [[] as number[], [] as number[], [] as number[], [] as number[], [] as number[]];
+  const hung = pieces.map((m) => m.parent!);
+  pieces.forEach((m, k) => {
+    const g = m.geometry;
+    for (const v of g.getAttribute("position").array) p.push(v);
+    for (const v of g.getAttribute("normal").array) n.push(v);
+    for (const v of g.getAttribute("color").array) c.push(v);
+    for (let j = 0; j < g.getAttribute("position").count; j++) (i.push(k, 0, 0, 0), w.push(1, 0, 0, 0));
+    m.removeFromParent();
+    g.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(i, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(w, 4));
+  const mat = pieces[0]!.material as THREE.MeshStandardMaterial;
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  under.add(mesh);
+  const skeleton = new THREE.Skeleton(hung as THREE.Bone[], hung.map(() => new THREE.Matrix4()));
+  mesh.bind(skeleton, new THREE.Matrix4());
+  // (Said once, round all of him: it is not worked out again as he moves.)
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H * 0.5, 0), H * 1.2);
+  return () => (g.dispose(), skeleton.dispose());
 }
 /** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2).
  * `look`: how much further to the left they turn their head, in degrees (- = right), to look at somebody; chest and neck go along. At most 75. */
@@ -164,8 +198,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const at = p.holds === "pass" ? place(0, 0.69, 0.29) : place(0.2, 0.55, 0.03);
     if (p.holds === "pass") for (const s of [0, 1] as const) (ath.stretch(s, place(s ? -0.09 : 0.09, 0.67, 0.25), 1), ath.hug(s, at, r, 1));
     else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
-    const b = thing(new THREE.SphereGeometry(r, 32, 20), "#c8622b", at);
-    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
+    const b = thing(new THREE.SphereGeometry(r, 18, 12), "#c8622b", at);
+    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 3, 24), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
   }
   if (p.holds === "spatula" || p.holds === "toolbox") {
     const low = p.holds === "toolbox";
@@ -207,7 +241,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.earrings) {
     const head = ath.bones[BI.head]!;
     for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 8, 18), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
+      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 4, 10), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
       e.position.set(s * 0.0665 * H, 0.012 * H, 0.004 * H);
       e.rotation.y = 0.5 * s;
       head.add(e);
@@ -216,9 +250,9 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.serves) {
     // A plate with a fish and a slice of lemon, on the hand held out.
     const at = ath.palm(0, new THREE.Vector3()).add(new THREE.Vector3(0, 0.16, 0.3));
-    const plate = thing(new THREE.CylinderGeometry(0.62, 0.38, 0.09, 26), "#fbf6ea", at);
+    const plate = thing(new THREE.CylinderGeometry(0.62, 0.38, 0.09, 16), "#fbf6ea", at);
     const gold = new THREE.MeshStandardMaterial({ color: "#d98a35", roughness: 0.7 });
-    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12).scale(1.7, 0.75, 0.85), gold);
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 7).scale(1.7, 0.75, 0.85), gold);
     fish.position.set(-0.04, 0.16, 0);
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 12).rotateZ(Math.PI / 2).scale(1, 1, 0.45), gold);
     tail.position.set(0.36, 0.19, 0);
@@ -249,15 +283,17 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.0), "#a5533c", new THREE.Vector3(0, seat - 0.14, -0.4));
     for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
   }
+  const pieces: THREE.Mesh[] = [];
   if (goes) {
     // What is in a hand goes with the hand, what is on the head with the head: a piece for each that has something.
     ath.root.updateMatrixWorld(true);
     for (const o of [...ath.root.children]) if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !alone.has(o)) ath.bones[p.holds === "spatula" ? BI.handn : BI.handp]!.attach(o);
-    for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o)));
+    for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o), pieces));
   } else if (live) {
     // What is on the head goes with the head; the rest stays where it is, a breath is less than one sees.
-    bits.push(joined(ath.bones[BI.head]!), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }));
+    bits.push(joined(ath.bones[BI.head]!, undefined, pieces), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }, pieces));
   } else bits.push(joined(ath.root));
+  bits.push(asOne(ath.root, ath.H, pieces));
   ath.root.updateMatrixWorld(true);
   let [clock, far, pace, first] = [0, 0, 0, true];
   const still = [BI.spine, BI.chest, BI.neck, BI.head].map((b) => ath.bones[b]!.quaternion.clone());

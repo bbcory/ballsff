@@ -13,6 +13,8 @@ export interface Walker {
   put(x: number, y: number, z: number, heading: number): void;
   step(dt: number, speed: number): void;
   into(s: THREE.Scene): void;
+  /** Who moves him, for what his arms do besides walking (street-ball-play.ts). */
+  hands?(): import("./you-body").Body;
 }
 export interface Town {
   /** All parts are in this page (else each is a page of its own, as before). */
@@ -20,6 +22,10 @@ export interface Town {
   at: Part;
   /** What hour it is, for every street that is built from now on: Coral Street says so (the phone's clock, or its button). */
   night?: boolean;
+  /** The hour it begins at (0 to 24); it runs on from there (town-clock.ts). Not set: it stands, as `night` says. */
+  hour?: number;
+  /** A scene that needs an hour asks for it (a morning after a game: 7). It comes with the next blink of dark, never before his eyes. */
+  wants?: (hour: number) => void;
   /** The hour has been turned on Coral Street: what stands beside it is built again in the new one, out of sight. */
   turned?: () => Promise<void>;
   /** Coral Street's, used by both. */

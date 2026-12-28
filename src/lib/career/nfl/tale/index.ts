@@ -12,12 +12,15 @@ import type { CareerSave, Person } from "../../contract";
 import type { TaleGame, TalePack, TalePerson, TaleState } from "../../tale/types";
 import type { Role } from "../../story/types";
 import type { NflWorld } from "../world/state";
+import { boothAgent, CALL, CALL_LATER } from "./call";
 import { door } from "./doors";
 import { FIVE } from "./five";
 import { FRIEND_LATER } from "./friend-later";
 import { namesFor } from "./names";
+import { castName } from "../world/run";
 import { QUIET } from "./quiet";
 import { RIVAL_MOMENTS } from "./rival";
+import { ROOKIE, ROOKIE_LATER } from "./rookie";
 
 const person = (id: string, name: string, close: number, respect: number, where: TalePerson["where"]): TalePerson => ({ id, name, close, respect, where, memory: [] });
 
@@ -30,7 +33,12 @@ export function people(save: CareerSave): TalePerson[] {
     person("tull", n.rival.name, 2, 2, "other"),
     person("friend.mom", n.mom, 5, 5, "home"),
     person("dunn", n.dunn, 0, 3, "other"),
+    // (Chapter 1: call.ts. The agent in the booth is one of the three the game offers later.)
+    person("agent", castName(save.seed, "agent", boothAgent(save.seed)), 3, 3, "home"),
     person("coach.hs", coach, 3, 3, "team"),
+    // (The rookie season's own people: rookie.ts.)
+    ...([["crandall", "Crandall"], ["sut", "Sut"], ["mulgrew", "Coach Mulgrew"], ["hollings", "Coach Hollings"], ["mari", "Mari"], ["harold", "Harold"]] as const).map(([id, name]) => person(id, name, 3, 3, "team")),
+    ...([["lou", "Lou"], ["barber", "The barber"], ["chair", "Chair Two"]] as const).map(([id, name]) => person(id, name, 3, 3, "home")),
   ];
 }
 
@@ -47,4 +55,8 @@ export function feeling(tale: TaleState): Partial<Record<Role, number>> {
   return { ...(f ? { friend: clamp((f.close - 3) * (f.close >= 3 ? 12 : 30) + (f.silent ? -30 : 20)) } : {}), ...(r ? { rival: clamp((r.close - 3) * 14) } : {}) };
 }
 
-export const PACK: TalePack = { people, moments: [...FIVE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling };
+// (The friend's text about the pick belongs to the night: left in his own list it came after camp had started. So it is a `must`, ahead of the drive.)
+const DRAFT_CALL = "nfl.friend.draft-call", AFTER = CALL.findIndex((m) => m.id === "nfl.call.drive");
+const NIGHTS = [...CALL.slice(0, AFTER), ...FRIEND_LATER.filter((m) => m.id === DRAFT_CALL).map((m) => ({ ...m, must: true })), ...CALL.slice(AFTER)];
+
+export const PACK: TalePack = { people, moments: [...FIVE, ...NIGHTS, ...ROOKIE, ...FRIEND_LATER.filter((m) => m.id !== DRAFT_CALL), ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: { ...ROOKIE_LATER, ...CALL_LATER } };

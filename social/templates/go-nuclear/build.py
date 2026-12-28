@@ -2,7 +2,7 @@
 down 5 to 1. Each gets the reasons and a nuclear meter, then a recap of all five."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, fmt, need
+from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, fmt, need, swap_script
 from teams import COL
 
 OUT, S = load(__file__)
@@ -13,12 +13,17 @@ for p in P:
     need(1 <= len(p["chips"]) <= 3, "each player needs 1 to 3 reason chips")
     need(0 <= p["meter"] <= 100, "meter is a percent")
 
-T_HOOK = 2.0
+T_HOOK = 0.7
 CARD = 4.2
 ct = [T_HOOK + i * CARD for i in range(5)]
 T_RECAP = ct[-1] + CARD
 T_CTA = T_RECAP + 3.4
 TOTAL = T_CTA + 4.0
+
+
+def ceil(p):
+    """A ceiling under the projection is no ceiling: leave it off rather than print it."""
+    return f'<span>Ceiling <b>{fmt(p["ceiling"])}</b></span>' if p["ceiling"] > p["proj"] else ""
 
 
 def card(i, p):
@@ -31,7 +36,7 @@ def card(i, p):
             f'<div class="chips">{chips}</div>'
             f'<div class="meter"><div class="mh"><span>{E(S.get("meter_label", "CHANCE OF A HUGE WEEK"))}</span><span class="mv lg" id="mv{i}">0</span></div>'
             f'<div class="bar"><div class="fill" id="mf{i}" style="width:{p["meter"]}%"></div></div>'
-            f'<div class="nums"><span>Projected <b>{fmt(p["proj"])}</b></span><span>Ceiling <b>{fmt(p["ceiling"])}</b></span></div></div></div>')
+            f'<div class="nums"><span>Projected <b>{fmt(p["proj"])}</b></span>{ceil(p)}</div></div></div>')
 
 
 recap = "".join(f'<div class="rr" id="rr{i}"><span class="rrk lg">{p["rank"]}</span><img src="{art(p)}" alt=""><span class="rrn">{E(p["name"])}</span><span class="rrm lg">{p["meter"]}</span></div>'
@@ -39,7 +44,7 @@ recap = "".join(f'<div class="rr" id="rr{i}"><span class="rrk lg">{p["rank"]}</s
 body = f"""
   {header(S.get("eyebrow", ""), f'{E(S["title_top"])} <b>{E(S["title_gold"])}</b>')}
   <div id="sub">{E(S.get("sub", ""))}</div>
-  <div id="deck" class="clip" data-start="{ct[0]:.3f}" data-duration="{ct[-1] + CARD - 0.05 - ct[0]:.3f}" data-layout-allow-occlusion>{"".join(card(i, p) for i, p in enumerate(P))}</div>
+  <div id="deck" class="clip" data-start="{ct[0]:.3f}" data-duration="{ct[-1] + CARD - ct[0]:.3f}" data-layout-allow-occlusion>{"".join(card(i, p) for i, p in enumerate(P))}</div>
   <div id="recap" class="clip" data-start="{T_RECAP:.3f}" data-duration="{TOTAL - T_RECAP:.3f}" data-layout-allow-occlusion>{recap}</div>
   <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="c1">{E(S["cta"])}</div><div id="c2">{E(S.get("footnote", ""))}</div></div>
 """
@@ -76,12 +81,9 @@ nch = [len(p["chips"]) for p in P]
 script = f"""
 const CT = {ct}, M = {meters}, NC = {nch};
 tl.fromTo("#title", {{ scale: 1.12, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
-tl.fromTo("#sub", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3 }}, 0.6);
+{swap_script("#k", ct)}
 CT.forEach((t, i) => {{
-  tl.set("#k" + i, {{ autoAlpha: 1 }}, t);
-  tl.set("#k" + i, {{ autoAlpha: 0 }}, t + {CARD - 0.05:.3f});
-  tl.fromTo("#k" + i + " .rk", {{ scale: 2.2, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.25, ease: "power4.in", transformOrigin: "0% 50%" }}, t);
-  tl.fromTo("#k" + i + " .who", {{ x: 100, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.3, ease: "back.out(2)" }}, t + 0.2);
+  tl.fromTo("#k" + i + " .rk", {{ scale: 1.5 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)", transformOrigin: "0% 50%" }}, t);
   for (let j = 0; j < NC[i]; j++) tl.fromTo("#ch" + i + j, {{ x: -40, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.22 }}, t + 0.6 + j * 0.35);
   tl.fromTo("#mf" + i, {{ scaleX: 0 }}, {{ scaleX: 1, duration: 1.1, ease: "power2.out" }}, t + 1.7);
   const o = {{ v: 0 }};
@@ -89,7 +91,7 @@ CT.forEach((t, i) => {{
 }});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.3, duration: 0.05 }}, {ct[-1]:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {ct[-1] + 0.05:.3f});
-for (let i = 0; i < 5; i++) tl.fromTo("#rr" + i, {{ opacity: 0, x: 80 }}, {{ opacity: 1, x: 0, duration: 0.25, ease: "back.out(2)" }}, {T_RECAP} + i * 0.18);
+for (let i = 0; i < 5; i++) tl.fromTo("#rr" + i, {{ x: 80 }}, {{ x: 0, duration: 0.25, ease: "back.out(2)" }}, {T_RECAP} + i * 0.05);
 tl.fromTo("#cta", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_CTA:.3f});
 """
 ev = []

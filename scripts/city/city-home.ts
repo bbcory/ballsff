@@ -3,15 +3,19 @@
  * Reads only, keeps nothing but the two lines.
  */
 import { fromHome, type FromHome } from "@/lib/city/from-home";
+import { told, type Told } from "@/lib/city/talk";
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { NEAR, type FullPerson } from "./people";
 
-export async function cityHome(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<FromHome | null> {
+export async function cityHome(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<(FromHome & { told?: Told | null }) | null> {
   try {
     const cards = (await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])).sort((a, b) => b.updated - a.updated);
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
-      if (save) return fromHome(save);
+      if (save) {
+        const home = fromHome(save);
+        return home && { ...home, told: told(save) };
+      }
     }
   } catch {
     // (A save that can't be read is no career to the street.)

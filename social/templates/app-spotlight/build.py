@@ -34,6 +34,8 @@ SCALE = min(W / SH[0]["w"], min(PANEL_H / s["h"] for s in SH))
 def hold(i, s):
     if s.get("end"):
         return 3.0
+    if s.get("run"):
+        return 0.3    # one of a string of pictures that play as motion
     if s.get("think"):
         return 2.9 if i == 0 else 2.3   # long enough to call it before the tap
     if s.get("reveal"):
@@ -91,13 +93,13 @@ css = f"""
 #play {{ position:absolute; inset:0; }}
 #tag {{ position:absolute; left:{L}px; top:268px; width:{W}px; display:flex; justify-content:space-between; font-size:28px; font-weight:900; letter-spacing:.1em; color:#fff; white-space:nowrap; }}
 .say {{ position:absolute; left:{L}px; top:308px; width:{W}px; height:164px; display:flex; align-items:center; opacity:0; }}
-.say span {{ line-height:.92; color:#fff; text-shadow:0 6px 24px rgba(0,0,0,.45); }}
+.say span {{ display:block; width:100%; text-wrap:balance; line-height:.92; color:#fff; text-shadow:0 6px 24px rgba(0,0,0,.45); }}
 #pn {{ position:absolute; left:{L}px; top:{PANEL_Y}px; width:{W}px; height:{PANEL_H}px; }}
 .sc {{ position:absolute; top:0; border-radius:34px; overflow:hidden; opacity:0; box-shadow:0 0 0 6px rgba(255,255,255,.92), 0 40px 90px rgba(0,0,0,.55); background:#000; }}
 .sc img {{ display:block; }}
 .tap {{ position:absolute; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.38); border:6px solid #fff; opacity:0; }}
 #end {{ position:absolute; left:{L}px; top:420px; width:{W}px; height:620px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
-.e0 {{ font-size:52px; font-weight:900; line-height:1.15; }}
+.e0 {{ text-wrap:balance; font-size:52px; font-weight:900; line-height:1.15; }}
 .e1 {{ white-space:nowrap; font-size:200px; line-height:1; color:{GOLD}; margin-top:24px; }}
 .e2 {{ font-size:46px; font-weight:900; margin-top:14px; padding:18px 34px; border-radius:20px; background:#fff; color:#0a0a0c; }}
 .e3 {{ font-size:34px; font-weight:800; margin-top:24px; color:rgba(255,255,255,.88); }}
@@ -122,6 +124,8 @@ for i, s in enumerate(SH):
         if s.get("reveal") or s.get("end"):
             script += f'tl.fromTo("#s{i}", {{ scale: 1.06 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }}, {a:.3f});\n'
             ev.append([a, "impact" if s.get("end") else "stamp"])
+        elif s.get("run") and SH[i - 1].get("run"):
+            ev.append([a, "tick", 0.5])
         elif not s.get("picked"):
             script += f'tl.fromTo("#s{i}", {{ x: 60 }}, {{ x: 0, duration: 0.22, ease: "power3.out", immediateRender: false }}, {a:.3f});\n'
             ev.append([a, "swish"])
@@ -136,6 +140,6 @@ for i, (a, b, _) in enumerate(says):
     script += (f'tl.set("#y{i}", {{ opacity: 1 }}, 0);\n' if i == 0 else f'tl.fromTo("#y{i}", {{ opacity: 0, y: 26 }}, {{ opacity: 1, y: 0, duration: 0.2, ease: "back.out(2)" }}, {a:.3f});\n')
     if b < T_END:
         script += f'tl.set("#y{i}", {{ opacity: 0 }}, {b:.3f});\n'
-script += f'tl.fromTo("#end", {{ scale: 1.12, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }}, {T_END:.3f});\n'
+script += f'tl.fromTo("#end", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_END:.3f});\n'
 ev += [[T_END, "impact"], [T_END + 0.1, "ding"]]
 write(OUT, "ap", css, body, script, TOTAL, {"events": sorted(ev, key=lambda e: e[0]), "quiet": quiet})

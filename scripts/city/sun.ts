@@ -1,0 +1,346 @@
+/**
+ * City · the sun's real shadow, soft, round him (some 80 feet): on the ground, the walls, the people and himself.
+ *
+ *  - What stands still (houses, poles, palms, the people who only stand) goes in as simple stand-in shapes, made from the
+ *    same list the ground's painted shadows come from, ONE draw, and is drawn again only when he has walked far enough.
+ *  - What moves (he) is drawn every picture.
+ *  - Its edges are held on whole shadow pixels, so nothing shimmers.
+ *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
+ */
+import * as THREE from "three";
+import { FINE } from "./pace";
+
+import type { Caster } from "./corner-ground";
+import type { Keep } from "@/components/park/courts/kit";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
+
+/** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
+export const SUNU = {
+  sunOn: { value: 0 },
+  sunStill: { value: null as THREE.DepthTexture | null },
+  sunLive: { value: null as THREE.DepthTexture | null },
+  sunStillM: { value: new THREE.Matrix4() },
+  sunLiveM: { value: new THREE.Matrix4() },
+  sunMid: { value: new THREE.Vector2() },
+  sunWay: { value: new THREE.Vector3(0, 1, 0) },
+  /** His two feet (world), for the dark spot under each. */
+  sunFeet: { value: [new THREE.Vector3(0, -99, 0), new THREE.Vector3(0, -99, 0)] },
+};
+
+/** How far round him real shadow reaches (feet); it fades out over the last ten. */
+const REACH = 42;
+/** How high the shadow's sun stands at least (rise over run). */
+const HIGH = 1.25;
+/** How much of its way along the ground is across the street. */
+const ASIDE = 0.8;
+/** He walks this far before what stands still is drawn again. */
+const AGAIN = 16;
+
+/**
+ * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
+ * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
+ */
+export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+float underFeet(vec3 w) {
+  float k = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 d = w - sunFeet[i];
+    k = max(k, (1.0 - smoothstep(0.2, 0.75, length(d.xz))) * (1.0 - smoothstep(0.3, 1.1, abs(d.y))));
+  }
+  return k;
+}
+float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
+  vec3 p = (m * vec4(w, 1.0)).xyz;
+  if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
+  float z = p.z - 0.0006, s = 0.0024;
+  return (texture(map, vec3(p.xy, z)) * 2.0 + texture(map, vec3(p.xy + vec2(s, s * 0.4), z)) + texture(map, vec3(p.xy - vec2(s, s * 0.4), z))
+    + texture(map, vec3(p.xy + vec2(-s * 0.4, s), z)) + texture(map, vec3(p.xy - vec2(-s * 0.4, s), z))) / 6.0;
+}
+float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
+float sunAt(vec3 w) {
+  if (sunOn < 0.5) return 0.0;
+  return 1.0 - min(sunLook(sunStill, sunStillM, w), sunLook(sunLive, sunLiveM, w));
+}
+const vec3 SUN_SHADE = vec3(0.48, 0.57, 0.82);
+// (Walls and paint are brighter than the ground before the screen: their shade has to go further to read the same.)
+const vec3 SUN_DEEP = vec3(0.34, 0.39, 0.58);
+/** Where the sun lands, warmer and brighter; what looks away from it, cooler. */
+const vec3 SUN_WARM = vec3(1.18, 1.09, 0.94);
+const vec3 SUN_COOL = vec3(0.6, 0.66, 0.86);
+// (The paint can be far brighter than white: shade is laid on what the screen would have shown, or it would not be seen.)
+vec3 sunLit(vec3 c, vec3 w) {
+  if (sunOn < 0.5) return c;
+  float k = sunIn(w);
+  vec3 n = normalize(cross(dFdx(w), dFdy(w)));
+  if (dot(n, cameraPosition - w) < 0.0) n = -n;
+  // (Two tones to a house from any distance, by which way a wall looks; the real shadow only near him.)
+  float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
+  float thrown = k > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
+  return mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), max(thrown, 1.0 - face));
+}
+`;
+
+let on = true;
+export const SUN_SHADOWS = (yes: boolean) => void (on = yes);
+
+/** The stand-in shapes for what stands still, one geometry, from the ground's own list of casters. */
+export function standIns(casters: readonly Caster[], keep: Keep): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
+    const one = g.index ? g.toNonIndexed() : g;
+    const p = one.getAttribute("position");
+    for (let i = 0; i < p.count; i++) pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
+    if (one !== g) one.dispose();
+    g.dispose();
+  };
+  for (const k of casters) {
+    if ("sheet" in k) {
+      for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...k.sheet[i]!);
+    } else if ("box" in k) {
+      const y0 = k.y0 ?? 0;
+      const [w, h, d] = [k.box.x1 - k.box.x0, k.h - y0, k.box.z1 - k.box.z0];
+      if (w > 0 && h > 0 && d > 0) put(new THREE.BoxGeometry(w, h, d), (k.box.x0 + k.box.x1) / 2, y0 + h / 2, (k.box.z0 + k.box.z1) / 2);
+    } else if ("pole" in k) {
+      // (A short fat one is a person: a body and a head.)
+      if (k.h < 7) {
+        put(new THREE.CylinderGeometry(k.r * 0.85, k.r * 0.5, k.h * 0.82, 7), k.pole[0], k.h * 0.41, k.pole[1]);
+        put(new THREE.IcosahedronGeometry(k.h * 0.12, 0), k.pole[0], k.h * 0.9, k.pole[1]);
+      } else put(new THREE.CylinderGeometry(k.r * 0.7, k.r, k.h, 6), k.pole[0], k.h / 2, k.pole[1]);
+    } else if ("crown" in k && k.r > 2) {
+      // (A palm's head: long leaves of uneven length that arch out and droop, each widest half way, so its shadow reads as leaves.)
+      const [x, z] = k.crown;
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 13) * Math.PI * 2 + 0.23 * Math.sin(i * 7.3);
+        const len = k.r * (0.7 + 0.35 * Math.abs(Math.sin(i * 3.1)));
+        const at = (far: number, side: number, y: number) => [x + Math.cos(a) * len * far - Math.sin(a) * side, y, z + Math.sin(a) * len * far + Math.cos(a) * side] as const;
+        const [root, l, r, tip] = [at(0, 0, k.h), at(0.5, 1.1, k.h - 0.4), at(0.5, -1.1, k.h - 0.4), at(1, 0.6, k.h - 2.6)];
+        pos.push(...root, ...l, ...r, ...l, ...tip, ...r);
+      }
+    }
+  }
+  const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+interface Map {
+  target: THREE.WebGLRenderTarget;
+  cam: THREE.OrthographicCamera;
+}
+const make = (size: number): Map => {
+  const depth = new THREE.DepthTexture(size, size);
+  depth.compareFunction = THREE.LessEqualCompare;
+  depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  return { target: new THREE.WebGLRenderTarget(size, size, { depthTexture: depth }), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900) };
+};
+
+let maps: { still: Map; live: Map } | null = null;
+/** Who has had the two pictures wiped once. */
+const wiped = new WeakSet<THREE.WebGLRenderer>();
+const probe = new THREE.Scene();
+probe.matrixWorldAutoUpdate = false;
+const blind = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+probe.overrideMaterial = blind;
+const still = new THREE.Mesh(new THREE.BufferGeometry(), blind);
+still.frustumCulled = false;
+/** Where the still picture was taken from, and of what. */
+let had: { x: number; z: number; of: THREE.BufferGeometry } | null = null;
+
+const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const [right, up, mid] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+/** Points a shadow camera at the ground round x, z, its picture held on whole pixels. `tall` feet of the world above count. */
+function aim(m: Map, x: number, z: number, reach: number, tall: number, out: THREE.Matrix4) {
+  const L = SUNU.sunWay.value;
+  right.set(0, 1, 0).cross(L).normalize();
+  up.crossVectors(L, right).normalize();
+  const half = reach * (Math.abs(right.x) + Math.abs(right.z));
+  const flat = reach * (Math.abs(up.x) + Math.abs(up.z));
+  const halfUp = flat + Math.abs(up.y) * tall * 0.5;
+  const px = (2 * half) / m.target.width, py = (2 * halfUp) / m.target.height;
+  mid.set(x, tall * 0.5, z);
+  const [a, b] = [mid.dot(right), mid.dot(up)];
+  mid.addScaledVector(right, Math.round(a / px) * px - a).addScaledVector(up, Math.round(b / py) * py - b);
+  const c = m.cam;
+  c.left = -half;
+  c.right = half;
+  c.top = halfUp;
+  c.bottom = -halfUp;
+  c.position.copy(mid).addScaledVector(L, 450);
+  c.up.copy(up);
+  c.lookAt(mid);
+  c.updateMatrixWorld(true);
+  c.updateProjectionMatrix();
+  out.copy(BIAS).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+}
+
+function shoot(r: THREE.WebGLRenderer, m: Map, what: THREE.Object3D[]) {
+  r.setRenderTarget(m.target);
+  r.clear();
+  probe.children = what;
+  r.render(probe, m.cam);
+  probe.children = [];
+}
+
+/** Those who move and throw a real shadow (he, for now). */
+const moving = new Set<THREE.Object3D>();
+const toes = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
+export function sunHim(root: THREE.Object3D, bones: readonly THREE.Object3D[]) {
+  moving.add(root);
+  // (The bones carry no names: the two feet are known by their place in the list.)
+  toes.set(root, [bones[BONES.indexOf("footp")]!, bones[BONES.indexOf("footn")]!]);
+}
+
+/**
+ * What throws his shadow: him again with a tenth or so of the triangles, the points near one another taken as one. On a shadow map some
+ * thirty dots to the foot it is the same shape, and his whole body is not drawn twice. The same bones move it.
+ */
+const stands = new WeakMap<THREE.Object3D, [THREE.Mesh, THREE.Mesh][]>();
+function standInFor(him: THREE.Object3D): THREE.Mesh[] {
+  let two = stands.get(him);
+  if (!two) {
+    const made: [THREE.Mesh, THREE.Mesh][] = [];
+    him.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isMesh) return;
+      let g = m.geometry;
+      if (m.isSkinnedMesh) {
+        g.computeBoundingBox();
+        const cell = (g.boundingBox!.max.y - g.boundingBox!.min.y) / 45;
+        const [p, bone, ix] = [g.getAttribute("position"), g.getAttribute("skinIndex"), g.index];
+        const one = new Map<string, number>();
+        const first = Array.from({ length: p.count }, (_, i) => {
+          const key = `${Math.round(p.getX(i) / cell)},${Math.round(p.getY(i) / cell)},${Math.round(p.getZ(i) / cell)},${bone.getX(i)}`;
+          return one.get(key) ?? (one.set(key, i), i);
+        });
+        const tris: number[] = [];
+        for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => first[ix ? ix.getX(i + k) : i + k]!) as [number, number, number];
+          if (a !== b && b !== c && a !== c) tris.push(a, b, c);
+        }
+        g = new THREE.BufferGeometry();
+        for (const name of ["position", "skinIndex", "skinWeight"]) g.setAttribute(name, m.geometry.getAttribute(name));
+        g.setIndex(tris);
+      }
+      let thin: THREE.Mesh = new THREE.Mesh(g, blind);
+      if (m.isSkinnedMesh) {
+        const s = new THREE.SkinnedMesh(g, blind);
+        s.bind(m.skeleton, m.bindMatrix);
+        thin = s;
+      }
+      thin.frustumCulled = false;
+      made.push([m, thin]);
+    });
+    stands.set(him, (two = made));
+  }
+  return two.filter(([m]) => m.visible).map(([m, thin]) => {
+    thin.matrixWorld.copy(m.matrixWorld);
+    if ((thin as THREE.SkinnedMesh).isSkinnedMesh) (thin as THREE.SkinnedMesh).bindMatrixInverse.copy((m as THREE.SkinnedMesh).bindMatrixInverse);
+    return thin;
+  });
+}
+
+/** Where his feet are now, if he is in this scene. */
+function feetOf(scene: THREE.Scene) {
+  const at = SUNU.sunFeet.value;
+  at.forEach((v) => v.set(0, -99, 0));
+  for (const o of moving) {
+    let top: THREE.Object3D = o;
+    while (top.parent) top = top.parent;
+    if (top !== scene) continue;
+    const two = toes.get(o) ?? [];
+    two.forEach((b, i) => at[i]!.setFromMatrixPosition(b.matrixWorld).setY(o.position.y));
+    // (A body whose feet have other names: a spot each side of where he stands.)
+    if (two.length < 2) at.forEach((v, i) => v.set(o.position.x + Math.cos(o.rotation.y) * (i ? 0.4 : -0.4), o.position.y, o.position.z - Math.sin(o.rotation.y) * (i ? 0.4 : -0.4)));
+  }
+}
+
+/** A street's ground carries what casts on it and the way to its sun. */
+const casterOf = new WeakMap<THREE.Scene, THREE.Object3D>();
+function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
+  let g = casterOf.get(scene);
+  if (!g || !g.parent) {
+    g = undefined;
+    scene.traverseVisible((o) => void (o.userData["sunStill"] && (g = o)));
+    if (g) casterOf.set(scene, g);
+  }
+  return g;
+}
+
+/**
+ * Before each picture: the shadow maps round where he is (or a little ahead of the camera where nobody is). `sun` is the way
+ * to the sun comes with the ground; by night there is none.
+ */
+export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, night: boolean) {
+  feetOf(scene);
+  // (The two shadow pictures are made and wiped even at night: every material that takes the shadow is handed them, and a town that
+  // starts after dark would otherwise hand it nothing, and nothing with a shadow would be drawn at all.)
+  maps ??= { still: make(1536), live: make(512) };
+  if (!wiped.has(r)) {
+    wiped.add(r);
+    const was = r.getRenderTarget();
+    shoot(r, maps.still, []);
+    shoot(r, maps.live, []);
+    r.setRenderTarget(was);
+    SUNU.sunStill.value = maps.still.target.depthTexture;
+    SUNU.sunLive.value = maps.live.target.depthTexture;
+    had = null;
+  }
+  const ground = on && FINE.sun && !night ? groundIn(scene) : undefined;
+  if (!ground) return void (SUNU.sunOn.value = 0);
+  const of = ground.userData["sunStill"] as THREE.BufferGeometry;
+  SUNU.sunWay.value.copy(ground.userData["sunWay"] as THREE.Vector3);
+  // (The same side of the sky, but stood round to the side and never lower than HIGH: it grazes one row of houses, so that
+  // awnings and signs lay their shadows down the wall, and leaves the other row in shade.)
+  const way = SUNU.sunWay.value;
+  way.set(Math.sign(way.x || 1) * ASIDE, 0, Math.sign(way.z || -1) * Math.sqrt(1 - ASIDE * ASIDE));
+  way.setY(HIGH).normalize();
+  let him: THREE.Object3D | undefined;
+  for (const o of moving) {
+    let top: THREE.Object3D = o;
+    while (top.parent) top = top.parent;
+    if (top === scene) him = o;
+    else if (!o.parent) moving.delete(o);
+  }
+  if (him) mid.copy(him.position);
+  else cam.getWorldDirection(mid).setY(0).normalize().multiplyScalar(24).add(cam.position);
+  const [x, z] = [mid.x, mid.z];
+  const target = r.getRenderTarget();
+  if (!had || had.of !== of || Math.hypot(x - had.x, z - had.z) > AGAIN) {
+    had = { x, z, of };
+    still.geometry = of;
+    takesSun(scene);
+    aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);
+    shoot(r, maps.still, [still]);
+  }
+  aim(maps.live, x, z, 9, 8, SUNU.sunLiveM.value);
+  if (him) him.updateMatrixWorld(true);
+  // (A slow phone, the ladder's first step: what moves casts nothing; what stands still keeps its shadow.)
+  shoot(r, maps.live, him && FINE.sunLive ? standInFor(him) : []);
+  r.setRenderTarget(target);
+  SUNU.sunStill.value = maps.still.target.depthTexture;
+  SUNU.sunLive.value = maps.live.target.depthTexture;
+  SUNU.sunMid.value.set(x, z);
+  SUNU.sunOn.value = 1;
+}
+
+/** Makes a lit material (people, him) take the shadow. Safe to call twice. */
+export function takesSun(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+      if (m.userData["sun"] || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue;
+      m.userData["sun"] = true;
+      const [was, key] = [m.onBeforeCompile.bind(m), m.customProgramCacheKey.bind(m)];
+      m.onBeforeCompile = (s, r) => {
+        was(s, r);
+        Object.assign(s.uniforms, SUNU);
+        s.vertexShader = "varying vec3 vSunW;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSunW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        // (On him the whole body darkens in a house's shadow, whichever way a piece of him looks.)
+        s.fragmentShader = "varying vec3 vSunW;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));");
+      };
+      m.customProgramCacheKey = () => key() + "|sun";
+      m.needsUpdate = true;
+    }
+  });
+}

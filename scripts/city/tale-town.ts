@@ -39,7 +39,7 @@ export const OVER_DOOR = [-20.2, 10.2, -61.9] as const;
 /** A speech bubble with three dots that rises and falls a little. One draw. */
 export class TaleMark {
   private readonly sprite: THREE.Sprite;
-  constructor(readonly at: readonly [number, number, number]) {
+  constructor(readonly at: readonly [number, number, number], readonly room?: TownScene["room"]) {
     const c = Object.assign(document.createElement("canvas"), { width: 128, height: 128 });
     const x = c.getContext("2d")!;
     x.lineJoin = "round";

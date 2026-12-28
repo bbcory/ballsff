@@ -7,9 +7,10 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
-import { myOutfit } from "@/components/park/clothes/mine";
 import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
+import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
+import { dressRoom, leatherSeat } from "./cuts-room";
 import { alive, loadFull, person } from "./full";
 import { roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
@@ -65,7 +66,8 @@ const plainYou = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
   // (What you walk the street in, not a shirt of the room's own.)
-  day: myOutfit(), night: myOutfit(),
+  // (The cap comes off in the chair, or nobody sees the haircut.)
+  day: { ...myOutfit(), hat: "none" }, night: { ...myOutfit(), hat: "none" },
   pose: "b_sit", pack: "nba-offball", holds: null,
 });
 const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
@@ -159,13 +161,8 @@ function room() {
   for (const x of [6.8, 10.4]) box(g, [0.2, 1.5, 1], [x, 0.75, 9.6], INK);
   return { g, pole, seats };
 }
-const seatFor = (c: THREE.Group, y: number) => {
-  box(c, [1.7, 0.35, 1.6], [0, y - 0.18, 0], "#a5533c", { roughness: 0.5 });
-  box(c, [1.5, 1.2, 0.3], [0, y + 0.45, -0.85], "#a5533c", { roughness: 0.5 });
-  for (const x of [-0.92, 0.92]) box(c, [0.18, 0.18, 1.5], [x, y + 0.75, 0], WOOD);
-};
-
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
+r.debug.checkShaderErrors = false;
 r.shadowMap.enabled = true;
 r.toneMapping = THREE.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -183,14 +180,10 @@ scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
 const real = room(), glass = room();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
-// The mirror's own things: its frame, the counter under it with the jar of blue water and its combs, and the wall round it. In the room only.
-const wall = "#d98a6c", front = new THREE.Group();
+// The mirrors' counter, the jar of blue water and its combs; the wall round them and what hangs on it: cuts-room.ts. In the room only
+// (`front`: the story scene's camera looks past it from behind).
+const front = new THREE.Group();
 scene.add(front);
-box(front, [26, 4, 0.2], [0, 10.6, 0], wall);
-for (const x of [-11.5, 11.5]) box(front, [3, 6, 0.2], [x, 5.6, 0], wall);
-box(front, [26, 2.4, 0.2], [0, 1.2, 0], wall);
-for (const y of [2.5, 8.6]) box(front, [20.2, 0.22, 0.3], [0, y, 0.05], WOOD);
-for (const x of [-10, -3.4, 3.4, 10]) box(front, [0.18, 6.1, 0.3], [x, 5.55, 0.05], WOOD);
 box(front, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
 rod(front, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
 for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(front, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
@@ -214,7 +207,7 @@ function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = 
 let spin = 0, want = 0;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
-for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
+for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
 // (One at a time, a picture between two: all of them in one go held the game 0.25 s at the door.)
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 await breathe();
@@ -291,11 +284,13 @@ const stand = (to: number) => new Promise<void>((ok) => {
   };
   go();
 });
+/** He has sat for a cut on this visit. */
+let fresh = false;
 async function put(kind: "hair" | "beard", id: string) {
   if (busy || me[kind] === id) return;
   busy = true;
   me[kind] = id;
-  cut = true;
+  cut = fresh = true;
   press();
   speak("");
   await stand(-1.3);
@@ -319,9 +314,10 @@ async function put(kind: "hair" | "beard", id: string) {
 const faces = await (async () => {
   const shot = new THREE.Scene();
   shot.environment = scene.environment;
-  const lamp = new THREE.DirectionalLight("#fff0d6", 1.8);
-  lamp.position.set(2, 6, 8);
-  shot.add(new THREE.HemisphereLight("#ffffff", "#8a6a5a", 1.6), lamp);
+  shot.environmentIntensity = scene.environmentIntensity; // (The room's own light, or his skin is paler in the pictures than on him.)
+  const lamp = new THREE.DirectionalLight("#fff0d6", 2.2);
+  lamp.position.set(5, 12, 7);
+  shot.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), lamp);
   const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
   const side = 112;
   r.setPixelRatio(1);
@@ -357,6 +353,7 @@ const faces = await (async () => {
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   return out;
 })();
+await dressRoom(front, [real.g, glass.g], faces);
 const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
   const el = sh.getElementById(id)!;
   for (const [i, c] of list.entries()) {
@@ -373,7 +370,21 @@ const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEac
 row("cuts", CUTS, "hair", faces);
 row("beards", CHIN, "beard");
 press();
-sh.getElementById("out")!.addEventListener("click", () => out(cut || !his ? me : undefined));
+let going = false;
+sh.getElementById("out")!.addEventListener("click", () => {
+  if (going) return;
+  // (Said only after a cut: anything said has him dressed anew on the street, which holds the game.)
+  const leave = () => out(cut ? me : undefined);
+  // After a cut the cap stays off, or nobody sees it: until he puts one on again himself.
+  const worn = more.own?.wear ?? myOutfit();
+  if (!fresh || worn.hat === "none") return leave();
+  going = true;
+  // (The street's own outfit, changed where it lies, and the one kept on the phone.)
+  worn.hat = "none";
+  keepOutfit({ ...myOutfit(), hat: "none" });
+  speak("Cap's in your bag.");
+  setTimeout(leave, 1200);
+});
 
 let drag: number | null = null;
 r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));

@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGN, TEXT } from "./corner-paint";
 import { COUNTER, RACKS, ROOM, TABLE } from "./drip-shop";
-import { dripMan } from "./drip-man";
+import { boards, outside } from "./room-lit";
 import { soft } from "./room-soft";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
@@ -51,7 +51,6 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   // (Round the room, where the picture looks past it: the wall's own colour, in shade.)
   box(-90, 90, -1.2, -0.6, D - 30, 60, "#a87458", true);
   box(-90, 90, -1.2, 60, D - 31, D - 30, "#a87458", true);
-  for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, night ? "#6e4a30" : "#a97f4b", true);
   box(-1.9, 1.9, 0, 0.03, -12.6, -0.4, TEAL);
   box(-1.6, 1.6, 0.03, 0.045, -12.3, -0.7, "#2aa3a9");
   box(-2.6, 2.6, 0, 0.05, -0.2, 1.2, NAVY);
@@ -64,18 +63,17 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   box(-W, W, 2.4, 2.6, D, D + 0.16, CREAM);
   box(-W, -W + 0.16, 2.4, 2.6, D, 0.4, CREAM);
   box(W - 0.16, W, 2.4, 2.6, D, 0.4, CREAM);
-  // A window in each side wall behind the rails, the town outside: sky, roofs, their windows.
+  const windows: THREE.Mesh[] = [];
+  // A window in each side wall behind the rails, the town outside.
   for (const s of [-1, 1]) {
     const at = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => box(s > 0 ? W - x1 : -W + x0, s > 0 ? W - x0 : -W + x1, y0, y1, z0, z1, c, true);
     const [z0, z1] = [-15.8, -11.6];
     at(0, 0.14, 3.7, 9.9, z0 - 0.3, z1 + 0.3, CREAM);
-    at(0.14, 0.18, 4, 9.6, z0, z1, night ? "#1a2348" : "#8fd0f0");
-    at(0.14, 0.19, 4, 6.2, z0, z1, night ? "#2b2f5c" : "#cfe9f2");
-    [3.1, 2.2, 3.8, 2.6].forEach((h, i) => {
-      const z = z0 + i * 1.05;
-      at(0.18, 0.22, 4, 4 + h, z + 0.04, z + 1.01, (night ? ["#3a2c48", "#2a2e50"] : ["#e8735a", "#f3d9a8"])[i % 2]!);
-      for (let y = 4.4; y < 3.6 + h; y += 0.8) at(0.22, 0.24, y, y + 0.4, z + 0.3, z + 0.72, night ? (i + Math.round(y)) % 3 ? "#ffd27a" : "#14162c" : "#3d6c86");
-    });
+    // (The street as it is out there: a picture, a little out of focus.)
+    const seen = outside(keep, night, z1 - z0, 5.6, s < 0 ? 0.2 : 0.55);
+    seen.position.set(s * (W - 0.2), 6.8, (z0 + z1) / 2);
+    seen.rotation.y = -s * (Math.PI / 2);
+    windows.push(seen);
     at(0.14, 0.26, 4, 9.6, (z0 + z1) / 2 - 0.07, (z0 + z1) / 2 + 0.07, CREAM);
     at(0.14, 0.26, 7.3, 7.44, z0, z1, CREAM);
     at(0, 0.55, 3.55, 3.75, z0 - 0.4, z1 + 0.4, WOOD);
@@ -191,7 +189,7 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const group = new THREE.Group();
   const room = new THREE.Mesh(keep(mergeGeometries(parts, false)!), keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   for (const p of parts) p.dispose();
-  group.add(room);
+  group.add(room, boards(keep, night ? "#c9a184" : "#f3dcb8", -W, W, D, 1.2, 0.004), ...windows);
   // Shadows under what stands on the floor; the floor shines under the lamps, the spots lie on the wall behind the racks.
   const flat = (x0: number, x1: number, z0: number, z1: number, a: number, y = 0.07, c = "#000000") =>
     ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
@@ -205,8 +203,6 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     ...[-6, 0, 6].map((x) => flat(x - 3, x + 3, -13, -4.4, night ? 0.22 : 0.14, 0.08, "#fff0d0")),
     flat(-2.2, -0.6, -17.5, -0.5, 0.08, 0.085, "#ffffff"), flat(3.6, 4.6, -12.5, -1, 0.08, 0.085, "#ffffff"), flat(-6.4, -5.4, -14, -2, 0.07, 0.085, "#ffffff"),
   ], true, keep));
-  // (Behind the counter.)
-  void dripMan(night).then((m) => group.add(m)).catch(() => {});
 
   // ── the sign over the counter, and the small cards on the rails: one picture
   {

@@ -1,20 +1,27 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
 // A cover with a bar until Coral Street is whole, people and all (cover.ts). The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
-import { nightAt } from "./hour";
+import { beginsAt, lastLeft } from "./town-clock";
+import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
-import { pacer, sharpen, type Sharp } from "./pace";
+import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
+import { weather } from "./rain";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
 // (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
-const report = watchScreen("The City", () => ({ level: town.picture && !town.picture.glow ? 1 : 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
+const report = watchScreen("The City", () => ({ level: (window as unknown as { SHARP?: { level: number } }).SHARP?.level ?? 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
 // (Back takes the whole frame away: that is leaving, not falling over.)
 window.addEventListener("pagehide", () => report.close());
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");
-// One hour for the whole town: what was asked for, and else what the phone's clock says (every street reads it here).
-if (!q.has("hour")) q.set("hour", nightAt(null) ? "night" : "day");
+// One hour for the whole town. Asked for by day or by night it stands; else it runs, from the phone's own hour, or where he left it, or `clock=7` (a scene that needs a morning).
+if (!q.has("hour") || q.get("runs") === "1") {
+  town.hour = q.has("clock") ? Number(q.get("clock")) || 0 : beginsAt(lastLeft(), new Date());
+  town.wants = (h) => void (clock.next = h);
+  q.set("runs", "1");
+  q.set("hour", lookAt(town.hour).n > 0.5 ? "night" : "day");
+}
 history.replaceState(null, "", `${location.pathname}?${q}`);
 const dark = document.createElement("div");
 dark.style.cssText = "position:fixed;inset:0;z-index:7;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none";
@@ -30,6 +37,7 @@ town.cross = (to: Part, x, push) => {
     const from = town.at;
     // (Not standing yet, for somebody who ran: it stays dark until it does.)
     while (town.there[to]?.() === false) (void town.beside?.(to), await new Promise((ok) => setTimeout(ok, 30)));
+    takeHour();
     town.at = to;
     come(comesOut(from, to, x), push);
     dark.style.opacity = "0";
@@ -53,7 +61,7 @@ const pace = pacer(), held = new Set<number>();
 window.addEventListener("pointerdown", (e) => void held.add(e.pointerId), true);
 for (const k of ["pointerup", "pointercancel"] as const) window.addEventListener(k, (e) => void held.delete(e.pointerId), true);
 window.addEventListener("blur", () => held.clear());
-let sharp: Sharp = { ratio: town.r!.getPixelRatio(), glow: true }, last = 0;
+let sharp: Sharp = fresh(town.r!.getPixelRatio()), last = 0;
 const tick = (at: number) => {
   requestAnimationFrame(tick);
   report.frame(at);
@@ -61,15 +69,26 @@ const tick = (at: number) => {
   last = at;
   if (ms === null || q.has("pr")) return;
   const next = sharpen(sharp, ms);
+  const what = ladder(next.level, next.from);
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
   if (next.ratio !== sharp.ratio) {
     town.r!.setPixelRatio(next.ratio);
     town.picture?.resize(town.r!);
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
+  // (Two steps down the ladder: this phone has enough to do without a shower.)
+  weather.weak = next.level >= 2;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);
+// (level=N: every step of the ladder down to N taken at once, to look at it.)
+if (q.has("level")) {
+  const what = ladder(Number(q.get("level")), sharp.from);
+  [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
+  town.r!.setPixelRatio(what.ratio);
+  town.picture?.resize(town.r!);
+}
 let hoops: Promise<unknown> | null = null, foot: Promise<unknown> | null = null;
 const getHoops = () =>
   (hoops ??= import("./hoops").then(

@@ -11,13 +11,16 @@ export type Shapes = {
   slab(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color): void;
   bar(a: V3, b: V3, r: number, c: THREE.Color, r2?: number): void;
   ball(x: number, y: number, z: number, r: number, c: THREE.Color): void;
+  /** The same as bar, of real stuff (surface.ts), where the street has it. */
+  skin?(a: V3, b: V3, r: number, c: THREE.Color, r2: number, s: "metal" | "cloth"): void;
 };
 const UP = 0.5;
 const IRON = "#2b3038", WOOD = "#b88a58", CREAM = "#f3e6cc", CORAL = "#e8735a", TEAL = "#1f8f95", SUN = "#f0b84a", NAVY = "#27324f";
 
-export function things({ slab, bar, ball }: Shapes) {
+export function things({ slab, bar, ball, skin }: Shapes) {
   const at = (x: number, y: number, z: number): V3 => [x, UP + y, z];
-  const line = (a: V3, b: V3, r: number, c: string, r2 = r) => bar(a, b, r, col(c), r2);
+  // (Iron is the kit's metal, and what is padded or sewn its cloth.)
+  const line = (a: V3, b: V3, r: number, c: string, r2 = r, s: "metal" | "cloth" | undefined = c === IRON ? "metal" : undefined) => (s && skin ? skin(a, b, r, col(c), r2, s) : bar(a, b, r, col(c), r2));
   const block = (x: number, z: number, wx: number, wz: number, y0: number, y1: number, c: string) => slab(x - wx / 2, x + wx / 2, UP + y0, UP + y1, z - wz / 2, z + wz / 2, col(c));
   const dot = (x: number, y: number, z: number, r: number, c: string) => ball(x, UP + y, z, r, col(c));
 
@@ -60,8 +63,8 @@ export function things({ slab, bar, ball }: Shapes) {
     for (const dz of [-1.7, 1.7]) {
       line(at(x - 1.6, 0.15, z + dz), at(x + 1.7, 0.15, z + dz), 0.16, IRON);
       line(at(x + 0.9, 0.2, z + dz), at(x - 0.5, 2.9, z + dz), 0.14, IRON);
-      line(at(x - 0.75, 1.9, z + dz), at(x - 0.75, 4.3, z + dz), 0.62, NAVY, 0.5);
-      line(at(x - 0.75, 2.9, z + dz), at(x - 0.75, 3.35, z + dz), 0.64, SUN);
+      line(at(x - 0.75, 1.9, z + dz), at(x - 0.75, 4.3, z + dz), 0.62, NAVY, 0.5, "cloth");
+      line(at(x - 0.75, 2.9, z + dz), at(x - 0.75, 3.35, z + dz), 0.64, SUN, 0.64, "cloth");
     }
     line(at(x + 0.6, 0.8, z - 1.7), at(x + 0.6, 0.8, z + 1.7), 0.1, IRON);
   };
@@ -125,7 +128,7 @@ export function things({ slab, bar, ball }: Shapes) {
     });
   };
   const duffel = (x: number, z: number, c = NAVY) => {
-    line(at(x, 0.55, z - 1), at(x, 0.55, z + 1), 0.55, c);
+    line(at(x, 0.55, z - 1), at(x, 0.55, z + 1), 0.55, c, 0.55, "cloth");
     line(at(x, 0.95, z - 0.45), at(x, 1.35, z), 0.07, CREAM);
     line(at(x, 1.35, z), at(x, 0.95, z + 0.45), 0.07, CREAM);
   };
@@ -217,9 +220,9 @@ export async function hoopsThings(s: Shapes, rest: () => Promise<void> | void = 
   await rest();
   t.bench(22.4, -40, -1);
   await rest();
-  t.basketball(19.8, 0.42, -37);
+  t.basketball(22.6, 0.42, -36.2); // (Against the bench: out on the pavement one got caught between the two.)
   await rest();
-  t.bush(22.8, -47, 1.2);
+  t.bush(22.8, -49.2, 1.2); // (A body's room and more to the bench.)
   await rest();
   t.chair(21.6, -120, -1);
   await rest();

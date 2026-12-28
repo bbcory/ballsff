@@ -16,8 +16,13 @@ export interface StreetMap {
   /** Where one leaves it: into which street, where one stands there and which way one faces, and which way on the screen the way goes on there (x right, y up). */
   exits: readonly { from: { x0: number; x1: number; z0: number; z1: number }; to: "street" | "gym"; at: readonly [number, number, number]; on: readonly [number, number] }[];
 }
-/** Out of the Cage's gate the camera looks from the street side. */
-export const CAGE_VIEW = Math.PI / 2 - 0.35;
+/** Out of the Cage's gate the camera looks up the street along the fence, a little toward the road: up on the thumb leads away. (It looked at the gate, and the first push went into the wire.) */
+export const CAGE_VIEW = -Math.PI / 6;
+/** Where the camera looks when he comes out of a door of these two streets, and which way he faces. */
+export const outOf = (id: "cage" | "gym" | "shore"): { heading: number; yaw: number } => {
+  const heading = id === "shore" ? 0 : -Math.PI / 2;
+  return { heading, yaw: id === "cage" ? CAGE_VIEW : heading };
+};
 export function walksOn(m: StreetMap) {
   /** Inside the street's own walls? */
   const inside = (x: number, z: number): boolean => x >= m.bounds.x0 + BODY && x <= m.bounds.x1 - BODY && z >= m.bounds.z0 + BODY && z <= m.bounds.z1 - BODY;
@@ -81,9 +86,10 @@ export function walksOn(m: StreetMap) {
   const inStand = (x: number, z: number): boolean => m.boxes.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
   /** What the camera may do here (you-walk.ts). */
   const seat = {
-    hold: (cx: number, cz: number): [number, number] => [Math.min(m.bounds.x1 - 1.5, Math.max(m.bounds.x0 + 1.5, m.hold.x0 - 4, cx)), Math.min(m.hold.z1, Math.max(m.bounds.z0 + 1, cz))],
+    hold: (cx: number, cz: number): [number, number] => [Math.min(m.bounds.x1 - 1.5, m.hold.x1 - 3, Math.max(m.bounds.x0 + 1.5, m.hold.x0 - 4, cx)), Math.min(m.hold.z1, Math.max(m.bounds.z0 + 1, cz))],
     tall: inStand,
-    posts: m.posts,
+    // (Poles and palms never move the camera: they thin away, ghost.ts.)
+    posts: [] as readonly Post[],
   };
   /**
    * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)
@@ -116,6 +122,8 @@ export function ladderStands(yes: boolean): void {
   else if (!yes && i >= 0) boxes.splice(i, 1);
 }
 
+/** The bin, by the lamp at the kerb. (Farther in it left no way past the student who stands at the ball rack.) */
+export const BIN = { x: 15, z: -32.2 } as const;
 /** From behind the gate to just past the Cage. (hoops-scene.ts builds it.) */
 export const HOOPS_ST: StreetMap = {
   bounds: { x0: -32, x1: 26.8, z0: -132, z1: 34 },
@@ -134,7 +142,7 @@ export const HOOPS_ST: StreetMap = {
     { name: "a palm", x: 16.5, z: -58, r: 0.9 },
     { name: "a palm", x: -15.5, z: -106, r: 0.9 },
     { name: "a palm", x: 16.5, z: -112, r: 0.9 },
-    { name: "the bin", x: 18.2, z: -30, r: 0.8 },
+    { name: "the bin", ...BIN, r: 0.8 },
     { name: "the street's names", x: -15.6, z: -127, r: 0.3 },
   ],
   hold: { x0: -19, x1: 23, z1: 46 },

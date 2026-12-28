@@ -12,6 +12,14 @@ export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number 
 export const BODY = 0.95;
 /** The street as far as one may go: the shop fronts on the left, the court's fence on the right, the tram stop's kerb, the top of the street. */
 export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
+/** The newsstand's block and the pole of the street's own hoop beside it (corner-scene.ts builds both from these): a body gets between them with a foot to spare. */
+export const NEWS = { x0: 23.5, x1: 30.5, z0: -73, z1: -68.6, /** The shelf of papers sticks out this far. */ shelf: 1.1 };
+export const HOOP = { x: 20, z: -63, /** The pole stands this far behind the board. */ pole: 3.2, r: 0.3 };
+/**
+ * Who waits at Lou's counter [x, z] (corner-scene.ts): Dee right at it, Renata and Moe behind her after dark, a body's room between each two. (Dee stood
+ * two feet off the counter and Renata close behind: coming back from Hoops Street one ran straight into the nook between them and stayed there.)
+ */
+export const QUEUE = { dee: [12.8, 2], renata: [8.4, 2.6], moe: [3.6, 1.6] } as const;
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
@@ -27,7 +35,7 @@ export const BOXES: readonly Box2[] = [
   { name: "the scooter", x0: -11.5, x1: -10.3, z0: -10.7, z1: -7 },
   // (Taken from what stands, seen from above: CITY-WALLS.md.)
   { name: "the front at the drip shop", x0: -24, x1: -23, z0: -46, z1: -37.5 },
-  { name: "the block at the far corner", x0: 21.3, x1: 25.6, z0: -72.4, z1: -67.5 },
+  { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf },
 ];
 export const POSTS: readonly Post[] = [
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
@@ -55,8 +63,9 @@ export const NEAR_DOOR = 7;
 export const DOOR_IN = -21.6;
 /** Where he stands coming out of a door on the left fronts: past the door's line, and past whatever stands at that front, by half a body. */
 export const outX = (z: number): number => Math.max(DOOR_IN, ...BOXES.filter((b) => b.x0 <= BOUNDS.x0 && z > b.z0 - BODY && z < b.z1 + BODY).map((b) => b.x1 + BODY)) + BODY;
+// (PACK DAY's is at the crossing, clear of the palm: right at the kerb the camera has no room behind him but looking at the shop, and the thumb up walked him into the corner.)
 /** Rooms that open from the street as a screen of their own (DRIP SHOP is walked into: drip-shop.ts), and where he stands when he comes back out [x, z, heading]. */
-export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-18.5, -69.8, 0] } as const satisfies Record<string, readonly [number, number, number]>;
+export const ROOMS = { "THE SHOE WALL": [outX(1.85), 1.85, Math.PI / 2], "FRESH CUTS": [outX(-61.9), -61.9, Math.PI / 2], "YOUR PLACE": [outX(-22.3), -22.3, Math.PI / 2], "PACK DAY": [-12, -67.5, Math.PI / 4] } as const satisfies Record<string, readonly [number, number, number]>;
 export type Room = keyof typeof ROOMS;
 /** Walking at THE SHOE WALL's or FRESH CUTS' door, or off the kerb toward PACK DAY across the lane: which room he goes into. `way`: where he is heading. */
 export function roomAt(x: number, z: number, way: number, pushing: boolean): Room | null {
@@ -127,6 +136,37 @@ export function walk(x: number, z: number, dx: number, dz: number, more: readonl
   }
   return [x, z];
 }
+/** His own from one picture to the next: `walk`'s way round, how long he has got nowhere (seconds) and from where, whether he stands against something, and how fast his legs go. */
+export type Press = { side: number; clear?: number; t: number; x: number; z: number; held: boolean; legs: number; /** Where he last stood so, and whether he came back to it: then he looks further on before he goes again. */ was: [number, number]; again: boolean };
+export const pressing = (): Press => ({ side: 0, t: 0, x: 0, z: 0, held: false, legs: 0, was: [Infinity, 0], again: false });
+/** Less than this part of the way he wants, for `after` seconds: he gets nowhere. `ahead`: how far on he looks for a way out, seconds (`again`: once he has come back to within `near` feet of where he stood). `ease`: his legs run out, feet a second each second. */
+export const HELD = { part: 0.15, after: 0.15, ahead: 0.4, again: 1.2, near: 2, ease: 17 / 0.12 };
+/**
+ * A moment of pushing one way, for every street and room: a step by `step` (`walk` with its ground), except that somebody who gets nowhere
+ * stands. (In a nook the ways round send him to and fro by inches, and his legs ran for it.) Standing he looks a few steps on each picture,
+ * and goes at once when they lead somewhere. Gives where he is and how fast his legs go.
+ */
+export function press(k: Press, x: number, z: number, heading: number, want: number, dt: number, step: (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => [number, number]): [number, number, number] {
+  if (want <= 0.05 || dt <= 0) {
+    if (dt > 0) [k.t, k.held, k.legs, k.was] = [0, false, 0, [Infinity, 0]];
+    return [x, z, k.legs];
+  }
+  const [sx, sz] = [Math.sin(heading) * want, Math.cos(heading) * want];
+  const far = (a: number, b: number, secs: number) => Math.hypot(a - x, b - z) > HELD.part * want * secs;
+  const on = k.again ? HELD.again : HELD.ahead;
+  if (k.held && far(...step(x, z, sx * on, sz * on, { side: k.side, clear: k.clear ?? 0 }), on)) [k.held, k.t] = [false, 0];
+  let went = 0;
+  if (!k.held) {
+    if (k.t === 0) [k.x, k.z] = [x, z];
+    const [nx, nz] = step(x, z, sx * dt, sz * dt, k);
+    went = Math.hypot(nx - x, nz - z) / dt;
+    [x, z, k.t] = [nx, nz, k.t + dt];
+    if (k.t >= HELD.after - 1e-6) [k.held, k.t] = [Math.hypot(x - k.x, z - k.z) <= HELD.part * want * k.t, 0];
+    if (k.held) [k.again, k.was] = [Math.hypot(x - k.was[0], z - k.was[1]) < HELD.near, [x, z]];
+  }
+  k.legs = Math.max(went, k.legs - HELD.ease * dt);
+  return [x, z, k.legs];
+}
 /** How high the ground is: the road, or a pavement a kerb higher (the step up is taken over a foot, not at once). */
 export function groundY(x: number): number {
   const k = Math.min(1, Math.max(0, (Math.abs(x) - 11.5) / 1));
@@ -160,12 +200,26 @@ const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0
 /** The shortest way round from one heading to another. */
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** What the camera may do on this street: inside its walls, never in a stand or through one. */
-/** Out of any door of Coral Street the camera looks at him from the road, a little up the street: behind him is the wall. */
-export const OUT_VIEW = Math.PI + 1.2;
+/**
+ * Out of a door of Coral Street's fronts the camera looks down the street along them, a little toward the road: up on the thumb leads away. (It looked at the
+ * shop: the first push took him straight back in, or into the wall.) Out of PACK DAY it looks the way he faces, over the crossing.
+ */
+export const OUT_VIEW = Math.PI - 0.26;
+export const outView = (door: string): number => (door === "PACK DAY" ? ROOMS["PACK DAY"][2] : OUT_VIEW);
+/** Where he is put down: there, or if somebody or something stands there just now the nearest place that is free. */
+export function putAt(x: number, z: number, more: readonly Post[] = [], may: (x: number, z: number, more: readonly Post[]) => boolean = free): [number, number] {
+  for (let r = 0; r <= 12; r += 0.5)
+    for (let i = 0; i < (r ? 16 : 1); i++) {
+      const [px, pz] = [x + Math.sin((i * Math.PI) / 8) * r, z + Math.cos((i * Math.PI) / 8) * r];
+      if (may(px, pz, more)) return [px, pz];
+    }
+  return [x, z];
+}
 export const SEAT = {
   hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
   tall: (cx: number, cz: number): boolean => inStand(cx, cz),
-  posts: POSTS,
+  // (Poles, palms and lamps never move the camera: they thin away, ghost.ts.)
+  posts: [] as readonly Post[],
 };
 /**
  * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)

@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGN } from "./corner-paint";
+import { litMaker, outside, slabOf } from "./room-lit";
 import { BOX, COLS, PAIRS, ROWS, type Stand, WALL_Z, boxAt } from "./shoe-wall";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
@@ -46,36 +47,34 @@ export function maker(night: boolean) {
 export const BENCH = { long: 4.6, deep: 1.35, top: 1.7 };
 
 export function shoeRoom(night: boolean, s: Stand, keep: Keep): THREE.Group {
-  const { add, box, mesh } = maker(night);
-  const W = 15;
-  // The floor in boards, a rug under the bench, the back wall with a dark foot, a rail for the ladder over the boxes.
-  box(-W, W, -0.5, 0, WALL_Z - 1, 9, "#d8bd92");
-  for (let i = 0; i < 20; i++) box(-W + i * 1.5, -W + i * 1.5 + 0.05, 0, 0.012, WALL_Z, 9, "#b99a6c");
+  const { add, box, mesh } = litMaker(keep);
+  const W = 15, all = new THREE.Group();
+  // The floor in boards (a little of the wall comes back from it), the wall in plaster, and its dark foot.
   // (Fresh Cuts' way: warm above, teal panels below, a cream rail between.)
-  box(-W, W, 0, 24, WALL_Z - 1.4, WALL_Z - 1, "#e8a87c");
-  box(-W, W, 0, 3.1, WALL_Z - 1, WALL_Z - 0.92, TEAL);
-  box(-W, W, 3.1, 3.32, WALL_Z - 1, WALL_Z - 0.82, CREAM);
-  for (let x = -W; x < W; x += 2.4) box(x, x + 0.1, 0.9, 2.85, WALL_Z - 0.92, WALL_Z - 0.88, "#14707a");
-  box(-W, W, 0, 1, WALL_Z - 0.92, WALL_Z - 0.82, DARK);
+  all.add(
+    slabOf(keep, "wood", "#e6cfa6", [-W, -0.5, WALL_Z - 1], [W, 0, 9], { see: 0.24, rough: 0.38, bump: 0.8 }),
+    slabOf(keep, "plaster", "#e8a87c", [-W, 3.1, WALL_Z - 1.4], [W, 24, WALL_Z - 1]),
+    slabOf(keep, "metal", "#1c7f86", [-W, 0, WALL_Z - 1.4], [W, 3.1, WALL_Z - 0.92], { rough: 0.5 }),
+  );
+  box(-W, W, 3.1, 3.32, WALL_Z - 1, WALL_Z - 0.76, CREAM);
+  for (let x = -W; x < W; x += 2.4) (box(x, x + 0.16, 0.9, 2.95, WALL_Z - 0.92, WALL_Z - 0.84, "#17757c"), box(x + 0.16, x + 2.4, 2.75, 2.95, WALL_Z - 0.92, WALL_Z - 0.84, "#17757c"));
+  box(-W, W, 0, 1, WALL_Z - 0.92, WALL_Z - 0.76, DARK);
   // A window on the street's town, over the bench side.
   {
     const [x0, x1, y0, y1, z] = [s.youX - 3.1, s.youX + 1.5, 4.5, 8.7, WALL_Z - 1];
     box(x0 - 0.25, x1 + 0.25, y0 - 0.25, y1 + 0.25, z, z + 0.06, CREAM);
-    box(x0, x1, y0, y1, z + 0.06, z + 0.08, night ? "#1a2348" : "#8fd0f0", true);
-    box(x0, x1, y0, y0 + 1.6, z + 0.06, z + 0.09, night ? "#2b2f5c" : "#cfe9f2", true);
-    [2.0, 1.3, 2.5, 1.6, 2.2].forEach((h, i) => {
-      const x = x0 + i * ((x1 - x0) / 5);
-      box(x + 0.03, x + (x1 - x0) / 5 - 0.03, y0, y0 + h, z + 0.09, z + 0.11, (night ? ["#3a2c48", "#2a2e50"] : ["#e8735a", "#f3d9a8"])[i % 2]!, true);
-      for (let y = y0 + 0.35; y < y0 + h - 0.35; y += 0.6) box(x + 0.28, x + 0.62, y, y + 0.3, z + 0.11, z + 0.12, night ? ((i + Math.round(y)) % 3 ? "#ffd27a" : "#14162c") : "#3d6c86", true);
-    });
-    box((x0 + x1) / 2 - 0.08, (x0 + x1) / 2 + 0.08, y0, y1, z + 0.12, z + 0.16, CREAM);
-    box(x0, x1, (y0 + y1) / 2 - 0.07, (y0 + y1) / 2 + 0.07, z + 0.12, z + 0.16, CREAM);
+    for (const [a, b, c, d] of [[x0 - 0.25, x0, y0 - 0.25, y1 + 0.25], [x1, x1 + 0.25, y0 - 0.25, y1 + 0.25], [x0, x1, y1, y1 + 0.25]] as const) box(a, b, c, d, z, z + 0.34, CREAM);
+    const view = outside(keep, night, x1 - x0, y1 - y0, 0.35);
+    view.position.set((x0 + x1) / 2, (y0 + y1) / 2, z + 0.1);
+    all.add(view);
+    box((x0 + x1) / 2 - 0.08, (x0 + x1) / 2 + 0.08, y0, y1, z + 0.12, z + 0.26, CREAM);
+    box(x0, x1, (y0 + y1) / 2 - 0.07, (y0 + y1) / 2 + 0.07, z + 0.12, z + 0.26, CREAM);
     box(x0 - 0.4, x1 + 0.4, y0 - 0.45, y0 - 0.22, z, z + 0.55, WOOD);
   }
   // Two lamps on cords.
-  for (const x of [s.youX + 2.9, s.keeperX - 0.4]) {
+  for (const x of lampsAt(s)) {
     box(x - 0.03, x + 0.03, 8.4, 18, -5.03, -4.97, "#1b1e26");
-    add(new THREE.CylinderGeometry(0.24, 0.8, 0.55, 20), NAVY, new THREE.Matrix4().makeTranslation(x, 8.2, -5));
+    add(new THREE.CylinderGeometry(0.24, 0.8, 0.55, 20), "#1d2740", new THREE.Matrix4().makeTranslation(x, 8.2, -5), true);
     add(new THREE.SphereGeometry(0.28, 14, 10), "#ffe7b0", new THREE.Matrix4().makeTranslation(x, 7.92, -5), true);
   }
   const rug = (r: number, c: string, y: number) => add(new THREE.CylinderGeometry(r, r, 0.03, 40), c, new THREE.Matrix4().compose(new THREE.Vector3(s.youX - 0.2, y, -0.4), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.8)));
@@ -88,16 +87,18 @@ export function shoeRoom(night: boolean, s: Stand, keep: Keep): THREE.Group {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(s.youX - 3.0, 0.14 + i * 0.25, -2.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3 + (i % 3) * 0.14, 0)), new THREE.Vector3(1, 1, 1));
     add(new THREE.BoxGeometry(1.35, 0.22, 0.9), c, m);
   });
-  return new THREE.Group().add(mesh(keep));
+  return all.add(mesh());
 }
+/** Over which spots the two lamps hang. */
+export const lampsAt = (s: Stand): [number, number] => [s.youX + 2.9, s.keeperX - 0.4];
 /** The bench, turned with him: `x`, `z` its middle. */
-export function shoeBench(night: boolean, keep: Keep): THREE.Mesh {
-  const { box, mesh } = maker(night);
+export function shoeBench(keep: Keep): THREE.Group {
+  const { box, mesh } = litMaker(keep);
   const { long, deep, top } = BENCH;
   box(-long / 2, long / 2, top - 0.42, top - 0.12, -deep / 2, deep / 2, DARK);
   box(-long / 2 + 0.05, long / 2 - 0.05, top - 0.12, top, -deep / 2 + 0.05, deep / 2 - 0.05, "#d2604a");
   for (const x of [-long / 2 + 0.3, long / 2 - 0.3]) for (const z of [-deep / 2 + 0.2, deep / 2 - 0.2]) box(x - 0.1, x + 0.1, 0, top - 0.42, z - 0.1, z + 0.1, WOOD);
-  return mesh(keep);
+  return mesh(0.55);
 }
 
 export interface Wall {
@@ -108,15 +109,15 @@ export interface Wall {
   light(on: number | null, k: number): void;
 }
 /** `art`: the twelve pairs in one picture, box by box as they hang. */
-export function shoeWall(night: boolean, s: Stand, art: HTMLCanvasElement, keep: Keep): Wall {
+export function shoeWall(s: Stand, art: HTMLCanvasElement, keep: Keep): Wall {
   const group = new THREE.Group();
-  const { box, mesh } = maker(night);
+  const { box, mesh } = litMaker(keep);
   const [w, h] = [COLS * BOX.stepX, ROWS * BOX.stepY];
   const [x0, x1, y0, y1, z] = [s.wallX - w / 2 - 0.08, s.wallX + w / 2 + 0.08, s.wallY - 0.06, s.wallY + h + 0.06, WALL_Z];
   box(x0, x1, y0, y1, z - 1, z - BOX.deep, DARK);
   for (let c = 0; c <= COLS; c++) { const x = s.wallX + (c - COLS / 2) * BOX.stepX; box(x - 0.12, x + 0.12, y0, y1, z - BOX.deep, z, WOOD); }
   for (let r = 0; r <= ROWS; r++) { const y = s.wallY + r * BOX.stepY; box(x0, x1, y - 0.2, y + 0.2, z - BOX.deep, z + 0.04, WOOD); }
-  group.add(mesh(keep));
+  group.add(mesh(0.6));
 
   const [pos, uv, col] = [[] as number[], [] as number[], new Float32Array(PAIRS.length * 18)];
   const hits: THREE.Mesh[] = [];

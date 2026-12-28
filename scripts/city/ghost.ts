@@ -15,8 +15,8 @@ export const ghostBody = (q: string): string => `
       if (-gq.z < -gh.z - 2.0) {
         vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
         float over = (1.0 - smoothstep(1.7, 2.8, off.x)) * (1.0 - smoothstep(3.6, 4.8, off.y)) * smoothstep(2.0, 3.0, -gh.z + gq.z);
-        // (Quickly and nearly gone: holes at the rim only, or one looks at the dots and not at him.)
-        if (smoothstep(0.08, 0.42, over) * 0.98 > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+        // (Quickly and wholly gone, holes at the rim only: what was left of somebody was a sprinkle of dots over him.)
+        if (smoothstep(0.1, 0.3, over) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
       }
     }`;
 

@@ -43,7 +43,9 @@ export interface SkyLook {
   much: number;
 }
 
-export function coralSky(o: SkyLook, t: { value: number }, keep: Keep): THREE.Mesh {
+/** `o` is kept: whoever goes through the day moves its colors and `orb` (town-day.ts) and the sky follows. `disc`: the sun or moon itself (0 = none), and how big (its cosine). */
+export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { value: number } = { value: 0 }, big: { value: number } = { value: 0.99985 }): THREE.Mesh {
+  const orb = new THREE.Vector3(...o.orb).normalize();
   const map = keep(new THREE.DataTexture(cloudMap(), CW, CH, THREE.RedFormat));
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.MirroredRepeatWrapping;
@@ -55,9 +57,9 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep): THREE.Me
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { t, map: { value: map }, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: new THREE.Vector3(...o.orb).normalize() }, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { value: o.much } },
+      uniforms: { t, map: { value: map }, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: orb }, disc, big, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { get value() { return o.much; } } },
       vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform float t; uniform sampler2D map; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
+      fragmentShader: `uniform float t; uniform sampler2D map; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform float disc; uniform float big; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
       void main() {
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
@@ -72,6 +74,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep): THREE.Me
         float cut = 1.0 - much, in_ = smoothstep(cut, cut + 0.02, k) * smoothstep(0.03, 0.08, y) * (1.0 - smoothstep(0.75, 0.98, q.y));
         // Its lit side is the one with less cloud between it and the sun.
         c = mix(c, mix(belly, lit, smoothstep(-0.08, 0.1, k - up)) + orbC * pow(a, 12.0) * 0.12, in_ * 0.94);
+        c += vec3(1.0, 0.98, 0.94) * disc * smoothstep(big, 1.0 - (1.0 - big) * 0.9, dot(d, orb)) * (1.0 - in_ * 0.85);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`.replaceAll("texture2DLodEXT", "textureLod"),
@@ -81,5 +84,6 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep): THREE.Me
   const mesh = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 24, 12)), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
+  mesh.onBeforeRender = () => void orb.set(...o.orb).normalize();
   return mesh;
 }

@@ -24,6 +24,8 @@ export interface Place {
   mark: P3;
   /** Where he stands for it, and which way he faces. */
   him: { x: number; z: number; turn: number };
+  /** Only from sunset to sunrise: what is said is said in the evening. */
+  evening?: true;
   /** From how near it can begin. */
   near: number;
   /** Which picture each speaker has. */

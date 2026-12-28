@@ -30,7 +30,8 @@ function recorder(page, dir) {
     frame(top, bottom) { clip = { x: 0, y: Math.max(0, Math.round(top)), width: WIDTH, height: Math.round(bottom - top) }; },
     async shot(extra = {}) {
       const src = `shot-${shots.length}.png`;
-      await page.screenshot({ path: join(dir, src), clip });
+      // Animations are jumped to their end: a row caught half faded in, or a shine halfway across, looks like a broken video.
+      await page.screenshot({ path: join(dir, src), clip, animations: "disabled" });
       shots.push({ src, w: clip.width, h: clip.height, ...extra });
     },
     async tapOn(locator) {
@@ -97,7 +98,7 @@ const FEATURES = {
     await startGame(page, `/games/${sport}/rank?mode=unlimited`, (p) => p.getByText(/^PLAYER 1 OF 5$/i));
     const slot = (k) => page.getByRole("button", { name: new RegExp(`^\\s*${k}\\s*Lock here`, "i") }).first();
     const top = await box(page.getByText(/^PLAYER 1 OF 5$/i).first(), "the first player"), bot = await box(slot(5), "slot 5");
-    rec.frame(top.y - 62, bot.y + bot.height + 8);
+    rec.frame(top.y - 98, bot.y + bot.height + 8);
     const order = shuffle([1, 2, 3, 4, 5]);
     for (let i = 0; i < 5; i++) {
       await rec.shot(i === 4 ? { say: "Only one spot left." } : { think: true, say: i === 0 ? "Where does he go?" : pick(["Now him.", "And him?", "No take-backs."]) });
@@ -220,12 +221,17 @@ const FEATURES = {
     }
     const skip = page.getByRole("button", { name: /skip to the end/i });
     await skip.waitFor({ timeout: 15_000 });
-    await wait(500);
-    await scrollTo(page, skip, 520);
-    const s = await box(skip, "the season");
-    rec.frame(s.y - 330, s.y + 60);
-    await rec.shot({ say: "Now play the season." });
-    await rec.tapOn(skip);
+    // The season fills in game by game: film it, instead of one still that sits there.
+    // (Straight to the top with no wait: a season is over in a few seconds.)
+    await page.evaluate(() => window.scrollTo(0, 0));
+    rec.frame(100, 400);
+    for (let k = 0; k < 16 && (await skip.isVisible().catch(() => false)); k++) {
+      await rec.shot({ run: true, ...(k ? {} : { say: "Now play the season." }) });
+      await wait(60);
+    }
+    // (The last one can catch the screen changing over.)
+    if (rec.shots.filter((x) => x.run).length > 3) rec.shots.pop();
+    if (await skip.isVisible().catch(() => false)) await skip.click().catch(() => {});
     await wait(2600);
     await page.evaluate(() => window.scrollTo(0, 0));
     await wait(500);
@@ -702,6 +708,8 @@ export async function captureFeature({ feature, sport = "nfl" }, dir) {
       const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, deviceScaleFactor: SCALE, isMobile: true, hasTouch: true, locale: "en-US", timezoneId: "America/New_York", colorScheme: "dark" });
       await ctx.route(PHOTOS, (r) => r.abort());
       // A blocked photo with no fallback would show the browser's broken-picture mark.
+      // A shine that has finished crossing a card must not leave its streak in the picture.
+      await ctx.addInitScript(() => addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ".g-sweep::after{display:none!important}"; document.head.append(st); }));
       await ctx.addInitScript(() => addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement) e.target.style.visibility = "hidden"; }, true));
       const page = await ctx.newPage();
       page.setDefaultTimeout(12_000);

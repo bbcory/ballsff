@@ -8,6 +8,7 @@ import { type CareerCard, listCareers, loadCareer } from "@/lib/career/store";
 import { resolveTeam } from "@/lib/team-identity";
 import { soft } from "./room-soft";
 import { maker } from "./shoe-room";
+import { boards as woodFloor, outside } from "./room-lit";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
 /** One career, read. (The world is only asked for its past seasons; the league itself isn't loaded for that.) */
@@ -260,6 +261,7 @@ export async function hisRoom(host: HTMLElement, out: () => void, night: boolean
   sh.append(Object.assign(document.createElement("style"), { textContent: CSS }), canvas, top, says);
   const list = given ? given.map((p) => ({ read: async () => p as HisPlace | null })) : await allPlaces();
   const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+  r.debug.checkShaderErrors = false;
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const cam = new THREE.PerspectiveCamera(26, 1, 0.5, 120), scene = new THREE.Scene();
   let trash: { dispose(): void }[] = [], now: Piece[] = [], at = 0, asked = 0, dead = false;
@@ -370,44 +372,6 @@ export interface Place {
   /** Two places of five feet by five with nothing in them: career scenes play there. */
   stands: [{ x: number; z: number }, { x: number; z: number }];
   dispose(): void;
-}
-/** The town out of his window. */
-function view(night: boolean): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  [cv.width, cv.height] = [512, 384];
-  const c = cv.getContext("2d")!;
-  const sky = c.createLinearGradient(0, 0, 0, 250);
-  sky.addColorStop(0, night ? "#131c3d" : "#5aa9e0");
-  sky.addColorStop(1, night ? "#3b3a6a" : "#f6dcb4");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 512, 384);
-  c.fillStyle = night ? "#f3f0dc" : "#fff6d8";
-  c.beginPath();
-  c.arc(410, 70, 26, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = night ? "#2a3f66" : "#3fa7bd";
-  c.fillRect(0, 210, 512, 60);
-  // (The arena across the bay.)
-  c.fillStyle = night ? "#6d6a86" : "#d9a08a";
-  c.beginPath();
-  c.ellipse(350, 214, 92, 30, 0, Math.PI, 0);
-  c.fill();
-  c.fillStyle = night ? "#8fe0d8" : "#f6efe2";
-  c.fillRect(262, 208, 176, 6);
-  const roofs = night ? ["#2b2540", "#352a44", "#242a45"] : ["#e8735a", "#f3d9a8", "#c9785a"];
-  for (let i = 0; i < 11; i++) {
-    const x = i * 50 - 10, y = 246 + ((i * 37) % 60), w = 54;
-    c.fillStyle = roofs[i % 3]!;
-    c.fillRect(x, y, w, 384 - y);
-    c.fillStyle = night ? "#1b1a2c" : "#8a4a3a";
-    c.fillRect(x - 3, y - 7, w + 6, 9);
-    for (let row = 0; row < 3; row++)
-      for (let k = 0; k < 2; k++) {
-        c.fillStyle = night ? ((i + row * 2 + k) % 3 ? "#1a1830" : "#ffd27a") : "#3d6c86";
-        c.fillRect(x + 9 + k * 22, y + 14 + row * 32, 13, 19);
-      }
-  }
-  return cv;
 }
 export function buildPlace(p: HisPlace, night: boolean): Place {
   const trash: { dispose(): void }[] = [], keep: Keep = (o) => (trash.push(o), o);
@@ -521,11 +485,9 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   box(7.1, W, 0, 0.6, -4.4, 2.4, PALE);
   if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-3.2, 0.32, -5.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
   else k.add(new THREE.SphereGeometry(0.45, 18, 13), "#d9702e", M(-3.2, 0.45, -5.6));
-  group.add(k.mesh(keep), glow.mesh(keep));
+  group.add(k.mesh(keep), glow.mesh(keep), woodFloor(keep, night ? "#7d6a6a" : "#e8cfa6", -W, W, -D, D, 0.007));
 
-  const map = keep(new THREE.CanvasTexture(view(night)));
-  map.colorSpace = THREE.SRGBColorSpace;
-  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(5, 4.2)), keep(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+  const glass = outside(keep, night, 5, 4.2, 0.4, "up");
   glass.position.set(4.8, 5.4, -D + 0.14);
   const bars = maker(false);
   bars.box(4.73, 4.87, 3.3, 7.5, -D + 0.14, -D + 0.2, trim, true);

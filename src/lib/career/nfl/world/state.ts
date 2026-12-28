@@ -137,6 +137,8 @@ export interface PreState {
   /** How each combine event went when he played it, 0…100. */
   scores?: Record<string, number>;
   interviews: Record<string, number>;
+  /** What he answered in each team's room (tale/call.ts reads it back to him). */
+  said?: Record<string, string>;
   workouts: string[];
   agent?: string;
   showcase?: SchedGame;
@@ -191,6 +193,8 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
+  short?: true;
   /** Where each rotating line is up to (run.ts turn). */
   said?: Record<string, number>;
   v: number;
