@@ -35,6 +35,7 @@ import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
 import { CAM, camAt, camBack, camTurn, ROOMS, doorAt, goes, groundY, paceOf, push, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
+import { MORE } from "./crowd-full";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
@@ -269,17 +270,18 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // (In one town, as the page opens: he can walk first, and they come one after the other. `later`.)
   const eight = async (rest?: () => Promise<void>) => {
     home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR].map((p) => (night ? p.night : p.day));
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day));
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
       const LOOK = place.looks;
-      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
-      for (const q2 of [...FULL, ...NEAR]) {
+      // (And those on the court, who are never near.)
+      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2 };
+      for (const q2 of [...FULL, ...NEAR, ...MORE]) {
         const p = asParent(q2, home);
         const spot = where[p.id];
         if (!spot) continue;
@@ -356,7 +358,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       await loadStreet(1, piecesOf(fit)).then(loadPrints);
       const { skirt: _s, earrings: _e, from: _f, ...plain } = like as typeof like & { skirt?: unknown; earrings?: unknown };
       await rest?.();
-      if (town.on) wardrobe.who = [...FULL, ...NEAR].map((p) => (night ? p.night : p.day)).concat(fit);
+      if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day)).concat(fit);
       const dot = alive({ ...plain, id: "city-dot", name: "Dot", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
       keep({ dispose: dot.gone });
       dot.ath.root.position.set(6.3, 0, -16.7);
