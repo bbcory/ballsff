@@ -41,6 +41,9 @@ const L12 = same("Rusk looks at the left watch, then the right, and says the num
 const L13 = same("You throw it like it owes you. That's not a complaint. It stings.");
 const L14 = same("If I'm not here, don't hold it against the building.");
 
+/** The ones who are only in this chapter: a plain name each, no memory of their own. */
+export const CALL_VOICES = ["Coach", "Doc Pruett", "Rusk", "Spotter", "Receiver", "Mr. Abel", "Head coach", "Woman with a clipboard", "Somebody's son", "Scout", "The man", "Desk", "Mr. Koval", "Doug", "A team", "A man on the phone"];
+
 // ---------------------------------------------------------------- what the scenes ask
 
 const chapter: Test = (n) => !!W(n).tale?.arcade && !!n.tale.people["agent"];
