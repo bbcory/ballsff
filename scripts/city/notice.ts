@@ -17,7 +17,8 @@ const smooth = (x: number) => {
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Him: where he stands, and how fast he goes (feet a second). */
-export const he = { x: 0, y: 0, z: 0, vx: 0, vz: 0, at: 0, on: false };
+/** (`board`: on his skateboard, faster than anybody runs.) */
+export const he = { x: 0, y: 0, z: 0, vx: 0, vz: 0, at: 0, on: false, board: false };
 const talks = new Set<string>();
 /** Where he stands (his feet), once a picture. */
 export const him = (x: number, y: number, z: number) => {
@@ -25,7 +26,7 @@ export const him = (x: number, y: number, z: number) => {
   const dt = now - he.at;
   // (Put somewhere else he didn't walk there.)
   const far = Math.hypot(x - he.x, z - he.z);
-  const k = he.on && dt > 0.001 && dt < 0.3 && far < 4 ? 1 : 0;
+  const k = he.on && dt > 0.001 && dt < 0.3 && far < (he.board ? Math.max(4, 40 * dt) : 4) ? 1 : 0;
   if (dt > 0.001 || !he.on) [he.vx, he.vz, he.at] = [k * (he.vx + ((x - he.x) / dt - he.vx) * 0.35) || 0, k * (he.vz + ((z - he.z) / dt - he.vz) * 0.35) || 0, now];
   Object.assign(he, { x, y, z, on: true });
 };

@@ -26,6 +26,8 @@ import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { skateboard } from "./board-street";
+import { follows } from "./board-ride";
 import { FULL, NEAR } from "./people";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
@@ -366,6 +368,11 @@ if (LIVE) {
     const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
     const cv = r.domElement;
     const hand = youWalk(cv);
+    /** The skateboard (board-on.ts), and the picture as wide as it is on foot. */
+    const skate = skateboard(hand), foot = { v: 0, fov: cam.fov };
+    const wider = (by: number) => {
+      if (Math.abs(cam.fov - foot.fov - by) > 0.01) (cam.fov = foot.fov + by), cam.updateProjectionMatrix();
+    };
     hand.look(me.yaw);
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
@@ -385,6 +392,7 @@ if (LIVE) {
         u.into(now.scene);
         [here, bend] = [null, turnTo(pushed, Math.PI / 2)];
         enter.style.display = sign.style.display = "none";
+        skate?.over();
         Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: to.at[2] });
         hand.look(to.at[2]);
         me.back = backOf(me.x, me.z, me.yaw, map.seat);
@@ -472,6 +480,7 @@ if (LIVE) {
     }
     if (town.on)
       town.come.hoops = (x, push2) => {
+        skate?.over();
         const size = r.getSize(new THREE.Vector2());
         if (size.x !== W || size.y !== Ht) ([W, Ht] = [size.x, size.y]), (cam.aspect = W / Ht), cam.updateProjectionMatrix();
         (window as unknown as { WALK: unknown }).WALK = me;
@@ -541,23 +550,31 @@ if (LIVE) {
       now.place.about.may = (x, z) => map.free(x, z);
       const all = [...others, ...walkers.filter((w) => !touching(w, me))];
       let went = 0;
-      if (want > 0.05 && dt > 0) {
+      skate?.shows(!now.ball?.still(), me, foot.v);
+      if (skate?.on) went = skate.step(me, turning ? 0 : dt, p.much > 0 ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep), y: now.street.y }, [...now.street.posts, ...all]);
+      else if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.eye) : me.heading;
         me.heading = turned(me.heading, way, want, dt);
       }
-      [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
+      if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
       if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
       const y = now.street.y(me.x, me.z);
-      u.put(me.x, y, me.z, me.heading);
-      u.step(dt, went);
+      foot.v = went;
+      if (skate?.on) skate.draw(u, now.scene, me, y, dt);
+      else (u.put(me.x, y, me.z, me.heading), u.step(dt, went), skate?.walks(u, now.scene, dt));
       playBall(dt, t);
       him(me.x, y, me.z);
       ghostAt(me.x, y, me.z);
       const wants = backOf(me.x, me.z, me.yaw, map.seat);
-      me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
-      const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
+      me.back = follows(me.back, wants, dt, !!skate?.on);
+      const ride = skate?.sees(dt);
+      const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back + (ride?.back ?? 0), map.seat);
+      if (ride) {
+        c.from[1] -= ride.down;
+        wider(ride.wide);
+      }
       me.eye = c.seen;
       if (Ht > W) c.to[1] -= 9.4;
       // A shot: the picture turns calmly so that the rim, the ball and he are in it, once, and back after.

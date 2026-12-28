@@ -20,6 +20,8 @@ import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { skateboard } from "./board-street";
+import { follows } from "./board-ride";
 import { nearFar } from "./near-far";
 
 const q = new URLSearchParams(location.search);
@@ -110,6 +112,12 @@ const round = pressing();
 let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
+/** The skateboard (board-on.ts). */
+const skate = skateboard(hand);
+const wider = (by: number) => {
+  const fov = num("fov", W > Ht ? 38 : 62) + by;
+  if (Math.abs(now.cam.fov - fov) > 0.01) (now.cam.fov = fov), now.cam.updateProjectionMatrix();
+};
 hand.look(me.yaw);
 /** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
 const held = { bend: 0, by: 0, on: false };
@@ -154,11 +162,13 @@ function stride(dt: number, t: number) {
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
-  if (want > 0.05 && dt > 0) {
+  skate?.shows(!me.away && !now.part.catching.playing(), me, me.speed);
+  if (skate?.on) went = skate.step(me, dt, p.much > 0 ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND), y: groundAt }, [...FIELD_GROUND.posts, ...all]);
+  else if (want > 0.05 && dt > 0) {
     const way = p.much > 0 ? goes(p, me.eye) : me.heading;
     me.heading = turned(me.heading, way, want, dt);
   }
-  [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
+  if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
   // (His body: in the town it is Coral Street's man.)
@@ -168,13 +178,18 @@ function stride(dt: number, t: number) {
   const offer = now.part.catching.offers(me) ?? "";
   if (play.textContent !== offer) (play.textContent = offer), (play.style.display = offer ? "block" : "none");
   const y = groundAt(me.x, me.z);
-  now.man?.put(me.x, y, me.z, me.heading);
-  now.man?.step(dt, went);
+  if (skate?.on && now.man) skate.draw(now.man, now.scene, me, y, dt);
+  else if (now.man) (now.man.put(me.x, y, me.z, me.heading), now.man.step(dt, went), skate?.walks(now.man, now.scene, dt));
   him(me.x, y, me.z);
   ghostAt(me.x, y, me.z);
   const wants = backOf(me.x, me.z, me.yaw, SEAT);
-  me.back = dt ? me.back + (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6)) : wants;
-  const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, SEAT);
+  me.back = dt ? follows(me.back, wants, dt, !!skate?.on) : wants;
+  const ride = skate?.sees(dt);
+  const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back + (ride?.back ?? 0), SEAT);
+  if (ride) {
+    c.from[1] -= ride.down;
+    wider(ride.wide);
+  }
   me.eye = c.seen;
   if (Ht > W) c.to[1] -= 9.4;
   // While he plays the camera comes a step nearer and lower, over his throwing shoulder, and eases back after.
@@ -252,6 +267,7 @@ if (town.on) {
     for (const o of culled) o.frustumCulled = true;
   };
   town.come.field = (x, push2) => {
+    skate?.over();
     fits();
     if (Number.isFinite(x)) {
       const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));

@@ -81,10 +81,15 @@ export const leaves = (part: Part, z: number): boolean => z > MEET[part].out;
  * lifted, or clearly turned from how it was pushed then (`by`); from there on it means what the screen shows. `now`: how it is pushed (null: not).
  */
 export const bent = (bend: number, by: number, now: number | null): number => (now === null || Math.cos(now - by) < 0.75 ? 0 : bend);
+/** How fast he runs (walk-map.ts STICK). */
+const RUN = 17;
 /** Near the top of Coral Street, walking up, on that side of it: which part has to stand by the time he is there. Null: whatever stands is right. */
-export const heads = (x: number, z: number, heading: number): Part | null =>
+export const heads = (x: number, z: number, heading: number, speed: number = RUN): Part | null => {
   // (From halfway up, once he is clearly over on one side: at a run he was there before the football street was built.)
-  Math.cos(heading) > 0.5 && (z > -12 ? Math.abs(x) > 1 : z > -34 && Math.abs(x) > 6) ? wayTo("coral", x) : null;
+  // (Faster than a run, on a skateboard: from so much further down that he has the same time.)
+  const k = Math.max(1, speed / RUN), from = (at: number) => MEET.coral.out - (MEET.coral.out - at) * k;
+  return Math.cos(heading) > 0.5 && (z > from(-12) ? Math.abs(x) > 1 : z > from(-34) && Math.abs(x) > 6) ? wayTo("coral", x) : null;
+};
 /** What the sign says near the end of the street, to somebody who faces it. */
 export const saysWay = (part: Part, x: number, z: number, heading: number, there: (p: Part) => boolean): string => {
   if (z < MEET[part].out - SAYS_FROM - 0.6 || leaves(part, z) || Math.cos(heading) <= 0.5) return "";

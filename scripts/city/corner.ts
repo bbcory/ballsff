@@ -42,6 +42,10 @@ import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
+import { skateboard, type Skate } from "./board-street";
+import { boxOf, EDGES } from "./board-edges";
+import { follows } from "./board-ride";
+import { hears } from "./board-sound";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
@@ -60,7 +64,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { CAM, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room } from "./walk-map";
+import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
@@ -715,6 +719,7 @@ if (LIVE) {
   const sound = new CornerSound();
   const feet = new Feet();
   if (town.on) followSetting(sound, () => now.night);
+  hears.it = sound.own;
   /** His steps, from his feet as they are drawn. */
   const treads = (u: NonNullable<Stand["you"]>, speed: number, dt: number, shop: boolean) => {
     const b = u.body?.();
@@ -766,6 +771,19 @@ if (LIVE) {
 const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
+  /** The skateboard (board-on.ts). */
+  let skate: Skate | null = null;
+  /**
+   * The street for somebody in the air over the rail and the bench: all that stands there but those two. (What holds one here is taken from what is drawn, anew with
+   * every street: solids.ts. The two are not among it then, and put back.)
+   */
+  const OPEN_AIR: Ground = { ...STREET, boxes: [] };
+  const edgesStand = () => {
+    if (!EDGES.length || (STREET.boxes.length === OPEN_AIR.boxes.length + EDGES.length && STREET.boxes.at(-1)?.name === "the skate bench")) return;
+    const rest = STREET.boxes.filter((o) => !/^the skate/.test(o.name));
+    (STREET.boxes as Box2[]).splice(0, STREET.boxes.length, ...rest, ...EDGES.map(boxOf));
+    (OPEN_AIR.boxes as Box2[]).splice(0, OPEN_AIR.boxes.length, ...rest);
+  };
   const round = pressing();
   const sign = document.createElement("div");
   /** The timer that takes the sign away again. */
@@ -774,6 +792,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const u = now.you;
     if (!u) return;
     if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+    edgesStand();
+    skate?.shows(!telling && !me.shop, me, me.speed);
     if (telling) {
       telling.step(dt);
       const y = groundY(me.x);
@@ -803,12 +823,16 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const walkers = now.walkers(t);
     // (They go round him: nobody pushes him. One who is that near all the same doesn't hold him.)
     const all = [...now.others, ...walkers.filter((w) => !touching(w, me))];
-    if (want > 0.05 && dt > 0) {
+    // (Where he came down between things: what he touches just now doesn't hold him, and only that, so he always gets out.)
+    const far = all.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) > o.r + BODY);
+    const loose = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => walk(x, z, dx, dz, far, keep, touchesEdge ? OPEN_AIR : STREET), touchesEdge = !free(me.x, me.z, []) && free(me.x, me.z, [], OPEN_AIR);
+    if (skate?.on) went = skate.step(me, dt, p.much > 0 && !me.wait ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep), y: groundY, edges: EDGES, over: (x, z, dx, dz, keep) => walk(x, z, dx, dz, far, keep, OPEN_AIR), out: loose, clear: (x, z) => free(x, z, all) }, [...STREET.posts, ...all]);
+    else if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.eye) : me.heading;
       me.heading = turned(me.heading, way, want, dt);
     }
-    [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep));
+    if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => (EDGES.length && !free(x, z, all) ? loose : (a: number, b: number, c: number, d: number, k: typeof keep) => walk(a, b, c, d, all, k))(x, z, dx, dz, keep));
     // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
     if (town.on && leaves("coral", me.z)) {
       const over = wayTo("coral", me.x);
@@ -817,30 +841,36 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
-    u.put(me.x, y, me.z, me.heading);
-    u.step(dt, went);
+    if (skate?.on) skate.draw(u, now.scene, me, y, dt);
+    else {
+      u.put(me.x, y, me.z, me.heading);
+      u.step(dt, went);
+      skate?.walks(u, now.scene, dt);
+    }
     him(me.x, y, me.z);
-    treads(u, went, dt, false);
+    if (!skate?.on) treads(u, went, dt, false);
     sound.where(me.z);
     sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
     ghostAt(me.x, y, me.z);
     // (People never move the camera, they thin away: ghost.ts. Only houses and things bring it nearer.)
     const wants = backOf(me.x, me.z, me.yaw, SEAT);
-    me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
-    const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back, SEAT);
+    me.back = follows(me.back, wants, dt, !!skate?.on);
+    const ride = skate?.sees(dt);
+    const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back + (ride?.back ?? 0), SEAT);
+    if (ride) c.from[1] -= ride.down;
     me.eye = c.seen;
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] -= 9.4;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
-    now.view(c.from, c.to);
+    now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
     if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
     const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
-    const to = town.on ? heads(me.x, me.z, me.heading) : null;
+    const to = town.on ? heads(me.x, me.z, me.heading, skate?.on ? skate.speed : undefined) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
     if (to && went > 0.5) void town.beside?.(to);
@@ -1224,6 +1254,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
     document.body.append(sign, dim, shelf);
     hand = youWalk(cv);
+    skate = skateboard(hand);
     hand.look(me.yaw);
     Object.assign(town, {
       // (One picture drawn between two of them, whatever the thumb does.)
@@ -1239,6 +1270,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       gone: () => (hush(), now.gone()),
     };
     town.come.coral = (x, pushed) => {
+      skate?.over();
       now.you?.into(now.scene);
       const [ax, az] = putAt(across(x), MEET.coral.into, now.others);
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, bend: pushed === null ? 0 : turnTo(pushed, Math.PI / 2), by: pushed ?? 0, back: CAM.back, way: "" });
