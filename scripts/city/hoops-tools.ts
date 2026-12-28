@@ -9,6 +9,7 @@ import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 
@@ -241,6 +242,7 @@ export interface Place {
   /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean };
   /** Where one looks from and to, on its side and upright. */
   cam: { wide: View; tall: View };
 }
@@ -301,7 +303,11 @@ export async function finishPlace(k: Tools, o: {
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
   for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
-  const goers: { figs: CityFigures; i: number; spot: number; at: Spot; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
+  const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
+  let stands: Body2[] = [];
+  const goers = new Strollers((x, z) => about.may(x, z), () => [...stands, ...about.more()]);
+  const goerSpot: number[] = [];
   // (One at a time: built all at once they were a stutter for whoever walks meanwhile.)
   const few = <A,>(m: Map<number, A[]>, n: number) => [...m].flatMap(([i, list]) => Array.from({ length: Math.ceil(list.length / n) }, (_, j) => [i, list.slice(j * n, j * n + n)] as const));
   for (const [i, list] of few(by(spots, (q) => [q.x, q.z]), o.live ? 1 : 99)) {
@@ -312,7 +318,8 @@ export async function finishPlace(k: Tools, o: {
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
         const stride = strideOf(sp.look);
-        goers.push({ figs, i: j, spot: spots.indexOf(sp), at: sp, far: 24, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: k.rnd() * 24 });
+        goerSpot.push(spots.indexOf(sp));
+        goers.add({ figs, i: j, x: sp.x, z: sp.z, turn: sp.turn, far: 24, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: k.rnd() * 24 });
       });
   }
   const crowds: [People, boolean][] = [];
@@ -377,6 +384,8 @@ export async function finishPlace(k: Tools, o: {
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
+  const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
@@ -384,25 +393,18 @@ export async function finishPlace(k: Tools, o: {
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
-    stood: [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])],
-    walkers: (t) =>
-      goers.map((w): [number, number] => {
-        const m = (w.off + w.pace * t) % (2 * w.far);
-        const along = m < w.far ? m : 2 * w.far - m;
-        return [w.at.x + Math.sin(w.at.turn) * along, w.at.z + Math.cos(w.at.turn) * along];
-      }),
+    stood,
+    about,
+    walkers: () => goers.at(),
     counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const d = w.off + w.pace * t;
-        const m = d % (2 * w.far);
-        const [along, turned] = m < w.far ? [m, false] : [2 * w.far - m, true];
-        const [x, z] = [w.at.x + Math.sin(w.at.turn) * along, w.at.z + Math.cos(w.at.turn) * along];
-        w.figs.walker(w.i, x, z, w.at.turn + (turned ? Math.PI : 0), d / w.stride, Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace)));
-        const r = 1.7 * w.at.look.size;
-        const y = (w.at.y ?? 0) + 0.05;
-        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], j) => under.setXYZ(w.spot * 4 + j, x + dx!, y, z + dz!));
+      goers.step(t);
+      for (const [k, [x, z]] of goers.at().entries()) {
+        const [spot, at] = [goerSpot[k]!, spots[goerSpot[k]!]!];
+        const r = 1.7 * at.look.size;
+        const y = (at.y ?? 0) + 0.05;
+        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], j) => under.setXYZ(spot * 4 + j, x + dx!, y, z + dz!));
         under.needsUpdate = true;
       }
       for (const [p, play] of crowds) p.tick(t, play ? 0.78 : 0.05, 0);

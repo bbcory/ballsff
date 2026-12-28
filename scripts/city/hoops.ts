@@ -24,6 +24,7 @@ import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
 import { him } from "./notice";
+import { touching } from "./strollers";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -492,8 +493,8 @@ if (LIVE) {
       const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
-      const all = [...others, ...walkers];
-      [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
+      now.place.about.may = (x, z) => map.free(x, z);
+      const all = [...others, ...walkers.filter((w) => !touching(w, me))];
       let went = 0;
       if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.eye) : me.heading;

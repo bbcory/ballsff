@@ -17,6 +17,8 @@ import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { type Body2, Strollers, WIDE } from "./strollers";
+import { free } from "./walk-map";
 import { LID } from "./life";
 import { streetLife } from "./street-life";
 import { tramLife } from "./tram-life";
@@ -41,6 +43,9 @@ export interface Corner {
   stood: [number, number][];
   /** Where those who walk are at a moment (x, z). */
   walkers(t: number): [number, number][];
+  /** Those who walk, and who else they have to go round. */
+  strollers: Strollers;
+  about: { more: () => readonly Body2[] };
 }
 
 /** `shared`: the town's own pictures, painted once for all its streets (hoops-sheets.ts); without it the corner paints its own. `rest`: called between its pieces, for
@@ -1014,7 +1019,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
   }
   /** Those who walk when the corner is live: out along the way they face and back, the step from how far they have come. */
-  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other. `about.more`: who else is on the street, corner.ts knows.)
+  const about: { more: () => readonly Body2[] } = { more: () => [] };
+  let stands: Body2[] = [];
+  const goers = new Strollers(free, () => [...stands, ...about.more()]);
+  const goerSpot: number[] = [];
   // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
   const byLamp = new Map<number, Person[]>();
   for (const p of cast) (byLamp.get(night ? p.lamp : 0) ?? byLamp.set(night ? p.lamp : 0, []).get(night ? p.lamp : 0)!).push(p);
@@ -1033,7 +1042,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
         // On the road they cross to the other kerb; on a pavement they go 24 ft along it.
         const far = (sp.y ?? 0) === 0 && Math.abs(fx) > 0.7 ? Math.max(6, (fx > 0 ? 9.5 - sp.x : sp.x + 9.5) / Math.abs(fx)) : 24;
         const stride = strideOf(sp.look);
-        goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
+        goerSpot.push(spots.indexOf(sp));
+        goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
       });
   }
   for (const [i, list] of byLamp) {
@@ -1209,6 +1219,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 3.3);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
+  const stood: [number, number][] = [...life.sits, ...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])];
+  stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
   const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];
@@ -1216,32 +1228,25 @@ export async function corner(o: CornerOf): Promise<Corner> {
   return {
     group,
     lights: [key, fill, back],
+    about,
+    strollers: goers,
     walkers: (t) => [
-      ...goers.map((w): [number, number] => {
-        const m = (w.off + w.pace * t) % (2 * w.far);
-        const along = m < w.far ? m : 2 * w.far - m;
-        return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
-      }),
+      ...goers.at(),
       ...life.movers(t),
       ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const d = w.off + w.pace * t;
-        const m = d % (2 * w.far);
-        const [along, back] = m < w.far ? [m, false] : [2 * w.far - m, true];
-        const [x, z] = [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
-        // (They slow into the turn and out of it over about a third of a second.)
-        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
-        w.figs.walker(w.i, x, z, w.turn + (back ? Math.PI : 0), d / w.stride, how);
+      goers.step(t);
+      for (const [k, [x, z]] of goers.at().entries()) {
+        const spot = goerSpot[k]!;
         if (under) {
-          const r = 1.7 * spots[w.spot]!.look.size;
-          const y = (spots[w.spot]!.y ?? 0) + 0.05;
-          under.setXYZ(w.spot * 4, x - r, y, z + r);
-          under.setXYZ(w.spot * 4 + 1, x + r, y, z + r);
-          under.setXYZ(w.spot * 4 + 2, x + r, y, z - r);
-          under.setXYZ(w.spot * 4 + 3, x - r, y, z - r);
+          const r = 1.7 * spots[spot]!.look.size;
+          const y = (spots[spot]!.y ?? 0) + 0.05;
+          under.setXYZ(spot * 4, x - r, y, z + r);
+          under.setXYZ(spot * 4 + 1, x + r, y, z + r);
+          under.setXYZ(spot * 4 + 2, x + r, y, z - r);
+          under.setXYZ(spot * 4 + 3, x - r, y, z - r);
           under.needsUpdate = true;
         }
       }
@@ -1292,7 +1297,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...life.sits, ...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood,
   };
 }
 
