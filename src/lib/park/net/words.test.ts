@@ -68,6 +68,14 @@ describe("the one line about the line", () => {
     );
   });
 
+  it("a maker back from another app is told who has the game, never a nameless player", () => {
+    const w = new ParkWords(0, NAMES);
+    w.say(st({ role: "host", k: 10 }), 0);
+    // Put away: it has handed the game over and doesn't know yet who took it.
+    expect(w.say(st({ role: "guest", host: -1, k: -1 }), 1000)).toBe("Getting back into the game…");
+    expect(w.say(st({ role: "guest", round: 2, host: 1, k: 40 }), 20000)).toBe("You were away. Sam's phone runs the game now.");
+  });
+
   it("the first word from a friend's phone at the start of a game is not him coming back", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 1, here: [true, false, false] }), 100);
