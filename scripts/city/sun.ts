@@ -62,10 +62,10 @@ float sunAt(vec3 w) {
 }
 const vec3 SUN_SHADE = vec3(0.48, 0.57, 0.82);
 // (Walls and paint are brighter than the ground before the screen: their shade has to go further to read the same.)
-const vec3 SUN_DEEP = vec3(0.17, 0.25, 0.5);
+const vec3 SUN_DEEP = vec3(0.34, 0.39, 0.58);
 /** Where the sun lands, warmer and brighter; what looks away from it, cooler. */
-const vec3 SUN_WARM = vec3(1.3, 1.14, 0.9);
-const vec3 SUN_COOL = vec3(0.34, 0.46, 0.8);
+const vec3 SUN_WARM = vec3(1.18, 1.09, 0.94);
+const vec3 SUN_COOL = vec3(0.6, 0.66, 0.86);
 // (The paint can be far brighter than white: shade is laid on what the screen would have shown, or it would not be seen.)
 vec3 sunLit(vec3 c, vec3 w) {
   if (sunOn < 0.5) return c;
