@@ -6,7 +6,7 @@ import type { Outfit } from "@/components/park/clothes/wear";
 const base: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 const go = (x: number, z: number, heading: number, secs: number): [number, number] => {
   const keep = { side: 0 };
-  for (let i = 0; i < secs * 60; i++) [x, z] = walk(x, z, (Math.sin(heading) * STICK.jog) / 60, (Math.cos(heading) * STICK.jog) / 60, [], keep, SHOP);
+  for (let i = 0; i < secs * 60; i++) [x, z] = walk(x, z, (Math.sin(heading) * STICK.run) / 60, (Math.cos(heading) * STICK.run) / 60, [], keep, SHOP);
   return [x, z];
 };
 

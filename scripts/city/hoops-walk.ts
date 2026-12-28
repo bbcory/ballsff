@@ -2,13 +2,13 @@
  * City · walking on any street: the first corner's own rules for a step, for what holds him and for the camera behind him (walk-map.ts, where they
  * are explained and tested), with the street given instead of built in. And the maps of Hoops Street, from the gate to the Cage, and of Gym Street, down to the sea. Pure. Feet.
  */
-import { BODY, CAM, type Box2, type Post } from "./walk-map";
+import { BODY, type Box2, type Post } from "./walk-map";
 
 export interface StreetMap {
   bounds: { x0: number; x1: number; z0: number; z1: number };
   boxes: readonly Box2[];
   posts: readonly Post[];
-  /** Where the camera may stand. */
+  /** Where the camera may stand (z1: how far behind the start). */
   hold: { x0: number; x1: number; z1: number };
   /** How high the ground is. */
   y(x: number, z: number): number;
@@ -77,54 +77,12 @@ export function walksOn(m: StreetMap) {
   }
   /** Inside something as big as a stand (with a little room round it)? */
   const inStand = (x: number, z: number): boolean => m.boxes.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
-  /**
-   * Where the camera stands and what it looks at, for where he is. (It keeps off the shop fronts: by a wall it looks along the pavement
-   * from the kerb.) `back` is how far behind him: less when something stands between (camBack).
-   */
-  function camAt(x: number, y: number, z: number, yaw: number, back: number = CAM.back): { from: [number, number, number]; to: [number, number, number] } {
-    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-    // (To his right as the camera looks, so he stands left of the middle and the street is open before him.)
-    const [rx, rz] = [-fz, fx];
-    const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
-    let cx = Math.min(m.hold.x1, Math.max(m.hold.x0, x - fx * back + rx * side));
-    let cz = Math.min(m.hold.z1, z - fz * back + rz * side);
-    // (Never inside a stand: it steps toward him until it is out.)
-    for (let i = 0; i < 40 && inStand(cx, cz); i++) {
-      const d = Math.hypot(x - cx, z - cz) || 1;
-      [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
-    }
-    return { from: [cx, y + CAM.up - (CAM.back - back) * 0.13, cz], to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye, cz + fz * CAM.ahead - rz * 2.2] };
-  }
-  /** How near (x, z) comes to the straight way from a to b. */
-  const off = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
-    const [dx, dz] = [bx - ax, bz - az];
-    const k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-    return Math.hypot(x - ax - dx * k, z - az - dz * k);
+  /** What the camera may do here (you-walk.ts). */
+  const seat = {
+    hold: (cx: number, cz: number): [number, number] => [Math.min(m.bounds.x1 - 1.5, Math.max(m.bounds.x0 + 1.5, m.hold.x0 - 4, cx)), Math.min(m.hold.z1, Math.max(m.bounds.z0 + 1, cz))],
+    tall: inStand,
+    posts: m.posts,
   };
-  const BACKS = [CAM.back, 15, 12.5, 10, 8] as const;
-  /**
-   * How far behind him the camera may stand so that he is seen: the furthest of a few distances at which no post, palm or person stands
-   * between it and him or right at the lens, and it is not inside a stand. Those beside him (within a step) are not in the way.
-   */
-  function camBack(x: number, y: number, z: number, yaw: number, more: readonly Post[] = []): number {
-    for (const back of BACKS) {
-      const [cx, , cz] = camAt(x, y, z, yaw, back).from;
-      // (Up to a step short of him.)
-      const len = Math.hypot(x - cx, z - cz) || 1;
-      const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
-      // (Not inside a stand, and not looking through one: the way to him is walked a foot at a time.)
-      let through = false;
-      for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) {
-        const [px, pz] = [cx + (ex - cx) * k, cz + (ez - cz) * k];
-        through = m.boxes.some((b) => b.x1 - b.x0 > 3 && px > b.x0 - 0.8 && px < b.x1 + 0.8 && pz > b.z0 - 0.8 && pz < b.z1 + 0.8);
-      }
-      if (through) continue;
-      if ([...m.posts, ...more].some((p) => Math.hypot(p.x - x, p.z - z) > 2.6 && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7)) continue;
-      return back;
-    }
-    // Nothing fits: near him, whoever is in the way. (camAt itself never stands inside a stand.)
-    return 7.5;
-  }
   /**
    * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)
    */
@@ -139,7 +97,7 @@ export function walksOn(m: StreetMap) {
     }
     return [x, z];
   }
-  return { free, walk, camAt, camBack, shove, door: (x: number, z: number) => m.doors.find((d) => Math.hypot(d.x - x, d.z - z) < d.r) ?? null };
+  return { free, walk, seat, shove, door: (x: number, z: number) => m.doors.find((d) => Math.hypot(d.x - x, d.z - z) < d.r) ?? null };
 }
 
 /** A pavement a kerb higher than the road, the step up taken over a foot. */
@@ -155,9 +113,6 @@ export const HOOPS_ST: StreetMap = {
     { name: "the fronts", x0: -40, x1: -24, z0: -99, z1: 40 },
     { name: "the gate", x0: -19.1, x1: -14.9, z0: -16.1, z1: -11.9 },
     { name: "the gate", x0: 14.9, x1: 19.1, z0: -16.1, z1: -11.9 },
-    ...[-40, -58, -76].map((z) => ({ name: "a lamp in the ground", x0: -19.7, x1: -18.3, z0: z - 0.8, z1: z + 0.8 })),
-    { name: "the painter's ladder", x0: -24, x1: -19, z0: -90, z1: -84 },
-    { name: "the Cage's open gate", x0: 20.4, x1: 27, z0: -95.8, z1: -93.8 },
     // (The corner house across Gym Street.)
     { name: "the cream house", x0: -40, x1: -24, z0: -140, z1: -131.5 },
   ],

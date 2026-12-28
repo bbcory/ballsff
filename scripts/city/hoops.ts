@@ -18,10 +18,12 @@ import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, camTurn, goes, paceOf, push, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
+import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
+import { him } from "./notice";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -349,47 +351,18 @@ if (LIVE) {
     let map = walksOn(now.street);
     const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = { side: 0 };
-    const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
-    const keys = new Set<string>();
     const el = (tag: string, css: string) => {
       const e = document.createElement(tag);
       e.style.cssText = "position:fixed;z-index:8;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;" + css;
       document.body.append(e);
       return e;
     };
-    const ring = el("div", "width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none");
-    const knob = el("div", "width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none");
     const enter = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)") as HTMLButtonElement;
     enter.textContent = "Go in";
     const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
-    const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "hoops") ? "block" : "none");
     const cv = r.domElement;
-    cv.style.touchAction = "none";
-    const move = () => {
-      const len = Math.hypot(thumb.dx, thumb.dy), k = len > 56 ? 56 / len : 1;
-      Object.assign(knob.style, { left: `${thumb.x0 + thumb.dx * k}px`, top: `${thumb.y0 + thumb.dy * k}px` });
-    };
-    cv.addEventListener("pointerdown", (e) => {
-      if (thumb.id >= 0 || e.clientX > window.innerWidth * 0.6) return;
-      Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
-      cv.setPointerCapture(e.pointerId);
-      Object.assign(ring.style, { left: `${e.clientX}px`, top: `${e.clientY}px` });
-      move();
-      show(true);
-    });
-    cv.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== thumb.id) return;
-      [thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0];
-      move();
-    });
-    const off = (e: PointerEvent) => {
-      if (e.pointerId === thumb.id) (thumb.id = -1), show(false);
-    };
-    cv.addEventListener("pointerup", off);
-    cv.addEventListener("pointercancel", off);
-    window.addEventListener("keydown", (e) => keys.add(e.key));
-    window.addEventListener("keyup", (e) => keys.delete(e.key));
-    window.addEventListener("blur", () => keys.clear());
+    const hand = youWalk(cv);
+    hand.look(me.yaw);
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
@@ -405,10 +378,11 @@ if (LIVE) {
         nextId = next.id;
         map = walksOn(now.street);
         u.into(now.scene);
-        [here, bend] = [null, turnTo(pushed, Math.atan2(to.on[1], to.on[0]))];
+        [here, bend] = [null, turnTo(pushed, Math.PI / 2)];
         enter.style.display = sign.style.display = "none";
-        Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: Math.PI });
-        me.back = map.camBack(me.x, now.street.y(me.x, me.z), me.z, me.yaw, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
+        Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: to.at[2] });
+        hand.look(to.at[2]);
+        me.back = backOf(me.x, me.z, me.yaw, map.seat, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
         blink.style.opacity = "0";
         turning = false;
       }, 150);
@@ -464,20 +438,18 @@ if (LIVE) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
           Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;
         }
         u.into(now.scene);
-        show(thumb.id >= 0);
       };
     const goIn = () => {
       const at = here;
       if (inside || !at) return;
       inside = true;
       within(true);
-      thumb.id = -1;
-      keys.clear();
-      show(false);
+      hand.release();
       enter.style.display = sign.style.display = "none";
       openGame(at.id, night, r.domElement.toDataURL("image/jpeg", 0.72), async () => {
         // (Another team's night now: the wall, the board, their shirts and their lane. The street is built anew in the dark, without loading anything.)
@@ -497,6 +469,7 @@ if (LIVE) {
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
         Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
+        hand.look(me.heading);
         [here, inside] = [null, false];
         within(false);
       });
@@ -505,40 +478,40 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
-    if (from) Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2 });
+    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2, yaw: -Math.PI / 2 }), hand.look(-Math.PI / 2));
     (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
-      const held = (k: string) => (keys.has(k) ? 1 : 0);
-      const key = { x: held("ArrowRight") - held("ArrowLeft"), y: held("ArrowUp") - held("ArrowDown") };
-      const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : key.x || key.y ? { x: key.x / Math.hypot(key.x, key.y), y: key.y / Math.hypot(key.x, key.y), much: 1 } : { x: 0, y: 0, much: 0 };
+      const p = hand.push();
       pushing = p.much > 0;
       bend = bent(bend, pushed, pushing ? Math.atan2(p.y, p.x) : null);
       if (pushing && !bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
-      const want = turning ? 0 : paceOf(p.much);
+      const view = hand.view(dt);
+      me.yaw = view.yaw;
+      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
       const all = [...others, ...walkers];
       [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
       let went = 0;
-      if (want > 0 && dt > 0) {
-        const way = goes(p, me.yaw);
-        me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-        const [x, z] = map.walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round);
+      if (want > 0.05 && dt > 0) {
+        const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+        me.heading = turned(me.heading, way, want, dt);
+        const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
         went = Math.hypot(x - me.x, z - me.z) / dt;
         [me.x, me.z] = [x, z];
       }
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
       if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
-      me.yaw = camTurn(me.yaw, me.heading, went > 0.5, dt);
       const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
-      const wants = map.camBack(me.x, y, me.z, me.yaw, all);
+      him(me.x, y, me.z);
+      const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
-      const c = map.camAt(me.x, y, me.z, me.yaw, me.back);
-      if (Ht > W) c.to[1] = -3;
+      const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
+      if (Ht > W) c.to[1] -= 9.4;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
       const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
