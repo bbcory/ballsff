@@ -26,6 +26,19 @@ describe("a room that has been left", () => {
   });
 });
 
+describe("a street that is thrown away", () => {
+  it("lets every shape standing in it go, listed or not", () => {
+    const scene = new THREE.Group(), gone: string[] = [];
+    for (const [name, make] of [["mesh", (g: THREE.BufferGeometry) => new THREE.Mesh(g)], ["points", (g: THREE.BufferGeometry) => new THREE.Points(g)], ["line", (g: THREE.BufferGeometry) => new THREE.Line(g)]] as const) {
+      const g = new THREE.BufferGeometry();
+      g.addEventListener("dispose", () => gone.push(name));
+      scene.add(make(g));
+    }
+    throwOut([], true, scene);
+    expect(gone).toEqual(["mesh", "points", "line"]);
+  });
+});
+
 describe("a mirror's shaders", () => {
   it("are waited for by themselves, not by what the room draws with meanwhile", async () => {
     let linked = false;
