@@ -6,10 +6,11 @@
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { GameAsk } from "../../contract";
 import { MATES } from "./floor";
+import type { Chair } from "./world";
 
 const NAMES = { dz: "Dez Hollis", nk: "Sunny Reyes" } as const;
 
-export function withMates(ask: GameAsk, chair: { back?: number; cut?: true } | undefined, day: number, mine: string, pos: string): GameAsk {
+export function withMates(ask: GameAsk, chair: Chair | undefined, day: number, mine: string, pos: string, /** The two teams, as the league numbers them. */ who?: { us: number; them: number }): GameAsk {
   if (!chair) return ask;
   const roster = [...(ask.us.roster as PPlayer[])];
   if (roster.some((p) => p.id === MATES.dz || p.id === MATES.nk)) return ask;
@@ -27,8 +28,21 @@ export function withMates(ask: GameAsk, chair: { back?: number; cut?: true } | u
     roster[i] = { ...was, id: MATES[k], n: NAMES[k] };
   };
   // (Dez plays his spot, and is away while the knee is.)
-  if (day >= (chair.back ?? 0)) put("dz", seat(pos));
+  if (day >= (chair.back ?? 0) && !chair.dez) put("dz", seat(pos));
   // (Sunny is the ninth man: deep enough to be cut, high enough to get on.)
-  if (!chair.cut) put("nk", roster.length > 8 && roster[8]!.id !== mine && !taken.has(8) ? 8 : seat());
-  return { ...ask, us: { ...ask.us, roster } };
+  if (chair.nt === undefined ? !chair.cut : chair.nt === who?.us) put("nk", roster.length > 8 && roster[8]!.id !== mine && !taken.has(8) ? 8 : seat());
+  // (With another team by now: the last man of theirs at that spot, on the same terms.)
+  const theirs = [...(ask.them.roster as PPlayer[])];
+  const over = (k: keyof typeof MATES, skip: number) => {
+    for (let i = theirs.length - 1; i >= 5; i--)
+      if (i !== skip) {
+        const { look: _look, ...was } = theirs[i]!;
+        theirs[i] = { ...was, id: MATES[k], n: NAMES[k] };
+        return i;
+      }
+    return -1;
+  };
+  const dz = who && chair.dez === "other" && chair.dt === who.them ? over("dz", -1) : -1;
+  const nk = who && chair.nt === who.them ? over("nk", dz) : -1;
+  return { ...ask, us: { ...ask.us, roster }, ...(dz >= 0 || nk >= 0 ? { them: { ...ask.them, roster: theirs } } : {}) };
 }

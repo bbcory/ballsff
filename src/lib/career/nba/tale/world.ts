@@ -55,9 +55,33 @@ export interface TaleWorld {
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];
   /** Chapter 2 (chair.ts) started with this career: its two team-mates play in its pro games. `back` = the league day Dez is well again. */
-  chair?: { back?: number; cut?: true };
+  chair?: Chair;
+  /** Nights you had more than he had, nights he had more, since the first one. */
+  vs?: [number, number];
+  /** You had the most points a game on your team, this season so far (or the one just over). */
+  top?: boolean;
+  /** Your club when last looked at, and the last time it changed. */
+  mine?: number;
+  went?: { from: number; to: number; s: number };
   /** The last game played, of any kind. */
   last?: Night & { stats: Record<string, number> };
+}
+
+/** The league story's own two (chair.ts, somebody.ts). A team is a number of the league's; -1: nobody's. Left out: on yours, as in the first season. */
+export interface Chair {
+  back?: number;
+  cut?: true;
+  /** Where Dez is after it: beside your coach, with another team, or still on your bench (left out). */
+  dez?: "coach" | "other";
+  dt?: number;
+  /** Sunny's team; his season as your games saw it; the season he is asked back for. */
+  nt?: number;
+  ny?: { s: number; gp: number; pts: number };
+  safe?: number;
+  room?: number;
+  /** Renner's team, and the season it let him go. */
+  rt?: number;
+  fired?: number;
 }
 
 export const taleOf = (s: CareerSave): TaleState | undefined => (s as CareerSave & { tale?: TaleState }).tale;
@@ -128,6 +152,16 @@ export function keep(w: HoopsWorld, stage: string, r: GameResult) {
   const late = stage === "hs" && t.sits === t.nights.length;
   const n: Night = { won: r.won, margin: r.score[0] - r.score[1], pts: r.stats["pts"] ?? 0, started: stage === "hs" ? !late : r.role ? r.role.starter : true, ...(his ? { his } : {}) };
   t.last = { ...n, stats: { ...r.stats, ...(r as TaleResult).keys } };
+  // (Made before there was a count: what is still written down of it.)
+  if (his) {
+    const [a, b] = t.vs ?? [...t.nights, ...t.met].reduce<[number, number]>((v, x) => (x.his ? [v[0] + +(x.pts > (x.his["pts"] ?? 0)), v[1] + +(x.pts < (x.his["pts"] ?? 0))] : v), [0, 0]);
+    t.vs = [a + +(n.pts > (his["pts"] ?? 0)), b + +(n.pts < (his["pts"] ?? 0))];
+  }
+  const nk = (r as TaleResult).keys, c = t.chair;
+  if (c && stage === "pro" && nk && (nk["nkMin"] ?? 0) > 0) {
+    const was = c.ny?.s === w.season ? c.ny : { s: w.season, gp: 0, pts: 0 };
+    t.chair = { ...c, ny: { s: w.season, gp: was.gp + 1, pts: was.pts + (nk["nkPts"] ?? 0) } };
+  }
   if (stage === "hs") {
     t.nights.push(n);
     if (late) delete t.sits;
@@ -166,6 +200,15 @@ export const youIn = (w: HoopsWorld) => w.lg.players.find((x) => x.id === w.id);
 export function follow(w: HoopsWorld) {
   const b = w.tale?.bell;
   if (!b || w.stage !== "pro") return;
+  const me = youIn(w), tw = w.tale!;
+  if (me && me.t >= 0) {
+    if (tw.mine !== undefined && tw.mine !== me.t) tw.went = { from: tw.mine, to: me.t, s: w.season };
+    tw.mine = me.t;
+    if ((me.s?.gp ?? 0) >= 15) {
+      const avg = (x: NPlayer) => ((x.s?.gp ?? 0) >= 10 ? x.s.pts / x.s.gp : 0);
+      tw.top = !w.lg.players.some((x) => x.t === me.t && x !== me && avg(x) >= avg(me));
+    }
+  }
   const id = b.lg ?? w.lg.players.find((x) => x.n === b.name)?.id;
   if (id) b.lg = id;
   const x = bellIn(w);
