@@ -7,7 +7,9 @@ import type { Faces, Twin, UV, V3 } from "./corner-kit";
 
 /** A palm's trunk: round, tapering, its rings drawn on as thin darker bands. (The two numbers a stump used to roll are still rolled, so
  *  that everything made after a palm comes out as before.) */
-export function palmTrunk(T: Twin, rnd: () => number, at2: (k: number) => V3, h: number, near: boolean): void {
+export function palmTrunk(T: Twin, rnd: () => number, at2: (k: number) => V3, h: number, near: boolean,
+  /** Coral's (they stand in the middle of the picture): a stouter foot, a thinner top, bark rings one can see; no more triangles. */
+  barked = false): void {
   const up = new THREE.Vector3(0, 1, 0);
   const [light, dark, ring] = [new THREE.Color("#a58a66"), new THREE.Color("#977c59"), new THREE.Color("#6f573d")];
   const sides = near ? 9 : 4;
@@ -16,16 +18,18 @@ export function palmTrunk(T: Twin, rnd: () => number, at2: (k: number) => V3, h:
     const turn = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
     T.add(new THREE.CylinderGeometry(r1, r0, d.length(), sides, 1, true), c, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, new THREE.Vector3(1, 1, 1)));
   };
-  const rings = Math.round(h / (near ? 1.5 : 3.5));
+  const was = Math.round(h / (near ? 1.5 : 3.5));
+  const rings = barked && near ? Math.round(h / 1.9) : was;
   // (Stout at the foot, thin under the crown: two thirds is gone by the top.)
-  const wide = (k: number) => 0.56 - k * 0.36;
+  const wide = (k: number) => (barked ? 0.74 - Math.pow(k, 0.7) * 0.48 : 0.56 - k * 0.36);
   for (let i = 0; i < rings; i++) {
     const [a, b] = [new THREE.Vector3(...at2(i / rings)), new THREE.Vector3(...at2((i + 1) / rings))];
     const [r0, r1] = [wide(i / rings), wide((i + 1) / rings)];
     piece(a, b, r0, r1, i % 2 ? light : dark);
-    if (near) piece(b.clone().lerp(a, 0.09), b, r1 * 1.07, r1 * 1.07, ring);
-    for (let j = 0; near && j < 10; j++) rnd();
+    if (near) piece(b.clone().lerp(a, barked ? 0.22 : 0.09), b, r1 * (barked ? 1.2 : 1.07), r1 * (barked ? 1.06 : 1.07), ring);
   }
+  // (As many throws of the dice as ever, whatever the rings: everything made after comes out as before.)
+  for (let j = 0; near && j < was * 10; j++) rnd();
 }
 
 export function growPalm(T: Twin, C: Faces, frond: UV, rnd: () => number, x: number, z: number, h: number, lean: [number, number]): void {
