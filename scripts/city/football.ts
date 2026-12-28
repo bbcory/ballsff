@@ -6,7 +6,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { finish, letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
-import { atRing, FIELD_GROUND, groundAt, lineAt, SEAT } from "./football-map";
+import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
@@ -83,7 +83,7 @@ let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await s
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
-const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
+const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
 const round = { side: 0 };
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
@@ -155,12 +155,18 @@ function stride(dt: number, t: number) {
   now.cam.position.set(...c.from);
   now.cam.lookAt(...c.to);
   if (town.on) {
-    const says = saysWay("field", me.x, me.z, me.heading, () => true);
-    if (sign.textContent !== says) (sign.textContent = says), (sign.style.display = says ? "block" : "none");
     if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
-  const at = atRing(me.x, me.z);
+  const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
+  // (The gate's sign is its handle too, as at the other doors.)
+  const asks = at ? "THE LOT · walk in, or tap" : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  if (sign.textContent !== asks) (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+  sign.style.pointerEvents = at ? "auto" : "none";
+  // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
+  if (p.much === 0) me.barred = false;
+  me.knock = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0) ? me.knock + dt : 0;
+  if (me.knock >= 0.25) void enter();
 }
 
 const start = performance.now();
@@ -232,27 +238,33 @@ addEventListener("resize", () => {
 
 // Through the gate: the street goes dark and stands still, the real game opens over it; leaving it, he stands in the ring again.
 let busy = false;
-go.onclick = async () => {
+async function enter() {
+  me.knock = 0;
   if (busy) return;
   busy = true;
   dim.style.opacity = "1";
-  go.style.display = "none";
+  go.style.display = sign.style.display = "none";
   try {
-    const { openLot } = await import("./football-door");
+    // (He stands where he went in while the game is fetched: a held thumb walks him no further.)
     me.away = true;
     hand.release();
+    const { openLot } = await import("./football-door");
     within(true);
     openLot(() => {
-      Object.assign(me, { away: false, ring: false });
+      Object.assign(me, { ...LOT_OUT, away: false, ring: false, yaw: LOT_OUT.heading, eye: LOT_OUT.heading, back: CAM.back, speed: 0, barred: true });
+      hand.look(LOT_OUT.heading);
+      sign.textContent = "";
       within(false);
       busy = false;
       dim.style.opacity = "0";
     });
   } catch (e) {
     said.push("the gate: " + String((e as Error)?.stack ?? e).slice(0, 400));
-    [busy, me.ring, dim.style.opacity] = [false, false, "0"];
+    [busy, me.away, me.ring, me.barred, dim.style.opacity] = [false, false, false, true, "0"];
   }
-};
+}
+go.onclick = () => void enter();
+sign.onclick = () => me.ring && void enter();
 hour.onclick = async () => {
   if (busy) return;
   busy = true;

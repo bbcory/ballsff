@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atRing, BODY, BOXES, CARS, FIELD_GROUND, FIELD_ST, groundAt, lineAt, POSTS, RAMP, RING, toRing, SEAT } from "./football-map";
+import { atGate, atRing, BODY, goesInLot, LOT_AT, LOT_OUT, BOXES, CARS, FIELD_GROUND, FIELD_ST, groundAt, lineAt, POSTS, RAMP, RING, toRing, SEAT } from "./football-map";
 import { backOf, camOf } from "./you-walk";
 import { CAM, free, walk } from "./walk-map";
 
@@ -68,5 +68,21 @@ describe("Field Street, from the goal posts to the Lot", () => {
     expect([groundAt(0), groundAt(14), groundAt(-50), groundAt(14, -236), groundAt(120, -236), groundAt(120, -218), groundAt(-14, -236)]).toEqual([0, 0.5, 0.5, 0, 0, 0.5, 0.5]);
     expect(toRing(0, -20, Math.PI)).toBeGreaterThan(0);
     expect(Math.abs(toRing(RING.x, 0, Math.PI))).toBeLessThan(0.01);
+  });
+});
+
+describe("the Lot's gate", () => {
+  const z = (LOT_AT.gate[0] + LOT_AT.gate[1]) / 2;
+  it("lets him in only walking at it", () => {
+    expect(goesInLot(LOT_AT.fence - 1, z, Math.PI / 2, true)).toBe(true);
+    expect(goesInLot(LOT_AT.fence - 1, z, Math.PI, true)).toBe(false);
+    expect(goesInLot(LOT_AT.fence - 1, z, Math.PI / 2, false)).toBe(false);
+    expect(goesInLot(LOT_AT.fence - 8, z, Math.PI / 2, true)).toBe(false);
+    expect(goesInLot(LOT_AT.fence - 1, z + 20, Math.PI / 2, true)).toBe(false);
+  });
+  it("sets him out before it, offered again but not walking in", () => {
+    expect(atGate(LOT_OUT.x, LOT_OUT.z)).toBe(true);
+    expect(free(LOT_OUT.x, LOT_OUT.z, [], FIELD_GROUND)).toBe(true);
+    expect(goesInLot(LOT_OUT.x, LOT_OUT.z, LOT_OUT.heading, true)).toBe(false);
   });
 });
