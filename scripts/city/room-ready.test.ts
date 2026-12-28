@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { forgetful } from "./room-ready";
+import { forgetful, roomShaders } from "./room-ready";
 
 describe("a room that has been left", () => {
   const shared = new THREE.Texture();
@@ -23,5 +23,20 @@ describe("a room that has been left", () => {
     shared.addEventListener("dispose", street);
     forget();
     expect(shared.hasEventListener("dispose", street)).toBe(true);
+  });
+});
+
+describe("a mirror's shaders", () => {
+  it("are waited for by themselves, not by what the room draws with meanwhile", async () => {
+    let linked = false;
+    const programs: { isReady(): boolean }[] = [{ isReady: () => true }];
+    const r = { info: { programs }, compileAsync: async () => undefined, setRenderTarget: () => undefined, compile: () => void programs.push({ isReady: () => linked }) };
+    let done = false;
+    const all = roomShaders(r as unknown as THREE.WebGLRenderer, new THREE.Scene(), new THREE.Camera(), true).then(() => (done = true));
+    await new Promise((go) => setTimeout(go, 80));
+    expect(done).toBe(false);
+    linked = true;
+    await all;
+    expect(done).toBe(true);
   });
 });
