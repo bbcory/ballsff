@@ -120,6 +120,34 @@ export function roadPatches(c: C2, roll: () => number, half: number, start = 14)
   lay(-7.5, -1.2, start - 13, start - 4);
   lay(1.4, 8.8, start - 29, start - 20);
   lay(-1.8, 5.4, start + 3, start + 9);
+  // The few big calm things behind him, in the lower half of an upright picture: an iron cover, and the crown of a palm's
+  // shadow thrown in from a tree the picture doesn't show.
+  const disc = (r: number, fill: string) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(3.4, start + 5.5, r, 0, 7);
+    c.fill();
+  };
+  disc(2.1, "#0b0a0c");
+  disc(1.75, "#5a534b");
+  disc(1.45, "#242024");
+  c.fillStyle = "#4a443e";
+  for (let i = -2; i <= 2; i++) c.fillRect(2.4, start + 5.5 + i * 0.45 - 0.09, 2, 0.18);
+  c.save();
+  c.translate(-5.5, start + 1);
+  c.fillStyle = "rgba(8,8,14,0.5)";
+  for (let i = 0; i < 9; i++) {
+    c.save();
+    c.rotate((i / 9) * Math.PI * 2 + 0.3);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(3.6, -2.1, 7.4, 0.5);
+    for (let k = 5; k >= 1; k--) c.lineTo(k * 1.25 + 0.2, k % 2 ? 0.45 : 1.25);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+  c.restore();
   for (let z = start - 80; z > -200; z -= 44) {
     const w = 5 + roll() * 3, x = -half + 3 + roll() * (2 * half - 6 - w);
     lay(x, x + w, z, z + 7 + roll() * 4);
