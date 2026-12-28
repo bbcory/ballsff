@@ -45,7 +45,8 @@ export function standAt(x: number, z: number, yaw: number, back: number, seat: S
   let [cx, cz] = seat.hold(wx, wz, x);
   const moved = Math.hypot(cx - wx, cz - wz);
   const h = Math.hypot(cx - x, cz - z);
-  if (moved > 0.05 && h < FIT) {
+  // (Only for a wall BEHIND it: one beside it just moves it over.)
+  if (moved > 0.05 && h < FIT && (cx - wx) * fx + (cz - wz) * fz > 1.5) {
     // (Along the wall, to the side it already leans to.)
     let [tx, tz] = [-(cz - wz) / moved, (cx - wx) / moved];
     const lean = (cx - x) * tx + (cz - z) * tz;
@@ -58,6 +59,8 @@ export function standAt(x: number, z: number, yaw: number, back: number, seat: S
       if (Math.hypot(ox - x, oz - z) > Math.hypot(cx - x, cz - z)) [cx, cz] = [ox, oz];
     }
   }
+  // (Not if that puts a palm or a lamp in front of him: then it stays, and goes up.)
+  if (moved > 0.05 && seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, x, z) < p.r + 0.1 && Math.hypot(p.x - cx, p.z - cz) > 0.1)) [cx, cz] = seat.hold(wx, wz, x);
   for (let i = 0; i < 40 && seat.tall(cx, cz); i++) {
     const d = Math.hypot(x - cx, z - cz) || 1;
     [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
@@ -110,10 +113,12 @@ export function backOf(x: number, z: number, yaw: number, seat: Seat, more: read
     const lens = Math.min(99, ...things.map((p) => Math.hypot(p.x - cx, p.z - cz) - p.r));
     // (Somebody walking past between them is only somebody walking past: the camera does not jump for that.)
     const clear = !things.some((p) => p.name !== "a walker" && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7);
-    if (clear && lens >= LENS && back >= FAR) return back;
     // (In a crowd, first that nobody stands between, even if that is near and over their heads; then the most room at the lens.)
     // Somebody between, from far off, covers part of him; coming near and high to see round them is worse. So: room at the lens, then far, then clear.
-    const good = (lens >= LENS ? 100 : lens * 10) + (back >= FAR ? 50 : 0) + (clear ? 20 : 0);
+    // (A palm or a lamp between hides him altogether, which is worse than anything: then it comes as near as it must.)
+    const open = !seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.1);
+    if (open && clear && lens >= LENS && back >= FAR) return back;
+    const good = (open ? 200 : 0) + (lens >= LENS ? 100 : lens * 10) + (back >= FAR ? 50 : 0) + (clear ? 20 : 0);
     if (good > room) [best, room] = [back, good];
   }
   return best;
