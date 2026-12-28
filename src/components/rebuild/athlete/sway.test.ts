@@ -93,7 +93,7 @@ describe("cloth and hair that come along a moment later", () => {
     expect(off.mat.customProgramCacheKey()).toBe(off.key);
     SWAY.value = 1;
     const on = paint(), s = sway(on.root)!;
-    expect(s.H).toBeCloseTo(H);
+    expect(s.tall.value).toBeCloseTo(H);
     expect(on.mat.customProgramCacheKey()).not.toBe(on.key);
     // (The hem hangs from his thigh; his arm is his arm.)
     expect([...(on.g.getAttribute("aSway").array as Uint8Array)].map((v) => v > 0)).toEqual([false, true, false, false, false, false, false, false]);
@@ -117,9 +117,49 @@ describe("cloth and hair that come along a moment later", () => {
     expect(w[3]).toBe(1);
   });
 
+  it("gives a man in long pants his sleeves instead: their outer side, never what lies on his ribs, and pants and pads not at all", () => {
+    const w: [number, number, number, number] = [0, 0, 0, 0];
+    // (The end of his right sleeve, above his arm; the same under it.)
+    looseness(K.fshirt, 0.205, 0.755, 0.755, w, true, 0.012);
+    expect([w[0] > 0, w[1] > 0.1, w[2], w[3]]).toEqual([false, true, 0, 0]);
+    looseness(K.fshirt, 0.15, 0.715, 0.715, w, true, 0.012);
+    expect(w[1]).toBe(0);
+    looseness(K.fshirt, 0, 0.61, 0.61, w, true);
+    expect(w[0]).toBeGreaterThan(0.1);
+    for (const y of [0.7, 0.75, 0.8]) (looseness(K.fshirt, 0.05, y, y, w, true), expect(w).toEqual([0, 0, 0, 0]));
+    for (const y of [0.2, 0.4, 0.55]) (looseness(K.fpants, 0.06, y, y, w, true), expect(w).toEqual([0, 0, 0, 0]));
+  });
+
+  it("goes by how large he is drawn: the same man in feet, in yards and in something stretched lags the same", () => {
+    const at = [1, 1 / 3, 2].map((k) => {
+      const m = man(), g = new THREE.Group();
+      g.scale.setScalar(k);
+      g.add(m.root);
+      m.sway.step(1 / 60);
+      run(m, 16, 0.4, 60);
+      expect(m.sway.tall.value).toBeCloseTo(H * k);
+      return m.sway.out[1]!.x;
+    });
+    for (const x of at) expect(x).toBeCloseTo(at[0]!, 4);
+  });
+
+  it("a hit and a pile: a man thrown about by hand from picture to picture is held to what cloth can do", () => {
+    const m = man();
+    run(m, 20, 0.5, 60);
+    let most = 0;
+    for (let k = 0; k < 90; k++) ((m.root.position.x += k % 3 ? 0.05 : 1.4), (m.root.position.y = 1 + Math.sin(k * 2.1)), (m.root.rotation.z = Math.sin(k * 0.8) * 0.6), m.sway.step(1 / 60), (most = Math.max(most, lag(m.sway))));
+    expect(most).toBeLessThan(13 * 1.6);
+    for (let k = 0; k < 90; k++) m.sway.step(1 / 60);
+    expect(lag(m.sway)).toBeLessThan(0.01);
+  });
+
   it("finds the lines it goes in at, and is only asked for with the arcade look and not on the light build", () => {
     expect(THREE.ShaderLib.physical.vertexShader).toContain("#include <skinning_vertex>");
     expect(THREE.ShaderChunk.skinning_vertex).toContain("vec4 skinned");
     expect(readFileSync("src/components/rebuild/nba/gameday/court3d.ts", "utf8")).toContain("if (arcadeOn() && !this.lite) (finish(rig.root), (rig.sway = sway(rig.root)));");
+    const field = readFileSync("src/components/rebuild/gameday/stage3d.ts", "utf8");
+    expect(field).toContain("private readonly lags = arcadeFootball() && !parkField()?.lite && savedTier() < 3;");
+    // (Last, when everybody has been put where the picture has him.)
+    expect(field.indexOf("r.sways(dt, cut)")).toBeGreaterThan(field.indexOf("rig.update(e, sim, dt"));
   });
 });
