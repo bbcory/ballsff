@@ -278,7 +278,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }
   };
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
-  const post = (x: number, z: number, side: number) => {
+  const post = (x: number, z: number, side: number, plain = false) => {
     const iron = col("#23302f");
     mbox(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
     mtube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
@@ -291,7 +291,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     {
       halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
-      for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
+      // (`plain`: no moths round it, and so no throw of the dice: whatever is built after it stays where it is.)
+      if (!plain) for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
   };
   const pits: [number, number][] = [];
@@ -817,6 +818,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // ── the street's own things ─────────────────────────────────────────────
   // (Up the street from the drop, so that from the corner it never stands in front of it.)
   post(-13.2, 4, 1);
+  // One on Gull Lane, by the tram's rails: after dark the lane is somewhere, not a black gap.
+  post(-46, -73, 1, true);
   post(13.2, -46, -1);
   post(-13.2, -130, 1);
   post(13.2, -165, -1);
@@ -1360,6 +1363,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
           { at: [-1, -22], rx: 14, rz: 9, c: c3(1.35, 0.84, 0.37) },
           { at: [-3, -66], rx: 15, rz: 9, c: c3(1.35, 0.84, 0.37) },
           { at: [-20, 12], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
+          { at: [-43, -74], rx: 17, rz: 12, c: c3(2.3, 1.42, 0.62) },
           { at: [-20, -8], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, 2], rx: 7, rz: 6, c: c3(1.19, 0.91, 0.56) },
           // (Light falls out of every door that will open, the color of its shop.)
