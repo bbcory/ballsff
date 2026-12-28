@@ -212,8 +212,6 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (!way && !goes && !p.walks && !p.pack) for (const s of [0, 1] as const) if (!p.reach?.[s] && !taken(s)) rest(s);
   };
   adjust();
-  const way = p.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  if (!goes && !p.walks && !p.pack && !p.laughs) stand(ath, way, idleArms);
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
