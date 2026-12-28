@@ -200,6 +200,53 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "#d9c7a0";
     c.fillRect(p.sand.x0, p.sand.z0, p.sand.x1 - p.sand.x0, p.sand.z1 - p.sand.z0);
     kind(85, p.sand);
+    {
+      // A beach that has been used: wet and dark where the water reaches, the tide's line of weed, raked ripples, trails of
+      // feet, a few towels and a court pegged out. Big enough to be read from the street.
+      const { x0, x1, z0, z1 } = p.sand, w = x1 - x0, d = z1 - z0, r2 = roll(53);
+      c.fillStyle = "rgba(120,92,58,0.55)";
+      c.fillRect(x0, z0, w, 9);
+      c.fillRect(x1 - 6, z0, 6, d);
+      c.strokeStyle = "rgba(84,66,40,0.75)";
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(x0, z0 + 11);
+      for (let x = x0 + 3; x <= x1; x += 3) c.lineTo(x, z0 + 11 + r2() * 3 - 1.5);
+      c.stroke();
+      c.strokeStyle = "rgba(150,122,82,0.4)";
+      c.lineWidth = 0.55;
+      for (let z = z0 + 17; z < z1; z += 4.5) {
+        c.beginPath();
+        c.moveTo(x0, z);
+        for (let x = x0 + 4; x <= x1; x += 4) c.quadraticCurveTo(x - 2, z + r2() * 2.4 - 1.2, x, z);
+        c.stroke();
+      }
+      c.fillStyle = "rgba(96,74,46,0.6)";
+      for (let k = 0; k < 7; k++) {
+        let [x, z] = [x0 + r2() * w, z0 + 14 + r2() * (d - 20)];
+        const [dx, dz] = [r2() * 2.4 - 1.2, r2() * 2.4 - 1.2];
+        for (let i = 0; i < 14; i++) {
+          c.fillRect(x + (i % 2) * 0.7, z, 0.45, 0.75);
+          x += dx;
+          z += dz;
+        }
+      }
+      c.strokeStyle = "#f4f0e4";
+      c.lineWidth = 0.35;
+      c.strokeRect(x0 + 6, z0 + 24, 18, 32);
+      c.beginPath();
+      c.moveTo(x0 + 6, z0 + 40);
+      c.lineTo(x0 + 24, z0 + 40);
+      c.stroke();
+      ["#c4604a", "#1f6f6b", "#d9a23c", "#3d6fb0", "#c4604a"].forEach((fill, i) => {
+        const [x, z] = [x0 + 2 + ((i * 7.3) % (w - 8)), z0 + 16 + ((i * 29) % (d - 26))];
+        c.fillStyle = fill;
+        c.fillRect(x, z, 3, 6);
+        c.fillStyle = "#f3e6cc";
+        c.fillRect(x, z + 1.4, 3, 0.8);
+        c.fillRect(x, z + 3.8, 3, 0.8);
+      });
+    }
     // The pavements: warm concrete with a pale kerb stone along the road.
     for (const s of p.walks) {
       c.fillStyle = "#d6bd98";
