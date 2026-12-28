@@ -29,7 +29,7 @@ describe("fewer draws", () => {
 
 describe("steps spared for who is far off", () => {
   it("no time is lost, and near ones move every picture", () => {
-    for (const [far, times] of [[10, 12], [60, 6], [120, 4]] as const) {
+    for (const [far, times] of [[10, 12], [30, 12], [60, 4]] as const) {
       const got: number[] = [];
       const step = spared((dt) => got.push(dt));
       for (let i = 0; i < 12; i++) step(0.1, 4, far);

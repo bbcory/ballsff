@@ -95,7 +95,7 @@ export class Twin {
     this.b.add(g, o.glow ?? night, at);
     return this;
   }
-  mesh(keep: Keep, n: { value: number }): THREE.Mesh {
+  mesh(keep: Keep, n: { value: number }, thin = false): THREE.Mesh {
     const [ga, gb] = [this.a.build(), this.b.build()];
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute("position", ga.getAttribute("position"));
@@ -104,10 +104,11 @@ export class Twin {
     const m = keep(
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        uniforms: { n },
-        vertexShader: `attribute vec3 aDay; attribute vec3 aNight; uniform float n; varying vec3 vC;
-        void main() { vC = mix(aDay, aNight, n); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }`,
+        uniforms: { n, ...(thin ? { uGhost: GHOST } : {}) },
+        // (`thin`: what stands about, a pole or a rail, thins away between him and the camera, ghost.ts.)
+        vertexShader: `attribute vec3 aDay; attribute vec3 aNight; uniform float n; varying vec3 vC; ${thin ? "varying vec3 vQ;" : ""}
+        void main() { vC = mix(aDay, aNight, n); ${thin ? "vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;" : ""} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `varying vec3 vC; ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""} void main() { ${thin ? ghostBody("vQ") : ""} gl_FragColor = vec4(vC, 1.0); }`,
       }),
     );
     const mesh = new THREE.Mesh(g, m);

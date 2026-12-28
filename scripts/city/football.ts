@@ -16,6 +16,7 @@ import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { nearFar } from "./near-far";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -68,8 +69,16 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
     if (!town.on) picture?.resize(r);
   };
   frame();
+  // Whoever is near is in full (near-far.ts).
+  let rig: ((t: number, dt: number) => void) | null = null;
+  if (q.get("four") !== "0")
+    try {
+      rig = await nearFar(part.swaps, night, keep, scene, () => cam, rest);
+    } catch (e) {
+      said.push("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
   return {
-    night, part, man, cam, frame, built, scene,
+    night, part, man, cam, frame, built, scene, rig,
     draw() {
       r.toneMappingExposure = night ? 1.12 : 1;
       r.info.reset();
@@ -143,6 +152,7 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
+  now.rig?.(t, dt);
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";
@@ -180,8 +190,10 @@ function stride(dt: number, t: number) {
   sign.style.pointerEvents = at ? "auto" : "none";
   // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
   if (p.much === 0) me.barred = false;
-  me.knock = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0) ? me.knock + dt : 0;
-  if (me.knock >= 0.25) void enter();
+  // (Short steps at it add up: a lifted thumb lets the count run down slowly, it does not start again.)
+  const going = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0);
+  me.knock = going ? me.knock + dt : Math.max(0, me.knock - dt * 0.15);
+  if (going && me.knock >= 0.12) void enter();
 }
 
 const start = performance.now();

@@ -117,10 +117,9 @@ function* standingSteps(root: THREE.Object3D, ground: Ground2): Generator<void, 
   root.traverseVisible((o) => void meshes.push(o as THREE.InstancedMesh & THREE.SkinnedMesh));
   for (const mesh of meshes) {
     if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes['aWho']) continue;
-    // (What walks off: street-life.ts.)
-    let moves = false;
-    for (let q: THREE.Object3D | null = mesh; q && !moves; q = q.parent) moves = !!q.userData["moves"];
-    if (moves) continue;
+    let goes = false;
+    for (let q: THREE.Object3D | null = mesh; q; q = q.parent) goes ||= !!q.userData["moves"];
+    if (goes) continue;
     const m = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
     const pos = mesh.geometry.attributes['position'];
     if (!pos || !(mesh.userData['stands'] || solid(m))) continue;

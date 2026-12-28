@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { FINE } from "./pace";
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
@@ -25,7 +26,7 @@ import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { facedSpot, CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
@@ -231,8 +232,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       }
     }
     // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
+    // (No arms at FRESH CUTS, hung 13.6 up: they would cross its sign.)
     for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && a[1] !== 13.6 && i <= n; i += 2) {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
@@ -747,7 +749,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
     for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
     }
@@ -912,35 +914,53 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(x + 0.09, x + 0.26, 3.4, 6.4, z0 - 0.75, z0 - 0.55, col("#f4f8fa"));
   });
   await rest();
-  // A few gulls on the road by the square: every so often something startles them, they go up, round over the street and come down again.
+  // A few pigeons on the road by the square: every so often something startles them, they go up, round over the street and come down again.
   const FLOCK: V3 = [9.5, 0.62, -15];
   const gulls = (() => {
-    const v: number[] = [];
-    const r2 = roll(77);
+    // (Two pieces: the bodies, which never change shape, and the wings, folded small on the ground and beating in the air.)
+    const made = [{ v: [] as number[], c: [] as number[] }, { v: [] as number[], c: [] as number[] }] as const;
+    const r2 = roll(77), dim = night ? 0.5 : 1;
     for (let i = 0; i < 7; i++) {
       const [ox, oz, turn, s] = [(r2() - 0.5) * 7, (r2() - 0.5) * 6, (r2() - 0.5) * 0.8, 0.8 + r2() * 0.4];
-      const put = (x: number, y: number, z: number) => v.push(ox + (x * Math.cos(turn) + z * Math.sin(turn)) * s, y * s, oz + (z * Math.cos(turn) - x * Math.sin(turn)) * s);
+      const place = (x: number, y: number, z: number): V3 => [ox + (x * Math.cos(turn) + z * Math.sin(turn)) * s, y * s, oz + (z * Math.cos(turn) - x * Math.sin(turn)) * s];
+      const tri = (part: 0 | 1, hex: string, a: V3, b: V3, d: V3, lit = 1) => {
+        const k = new THREE.Color(hex).multiplyScalar(lit * dim);
+        for (const p of [a, b, d]) made[part].v.push(...place(...p)), made[part].c.push(k.r, k.g, k.b);
+      };
+      /** A rounded lump, lighter on top than beneath. */
+      const lump = (hex: string, at3: V3, rx: number, ry: number, rz: number) => {
+        const g = new THREE.IcosahedronGeometry(1, 0);
+        const p = g.getAttribute("position");
+        for (let j = 0; j < p.count; j += 3) {
+          const of = (n: number): V3 => [at3[0] + p.getX(n) * rx, at3[1] + p.getY(n) * ry, at3[2] + p.getZ(n) * rz];
+          tri(0, hex, of(j), of(j + 1), of(j + 2), 0.75 + 0.35 * ((p.getY(j) + p.getY(j + 1) + p.getY(j + 2)) / 3 + 0.5));
+        }
+        g.dispose();
+      };
+      lump("#8b909b", [0, 0.36, 0], 0.27, 0.27, 0.46);
+      lump("#5b6677", [0, 0.68, 0.34], 0.15, 0.16, 0.17);
+      tri(0, "#2f3238", [-0.05, 0.7, 0.48], [0.05, 0.7, 0.48], [0, 0.66, 0.66]);
+      tri(0, "#4a505c", [-0.16, 0.42, -0.34], [0.16, 0.42, -0.34], [0, 0.28, -0.82]);
       for (const side of [-1, 1]) {
-        put(0, 0, 0.3);
-        put(0, 0, -0.3);
-        put(side * 1.25, 0.42, -0.12);
+        tri(0, "#c4625a", [side * 0.1, 0.14, 0.04], [side * 0.14, 0, 0.14], [side * 0.08, 0, 0.02]);
+        tri(1, "#9aa0ab", [side * 0.2, 0.5, 0.22], [side * 0.2, 0.46, -0.3], [side * 0.95, 0.48, -0.2]);
+        tri(1, "#3f4552", [side * 0.95, 0.48, -0.2], [side * 0.2, 0.46, -0.3], [side * 1.2, 0.46, -0.52]);
       }
-      put(0, 0.05, 0.62);
-      put(0.14, 0.05, -0.5);
-      put(-0.14, 0.05, -0.5);
-      // (A body that stands up from the ground, so one on its feet reads as a bird and not as a paper dart.)
-      put(0, 0, 0.34);
-      put(0, 0.72, 0.16);
-      put(0, 0, -0.42);
     }
-    const g = keep(new THREE.BufferGeometry());
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(v), 3));
-    const mesh = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ color: night ? 0x6c7386 : 0xf2ede2, side: THREE.DoubleSide })));
-    mesh.frustumCulled = false;
-    mesh.position.set(...FLOCK);
-    mesh.scale.x = 0.3;
-    mesh.rotation.y = Math.PI / 2;
-    return mesh;
+    const flock = new THREE.Group();
+    const mat = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    for (const m of made) {
+      const g = keep(new THREE.BufferGeometry());
+      g.setAttribute("position", new THREE.Float32BufferAttribute(m.v, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(m.c, 3));
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.frustumCulled = false;
+      flock.add(mesh);
+    }
+    flock.position.set(...FLOCK);
+    flock.children[1]!.scale.x = 0.3;
+    flock.rotation.y = Math.PI / 2;
+    return flock;
   })();
   await rest();
   // The wire over the rails, hung from arms on posts; and the stop on the corner: its sign, its timetable, a bench.
@@ -1111,9 +1131,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [bx, bz] = [-10.6, -37];
     const [tyre, frame] = [col("#20242c"), col("#c8423a")];
+    // (On its stand, two legs down to the road: parked, and seen to be. After dark its rims catch the lamps.)
+    for (const s of [-1, 1]) bar([bx, 1.15, bz + 0.6], [bx + s * 0.75, 0.04, bz + 1.0], 0.07, col("#aeb4bc"), 0.05, undefined, 4);
     for (const z of [bz - 1.9, bz + 1.9]) {
-      T.add(new THREE.TorusGeometry(1.05, 0.11, 4, 16).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
-      T.add(new THREE.TorusGeometry(0.93, 0.035, 3, 14).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(1.05, 0.11, 4, 22).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(0.93, 0.06, 3, 20).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z), { glow: c3(0.5, 0.52, 0.6) });
       for (let i = 0; i < 4; i++) {
         const an = (i / 4) * Math.PI + 0.3;
         bar([bx, 1.1 - Math.sin(an) * 0.92, z - Math.cos(an) * 0.92], [bx, 1.1 + Math.sin(an) * 0.92, z + Math.cos(an) * 0.92], 0.018, col("#aeb4bc"), 0.018, undefined, 3);
@@ -1172,6 +1194,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
       : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
+  // Nobody he can walk up to is painted with no face: each is one of the plain ones instead, on the street, at a window or on a balcony.
+  for (let i = cast.length - 1, n = 0; i >= 0; i--) {
+    const p = cast[i]!;
+    if (Math.abs(p.x) >= 60) continue;
+    const sp = facedSpot(p, n++);
+    spots.push(sp);
+    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose });
+    cast.splice(i, 1);
+  }
   // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
   const sets = new Map<number, Spot[]>();
   for (const sp of spots) {
@@ -1328,7 +1359,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const life = await streetLife({ rest, group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
   await surfacesReady(rest);
-  group.add(T.mesh(keep, u.n), S.mesh(keep, u, o.aniso));
+  group.add(T.mesh(keep, u.n, true), S.mesh(keep, u, o.aniso, true));
   await rest();
   group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
@@ -1400,7 +1431,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     sweep.add(cones([{ from: [0, 0, 0], to: [900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }, { from: [0, 0, 0], to: [-900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }], keep, u.t, 0.2));
     group.add(sweep);
   }
-  if (beams.length && !o.lite) group.add(cones(beams, keep, u.t, 0.2));
+  const shafts = beams.length && !o.lite ? cones(beams, keep, u.t, 0.2) : null;
+  if (shafts) group.add(shafts);
 
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
@@ -1424,6 +1456,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
+      if (shafts) shafts.visible = FINE.beams;
       u.t.value = t;
       goers.step(t);
       for (const [k, [x, z]] of goers.at().entries()) {
@@ -1460,7 +1493,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       gulls.rotation.set(0, Math.atan2(Math.cos(ga), -Math.sin(ga)), gs > 0 && gs < 1 ? 0.3 * Math.sin(Math.PI * gs) : 0);
       // (Wings folded on the ground, beating in the air.)
       const up2 = gs > 0 && gs < 1;
-      gulls.scale.set(up2 ? 1 : 0.3, up2 ? 0.35 + 1.1 * Math.abs(Math.sin(t * 8)) : 1, 1);
+      gulls.children[1]!.scale.set(up2 ? 1 : 0.3, up2 ? 0.35 + 1.1 * Math.abs(Math.sin(t * 8)) : 1, 1);
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
