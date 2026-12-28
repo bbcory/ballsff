@@ -19,7 +19,7 @@ import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
 import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, press, pressing, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
@@ -502,7 +502,8 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;

@@ -184,7 +184,8 @@ describe("the rooms that open from the street", () => {
   it("puts him back on free ground, where the same room does not take him straight in again", () => {
     for (const [name, [x, z, heading]] of Object.entries(ROOMS)) {
       expect(free(x, z, [], STREET), name).toBe(true);
-      expect(doorAt(x, z), name).toBe(name);
+      // (Out of PACK DAY he stands at the crossing, a step past where its sign comes up.)
+      expect(doorAt(x, z), name).toBe(name === "PACK DAY" ? null : name);
       // (He comes out facing the street: walking on the way he faces is not walking back in.)
       expect(roomAt(x, z, heading, true), name).toBeNull();
     }

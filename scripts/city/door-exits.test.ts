@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { OUT_AT } from "./drip-shop";
+import { goesIn, OUT_AT } from "./drip-shop";
 import { CAGE_VIEW, HOOPS_ST, walksOn } from "./hoops-walk";
-import { CAM, OUT_VIEW, ROOMS, SEAT, STREET, free, walk, type Ground } from "./walk-map";
+import { BODY, CAM, outView, putAt, ROOMS, roomAt, SEAT, STICK, STREET, free, goes, press, pressing, QUEUE, turnTo, walk, type Ground } from "./walk-map";
+import { across, comesOut, MEET } from "./town";
 import { backOf, camOf, type Seat } from "./you-walk";
 
 /** Where a point lands in the picture of a phone lying down (874 x 402, 38 degrees high): -1..1 is inside. */
@@ -43,10 +44,57 @@ describe("out of every door", () => {
     it(`${name}: he stands free, can walk off, and is whole in the picture`, () => {
       expect(free(x, z)).toBe(true);
       expect([0, 1, 2, 3, 4, 5, 6, 7].filter((i) => free(x + Math.sin((i * Math.PI) / 4) * 0.8, z + Math.cos((i * Math.PI) / 4) * 0.8)).length).toBeGreaterThanOrEqual(5);
-      whole(x, z, OUT_VIEW, SEAT);
+      whole(x, z, outView(name), SEAT);
     });
   for (const [name, [x, z, way]] of Object.entries(doors))
     it(`${name}: five feet away and nothing holds him`, () => leaves(x, z, way, STREET));
+  /** The thumb up for a second, as the picture looks from there. */
+  const up = (x: number, z: number, yaw: number) => {
+    const way = goes({ x: 0, y: 1 }, camOf(x, 0, z, yaw, 0, backOf(x, z, yaw, SEAT), SEAT).seen), k = pressing();
+    let [ex, ez] = [x, z], inn = false;
+    for (let i = 0; i < 60; i++) {
+      [ex, ez] = press(k, ex, ez, way, STICK.run, 1 / 60, (a, b, dx, dz, keep) => walk(a, b, dx, dz, [], keep));
+      inn ||= Math.hypot(ex - x, ez - z) < 8 && (goesIn(ex, ez, way, true) || roomAt(ex, ez, way, true) !== null);
+    }
+    return { far: Math.hypot(ex - x, ez - z), inn };
+  };
+  for (const [name, [x, z, way]] of Object.entries(doors))
+    it(`${name}: the first push up leads him away, not back in or into the wall`, () => {
+      const a = up(x, z, outView(name));
+      expect(a.inn).toBe(false);
+      expect(a.far).toBeGreaterThan(9);
+      // (He faces the street, and the picture looks no more than a right angle off that.)
+      expect(Math.sin(way)).toBeGreaterThan(0.6);
+      expect(Math.abs(turnTo(way, outView(name)))).toBeLessThan(Math.PI / 2);
+    });
+  it("back from the other parts: free, and off at once, wherever he crossed", () => {
+    for (const from of ["hoops", "field"] as const)
+      for (let x = -20; x <= 20; x += 1) {
+        const at = across(comesOut(from, "coral", x));
+        expect(free(at, MEET.coral.into), `${from} ${x}`).toBe(true);
+        expect(up(at, MEET.coral.into, Math.PI).far, `${from} ${x}`).toBeGreaterThan(9);
+      }
+  });
+  it("back from Hoops Street after dark: straight on, past the queue at Lou's, wherever he crossed", () => {
+    const who = Object.entries(QUEUE).map(([name, [x, z]]) => ({ name, x, z, r: 1.1 }));
+    // (Lou's stand as its meshes lie on the ground.)
+    const g: Ground = { ...STREET, boxes: [...STREET.boxes.filter((b) => b.name !== "Lou's stand"), { name: "Lou's stand", x0: 14.5, x1: 27.5, z0: -5.2, z1: 6.6 }] };
+    for (let x = 3; x <= 11; x += 0.5) {
+      const k = pressing();
+      let [px, pz] = [x, MEET.coral.into as number];
+      for (let i = 0; i < 240; i++) [px, pz] = press(k, px, pz, Math.PI, STICK.run, 1 / 60, (a, b, dx, dz, keep) => walk(a, b, dx, dz, who, keep, g));
+      expect(pz, `from ${x}`).toBeLessThan(-10);
+    }
+  });
+  it("somebody standing right where he comes out: he is put beside them", () => {
+    for (const [name, [x, z]] of Object.entries(doors)) {
+      const who = [{ name: "somebody", x: x + 0.3, z, r: 1.1 }], [px, pz] = putAt(x, z, who);
+      expect(free(x, z, who)).toBe(false);
+      expect(free(px, pz, who), name).toBe(true);
+      expect(Math.hypot(px - x, pz - z), name).toBeLessThan(2 * BODY + 1.5);
+      expect(putAt(x, z)).toEqual([x, z]);
+    }
+  });
   it("THE CAGE: whole in the picture, the fence not between", () => {
     const map = walksOn(HOOPS_ST);
     whole(HOOPS_ST.doors[0]!.x, HOOPS_ST.doors[0]!.z, CAGE_VIEW, map.seat);

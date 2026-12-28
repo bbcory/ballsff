@@ -35,7 +35,7 @@ import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
 import { takeSolidsSoft } from "./solids";
-import { HOOP, NEWS, STREET } from "./walk-map";
+import { HOOP, NEWS, QUEUE, STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
@@ -1505,13 +1505,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
       // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)
       you: YOU[o.upright ? 1 : 0],
       "city-lou": [16.4, 0.5, 2, -R],
-      "city-dee": [12.1, 0.5, 2, R],
+      "city-dee": [QUEUE.dee[0], 0.5, QUEUE.dee[1], R],
       "city-amos": [28.2, 0.5, -41.5, R],
       "city-junie": JUNIE[o.upright ? 1 : 0],
       // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
-      "city-renata": night ? [9.5, 0, 2.6, -R] : [-18.4, 0.5, -4.6, R],
-      "city-moe": night ? [3.6, 0, 1.6, R] : [-15.6, 0.5, -4.4, -R + 0.5],
+      "city-renata": night ? [QUEUE.renata[0], 0, QUEUE.renata[1], -R] : [-18.4, 0.5, -4.6, R],
+      "city-moe": night ? [QUEUE.moe[0], 0, QUEUE.moe[1], R] : [-15.6, 0.5, -4.4, -R + 0.5],
       ...MORE_AT,
       "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
