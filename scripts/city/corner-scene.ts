@@ -412,7 +412,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     for (const [z, h] of [[25.4, 2.1], [27.3, 1.5]] as const) {
       slab(-24, -23.4, 0.9, 0.9 + h, z, z + 1.5, col("#8a9096"));
       slab(-23.4, -23.34, 0.9 + h * 0.55, 0.9 + h * 0.82, z + 0.35, z + 1.15, col("#d7dde2"));
-      tube(-23.7, z + 0.75, 0.9 + h, 6.6, 0.07, 0.07, col("#50565c"));
     }
   }
   await rest();
@@ -823,6 +822,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
   // (Where the street stops, one sees why: ends.ts.)
   closedEnds({ slab, bar, col, fence, group, keep, night });
+  // (Seen from beside Lou's the hoarding was one empty blue board: bills pasted along it.)
+  if (WALLS) for (const [i, z] of [-9, -4.6, -0.2, 4.2, 8.6].entries()) F.wall([31.55, 1.8 + (i % 2) * 0.5, z], [31.55, 1.8 + (i % 2) * 0.5, z + 3.8], 5.2, L.posters[(i * 5 + 1) % 6]!, { cell: 5, tint: c3(1.5, 1.45, 1.35) });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
     mtube(mx, z - face * HOOP.pole, 0, 11.6, HOOP.r, 0.24, steel);

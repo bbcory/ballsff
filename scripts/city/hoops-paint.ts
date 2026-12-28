@@ -438,8 +438,8 @@ export function signs(a: Atlas): Signs {
     c.lineWidth = 3;
     (c.beginPath(), c.moveTo(142, 82), c.lineTo(214, 82), c.moveTo(178, 46), c.lineTo(178, 118), c.stroke());
     for (const s of [-1, 1]) (c.beginPath(), c.moveTo(178 + s * 25, 56), c.quadraticCurveTo(178 + s * 4, 82, 178 + s * 25, 108), c.stroke());
-    text(c, "RUN IT", 72, 62, SIGN(34), CREAM);
-    text(c, "BACK", 72, 96, SIGN(34), CREAM);
+    text(c, "RUN IT", 72, 52, SIGN(30), CREAM);
+    text(c, "BACK", 72, 80, SIGN(30), CREAM);
     c.restore();
     for (let y = 26; y < h; y += 7) {
       c.fillStyle = "rgba(20,26,32,0.3)";
