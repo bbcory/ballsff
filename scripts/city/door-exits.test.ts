@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { goesIn, OUT_AT } from "./drip-shop";
-import { CAGE_VIEW, HOOPS_ST, walksOn } from "./hoops-walk";
+import * as THREE from "three";
+import { FIELD_GROUND, goesInLot, LOT_OUT, SEAT as FIELD_SEAT } from "./football-map";
+import { BIN, CAGE_VIEW, GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
+import { Ground2, standing } from "./solids";
+import { hoopsThings } from "./street-things";
 import { BODY, CAM, outView, putAt, ROOMS, roomAt, SEAT, STICK, STREET, free, goes, press, pressing, QUEUE, turnTo, walk, type Ground } from "./walk-map";
 import { across, comesOut, MEET } from "./town";
 import { backOf, camOf, type Seat } from "./you-walk";
@@ -98,5 +102,85 @@ describe("out of every door", () => {
   it("THE CAGE: whole in the picture, the fence not between", () => {
     const map = walksOn(HOOPS_ST);
     whole(HOOPS_ST.doors[0]!.x, HOOPS_ST.doors[0]!.z, CAGE_VIEW, map.seat);
+  });
+});
+
+describe("put down on the other three streets", () => {
+  type Step = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => [number, number];
+  const run = (x: number, z: number, way: number, secs: number, step: Step): [number, number] => {
+    const k = pressing();
+    for (let i = 0; i < secs * 60; i++) [x, z] = press(k, x, z, way, STICK.run, 1 / 60, step);
+    return [x, z];
+  };
+  /** How far the thumb held up for a second takes him, as the picture looks from there. */
+  const up = (x: number, z: number, yaw: number, seat: Seat, step: Step) => {
+    const [ex, ez] = run(x, z, goes({ x: 0, y: 1 }, camOf(x, 0, z, yaw, 0, backOf(x, z, yaw, seat), seat).seen), 1, step);
+    return Math.hypot(ex - x, ez - z);
+  };
+  for (const [street, m] of Object.entries({ "Hoops Street": HOOPS_ST, "Gym Street": GYM_ST })) {
+    const map = walksOn(m), step: Step = (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, [], keep);
+    for (const d of m.doors)
+      it(`${street}, ${d.name}: wherever in its ring he went in, he comes out free, whole in the picture, and up leads away`, () => {
+        // (He is not moved: he comes out where he stood.)
+        for (let dx = -4; dx <= 4; dx += 2)
+          for (let dz = -4; dz <= 4; dz += 2) {
+            const [x, z] = [d.x + dx, d.z + dz];
+            if (Math.hypot(dx, dz) >= d.r || !map.free(x, z)) continue;
+            const { heading, yaw } = outOf(d.id);
+            expect(up(x, z, yaw, map.seat, step), `${x},${z}`).toBeGreaterThan(9);
+            expect(Math.abs(turnTo(heading, yaw))).toBeLessThan(Math.PI / 2);
+          }
+        whole(d.x, d.z, outOf(d.id).yaw, map.seat);
+      });
+  }
+  it("round the corner, and from Coral Street: free, and off at once", () => {
+    for (const m of [HOOPS_ST, GYM_ST])
+      for (const e of m.exits) {
+        const to = e.to === "gym" ? GYM_ST : HOOPS_ST, map = walksOn(to), [x, z, way] = e.at;
+        expect(map.free(x, z)).toBe(true);
+        expect(up(x, z, way, map.seat, (a, b, dx, dz, keep) => map.walk(a, b, dx, dz, [], keep)), e.to).toBeGreaterThan(9);
+      }
+    const hoops = walksOn(HOOPS_ST);
+    for (let x = -20; x <= 20; x += 1) {
+      const at = across(x);
+      expect(hoops.free(at, MEET.hoops.into)).toBe(true);
+      expect(up(at, MEET.hoops.into, Math.PI, hoops.seat, (a, b, dx, dz, keep) => hoops.walk(a, b, dx, dz, [], keep)), `hoops ${x}`).toBeGreaterThan(9);
+      expect(free(at, MEET.field.into, [], FIELD_GROUND)).toBe(true);
+      expect(up(at, MEET.field.into, Math.PI, FIELD_SEAT, (a, b, dx, dz, keep) => walk(a, b, dx, dz, [], keep, FIELD_GROUND)), `field ${x}`).toBeGreaterThan(9);
+    }
+  });
+  it("THE LOT: free, whole in the picture, and up leads down the street and not back in", () => {
+    const { x, z, heading } = LOT_OUT;
+    expect(free(x, z, [], FIELD_GROUND)).toBe(true);
+    whole(x, z, heading, FIELD_SEAT);
+    expect(up(x, z, heading, FIELD_SEAT, (a, b, dx, dz, keep) => walk(a, b, dx, dz, [], keep, FIELD_GROUND))).toBeGreaterThan(9);
+    expect(goesInLot(x, z, heading, true)).toBe(false);
+  });
+  it("Hoops Street's pavement by the Cage: past the bin, the student at the rack, the bench and the bush, from every side", async () => {
+    // What stands about, as the street draws it, laid on the ground; and the two who are always there.
+    const all = new THREE.Group(), mat = new THREE.MeshBasicMaterial();
+    const put = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      all.add(m);
+    };
+    await hoopsThings({
+      slab: (x0, x1, y0, y1, z0, z1) => put(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+      bar: (a, b, r) => put(Math.abs(a[0] - b[0]) + 2 * r, Math.abs(a[1] - b[1]) + 2 * r, Math.abs(a[2] - b[2]) + 2 * r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2),
+      ball: (x, y, z, r) => put(2 * r, 2 * r, 2 * r, x, y, z),
+    });
+    const b = HOOPS_ST.bounds, g = new Ground2({ x0: b.x0 - 4, x1: b.x1 + 4, z0: b.z0 - 4, z1: b.z1 + 4 });
+    standing(all, g);
+    const map = walksOn({ ...HOOPS_ST, boxes: [...HOOPS_ST.boxes, ...g.boxes()] });
+    const who = [[20.4, -28], [22.2, -40]].map(([x, z]) => ({ name: "somebody", x: x!, z: z!, r: 0.9 }));
+    expect(HOOPS_ST.posts.some((p) => p.x === BIN.x && p.z === BIN.z)).toBe(true);
+    // (Always straight at the place, as somebody does who doesn't look: that is how one was caught at the bin, at the ball that lay out there, and at the bush.)
+    for (const [tx, tz] of [[25.5, -31], [20, -71], [25, -63]] as const)
+      for (const [sx, sz] of [[0, 25], [0, -20], [0, -50], [0, -90], [20, -50], [20, -80], [20, 0]] as const) {
+        const k = pressing();
+        let [x, z] = [sx, sz] as [number, number];
+        for (let i = 0; i < 1200 && Math.hypot(tx - x, tz - z) >= 1; i++) [x, z] = press(k, x, z, Math.atan2(tx - x, tz - z), STICK.run, 1 / 60, (a, c, dx, dz, keep) => map.walk(a, c, dx, dz, who, keep));
+        expect(Math.hypot(tx - x, tz - z), `${sx},${sz} to ${tx},${tz}: ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(1);
+      }
   });
 });
