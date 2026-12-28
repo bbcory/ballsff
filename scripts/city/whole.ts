@@ -15,6 +15,11 @@ const joined = (a: B6, b: B6): B6 => [Math.min(a[0], b[0]), Math.max(a[1], b[1])
 /** (A palm's leaves, lamps on a wire, balconies: over his head nothing belongs to what he walks round.) */
 const OVER = 11;
 const small = (b: B6) => b[1] - b[0] <= LONGEST && b[5] - b[4] <= LONGEST && b[2] < OVER;
+/** Hung higher than this (feet) something may belong to a pole; a crown is no wider than this. */
+const [HANGS, CROWN] = [7, 32];
+const across = (b: B6) => Math.max(b[1] - b[0], b[5] - b[4]);
+const mid = (b: B6, i: 0 | 4) => (b[i]! + b[i + 1]!) / 2;
+const isPole = (b: B6 | Box) => b[2] < 1.5 && b[3] - b[2] > 8 && Math.max(b[1] - b[0], b[5] - b[4]) < 6;
 const touch = (a: B6, b: B6, e = 0.06) => a[0] <= b[1] + e && b[0] <= a[1] + e && a[2] <= b[3] + e && b[2] <= a[3] + e && a[4] <= b[5] + e && b[4] <= a[5] + e;
 const root = (up: Int32Array, i: number) => {
   while (up[i] !== i) i = up[i] = up[up[i]!]!;
@@ -94,9 +99,23 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   const { first, free } = pieces(heads.map((i) => whole[i]! as Box));
   keep({ dispose: free });
   const num = new Map(heads.map((i, k) => [i, first[k]!]));
+  // What hangs on a pole or grows on a trunk goes and comes with it: a lamp's head, a basket of flowers, a palm's crown. (The pole alone says
+  // when: a crown over the street is never in the way.)
+  const poles = heads.filter((i) => isPole(whole[i]!)), hangs = new Map<number, number>();
+  const up_ = box.map((_, i) => i).filter((i) => box[i]![2] >= HANGS && across(box[i]!) <= CROWN && !((num.get(root(up, i)) ?? 0) && whole[root(up, i)]![2] < 3));
+  for (const p of poles) {
+    const n = num.get(p)!, on: B6[] = [whole[p]!], mine = new Set<number>();
+    for (let k = 0; k < on.length; k++)
+      for (const i of up_) if (!mine.has(i) && !hangs.has(i) && touch(on[k]!, box[i]!, k ? 0.1 : 0.5)) {
+        mine.add(i);
+        // (From something narrow it goes on, a lamp's arm to its head; a crown takes nothing along.)
+        if (across(box[i]!) <= 6 && Math.abs(mid(box[i]!, 0) - mid(whole[p]!, 0)) < 7 && Math.abs(mid(box[i]!, 4) - mid(whole[p]!, 4)) < 7) on.push(box[i]!);
+      }
+    for (const i of mine) hangs.set(i, n);
+  }
   for (const { g, of, from } of all) {
     const a = new Uint16Array(of.length);
-    for (let i = 0; i < a.length; i++) a[i] = small(box[from + of[i]!]!) ? (num.get(root(up, from + of[i]!)) ?? 0) : 0;
+    for (let i = 0; i < a.length; i++) a[i] = hangs.get(from + of[i]!) ?? (small(box[from + of[i]!]!) ? (num.get(root(up, from + of[i]!)) ?? 0) : 0);
     g.setAttribute("aThing", new THREE.BufferAttribute(a, 1));
   }
   GHOSTS.ms += performance.now() - t;

@@ -126,6 +126,24 @@ describe("a bench is one thing", () => {
     expect(at()).toBe(255);
     free.forEach((f) => f());
   });
+  it("a lamp's head, a basket of flowers and a palm's crown go with their pole, a wire over the street and a balcony don't", async () => {
+    const m = draw(
+      box(0, 9, 0, 0.4, 18, 0.4), box(1.5, 17.5, 0, 3, 0.2, 0.2), box(2.8, 17, 0, 0.8, 0.9, 0.8), box(-0.9, 10, 0.4, 1.4, 1.8, 0.02),
+      box(12, 14, 0, 1.2, 28, 1.2), box(12, 27, 0, 24, 5, 24),
+      box(6, 17.9, 0, 60, 0.02, 0.02), box(-12, 14, 0, 4, 3, 8),
+    ), street = new THREE.Group();
+    street.add(m);
+    const free: (() => void)[] = [];
+    await wholes(street, (o) => free.push(() => o.dispose()));
+    const of = Array.from({ length: 8 }, (_, i) => m.geometry.getAttribute("aThing").getX(i * 36));
+    expect(of[0]).toBeGreaterThan(0);
+    expect(of.slice(1, 4)).toEqual([of[0], of[0], of[0]]);
+    expect(of[4]).toBeGreaterThan(0);
+    expect(of[4]).not.toBe(of[0]);
+    expect(of[5]).toBe(of[4]);
+    expect(of.slice(6)).toEqual([0, 0]);
+    free.forEach((f) => f());
+  });
   it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
     expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
     expect(thingGoes([1.2, 6, 0, 2.6, -15, -13.5], EYE, HIM, false)).toBe(false);

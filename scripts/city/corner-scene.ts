@@ -821,7 +821,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   post(13.2, -46, -1);
   post(-13.2, -130, 1);
   post(13.2, -165, -1);
-  C.wall([-14.9, 9.2, -5.9], [-12.7, 9.2, -5.9], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
+  // (On its post: that had been moved, and the bush hung in the air.)
+  C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   palm(14.6, -22, 30, [1.5, -2]);
   palm(14.6, -58, 27, [-1, 1.5]);
   palm(-14.6, -70.5, 33, [2, 1]);
