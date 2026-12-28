@@ -37,14 +37,14 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
     { kind: "cart", x: 10.8, z: 6, color: "#e8735a" },
     { kind: "car", x: 10.2, z: -30, color: "#1f8f95", turn: Math.PI },
-    { kind: "hoop", x: -11.2, z: -22 },
+    { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
     { kind: "table", x: 19.6, z: 14, color: "#f0b84a" },
     { kind: "table", x: 19.6, z: -2, color: "#1f8f95" },
     { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
     { kind: "bikes", x: -16.4, z: 24 },
   ],
   gym: [
-    { kind: "car", x: -10.2, z: 2, color: "#f0b84a" },
+    { kind: "car", x: -10.2, z: 2, color: "#e8735a" },
     { kind: "weights", x: 10.1, z: 4 },
     { kind: "tyres", x: 11.2, z: -6 },
     { kind: "plyo", x: 11.2, z: -14 },
@@ -55,8 +55,8 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "line", x: 0, z: -4 },
   ],
   field: [
-    { kind: "car", x: 8.6, z: 9, color: "#27324f", turn: Math.PI },
-    { kind: "car", x: -8.6, z: -7, color: "#c8503f" },
+    { kind: "car", x: 8.6, z: 9, color: "#3b9ad6", turn: Math.PI },
+    { kind: "car", x: -8.6, z: -7, color: "#e25a45" },
     { kind: "cart", x: 8.8, z: -18, color: "#f0b84a" },
     { kind: "dummies", x: -21.4, z: 16 },
     { kind: "drinks", x: 19.8, z: 15 },
@@ -70,8 +70,8 @@ export type Who = [string, number, number, number, number, ("sitB" | "fold" | "p
 export const FRONT_WHO: Record<Street, readonly Who[]> = {
   hoops: [
     ["shopkeeper", 14.9, 0.5, 6, -Math.PI / 2, "pocket"],
-    ["student", 20.4, 0.5, 11.6, 0, "sitB"],
-    ["mother", 20.4, 0.5, 0.4, Math.PI, "sitB"],
+    ["student", 20.4, 0.25, 11.6, 0, "sitB"],
+    ["mother", 20.4, 0.25, 0.4, Math.PI, "sitB"],
   ],
   gym: [
     ["shopkeeper", -14.9, 0.5, -26, Math.PI / 2, "pocket"],
@@ -137,24 +137,27 @@ export function one(k: Kit, t: Thing, street: Street): void {
 
   if (t.kind === "car") {
     const paint = col(t.color!), dark = paint.clone().multiplyScalar(0.7);
-    soft(6.2, 1.9, 14, paint, 0, 1.95, 0, 0.5);
-    soft(5.9, 0.8, 13.5, dark, 0, 1.15, 0);
-    soft(5.6, 1.8, 7.4, "#2a3a4c", 0, 3.6, 0.9, 0.6);
-    soft(5.4, 0.3, 6.4, paint, 0, 4.55, 1.1, 0.12);
-    block(0.2, 1.7, 0.4, BLACK, -2.82, 3.55, 1.1);
-    block(0.2, 1.7, 0.4, BLACK, 2.82, 3.55, 1.1);
+    soft(6.2, 1.8, 14, paint, 0, 1.95, 0, 0.75);
+    soft(6, 0.75, 13.6, dark, 0, 1.1, 0, 0.3);
+    // The cabin: pale glass all round (it has to read as glass in the shade), the roof and three posts a side in the paint.
+    soft(5.3, 1.7, 6.8, "#9cc4e0", 0, 3.45, 0.7, 0.75);
+    soft(5.25, 0.45, 5, paint, 0, 4.4, 0.8, 0.22);
+    for (const s of [-1, 1]) for (const [z, d] of [[-1.7, 0.3], [0.9, 0.35], [3.5, 0.9]] as const) block(0.14, 1.45, d, `#${paint.getHexString()}`, s * 2.66, 3.5, z);
     for (const s of [-1, 1]) {
       for (const z of [-4.5, 4.5]) {
-        wheel(1.2, 0.8, BLACK, s * 2.8, 1.2, z, 16);
-        wheel(0.6, 0.86, STEEL, s * 2.8, 1.2, z, 10);
+        wheel(1.55, 0.3, `#${dark.getHexString()}`, s * 2.95, 1.25, z, 18);
+        wheel(1.25, 0.8, BLACK, s * 2.9, 1.25, z, 18);
+        wheel(0.68, 0.88, STEEL, s * 2.9, 1.25, z, 12);
+        wheel(0.22, 0.94, IRON, s * 2.9, 1.25, z, 8);
       }
-      block(1.2, 0.5, 0.14, "#fdf3d0", s * 2.1, 2.3, -7);
-      block(1.0, 0.55, 0.14, "#b8322a", s * 2.3, 2.35, 7);
-      soft(0.6, 0.45, 0.8, paint, s * 3.2, 3.0, -2.6);
+      soft(1.3, 0.55, 0.2, "#fff6d6", s * 1.9, 2.35, -6.98, 0.08);
+      soft(1.4, 0.55, 0.2, "#e2483a", s * 2.0, 2.4, 6.98, 0.08);
+      soft(0.55, 0.45, 0.8, paint, s * 3.2, 3.05, -2.5, 0.18);
     }
-    block(2.6, 0.7, 0.16, BLACK, 0, 1.75, -7);
-    block(1.8, 0.5, 0.16, CREAM, 0, 1.5, 7.02);
-    shade(4.6);
+    soft(6.3, 0.55, 0.6, STEEL, 0, 1.35, -6.9, 0.2);
+    soft(6.3, 0.55, 0.6, STEEL, 0, 1.35, 6.9, 0.2);
+    block(1.7, 0.5, 0.16, CREAM, 0, 2.2, 7.02);
+    shade(4.4);
   } else if (t.kind === "cart") {
     const c = t.color!;
     soft(3.4, 2.2, 5.6, c, 0, 2.4, 0, 0.25);
@@ -250,6 +253,8 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (const z of [-4.3, 4.3]) rod([-1.5, 0, z], [-1.5, 2.4, z], 0.12, STEEL);
     rod([-1.5, 2.4, -4.3], [-1.5, 2.4, 4.3], 0.12, STEEL);
   } else if (t.kind === "dummies") {
+    for (const x of [-1.05, 1.05]) rod([x, 0.2, -4.4], [x, 0.2, 4.4], 0.2, IRON);
+    for (const z of [-4.4, 4.4]) rod([-1.05, 0.2, z], [1.05, 0.2, z], 0.2, IRON);
     for (const [z, c] of [[-3.2, "#c8503f"], [0, "#27324f"], [3.2, "#c8503f"]] as const) {
       add(new THREE.CylinderGeometry(1.1, 1.25, 0.6, 12), BLACK, 0, 0.3, z);
       add(new THREE.CylinderGeometry(0.85, 0.95, 4, 12), c, 0, 2.6, z);
@@ -271,7 +276,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     shade(2.8);
   } else if (t.kind === "line") {
     // Washing strung from house to house, high over the road.
-    const [x0, x1, high] = [-24, 27, 17];
+    const [x0, x1, high] = [-24, 27, 18.8];
     const y = (x: number) => high - 1.6 * (1 - ((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2);
     for (let i = 0; i < 10; i++) {
       const a = x0 + ((x1 - x0) * i) / 10, b = x0 + ((x1 - x0) * (i + 1)) / 10;
@@ -280,8 +285,8 @@ export function one(k: Kit, t: Thing, street: Street): void {
     const wash = ["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#f4f4f0", "#2e8b57", "#c8503f", "#f3e6cc", "#3b6fb5"];
     wash.forEach((c, i) => {
       const x = x0 + 4 + i * 5.3, top = y(x);
-      block(1.9, 2.6, 0.1, c, x, top - 1.35, 0);
-      if (i % 3 !== 1) for (const s of [-1, 1]) block(0.8, 0.8, 0.1, c, x + s * 1.3, top - 0.5, 0);
+      block(1.15, 1.6, 0.1, c, x, top - 0.85, 0);
+      if (i % 3 !== 1) for (const s of [-1, 1]) block(0.5, 0.5, 0.1, c, x + s * 0.8, top - 0.35, 0);
     });
   }
 }
