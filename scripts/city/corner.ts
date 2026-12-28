@@ -27,7 +27,7 @@ import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { leaveAt } from "./town-clock";
-import { setWeather } from "./rain";
+import { setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
@@ -277,7 +277,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   town.mark("he himself");
   // Dad (or Mom) on the way home says what really happened last in the career on this phone (city-home.ts). No career: as before.
   let home: FromHome | null = null;
-  place.dry.more = () => rovers.map((o) => ({ x: o.position.x, y: o.position.y, z: o.position.z, turn: o.rotation.y, size: 0.98 }));
+  place.dry.more = () => rovers.map((o) => ({ x: o.position.x, y: o.position.y, z: o.position.z, turn: o.rotation.y, size: 1.06 }));
   place.about.more = () => rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }));
   // The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
@@ -1004,8 +1004,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (How many draws the last picture took: asked for by the looks without a window.)
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
+  let [rained, rainNext] = [0, 0];
   const step = (at: number) => {
     sound.at(town.on ? town.at : "coral");
+    if (weather.fall.value !== rained || (rained > 0 && at > rainNext)) (rainNext = at + 500), sound.rain((rained = weather.fall.value));
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();

@@ -57,21 +57,21 @@ export function wetted(shader: string): string {
   s = put(s, "vec3 night = c *", `if (soak > 0.001) {
           float low = smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)), soaked = soak * (road + 0.55 * stone + 0.4 * wood);
           day = day * (1.0 - 0.34 * soaked) + hazeDay * soaked * graze * (0.12 + 0.5 * low);
-          wet = max(wet, soaked * (0.75 + 0.75 * low) * (0.8 + 0.3 * g1));
+          wet = max(wet, soaked * (0.95 + 1.15 * low) * (0.8 + 0.3 * g1));
         }
         `);
   return put(s, "float far = max(length(vW.xz)", `if (fall > 0.01 && d < 60.0) {
-          vec2 p = vW.xz * 0.9, cell = floor(p);
+          vec2 p = vW.xz * 1.25, cell = floor(p);
           float r = h2(cell + 0.5), ph = fract(wt * 1.5 + r * 7.0), turn = floor(wt * 1.5 + r * 7.0);
           vec2 at = fract(p) - 0.5 - (vec2(h2(cell + turn + 3.1), h2(cell + turn + 7.7)) - 0.5) * 0.5;
-          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * fall * (1.0 - smoothstep(18.0, 60.0, d));
-          col += ring * 0.4 * mix(hazeDay * 0.55, vec3(0.05, 0.065, 0.1) + pools * 0.3, n);
+          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * fall * step(0.35, h2(cell + turn)) * (1.0 - smoothstep(14.0, 50.0, d));
+          col += ring * 0.32 * mix(hazeDay * 0.55, vec3(0.05, 0.065, 0.1) + pools * 0.3, n);
         }
         `);
 }
 
 // ── the drops ──────────────────────────────────────────────────────────────
-const [MANY, BOX] = [480, new THREE.Vector3(46, 30, 46)];
+const [MANY, BOX] = [900, new THREE.Vector3(44, 28, 44)];
 /** Streaks in a box that goes with the eye: one draw. More of them the more it rains. */
 export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
   const [seed, corner, ix]: [number[], number[], number[]] = [[], [], []];
@@ -99,9 +99,9 @@ export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
         w = cameraPosition + mod(w - cameraPosition, box) - box * 0.5;
         vec3 eye = w - cameraPosition; float d = length(eye);
         vec3 side = normalize(cross(way, eye));
-        w += way * aCorner.y * (0.9 + aSeed.w * 0.7) + side * aCorner.x * (0.006 + d * 0.0009);
+        w += way * aCorner.y * (0.9 + aSeed.w * 0.7) + side * aCorner.x * (0.005 + d * 0.0008);
         // (None in his face, and fewer at first.)
-        vA = step(aSeed.w, fall) * smoothstep(3.0, 8.0, d) * (1.0 - smoothstep(17.0, 23.0, d)) * (1.0 - aCorner.y * 0.6);
+        vA = step(aSeed.w, fall) * smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(17.0, 23.0, d)) * (1.0 - aCorner.y * 0.6);
         gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
       fragmentShader: "uniform float n; varying float vA; void main() { gl_FragColor = vec4(mix(vec3(0.82, 0.88, 0.96), vec3(0.34, 0.4, 0.52), n), vA * mix(0.42, 0.36, n)); }",
@@ -133,7 +133,7 @@ export class Umbrellas {
   constructor(readonly max: number, keep: Keep, n: { value: number }, tint: { value: THREE.Vector3 }) {
     this.open = Array.from({ length: max }, () => 0);
     // The cloth: eight panels, drawn in a little between the ribs; the stick goes down to his hand.
-    const [p, c]: [number[], number[]] = [[], []], [R, UP, TOP] = [2.05, 6.75, 7.75];
+    const [p, c]: [number[], number[]] = [[], []], [R, UP, TOP] = [2.05, 7.1, 8.05];
     const at = (a: number, r: number, y: number) => [Math.sin(a) * r + 0.3, y, Math.cos(a) * r + 0.3];
     const tri = (a: number[], b: number[], d: number[], k: number) => (p.push(...a, ...b, ...d), c.push(k, k, k));
     for (let i = 0; i < 8; i++) {

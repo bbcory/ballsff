@@ -1194,8 +1194,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.6 * (l.gray ?? 0)));
-    groundLight.dayAmb.copy(amb).multiply(tint);
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.85 * (l.gray ?? 0)));
+    groundLight.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
   group.add(
