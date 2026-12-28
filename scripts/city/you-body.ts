@@ -26,6 +26,8 @@ const LEGS = [[BI.thighp, BI.footp], [BI.thighn, BI.footn]] as const;
 
 export class Body {
   clock = 0;
+  /** A ball is in his hands (street-ball-play.ts): the arms dribble, and neither swing loose nor rest. */
+  ball = false;
   /** Which way of going (arcade-walk.ts GAITS). */
   gait = "";
   /** How he stands just now. */
@@ -196,7 +198,7 @@ export class Body {
       af: this.hard > 0 ? this.hard * smooth((v - 0.95) / 0.6) : this.hard * 0.7,
       al: this.side,
       low: false,
-      ball: false,
+      ball: this.ball,
       stand: this.stand as never,
       snap: this.first,
       clock: this.clock,
@@ -210,9 +212,10 @@ export class Body {
     if (v < 0.03 && Math.abs(this.round) < 0.1) this.calm += dt;
     else this.calm = 0;
     if (this.calm > 0.5 && this.stand === "i_tall" && this.stoodFor > 0.8) this.keepArms();
-    this.idles(dt, v);
+    if (this.ball) [this.stand, this.stoodFor, this.loose] = ["i_tall", 0, 0];
+    else this.idles(dt, v);
     this.stands(dt, v);
-    this.arms(dt, v);
+    if (!this.ball) this.arms(dt, v);
     this.head(dt, v);
     this.first = false;
   }
@@ -249,6 +252,8 @@ export class Body {
       if (on || reach > 0) up = Math.min(up, reach);
     });
     up = Math.max(-0.05 * H, up);
+    // (Dribbling on a walk he stands up out of it, loose; low is for a run. As far as his legs reach.)
+    if (this.ball) up += 0.075 * H * (1 - smooth((v - 2.4) / 1.6));
     // (Down at once where a leg needs it, up in its own time.)
     this.lift = this.first ? up : this.lift + (up - this.lift) * Math.min(1, dt * (up < this.lift ? 30 : 14));
     if (Math.abs(this.lift) < 0.002 && slip[0]!.lengthSq() + slip[1]!.lengthSq() < 1e-5) return;
