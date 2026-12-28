@@ -113,9 +113,9 @@ const DOUG = man("Doug", "Doug", 73, 225, { skin: "#d9a684", head: "p", frame: "
 const CALL_PEOPLE = [PRUETT, RUSK, SPOTTER, RECEIVER, ABEL, HEAD, CLIPBOARD, SON, THE_MAN, DESK, KOVAL, DOUG];
 // ── the three agents: which one he has is told by his name (nfl/world/run.ts castName) ──
 const AGENT_FACES: Readonly<Record<string, TaleFace>> = {
-  deal: man("agent", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.4, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
-  brand: man("agent", "Your agent", 68, 142, { skin: "#d9a684", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.15, smile: 0.7 }, hair: ["long", "#8a4526"], beard: ["none", "#8a4526"], brow: [5, "#74502f"], eye: "#4a6a7a", shape: HERS_SHAPE }, SUIT("#e8735a", CREAM)),
-  steady: man("agent", "Your agent", 72, 205, { skin: "#a87450", head: "r", frame: "natural", flesh: { belly: 0.25 }, face: { age: 0.8, fold: 0.5, bags: 0.5, smile: 0.2 }, hair: ["crew", GRAY], beard: ["stubble", GRAY], brow: [6, GRAY], eye: "#4a2a16" }, SUIT(BROWN, SAND)),
+  deal: man("agent-deal", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.4, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
+  brand: man("agent-brand", "Your agent", 68, 142, { skin: "#d9a684", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.15, smile: 0.7 }, hair: ["long", "#8a4526"], beard: ["none", "#8a4526"], brow: [5, "#74502f"], eye: "#4a6a7a", shape: HERS_SHAPE }, SUIT("#e8735a", CREAM)),
+  steady: man("agent-steady", "Your agent", 72, 205, { skin: "#a87450", head: "r", frame: "natural", flesh: { belly: 0.25 }, face: { age: 0.8, fold: 0.5, bags: 0.5, smile: 0.2 }, hair: ["crew", GRAY], beard: ["stubble", GRAY], brow: [6, GRAY], eye: "#4a2a16" }, SUIT(BROWN, SAND)),
 };
 
 export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true), ...PLAYERS, ...ROOKIE_STAFF, ...CALL_PEOPLE, ...Object.values(AGENT_FACES)];
