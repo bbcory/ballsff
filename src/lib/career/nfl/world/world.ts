@@ -19,6 +19,7 @@ import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
 import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
+import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
@@ -721,10 +722,9 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
       if (w.origin === OPEN) {
-        const night = nightOf("nfl", p.pos, r), ovr = overallNow(p);
+        const night = nightOf("nfl", p.pos, r, growth.hand);
         (w.prospect ??= { nights: [] }).nights.push(night);
-        hs.stars = clamp(hs.stars + starsFrom(night, ovr - (hs.o ?? p.climb?.o ?? ovr)), 2, 5);
-        hs.o = ovr;
+        hs.stars = clamp(hs.stars + starsFrom(night), 1.5, 5);
       } else hs.stars = starsAfter(hs.stars, r.grade);
       hs.starsLine.push(Math.round(hs.stars * 10) / 10);
       const after = starsShown(hs.stars);

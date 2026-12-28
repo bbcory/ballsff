@@ -4,21 +4,26 @@
  * words of the four backgrounds there used to be. It can change once a college season, by where the boards have him. Older careers keep the background they were
  * made with and never come here. Pure.
  */
-import type { CareerSport, GameResult } from "./contract";
+import type { CareerPos, CareerSport, GameResult, GrowthTable } from "./contract";
+import { handOf } from "./form";
 
 /** The background of somebody who has none: a name some people around here know, on nobody's list. */
 export const OPEN = "open";
 export type ProspectId = "bluechip" | "smalltown" | "latebloomer" | "coachkid" | typeof OPEN;
 export const PROSPECT: Record<ProspectId, string> = { bluechip: "Blue chip", latebloomer: "Late riser", coachkid: "Coach's favorite", smalltown: "Under the radar", [OPEN]: "Solid prospect" };
 
-/** A night of high school: how far over or under an ordinary one, and whether he saw everything and gave nothing away. */
+/** A night of high school: how far over or under an ordinary one (-1 a lazy thumb, 0 ordinary, 1 a good one), and whether he saw everything and gave nothing away. */
 export interface Night { q: number; clean: boolean }
 /** What the world keeps of it: his nights, and the name he has (none before his last high school game). */
 export interface Prospect { nights: Night[]; id?: ProspectId }
 
-/** An ordinary night's grade: simmed, and played by hand. */
-const PAR: Record<CareerSport, readonly [sim: number, hand: number]> = { nba: [69, 66], nfl: [65, 70] };
-const HUGE = 10, GOOD = 5, BETTER = 6, QUIET = -4;
+/** An ordinary grade by hand, and simmed at each position (24 first nights each, Dec 28, 2026); and how far they lie apart from one night to the next. */
+const BY_HAND: Record<CareerSport, number> = { nba: 66, nfl: 70 };
+const SIMMED: Partial<Record<CareerPos, number>> = { PG: 68, SG: 67, SF: 71, PF: 77, C: 67, QB: 65, RB: 69, WR: 58, TE: 62, LB: 67, EDGE: 67, CB: 65, S: 67 };
+const SPREAD: Record<CareerSport, number> = { nba: 13, nfl: 10 };
+/** What the grade says: next to what his thumb did a little (the luck of a night), and all there is of a simmed one. */
+const LUCK = 0.15, ALONE = 0.45;
+const HUGE = 0.55, GOOD = 0.15, BETTER = 0.35, QUIET = -0.25;
 
 const clean = (sport: CareerSport, pos: string, s: Record<string, number>): boolean => {
   const v = (k: string) => s[k] ?? 0;
@@ -29,10 +34,20 @@ const clean = (sport: CareerSport, pos: string, s: Record<string, number>): bool
   if (pos === "WR" || pos === "TE") return v("tgt") >= 3 && v("rec") / v("tgt") >= 0.75;
   return v("tkl") >= 5 && !v("allow");
 };
-export const nightOf = (sport: CareerSport, pos: string, r: Pick<GameResult, "grade" | "mode" | "stats">): Night => ({ q: r.grade - PAR[sport][r.mode === "sim" ? 0 : 1], clean: clean(sport, pos, r.stats) });
+/** Grades alone lie too close together to tell a great night from a plain one: how he played it himself (form.ts) counts first, as for his overall. */
+export function nightOf(sport: CareerSport, pos: CareerPos, r: Pick<GameResult, "grade" | "mode" | "stats" | "hand">, rule: GrowthTable["hand"]): Night {
+  const far = (par: number) => Math.max(-2, Math.min(2, (r.grade - par) / SPREAD[sport]));
+  const h = handOf({ pos }, r, rule), alone = ALONE * far(h === null ? (SIMMED[pos] ?? 66) : BY_HAND[sport]);
+  // (A game he left after a few plays says little about his thumb.)
+  const sure = h === null ? 0 : Math.min(1, r.hand!.n / (rule!.full / 2));
+  const q = sure * ((h ?? 0.5) * 2 - 1 + LUCK * far(BY_HAND[sport])) + (1 - sure) * alone;
+  return { q: Math.round(q * 1000) / 1000, clean: clean(sport, pos, r.stats) };
+}
 
-/** What a night does to his stars. An ordinary one gets him seen; two huge ones make five out of nothing; a poor one costs a little. `up`: what his overall went up. */
-export const starsFrom = (n: Night, up = 0): number => Math.max(-0.4, Math.min(1.3, 0.35 + n.q * 0.052)) + Math.min(3, Math.max(0, up)) * 0.05;
+/** What a night does to his stars: two ordinary ones make three, two good ones four, two great ones five, two poor ones leave him at two. */
+export const starsFrom = (n: Night): number => Math.max(-0.6, Math.min(1.5, 0.41 + n.q * 1.075));
+/** How many schools have offered after his last high school game, by his stars. Half of them call after the first. */
+export const OFFERS = [0, 0, 2, 4, 7, 14] as const;
 
 /** The name his high school games give him. */
 export function nameOf(nights: readonly Night[], stars: number): ProspectId {
@@ -40,7 +55,8 @@ export function nameOf(nights: readonly Night[], stars: number): ProspectId {
   if (stars >= 4 && nights.every((x) => x.q >= HUGE)) return "bluechip";
   if (stars < 3 || mean < QUIET) return "smalltown";
   if (nights.length > 1 && nights.every((x) => x.clean)) return "coachkid";
-  return first >= -2 && last >= GOOD && last - first >= BETTER ? "latebloomer" : OPEN;
+  if (first >= -0.1 && last >= GOOD && last - first >= BETTER) return "latebloomer";
+  return stars >= 5 ? "bluechip" : OPEN;
 }
 const COUNT = ["", "one", "two", "three", "four", "five"];
 const WHY: Record<ProspectId, string> = {

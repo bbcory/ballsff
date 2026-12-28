@@ -12,7 +12,7 @@ import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
-import { OPEN } from "../../prospect";
+import { OFFERS, OPEN } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -73,10 +73,8 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 }
 
 export const OFFER_AT = 62;
-/** Nobody picked where he comes from: how many schools have offered after his last high school game, by his stars, from those that want him most. */
-const OFFERS = [0, 0, 2, 6, 11, 16];
-/** None before his first game, half of them after it; a camp can bring one more. */
-const offersDue = (w: NflWorld, hs: HsState) => (w.prospect ? Math.round(OFFERS[starsShown(hs.stars)]! * (hs.run.games.every((g) => g.res) ? 1 : 0.5)) + (hs.camps?.length ?? 0) : 0);
+/** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
+const offersDue = (w: NflWorld, hs: HsState) => (w.prospect ? Math.round(OFFERS[starsShown(hs.stars) as 2]! * (hs.run.games.every((g) => g.res) ? 1 : 0.5)) + (hs.camps?.length ?? 0) : 0);
 /** A school that isn't interested at all doesn't offer because the number says so. */
 const SOME = 35;
 /** Interest at his own level, and how far below it schools still offer (program-pull points). */
@@ -124,9 +122,12 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       fresh.push(s.ab);
     }
   }
+  // (The biggest names his stars can get call first.)
+  const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
   if (w.origin === OPEN)
-    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-      if (v < SOME || hs.offers.length >= offersDue(w, hs)) break;
+    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
+      if (hs.offers.length >= offersDue(w, hs)) break;
+      if (v < SOME) continue;
       hs.offers.push(ab);
       fresh.push(ab);
     }

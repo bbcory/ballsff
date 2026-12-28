@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CareerSave, CareerSport, GameResult } from "./contract";
 import { act, askFor, finishGame, newCareer, simGame, type Kit } from "./core";
-import { nameAfterCollege, nameLine, nameOf, OPEN, PROSPECT, starsFrom } from "./prospect";
+import { nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "./prospect";
 import { startAt } from "./start-at";
 import { newsOf } from "./week";
 
@@ -149,12 +149,23 @@ describe("careers from before stay as they were", { timeout: 120_000 }, () => {
 describe("the name for it", () => {
   const n = (q: number, clean = false) => ({ q, clean });
   it("huge twice, good then better, quiet, or sees everything", () => {
-    expect(nameOf([n(18), n(14)], 5)).toBe("bluechip");
-    expect(nameOf([n(2), n(14)], 4)).toBe("latebloomer");
-    expect(nameOf([n(-9), n(-12)], 2)).toBe("smalltown");
-    expect(nameOf([n(4, true), n(5, true)], 3)).toBe("coachkid");
-    expect(nameOf([n(6), n(1)], 3)).toBe(OPEN);
-    for (let q = -40; q < 30; q++) expect(starsFrom(n(q + 1))).toBeGreaterThanOrEqual(starsFrom(n(q)));
+    expect(nameOf([n(0.9), n(0.7)], 5)).toBe("bluechip");
+    expect(nameOf([n(0.1), n(0.6)], 4)).toBe("latebloomer");
+    expect(nameOf([n(-0.6), n(-0.7)], 2)).toBe("smalltown");
+    expect(nameOf([n(0.2, true), n(0.3, true)], 3)).toBe("coachkid");
+    expect(nameOf([n(0.3), n(0)], 3)).toBe(OPEN);
+    for (let q = -1.3; q < 1.3; q += 0.05) expect(starsFrom(n(q + 0.05))).toBeGreaterThanOrEqual(starsFrom(n(q)));
+  });
+  it("two great nights make five stars, good ones four, plain ones three, poor ones two, at every position", () => {
+    for (const sport of SPORTS)
+      for (const [pos, [lazy, good]] of Object.entries(kits[sport].engine.growth.hand!.of)) {
+        const rule = kits[sport].engine.growth.hand, par = sport === "nba" ? 66 : 70;
+        const stars = [0.92, 0.72, 0.5, 0.2].map((h) => Math.max(2, Math.round(2.3 + 2 * starsFrom(nightOf(sport, pos as never, { grade: par + (h - 0.5) * 24, mode: "moments", stats: {}, hand: { v: lazy + (good - lazy) * h, n: 60 } }, rule)))));
+        expect(stars, pos).toEqual([5, 4, 3, 2]);
+        // A simmed night has only its grade.
+        const sim = (grade: number) => nightOf(sport, pos as never, { grade, mode: "sim", stats: {} }, rule).q;
+        expect(sim(95), pos).toBeGreaterThan(sim(65) + 0.5);
+      }
   });
   it("changes in college only when the boards say something else", () => {
     expect(nameAfterCollege("bluechip", 4, "nba")).toBeNull();

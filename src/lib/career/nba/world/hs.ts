@@ -10,7 +10,8 @@ import { fullMate, makeMate, madeName, needAt, schoolRoster, STYLE_TEXT, makeCoa
 import { ceiling, mePlayer, overall } from "./ratings";
 import { benched, oppId, oppSeed, seatHs } from "../tale/world";
 import { CONFS, near, SCHOOLS } from "./schools";
-import { fansFor, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
+import { GROWTH } from "../engine/growth";
+import { fansFor, nameLine, nameOf, nightOf, OFFERS, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
 
@@ -26,7 +27,7 @@ export const ORIGINS = [
  * Where everybody starts who didn't pick one (prospect.ts): some people around here know the name, no list has it. `per`: scouting score for one star.
  * `gap`: how far above the kids around him he plays, the same for everybody and all through school.
  */
-export const START = { rs: 31, top: 50, trust: 60, fans: 1_500, per: 23, gap: 6 };
+export const START = { rs: 32, top: 50, trust: 60, fans: 1_500, per: 23, gap: 6 };
 const isOpen = (w: HoopsWorld) => w.origin === OPEN;
 
 const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
@@ -82,10 +83,9 @@ export function standingOf(w: HoopsWorld): string {
 /** A school's coach this season, the same one every time it's asked. */
 export const coachAt = (seed: number, s: number, season: number) => makeCoach(makeRng(mixSeed(seed, `coach:${s}:${Math.floor(season / 4)}`)));
 
-/** Nobody picked: how many schools have called after his last high school game, by his stars. */
-const OFFERS = [0, 0, 3, 7, 11, 15];
-
 /** Offers follow the stars, the hole at his spot, home, and a little of each coach's own taste. */
+/** Nobody picked: the bigger the name his stars can get, the more it says first who calls. */
+const NAME = 0.015;
 function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   const hs = w.hs!;
   const pos = p.pos as NPos;
@@ -97,16 +97,16 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     const reach = s.pr - level;
     if (reach > 13 || reach < -34) continue;
     const need = needAt(schoolRoster(w.seed, s.i, w.season), pos);
-    const v = 0.42 * need + 0.3 * near(w.home, s.st) + 0.42 * taste - Math.max(0, reach) * 0.028 - Math.max(0, -reach - 14) * 0.02 + (w.origin === "bluechip" ? 0.004 : 0.002) * (s.pr - level + 14);
+    const v = 0.42 * need + 0.3 * near(w.home, s.st) + 0.42 * taste - Math.max(0, reach) * 0.028 - Math.max(0, -reach - 14) * 0.02 + (w.origin === "bluechip" ? 0.004 : isOpen(w) ? NAME : 0.002) * (s.pr - level + 14);
     list.push({ s: s.i, v, need });
   }
   list.sort((a, b) => b.v - a.v);
   const played = hs.games.filter((g) => g.res).length;
   // (The short school's two games bring the calls five did.)
-  const goal = isOpen(w) ? OFFERS[starsOf(hs.rs)]! * (played > 1 ? 1 : 0.5) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  const goal = isOpen(w) ? OFFERS[starsOf(hs.rs) as 2]! * (played > 1 ? 1 : 0.5) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
   const fresh: Offer[] = [];
   for (const x of list) {
-    if (hs.offers.length + fresh.length >= goal || fresh.length >= (isOpen(w) ? 6 : 4) || x.v < 0.42) break;
+    if (hs.offers.length + fresh.length >= goal || fresh.length >= (isOpen(w) ? 8 : 4) || x.v < 0.42) break;
     fresh.push({ s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role: roleAt(w, p, x.s) });
   }
   // One call a week comes from a school where he'd play right away, so choosing is a real choice: the name or the minutes.
@@ -281,10 +281,9 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   if (isOpen(w)) {
-    const night = nightOf("nba", p.pos, r);
+    const night = nightOf("nba", p.pos, r, GROWTH.hand);
     (w.prospect ??= { nights: [] }).nights.push(night);
-    hs.rs = clamp(hs.rs + starsFrom(night, overall(p) - (hs.o ?? p.climb?.o ?? overall(p))) * START.per + (r.won ? 1 : -1), 8, 99);
-    hs.o = overall(p);
+    hs.rs = clamp(hs.rs + starsFrom(night) * START.per, 8, 99);
   } else hs.rs = clamp(hs.rs + scout * (scout > 0 ? stage * loud : 1) * (w.short ? 2.5 : 1), 8, 99);
   const now = starsOf(hs.rs);
   if (now !== was) {

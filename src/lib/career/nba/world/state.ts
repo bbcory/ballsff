@@ -32,8 +32,6 @@ export interface HsState {
   trust: number;
   /** Scouting score 0…100 behind the star rating, and the most stars he has had. */
   rs: number;
-  /** His overall after his last game (careers where nobody picked an origin). */
-  o?: number;
   step: "games" | "visits" | "top3" | "sign" | "signed" | "done";
   /** The school he signed with. */
   going?: number;

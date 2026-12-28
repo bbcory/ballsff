@@ -73,8 +73,6 @@ export interface HsState {
   str: number;
   /** 2.0…5.0, moves with play. */
   stars: number;
-  /** His overall after his last game (careers where nobody picked an origin). */
-  o?: number;
   starsLine: number[];
   /** School ab → interest 0…100. */
   interest: Record<string, number>;
