@@ -1583,7 +1583,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const HOURS_AT: Corner["hours"] = {
     "city-dad": [[-6.5, 0, -36, 0.9], [4.5, 0, -44, -0.9]],
     "city-renata": [[-18.4, 0.5, -4.6, R], [QUEUE.renata[0], 0, QUEUE.renata[1], -R]],
-    "city-moe": [[-15.6, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
+    "city-moe": [[-14.9, 0.5, -4.4, -R + 0.5], [QUEUE.moe[0], 0, QUEUE.moe[1], R]],
     "city-pell": [[9.4, 0, -22, 0.12], [-8.5, 0, -30, 0.12]],
   };
   const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];
