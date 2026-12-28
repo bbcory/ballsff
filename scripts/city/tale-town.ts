@@ -60,6 +60,8 @@ export class TaleMark {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     this.sprite.position.set(...at);
     this.sprite.scale.setScalar(2.6);
+    // (Close to the camera it would fill the picture: there it is gone, and the words at the top say the same.)
+    this.sprite.onBeforeRender = (_r, _s, cam) => void (this.sprite.material.opacity = THREE.MathUtils.smoothstep(this.sprite.position.distanceTo(cam.position), 9, 14));
   }
   into(s: THREE.Object3D) {
     if (this.sprite.parent !== s) s.add(this.sprite);

@@ -369,7 +369,7 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
+  for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight, "whole"), () => k.G.mesh(ownTex, "solid", keep, u, daylight, "whole"), () => k.C.mesh(cutTex, "cut", keep, u, daylight, "whole"), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
     await o.rest();
   }

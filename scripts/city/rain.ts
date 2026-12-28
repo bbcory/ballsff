@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
-import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
+import { wholeAt, wholeBody } from "./ghost";
 
 export interface Weather {
   /** How much falls, how wet the ground is, how gray the sky: each 0 to 1. */
@@ -130,6 +130,7 @@ const CLOTH = ["#c8423a", "#1f8f95", "#27324f", "#f0b84a", "#e8735a", "#3a3a4a",
 /** One draw for everybody's. Each goes up when its owner has had enough of it, and comes down the same way. */
 export class Umbrellas {
   readonly mesh: THREE.InstancedMesh;
+  private readonly go: THREE.InstancedBufferAttribute;
   private readonly open: number[];
   private readonly o = new THREE.Object3D();
   private last = NaN;
@@ -152,9 +153,9 @@ export class Umbrellas {
     const m = keep(
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        // (Between him and the eye it thins out like its owner: ghost.ts.)
-        uniforms: { n, tint, uGhost: GHOST },
-        vertexShader: `attribute float aK; uniform float n; uniform vec3 tint; varying vec3 vC; varying vec3 vQ;
+        // (It goes and comes back with its owner: ghost.ts.)
+        uniforms: { n, tint },
+        vertexShader: `attribute float aK; attribute float aGo; uniform float n; uniform vec3 tint; varying vec3 vC; varying float vGo;
         void main() { vec4 q = vec4(position, 1.0); vec3 c = vec3(0.6);
           #ifdef USE_INSTANCING
           q = instanceMatrix * q;
@@ -162,10 +163,11 @@ export class Umbrellas {
           #ifdef USE_INSTANCING_COLOR
           c = instanceColor;
           #endif
-          vC = (aK < 0.0 ? vec3(0.05) : c * aK) * mix(tint * 1.05, vec3(0.3, 0.3, 0.38), n); vQ = (modelViewMatrix * q).xyz; gl_Position = projectionMatrix * modelViewMatrix * q; }`,
-        fragmentShader: `varying vec3 vC; varying vec3 vQ; ${GHOST_HEAD} void main() { ${ghostBody("vQ")} gl_FragColor = vec4(gl_FrontFacing ? vC : vC * 0.6, 1.0); }`,
+          vC = (aK < 0.0 ? vec3(0.05) : c * aK) * mix(tint * 1.05, vec3(0.3, 0.3, 0.38), n); vGo = aGo; gl_Position = projectionMatrix * modelViewMatrix * q; }`,
+        fragmentShader: `varying vec3 vC; varying float vGo; void main() { ${wholeBody("vGo")} gl_FragColor = vec4(gl_FrontFacing ? vC : vC * 0.6, 1.0); }`,
       }),
     );
+    g.setAttribute("aGo", (this.go = new THREE.InstancedBufferAttribute(new Float32Array(max).fill(1), 1)));
     this.mesh = new THREE.InstancedMesh(g, m, max);
     const col = new THREE.Color();
     for (let i = 0; i < max; i++) this.mesh.setColorAt(i, col.set(CLOTH[(i * 5 + 2) % CLOTH.length]!));
@@ -189,10 +191,11 @@ export class Umbrellas {
       this.o.scale.set(u.size * wide, u.size, u.size * wide);
       this.o.updateMatrix();
       this.mesh.setMatrixAt(n, this.o.matrix);
+      this.go.setX(n, wholeAt(u.x, u.z));
       this.mesh.setColorAt(n++, COLOR.set(CLOTH[(i * 5 + 2) % CLOTH.length]!));
     });
     this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = this.go.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

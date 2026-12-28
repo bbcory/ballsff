@@ -10,13 +10,11 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
-import { roomCover, roomShaders } from "./room-ready";
+import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
-import { BENCH, lampsAt, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
-import { roomLamps, shadowed, under } from "./room-lit";
-import { softFor, softStreet, softly } from "./soft";
+import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 import { cityYou } from "./city-you";
@@ -29,7 +27,7 @@ export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => voi
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
-const cover = roomCover(shell);
+const cover = roomCover(shell, "THE SHOE WALL");
 const off = new AbortController();
 
 const q = new URLSearchParams(location.search), night = has.night ?? q.get("hour") === "night";
@@ -38,9 +36,13 @@ const started = performance.now(), stats: Record<string, number | string> = {};
 if (!(window as { STATS?: unknown }).STATS) Object.assign(window, { STATS: stats });
 const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
 r.debug.checkShaderErrors = false;
+const forget = forgetful(r);
 r.toneMapping = THREE.ACESFilmicToneMapping;
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints)]);
+const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
+const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
+const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };
+await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints), loadFull([1], FULL.filter((p) => p.id === "city-lou").flatMap((p) => piecesOf(p.day))), loadStreet(1, piecesOf(fit)).then(loadPrints)]);
 
 const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
@@ -132,35 +134,23 @@ async function picture(url: string): Promise<HTMLCanvasElement> {
 const scene = new THREE.Scene();
 // (Only the foot mirror ever sees past the room: the shop's front, warm and out of focus.)
 scene.background = new THREE.Color(night ? "#3a2a22" : "#a88f6c");
-scene.environment = env;
-scene.environmentIntensity = night ? 0.12 : 0.24;
-// (Its light hangs where the shape of the screen puts the bench: made with the place, in `build`.)
-let lamps = new THREE.Group();
-const shape = () => (innerWidth > innerHeight ? "shoe-wide" : "shoe-up");
-void softFor(shape());
-softStreet(scene, shape, 1);
+lights(scene, night);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);
 const TURN = 0.62;
 let stand: Stand, wall: Wall, things: { dispose(): void }[] = [], place = new THREE.Group();
 let on: number | null = null, was: number | null = null;
+// (The foot mirror draws the room a second time, with shaders of its own: a plain plate stands there until they are made.)
+let mirror: { glass: THREE.Object3D; plate: THREE.Object3D } | null = null, mirrorReady = false;
+const showMirror = () => mirror && ((mirror.glass.visible = mirrorReady), (mirror.plate.visible = !mirrorReady));
 let [ath, man] = make(own);
 const shade = shadowOf(0, 0, night, (o) => o);
 scene.add(ath.root, shade);
-shadowed(ath.root);
-await loadFull([1], FULL.filter((p) => p.id === "city-lou").flatMap((p) => piecesOf(p.day)));
-const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
-// The keeper: an older man in an apron, on the step by his wall. He never sits.
-const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
-const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };
-await loadStreet(1, piecesOf(fit)).then(loadPrints);
 const keeper = alive({ ...plain, id: "city-wall", name: "", size: 0.92, look: { ...amos.look, skin: "#c58f63" }, day: fit, night: fit, pose: "i_tall", holds: null, apron: "#e8735a", bow: 0.06, tilt: [-0.2, 0, 0] } as typeof lou, night, 1, -42);
 scene.add(keeper.ath.root);
-shadowed(keeper.ath.root);
-softly(scene);
 
 function build() {
   for (const t of things) t.dispose();
-  scene.remove(place, lamps);
+  scene.remove(place);
   things = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (things.push(o), o);
   place = new THREE.Group();
@@ -173,21 +163,13 @@ function build() {
   cam.position.set(...stand.from);
   cam.lookAt(...stand.to);
   cam.updateProjectionMatrix();
-  wall = shoeWall(stand, art, keep);
+  wall = shoeWall(night, stand, art, keep);
   wall.light(on, 1);
-  const bench = shoeBench(keep);
+  const bench = shoeBench(night, keep);
   // (His seat is 0.23 of his height behind his feet: how the sitting moves are made.)
   bench.position.set(stand.youX - Math.sin(TURN) * 0.25 * ath.H, 0, -Math.cos(TURN) * 0.25 * ath.H);
   bench.rotation.y = TURN;
-  place.add(shoeRoom(night, stand, keep), wall.group, bench, under(wall.group));
-  lamps = new THREE.Group();
-  roomLamps(lamps, r, lampsAt(stand).map((x, i) => ({ at: [x, 8.9, -3.2] as const, to: [i ? x : stand.youX + 0.6, 0, i ? -5 : -1.6] as const, /* (Upright both hang by the keeper.) */ much: (night ? 420 : 330) * (i ? 0.5 : 1) * (innerWidth > innerHeight ? 1 : i ? 0.3 : 0.7) })), night);
-  // (What comes in from the street behind whoever looks: soft, and no shadow of its own.)
-  const door = new THREE.DirectionalLight(night ? "#9fb0e8" : "#fff3df", night ? 0.5 : 0.95);
-  door.position.set(-3, 5, 12);
-  lamps.add(door);
-  scene.add(lamps);
-  void softFor(shape());
+  place.add(shoeRoom(night, stand, keep), wall.group, bench);
   // The sign: over the boxes upright, over the keeper sideways.
   const over = stand.wallY + ROWS * BOX.stepY;
   place.add(w > h ? shoeSign([stand.keeperX + 1.6, 8.1, WALL_Z - 0.8], 3.7, keep) : shoeSign([0, over + 1.0, WALL_Z - 0.8], 5.2, keep));
@@ -196,12 +178,14 @@ function build() {
   const foot = new THREE.Group();
   const frame = new THREE.Mesh(keep(new THREE.BoxGeometry(2.1, 1.35, 0.08)), keep(new THREE.MeshBasicMaterial({ color: night ? "#7a5a2c" : "#f0b84a", toneMapped: false })));
   frame.position.z = -0.06;
-  foot.add(frame, glass);
+  const plate = new THREE.Mesh(glass.geometry, keep(new THREE.MeshBasicMaterial({ color: "#b8c4c8", toneMapped: false })));
+  foot.add(frame, glass, plate);
+  mirror = { glass, plate };
+  showMirror();
   foot.position.set(stand.youX + 2.3, 0.66, -0.7);
   foot.rotation.set(-0.3, -0.5, 0, "YXZ");
   place.add(foot);
   scene.add(place);
-  softly(place);
   keeper.ath.root.position.set(stand.keeperX, 0, WALL_Z + 1.4);
   keeper.ath.root.rotation.y = -0.35;
   ath.root.position.set(stand.youX, 0, 0);
@@ -256,8 +240,6 @@ function putOn(next: number | null) {
   man.dispose();
   [ath, man] = [a, m];
   scene.add(a.root);
-  shadowed(a.root);
-  softly(a.root);
   [since, standing] = [0, up];
   last = "";
   step(0, true);
@@ -287,8 +269,12 @@ r.domElement.addEventListener("pointerdown", (e) => {
 });
 step(0, true);
 for (let i = 0; i < 60; i++) step(1 / 60);
-await roomShaders(r, scene, cam, true);
+await roomShaders(r, scene, cam, false);
 cover.gone();
+const mirroring = roomShaders(r, scene, cam, true).then(() => {
+  mirrorReady = true;
+  showMirror();
+});
 let before = performance.now();
 /** For looks without a hand: `n` pictures on, then drawn once. */
 const draw = () => {
@@ -296,7 +282,7 @@ const draw = () => {
   r.render(scene, cam);
   said = `${r.info.render.calls} draws ${r.info.render.triangles}`;
 };
-Object.assign(window, { SHOE: { scene, tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
+Object.assign(window, { SHOE: { tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
 stats["ready"] = Math.round(performance.now() - started);
 if (!q.has("keep")) r.setAnimationLoop(() => {
   const now = performance.now();
@@ -309,8 +295,21 @@ else draw();
 return () => {
   off.abort();
   r.setAnimationLoop(null);
-  r.dispose();
-  r.forceContextLoss();
   shell.remove();
+  // (What holds the room after he has left goes first: the test handle, and the full-size pictures, kept alive by it.)
+  delete (window as { SHOE?: unknown }).SHOE;
+  // (Not before the mirror's shaders are in: thrown away under them, the asking breaks.)
+  void mirroring.finally(() => {
+    for (const t of things) t.dispose();
+    things = [];
+    man.dispose();
+    env.dispose();
+    r.dispose();
+    r.forceContextLoss();
+    forget();
+    // (A lost picture's canvas and the pairs' pictures keep their full size for as long as anything points at them.)
+    for (const c of [r.domElement, art]) c.width = c.height = 1;
+  });
+
 };
 }
