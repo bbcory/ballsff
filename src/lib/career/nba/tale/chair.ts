@@ -3,6 +3,9 @@
  * people), so no running career changes. Every number in a line comes from the last game; what the game can't say yet (who was passed to, the last shot,
  * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Sunny and Dez.
  */
+import type { HoopsWorld } from "../world/state";
+import { byId } from "@/lib/rebuild/nba/save";
+import { CHAPTER_COACH } from "../world/state";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../../contract";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
@@ -536,13 +539,26 @@ function door(save: CareerSave, name: string): CareerSave {
 
 const person = (id: string, name: string, close = 0, where: "team" | "other" | "home" = "team") => ({ id, name, close, respect: 0, where, memory: [] });
 
+/** Renner's scenes are for as long as he is the coach: fired, or the boy gone to another team, and they stop. */
+const hisCoach: Test = (n) => {
+  const w = n.save.world as HoopsWorld, t = w.tale?.chair?.renner;
+  return t === undefined || (byId(w.lg, w.id)?.t === t && w.lg.fo[t]!.coach.n === CHAPTER_COACH);
+};
+/** The turning points, where three things may come between two games: the first day, the tenth of January, the last home game. */
+const TURN = /^nba\.(chair\.(first-day|young-man|knee)|nickel\.(tenth|kettering)|night\.(november|last-home)|town\.wall)/;
+const paced = (m: Moment): Moment => {
+  const his = /"renner"|Renner/.test(JSON.stringify(m.lines));
+  return { ...m, ...(his ? { if: (n: TaleNow) => hisCoach(n) && m.if(n) } : {}), ...(TURN.test(m.id) ? { turn: true as const } : {}) };
+};
+
 export const CHAIR: TalePack = {
+  pace: true,
   people: (save) => [
     person(DEZ, "Dez Hollis"), person(SUNNY, "Sunny Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
     person(PIKE, "Mr. Pike"), person(QUADE, "Quade", 0, "other"), person(PARENT, save.story.cast.parent ?? "Mom", 2, "home"),
     person(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!, 2), person(LOU, "Lou", 0, "home"), person("junie", "Junie", 0, "home"), person(BELL, "", 0, "other"),
   ],
-  moments: CHAIR_MOMENTS,
+  moments: CHAIR_MOMENTS.map(paced),
   /** Today's scenes that tell what this chapter tells, or bring a second mentor beside Dez. Trades, cuts, injuries and titles stay. */
   quiet: [
     "all.pro.mentor-meets",

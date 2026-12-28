@@ -1,3 +1,4 @@
+import { CHAPTER_COACH } from "./state";
 /**
  * Career · Basketball world — the pros, inside the real Rebuild league. He is one more player on a roster: his coach's
  * rotation decides his minutes, his team can trade him, send him down or waive him, and his contract runs under the
@@ -41,6 +42,12 @@ export function startPro(w: HoopsWorld, p: CareerPlayer, log: Log) {
   log.age = p.age + 1;
   if (udfa !== undefined) signTwoWay(save, udfa, meId(p));
   const me = man(w, p)!;
+  // With the new story, the head coach of the team that takes him is Renner, on every screen.
+  if (w.tale?.chair && me.t >= 0) {
+    const { real: _, ...his } = save.fo[me.t]!.coach;
+    save.fo[me.t]!.coach = { ...his, n: CHAPTER_COACH };
+    w.tale.chair.renner = me.t;
+  }
   w.pro = {
     trust: 48,
     chem: 45,

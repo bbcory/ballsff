@@ -93,6 +93,10 @@ export interface Moment {
   end?: string;
   /** What a stretch of the story ends on: it comes before anything else at its moment, also in a career that only stops for the big moments, and though its thread still waits for an answer. */
   must?: boolean;
+  /** A turning point of a paced story: three things may come between these two games. */
+  turn?: true;
+  /** The day it belongs to, when that isn't the day it is put on screen ("June"). */
+  date?: string;
   /** Left unanswered and the stage it belongs to is over: the first of these answers it offers is taken, as if he had picked it. */
   lapses?: string[];
 }
@@ -100,6 +104,8 @@ export interface Moment {
 export interface TalePack {
   people: (save: CareerSave) => TalePerson[];
   moments: Moment[];
+  /** A story with a pace of its own: at most two things between two games, one of them a question (three on a turning point). */
+  pace?: true;
   /** Ids of today's scenes (`src/lib/career/story`, world scenes) that stay quiet in a career that has the new story. */
   quiet: string[];
   /** Pure: gives back the changed save. */

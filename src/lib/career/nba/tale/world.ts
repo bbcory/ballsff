@@ -55,7 +55,7 @@ export interface TaleWorld {
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];
   /** Chapter 2 (chair.ts) started with this career: its two team-mates play in its pro games. `back` = the league day Dez is well again. */
-  chair?: { back?: number; cut?: true };
+  chair?: { back?: number; cut?: true; /** The team whose head coach is Renner. */ renner?: number };
   /** The last game played, of any kind. */
   last?: Night & { stats: Record<string, number> };
 }
