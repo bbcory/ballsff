@@ -26,7 +26,8 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
-import { daylight, FINISH, graded, lookAt, plain, runDay, setDay } from "./town-day";
+import { leaveAt } from "./town-clock";
+import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
@@ -320,7 +321,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           rovers.push(one.ath.root);
           // (By day she turns short of the kids and their chalk.)
           roverOf[p.id] = one.ath.root;
-          // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street.)
+          // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street. By day and by night each has another.)
+          const goesRound = (x: number, z: number, turn: number, night: boolean, begin?: number) => {
           const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, night ? 20 : 15, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
           const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
           const round = 2 * long + 2 * Math.PI * rad;
@@ -339,7 +341,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             return [x + fx * f + nx * n, z + fz * f + nz * n, turn + h * side];
           };
           // (They stop before they walk into anybody, and go round: strollers.ts.)
-          const loop = new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))]);
+          return new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))], 1.1, begin);
+          };
+          let loop = goesRound(x, z, turn, night);
+          // (With the hour onto the other round, from where it begins: never while either end can be seen.)
+          const two = place.hours[p.id];
+          if (two) {
+            const began = (n: boolean) => two[n ? 1 : 0];
+            let on = night;
+            place.comings.add({
+              at: () => [one.ath.root.position.toArray(), [began(!on)[0], 0, began(!on)[2]]],
+              turn: (n) => {
+                on = n;
+                loop = goesRound(began(n)[0], began(n)[2], began(n)[3], n, 0);
+                place.spots[p.id]!.splice(0, 4, ...began(n));
+              },
+            }, night);
+          }
           movers.push((t, dt) => {
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
@@ -347,10 +365,25 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, speed);
             dark?.position.set(px, y + 0.06, pz);
           });
-        } else if (LIVE)
+        } else if (LIVE) {
+          const two = place.hours[p.id];
+          if (two) {
+            let on = night;
+            place.comings.add({
+              at: () => [two[0], two[1]].map(([x, y, z]) => [x, y, z] as const),
+              turn: (n) => {
+                const [x, y, z, turn] = two[n ? 1 : 0];
+                one.ath.root.position.set(x, y, z), (one.ath.root.rotation.y = turn), one.ath.root.updateMatrixWorld(true);
+                dark?.position.set(x, y + 0.06, z);
+                place.spots[p.id]!.splice(0, 4, x, y, z, turn);
+                on = n;
+              },
+            }, on);
+          }
           movers.push((_t, dt) => {
             if ((one.ath.root.visible = inSight(one.ath.root.position, cam))) one.step(dt, 0);
           });
+        }
       }
       stats["four"] = "there";
     } catch (e) {
@@ -409,7 +442,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     picture?.resize(r);
     for (const f of places) f(!wide);
   };
-  const shades = new Shades(street);
+  const shades = new Shades(street), spot = new THREE.Vector3();
   keep({ dispose: () => shades.gone() });
   const draw = () => {
     shades.sync();
@@ -433,6 +466,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     move(t, dt) {
       looking(cam);
       place.tick(t);
+      // (While he is in a room or another street nobody sees any of this one.)
+      place.comings.tick(dt, daylight.n.value > 0.5, (at) => street.visible && inSight(spot.set(...at), cam, 4));
       for (const m of movers) m(t, dt);
     },
     ...(you ? { you } : {}),
@@ -507,7 +542,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
 if (town.on) town.night = nightAt(q.get("hour"));
 // (&clock=19.2: the town at that hour, standing; &runs=1: and its day goes on from there.)
-setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
+setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
 let now = await stand(daylight.n.value > 0.5);
 let ms = 0;
 if (town.on) {
@@ -584,7 +619,7 @@ if (LIVE) {
       if (sound.playing) sound.night(night);
       if (town.on) (town.night = night), void town.turned?.();
     };
-    runDay(num("clock", daylight.n.value > 0.5 ? 22 : 10));
+    runDay(town.hour ?? num("clock", daylight.n.value > 0.5 ? 22 : 10), town.on ? leaveAt : undefined);
   }
   /** Everything that moves, moved on to this moment. */
   const move = (t: number) => {
@@ -1014,6 +1049,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       other.textContent = "…";
       await new Promise((ok) => setTimeout(ok, 30));
       try {
+        clock.hour = now.night ? 12 : 0;
         setDay(plain(!now.night));
         const next = await stand(!now.night);
         if (me.shop) next.inside(true, me.home ? home?.group : undefined);

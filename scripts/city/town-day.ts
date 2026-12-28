@@ -91,22 +91,35 @@ export function setDay(l: DayLook): void {
   daylight.gold.value = l.glow * (l.morning ? 0.4 : 1);
   for (const f of daylight.told) f(l);
 }
+/** The town's clock: what hour it is now, and whether it runs. `next`: an hour somebody has asked for (a morning after a game), which waits until nobody can see it change. */
+export const clock = { hour: 12, runs: false, next: null as number | null };
 /** The town's clock runs from this hour on, whichever street he is in. It looks ten times a second; where nothing changes (most of day and night) nobody is told anything.
- *  A page put away stands still, and so does its day. */
-export function runDay(from: number, secs = 0): void {
-  let [t, last, late, said] = [secs, performance.now(), daylight.n.value > 0.5, ""];
+ *  A page put away stands still, and so does its day. `keeps`: told now and then, for the next visit. */
+export function runDay(from: number, keeps?: (hour: number) => void): void {
+  let [last, late, said, kept] = [performance.now(), daylight.n.value > 0.5, "", 0];
+  clock.hour = hourAt(0, from);
+  clock.runs = true;
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     if (now - last < 100) return;
-    t += Math.min(0.5, (now - last) / 1000);
+    clock.hour = hourAt(Math.min(0.5, (now - last) / 1000), clock.hour);
     last = now;
-    const l = lookAt(hourAt(t, from)), as = [l.n, l.lamps, l.sun, l.glow, ...l.tint].map((v) => v.toFixed(4)).join();
+    if (keeps && now - kept > 5000) (kept = now), keeps(clock.hour);
+    const l = lookAt(clock.hour), as = [l.n, l.lamps, l.sun, l.glow, ...l.tint].map((v) => v.toFixed(4)).join();
     if (as === said) return;
     said = as;
     setDay(l);
     if (l.n > 0.5 !== late) (late = !late), daylight.turned?.(late);
   };
   requestAnimationFrame(tick);
+}
+/** While the screen is dark or covered: the hour that was asked for, if one was. True when it has changed. */
+export function takeHour(): boolean {
+  if (clock.next === null) return false;
+  clock.hour = hourAt(0, clock.next);
+  clock.next = null;
+  setDay(lookAt(clock.hour));
+  return true;
 }
 export const plain = (night: boolean): DayLook => lookAt(night ? 0 : 12);
 
