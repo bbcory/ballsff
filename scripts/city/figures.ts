@@ -139,19 +139,19 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
-  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 7, 5).scale(...s).translate(x, y, z));
+  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 6, 4).scale(...s).translate(x, y, z));
   // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
   for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.03, 8).translate(s * 0.23 + 0.025, hy + 0.065, hz + 0.6), 6);
   // Ears, and fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
   for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.13, 5, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
+    add(new THREE.SphereGeometry(0.13, 4, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
     const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
     const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
     const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
     const out_ = new THREE.Vector3(0, 0, 1).addScaledVector(on, -on.z).normalize();
     const finger = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
       const d = to.clone().sub(from);
-      add(new THREE.CylinderGeometry(r * 0.75, r, d.length() + r, 4, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), 1, 2 * s);
+      add(new THREE.CylinderGeometry(r * 0.75, r, d.length() + r, 3, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), 1, 2 * s);
     };
     for (const k of [-1, 0, 1]) {
       const from = hand.clone().addScaledVector(out_, k * 0.085).addScaledVector(on, 0.16);
@@ -163,10 +163,10 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   // Hems: a clean edge where cloth ends on skin, and round the waist.
   const hem = (a: THREE.Vector3, b: THREE.Vector3, at: number, r: number, long: number, part: number, limb: number) => {
     const d = b.clone().sub(a);
-    add(new THREE.CylinderGeometry(r, r, long, 8, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
+    add(new THREE.CylinderGeometry(r, r, long, 6, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
   };
   const hip = 3.05 - pose.drop;
-  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 10, 1, true).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
+  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 8, 1, true).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
   for (const s of [-1, 1]) {
     if (l.shorts) hem(new THREE.Vector3(s * 0.36, hip, 0), new THREE.Vector3(s * pose.knee[0], pose.knee[1] - pose.drop, pose.knee[2]), 1.08, 0.37, 0.42, 3, s);
     if (!bare) continue;
