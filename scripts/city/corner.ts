@@ -46,7 +46,7 @@ import { him, says as saysNow } from "./notice";
 import { CAM, OUT_VIEW, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { FULL, NEAR } from "./people";
-import { inSight, looking, Shades } from "./fewer";
+import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
 
@@ -340,11 +340,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           };
           // (They stop before they walk into anybody, and go round: strollers.ts.)
           const loop = new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))]);
+          const step = spared(one.step);
           movers.push((t, dt) => {
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
             one.ath.root.rotation.y = way;
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, speed);
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE)
@@ -780,6 +781,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const heard: Record<string, Heard> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
+  const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
   const talk = (t: number) => {
     const at = me.home ? [] : me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
@@ -822,7 +824,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
       }
       b.style.display = "block";
-      const [bx, by] = placed(p[0], p[1], b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+      // (Measured once for what it says and how wide the screen is: asking every picture makes the page lay itself out again.)
+      let size = sizes.get(b);
+      if (!size || size[2] !== key || size[3] !== window.innerWidth) sizes.set(b, (size = [b.offsetWidth, b.offsetHeight, key, window.innerWidth]));
+      const [bx, by] = placed(p[0], p[1], size[0], size[1], window.innerWidth, window.innerHeight);
       b.style.left = `${bx}px`;
       b.style.top = `${by}px`;
     }
