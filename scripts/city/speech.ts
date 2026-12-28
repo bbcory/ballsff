@@ -23,7 +23,7 @@ export function split(s: string, most = 48): string[] {
 export const readTime = (s: string) => Math.max(3.6, 1.6 + s.length * 0.065);
 
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
-export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number }): { x: number; y: number; side: number } {
+export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
   const [mx, my] = o.mouth, { w, h, W, H } = o;
   const spots: [number, number][] = [
     [mx - w / 2, o.head - h - 18],
