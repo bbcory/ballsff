@@ -8,7 +8,9 @@
  */
 import * as THREE from "three";
 import { type AnyMove, type Athlete, BI } from "@/components/rebuild/athlete/athlete";
+import type { Mood } from "@/components/rebuild/athlete/mood";
 import { has, want } from "@/components/rebuild/athlete/packs";
+import { type Feeling, HIMSELF } from "./how-he-feels";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const [_a, _b, _c, _d, _x, _y] = [V(), V(), V(), V(), V(), V()];
@@ -135,6 +137,8 @@ export const ACTS: Record<string, Act> = {
 const OWN = Object.keys(ACTS);
 /** What needs more room than a picture from the waist up has, or isn't seen in one. */
 const WHOLE = new Set(["reach", "ankle", "ball"]);
+/** How long he looks at whoever is watching (seconds). */
+const SEEN = { hello: 3, nod: 1.9, grin: 2.2 };
 /** A real ball (feet). */
 const R = 0.39;
 
@@ -155,6 +159,26 @@ export class Alive {
   private rec = 0;
   private ball: { mesh: THREE.Group; own: { dispose(): void }[] } | null = null;
   private spun = 0;
+  /** How far through a breath he is. */
+  private air = 0;
+  /** How his career is going, as far as it shows on him. */
+  feeling: Feeling = HIMSELF;
+  /** Where whoever is watching stands: how far to his left (radians). */
+  front = 0;
+  /** He has seen who is watching: the look as the screen opens, or what he does when he is tapped. */
+  private seen: { kind: "hello" | "nod" | "grin"; t: number } | null = { kind: "hello", t: 0 };
+  private taps = 0;
+  /** What his face shows just now: a mood and how much of it. */
+  get face(): [Mood, number] {
+    const s = this.seen, f = this.feeling;
+    if (s && s.t > 0.35 && s.t < SEEN[s.kind] - 0.5) return s.kind === "hello" ? f.hello : s.kind === "grin" ? ["laugh", 0.75] : ["smile", f.rest[0] === "sad" ? 0.35 : 0.8];
+    return f.rest;
+  }
+  /** Tapped: he looks at you and nods, or grins (never after a loss). */
+  tapped() {
+    if (this.seen && this.seen.kind !== "hello" && this.seen.t < 0.6) return;
+    this.seen = { kind: this.taps++ % 2 && this.feeling.rest[0] !== "sad" ? "grin" : "nod", t: 0 };
+  }
   /** Only his breath: whoever wants less movement on the phone. */
   still = false;
   constructor(private readonly ath: Athlete, private readonly o: { ball?: boolean; /** Seen from the waist up only. */ half?: boolean; seed?: number } = {}) {
@@ -202,12 +226,26 @@ export class Alive {
       now.t += dt;
       if (now.t >= now.act.T) {
         this.now = null;
-        this.next = t + 8 + this.chance() * 7;
+        // (Worn down he does less.)
+        this.next = t + 8 + 4 * this.feeling.tired + this.chance() * (7 - 4 * this.feeling.tired);
       } else now.act.at?.(now.t / now.act.T, a, now.s, now.s ? -1 : 1);
     } else if (k && t >= this.next && !this.does(this.pick())) this.next = t + 0.5;
     const rec = this.now?.act.pack ? Math.min(ease(this.now.t / 0.55), ease((this.now.act.T - this.now.t) / 0.6)) : 0;
     this.rec = rec;
     if (this.now?.act.ball) this.juggle(this.now.t, a);
+    // ── who is watching ──
+    const sees = this.seen, tired = this.feeling.tired;
+    if (sees && (sees.t += dt) >= SEEN[sees.kind]) this.seen = null;
+    else if (sees) {
+      // (What he does with his hands goes on; his head is yours for a moment.)
+      const l = held(sees.t / SEEN[sees.kind], 0.2, 0.25), nod = this.still ? 0 : l * Math.max(0, Math.sin(((sees.t - 0.35) / 0.42) * Math.PI)) * (sees.kind === "nod" ? 0.2 : sees.kind === "hello" ? 0.08 : 0);
+      a.head = [a.head[0] * (1 - l) + nod * (sees.t > 0.35 && sees.t < 1.19 ? 1 : 0), a.head[1] * (1 - l) + clamp(this.front, -0.75, 0.75) * 0.8 * l, a.head[2] * (1 - l)];
+    }
+    // (Worn down: his shoulders hang, his back is a little round.)
+    a.up = [a.up[0] - 0.07 * tired, a.up[1] - 0.07 * tired];
+    a.fore = [a.fore[0] + 0.08 * tired, a.fore[1] + 0.08 * tired];
+    a.chest[0] += 0.06 * tired;
+    a.head[0] += 0.05 * tired;
     // ── his weight ──
     const L = this.lean;
     if (t >= L.until) {
@@ -219,7 +257,8 @@ export class Alive {
     L.v += acc * dt;
     L.at += L.v * dt;
     // ── in, a little longer out ──
-    const br = (t % 3.5) / 3.5, breath = br < 0.42 ? ease(br / 0.42) : 1 - ease((br - 0.42) / 0.58);
+    this.air = (this.air + dt / (3.5 - 0.9 * tired)) % 1;
+    const br = this.air, breath = (br < 0.42 ? ease(br / 0.42) : 1 - ease((br - 0.42) / 0.58)) * (1 + 0.8 * tired);
     const hips = b[BI.hips]!;
     const w = L.at, on = (i: number, x: number, y: number, z: number) => b[i]!.quaternion.premultiply(_q.setFromEuler(_e.set(x, y, z, "YXZ")));
     // (Nothing of the recorded stand's own way over the floor: that is what pushed him about like a statue on wheels.)

@@ -22,7 +22,7 @@ import { AbilityPicker, OpenAbilities, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
 import { moveSays } from "@/lib/career/open-view";
 import { ArcadePlace, useArcade } from "./arcade-place";
-import { Figure } from "./figure";
+import { HisFigure } from "./his-figure";
 import { LookEditor } from "./look-editor";
 import { gearFor } from "@/lib/career/gear-open";
 import "@/components/rebuild/gameday/small";
@@ -75,7 +75,7 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
     <>
       <div className="cr-hero" data-arcade={arcade}>
         {arcade && <ArcadePlace place="rays" c={colors.c} c2={colors.c2} />}
-        <Figure player={p} colors={colors} shot="body" lives="page" className="cr-hero-fig" />
+        <HisFigure kit={kit} save={save} colors={colors} page className="cr-hero-fig" />
         <div className="cr-hero-text">
           <b>{ovrOf(kit, p)}</b>
           <h1>{arch.name}</h1>

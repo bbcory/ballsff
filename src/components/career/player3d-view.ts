@@ -26,6 +26,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import type { Held } from "./holds";
 import { Alive } from "./alive";
+import { type Feeling, HIMSELF } from "./how-he-feels";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet" | "face" | "bust";
@@ -345,6 +346,7 @@ export class PlayerView {
     this.faced = null;
     this.alive?.dispose();
     this.alive = null;
+    this.showing = "";
     if (!rig) return;
     pads?.undress?.();
     rig.root.parent?.removeFromParent();
@@ -429,11 +431,21 @@ export class PlayerView {
   /** Your own player where he only stands: he lives there (alive.ts). "home": all of him, with a ball now and then; "page": from the waist up; "scene": all of him, without a ball. */
   lives: "home" | "page" | "scene" | null = null;
   private alive: Alive | null = null;
+  /** What his face shows (so it is told once, not every picture). */
+  private showing = "";
+  /** How his career is going (how-he-feels.ts). */
+  feeling: Feeling = HIMSELF;
+  tapped() {
+    this.alive?.tapped();
+  }
   live(how: PlayerView["lives"]) {
     if (how === this.lives) return;
     this.lives = how;
     this.alive?.dispose();
     this.alive = null;
+    this.showing = "";
+    // (On the next screen he is as he was made.)
+    if (!how) this.faced?.feels("calm"), this.faced?.still(), this.faced?.frame(0);
   }
   /** (Less movement, set on the phone: he only breathes.) */
   private readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -462,8 +474,14 @@ export class PlayerView {
     if (this.lives && this.arcade && !this.held) {
       const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page" }));
       a.still = this.calm;
+      a.feeling = this.feeling;
+      a.front = -Math.atan2(Math.sin(this.turn), Math.cos(this.turn));
       standTall(ath, a.tall);
       a.frame(dt);
+      const [mood, k] = a.face, is = `${mood}:${k}`;
+      this.faced ??= new Face(ath);
+      if (is !== this.showing) this.faced.feels(mood, k);
+      this.showing = is;
     } else standTall(ath);
     this.faced?.frame(dt);
     this.held?.step();

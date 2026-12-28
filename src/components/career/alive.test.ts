@@ -5,6 +5,7 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { has, want } from "@/components/rebuild/athlete/packs";
 import { ACTS, Alive } from "./alive";
+import { howHeFeels } from "./how-he-feels";
 
 const H = 6.4, DT = 1 / 60;
 const at = (a: Athlete, b: number) => a.bones[b]!.getWorldPosition(new THREE.Vector3());
@@ -96,6 +97,36 @@ describe("your player on his stand", () => {
     m.run(300, () => void (m.alive.doing && did.add(m.alive.doing)));
     for (const id of ["reach", "ankle", "ball"]) expect(did.has(id)).toBe(false);
     expect(did.size).toBeGreaterThan(4);
+  });
+  it("looks at whoever is watching as the screen opens, and when he is tapped", () => {
+    const m = man(), face = () => new THREE.Vector3(0, 0, 1).applyQuaternion(m.a.bones[BI.head]!.getWorldQuaternion(new THREE.Quaternion()));
+    m.alive.front = -0.6;
+    m.run(0.7);
+    expect(m.alive.face[0]).toBe("smile");
+    const seen = Math.atan2(face().x, face().z);
+    m.run(2.2);
+    expect(m.alive.face[0]).toBe("calm");
+    expect(seen).toBeLessThan(Math.atan2(face().x, face().z) - 0.25);
+    m.alive.tapped();
+    m.run(0.8);
+    expect(m.alive.face[0]).toBe("smile");
+    expect(fastest(m, BI.head, 2)).toBeLessThan(3);
+    m.alive.tapped();
+    m.run(0.8);
+    expect(m.alive.face[0]).toBe("laugh");
+  });
+  it("never grins after a loss, and worn down his shoulders hang", () => {
+    const m = man(), high = at(m.a, BI.armp).y;
+    m.alive.feeling = howHeFeels([{ result: "50-60", won: false }], 95);
+    m.run(3);
+    expect(m.alive.face[0]).toBe("sad");
+    for (let i = 0; i < 4; i++) {
+      m.alive.tapped();
+      m.run(1);
+      expect(m.alive.face[0]).not.toBe("laugh");
+      m.run(1.5);
+    }
+    expect(at(m.a, BI.armp).y).toBeLessThan(high - 0.03);
   });
   it("only breathes for whoever wants less movement, and has a ball in basketball only", () => {
     const m = man();

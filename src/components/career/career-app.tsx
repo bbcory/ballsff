@@ -30,6 +30,7 @@ import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
+import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
@@ -376,7 +377,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <span className="cr-stall-num" aria-hidden>
                 {p.num}
               </span>
-              <Figure player={p} colors={colors} lives="home" className="cr-stall-fig" />
+              <HisFigure kit={kit} save={save} colors={colors} className="cr-stall-fig" />
               <span className="cr-stall-ovr">
                 <b>{ovrOf(kit, p)}</b>
                 overall
