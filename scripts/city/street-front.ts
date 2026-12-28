@@ -294,11 +294,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     soft(1.6, 0.5, 4.6, "#c8503f", 0, 1.9, -1.4, 0.15);
     for (const z of [-3.3, 0.5]) block(1.2, 1.7, 0.35, IRON, 0, 0.85, z);
     for (const x of [-1.5, 1.5]) rod([x, 0, -3.4], [x, 4, -3.4], 0.16, IRON);
-    rod([-3, 3.9, -3.2], [3, 3.9, -3.2], 0.13, STEEL);
-    for (const s of [-1, 1]) {
-      wheel(1.05, 0.45, BLACK, s * 2.2, 3.9, -3.2);
-      wheel(0.75, 0.4, "#27324f", s * 2.7, 3.9, -3.2);
-    }
+    // (The bar and its wheels belong to who trains here: street-scenes.ts.)
     for (const x of [-1.8, 1.8]) rod([x, 0, 3], [x, 3.2, 3], 0.14, IRON);
     for (const y of [1.1, 2.6]) {
       rod([-1.8, y, 3], [1.8, y, 3], 0.1, IRON);

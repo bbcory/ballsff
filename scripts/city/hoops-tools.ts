@@ -14,6 +14,7 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
+import type { Scene } from "./street-scenes";
 import { CityFigures, facedSpot, strideOf, type Spot, standsAs } from "./figures";
 import type { Swap } from "./near-far";
 import { ofWalkers } from "./rain";
@@ -277,6 +278,8 @@ export async function finishPlace(k: Tools, o: {
   looks: Place["looks"];
   cam: Place["cam"];
   rest: () => Promise<void> | void;
+  /** Something going on (street-scenes.ts). */
+  scene?: Scene;
 }): Promise<Place & { u: { n: { value: number }; t: { value: number } } }> {
   const { night, lamps, casters, halos, beams } = k, pass = new Passing(o.keep, SUN, MOON);
   const { keep } = o;
@@ -304,6 +307,9 @@ export async function finishPlace(k: Tools, o: {
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
   spots.push(...faced);
+  // (Only where the street is walked: elsewhere it is one picture and nothing in it moves.)
+  const playing = o.live && o.scene ? o.scene : undefined, placed = new Map<number, [CityFigures, number]>();
+  if (playing) spots.push(...playing.spots);
   for (const p of folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
   // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
   const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
@@ -315,7 +321,8 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
     const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, o.rest);
     group.add(figs.group);
-    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
+    list.forEach((sp, j) => void (sp.play && placed.set(playing!.spots.indexOf(sp), [figs, j])));
+    if (o.live) list.forEach((sp, j) => void (sp.play || swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -330,7 +337,7 @@ export async function finishPlace(k: Tools, o: {
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
-  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
+  const feet = [...spots.filter((q) => !q.play).map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
   feet.forEach(([x, y, z, r], i) => {
     pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -379,8 +386,13 @@ export async function finishPlace(k: Tools, o: {
   const lights = pass.lights(o.key as [number, number, number]);
   pass.done();
   const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
-  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
+  const play = playing?.run((n, on, x = 0, y = 0, z = 0, turn = 0, phase = -1) => {
+    const [figs, j] = placed.get(n)!;
+    figs.here(j, on);
+    if (on) figs.walker(j, x, z, turn, phase), figs.lift(j, y);
+  });
   return {
     group,
     u,
@@ -408,6 +420,7 @@ export async function finishPlace(k: Tools, o: {
         under.needsUpdate = true;
       }
       for (const [p, play] of crowds) p.tick(t, play ? 0.78 : 0.05, 0);
+      play?.(t);
       for (const f of o.moves ?? []) f(t);
     },
   };

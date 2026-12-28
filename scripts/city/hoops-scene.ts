@@ -26,6 +26,7 @@ import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { WALLS } from "./walls";
+import { SCENES } from "./street-scenes";
 import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { Shine, shines } from "./shine";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
@@ -478,6 +479,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     figures,
     folk,
     walks,
+    scene: SCENES.hoops(night),
     paint: {
       road(c) {
         dashes(c, 24, -96);
@@ -790,6 +792,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     ],
     folk,
     walks,
+    scene: SCENES.gym(night),
     paint: {
       road(c, r) {
         // A whole court worn into the road, long after its paint was new.

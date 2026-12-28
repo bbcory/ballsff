@@ -24,6 +24,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
+import { SCENES } from "./street-scenes";
 import { FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { Shine, shines } from "./shine";
 import { streetCatch, type Catch } from "./street-catch";
@@ -532,6 +533,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
   const swaps: Swap[] = [];
+  // (What goes on there, street-scenes.ts: in the same batches, but nobody's in the way.)
+  const playing = SCENES.field(night), placed = new Map<number, [CityFigures, number]>();
+  spots.push(...playing.spots);
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -541,7 +545,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     shown.set(i, figs);
     group.add(figs.group);
-    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
+    list.forEach((sp, k) => void (sp.play && placed.set(playing.spots.indexOf(sp), [figs, k])));
+    list.forEach((sp, k) => void (sp.play || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -568,7 +573,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   let under: THREE.BufferAttribute;
   {
     const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
-    spots.forEach((q, i) => {
+    spots.filter((q) => !q.play).forEach((q, i) => {
       const [r, y] = [1.7 * q.look.size, (q.y ?? 0) + 0.05];
       pos.push(q.x - r, y, q.z + r, q.x + r, y, q.z + r, q.x + r, y, q.z - r, q.x - r, y, q.z - r);
       uv.push(0, 0, 1, 0, 1, 1, 0, 1);
@@ -658,16 +663,22 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const lights = pass.lights([-9, 12, -24]);
   pass.done();
   const rains = pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0));
-  stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
+  const play = playing.run((n, on, x = 0, y = 0, z = 0, turn = 0, phase = -1) => {
+    const [figs, j] = placed.get(n)!;
+    figs.here(j, on);
+    if (on) figs.walker(j, x, z, turn, phase), figs.lift(j, y);
+  });
+  stands = spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
     lights,
     you: [1.5, 0, 33, Math.PI],
-    stood: spots.filter((q) => q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
+    stood: spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
     walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      play(t);
       rains(t);
       for (const [j, [x, z]] of goers.at().entries()) {
         const spot = goerSpot[j]!;
