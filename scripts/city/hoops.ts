@@ -95,7 +95,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   // A ball to play with, by the arch (only for somebody who can walk to it).
-  const ball = id === "street" && WALK ? streetBall({ light: place.light, keep: own, night }) : null;
+  // (Kept off until it is good enough to join: ball=1 in the address.)
+  const ball = id === "street" && WALK && q.get("ball") === "1" ? streetBall({ light: place.light, keep: own, night }) : null;
   if (ball) scene.add(ball.group);
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
     gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
