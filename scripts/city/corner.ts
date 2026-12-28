@@ -37,6 +37,7 @@ import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { packReady } from "./pack-shop";
+import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
@@ -358,7 +359,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
   };
   if (q.get("four") !== "0") {
-    await eight(rest ?? (waits ? breathe : undefined));
+    const made = eight(rest ?? (waits ? breathe : undefined));
+    // (Nobody sits before a bar: twelve seconds in, the town opens with whoever is made, and the others come when they are.)
+    await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
   // DRIP SHOP's room, well off the street: drawn only while he is in it, the street only while he is not.
