@@ -25,6 +25,7 @@ import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
+import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import type { FromHome } from "@/lib/city/from-home";
@@ -300,6 +301,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
+        ghostly(one.ath.root);
         town.mark("a piece");
         street.add(one.ath.root);
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
@@ -609,7 +611,9 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     u.step(dt, went);
     him(me.x, y, me.z);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
-    const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
+    ghostAt(me.x, y, me.z);
+    // (People never move the camera, they thin away: ghost.ts. Only houses and things bring it nearer.)
+    const wants = backOf(me.x, me.z, me.yaw, SEAT);
     me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back, SEAT);
     me.eye = c.seen;
@@ -756,6 +760,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   /** Through DRIP SHOP's door, in or out: the picture goes dark for a moment, and he stands on the other side. */
   const dim = document.createElement("div");
   const through = (inn: boolean) => {
+    ghostOff();
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
     sound.life("door", 0, 0.1);
     Object.assign(me, { shop: inn, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
