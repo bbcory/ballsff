@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_LONG, hourAt, lookAt, plain } from "./town-day";
+import { DAY_LONG, hourAt, lookAt, plain, sunAt } from "./town-day";
 
 describe("the town's own day", () => {
   it("a whole one takes twenty minutes", () => {
@@ -33,5 +33,15 @@ describe("the town's own day", () => {
     // (Neither passage lasts longer than three minutes of play, nor less than one.)
     const secs = (a: number, b: number) => ((b - a) / 24) * DAY_LONG;
     for (const s of [secs(17, 21), secs(5, 8.6)]) expect(s).toBeGreaterThan(60), expect(s).toBeLessThan(210);
+  });
+  it("the sun's direction: the street's own at noon, down at the hills in the evening, and its shadow is gone before it is", () => {
+    const SUN: [number, number, number] = [0.5, 0.27, -0.83], long = Math.hypot(...SUN);
+    sunAt(lookAt(12), SUN).to.forEach((v, i) => expect(v).toBeCloseTo(SUN[i]! / long, 6));
+    expect(sunAt(lookAt(12), SUN).much).toBe(1);
+    expect(sunAt(lookAt(19), SUN).to[1]).toBeLessThan(0.12);
+    expect(sunAt(lookAt(20), SUN).much).toBe(0);
+    expect(sunAt(lookAt(0), SUN).much).toBe(0);
+    // (No jump of the shadow in a tenth of a second.)
+    for (let h = 0; h < 24; h += 24 / 12000) expect(Math.abs(sunAt(lookAt(h + 24 / 12000), SUN).much - sunAt(lookAt(h), SUN).much)).toBeLessThan(0.02);
   });
 });

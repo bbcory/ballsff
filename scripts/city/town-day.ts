@@ -134,6 +134,14 @@ export function takeHour(): boolean {
 }
 export const plain = (night: boolean): DayLook => lookAt(night ? 0 : 12);
 
+/**
+ * Where the sun stands at this hour, for whoever casts a shadow by it: toward the sun, one long; the same place the sky draws it at. `noon`: the street's own SUN. `much`: how strong
+ * its shadow is, 1 by day, gone before the sun is (it touches the hills by then, and a shadow would reach across the town), 0 all night. Told anew as it moves: `daylight.told`.
+ */
+export function sunAt(l: DayLook, noon: Three): { to: Three; much: number } {
+  const y = 0.012 + (noon[1] - 0.012) * l.sun, k = 1 / Math.hypot(noon[0], y, noon[2]);
+  return { to: [noon[0] * k, y * k, noon[2] * k], much: (l.n < 0.5 ? 1 : 0) * step(0.06, 0.4, l.sun) * (1 - 0.85 * (l.gray ?? 0)) };
+}
 const GRAY = new THREE.Color();
 /** One sky that goes through all four. The sun sinks as one looks at it; the moon takes its place while neither gives any light. */
 export function skyNow(l: DayLook, sun: Three, moon: Three, out: SkyLook): void {
