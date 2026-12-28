@@ -248,9 +248,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       }
     }
     // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
-    // (No arms at FRESH CUTS, hung 13.6 up: they would cross its sign.)
+    // (No arms at FRESH CUTS, hung 13.9 up, nor at THE SHOE WALL, hung 14: they would cross the names.)
     for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
-    for (let i = 0; a[1] > 10 && a[1] !== 13.6 && i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && a[1] !== 13.9 && a[1] !== 14 && i <= n; i += 2) {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
@@ -353,7 +353,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   cat({ bar, ball }, [-23, 2.3, 6.15], 1.4, "#4a4e59");
   await rest();
   // ── the left side of Coral Street ───────────────────────────────────────
-  const CREAM = col("#eac08a");
+  const CREAM = col("#eacca3");
   const STONE = col("#e6dccb");
   await rest();
   // THE SHOE WALL: brick, three floors. The shop is two of them: the windows below and a second wall of boxes above.
