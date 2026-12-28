@@ -1,0 +1,423 @@
+/**
+ * Career story · Basketball, chapter 2, "The Chair by the Door": the rookie season. It plays only in a career that was started with it (Dez is one of its
+ * people), so no running career changes. Every number in a line comes from the last game; what the game can't say yet (who was passed to, the last shot,
+ * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Nickel and Dez.
+ */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
+import { LOU, TAY, act, all, first, mark, near, not, note, pick, rate, say, W } from "./read";
+import { game, world } from "./world";
+
+const DEZ = "dez", NICKEL = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell";
+const BARBER = "The barber", CHAIR2 = "Man in chair two", CHAIR3 = "Man in chair three", MAN = "Man with a tape", PAINTER = "The painter", WRITER = "A writer";
+
+// ---- what is true
+const hist = (n: TaleNow) => W(n).hist ?? [];
+const proSeasons = (n: TaleNow) => hist(n).filter((h) => h.stage === "pro").length;
+const ours: Test = (n) => !!n.tale.people[DEZ] && n.stage === "pro";
+/** The first season, while it is being played. */
+const rookie: Test = (n) => ours(n) && proSeasons(n) === 0 && W(n).pro?.ph === "season";
+/** The season is over and nothing new has started. */
+const over: Test = (n) => ours(n) && proSeasons(n) <= 1 && W(n).pro?.ph !== undefined && W(n).pro!.ph !== "season" && n.games >= 12;
+const g = (k: number): Test => (n) => n.games >= k;
+const starts: Test = (n) => !!W(n).pro?.starter;
+const stat = (n: TaleNow, k: string) => n.last?.stats[k] ?? 0;
+const pts = (n: TaleNow) => stat(n, "pts");
+const lostRow = (k: number): Test => (n) => {
+  const f = n.save.facts.filter((x) => x.k === "game.win" || x.k === "game.loss").slice(-k);
+  return f.length === k && f.every((x) => x.k === "game.loss");
+};
+const seen = (id: string): Test => (n) => !!n.tale.seen[`nba.${id}`];
+/** A night somebody else had, drawn once from the career: stands in until the game keeps a teammate's own line. */
+const luck = (n: TaleNow, k: string) => makeRng(mixSeed(n.save.seed, `chair:${k}`)).next();
+const fed: Test = (n) => stat(n, "ast") >= 4;
+const hurt: Test = (n) => !!n.last && !n.last.won && stat(n, "min") < 8;
+const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 8 + Math.floor(luck(n, `bell:${n.games}`) * 18);
+
+const narr = act;
+const dez = (t: Parameters<typeof say>[1], m?: Test) => say(DEZ, t, m ?? {});
+const nick = (t: Parameters<typeof say>[1], m?: Test) => say(NICKEL, t, m ?? {});
+const me = (t: Parameters<typeof say>[1], m?: Test) => say("you", t, m ?? {});
+const lou = (t: Parameters<typeof say>[1], m?: Test) => say(LOU, t, m ?? {});
+const tay = (t: Parameters<typeof say>[1], m?: Test) => say(TAY, t, m ?? {});
+const par = (t: Parameters<typeof say>[1], m?: Test) => say(PARENT, t, m ?? {});
+const renner = (t: Parameters<typeof say>[1], m?: Test) => say(RENNER, t, m ?? {});
+
+const scene = (thread: string, name: string, kind: Moment["kind"], when: Moment["when"], cond: Test, rest: Omit<Moment, "id" | "thread" | "kind" | "when" | "stage" | "if">): Moment =>
+  ({ id: `nba.${thread}.${name}`, thread: `nba.${thread}`, kind, when, stage: ["pro"], if: cond, ...rest });
+
+export const CHAIR_MOMENTS: Moment[] = [
+  scene("chair", "first-day", "talk", "between", all(rookie, (n) => n.games === 0), {
+    place: "locker", must: true,
+    lines: [
+      narr("A folding chair by the door. Your name on a strip of tape across the back. The tape is over another strip of tape."),
+      nick("That's you. No, sit. Sit, sit, I want to see."), narr("The door swings and hits the chair."), nick("Yeah! There it is. That's what it does."),
+      nick("I had that two years. Two. Most guys it's like a month. I'm not bitter, I'm just, I got a relationship with that hinge."),
+      nick("Who's under you? Oh. Ohh. Kettering."),
+      narr("Across the room a big man with gray in his beard is taping his own ankle. He has the only stall with two hooks."),
+    ],
+    choices: [
+      pick("who", "\"Who's Kettering?\"", [nick("Exactly."), narr("He presses the tape back down, carefully, and for a second says nothing."), nick("He was nice. He had a dog.")], [near(1, NICKEL)]),
+      pick("long", "\"I'm not gonna be in it long.\"", [nick("Kettering said that. Kettering said that on a Tuesday.")], [rate(1, NICKEL)]),
+      pick("back", "\"Do you want it back?\"", [nick("Do I want it BACK. He's offering me the chair!"), narr("Somebody throws a sock. He catches it without looking and keeps it.")], [near(2, NICKEL)]),
+    ],
+  }),
+  scene("chair", "young-man", "talk", "between", all(rookie, seen("chair.first-day"), (n) => n.games <= 2), {
+    place: "gym",
+    lines: [
+      narr("The practice gym has one light on. Dez Hollis is in a folding chair under the basket with a coffee. He is in his socks."),
+      dez("Good morning, young man. They asked me to show you some things."), dez("That was very nice of them. To ask."),
+      narr("He watches you shoot. Three. Four."), dez("When coach draws it up, you'll be in the corner. He'll point at the wing. Go to the corner."),
+    ],
+    choices: [
+      pick("why", "\"Why does he point at the wing?\"", [dez("He's been pointing at the wing for six years. It's a good wing. Nobody's ever been on it.")], [near(1, DEZ)]),
+      pick("show", "\"Show me.\"", [narr("He gets up. It takes a while. Then he is in the corner before you saw him go."), dez("There. You were looking at my knees."), narr("At the door, shoes in his hand, he stops."), dez("I've got one more year in me. I'd appreciate it if you didn't need it in November.")], [near(2, DEZ), note("dez-showed")]),
+      pick("fine", "\"I've got it, thanks.\"", [dez("You do."), narr("He sits."), dez("I'll tell them I showed you.")], [rate(1, DEZ)]),
+    ],
+  }),
+  scene("eat", "asked", "phone", "between", all(rookie, (n) => n.games === 0), {
+    end: "asked",
+    lines: [par("Did you eat."), me("Yeah."), par("What.")],
+    choices: [
+      pick("they", "\"They feed us.\"", [par("\"They.\""), narr("A pot lid."), par("All right. They."), par("Lou put something on the board. It's two dollars more than it should be.")], [near(-1, PARENT)]),
+      pick("cereal", "\"Cereal.\"", [par("Cereal. I'm going to sit down."), par("Your sandwich is on Lou's board. He's charging extra for your name.")], [near(1, PARENT)]),
+      pick("coming", "\"Are you coming tomorrow?\"", [par("I asked about food."), narr("A long pause."), par("The bus gets in at five. If it's on time. It isn't on time."), par("Don't, tomorrow. Never mind. Wear socks.")], [near(2, PARENT), note("asked-come")]),
+    ],
+  }),
+  scene("night", "opening", "faceoff", "before-game", all(rookie, (n) => n.games === 0, seen("chair.first-day")), {
+    place: "tunnel", must: true,
+    lines: [
+      nick("Don't look up. First one, don't look up, it's, there's a LOT of up."),
+      dez("Young man. Your first shot. Take the one they give you, not the one you brought from home."),
+      narr("Your parent is in the second row from the top, holding a coat in both hands.", mark("asked-come")),
+    ],
+  }),
+  scene("night", "opening-after", "talk", "after-game", all(rookie, seen("night.opening"), g(1)), {
+    place: "locker", must: true,
+    lines: [
+      ...first("how",
+        nick((n) => `${pts(n)}! From THAT chair! I'm sitting in it tonight. I'm getting it bronzed.`, (n) => starts(n) && n.last!.won && pts(n) >= 15),
+        nick("Okay so we lost, but, you looked great losing. Very natural.", (n) => starts(n) && !n.last?.won),
+        nick("You came in and he called you Kettering!", (n) => !starts(n) && pts(n) >= 8),
+        nick("Hey. My first one I didn't get in. I warmed up so hard I pulled something.", (n) => !starts(n) && pts(n) < 8),
+        nick("First one. It's done. You can't have another first one, that's the good news.")),
+      ...first("dez",
+        dez("They'll have a film of you by Friday. Enjoy Thursday.", (n) => starts(n) && !!n.last?.won),
+        dez("Sit a minute before the writers. Faces do things.", (n) => starts(n)),
+        dez("He called you Kettering because you guarded someone. Take it kindly.", (n) => pts(n) >= 8),
+        narr("Dez puts a second towel on your chair and goes to the shower.")),
+      renner("The ball. Our, the color we're wearing. That one. To them.", (n) => stat(n, "tov") >= 4),
+      narr("Your parent's coat is on the chair. No note.", not(mark("asked-come"))),
+    ],
+  }),
+  scene("town", "two-chairs", "talk", "between", all(rookie, g(2)), {
+    place: "home",
+    lines: [
+      say(BARBER, "Sit. Don't talk. They're talking."), say(CHAIR2, (n) => `I'm saying ${pts(n)} is ${pts(n)}.`), say(CHAIR3, "And I'm saying who was on him."),
+      ...first("night", say(CHAIR3, "That man guarding him has a bad hip. My cousin knows the hip.", (n) => pts(n) >= 15), say(CHAIR2, "He's resting it.", (n) => pts(n) > 0), say(CHAIR2, "He sat very well.")),
+      say(CHAIR2, "Ask him. He's right there."),
+    ],
+    choices: [
+      pick("alright", "\"I played all right.\"", [say(CHAIR3, "He says all right. Write down all right."), narr("The barber writes it on the mirror in soap. It stays all season.")], [note("soap")]),
+      pick("plan", "\"Coach had a plan.\"", [say(CHAIR2, "Renner? Renner has a house for sale. I walked past it."), narr("The shop is quiet longer than you'd think.")], [note("house")]),
+      pick("cut", "\"Who's cutting who here?\"", [say(BARBER, "Thank you."), narr("He turns your head with one finger. The argument moves on without you, to the hip.")], [near(1, LOU)]),
+    ],
+  }),
+  scene("nickel", "tenth", "talk", "between", all(rookie, g(3), (n) => n.games <= 9), {
+    place: "bus",
+    lines: [
+      nick("You know what's January tenth? No. Why would you. It's nothing. It's a Friday."),
+      nick("It's the day they have to say. If they keep me past it, I get the whole year. Before that they just go \"Hey, Nick.\" And that's it."), nick("Nobody calls me Nick."),
+    ],
+    choices: [
+      pick("fine", "\"You'll be fine.\"", [nick("Yeah."), narr("He looks out of the window for a whole block."), nick("Kettering was fine.")], [near(1, NICKEL)]),
+      pick("need", "\"What do they need to see?\"", [nick("I don't, honestly? If I knew I'd be doing it. Threes. Not fouling. Being a nice guy, which, I'm killing that one.")], [rate(1, NICKEL)]),
+      pick("help", "\"Do you want help?\"", [nick("From a ROOKIE?"), narr("A long pause."), nick("Kick it out to the corner. If I'm in the corner. I'll be in the corner.")], [near(2, NICKEL), note("corner")]),
+    ],
+  }),
+  scene("chair", "seat", "talk", "between", all(rookie, g(4)), {
+    place: "bus",
+    lines: [
+      ...first("seat", narr("Dez moves his bag off the seat beside him without opening his eyes.", mark("dez-showed")), narr("The seat beside Dez has Dez's bag in it.")),
+      dez("Sleep on the way out. Coming home nobody sleeps. They think they're going to.", mark("dez-showed")),
+      dez("The first year I had a man ahead of me too. He showed me nothing. I thought about that the whole time I was deciding about you.", mark("dez-showed")),
+      nick("You can sit with me. I don't sleep, though. I'm gonna talk.", not(mark("dez-showed"))),
+    ],
+  }),
+  scene("tay", "pharmacy", "phone", "between", all(rookie, g(5)), {
+    lines: [tay("no because she ASKED me"), tay("at the pharmacy. \"aren't you the friend\""), tay("the FRIEND"), tay("anyway are your tickets a thing or"), tay("dont make it a thing")],
+    choices: [
+      pick("two", "\"Two seats. Friday.\"", [tay("ok."), tay("i'll see if i'm free"), tay("i'm free")], [near(2, TAY), note("tickets")]),
+      pick("step", "\"Say you taught me the step-back.\"", [tay("i DID teach you the step-back"), narr("A long typing bubble that stops."), tay("yeah ok")], [near(1, TAY)]),
+      pick("not", "\"You're not 'the friend'.\"", [tay("don't do that"), tay("that's so much worse")], [near(-1, TAY)]),
+    ],
+  }),
+  scene("nickel", "kettering", "talk", "between", all(rookie, g(7), seen("nickel.tenth")), {
+    place: "locker",
+    lines: [
+      narr("The laundry room. Nickel is waiting on his own socks."), nick("He was good. That's the thing. He was actually, he was better than me."),
+      nick("They told him on a plane. On the PLANE. Where's he gonna go? He sat there for two hours next to the guy."),
+      nick("If it's me, I want to be somewhere with a door."),
+    ],
+    choices: [
+      pick("not", "\"It won't be you.\"", [nick("You don't know that. You're nineteen. You don't know where the forks are.")], [near(1, NICKEL)]),
+      pick("door", "\"I'll make sure you get a door.\"", [nick("...Okay. Weird thing to promise. Okay.")], [near(2, NICKEL), note("door")]),
+      pick("better", "\"Was he better than me?\"", [narr("He thinks about it honestly, which is the worst part."), nick("Ask me in April.")], [rate(1, NICKEL)]),
+    ],
+  }),
+  scene("bell", "count", "phone", "before-game", all(rookie, g(8), (n) => !n.tale.people[BELL]?.silent), {
+    lines: [say(BELL, "20 and 6. that's what you had on me the last time it counted"), say(BELL, "i have it written down. i have all of them written down")],
+    choices: [
+      pick("strange", "\"You're a strange man.\"", [say(BELL, "yes")], [near(1, BELL)]),
+      pick("thirty", "\"Get ready for 30.\"", [say(BELL, "ok. 30. writing it")], [rate(1, BELL)]),
+      pick("see", "\"Good to see you too.\"", [say(BELL, "we haven't seen each other. warmups are at 6:40")], [near(-1, BELL)]),
+    ],
+  }),
+  scene("bell", "count-after", "phone", "after-game", all(rookie, seen("bell.count")), {
+    lines: [...first("who",
+      say(BELL, (n) => `that doesn't count. ${pts(n)} and ${him(n)}. we're going again`, (n) => Math.abs(pts(n) - him(n)) <= 2),
+      say(BELL, (n) => `${pts(n)} to ${him(n)}. i'm not saving this one`, (n) => pts(n) > him(n)),
+      say(BELL, (n) => `${him(n)} to ${pts(n)}. you went left nine times`))],
+    choices: [
+      pick("count", "\"You counted?\"", [say(BELL, "somebody has to")], [near(1, BELL)]),
+      pick("next", "\"Next time.\"", [say(BELL, "i have a pen out")], [rate(1, BELL)]),
+    ],
+  }),
+  scene("agent", "can", "talk", "between", all(rookie, g(9)), {
+    place: "bus", end: "answered",
+    lines: [
+      narr("A car outside practice. The window comes down."), say(VANCE, "Have I got five minutes? I've got five minutes. Is it a drink company? It's a drink company. Do they want your face? They want your face on a can."),
+      say(VANCE, "Would I sign it? I would not sign it. Why not? Because it says \"forever\" on page six, and who puts forever on page six?"),
+    ],
+    choices: [
+      pick("no", "\"Then don't.\"", [say(VANCE, "Then don't. Good. Was that hard? That was the easy one.")], [near(2, VANCE), note("unsigned")]),
+      pick("much", "\"How much?\"", [say(VANCE, "How much? More than your parent's house."), narr("She waits."), say(VANCE, "Did that work? That wasn't fair. Still no.")], [rate(-1, VANCE), note("unsigned")]),
+      pick("sign", "\"I'm signing it.\"", [say(VANCE, "Are you?"), narr("She looks at you a long time and gives no answer to herself for once."), say(VANCE, "Okay.")], [rate(-2, VANCE), note("can")]),
+    ],
+  }),
+  scene("coach", "house", "talk", "after-game", all(rookie, lostRow(4)), {
+    place: "office", end: "shown",
+    lines: [
+      narr("The film room. Renner stops the tape and doesn't start it."), renner("This. Right here. Kettering, where are you"), narr("He means you."),
+      renner("Right. You. Where are you going. Nobody's. There's nobody there."), narr("His phone lights up on the table: a realtor. He turns it over."),
+      renner("Four kids."), renner("Run it again."),
+    ],
+    choices: [
+      pick("me", "\"That one's on me.\"", [renner("No it. Half. Take half."), narr("He points at the floor where you should be."), renner("There.")], [near(1, RENNER)]),
+      pick("ok", "\"You okay, coach?\"", [narr("He looks at you as if you spoke another language."), renner("Go lift.")], [rate(-1, RENNER)]),
+      pick("quiet", "Say nothing.", [narr("He nods at you anyway. He noticed you didn't.")], [rate(1, RENNER)]),
+    ],
+  }),
+  scene("night", "corner", "faceoff", "before-game", all(rookie, g(11), seen("nickel.tenth")), {
+    place: "tunnel", must: true,
+    lines: [nick("Don't look for me. Play regular. If you play weird they'll know."), nick("My mom's watching. She doesn't know it's, I didn't tell her it's a thing. So. Regular."), narr("Passing to the corner is his night.")],
+  }),
+  scene("night", "corner-after", "talk", "after-game", all(rookie, seen("night.corner")), {
+    place: "locker", must: true,
+    lines: [
+      ...first("how",
+        nick("Did you SEE that. No you did, you threw it.", (n) => fed(n) && luck(n, "nickel") > 0.4),
+        nick("You kept throwing it. Why'd you keep throwing it.", fed),
+        nick("Great game. Seriously. You were. Yeah.", (n) => !fed(n) && !!n.last?.won),
+        nick("We all. That was everybody.")),
+      narr("He sits down on the floor.", (n) => fed(n) && luck(n, "nickel") > 0.4),
+      me("You were open.", (n) => fed(n) && luck(n, "nickel") <= 0.4), nick("Yeah. Yeah, I was.", (n) => fed(n) && luck(n, "nickel") <= 0.4),
+      narr("He showers fast and is gone before the writers.", (n) => !fed(n) && !!n.last?.won),
+    ],
+    do: [near(1, NICKEL)],
+  }),
+  scene("night", "november", "faceoff", "before-game", all(rookie, g(6), starts, seen("chair.young-man")), {
+    place: "tunnel", must: true,
+    lines: [
+      narr("Your shoes are under a real stall. Dez is in the folding chair by the door. Nobody put him there. He carried it over himself."),
+      dez("Young man."), ...first("when", dez("It's November.", (n) => n.games <= 14), dez("You were very patient. I was hoping you'd be more patient.")),
+    ],
+    choices: [
+      pick("chair", "\"Get out of that chair.\"", [dez("It's a good chair. You can hear the whole hall from it.")], [rate(1, DEZ), note("took-it")]),
+      pick("ask", "\"I didn't ask for it.\"", [dez("No. Don't do that. Don't make me be nice about it.")], [near(1, DEZ), note("took-it")]),
+      pick("start", "\"Show me how to start.\"", [narr("A long breath."), dez("The first three minutes, do nothing I would call interesting.")], [near(2, DEZ), note("took-it")]),
+    ],
+  }),
+  scene("night", "november-after", "talk", "after-game", all(rookie, seen("night.november")), {
+    place: "locker", must: true,
+    lines: [
+      ...first("how",
+        narr("Dez has your shoes off the floor and up on the stall shelf. He doesn't mention it.", (n) => pts(n) >= 12 || !!n.last?.won),
+        dez("Again Saturday. They'll start you again Saturday.")),
+      dez("If they ask me, I'll tell them to. I won't enjoy it.", (n) => pts(n) < 12 && !n.last?.won),
+    ],
+    do: [near(1, DEZ)],
+  }),
+  scene("chair", "april", "talk", "between", all(rookie, g(18), not(starts), not(mark("took-it"))), {
+    place: "gym",
+    lines: [dez("I told them you'd be ready in April. It was a lie in October."), narr("He checks the calendar on the wall."), dez("How annoying.")],
+    do: [near(1, DEZ)],
+  }),
+  scene("press", "finished", "talk", "after-game", all(rookie, seen("night.november-after")), {
+    place: "press", end: "asked",
+    lines: [say(WRITER, "Is Dez finished?")],
+    choices: [
+      pick("him", "\"Ask him.\"", [say(WRITER, "Dez?"), dez("Not tonight.")], [rate(1, DEZ)]),
+      pick("why", "\"He's why I can do this.\"", [narr("Dez is pulling on a sock. He stops, then finishes. Next practice he is early enough to open the gym for you.")], [near(3, DEZ)]),
+      pick("time", "\"It was time.\"", [say(QUADE, "IT WAS TIME. Play it again."), narr("Dez says good morning, young man, and nothing else for a month.")], [near(-4, DEZ)]),
+    ],
+  }),
+  scene("town", "quade", "moment", "between", all(rookie, g(13)), {
+    place: "home",
+    lines: [
+      narr("The big screen at Lou's."),
+      say(QUADE, "I said it in June and I'll say it on a Tuesday: a house built on jump shots is a house with no kitchen. This young man has a lovely front door.", (n) => pts(n) < 15),
+      say(QUADE, "People forget, and I do not forget, that I was the FIRST to say this young man had a lovely front door.", (n) => pts(n) >= 15),
+      lou("He owes me for two sandwiches."),
+    ],
+  }),
+  scene("town", "board", "talk", "after-game", all(rookie, lostRow(4), g(10), seen("town.two-chairs")), {
+    place: "home",
+    lines: [narr("Your sandwich has been wiped off Lou's board. In its place, fresh chalk: NICKEL."), lou("It's the same fish."), lou("Fish doesn't care whose name. People order by the name. This week they're ordering the Nickel.")],
+    choices: [
+      pick("back", "\"I'll get it back.\"", [lou("Get it hot. It's no good cold.")], [near(1, LOU), note("off-board")]),
+      pick("now", "\"Put it back now.\"", [lou("Exact change.")], [near(-1, LOU), note("off-board")]),
+      pick("earned", "\"He earned it.\"", [lou("He cried on my counter. That's not earning, but I gave it him.")], [rate(1, LOU), note("off-board")]),
+    ],
+  }),
+  scene("town", "earned-back", "moment", "after-game", all(rookie, mark("off-board"), (n) => !!n.last?.won && pts(n) >= 12), {
+    place: "home",
+    lines: [narr("Your name is back on the board, a size bigger."), narr("Lou hands you the sandwich and doesn't take the money, once.")],
+    do: [near(2, LOU)],
+  }),
+  scene("junie", "left", "talk", "between", all(rookie, g(10)), {
+    place: "gym",
+    end: "seen-it",
+    lines: [say("junie", "You go left."), say("junie", "On the TV. When you're tired you go left. That guy knows.")],
+    choices: [
+      pick("show", "\"Show me.\"", [narr("She shows you, with your own shoulder dip, slightly better.")], [near(2, "junie"), note("junie-1")]),
+      pick("both", "\"I go both ways.\"", [say("junie", "Okay."), narr("She dribbles left, looking right at you.")], [rate(1, "junie")]),
+      pick("not", "\"Not now, June.\"", [say("junie", "Okay."), narr("She is still there when you leave, going left by herself.")], [near(-2, "junie")]),
+    ],
+  }),
+  scene("town", "tape", "moment", "between", all(rookie, g(14)), {
+    place: "gym",
+    lines: [say(MAN, "Don't mind me. Just the corners."), narr("He is walking the court by the fence with a long measuring tape."), lou("He measured my stand. I asked what for. He said nothing for now.")],
+  }),
+  scene("lid", "fall", "phone", "after-game", all(rookie, g(8), hurt), {
+    end: "kept",
+    lines: [par("I'm up anyway."), par("When you went down I had the lid of the pot in my hand. I've still got it. That's stupid.")],
+    choices: [
+      pick("fine", "\"I'm fine.\"", [par("You said that in third grade with a broken wrist.")], [near(1, PARENT)]),
+      pick("lid", "\"Put the lid down.\"", [narr("A clink."), par("There."), narr("Breathing."), par("There.")], [near(2, PARENT)]),
+      pick("scared", "\"Are you scared?\"", [par("What did you have for dinner.")], [near(1, PARENT)]),
+    ],
+  }),
+  scene("office", "deadline", "talk", "between", all(rookie, g(16)), {
+    place: "office",
+    lines: [say(PIKE, "First, thank you. Truly. The effort, the professionalism, the way you've fit in."), say(PIKE, "We've had a call about you. Nothing's decided. We're so grateful you're the kind of person we can be open with."), narr("You came in thinking it was about Nickel.")],
+    choices: [
+      pick("am", "\"Am I traded?\"", [say(PIKE, "What a direct question. Thank you for it. No.")], [rate(1, PIKE)]),
+      pick("who", "\"Who's it for?\"", [narr("He looks at a sheet of paper for too long."), say(PIKE, "We value everybody.")], [near(1, PIKE)]),
+      pick("trade", "\"Trade me if you want.\"", [narr("He writes that down."), say(PIKE, "Noted, with real appreciation.")], [near(-2, PIKE)]),
+    ],
+  }),
+  scene("tay", "hall", "phone", "between", all(rookie, mark("tickets"), g(12)), {
+    end: "noticed",
+    lines: [tay("your vet talked to me"), tay("in the hall. he asked if i played"), tay("i said a bit"), tay("he looked at my hands and said \"no. more than a bit.\""), tay("anyway")],
+    do: [near(1, TAY)],
+  }),
+  scene("night", "number", "faceoff", "before-game", all(rookie, g(20)), {
+    place: "tunnel", must: true,
+    lines: [dez("Someone's been telling you a number."), nick("It's me. I told everybody. I told the mascot."), dez("Please play your own game."), narr("He tears his tape."), dez("The second half of it could be near me.")],
+  }),
+  scene("night", "number-after", "talk", "after-game", all(rookie, seen("night.number")), {
+    place: "locker", must: true,
+    lines: [
+      ...first("how",
+        narr("They stop the game. He holds the ball and looks up, and then looks for one person, and it is you.", (n) => fed(n)),
+        dez("It's a nice ball.", (n) => luck(n, "dez") > 0.5),
+        dez("Next time.")),
+      dez("I'd have preferred it be somebody I liked less. It would've been easier to leave.", fed),
+      narr("It goes in his bag.", (n) => !fed(n) && luck(n, "dez") > 0.5),
+      narr("He knows what you both know about next time. He takes the chair by the door to take his shoes off.", (n) => !fed(n) && luck(n, "dez") <= 0.5),
+    ],
+    do: [near(1, DEZ)],
+  }),
+  scene("nickel", "morning", "phone", "between", all(rookie, g(15), seen("night.corner-after")), {
+    lines: [
+      ...first("how",
+        nick("I'M NEVER PARKING ANYWHERE ELSE", (n) => luck(n, "kept") > 0.35),
+        nick("They told me in the hall. By the drinking fountain. That's not a door.", mark("door")),
+        narr("His stall is empty. There is one sock.")),
+      narr("A picture: a parking space with his name on it, spelled NIKEL.", (n) => luck(n, "kept") > 0.35),
+      nick("Not your fault. You don't do the telling.", (n) => luck(n, "kept") <= 0.35 && !!n.tale.marks["door"]),
+    ],
+    end: "told",
+  }),
+  scene("bell", "again", "phone", "before-game", all(rookie, g(22), seen("bell.count"), (n) => !n.tale.people[BELL]?.silent), {
+    lines: [say(BELL, "you got better at going right"), say(BELL, "somebody taught you"), say(BELL, "who is the kid", mark("junie-1"))],
+    end: "counted",
+  }),
+  scene("night", "last-home", "faceoff", "before-game", all(rookie, g(24), seen("chair.young-man")), {
+    place: "tunnel", must: true,
+    lines: [renner("You two. Last five minutes. Don't. Just the two of you, don't."), narr("He points at you and then at Dez, and walks off before finishing.")],
+  }),
+  scene("night", "last-home-after", "talk", "after-game", all(rookie, seen("night.last-home")), {
+    place: "locker", must: true, end: "played",
+    lines: [...first("how",
+      dez("Good shot. I was open.", (n) => !!n.last?.won && pts(n) >= 14),
+      dez("That was foolish, young man.", (n) => !!n.last?.won),
+      narr("He sits in the chair by the door in his uniform until the lights go to half."))],
+  }),
+  scene("office", "exit", "talk", "between", all(over), {
+    place: "office", must: true,
+    lines: [say(PIKE, "Thank you for a year of real growth."), say(PIKE, "About Mr. Hollis. We'd love him to feel it was his decision."), say(PIKE, "He listens to you, we understand.")],
+    choices: [
+      pick("tell", "\"Tell him yourself.\"", [say(PIKE, "Of course. Thank you for the candor."), narr("Dez is told by a letter.")], [rate(-1, PIKE), note("letter")]),
+      pick("talk", "\"I'll talk to him.\"", [say(PIKE, "Wonderful. Truly.")], [near(1, PIKE), note("talk-dez")]),
+      pick("year", "\"He's got one more year.\"", [say(PIKE, "Noted.")], [rate(-1, PIKE), note("spoke-up")]),
+    ],
+    end: "met",
+  }),
+  scene("chair", "how", "talk", "between", all(over, mark("talk-dez")), {
+    place: "gym", must: true, end: "told",
+    lines: [narr("The practice gym, one light, the same folding chair."), dez("You've got a face on. Sit down, you're making me tired.")],
+    choices: [
+      pick("retire", "\"They want you to retire.\"", [narr("He is quiet for a long time."), dez("Thank you for not making it pretty.")], [rate(2, DEZ), note("plain")]),
+      pick("want", "\"They want to know what you want.\"", [dez("They don't. You do."), narr("A long pause."), dez("One more year. Somewhere. I want to be bad at it one more year.")], [near(3, DEZ), note("one-more")]),
+      pick("else", "Talk about anything else.", [narr("He lets you. At the door:"), dez("When you do get round to it, I already know.")], [near(1, DEZ)]),
+    ],
+  }),
+  scene("town", "wall", "talk", "between", all(over), {
+    place: "home", must: true, 
+    lines: [narr("June, Coral Street. A painter on a ladder with one big square chalked out."), say(PAINTER, "First one's your call. I only paint what happened.")],
+    choices: [
+      pick("draft", "Draft night.", [say(PAINTER, "Good. The suit too.")], [note("panel")]),
+      pick("start", "Your first start.", [say(PAINTER, "Chair and all.")], [note("panel")], mark("took-it")),
+      pick("ball", "Dez's ball.", [say(PAINTER, "Him with it. You behind.")], [note("panel")], seen("night.number-after")),
+      pick("grey", "\"Leave it grey this year.\"", [say(PAINTER, "Grey's honest. You can come back.")], [note("panel")]),
+    ],
+  }),
+  scene("town", "chair-three", "talk", "between", all(over, mark("panel")), {
+    place: "home", end: "wiped",
+    lines: [say(CHAIR3, "He came in here saying \"all right\". Look at it.", mark("soap")), say(BARBER, "Sit down. Last one before you go.")],
+    choices: [
+      pick("leave", "\"Leave the mirror.\"", [say(BARBER, "I wasn't going to ask."), narr("On the way out, the folding chair is in your trunk. Somebody else is arriving in October.")], [near(1, LOU)]),
+      pick("wipe", "\"Wipe it. I did better than that.\"", [say(BARBER, "Did you, though."), narr("He leaves it.")], [rate(1, LOU)]),
+    ],
+  }),
+];
+
+const person = (id: string, name: string, close = 0, where: "team" | "other" | "home" = "team") => ({ id, name, close, respect: 0, where, memory: [] });
+
+export const CHAIR: TalePack = {
+  people: (save) => [
+    person(DEZ, "Dez Hollis"), person(NICKEL, "Nickel Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
+    person(PIKE, "Mr. Pike"), person(QUADE, "Quade", 0, "other"), person(PARENT, save.story.cast.parent ?? "Mom", 2, "home"),
+    person(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!, 2), person(LOU, "Lou", 0, "home"), person("junie", "Junie", 0, "home"), person(BELL, "", 0, "other"),
+  ],
+  moments: CHAIR_MOMENTS,
+  quiet: [],
+  world,
+  game,
+  later: {
+    "can": "chapter 5: the can on the train", "unsigned": "chapter 4: she is who you call", "corner": "chapter 3: how Nickel remembers it", "house": "chapter 4: Renner's house",
+    "plain": "chapter 6: the chair again", "one-more": "chapter 3: where Dez is", "letter": "chapter 3: what Dez heard", "spoke-up": "chapter 4: what it cost",
+  },
+};
