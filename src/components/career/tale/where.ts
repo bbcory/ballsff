@@ -23,12 +23,12 @@ const RULES: readonly (readonly [RegExp, Key])[] = [
   [/laundry/i, "laundry"],
   [/^a lobby|\bin the lobby\b|lobby with|trophies behind glass/i, "lobby"],
   [/curtain, a paper sheet|exam room/i, "exam"],
-  [/half the roof|blue plastic|on the roof\b|crandall's roof/i, "roof"],
+  [/half the roof|blue plastic|on the roof\b|(crandall|stroud)'s roof/i, "roof"],
   [/your garage|shop door is up|door of the shop is open/i, "garage"],
   [/your porch|on the porch|^the porch/i, "porch"],
   [/coral street|outside fresh cuts|outside his building|\bpainter\b|on the train|\bcurb\b/i, "street"],
   [/fresh cuts|\bbarber|chair two\b|^the shop\b/i, "barber"],
-  [/\blou'?s\b|\blou (doesn't|wipes|hangs|is|has)\b|sandwich.*\bboard\b|\bboard\b.*sandwich|sandwich has been/i, "lous"],
+  [/\b(lou|gil)'?s\b|\b(lou|gil) (doesn't|wipes|hangs|is|has)\b|sandwich.*\bboard\b|\bboard\b.*sandwich|sandwich has been/i, "lous"],
   [/the cage\b|court by the fence|fence by the court|^the fence\b|one bent post|the lot stays|the lot's still here|^the lot has|fence at the lot|night on the lot/i, "cage"],
 ];
 /** Outdoors by daylight: only for a scene written on the field (the night stadium was all there was). */

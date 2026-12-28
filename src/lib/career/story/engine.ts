@@ -3,6 +3,7 @@
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
 import { ACTS, told } from "./acts";
+import { apartFrom, theirs } from "./namesake";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";
@@ -103,6 +104,9 @@ export function holds(c: Cond, s: StorySave, now: StoryNow): boolean {
  *   {s:stat}  a stat from his last game ("{s:pts}"), and {s:grade}
  */
 export function fill(text: string, s: StorySave, now: StoryNow): string | null {
+  return apartFrom(s.player, (me) => filled(text, me === s.player ? s : { ...s, player: { ...s.player, ...me } }, now));
+}
+function filled(text: string, s: StorySave, now: StoryNow): string | null {
   const cast = castOf(s.story, now);
   const p = s.player;
   let ok = true;
@@ -139,7 +143,7 @@ export function fill(text: string, s: StorySave, now: StoryNow): string | null {
 
 function play(sc: Scene, s: StorySave, now: StoryNow): Played | null {
   const cast = castOf(s.story, now);
-  const nameOf = (v: Voice) => (v === "me" ? s.player.first : v === "anon" || v === "narrator" ? "" : (cast[v] ?? ""));
+  const nameOf = (v: Voice) => (v === "me" ? s.player.first : v === "anon" || v === "narrator" ? "" : theirs(cast[v] ?? "", s.player));
   let bad = false;
   const say = (b: Beat) => {
     const t = fill(b.t, s, now);
