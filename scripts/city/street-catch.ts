@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { PeopleLight } from "@/components/park/courts/people";
 import type { Keep } from "@/components/park/courts/kit";
 import { type Athlete, BI, lengthOf } from "@/components/rebuild/athlete/athlete";
+import { tailgateCheer } from "@/components/rebuild/gameday/audio/rooms";
 import { along, CHEER, flight, HOME, judged, longOf, OFF, PLAYS, RUN, type Play } from "./catch-plays";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { FIGURES, type FigurePose } from "./people";
@@ -105,7 +106,8 @@ export function streetCatch(o: {
   group.add(figs.group, ball, ring, under, ...trail, cheering);
   let cheered = -1;
   const CHEERS = 3.2;
-  const cheer = (t: number) => ((cheered = t), (cheering.visible = true), o.crowd?.hide(true));
+  // (From his left: the tailgate is on that side of the street.)
+  const cheer = (t: number) => ((cheered = t), (cheering.visible = true), o.crowd?.hide(true), tailgateCheer(-0.6));
   const cheers = (t: number) => {
     if (cheered < 0) return;
     const s = t - cheered;
