@@ -119,8 +119,8 @@ export function softly(root: THREE.Object3D): void {
 export const eachPicture = new Set<(cam: THREE.PerspectiveCamera) => void>();
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
 export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number)): void {
-  // (For working it out: soft-bake.)
-  if (typeof street === "string") ((globalThis as { SOFTSCENES?: Record<string, THREE.Scene> }).SOFTSCENES ??= {})[street] = scene;
+  // (For working it out: soft-bake, with ?soft=0. Never in play: a street that had been thrown away stayed whole in memory here.)
+  if (NONE && typeof street === "string") ((globalThis as { SOFTSCENES?: Record<string, THREE.Scene> }).SOFTSCENES ??= {})[street] = scene;
   scene.onBeforeRender = (r, _s, cam) => {
     const c = cam as THREE.PerspectiveCamera;
     if (c.isPerspectiveCamera) for (const f of eachPicture) f(c);

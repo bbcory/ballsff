@@ -180,6 +180,9 @@ function room() {
   for (const x of [6.8, 10.4]) box(g, [0.2, 1.5, 1], [x, 0.75, 9.6], INK);
   return { g, pole, seats };
 }
+// (One thing at a time, a picture between two: all in one go held the game 0.25 s at the door.)
+const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+await breathe();
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
 r.debug.checkShaderErrors = false;
 const forget = forgetful(r);
@@ -190,6 +193,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color("#7a4438");
 scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
+await breathe();
 const sun = new THREE.DirectionalLight("#fff0d6", 2.2);
 sun.position.set(5, 12, 7);
 sun.castShadow = true;
@@ -198,6 +202,7 @@ Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -6 });
 sun.shadow.normalBias = 0.03;
 scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
 const real = room(), glass = room();
+await breathe();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
 // The mirrors' counter, the jar of blue water and its combs; the wall round them and what hangs on it: cuts-room.ts. In the room only
@@ -244,6 +249,7 @@ const pictures = CUTS.map(() => {
 dressRoom(front, [real.g, glass.g], pictures.map((p) => p.t));
 /** Every shader of what stands here by now: asked for while the next is being made, and waited for only at the end. */
 const ask = () => void r.compile(scene, camera);
+await breathe();
 ask();
 await loading;
 // (A scene of his career looks at him up close from its first word on, and holds on to who sits there.)
@@ -253,8 +259,6 @@ const coarse = !fine;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
-// (One at a time, a picture between two: all of them in one go held the game 0.25 s at the door.)
-const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 ask();
 await breathe();
 const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75, 0, !!tale);
@@ -522,11 +526,15 @@ const frame = (now: number) => {
 };
 frame(last);
 // (For pictures: put something on him, spin him, and draw.)
-Object.assign(window, { cuts: { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) }, READY: true });
+const hands = { put: async (k: "hair" | "beard", id: string) => (await put(k, id), size(), frame(performance.now())), spin: (a: number) => ((want = spin = a), frame(performance.now())) };
+Object.assign(window, { cuts: hands, READY: true });
 
 return () => {
   left = true;
   off.abort();
+  // (They reach everything in here: left on the window, the closed room stayed in memory, some 70 MB, until the next visit.)
+  const w = window as { cuts?: unknown };
+  if (w.cuts === hands) delete w.cuts;
   (globalThis as { ARCADE_STILL?: boolean | undefined }).ARCADE_STILL = stillWas;
   r.dispose();
   r.forceContextLoss();
