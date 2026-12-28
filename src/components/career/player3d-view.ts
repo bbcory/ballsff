@@ -309,7 +309,7 @@ export class PlayerView {
     // (A child stands small, as in the still picture: people.ts.)
     this.stageHt = shot === "body" && (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
     this.look(shot);
-    if (turn !== undefined) this.turnTo = turn;
+    if (turn !== undefined) (this.turnTo = turn), (c.talker.open = turn > 0 ? -1 : 1);
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
     return c.talker;

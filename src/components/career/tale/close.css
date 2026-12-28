@@ -3,6 +3,8 @@
 .ct[data-close] { max-width: none; display: block; }
 .ct[data-close] .ct-set { position: absolute; inset: 0; }
 .ct[data-close] .ct-top > span:empty { visibility: hidden; }
+/* (What a place has just beside a head, and reads as something on it.) */
+.ct[data-close] .by-a-head { display: none; }
 .ct[data-close] .ct-cam { transform: none; transform-origin: var(--fx, 50%) 38%; animation: ct-near-a 9s cubic-bezier(.2, .5, .4, 1) both; }
 .ct[data-close] .ct-cam[data-beat="1"] { animation-name: ct-near-b; }
 /* (Two of the same: a line after a line begins again.) */
