@@ -45,7 +45,7 @@ export interface MatesRun {
   steered: number;
   his: number;
 }
-export function playMates(o: { seed: number; ms: number; lost: number; /** Whose phone `away` puts away (left out: the friend's). */ who?: 0 | 1; most?: number; how?: "good" | "still" | "slow"; /** From this frame to that the friend's phone is put away. */ away?: [number, number]; /** At this frame that seat's person leaves for good. */ bye?: [number, 0 | 1]; each?: (phones: Phone[], now: number) => void }): MatesRun {
+export function playMates(o: { seed: number; ms: number; lost: number; /** Whose phone `away` puts away (left out: the friend's). */ who?: 0 | 1; most?: number; how?: "good" | "still" | "slow"; /** From this frame to that the friend's phone is put away. */ away?: [number, number]; /** From this frame to that the line is down for these seats, and nobody knows it. */ cut?: [number, number, number[]]; /** At this frame that seat's person leaves for good. */ bye?: [number, 0 | 1]; each?: (phones: Phone[], now: number) => void }): MatesRun {
   setParkField("lot");
   const line = new PretendLine(makeRng(o.seed * 131 + 7), { ms: o.ms, lost: o.lost, joinMs: 0 });
   let now = 0, n = o.seed * 1000;
@@ -67,6 +67,7 @@ export function playMates(o: { seed: number; ms: number; lost: number; /** Whose
   for (let f = 0; f < (o.most ?? 60 * 180); f++) {
     now += 1000 / 60;
     line.advance(now);
+    if (o.cut && (f === o.cut[0] || f === o.cut[1])) for (const s of o.cut[2]) line.cut(s, f === o.cut[0]);
     if (o.bye && f === o.bye[0]) phones[o.bye[1]]!.game.bye(), (phones[o.bye[1]]!.gone = true);
     if (o.away) phones[o.who ?? 1]!.game.away = f >= o.away[0] && f < o.away[1];
     for (const p of phones) {
@@ -90,7 +91,7 @@ export function playMates(o: { seed: number; ms: number; lost: number; /** Whose
     }
     o.each?.(phones, now);
     out.frames = f + 1;
-    if (phones.every((p) => p.gone || p.game.drive.over) && ++after > 240) break;
+    if ((!o.cut || f > o.cut[1]) && phones.every((p) => p.gone || p.game.drive.over) && ++after > 240) break;
   }
   for (const p of phones) if (p.sim) tally(p.sim);
   setParkField(null);
