@@ -685,6 +685,26 @@ describe("the room after a game", () => {
     }
   });
 
+  it("the friend's line gone while the game ended: when it is back he has the maker's end, whoever runs the room by then", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6])
+      for (const who of [0, 1]) {
+        const t = table(75, 0.05, seed);
+        const a = t.open(0, "Cory", true);
+        t.run(2);
+        const b = t.open(1, "Sam", false);
+        t.run(3);
+        a.start(5);
+        t.run(ROOM.startFor + 2);
+        t.line.cut(who, true);
+        a.again(false, { seed: 5, score: [6, 0], stats: null });
+        b.again();
+        t.run(20);
+        t.line.cut(who, false);
+        t.run(8);
+        expect(b.state().ended, `seed ${seed}, line ${who}`).toMatchObject({ seed: 5, score: [6, 0] });
+      }
+  });
+
   it("nobody told them the maker was gone: they find out by the silence, a little later, and only one becomes the maker", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const t = table(75, 0.1, seed);

@@ -96,6 +96,55 @@ function room(people: number[], ms: number, lost: number, seed = 5) {
   return { line, phones, open, run, at: () => now };
 }
 
+describe("a game that ends while the two are apart", () => {
+  /** A point every second, against whichever team's person is away: apart, each phone's own game is lost by its own person. */
+  class Sides extends Counter {
+    two: [number, number] = [0, 0];
+    constructor(save: { two?: [number, number] } | null) {
+      super(save as never);
+      if (save?.two) this.two = [save.two[0], save.two[1]];
+    }
+    override step() {
+      this.n++;
+      if (this.n % 60 === 0 && !this.over()) this.two[!this.person[0] ? 1 : !this.person[1] ? 0 : (this.n / 60) % 2]!++;
+    }
+    override over() {
+      return Math.max(...this.two) >= 20;
+    }
+    override score(): [number, number] {
+      return [this.two[0], this.two[1]];
+    }
+    override save() {
+      return { ...super.save(), two: [...this.two] as [number, number] };
+    }
+  }
+  const kit: LinkKit = { game: (s) => new Sides(s as never), copy: () => new CounterCopy() };
+  it("the line back afterwards: both phones end with one result, the maker's, whoever's line it was", () => {
+    for (const seed of [1, 2, 3, 4])
+      for (const who of [[0], [1], [0, 1]]) {
+        const line = new PretendLine(makeRng(seed), { ms: 75, lost: 0.03 });
+        const phones = [0, 1].map((seat) => new ParkPhone({ room: "r", seat, line: [0, 1], kit, wire: line.wire(seat), begin: true }));
+        let now = 0;
+        const run = (s: number) => {
+          for (const end = now + s * 1000; now < end; now += 1000 / 60) {
+            line.advance(now);
+            for (const p of phones) p.tick(now);
+          }
+        };
+        run(12);
+        for (const s of who) line.cut(s, true);
+        run(40);
+        const makers = phones[0]!.state().score;
+        for (const s of who) line.cut(s, false);
+        run(6);
+        const note = `seed ${seed}, line ${who.join("+")}`;
+        expect(phones.map((p) => p.state().over), note).toEqual([true, true]);
+        expect(phones[0]!.state().score, note).toEqual(makers);
+        expect(phones[1]!.state().score, note).toEqual(makers);
+      }
+  });
+});
+
 describe("the link, on a game that only counts", () => {
   it("every press arrives once and only once with one message in five lost", () => {
     const r = room([0, 1, 2], 75, 0.2);
