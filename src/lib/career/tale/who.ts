@@ -171,7 +171,7 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
     const f = AGENT_FACES[AGENTS.find((a) => castName(seed, "agent", a.id) === name)?.id ?? "steady"]!;
     return as(f, f.wear["usual"], false);
   }
-  if (id === "bell" || id === "tay" || id === "dez" || id === "nickel") return uniform(faceOf(id)!);
+  if (id === "bell" || id === "tay" || id === "dez" || id === "nickel" || id === "dell") return uniform(faceOf(id)!);
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {
     const f = parentFace({ look: p.look, ht: p.body.ht }, /dad/i.test(id === "parent" ? name : id) ? "dad" : "mom", save.seed);
@@ -179,6 +179,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   }
   if (id === "friend.mom") return as(faceOf("reyes")!, undefined, false);
   // People of the town and the papers.
+  // (Once she is on a team she is grown: nba/tale/roster.ts puts her on the floor.)
+  if (id === "junie" && (save.world as { tale?: { chair?: { jn?: unknown } } } | undefined)?.tale?.chair?.jn) return uniform(faceOf("junie-grown")!);
   if (id === "amos" || id === "junie" || id === "lou") return as(faceOf(id)!, undefined, false);
   if (id === "kid") { const g = p.age >= 22; return g ? { ...uniform(kid(true)), mate: p.age >= 29 } : as(kid(false), undefined, false); }
   if (id === "dunn") return as(DUNN, undefined, false);
