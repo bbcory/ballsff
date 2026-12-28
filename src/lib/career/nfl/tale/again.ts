@@ -74,7 +74,7 @@ const SCENES: Moment[] = [
   }),
   scene("freezer", {
     tag: open, kind: "phone", title: "Six containers",
-    lines: [parent("Hi, honey. I made you six containers for the freezer. Does that new boy on your team have a freezer?")],
+    lines: [parent("Hi, it's me. I made you six containers for the freezer. Does that new boy on your team have a freezer?")],
     choices: [
       a("two", "I'll bring him two of them.", [parent("Bring him three. That boy looks like all he eats is cereal.")]),
       a("has", "You know he's got my job, right?", [parent("I know, I have a TV. I was pretty mad about it, too."), see("You can hear lids snapping shut."), parent("But he still has to eat something.")], undefined, { if: behind }),
