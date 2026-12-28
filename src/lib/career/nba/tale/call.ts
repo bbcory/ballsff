@@ -8,6 +8,8 @@ import { suitors } from "../world/draft";
 import { byId } from "@/lib/rebuild/nba/save";
 import { TAY, act, all, any, first, mark, near, not, note, pick, say, W } from "./read";
 
+/** "Lakers'", but "Thunder's". */
+const owns = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
 const VANCE = "vance", PARENT = "parent", BELL = "bell", RAY = "ray", RENNER = "renner", PIKE = "pike", QUADE = "quade", LOU = "lou";
 const ODUYA = "oduya", MILO = "milo", FARRELL = "farrell", MIDDLE = "middle", LEFT = "left", DUNN = "dunn";
 /** Who chapter 1 brings, besides chapter 2's. */
@@ -271,7 +273,7 @@ export const CALL_MOMENTS: Moment[] = [
   scene("door", "talk", all(atCamp, seen("bus")), {
     place: "locker",
     lines: [
-      act((n) => `The ${myTeam(n)?.n ?? "team"}' gym, the first day of camp. A man in the doorway with a roll of tape and a pen.`),
+      act((n) => `The ${owns(myTeam(n)?.n ?? "team")} gym, the first day of camp. A man in the doorway with a roll of tape and a pen.`),
       pik("Welcome. Thank you for coming. Thank you so much. We're so pleased."), act("He looks at a list."),
       ...first("locker",
         pik("There is a locker, for you. Somebody else had it until this morning. Please don't mention it.", topThree),
