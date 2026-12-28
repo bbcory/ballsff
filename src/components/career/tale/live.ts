@@ -3,7 +3,7 @@
  * It comes when all the pictures are there, one person at a time, and goes with the scene. A phone that can't keep up, or that would rather have less moving,
  * keeps the pictures: nothing waits for this, and nothing is missing without it.
  */
-import { faceOfShow, showOf } from "@/lib/career/tale/feel";
+import { showOf } from "@/lib/career/tale/feel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { movesFor, saying } from "@/lib/career/tale/moves";
@@ -88,10 +88,10 @@ export function useLive({ list, pics, line, order, turns: facing = {} }: { list:
     const talk = s.view.turnOf(id ?? s.on ?? "", facing[id ?? s.on ?? ""]);
     if (!id) {
       // (Somebody else is talking: whoever is still live here listens to it.)
-      s.view.face(faceOfShow(showOf(line, false)));
+      if (talk) s.view.feel(showOf(line, false), false);
       return void talk?.speaks(false);
     }
-    s.view.face(faceOfShow(showOf(line, true)));
+    if (talk) s.view.feel(showOf(line, true));
     const at = [...el.querySelectorAll<HTMLElement>("[data-live]")].find((e) => e.dataset["live"] === id);
     if (!at || !talk) return;
     if (s.on !== id || s.canvas.parentElement !== at) {

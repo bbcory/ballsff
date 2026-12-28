@@ -17,6 +17,11 @@ describe("what a face shows", () => {
     expect(feelOf("I'm not proud of you.")).toBeNull();
     expect(feelOf("That's my stool.")).toBeNull();
   });
+  it("reads somebody thinking it over", () => {
+    for (const t of ["Hmm.", "Hmm, give me a second.", "Let me think about that.", "I don't know yet."]) expect(feelOf(t)).toBe("thinking");
+    expect(feelOf("I think we won.")).toBeNull();
+    expect(showOf({ t: "Hmm." }, false)).toBeNull();
+  });
   it("gives the listener less, and the narrator nothing", () => {
     expect(showOf({ t: "Thank you." }, true)).toBe("smile:10");
     expect(showOf({ t: "Thank you." }, false)).toBe("smile:5");
