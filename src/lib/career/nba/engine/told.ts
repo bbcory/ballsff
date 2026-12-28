@@ -15,13 +15,13 @@ const FROM = 16, TO = 11;
 const LATE = 24;
 
 export class Told {
-  private readonly to = new Map<string, { id: string; name: string; passes: number; scored: number; pts: number }>();
+  private readonly to = new Map<string, { id: string; name: string; passes: number; scored: number; pts: number; min: number }>();
   /** The teammate (seat on the floor) who has the ball from his pass, until anything else happens to it. */
   private fed: number | null = null;
   private readonly drives = { left: 0, right: 0 };
   private outside = false;
   private first: { e: number; open: boolean; made: boolean } | null = null;
-  private last: { e: number; q: number; id: string; name: string; mine: boolean; open: boolean; made: boolean } | null = null;
+  private last: { e: number; q: number; id: string; name: string; mine: boolean; open: boolean; made: boolean; fromMe: boolean } | null = null;
 
   /** After every step of a stretch he is out there for. */
   step(sim: HoopSim) {
@@ -42,7 +42,7 @@ export class Told {
       const to = sim.ents[ev.to];
       this.fed = null;
       if (!me || ev.e !== me.i || !to || to.side !== me.side) return;
-      const row = this.to.get(to.pl.id) ?? { id: to.pl.id, name: to.pl.n, passes: 0, scored: 0, pts: 0 };
+      const row = this.to.get(to.pl.id) ?? { id: to.pl.id, name: to.pl.n, passes: 0, scored: 0, pts: 0, min: 0 };
       row.passes++;
       this.to.set(to.pl.id, row);
       this.fed = ev.to;
@@ -52,7 +52,7 @@ export class Told {
       const open = sim.openness(e) > OPEN, mine = !!me && ev.e === me.i;
       if (mine && !this.first) this.first = { e: ev.e, open, made: false };
       if (e.side !== side) return;
-      this.last = sim.q >= 4 && sim.gclock <= LATE * HZ ? { e: ev.e, q: sim.q, id: e.pl.id, name: e.pl.n, mine, open, made: false } : null;
+      this.last = sim.q >= 4 && sim.gclock <= LATE * HZ ? { e: ev.e, q: sim.q, id: e.pl.id, name: e.pl.n, mine, open, made: false, fromMe: this.fed === ev.e } : null;
     } else if (ev.k === "make") {
       const e = sim.ents[ev.e];
       if (e && this.fed === ev.e) {
@@ -71,12 +71,16 @@ export class Told {
   }
 
   /** `periods`: how many the game had in the end: a "last shot" from before them was not the last. */
-  result(periods: number): GameStory | undefined {
+  result(periods: number, mates: readonly { id: string; name: string; min: number }[] = []): GameStory | undefined {
     const out: GameStory = {};
-    if (this.to.size) out.to = [...this.to.values()].sort((a, b) => b.passes - a.passes);
+    // (The story's own men are there passed to or not: "you never got in" is a fact too.)
+    const rows = new Map(this.to);
+    for (const m of mates) if (m.id.startsWith("ch-") && !rows.has(m.id)) rows.set(m.id, { id: m.id, name: m.name, passes: 0, scored: 0, pts: 0, min: 0 });
+    for (const r of rows.values()) r.min = mates.find((m) => m.id === r.id)?.min ?? 0;
+    if (this.to.size) out.to = [...rows.values()].sort((a, b) => b.passes - a.passes);
     if (this.last && this.last.q === periods) {
-      const { id, name, mine, open, made } = this.last;
-      out.last = { id, name, mine, open, made };
+      const { id, name, mine, open, made, fromMe } = this.last;
+      out.last = { id, name, mine, open, made, fromMe };
     }
     if (this.drives.left || this.drives.right) out.drives = { ...this.drives };
     if (this.first) out.first = { open: this.first.open, made: this.first.made };
