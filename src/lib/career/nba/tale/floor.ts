@@ -63,9 +63,15 @@ export function storyIn(ask: GameAsk, eng: NGameSim, meId: string, seen?: GameSt
   for (const [s, side] of eng.sides.entries()) {
     const at = (id: string) => side.inp.pl.findIndex((p) => p.id === id);
     const me = at(meId);
-    if (me < 0 || Object.values(MATES).every((id) => at(id) < 0)) continue;
+    if (me < 0 || Object.values(MATES).every((id) => at(id) < 0 && eng.sides[1 - s]!.inp.pl.every((p) => p.id !== id))) continue;
     const out: Record<string, number> = { ...mine };
     const last = eng.lastShot?.s === s ? eng.lastShot : undefined;
+    if (seen?.last) out["lastIn"] = seen.last.made ? 1 : 0;
+    // (One of the two on the other side tonight: that he played, and what he had.)
+    for (const [k, id] of Object.entries(MATES)) {
+      const o = eng.sides[1 - s]!, j = o.inp.pl.findIndex((p) => p.id === id);
+      if (j >= 0) Object.assign(out, { [`${k}OMin`]: line(o.st[j]!, true)["min"], [`${k}OPts`]: line(o.st[j]!, true)["pts"] });
+    }
     out["lastMine"] = (seen?.last ? seen.last.mine : last?.p === me) ? 1 : 0;
     for (const [k, id] of Object.entries(MATES)) {
       const i = at(id);
