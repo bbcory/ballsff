@@ -3,6 +3,7 @@
  * and glued into a few draws (corner-kit.ts). The corner of Coral Street has its own inside corner-scene.ts; every later part takes these.
  */
 import * as THREE from "three";
+import { type Surf, Surfaces } from "./surface";
 import { growPalm } from "./palm";
 import { at, chunk, col, cones, dots, TAU, type Keep } from "@/components/park/courts/kit";
 import { Atlas, Faces, Twin, type Box, type Hours, type UV, type V3 } from "./corner-kit";
@@ -44,13 +45,21 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(1, 1, 1));
     return (g: THREE.BufferGeometry, c: THREE.Color, px: number, py: number, pz: number, more: More = {}, tilt = 0) => T.add(g, c, m.clone().multiply(at(px, py, pz)).multiply(new THREE.Matrix4().makeRotationX(tilt)), more);
   };
+  /** What is made of real stuff (surface.ts): a round piece from a to b. */
+  const U = new Surfaces(H);
+  const skin = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, s: Surf = "metal") => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = vb.clone().sub(va);
+    U.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), s, c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+  };
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
-    bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
-    bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
+    const ends = [0.21, 0.13] as const;
+    skin([x, 1.5, z], [x, 13.2, z], ends[0], iron, ends[1]);
+    skin([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
+    skin([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
     box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
@@ -105,8 +114,8 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
   /** Everything of it as meshes: solid shapes, walls with their pictures, things with holes, wire, the halos and the beams. */
   const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture): THREE.Object3D[] => {
     const cut = up ?? holes.cut(keep, aniso);
-    return [T.mesh(keep, u.n), F.mesh(walls, "solid", keep, u), C.mesh(cut, "cut", keep, u), X.mesh(cut, "blend", keep, u), ...(halos.length ? [dots(halos, keep, u.t)] : []), ...(beams.length && !lite ? [cones(beams, keep, u.t, 0.2)] : [])];
+    return [...(U.triangles ? [U.mesh(keep, u, aniso)] : []), T.mesh(keep, u.n), F.mesh(walls, "solid", keep, u), C.mesh(cut, "cut", keep, u), X.mesh(cut, "blend", keep, u), ...(halos.length ? [dots(halos, keep, u.t)] : []), ...(beams.length && !lite ? [cones(beams, keep, u.t, 0.2)] : [])];
   };
-  return { T, F, C, X, K, casters, halos, beams, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
+  return { skin, T, F, C, X, K, casters, halos, beams, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
 }
 export type StreetKit = ReturnType<typeof streetKit>;

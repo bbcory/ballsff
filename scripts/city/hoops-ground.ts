@@ -4,6 +4,7 @@
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
 import * as THREE from "three";
+import { standIns } from "./sun";
 import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
 import { surfaceArrays, surfacesReady } from "./surface";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
@@ -291,7 +292,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   for (const s of p.walks)
     kerbStones(s, (a, b, c, d, k0, k1) => {
       for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
-    }, roll(23), (ax, bx) => ax === bx && Math.abs(Math.abs(ax) - 14) < 0.5);
+    }, roll(23), (ax, _az, bx) => ax === bx && Math.abs(Math.abs(ax) - 14) < 0.5);
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("aKerb", new THREE.Float32BufferAttribute(kerb, 1));
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -308,6 +309,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
+  mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }
 

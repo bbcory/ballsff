@@ -5,6 +5,7 @@
  */
 import { FINE } from "./pace";
 import * as THREE from "three";
+import { type Surf, Surfaces } from "./surface";
 import { growPalm } from "./palm";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
@@ -152,12 +153,20 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     }
   };
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
+  /** What is made of real stuff (surface.ts): a round piece from a to b. */
+  const U = new Surfaces(H);
+  const skin = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, s: Surf = "metal") => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = vb.clone().sub(va);
+    U.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), s, c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+  };
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.26, 0.16, iron);
-    bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
-    bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
+    const ends = [0.26, 0.16] as const;
+    skin([x, 1.5, z], [x, 13.2, z], ends[0], iron, ends[1]);
+    skin([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
+    skin([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
     box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
@@ -214,7 +223,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
+  return { U, skin, H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
 }
 export type Tools = ReturnType<typeof tools>;
 
@@ -364,7 +373,7 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.T.mesh(keep, u.n, true), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u), () => k.XT.mesh(cutTex, "blend", keep, u, true)]) {
+  for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, true), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u), () => k.XT.mesh(cutTex, "blend", keep, u, true)]) {
     group.add(make());
     await o.rest();
   }
