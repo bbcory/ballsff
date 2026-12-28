@@ -107,7 +107,6 @@ export function shoeWall(c: C2, g: C2, w: number, h: number) {
         c.globalAlpha = 1;
         shoe(c, bx + cw * 0.16, by + ch * 0.8, cw * 0.66, tone === "#ffffff" || tone === "#f6efe2" ? "#e9e2d2" : tone);
       }
-    pane(x, y, ww, hh, SHOP.shoe);
     sheen(c, x, y, ww, hh, 0.13);
     glassed(c, x, y, ww, hh, "#8a5a3c");
   };

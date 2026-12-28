@@ -17,8 +17,8 @@ type Rect = readonly [x: number, y: number, w: number, h: number, kind: number];
 let painting: { panes: Rect[]; x: number; y: number } | null = null;
 /** Set by the sheet while one of its pictures is being painted. */
 export const paintingAt = (on: { panes: Rect[]; x: number; y: number } | null): void => void (painting = on);
-/** What is behind: a flat, or one of the four shops (whose painted picture is then the back of the room). */
-export const SHOP = { flat: 0, drip: 1, cuts: 2, shoe: 3, pack: 4 } as const;
+/** What is behind: a flat, or one of the three shops (whose painted picture is then the back of the room). */
+export const SHOP = { flat: 0, drip: 1, cuts: 2, pack: 3 } as const;
 /** The glass of one window, in the picture's own dots. */
 export function pane(x: number, y: number, w: number, h: number, kind: number = SHOP.flat): void {
   if (painting) painting.panes.push([painting.x + x, painting.y + y, w, h, kind]);
@@ -88,13 +88,14 @@ float rSky = 0.0;
       float dice = roomDice(floor((vSw - tn * (l.x * size.x) - bn * (l.y * size.y)) * 0.5 + 0.5) + float(k));
       float other = fract(dice * 7.31), mood = fract(dice * 13.7), third = fract(dice * 3.7);
       vec3 col;
+      float front = 0.0;
       if (shop) {
-        vec3 wall = kind < 1.5 ? vec3(0.62, 0.78, 0.84) : kind < 2.5 ? vec3(0.72, 0.45, 0.3) : kind < 3.5 ? vec3(0.45, 0.27, 0.18) : vec3(0.2, 0.22, 0.4);
+        vec3 wall = kind < 1.5 ? vec3(0.62, 0.78, 0.84) : kind < 2.5 ? vec3(0.72, 0.45, 0.3) : vec3(0.2, 0.22, 0.4);
         if (t == far.z) col = textureGrad(map, r.xy + clamp(q.xy / size, 0.0, 1.0) * r.zw, du1, du2).rgb;
         else if (t == far.x) col = wall * (0.55 + 0.12 * step(0.5, fract(q.z * 0.55)));
         else if (d.y > 0.0) col = mix(vec3(0.5, 0.34, 0.2), vec3(0.24, 0.16, 0.1), step(0.5, fract(q.x * 0.6) + fract(q.z * 0.6) - 0.5));
         else col = wall * 0.32 + vec3(0.7) * step(abs(fract(q.z * 0.45) - 0.5), 0.07);
-        // One row of things halfway back: dummies, chairs, a table of shoes, stands of cards.
+        // One row of things halfway back: dummies, chairs, stands of cards.
         float mid = (deep * 0.45) / d.z;
         if (mid < t) {
           vec3 s = p0 + d * mid;
@@ -109,9 +110,6 @@ float rSky = 0.0;
             thing = min(max(abs(at.x) - 0.75, abs(at.y - 2.8) - 0.9), max(abs(at.x) - 0.18, at.y - 2.0));
             thing = min(thing, max(abs(at.x) - 0.95, abs(at.y - 2.0) - 0.22));
             ink = vec3(0.5, 0.09, 0.12);
-          } else if (kind < 3.5) {
-            thing = min(max(abs(s.x - size.x * 0.5) - size.x * 0.36, abs(at.y - 1.6) - 0.14), max(abs(at.x) - 0.1, at.y - 1.6));
-            top = max(abs(at.x) - 0.7, abs(at.y - 2.0 - 0.25 * step(0.0, at.x)) - 0.26);
           } else {
             thing = max(abs(at.x) - 0.1, at.y - 2.0);
             top = max(abs(at.x) - 0.6, abs(at.y - 2.9) - 0.9);
@@ -120,6 +118,18 @@ float rSky = 0.0;
           if (kind > 2.5) col = mix(col, fract(floor(s.x / step0) * 0.41 + dice) < 0.5 ? vec3(0.95, 0.9, 0.8) : vec3(0.9, 0.55, 0.14), 1.0 - smoothstep(0.0, 0.07, top));
         }
         col *= 1.0 - 0.22 * q.z / deep;
+        // PACK DAY's face is its wall of colored packs: the painted shelves stand just behind the glass, in their own colors,
+        // and the room goes on behind them and shows between them. (Dots of the painted pane: corner-shops.ts, packFront.)
+        if (kind > 2.5) {
+          col *= 0.6;
+          vec3 s = p0 + d * (0.5 / d.z);
+          vec2 at = s.xy / size * vec2(94.0, 100.0);
+          float row = mod(at.y - 8.0, 32.0);
+          if (at.x > 4.0 && at.x < 94.0 && at.y > 8.0 && at.y < 97.0 && (row >= 22.0 && row < 25.0 || row < 22.0 && mod(at.x - 4.0, 13.0) < 10.0)) {
+            col = textureGrad(map, r.xy + s.xy / size * r.zw, du1, du2).rgb;
+            front = 1.0;
+          }
+        }
       } else {
         vec3 wall = dice < 0.34 ? vec3(0.8, 0.56, 0.34) : dice < 0.67 ? vec3(0.36, 0.56, 0.55) : vec3(0.72, 0.38, 0.3);
         vec2 b = q.xy / size;
@@ -164,7 +174,7 @@ float rSky = 0.0;
         else if (mood < 0.82) (night = vec3(1.25, 0.42, 0.72), shine = 0.7);
         else (night = vec3(0.7, 0.62, 0.55), shine = 0.3);
       }
-      col *= mix(shop ? vec3(0.62, 0.68, 0.85) : vec3(0.3, 0.38, 0.62), night, n);
+      col *= mix(shop ? mix(vec3(0.62, 0.68, 0.85), vec3(1.0), front) : vec3(0.3, 0.38, 0.62), night, n);
       c.a = mix(c.a, shine, n);
       // The window's own bars stay in front.
       vec2 bar = abs(l - vec2(0.5, 0.42)) * size;
