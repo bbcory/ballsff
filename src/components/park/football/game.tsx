@@ -217,6 +217,7 @@ function cornerIs(crew: ReturnType<typeof footballCrew>, id: string | undefined,
 }
 /** Balls alone before the corner comes by himself. */
 const ALONE = 6;
+const ALONE_HOW = ["Your left thumb runs you. Get open and catch what he throws.", "JUMP for a high ball, DIVE for one out of reach."] as const;
 /**
  * Catch practice: Football gameplay's ball in the air (rebuild/play/air.ts and its screen: JUMP, DIVE, the tail, the ring) at the Lot, with
  * him as his own man in his street clothes. One run of balls, his place kept from ball to ball; catches in a row and his best.
@@ -271,7 +272,7 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
   if (two && youCoverOn() && covering) return <TwoCover canMe={youThrowOn()} onWho={picks} off={his} def={mine} kit={kitForDefense(US, them)} onLeave={onLeave} />;
   // (He throws himself: behind its own switch, off. Park menu's choice of who throws gets a fifth face for it.)
   if (two) return <TwoOnTwo key={who === "me" ? "throw" : "catch"} youThrow={youThrowOn() && who === "me"} pairs={!!pair} canMe={youThrowOn()} onCover={youCoverOn() ? () => setCovering(true) : undefined} off={off} def={his} kit={kitFor(US, them)} who={who} row={row} onRow={(n, now) => (now ? setRow(n) : setComing(n))} onWho={picks} onLeave={onLeave} />;
-  if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
+  if (alone) return <AirPracticeScreen off={off} def={his} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} gear={{ solo: true, how: ALONE_HOW }} />;
   // (A screen of its own for each side: the field stays, the go and its best are the side's own.)
   const side = { onLeave, onSide: () => setCover((c) => !c), onDress: () => setDress((n) => n + 1) };
   return cover ? <One key="cover" cover off={his} def={() => mine} kit={kitForDefense(US, them)} {...side} /> : <One key="catch" off={off} def={(ball) => (!man || ball === 0 || ball >= 3 ? his : others)} kit={kitFor(US, them)} onAlone={() => setAlone(true)} {...side} />;
