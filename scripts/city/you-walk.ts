@@ -1,0 +1,171 @@
+/**
+ * City · you, walking: the thumbs, the weight of his body and the camera, ONCE for every street (Cory walked it on a phone: "controls are
+ * terrible ... thumbstick should just do the movement and then i move the camera just regularly how you would"). The left half of the screen
+ * moves him and nothing else; the right half, dragged, turns the camera, and it stays where it was put. Forward is away from the camera.
+ * Nothing swings by itself. What holds him is each street's own (walk-map.ts and the two beside it).
+ */
+import { CAM, push, turnTo, type Post } from "./walk-map";
+
+/** Up to speed in a quarter of a second, stopped in a fifth. */
+export const BODY_PACE = { up: 17 / 0.25, down: 17 / 0.2 };
+/** He turns like a person: at most 11 radians a second at a run, 7 standing or walking. */
+export const turned = (heading: number, way: number, v: number, dt: number): number => {
+  const d = turnTo(heading, way);
+  return heading + Math.sign(d) * Math.min(Math.abs(d) * Math.min(1, dt * 14), (v > 9 ? 11 : 7) * dt);
+};
+/** More than 100 degrees round at a run: he brakes first, then goes. */
+export const brakes = (off: number, v: number): boolean => v > 9 && Math.abs(off) > 1.75;
+export const quicken = (v: number, want: number, dt: number): number => (want > v ? Math.min(want, v + BODY_PACE.up * dt) : Math.max(want, v - BODY_PACE.down * dt));
+
+/** A thumb's width of drag (60 dots) is an eighth of a turn. Pitch: how far the camera looks down, -5 to 35 degrees. */
+export const LOOK = { per: Math.PI / 4 / 60, low: (-5 * Math.PI) / 180, high: (35 * Math.PI) / 180, ease: 0.08, tap: { ms: 200, dots: 10 } };
+/** Drag right, the view turns right; drag down, it looks further down. */
+export const dragged = (yaw: number, pitch: number, dx: number, dy: number): [number, number] => [yaw - dx * LOOK.per, Math.min(LOOK.high, Math.max(LOOK.low, pitch + dy * LOOK.per * 0.7))];
+
+/** Where a street lets the camera be. */
+export interface Seat {
+  /** The nearest place to (cx, cz) it may stand, for him at x. */
+  hold(cx: number, cz: number, x: number): [number, number];
+  /** Something as big as a stand or a house is here: the camera is neither in it nor looks through it. */
+  tall(cx: number, cz: number): boolean;
+  posts: readonly Post[];
+}
+/** Behind him and a little to his right. `back`: how far. It is kept from walls by coming nearer, never by turning. */
+export function camOf(x: number, y: number, z: number, yaw: number, pitch: number, back: number, seat: Seat): { from: [number, number, number]; to: [number, number, number] } {
+  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+  const [rx, rz] = [-fz, fx];
+  const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
+  let [cx, cz] = seat.hold(x - fx * back + rx * side, z - fz * back + rz * side, x);
+  for (let i = 0; i < 40 && seat.tall(cx, cz); i++) {
+    const d = Math.hypot(x - cx, z - cz) || 1;
+    [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
+  }
+  const drop = Math.tan(pitch);
+  return {
+    // (Squeezed against a wall it goes up, over his shoulder, or he fills the picture.)
+    from: [cx, y + CAM.up - (CAM.back - back) * 0.13 + Math.max(0, 10 - back) * 0.45 + back * drop, cz],
+    to: [cx + fx * CAM.ahead - rx * 2.2, CAM.eye - CAM.ahead * drop, cz + fz * CAM.ahead - rz * 2.2],
+  };
+}
+const off = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
+  const [dx, dz] = [bx - ax, bz - az];
+  const k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - ax - dx * k, z - az - dz * k);
+};
+export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6, 4] as const;
+/** Nobody and nothing nearer the lens than this (feet), or a head fills the picture. */
+export const LENS = 3;
+/** The farthest it may stand: inside the walls, nothing big between, no post or person between or at the lens. In a crowd with no such place: where the lens has the most room. */
+export function backOf(x: number, z: number, yaw: number, seat: Seat, more: readonly Post[] = []): number {
+  // (Those beside him, within a step, are not in the way.)
+  const things = [...seat.posts, ...more].filter((p) => Math.hypot(p.x - x, p.z - z) > 2.6);
+  let [best, room] = [BACKS[BACKS.length - 1]! as number, -Infinity];
+  for (const back of BACKS) {
+    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+    const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
+    const [wx, wz] = [x - fx * back - fz * side, z - fz * back + fx * side];
+    const [cx, cz] = seat.hold(wx, wz, x);
+    if (Math.hypot(cx - wx, cz - wz) > 0.05) continue;
+    // (Up to a step short of him.)
+    const len = Math.hypot(x - cx, z - cz) || 1;
+    const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
+    let through = false;
+    for (let k = 0; k <= 1 && !through; k += 1 / Math.max(1, Math.ceil(len))) through = seat.tall(cx + (ex - cx) * k, cz + (ez - cz) * k);
+    if (through) continue;
+    const lens = Math.min(99, ...things.map((p) => Math.hypot(p.x - cx, p.z - cz) - p.r));
+    const clear = !things.some((p) => off(p.x, p.z, cx, cz, ex, ez) < p.r + 0.7);
+    if (clear && lens >= LENS) return back;
+    if (Math.min(lens, LENS) + (clear ? 1 : 0) > room) [best, room] = [back, Math.min(lens, LENS) + (clear ? 1 : 0)];
+  }
+  return best;
+}
+
+export interface You {
+  /** The thumb or the keys, as a push (x right, y up the screen). */
+  push(): { x: number; y: number; much: number };
+  /** The body's speed a moment on, toward `want`. `off`: how far round from where he faces he is being sent. */
+  speed(dt: number, want: number, off?: number): number;
+  stop(): void;
+  /** Both thumbs off (a room or a game opens over the street). */
+  release(): void;
+  /** The camera looks this way at once: after a door or a corner, where he goes. From then on it is the player's. */
+  look(yaw: number): void;
+  /** The camera's heading and pitch a moment on. */
+  view(dt: number): { yaw: number; pitch: number };
+}
+const made = new WeakMap<HTMLElement, You>();
+/** One for a canvas, however many streets ask. */
+export function youWalk(cv: HTMLElement): You {
+  const had = made.get(cv);
+  if (had) return had;
+  const ring = document.createElement("div");
+  const knob = document.createElement("div");
+  ring.style.cssText = "position:fixed;z-index:8;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.18);display:none;pointer-events:none";
+  knob.style.cssText = "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none";
+  document.body.append(ring, knob);
+  cv.style.touchAction = "none";
+  const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
+  const eye = { id: -1, x: 0, y: 0, at: 0, moved: false };
+  const keys = new Set<string>();
+  let [v, yaw, pitch, wantYaw, wantPitch] = [0, Math.PI, 0, Math.PI, 0];
+  const show = () => {
+    ring.style.display = knob.style.display = thumb.id >= 0 ? "block" : "none";
+    const k = Math.min(1, 56 / (Math.hypot(thumb.dx, thumb.dy) || 1));
+    [ring.style.left, ring.style.top, knob.style.left, knob.style.top] = [`${thumb.x0}px`, `${thumb.y0}px`, `${thumb.x0 + thumb.dx * k}px`, `${thumb.y0 + thumb.dy * k}px`];
+  };
+  cv.addEventListener("pointerdown", (e) => {
+    if (e.clientX < window.innerWidth * 0.5) {
+      if (thumb.id >= 0) return;
+      Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+      cv.setPointerCapture(e.pointerId);
+      show();
+    } else if (eye.id < 0) Object.assign(eye, { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), moved: false });
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (e.pointerId === thumb.id) ([thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0]), show();
+    if (e.pointerId !== eye.id) return;
+    // (A tap is no turn of the camera, and stays a tap.)
+    if (!eye.moved) {
+      if (Math.hypot(e.clientX - eye.x, e.clientY - eye.y) < LOOK.tap.dots) return;
+      eye.moved = true;
+      cv.setPointerCapture(e.pointerId);
+    }
+    [wantYaw, wantPitch] = dragged(wantYaw, wantPitch, e.clientX - eye.x, e.clientY - eye.y);
+    [eye.x, eye.y] = [e.clientX, e.clientY];
+  });
+  const up = (e: PointerEvent) => {
+    if (e.pointerId === thumb.id) (thumb.id = -1), show();
+    if (e.pointerId === eye.id) eye.id = -1;
+  };
+  cv.addEventListener("pointerup", up);
+  cv.addEventListener("pointercancel", up);
+  const name = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  window.addEventListener("keydown", (e) => keys.add(name(e)));
+  window.addEventListener("keyup", (e) => keys.delete(name(e)));
+  window.addEventListener("blur", () => keys.clear());
+  const held = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
+  const you: You = {
+    push() {
+      if (thumb.id >= 0) return push(thumb.dx, thumb.dy);
+      const x = held("ArrowRight", "d") - held("ArrowLeft", "a"), y = held("ArrowUp", "w") - held("ArrowDown", "s"), len = Math.hypot(x, y);
+      // (Keys run; with Shift they walk.)
+      return len ? { x: x / len, y: y / len, much: keys.has("Shift") ? 0.3 : 1 } : { x: 0, y: 0, much: 0 };
+    },
+    speed: (dt, want, off = 0) => (v = quicken(v, brakes(off, v) ? 0 : want, dt)),
+    stop: () => void (v = 0),
+    release() {
+      [thumb.id, eye.id, v] = [-1, -1, 0];
+      keys.clear();
+      show();
+    },
+    look: (to) => void (yaw = wantYaw = to),
+    view(dt) {
+      const k = 1 - Math.exp(-dt / LOOK.ease);
+      yaw += turnTo(yaw, wantYaw) * k;
+      pitch += (wantPitch - pitch) * k;
+      return { yaw, pitch };
+    },
+  };
+  made.set(cv, you);
+  return you;
+}

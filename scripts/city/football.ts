@@ -6,11 +6,12 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { finish, letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
-import { atRing, backFor, camFor, FIELD_GROUND, groundAt, lineAt, yawAt } from "./football-map";
+import { atRing, FIELD_GROUND, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
-import { BODY, CAM, free, goes, paceOf, push, turnTo, walk, type Post } from "./walk-map";
+import { BODY, CAM, free, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
+import { backOf, camOf, youWalk, turned } from "./you-walk";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -80,9 +81,10 @@ let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await s
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
-const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
-const keys = new Set<string>();
 const round = { side: 0 };
+/** His thumbs and the camera they turn: one for all the streets. */
+const hand = youWalk(cv);
+hand.look(me.yaw);
 /** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
 const held = { bend: 0, by: 0, on: false };
 
@@ -92,8 +94,6 @@ const make = (tag: string, css: string) => {
   document.body.append(e);
   return e;
 };
-const ring = make("div", "position:fixed;z-index:8;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.14);display:none;pointer-events:none");
-const knob = make("div", "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none");
 const BTN = "position:fixed;z-index:9;border:0;border-radius:14px;font:700 16px system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;";
 const go = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));min-height:60px;padding:10px 24px;background:#ffc648;color:#16203a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)") as HTMLButtonElement;
 go.innerHTML = `Go in<br><span style="font:600 12px system-ui,sans-serif;opacity:.8">The Lot · five on five</span>`;
@@ -107,14 +107,14 @@ dim.textContent = "Opening the Lot";
 
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
 function stride(dt: number, t: number) {
-  const key = { x: +(keys.has("ArrowRight") || keys.has("d")) - +(keys.has("ArrowLeft") || keys.has("a")), y: +(keys.has("ArrowUp") || keys.has("w")) - +(keys.has("ArrowDown") || keys.has("s")) };
-  const len = Math.hypot(key.x, key.y);
-  const p = thumb.id >= 0 ? push(thumb.dx, thumb.dy) : len ? { x: key.x / len, y: key.y / len, much: keys.has("Shift") ? 1 : 0.7 } : { x: 0, y: 0, much: 0 };
+  const p = hand.push();
   held.on = p.much > 0;
   held.bend = bent(held.bend, held.by, held.on ? Math.atan2(p.y, p.x) : null);
   if (held.on && !held.bend) held.by = Math.atan2(p.y, p.x);
   if (held.bend) [p.x, p.y] = [p.x * Math.cos(held.bend) - p.y * Math.sin(held.bend), p.x * Math.sin(held.bend) + p.y * Math.cos(held.bend)];
-  const want = paceOf(p.much);
+  const view = hand.view(dt);
+  if (!q.has("yaw")) me.yaw = view.yaw;
+  const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
   const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers];
   // (Somebody who walks has come into him: out of their way, as far as the street lets him.)
@@ -125,22 +125,21 @@ function stride(dt: number, t: number) {
     if (free(tx, tz, [], FIELD_GROUND)) [me.x, me.z] = [tx, tz];
   }
   let went = 0;
-  if (want > 0 && dt > 0) {
-    const way = goes(p, me.yaw);
-    me.heading += turnTo(me.heading, way) * Math.min(1, dt * 9);
-    const [x, z] = walk(me.x, me.z, Math.sin(way) * want * dt, Math.cos(way) * want * dt, all, round, FIELD_GROUND);
+  if (want > 0.05 && dt > 0) {
+    const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+    me.heading = turned(me.heading, way, want, dt);
+    const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round, FIELD_GROUND);
     went = Math.hypot(x - me.x, z - me.z) / dt;
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
-  if (!q.has("yaw")) me.yaw = yawAt(me.yaw, me.x, me.z, me.heading, went > 0.5, dt);
   const y = groundAt(me.x, me.z);
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
-  const wants = backFor(me.x, y, me.z, me.yaw, all);
+  const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
   me.back = dt ? me.back + (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6)) : wants;
-  const c = camFor(me.x, y, me.z, me.yaw, me.back);
-  if (Ht > W) c.to[1] = -3;
+  const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, SEAT);
+  if (Ht > W) c.to[1] -= 9.4;
   now.cam.position.set(...c.from);
   now.cam.lookAt(...c.to);
   if (town.on) {
@@ -188,7 +187,7 @@ if (town.on) {
   };
   /** Drawn whole before anybody sees it, as Hoops Street: what a first picture costs is paid here. (hoops.ts draws Coral Street again after it.) */
   const seen = () => {
-    const c = camFor(0, 0, MEET.field.into, Math.PI, CAM.back), culled: THREE.Object3D[] = [];
+    const c = camOf(0, 0, MEET.field.into, Math.PI, 0, CAM.back, SEAT), culled: THREE.Object3D[] = [];
     now.part.tick(clock());
     now.cam.position.set(...c.from);
     now.cam.lookAt(...c.to);
@@ -199,10 +198,10 @@ if (town.on) {
   town.come.field = (x, push2) => {
     fits();
     if (Number.isFinite(x)) Object.assign(me, { x: across(x), z: MEET.field.into, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
+    hand.look(Math.PI);
     held.bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
     held.by = push2 ?? 0;
     town.you?.()?.into(now.scene);
-    show(thumb.id >= 0);
     was = clock();
     Object.assign(window, { WALK: me });
   };
@@ -213,28 +212,6 @@ if (town.on) {
   now.draw();
 }
 
-cv.style.touchAction = "none";
-const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "field") ? "block" : "none");
-const place = () => {
-  const k = Math.min(1, 56 / (Math.hypot(thumb.dx, thumb.dy) || 1));
-  [knob.style.left, knob.style.top] = [`${thumb.x0 + thumb.dx * k}px`, `${thumb.y0 + thumb.dy * k}px`];
-};
-cv.addEventListener("pointerdown", (e) => {
-  if (thumb.id >= 0 || e.clientX > innerWidth * 0.6) return;
-  Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
-  cv.setPointerCapture(e.pointerId);
-  [ring.style.left, ring.style.top] = [`${e.clientX}px`, `${e.clientY}px`];
-  place();
-  show(true);
-});
-cv.addEventListener("pointermove", (e) => e.pointerId === thumb.id && (([thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0]), place()));
-const up = (e: PointerEvent) => e.pointerId === thumb.id && ((thumb.id = -1), show(false));
-cv.addEventListener("pointerup", up);
-cv.addEventListener("pointercancel", up);
-const name = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
-addEventListener("keydown", (e) => keys.add(name(e)));
-addEventListener("keyup", (e) => keys.delete(name(e)));
-addEventListener("blur", () => keys.clear());
 addEventListener("resize", () => {
   if (town.on || q.has("w") || innerWidth < 50) return;
   [W, Ht] = [innerWidth, innerHeight];
@@ -251,6 +228,7 @@ go.onclick = async () => {
   try {
     const { openLot } = await import("./football-door");
     me.away = true;
+    hand.release();
     within(true);
     openLot(() => {
       Object.assign(me, { away: false, ring: false });

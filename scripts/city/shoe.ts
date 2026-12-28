@@ -10,6 +10,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
+import { roomCover, roomShaders } from "./room-ready";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
@@ -25,6 +26,7 @@ export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => voi
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
+const cover = roomCover(shell);
 const off = new AbortController();
 
 const q = new URLSearchParams(location.search), night = has.night ?? q.get("hour") === "night";
@@ -42,7 +44,7 @@ type Man = ReturnType<typeof makeHero>;
 const d = new Drive();
 const make = (wear: Outfit): [Athlete, Man] => {
   const a = new Athlete(6.5, ap.build, "arcade", true);
-  return [a, withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]))];
+  return [a, withPaint([own, ...PAIRS.map((_, i) => feet(own, i))], () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]))];
 };
 const lights = (s: THREE.Scene, dim: boolean) => {
   const key = new THREE.DirectionalLight(dim ? "#ffc58a" : "#fff0d6", dim ? 1.7 : 2.7);
@@ -241,7 +243,7 @@ function putOn(next: number | null) {
 word.style.cssText = "position:fixed;z-index:3;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif;line-height:1.3;pointer-events:none";
 leave.style.cssText = "position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif";
 leave.textContent = "‹ Street";
-leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(feet(own, on)));
+leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(on === null && has.own ? (has.own as Outfit) : feet(own, on)));
 shell.append(word, leave);
 build();
 addEventListener("resize", build, { signal: off.signal });
@@ -261,6 +263,8 @@ r.domElement.addEventListener("pointerdown", (e) => {
 });
 step(0, true);
 for (let i = 0; i < 60; i++) step(1 / 60);
+await roomShaders(r, scene, cam, true);
+cover.gone();
 let before = performance.now();
 /** For looks without a hand: `n` pictures on, then drawn once. */
 const draw = () => {
