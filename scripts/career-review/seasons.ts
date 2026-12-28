@@ -1,6 +1,7 @@
 /**
  * The story of the league years, counted: whole careers with every game simmed one by one, the first answer always taken.
- *   bun scripts/career-review/seasons.ts <nba|nfl> <first> <many> [before]     "before": careers as they were, without the season's lead.
+ *   bun scripts/career-review/seasons.ts <nba|nfl> <first> <many> [before|story]
+ *     "before": careers as they were, without the season's lead. "story": with the new league story's chapters (arcade only so far), its answers taken in turn.
  * One line a career: moments in each league season (new story + older scenes), the chapters, and what had no scene.
  */
 import { readFileSync } from "node:fs";
@@ -19,6 +20,8 @@ const pack = (f: string) => JSON.parse(readFileSync(`public/rebuild-data/${f}`, 
 const engine = (await import(`../../src/lib/career/${sport}/engine/index.ts`)).engine, WM = await import(`../../src/lib/career/${sport}/world/index.ts`);
 if (sport === "nfl") { await WM.ready().catch(() => undefined); (await import("../../src/lib/career/nfl/world/world")).setPack(pack("nfl.v7.json")); } else (await import("../../src/lib/career/nba/world/league")).givePack(pack("nba.v1.json"));
 const k: Kit = { engine, world: WM.world, scenes: await loadScenes(sport, WM.world.scenes), tale: await loadPacks(sport) }, POS = sport === "nba" ? ["PG", "SG", "SF", "PF", "C"] : ["QB", "WR", "RB", "CB", "TE", "LB", "EDGE", "S"];
+if (how === "story" && sport === "nba" && !k.tale!.some((p) => p.moments.some((m) => m.id.startsWith("nba.books.")))) k.tale!.push((await import("../../src/lib/career/nba/tale/chair")).CHAIR, (await import("../../src/lib/career/nba/tale/somebody")).SOMEBODY);
+let asked = 0;
 for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT; i++) {
   const pos = POS[i % POS.length]!, t = k.engine.tables[pos as "QB"]!, sets = t.pies.sets.skill, attrs = attrsOf(t);
   const build = t.fill(blankBuild(t, undefined, pieOf(t, sets[(i * 5 + 1) % sets.length]!, t.pies.sets.body[4]!)));
@@ -31,7 +34,7 @@ for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT;
     for (let g = 0; g < 60 && s.story.queue.length; g++) {
       const q = s.story.queue[0]!;
       if (now.stage === "pro") { const x = by.get(now.season) ?? by.set(now.season, { age: s.player.age, tale: 0, old: 0, ch: "" }).get(now.season)!; if (isTale(q)) x.tale++; else x.old++; }
-      s = reply(k, s, q.id, q.choices?.[0]?.id);
+      s = reply(k, s, q.id, q.choices?.[how === "story" ? asked++ % q.choices.length : 0]?.id);
     }
   };
   drain();
@@ -52,6 +55,6 @@ for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT;
     for (let g = 0; p.points > 0 && g < 60; g++) { const o = openTo(p, k.engine), c = attrs.filter((x) => p.now[x]! < o[x]!).sort((a, b) => o[b]! - p.now[b]! - (o[a]! - p.now[a]!))[0]; if (!c) break; p = place(p, c, o); }
     s = { ...s, player: { ...p, points: 0 } };
   }
-  console.log(JSON.stringify({ sport, how: how || "after", pos, ovr: ovrOf(k, s.player), age: s.player.age, seasons: [...by.values()].map((x, j) => [j + 1, x.age, x.tale, x.old, x.ch]), holes: holes.map((h) => [h.season, h.role, h.team, h.chapter, h.kind, h.beat, h.is.join("+")]), notes: String(s.tale?.notes["base.season"] ?? "").length, sec: Math.round((Date.now() - T0) / 1000) }));
+  console.log(JSON.stringify({ sport, saw: how === "story" ? Object.keys(s.tale?.seen ?? {}).filter((x) => x.startsWith("nba.")).join(" ") : "", how: how || "after", pos, ovr: ovrOf(k, s.player), age: s.player.age, seasons: [...by.values()].map((x, j) => [j + 1, x.age, x.tale, x.old, x.ch]), holes: holes.map((h) => [h.season, h.role, h.team, h.chapter, h.kind, h.beat, h.is.join("+")]), notes: String(s.tale?.notes["base.season"] ?? "").length, sec: Math.round((Date.now() - T0) / 1000) }));
 }
 process.exit(0);

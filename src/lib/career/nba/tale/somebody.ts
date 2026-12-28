@@ -51,10 +51,10 @@ const quietly = (thread: string, end: string, cond: Test): Moment => scene(threa
 
 export const SOMEBODY_MOMENTS: Moment[] = [
   // ---- what the summers settle, without a word: where Dez went, whether Sunny is kept, whom Renner still coaches
-  ...[1, 2, 3, 4, 5, 6].map((y) => scene("books", `year-${y}`, "moment", "event", null, all(years(y), summer, y > 1 ? seen(`books.year-${y - 1}`) : () => true), { lines: [], do: [door("league-year")], ...(y === 6 ? { end: "closed" } : {}) })),
+  ...[1, 2, 3, 4, 5, 6].map((y) => scene("books", `year-${y}`, "moment", "event", null, all(years(y), summer, y > 1 ? seen(`books.year-${y - 1}`) : () => true), { must: true, lines: [], do: [door("league-year")], ...(y === 6 ? { end: "closed" } : {}) })),
 
   // ================================================================ A. summers and openings
-  scene("orange", "somebody", "talk", "between", some("summer"), all(years(1, 1), summer), {
+  scene("orange", "somebody", "talk", "between", some(["summer", "open"]), years(1, 1), {
     place: "home", end: "told",
     lines: [
       narr("Coral Street. A man outside Fresh Cuts stops with his bag of oranges. He looks at you for too long."),
@@ -212,6 +212,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   scene("sitting", "after", "phone", "after-game", THEN, just("sitting.tonight"), {
+    must: true,
     lines: [...first("how", dez("You were angry in a useful direction, young man.", (n) => pts(n) >= 12), narr("Your parent sends a picture of a plate. Nothing else."))],
   }),
   scene("sitting", "again", "moment", "between", THEN, all(since("sitting.tonight", 2), (n) => W(n).pro?.starter === true), {
@@ -469,6 +470,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   scene("van", "lamp", "talk", "between", person(SUNNY, "summer"), all(summer, years(2), (n) => chair(n).nt === -1), {
+    must: true,
     place: "home",
     lines: [narr("Coral Street, July. A van outside his building. He is loading it alone. A lamp with no shade.")],
     choices: [
@@ -488,7 +490,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   quietly("van", "past", mark("walked-on")),
-  scene("taller", "left", "talk", "between", town("junie", "summer"), all(summer, years(1)), {
+  scene("taller", "left", "talk", "between", town("junie", ["summer", "open"]), years(1), {
     place: "gym", end: "counted",
     lines: [
       narr("The Cage. She is taller."), junie("Do you still go left?"),
