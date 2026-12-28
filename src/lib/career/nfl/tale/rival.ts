@@ -9,6 +9,7 @@ import type { Moment, TaleLine, TaleNow, Test } from "../../tale/types";
 import { school } from "../world/schools";
 import { rivalSchool } from "./doors";
 import { rivalIn } from "./friend";
+import { hadTheNight } from "./call";
 import { all, any, calm, emory, fact, has, him, mark, names, not, onTeam, pros, road, saw, see, silent, starts, tull, tullAhead, tullHere, W, week, year } from "./read";
 
 const r = (n: TaleNow) => rivalIn(W(n));
@@ -126,7 +127,8 @@ export const RIVAL_MOMENTS: Moment[] = [
   },
   {
     id: "nfl.tull.brown-jacket", thread: "tull.pro", kind: "talk", when: "between", stage: ["predraft"], place: "tunnel", title: "The man in the brown jacket",
-    if: (n) => W(n).stage === "predraft" && !!r(n) && !r(n)!.done,
+    // (Not where chapter 1 plays: it has its own Tull, and these weeks are full.)
+    if: (n) => W(n).stage === "predraft" && !W(n).tale?.arcade && !!r(n) && !r(n)!.done,
     lines: [
       see("A hotel corridor, eleven doors, a team behind every one. Emory is coming out of the one you're going into. He has two bottles of water."),
       emory("Brown jacket, on the left. He'll ask you which teammate you'd cut. He asks everybody. He doesn't want a name, he wants to see how long it takes."),
@@ -140,7 +142,8 @@ export const RIVAL_MOMENTS: Moment[] = [
   },
   {
     id: "nfl.tull.four-minutes", thread: "tull.pro", kind: "phone", when: "event", stage: ["pro"], title: "Emory Tull", must: true,
-    if: all(pro, (n) => n.games === 0 && pros(n) === 0 && !!r(n), any(fact("draft.pick", 6), fact("draft.undrafted", 6))),
+    // (Chapter 1 tells the night itself where it played: call.ts.)
+    if: all(pro, not(hadTheNight), (n) => n.games === 0 && pros(n) === 0 && !!r(n), any(fact("draft.pick", 6), fact("draft.undrafted", 6))),
     lines: [
       ...first("order",
         emory((n) => `${picks(n).his! < picks(n).mine! ? "I've gone" : "I'm still waiting, and you've gone"}. I had us the other way around, on paper. I had it written down.`, { if: both }),

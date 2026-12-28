@@ -12,10 +12,12 @@ import type { CareerSave, Person } from "../../contract";
 import type { TaleGame, TalePack, TalePerson, TaleState } from "../../tale/types";
 import type { Role } from "../../story/types";
 import type { NflWorld } from "../world/state";
+import { boothAgent, CALL, CALL_LATER } from "./call";
 import { door } from "./doors";
 import { FIVE } from "./five";
 import { FRIEND_LATER } from "./friend-later";
 import { namesFor } from "./names";
+import { castName } from "../world/run";
 import { QUIET } from "./quiet";
 import { RIVAL_MOMENTS } from "./rival";
 import { ROOKIE, ROOKIE_LATER } from "./rookie";
@@ -31,6 +33,8 @@ export function people(save: CareerSave): TalePerson[] {
     person("tull", n.rival.name, 2, 2, "other"),
     person("friend.mom", n.mom, 5, 5, "home"),
     person("dunn", n.dunn, 0, 3, "other"),
+    // (Chapter 1: call.ts. The agent in the booth is one of the three the game offers later.)
+    person("agent", castName(save.seed, "agent", boothAgent(save.seed)), 3, 3, "home"),
     person("coach.hs", coach, 3, 3, "team"),
     // (The rookie season's own people: rookie.ts.)
     ...([["crandall", "Crandall"], ["sut", "Sut"], ["mulgrew", "Coach Mulgrew"], ["hollings", "Coach Hollings"], ["mari", "Mari"], ["harold", "Harold"]] as const).map(([id, name]) => person(id, name, 3, 3, "team")),
@@ -51,4 +55,4 @@ export function feeling(tale: TaleState): Partial<Record<Role, number>> {
   return { ...(f ? { friend: clamp((f.close - 3) * (f.close >= 3 ? 12 : 30) + (f.silent ? -30 : 20)) } : {}), ...(r ? { rival: clamp((r.close - 3) * 14) } : {}) };
 }
 
-export const PACK: TalePack = { people, moments: [...FIVE, ...ROOKIE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: ROOKIE_LATER };
+export const PACK: TalePack = { people, moments: [...FIVE, ...CALL, ...ROOKIE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: { ...ROOKIE_LATER, ...CALL_LATER } };
