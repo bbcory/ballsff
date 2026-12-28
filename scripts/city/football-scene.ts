@@ -19,6 +19,8 @@ import { CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { HOME } from "./catch-plays";
+import { streetCatch, type Catch } from "./street-catch";
 import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
@@ -36,6 +38,8 @@ export interface Part {
   /** Who stands about, and where those who walk are at a moment (x, z). */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  /** The kid who runs the chalk plays (street-catch.ts). */
+  catching: Catch;
   counts: Record<string, number>;
 }
 
@@ -246,10 +250,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([x + 0.4, 0.5, g0 + 0.7], [x + 5.8, 0.5, g0 - 1.2], 9, 9);
     S.fence([x + 0.4, 0.5, g1 - 0.7], [x + 5.8, 0.5, g1 + 1.2], 9, 9);
     // (Where the town stops, a fence one sees: the empty backs of the houses past the car lot, the bare ground past the Lot, the near end.)
-    S.fence([-80, 0.5, -102], [-59, 0.5, -102], 7);
-    S.fence([-80, 0.5, -34], [-59, 0.5, -34], 7);
-    S.fence([243, 0.5, -218], [262.5, 0.5, -218], 7);
+    S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
+    S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
+    S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
     S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
+    S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
@@ -585,6 +590,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   ring.renderOrder = 2;
   group.add(ring);
 
+  // The kid with the ball on the road (street-catch.ts).
+  const catching = streetCatch({ light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+  group.add(catching.group);
+
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
@@ -635,6 +644,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       if (q < 1.2) (balls[1]!.position.set(-6.5, 0.95, 12), balls[1]!.rotation.set(-R + 0.25, 0, 0));
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
+    catching,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

@@ -352,6 +352,10 @@ export async function hisRoom(host: HTMLElement, out: () => void, night: boolean
   };
 }
 
+/** For walking about in it (his-walk.ts): the three pieces with where their things are, and the career played last. */
+export const roomPieces = pieces;
+export const latestPlace = async (): Promise<HisPlace> => (await (await allPlaces())[0]?.read().catch(() => null)) ?? NOBODY;
+
 // ── the room to walk about in ───────────────────────────────────────────
 // How it looks, and where its things stand. Walking, the camera, the door and the taps are elsewhere (your-place.ts). Feet; the
 // middle of the floor is (0, 0), the door is in the +z wall.
