@@ -101,7 +101,7 @@ export const AGAIN_MOMENTS: Moment[] = [
   quietly("herfirst", "missed", all(since("herfirst.tunnel", 2), not(seen("herfirst.after")))),
   scene("oldchairs", "training", "talk", "between", town("barber", ["open", "turn", "end"]), all(season, here), {
     place: "home", end: "argued",
-    lines: [narr("Back at Fresh Cuts. The guys in chair two and chair three got old."), say(TWO, "Look, he's teaching her. Now that's a grown man."), say(THREE, "Nah, that's a man training the one who's gonna take his job."), say(BARBER, "Well, ask him.")],
+    lines: [narr("Back at Fresh Cuts. The guys in chair two and chair three got old."), say(TWO, "Look, he's teaching her. Now that's a grown man."), say(THREE, "Nah, she's gonna take his job, and he's the one showing her how!"), say(BARBER, "Well, ask him.")],
     choices: [
       pick("good", "\"She's good, y'all.\"", [narr("Chair three, talking to the mirror:"), say(THREE, "He said it! Write that under the other one.")], [near(1, JUNIE)]),
       pick("not", "\"She's not all that good.\"", [say(TWO, "So now you're lying, in my barber chair.")], [rate(1, LOU)]),
@@ -172,7 +172,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     lines: [narr("The laundry room."), junie("Who's that under you on the tape?")],
     choices: [
       pick("tell", "Tell her about him.", [narr("You tell her everything Sunny told you, even the dog."), junie("Did you ever get to meet him?"), me("No, I didn't.")], [near(2, JUNIE)]),
-      pick("good", "\"Just a guy who was good.\"", [junie("Better than me?"), me("Ask me again in April."), junie("Oh, that's horrible. Who does that to a person?")], [near(1, JUNIE)]),
+      pick("good", "\"Just a guy who was good.\"", [junie("Better than me?"), me("Ask me again in April."), junie("April? Oh, that's mean. Who does that to a person?")], [near(1, JUNIE)]),
       pick("sunny", "\"Sunny's the guy to ask.\"", [narr("So she goes and asks, and it takes him the whole afternoon.")], [near(1, JUNIE)]),
     ],
     end: "told",
@@ -263,7 +263,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     choices: [
       pick("give", "\"Give her the board, Lou.\"", [narr("Lou takes the flat of his rag and wipes yours off, real slow.")], [near(3, JUNIE), near(1, LOU)]),
       pick("over", "\"Over my career, you will.\"", [lou("Yeah, that's the one I was gonna use.")], [rate(1, LOU)]),
-      pick("ask", "\"Go ask her.\"", [junie("See, I want to sell the fish without the name.")], [near(1, JUNIE)]),
+      pick("ask", "\"Go ask her.\"", [junie("Can I be honest? I just want to sell fish.")], [near(1, JUNIE)]),
     ],
   }),
   scene("leftold", "child", "talk", "between", town("junie", ["summer", "open"]), all(any(summer, season), here), {
@@ -279,7 +279,7 @@ export const AGAIN_MOMENTS: Moment[] = [
   }),
   scene("anyway", "up", "phone", "between", person(JUNIE, ["open", "turn", "end"], { day: true, is: ["hurt"] }), all(season, here, hurt(5)), {
     end: "slept",
-    lines: [narr("It's twenty till two in the morning."), junie("It's fine, I'm up anyway."), narr("You've heard that before, from somebody holding a pot lid.")],
+    lines: [narr("It's twenty till two in the morning."), junie("It's fine, I'm up anyway."), narr("Your parent says that exact same thing, usually holding a pot lid.")],
     choices: [
       pick("fine", "\"I'm fine.\"", [junie("Man, you said that about your knee right in front of me in June.")], [near(-1, JUNIE)]),
       pick("scared", "\"Are you scared?\"", [narr("A long pause, and then:"), junie("So what'd you have for dinner?")], [near(3, JUNIE)]),
@@ -328,7 +328,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     lines: [
       narr("Practice gym, one light, same folding chair. This time you're the one in it, and she's got a serious face on."), me("Sit down, you're making me tired."),
       ...first("how",
-        junie("Look, they want you to quit.", chose("chair.how", "retire")), junie("They want to know what you want. Well, they don't really. I do.", chose("chair.how", "want")), narr("She talks about anything but that. When you get to the door:")),
+        junie("Okay, they asked me to talk to you. They want you to quit.", chose("chair.how", "retire")), junie("They say they wanna know what you want. They don't. I do.", chose("chair.how", "want")), narr("She talks about anything but that. When you get to the door:")),
       junie(echo("Whenever you do get around to telling me, I already know."), not(chose("chair.how", "retire", "want"))),
     ],
     choices: [
