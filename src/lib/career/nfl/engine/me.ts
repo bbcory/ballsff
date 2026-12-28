@@ -13,13 +13,19 @@ import { tables } from "./tables";
 export const roleLift = (p: Player): number => (p as Player & { lift?: number }).lift ?? 0;
 export const withLift = (p: Player, c: Pick<CareerPlayer, "open">): Player => (c.open ? ({ ...p, lift: p.ovr - ovrFrom(p.p, p.a) } as Player) : p);
 
+/** What a point of his number over 60 is worth beside the league's own players: 95 is about their 87. (Counted, Dec 28: scripts/career-review/levels.ts.) */
+const REAL = 27 / 35;
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
   const pos = c.pos as FootballPos;
   const a = { ...c.now } as Attrs;
+  // Made since every build starts at 60 and ends at 95 (`base`): his number says how far along he is, not how good, and a finished one has fewer points than the
+  // league's own 95s. The defense minds him as the 87 he is, whatever he put them in: a point he spends must never make him worse.
+  const ovr = overallFor(tables()[pos], c, c.now), worth = c.open && c.base !== undefined ? { worth: 60 + (ovr - 60) * REAL } : {};
   return withLift({
+    ...worth,
     id: c.id, n: `${c.first} ${c.last}`.trim(), p: pos, t: 0, j: c.num, age: c.age, ht: c.body.ht, wt: c.body.wt, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "",
-    ovr: overallFor(tables()[pos], c, c.now), pot: overallFor(tables()[pos], c, c.ceil), dev: 0, arch: "", a, st: "act",
+    ovr, pot: overallFor(tables()[pos], c, c.ceil), dev: 0, arch: "", a, st: "act",
   }, c);
 }
 
@@ -74,7 +80,8 @@ const shifted = (p: Player, by: number): Player => {
   const soft = (k: string, v: number) => (LEGS.has(k) && v > 84 ? 84 + (v - 84) * 0.4 : v);
   const a = Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, clampRating(Math.round(soft(k, (v ?? 50) + by)))])) as Attrs;
   // (Judged by his role, he stays as far from the plain formula as he was.)
-  return { ...p, a, ovr: ovrFrom(p.p, a) + roleLift(p) };
+  const w = (p as Player & { worth?: number }).worth;
+  return { ...p, a, ovr: ovrFrom(p.p, a) + roleLift(p), ...(w === undefined ? {} : { worth: w + by }) };
 };
 /**
  * High school and college on the engine's own scale. Its running speeds, throws and tackles are made for pros: a real

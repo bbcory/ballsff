@@ -15,16 +15,19 @@ interface Rule {
   free: readonly [at70: number, at97: number];
   per: number;
   most: number;
+  /** The same for a player of the builder since Dec 28, 2026 (60 to 95, fewer points): he has less to break them with. */
+  now?: readonly [number, number];
 }
 const carried = (r: PlayResult, me: string) => (r.target === me && (r.kind === "run" || r.kind === "pass") ? Math.max(0, r.yards) + (r.td ? 8 : 0) : 0);
 export const KEEN: Partial<Record<FootballPos, Rule>> = {
-  RB: { last: 24, worth: carried, free: [30, 30], per: 0.9, most: 6 },
+  RB: { last: 24, worth: carried, free: [30, 30], per: 0.9, most: 6, now: [60, 100] },
   WR: { last: 40, worth: carried, free: [6, 12], per: 1.2, most: 7 },
   TE: { last: 40, worth: carried, free: [2, 5], per: 1.6, most: 7 },
 };
-export function keenOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], ovr = 80): number {
+export function keenOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], ovr = 80, made = false): number {
   const k = KEEN[pos];
   if (!k) return 0;
   const did = played.slice(-k.last).reduce((s, x) => s + k.worth(x.result, me), 0);
-  return Math.max(0, Math.min(k.most, ((did - k.free[0] - (k.free[1] - k.free[0]) * Math.max(0, Math.min(1, (ovr - 70) / 27))) / 10) * k.per));
+  const free = (made ? k.now : undefined) ?? k.free;
+  return Math.max(0, Math.min(k.most, ((did - free[0] - (free[1] - free[0]) * Math.max(0, Math.min(1, (ovr - 70) / 27))) / 10) * k.per));
 }
