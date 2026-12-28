@@ -341,7 +341,7 @@ export function ownArena(
       // The Lot at night: warm light on the men from the lamps overhead, a bright cool edge behind them and a little
       // more in their shadows. (Only they take these lights: the place is lit by its own paint.)
       if (this.day) {
-        l.sun.color.set("#ffdca6");
+        l.sun.color.set("#ffc983");
         l.sun.intensity = key.k * 0.95;
         l.hemi.intensity *= 1.15;
         EDGE.uEdge.value.setRGB(0.3, 0.26, 0.2);

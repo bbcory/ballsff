@@ -453,7 +453,7 @@ export function make(
     mid: [0, -L / 2],
   });
   const air0 = { shade: col("#66789f"), top: col("#5f7090"), haze, thick: 0.0016, clear: 240, mid: [0, -L / 2] as [number, number] };
-  const [shady, sunny] = [new Baker(air0), new Baker({ ...air0, sun: { from: SUN, c: col("#ffd9a0").multiplyScalar(2.3) } })];
+  const [shady, sunny] = [new Baker(air0), new Baker({ ...air0, sun: { from: SUN, c: col("#ffbf6c").multiplyScalar(2.6) } })];
   const bk: Pick<Baker, "lit" | "at"> = !D
     ? night
     : {
@@ -595,11 +595,11 @@ export function make(
           float away = vFl.x + ${SHOP.toFixed(1)}, hs = floor((${(NEAR + 40).toFixed(1)} - vFl.z - away * ${(SUN[2] / -SUN[0]).toFixed(4)}) / 60.0 + 0.5);
           float over = 44.0 + mod(hs * 7.0, 4.0) * 15.0 - away * ${(SUN[1] / -SUN[0]).toFixed(4)};
           float shut = away > 0.0 ? clamp(over * 0.6 + 0.5, 0.0, 1.0) : 0.0;
-          vec3 warm = vec3(2.2, 1.84, 1.24) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.46, 0.62, 1.02) * (0.6 + 0.4 * sun);
+          vec3 warm = vec3(2.75, 1.95, 0.98) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.46, 0.62, 1.02) * (0.6 + 0.4 * sun);
           // (Wear: tires and feet have rubbed the field's paint thin in long patches.)
           float rub = smoothstep(0.52, 0.72, texture2D(uGrain, vFl.xz * vec2(0.006, 0.0022) + 0.2).r + stone * 0.12);
           vec3 tar = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.04, 0.95) + 0.02, 0.18 + rub * 0.3 * (1.0 - chalk));
-          outgoingLight = min(tar * mix(warm, cool, shut), vec3(1.0, 0.97, 0.9)) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
+          outgoingLight = min(tar * mix(warm, cool, shut) + vec3(0.085, 0.05, 0.004) * sun * (1.0 - shut), vec3(1.0, 0.94, 0.8)) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
           outgoingLight = mix(outgoingLight, vec3(${DAY_HAZE.r.toFixed(3)}, ${DAY_HAZE.g.toFixed(3)}, ${DAY_HAZE.b.toFixed(3)}), 1.0 - exp(-out2 * 0.003));` : ""}
           // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
           // or on wet tar hardly showed).
@@ -808,7 +808,7 @@ export function make(
       16.4,
       wallUv,
       // (Paint on brick under a few lamps, not a lit sign: held well under the players.)
-      D ? col("#ffe9c8").multiplyScalar(1.5) : col("#ffffff").multiplyScalar(0.56),
+      D ? col("#ffdcaa").multiplyScalar(1.5) : col("#ffffff").multiplyScalar(0.56),
     );
     for (let x = -W / 2 - 60; x <= W / 2 + 60; x += 30)
       box(lamp, 3, 0.5, 1.4, col("#ffe2b0"), x, 17.4, wz - out * 1.4, { glow: true });
@@ -1110,7 +1110,7 @@ export function make(
     {
       key: D ? new THREE.Vector4(...SUN, 0) : new THREE.Vector4(0, 16, -6, 1),
       // (Round 6: the floods' warm light reaches the fence, so one sees faces there; the night between them is blue, not black.)
-      keyC: D ? col("#ffd9a0").multiplyScalar(1.35) : S ? col("#ffd9a8").multiplyScalar(1.5) : col("#cfd6ff").multiplyScalar(0.78),
+      keyC: D ? col("#ffbf6c").multiplyScalar(1.7) : S ? col("#ffd9a8").multiplyScalar(1.5) : col("#cfd6ff").multiplyScalar(0.78),
       reach: S ? 58 : 34,
       shade: col(D ? "#7486b4" : S ? "#2c376e" : "#171a38"),
       rim: D ? col("#ffe6c0").multiplyScalar(0.25) : S ? col("#8fd8ff").multiplyScalar(0.5) : col("#7f9cff").multiplyScalar(0.34),
@@ -1127,13 +1127,14 @@ export function make(
   g.add(
     sky(
       {
-        low: by("#3a2452", "#f3dcb4"),
-        mid: by("#1d1946", "#9cc3e8"),
-        high: by("#090920", "#3f7cc4"),
+        low: by("#3a2452", "#ffcf8c"),
+        mid: by("#1d1946", "#78abdf"),
+        high: by("#090920", "#2459a8"),
         orb: D ? SUN : [0.5, 0.42, -0.72],
         orbC: D ? col("#ffe2ac") : col("#cfd6ff").multiplyScalar(0.9),
         orbSize: 0.0016,
         stars: lite || D ? 0 : 0.8,
+        clouds: D,
       },
       keep,
     ),
