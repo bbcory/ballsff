@@ -972,8 +972,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     flock.position.set(...FLOCK);
     flock.children[1]!.scale.x = 0.3;
     flock.rotation.y = Math.PI / 2;
-    const [white, dim] = [new THREE.Color(1, 1, 1), new THREE.Color(0.17, 0.2, 0.29)];
-    tells.push((l) => void mat.color.copy(white).multiply(new THREE.Color(...l.tint)).lerp(dim, l.n));
+    const [white, dusk] = [new THREE.Color(1, 1, 1), new THREE.Color(0.17, 0.2, 0.29)];
+    tells.push((l) => void mat.color.copy(white).multiply(new THREE.Color(...l.tint)).lerp(dusk, l.n));
     return flock;
   })();
   await rest();
