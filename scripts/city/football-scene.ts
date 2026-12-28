@@ -5,14 +5,21 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
-import { at, chunk, col, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
+import { coralSky } from "./coral-sky";
+import { bay as water } from "./coral-water";
+import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { takeSolids } from "./solids";
+import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
-import { ground, sea } from "./corner-ground";
+import { ground } from "./corner-ground";
 import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
-import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { type Body2, Strollers, WIDE } from "./strollers";
+import { free } from "./walk-map";
+import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -60,9 +67,6 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     { at: [0, 13, 2], c: c3(1.5, 1.1, 0.6), r: 13 },
     { at: [RING.x, 12, RING.z], c: c3(2.2, 1.6, 0.8), r: 12 },
   ];
-  const DAY = { sunC: c3(2.7, 2.0, 1.25), shade: c3(0.22, 0.28, 0.44), top: c3(0.17, 0.22, 0.35), haze: c3(1.02, 0.9, 0.78) };
-  const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.035, 0.05, 0.1) };
-  const FAR = { thick: 0.0004, clear: 220 };
   const H = new Hours({ sun: F_SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: F_MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   await rest();
   const S = streetKit(H, night, rnd, had ?? undefined);
@@ -241,6 +245,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     G.wall([x - 0.95, 10.2, g0 - 0.4], [x - 0.95, 10.2, g1 + 0.4], 5.1, W.lot, { cell: 3, glow: c3(2.3, 1.75, 0.95) });
     S.fence([x + 0.4, 0.5, g0 + 0.7], [x + 5.8, 0.5, g0 - 1.2], 9, 9);
     S.fence([x + 0.4, 0.5, g1 - 0.7], [x + 5.8, 0.5, g1 + 1.2], 9, 9);
+    // (Where the town stops, a fence one sees: the empty backs of the houses past the car lot, the bare ground past the Lot, the near end.)
+    S.fence([-80, 0.5, -102], [-59, 0.5, -102], 7);
+    S.fence([-80, 0.5, -34], [-59, 0.5, -34], 7);
+    S.fence([243, 0.5, -218], [262.5, 0.5, -218], 7);
+    S.fence([-22.5, 0.5, 43.6], [24.5, 0.5, 43.6], 6);
     if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
@@ -278,6 +287,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
+  fieldThings({ slab, bar, ball });
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -423,6 +433,13 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
+  // (And whose they are.)
+  stand("mother", -21.4, 0.5, -35, R, "sitB");
+  stand("grandpa", -21, 0.5, -40.5, R, "sitB");
+  stand("shopkeeper", -18.4, 0.5, -46.4, -R);
+  stand("teen", 18, 0.5, -10, R, "fold");
+  stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
+  stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
   if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");
@@ -482,10 +499,13 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.055, 0.07, 0.125), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(...F_SUN, 0), keyC: c3(2.0, 1.55, 1.05), reach: 1, shade: c3(0.46, 0.5, 0.64), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(...F_SUN, 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
-  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other.)
+  let stands: Body2[] = [];
+  const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
+  const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
   for (const sp of spots) {
     const i = night ? near(sp.x, sp.z) : 0;
@@ -498,14 +518,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
-      goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
+      goerSpot.push(spots.indexOf(sp));
+      goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
     });
   }
-  const placeOf = (w: (typeof goers)[number], t: number): [number, number, boolean, number] => {
-    const m = (w.off + w.pace * t) % (2 * w.far);
-    const along = m < w.far ? m : 2 * w.far - m;
-    return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along, m >= w.far, along];
-  };
   // A soft dark spot under everybody, one draw.
   let under: THREE.BufferAttribute;
   {
@@ -546,24 +562,19 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         spills: [...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
         sun: H.sun,
       },
-      { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
       rest,
       { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 } },
     ),
-    sky(
-      night
-        ? { low: c3(0.055, 0.08, 0.16), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: F_MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
-        : { low: c3(1.12, 0.92, 0.72), mid: c3(0.42, 0.64, 1.0), high: c3(0.1, 0.32, 0.88), orb: F_SUN, orbC: c3(3.0, 2.2, 1.3), orbSize: 0.0011, stars: 0, band: 0.12 },
-      keep,
-    ),
+    coralSky(skyOf(night, F_SUN, F_MOON), u.t, keep),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts),
     G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
-  bay.add(sea({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: c3(0.75, 0.85, 1.05), dayNear: c3(0.1, 0.38, 0.44), dayFar: c3(0.5, 0.66, 0.78), nightNear: c3(0.012, 0.03, 0.06), nightFar: c3(0.03, 0.05, 0.1) }, keep));
+  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
   bay.rotation.y = -Math.PI / 2;
   bay.position.set(RAMP.shore - 214, 0, -236);
   group.add(bay);
@@ -579,6 +590,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(group, FIELD_GROUND);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
     const p = (q: number): V3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + 4 * q * (1 - q) * high, a[2] + (b[2] - a[2]) * q];
     const [n, e] = [p(k), p(Math.min(1, k + 0.02))];
@@ -589,25 +602,25 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   /** The two who throw; the kicker and where his ball comes down. */
   const [A1, B1]: [V3, V3] = [[-57, 6.4, -44], [-31, 6.4, -84]];
 
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe8c4", night ? 2.4 : 3.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe8c4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([F_SUN[0] * 40, F_SUN[1] * 40, F_SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.3);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
+  stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
     lights: [key, fill, back],
     you: [1.5, 0, 33, Math.PI],
     stood: spots.filter((q) => q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
-    walkers: (t) => goers.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => placeOf(w, t)).map(([x, z]) => [x, z]),
+    walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const [x, z, home, along] = placeOf(w, t);
-        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
-        w.figs.walker(w.i, x, z, w.turn + (home ? Math.PI : 0), (w.off + w.pace * t) / w.stride, how);
-        const [r, y] = [1.7 * spots[w.spot]!.look.size, (spots[w.spot]!.y ?? 0) + 0.05];
-        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(w.spot * 4 + k, x + dx!, y, z + dz!));
+      goers.step(t);
+      for (const [j, [x, z]] of goers.at().entries()) {
+        const spot = goerSpot[j]!;
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(spot * 4 + k, x + dx!, y, z + dz!));
         under.needsUpdate = true;
       }
       ringM.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);

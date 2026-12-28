@@ -218,6 +218,8 @@ export class Faces {
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     if (mode === "blend") mesh.renderOrder = 3;
+    // (See-through, but a wire fence holds a body: solids.ts.)
+    if (mode === "blend") mesh.userData['stands'] = true;
     return mesh;
   }
 }

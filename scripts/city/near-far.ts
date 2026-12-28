@@ -8,6 +8,7 @@ import type { Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
 import { inSight } from "./fewer";
 import { walker } from "./full";
+import { ghostly } from "./ghost";
 import { HERS, wear, type FigureLook, type FullPerson } from "./people";
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
@@ -45,6 +46,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     const one = walker(fullOf(s.look, night, s.box), night, 2);
     keep({ dispose: one.gone });
     one.ath.root.visible = false;
+    ghostly(one.ath.root);
     street.add(one.ath.root);
     all.push({ s, one, on: false, last: new THREE.Vector3(1e9, 0, 0) });
   }

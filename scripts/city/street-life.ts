@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { at, col, type Keep, type PeopleLight } from "@/components/park/courts/kit";
 import { chalkAt, DROP, PICTURE, porterAt } from "./life";
+import { Patience } from "./strollers";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { Hours, Twin, type V3 } from "./corner-kit";
 import { FIGURES, type FigureLook } from "./people";
@@ -129,9 +130,11 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
   const shade = o.soft(0, 0);
   group.add(shade);
   const step = strideOf(PORTER);
+  // (With somebody in his way he waits: the truck is ahead of him.)
+  const porter = new Patience(porterAt, 2.4);
   return {
     tick(t) {
-      const c = chalkAt(t), p = porterAt(t);
+      const c = chalkAt(t), p = porterAt(porter.time(t));
       u.k.value = c.drawn * 0.985, u.much.value = 0.92 * c.strong;
       art.visible = c.strong > 0.01;
       rig.visible = shade.visible = !!p;
@@ -146,8 +149,8 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
       on.visible = p.on;
       shade.position.set(p.x + s * 0.6, p.y + 0.05, p.z + k * 0.6);
     },
-    movers(t) {
-      const p = porterAt(t);
+    movers() {
+      const p = porterAt(porter.now);
       return p ? [[p.x, p.z], [p.x + Math.sin(p.turn) * 1.9, p.z + Math.cos(p.turn) * 1.9]] : [];
     },
     sits: spots.slice(1).map((s) => [s.x, s.z]),

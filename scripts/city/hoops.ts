@@ -19,11 +19,13 @@ import { PLACES } from "./hoops-scene";
 import { GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
+import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
 import { him } from "./notice";
+import { touching } from "./strollers";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -84,6 +86,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
         one.ath.root.position.set(x, one.seat ? y + 1.4 - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
+        ghostly(one.ath.root);
         scene.add(one.ath.root, shadowOf(x, z, night, own, y));
         if (LIVE) movers.push((dt) => one.step(dt, 0));
       }
@@ -349,7 +352,8 @@ if (LIVE) {
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
     let map = walksOn(now.street);
-    const me = { x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
+    /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+    const me = { eye: Math.PI, x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = { side: 0 };
     const el = (tag: string, css: string) => {
       const e = document.createElement(tag);
@@ -382,7 +386,7 @@ if (LIVE) {
         enter.style.display = sign.style.display = "none";
         Object.assign(me, { x: to.at[0], z: to.at[1], heading: to.at[2], yaw: to.at[2] });
         hand.look(to.at[2]);
-        me.back = backOf(me.x, me.z, me.yaw, map.seat, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })));
+        me.back = backOf(me.x, me.z, me.yaw, map.seat);
         blink.style.opacity = "0";
         turning = false;
       }, 150);
@@ -488,14 +492,14 @@ if (LIVE) {
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
       const view = hand.view(dt);
       me.yaw = view.yaw;
-      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
+      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
-      const all = [...others, ...walkers];
-      [me.x, me.z] = map.shove(me.x, me.z, walkers, others);
+      now.place.about.may = (x, z) => map.free(x, z);
+      const all = [...others, ...walkers.filter((w) => !touching(w, me))];
       let went = 0;
       if (want > 0.05 && dt > 0) {
-        const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+        const way = p.much > 0 ? goes(p, me.eye) : me.heading;
         me.heading = turned(me.heading, way, want, dt);
         const [x, z] = map.walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round);
         went = Math.hypot(x - me.x, z - me.z) / dt;
@@ -508,9 +512,11 @@ if (LIVE) {
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
       him(me.x, y, me.z);
-      const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
+      ghostAt(me.x, y, me.z);
+      const wants = backOf(me.x, me.z, me.yaw, map.seat);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
+      me.eye = c.seen;
       if (Ht > W) c.to[1] -= 9.4;
       cam.position.set(...c.from);
       cam.lookAt(...c.to);

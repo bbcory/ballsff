@@ -8,9 +8,14 @@
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
 import * as THREE from "three";
-import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
+import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
-import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
+import { bay } from "./coral-water";
+import { behind } from "./coral-behind";
+import { coralSky } from "./coral-sky";
+import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
+import { ground, seaY, type Caster, type Slab } from "./corner-ground";
+import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
@@ -19,12 +24,19 @@ import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { type Body2, Strollers, WIDE } from "./strollers";
+import { free } from "./walk-map";
 import { LID } from "./life";
+import { louStand } from "./lou-stand";
 import { streetLife } from "./street-life";
+import { closedEnds } from "./ends";
+import { takeSolids } from "./solids";
+import { STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
-export const MOON: V3 = [0.06, 0.125, -0.99];
+// (Beside the arena and higher, not behind it: two bright round things on one spot were one white blob.)
+export const MOON: V3 = [0.36, 0.3, -0.88];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 
 export interface Corner {
@@ -44,6 +56,9 @@ export interface Corner {
   swaps: Swap[];
   /** Where those who walk are at a moment (x, z). */
   walkers(t: number): [number, number][];
+  /** Those who walk, and who else they have to go round. */
+  strollers: Strollers;
+  about: { more: () => readonly Body2[] };
 }
 
 /** `shared`: the town's own pictures, painted once for all its streets (hoops-sheets.ts); without it the corner paints its own. `rest`: called between its pieces, for
@@ -60,7 +75,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const WARM = c3(2.6, 1.7, 0.85);
   const COOL = c3(1.5, 1.7, 2.0);
   const lamps: Lamp[] = [
-    { at: [-11.2, 12.4, -6], c: WARM.clone().multiplyScalar(1.25), r: 15 },
+    { at: [-11.2, 12.4, 4], c: WARM.clone().multiplyScalar(1.25), r: 15 },
     { at: [11.2, 12.4, -46], c: WARM.clone().multiplyScalar(1.1), r: 15 },
     { at: [-11.2, 12.4, -130], c: WARM.clone(), r: 15 },
     { at: [11.2, 12.4, -165], c: WARM.clone(), r: 15 },
@@ -73,9 +88,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { at: [4, 4, -83], c: c3(1.6, 1.5, 1.2), r: 11 },
     { at: [-18, 6, -112], c: c3(1.8, 1.2, 0.6), r: 12 },
   ];
-  const DAY = { sunC: c3(2.7, 1.85, 1.05), shade: c3(0.2, 0.25, 0.41), top: c3(0.15, 0.2, 0.33), haze: c3(1.0, 0.86, 0.74) };
-  const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
-  const FAR = { thick: 0.0003, clear: 180 };
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   const moon = new THREE.Vector3(...MOON).normalize();
 
@@ -92,7 +104,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
-  const bulb = c3(7, 4.6, 2.0);
+  const bulb = LAMP.bulb;
   const paleBulb = c3(0.95, 0.9, 0.78);
 
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
@@ -100,11 +112,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const tube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
     T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), c, at(x, (y0 + y1) / 2, z), more);
   const up = new THREE.Vector3(0, 1, 0);
-  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r) => {
+  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color) => {
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1));
-    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m);
+    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m, glow ? { glow } : {});
   };
   const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, at(x, y, z), more);
   /** Something solid that stands in the sun's way, and throws a shadow on the ground. */
@@ -194,7 +206,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const p = mid(a, b, k);
       return [p[0], p[1] - sag * 4 * k * (1 - k), p[2]];
     };
-    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.035, col("#2b2f36"));
+    for (let i = 0; i < 10; i++) bar(pt(i / 10), pt((i + 1) / 10), 0.018, col("#575b66"));
     const cloth = [col("#e8735a"), col("#f3e6cc"), col("#1f8f95"), col("#f0b84a")];
     for (let i = 0; i < n; i++) {
       const p = pt((i + 0.5) / n);
@@ -203,7 +215,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
         C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], [K.pennant[0], K.pennant[1], K.pennant[2], K.pennant[3]], { tint: cloth[i % 4]!, cell: 9, sway: [0.09, 0.09], k: 1.2 });
       } else {
         ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: bulb, dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: 1.5, kind: 0, c: c3(0.9, 0.55, 0.2) });
+        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -211,15 +223,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.26, 0.16, iron);
+    tube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
     bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
     bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
-    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) });
+    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
     if (night) {
-      halos.push({ at: [lx, 12.4, z], size: 7, kind: 0, c: c3(1.0, 0.66, 0.3) });
+      halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
@@ -227,10 +239,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const pits: [number, number][] = [];
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const bark = col("#8a6f55");
+    const bark = col("#b0906c");
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 6; i++) bar(at2(i / 6), at2((i + 1) / 6), 0.72 - i * 0.05, i % 2 ? bark : col("#7a614b"), 0.67 - i * 0.05);
+    for (let i = 0; i < 11; i++) {
+      // (Ring over ring, each a little wider at its top, as old leaf stumps lie.)
+      const r = 0.56 - i * 0.025;
+      bar(at2(i / 11), at2((i + 1) / 11), r * 0.86, i % 2 ? bark : col("#9a7b5c"), r * 1.08);
+    }
+    bar([x, 0.3, z], at2(0.045), 0.85, col("#8d7054"), 0.56);
     ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
     const n = 11;
     for (let i = 0; i < n; i++) {
@@ -239,8 +256,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
       const w = new THREE.Vector3().crossVectors(dir, up).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
       const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.25) * len * 0.62, 0));
-      const tint = c3(0.8 + rnd() * 0.4, 0.9 + rnd() * 0.3, 0.7 + rnd() * 0.3);
+      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.5) * len * 0.62, 0));
+      const young = i % 3 === 0;
+      const tint = c3((young ? 1.45 : 0.85) + rnd() * 0.3, (young ? 1.35 : 0.95) + rnd() * 0.25, 0.7 + rnd() * 0.3);
       for (let k = 0; k < 3; k++) {
         const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
         C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
@@ -250,6 +268,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (pit) pits.push([x, z]);
   };
 
+  // A cat on an upturned crate against the Shoe Wall.
+  slab(-23.9, -22.2, 0.5, 2.3, 5.2, 7.1, col("#b0844f"));
+  slab(-22.19, -22.15, 0.9, 1.9, 5.45, 6.85, col("#7a5a34"));
+  cat({ bar, ball }, [-23, 2.3, 6.15], 1.4, "#4a4e59");
   await rest();
   // ── the left side of Coral Street ───────────────────────────────────────
   const CREAM = col("#f1e2c2");
@@ -325,8 +347,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // The coral house, Number 14: the way in to the flats, DRIP SHOP, and FRESH CUTS on the corner.
-  pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(2.2, 2.6, 2.9)), pane(DRIP, 1, 1.2, c3(2.0, 2.5, 2.8))], { cell: 3, glow: c3(2.4, 2.6, 2.8) });
-  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(1.7, 1.75, 1.8)), pane(CUTS_AT, 1, 5, c3(2.4, 2.0, 1.5))], { cell: 3, glow: c3(1.5, 1.6, 1.7) });
+  pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(1.5, 1.8, 2.0)), pane(DRIP, 1, 1.2, c3(0.95, 1.2, 1.4))], { cell: 3, glow: c3(1.8, 2.0, 2.2) });
+  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
   await rest();
   // Where a foot of the street's z lies in each of the two pictures (20 dots a foot).
   const dz = (px: number) => -18 - px / 20;
@@ -359,23 +381,21 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [sx, sz] = [-18.6, -30.6];
     const iron = col("#23302f");
-    bar([-24, 22.4, sz], [sx + 0.4, 22.4, sz], 0.13, iron);
+    bar([-24, 22.4, sz], [sx + 2.3, 22.4, sz], 0.13, iron);
     bar([-24, 19.4, sz], [-21.2, 22.3, sz], 0.07, iron);
-    bar([sx, 22.4, sz], [sx, 22.2, sz], 0.05, iron);
+    for (const x of [sx - 1.9, sx + 1.9]) bar([x, 22.4, sz], [x, 20.5, sz], 0.045, iron);
+    // (The board and its frame.)
+    slab(sx - 2.6, sx + 2.6, 14.3, 20.5, sz - 0.14, sz + 0.14, col("#0e2236"));
+    for (const y of [14.2, 20.5]) slab(sx - 2.8, sx + 2.8, y - 0.14, y + 0.14, sz - 0.24, sz + 0.24, col("#d9a441"));
+    for (const x of [sx - 2.7, sx + 2.7]) slab(x - 0.14, x + 0.14, 14.2, 20.5, sz - 0.24, sz + 0.24, col("#d9a441"));
     const pts = ([[0, 0], [1.1, 0.25], [1.95, 1.0], [2.3, 2.1], [2.1, 3.2], [1.5, 4.3], [0.85, 5.4], [0.32, 6.3], [0, 6.9]] as const).map(([r, y]) => new THREE.Vector2(r, y));
     const water = c3(0.06, 0.5, 0.86);
-    T.add(new THREE.LatheGeometry(pts, 18), water, new THREE.Matrix4().compose(new THREE.Vector3(sx, 13.4, sz), new THREE.Quaternion(), new THREE.Vector3(1.3, 1.3, 0.8)), { glow: c3(0.05, 0.42, 0.8), dayGlow: c3(0.1, 0.62, 1.05) });
-    // (The light that lies on a drop, and the darker foot of it.)
-    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(sx - 1.25, 16.8, sz + 1.75), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5), new THREE.Vector3(0.36, 1.05, 0.1)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
-    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), at(sx + 1.2, 14.7, sz + 1.7).scale(new THREE.Vector3(0.22, 0.22, 0.06)), { glow: c3(6, 8, 9), dayGlow: c3(1.5, 1.6, 1.65) });
-    // (One bead on its way down the front of it, and the one that has just let go.)
-    for (const [bx, by, br] of [[0.7, 18.3, 0.2], [0.95, 16.6, 0.27], [0.2, 12.95, 0.2]] as const)
-      T.add(new THREE.IcosahedronGeometry(br, 1), col("#dff6ff"), at(sx + bx, by, sz + (by > 13.2 ? 1.72 : 0.2)).scale(new THREE.Vector3(0.75, 1.5, 0.5)), { glow: c3(2.2, 3.2, 3.6), dayGlow: c3(1.3, 1.5, 1.6) });
-    F.wall([sx - 2.7, 11.3, sz], [sx + 2.7, 11.3, sz], 1.55, L.dripSign, { cell: 9, glow: c3(1.6, 3.2, 4.2) });
-    for (const x of [sx - 2.2, sx + 2.2]) bar([x, 12.85, sz], [x * 0.5 + sx * 0.5, 13.7, sz], 0.03, iron);
+    T.add(new THREE.LatheGeometry(pts, 18), water, new THREE.Matrix4().compose(new THREE.Vector3(sx, 16.2, sz), new THREE.Quaternion(), new THREE.Vector3(0.55, 0.55, 0.3)), { glow: c3(0.05, 0.42, 0.8), dayGlow: c3(0.1, 0.62, 1.05) });
+    T.add(new THREE.IcosahedronGeometry(1, 1), col("#ffffff"), new THREE.Matrix4().compose(new THREE.Vector3(sx - 0.55, 17.7, sz + 0.72), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5), new THREE.Vector3(0.16, 0.48, 0.06)), { glow: c3(3, 4, 4.5), dayGlow: c3(1.5, 1.6, 1.65) });
+    for (const [z, turn] of [[sz + 0.2, 1], [sz - 0.2, -1]] as const) F.wall([sx - 2.4 * turn, 14.5, z], [sx + 2.4 * turn, 14.5, z], 1.35, L.dripSign, { cell: 9, glow: c3(1.3, 2.6, 3.4) });
     [[19.2, 0.3], [17.4, 0.24], [15.9, 0.18], [14.7, 0.13]].forEach(([y, r]) => T.add(new THREE.IcosahedronGeometry(r!, 1), water, at(-23.82, y!, sz - 1.4).scale(new THREE.Vector3(0.6, 1.5, 1)), { glow: c3(0.3, 1.4, 2.2), dayGlow: c3(0.36, 1.02, 1.3) }));
     if (night) {
-      halos.push({ at: [sx, 17.2, sz + 1.6], size: 8, kind: 0, c: c3(0.03, 0.13, 0.22) });
+      halos.push({ at: [sx, 17.4, sz + 1.2], size: 5, kind: 0, c: c3(0.02, 0.1, 0.17) });
       for (const y of [19.2, 17.4, 15.9]) halos.push({ at: [-23.6, y, sz - 1.4], size: 1.4, kind: 2, c: c3(0.4, 1.2, 1.6) });
     }
   }
@@ -391,9 +411,16 @@ export async function corner(o: CornerOf): Promise<Corner> {
   }
   {
     const hinge = bz(CUTS_AT.panes[1]![0] + CUTS_AT.panes[1]![2]);
-    slab(-24, -20.3, 0.6, fy(CUTS_AT.panes[1]![1]), hinge - 0.22, hinge - 0.02, col("#27324f"));
-    slab(-23.5, -20.8, 4.6, 9.3, hinge - 0.25, hinge + 0.01, col("#cfe4ea"));
-    slab(-20.8, -20.6, 4.6, 5.6, hinge + 0.0, hinge + 0.14, col("#f0b84a"));
+    // (A real door leaf: two stiles, three rails, a tall pane with a bar across it, a brass handle and a kick plate.)
+    const [wood, brass, top] = [col("#1f6f74"), col("#f0b84a"), fy(CUTS_AT.panes[1]![1])];
+    const part = (x0: number, x1: number, y0: number, y1: number, c: THREE.Color = wood, fat = 0.1) => slab(x0, x1, y0, y1, hinge - 0.12 - fat, hinge - 0.12 + fat, c);
+    part(-24, -23.6, 0.6, top);
+    part(-20.7, -20.3, 0.6, top);
+    for (const [y0, y1] of [[0.6, 2.9], [5.6, 5.9], [top - 0.55, top]] as const) part(-23.6, -20.7, y0, y1);
+    part(-23.6, -20.7, 2.9, top - 0.55, col("#bfe0ea"), 0.03);
+    part(-23.4, -23.2, 6.4, top - 0.9, col("#f4fbff"), 0.05);
+    part(-23.4, -20.9, 0.8, 1.5, brass, 0.13);
+    part(-21.15, -20.9, 4.4, 5.5, brass, 0.24);
     ledge([-24, 0, bz(340)], [-24, 0, bz(456)], 0.5, 0.78, 0, 1.2, col("#d9cdb8"));
   }
   await rest();
@@ -542,6 +569,24 @@ export async function corner(o: CornerOf): Promise<Corner> {
   flats([-24, 12, -100], [-24, 12, -190], 12, 2, 10, 8, L.creamBay, 0.7, 5);
   F.wall([-64, 0.5, -100], [-24, 0.5, -100], 11.5, L.white, { cell: 5, tint: CREAM });
   flats([-64, 12, -100], [-24, 12, -100], 12, 2, 10, 3, L.creamBay, 0.7, 5);
+  // Its windows stand out of the wall: a sill and a head of stone round each, a box of flowers under some, a band between the floors.
+  for (const [a, b, n] of [[[-24, 0, -100], [-24, 0, -190], 8], [[-64, 0, -100], [-24, 0, -100], 3]] as [V3, V3, number][]) {
+    for (let f = 0; f < 2; f++)
+      for (let i = 0; i < n; i++) {
+        const [p, r] = [mid(a, b, (i + 0.29) / n), mid(a, b, (i + 0.71) / n)];
+        const y = 12 + f * 10;
+        ledge(p, r, y + 1.95, y + 2.3, 0, 0.55, STONE);
+        ledge(p, r, y + 7.9, y + 8.35, 0, 0.35, STONE);
+        if ((i + f * 2) % 3 === 0) {
+          const [u, v] = [mid(a, b, (i + 0.33) / n), mid(a, b, (i + 0.67) / n)];
+          ledge(u, v, y + 1.1, y + 1.95, 0.05, 0.75, col("#c06a4a"));
+          const out = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().cross(up).multiplyScalar(0.8);
+          C.wall([u[0] + out.x, y + 1.8, u[2] + out.z], [v[0] + out.x, y + 1.8, v[2] + out.z], 1.15, K.bush, { cell: 9, sway: [0.02, 0.03], k: 1.15 });
+        }
+      }
+    ledge(a, b, 11.55, 12.05, 0, 0.6, STONE);
+    ledge(a, b, 21.8, 22.15, 0, 0.3, STONE);
+  }
   [4, 2, 5].forEach((k, i) => F.wall([-52 + i * 4, 3.4, -99.9], [-49.6 + i * 4, 3.4, -99.9], 3.4, L.posters[k]!, { cell: 5 }));
   box(-25.1, -23.6, 31.6, 33, -190, -100, STONE);
   box(-64, -23.6, 31.6, 33, -100.9, -99.6, STONE);
@@ -555,11 +600,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
   F.wall([sx0, 0.5, sz0], [sx0, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
   F.wall([sx0, 0.5, sz1], [sx1, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
   box(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, col("#9a6a48"));
-  box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#f3e6cc"));
-  box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#f3e6cc"));
+  box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#b9a27c"));
+  box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
+  louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
   for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) tube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
   F.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   F.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  F.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  F.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
   awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-4, 0, 0], 1.6, L.awnRed);
   awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 4], 1.6, L.awnRed);
@@ -572,7 +620,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   ball(20, 8, 1, 0.45, paleBulb, { glow: c3(9, 6, 2.6), dayGlow: paleBulb }, 1);
   tube(23.5, -2.5, 11, 13.4, 0.35, 0.35, col("#6a6c72"));
   T.add(new THREE.ConeGeometry(0.7, 0.5, 8), col("#55585e"), at(23.5, 13.9, -2.5));
-  if (night) halos.push({ at: [20, 8, 1], size: 6, kind: 0, c: c3(1.0, 0.62, 0.26) });
+  if (night) halos.push({ at: [20, 8, 1], size: 4, kind: 0, c: c3(0.6, 0.36, 0.14) });
   await rest();
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
   F.quad([11.6, 0.5, 9.8], [13.9, 0.5, 9.8], [13.9, 3.7, 9.0], [11.6, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
@@ -612,6 +660,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   fence([cx0, 0.5, -28], [cx0, 0.5, cz1], 6);
   fence([cx0, 0.5, cz1], [cx1, 0.5, cz1]);
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
+  // (Where the street stops, one sees why: ends.ts.)
+  closedEnds({ slab, bar, col, fence, group, keep, night });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
     tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
@@ -670,10 +720,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   palm(14.6, -182, 27, [2, 0]);
   for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
   for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
-  slung([-24, 16.5, 12], [15, 11.2, 5], 2.2, 12);
-  slung([-13.2, 13.2, -6], [15, 11.2, -3], 1.8, 10);
-  slung([-24, 18, -30], [26, 16, -34], 3, 16);
-  slung([-24, 18.5, -60], [26, 18, -62], 3, 16);
+  slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
+  slung([-24, 18, -30], [26, 16, -34], 3.8, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
   await rest();
@@ -823,7 +871,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   }
   await rest();
   // After dark the cover in the road lets its steam go.
-  if (night) for (const [y, size] of [[1.4, 4], [3.6, 6], [6.4, 8]] as const) halos.push({ at: [-5 + y * 0.12, y, -38], size, kind: 1, c: c3(0.5, 0.5, 0.52) });
+  if (night) for (const [y, size] of [[1.4, 4], [3.6, 6], [6.4, 8]] as const) halos.push({ at: [-5 + y * 0.12, y, -38], size, kind: 1, c: c3(0.14, 0.14, 0.15) });
   const tramHalos: Parameters<typeof dots>[0] = [];
   const tramBeams: Parameters<typeof cones>[0] = [];
   if (night) {
@@ -859,7 +907,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   if (night) {
     // The moon over the water, and stars that wink.
     ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 105, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
-    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 520, kind: 0, c: c3(0.14, 0.17, 0.24) });
+    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 420, kind: 0, c: c3(0.07, 0.09, 0.14) });
     for (let i = 0; i < 140; i++) {
       const [a, e] = [rnd() * TAU, 0.12 + rnd() * 1.2];
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
@@ -882,6 +930,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
+  behind({ night, T, F, halos, farBlock: L.farBlock });
   const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
@@ -895,8 +944,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   far(-260, -150, -640, 120, 1, 80);
   far(-420, -300, -720, 150, 0, 80);
   far(-190, -120, -820, 170, 1, 80);
-  F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.6, 2.3, 1.7) });
-  F.wall([-45, 0, -900], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.6, 2.3, 1.7), tint: c3(1.15, 1.05, 0.95) });
+  F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6) });
+  F.wall([-45, 0, -900], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.15, 1.05, 0.95) });
   box(-88, -52, 262, 276, -944, -906, col("#9fb8c8"));
   tube(-70, -925, 276, 318, 1.6, 0.4, col("#c9cdd2"));
   ball(-70, 319, -925, 2.2, col("#c8423a"), { glow: c3(14, 1.5, 1.0) }, 0);
@@ -973,6 +1022,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(bx - 0.3, bx + 0.3, 2.8, 3.0, bz + 0.3, bz + 1.1, tyre);
     slab(bx - 0.85, bx + 0.85, 2.6, 4.3, bz + 1.3, bz + 3.0, col("#c8423a"));
     slab(bx - 0.88, bx + 0.88, 3.3, 3.6, bz + 1.27, bz + 3.03, col("#f0b84a"));
+    // (A lid, two straps over it, and the stand's mark: a ball.)
+    box(bx - 0.94, bx + 0.94, 4.3, 4.62, bz + 1.22, bz + 3.08, col("#8e2f2a"));
+    for (const x of [bx - 0.5, bx + 0.5]) slab(x - 0.09, x + 0.09, 2.62, 4.68, bz + 1.2, bz + 3.1, col("#20242c"));
+    T.add(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 14).rotateX(Math.PI / 2), col("#f3e6cc"), at(bx, 3.95, bz + 3.04));
+    T.add(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12).rotateX(Math.PI / 2), col("#d9722e"), at(bx, 3.95, bz + 3.08));
     casters.push({ pole: [bx, bz + 2], h: 4.3, r: 1.2 });
     const [sx, sz] = [-10.9, -9];
     for (const z of [sz - 1.5, sz + 1.5]) T.add(new THREE.TorusGeometry(0.55, 0.14, 4, 12).rotateY(Math.PI / 2), tyre, at(sx, 0.7, z));
@@ -994,8 +1048,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(2.0, 1.5, 0.98), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
   // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
@@ -1005,7 +1059,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
   }
   /** Those who walk when the corner is live: out along the way they face and back, the step from how far they have come. */
-  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other. `about.more`: who else is on the street, corner.ts knows.)
+  const about: { more: () => readonly Body2[] } = { more: () => [] };
+  let stands: Body2[] = [];
+  const goers = new Strollers(free, () => [...stands, ...about.more()]);
+  const goerSpot: number[] = [];
   // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
   const byLamp = new Map<number, Person[]>();
   for (const p of cast) (byLamp.get(night ? p.lamp : 0) ?? byLamp.set(night ? p.lamp : 0, []).get(night ? p.lamp : 0)!).push(p);
@@ -1027,7 +1085,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
         // On the road they cross to the other kerb; on a pavement they go 24 ft along it.
         const far = (sp.y ?? 0) === 0 && Math.abs(fx) > 0.7 ? Math.max(6, (fx > 0 ? 9.5 - sp.x : sp.x + 9.5) / Math.abs(fx)) : 24;
         const stride = strideOf(sp.look);
-        goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
+        goerSpot.push(spots.indexOf(sp));
+        goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
       });
   }
   for (const [i, list] of byLamp) {
@@ -1073,7 +1132,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const groundLight = { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
+  const groundLight = { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
   group.add(
     await ground(
       {
@@ -1086,11 +1145,16 @@ export async function corner(o: CornerOf): Promise<Corner> {
         casters,
         lamps,
         spills: [
+          // (Under each lamp a warm pool, and one where a string of bulbs crosses the road: he walks from light to light.)
+          { at: [-8.5, 4], rx: 15, rz: 13, c: c3(2.3, 1.42, 0.62) },
+          { at: [8.5, -46], rx: 15, rz: 13, c: c3(2.3, 1.42, 0.62) },
+          { at: [-1, -22], rx: 14, rz: 9, c: c3(1.35, 0.84, 0.37) },
+          { at: [-3, -66], rx: 15, rz: 9, c: c3(1.35, 0.84, 0.37) },
           { at: [-20, 12], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, -8], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, 2], rx: 7, rz: 6, c: c3(1.19, 0.91, 0.56) },
           // (Light falls out of every door that will open, the color of its shop.)
-          { at: [-20, -50.5], rx: 8, rz: 8, c: c3(0.91, 0.98, 1.05) },
+          { at: [-19.5, -51], rx: 9.5, rz: 9.5, c: c3(1.75, 1.0, 0.6) },
           { at: [-20.5, -62], rx: 7, rz: 3.2, c: c3(1.5, 1.1, 0.6) },
           { at: [-20, -32], rx: 7, rz: 5.5, c: c3(0.6, 1.0, 1.3) },
           { at: [-20.5, -39.4], rx: 7.5, rz: 2.6, c: c3(0.5, 1.2, 1.7) },
@@ -1111,12 +1175,30 @@ export async function corner(o: CornerOf): Promise<Corner> {
       rest,
     ),
   );
-  group.add(sea({ n: u.n, t: u.t, sun: H.sun, sunC: c3(5, 3.4, 1.9), moon, moonC: c3(0.75, 0.85, 1.05), dayNear: c3(0.1, 0.36, 0.4), dayFar: c3(0.95, 0.74, 0.56), nightNear: c3(0.012, 0.03, 0.06), nightFar: c3(0.03, 0.05, 0.1) }, keep));
   group.add(
-    sky(
-      night
-        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
-        : { low: c3(1.15, 0.86, 0.62), mid: c3(0.46, 0.64, 0.98), high: c3(0.11, 0.3, 0.84), orb: SUN, orbC: c3(3.2, 2.1, 1.1), orbSize: 0.0011, stars: 0, band: 0.13 },
+    bay(
+      {
+        n: u.n,
+        t: u.t,
+        sun: H.sun,
+        sunC: c3(5, 3.4, 1.9),
+        // The lights over the water, each with its streak: the arena's band, two of its masts, the lighthouse, downtown, the moon, the buoy's shore.
+        streaks: [
+          { at: [215, -1300], wide: 0.03, c: c3(0.1, 0.52, 0.46) },
+          { at: [451, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
+          { at: [-21, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
+          { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
+          { at: [-160, -1250], wide: 0.03, c: c3(0.22, 0.17, 0.09) },
+          { at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) },
+        ],
+      },
+      keep,
+    ),
+  );
+  group.add(
+    coralSky(
+      skyOf(night, SUN, MOON),
+      u.t,
       keep,
     ),
   );
@@ -1130,6 +1212,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   group.add(F.mesh(wallTex, "solid", keep, u));
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(group, STREET);
   await rest();
   // Smoke off the grill by day and night; the lamps' glow and the light in the air after dark.
   const smoke: Parameters<typeof dots>[0] = [];
@@ -1137,7 +1221,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: night ? c3(0.5, 0.36, 0.22) : c3(1.3, 1.2, 1.1), rise: 4 });
   await rest();
   // (Out of the lid in the road, after dark.)
-  if (night) for (let i = 0; i < 26; i++) smoke.push({ at: [LID.x + 0.9 * Math.sin(i * 2.4), 0.2, LID.z + 0.9 * Math.cos(i * 2.4)], size: 4 + (i % 4), kind: 1, c: c3(0.6, 0.55, 0.52), rise: 7 + (i % 5) * 1.6 });
+  if (night) for (let i = 0; i < 26; i++) smoke.push({ at: [LID.x + 0.9 * Math.sin(i * 2.4), 0.2, LID.z + 0.9 * Math.cos(i * 2.4)], size: 4 + (i % 4), kind: 1, c: c3(0.16, 0.15, 0.15), rise: 7 + (i % 5) * 1.6 });
   group.add(dots(smoke, keep, u.t, false));
   const neon = neonT.mesh(keep, u.n);
   const leaf = new THREE.Group();
@@ -1197,9 +1281,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 3.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
+  const stood: [number, number][] = [...life.sits, ...Object.values(MORE_AT).map(([x, , z]): [number, number] => [x, z]), ...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])];
+  stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
   const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];
@@ -1207,32 +1293,25 @@ export async function corner(o: CornerOf): Promise<Corner> {
   return {
     group,
     lights: [key, fill, back],
+    about,
+    strollers: goers,
     walkers: (t) => [
-      ...goers.map((w): [number, number] => {
-        const m = (w.off + w.pace * t) % (2 * w.far);
-        const along = m < w.far ? m : 2 * w.far - m;
-        return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
-      }),
+      ...goers.at(),
       ...life.movers(t),
       ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const d = w.off + w.pace * t;
-        const m = d % (2 * w.far);
-        const [along, back] = m < w.far ? [m, false] : [2 * w.far - m, true];
-        const [x, z] = [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
-        // (They slow into the turn and out of it over about a third of a second.)
-        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
-        w.figs.walker(w.i, x, z, w.turn + (back ? Math.PI : 0), d / w.stride, how);
+      goers.step(t);
+      for (const [k, [x, z]] of goers.at().entries()) {
+        const spot = goerSpot[k]!;
         if (under) {
-          const r = 1.7 * spots[w.spot]!.look.size;
-          const y = (spots[w.spot]!.y ?? 0) + 0.05;
-          under.setXYZ(w.spot * 4, x - r, y, z + r);
-          under.setXYZ(w.spot * 4 + 1, x + r, y, z + r);
-          under.setXYZ(w.spot * 4 + 2, x + r, y, z - r);
-          under.setXYZ(w.spot * 4 + 3, x - r, y, z - r);
+          const r = 1.7 * spots[spot]!.look.size;
+          const y = (spots[spot]!.y ?? 0) + 0.05;
+          under.setXYZ(spot * 4, x - r, y, z + r);
+          under.setXYZ(spot * 4 + 1, x + r, y, z + r);
+          under.setXYZ(spot * 4 + 2, x + r, y, z - r);
+          under.setXYZ(spot * 4 + 3, x - r, y, z - r);
           under.needsUpdate = true;
         }
       }
@@ -1284,7 +1363,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + Object.keys(MORE_AT).length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
     swaps,
-    stood: [...life.sits, ...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    stood,
   };
 }
 

@@ -3,6 +3,7 @@
  * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
  */
 import * as THREE from "three";
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
@@ -150,11 +151,12 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
 }
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
-const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[] }) => new THREE.ShaderMaterial({
+const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]; look: number[] }) => new THREE.ShaderMaterial({
   vertexColors: true,
   ...(live ? { defines: { WALK: "", MANY: live.at.length } } : {}),
   uniforms: {
-    ...(live ? { at: { value: live.at }, body: { value: live.body } } : {}),
+    ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look } } : {}),
+    uGhost: GHOST,
     key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
     fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) }, mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
   },
@@ -164,19 +166,32 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   #ifdef WALK
   // at: x, z, turn, phase. body: width, height, the ground under them, how much of the step (0 stands).
   uniform vec4 at[MANY]; uniform vec4 body[MANY];
+  // How far his head is turned.
+  uniform float look[MANY];
   attribute vec2 aWho;
   void bend(inout vec3 p, inout vec3 n, float cy, float cz, float a) {
     float c = cos(a), k = sin(a);
     p.yz = vec2(cy + (p.y - cy) * c + (p.z - cz) * k, cz - (p.y - cy) * k + (p.z - cz) * c);
     n.yz = vec2(n.y * c + n.z * k, n.z * c - n.y * k);
   }
+  void round_(inout vec3 p, inout vec3 n, float cz, float a) {
+    float c = cos(a), k = sin(a);
+    p.xz = vec2(p.x * c + (p.z - cz) * k, cz - p.x * k + (p.z - cz) * c);
+    n.xz = vec2(n.x * c + n.z * k, n.z * c - n.x * k);
+  }
   void walk(inout vec3 p, inout vec3 n) {
     int i = int(aWho.x + 0.5);
     vec4 me = at[i], be = body[i];
     float k = be.w;
+    round_(p, n, 0.1, look[i] * smoothstep(4.92, 5.16, position.y) * step(abs(aWho.y), 0.5));
     if (k > 0.0) {
       float limb = aWho.y, t = fract(me.w + (limb > 0.0 ? 0.5 : 0.0));
-      if (abs(limb) > 1.5) bend(p, n, 4.72, 0.1, -0.6 * k * cos(6.28318 * t));
+      if (abs(limb) > 1.5) {
+        // (An arm swings from the shoulder a little after the leg, and its elbow gives as it comes forward.)
+        float sw = cos(6.28318 * (t - 0.04));
+        bend(p, n, 3.74, -0.04, k * (0.16 + 0.34 * max(0.0, -sw)) * smoothstep(3.92, 3.6, position.y));
+        bend(p, n, 4.72, 0.1, -0.5 * k * sw);
+      }
       else if (abs(limb) > 0.5) {
         // On the ground the ankle goes straight back at an even pace; in the air the leg swings through with its knee bent.
         float u = clamp(t * 2.0 - 1.0, 0.0, 1.0), up = sin(3.14159 * pow(u, 0.9));
@@ -188,6 +203,8 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
       // Never higher than the leg that stands lets them be.
       p.y -= ${LEG.toFixed(3)} * (1.0 - cos(asin(${SWING.toFixed(3)} * k * (1.0 - 4.0 * mod(me.w, 0.5)))));
     }
+    // His shoulders go against his hips.
+    round_(p, n, 0.0, 0.11 * k * cos(6.28318 * me.w) * smoothstep(3.2, 4.4, position.y) * (1.0 - smoothstep(4.9, 5.2, position.y)));
     p *= be.xyx;
     n = normalize(n / be.xyx);
     float c = cos(me.z), s = sin(me.z);
@@ -210,11 +227,12 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
     gl_Position = projectionMatrix * viewMatrix * w;
   }`,
   fragmentShader: `
+  ${GHOST_HEAD}
   uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
   varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
   void main() {
     float near = distance(cameraPosition, vW);
-    if (near < fade.x) discard;
+    if (near < fade.x) discard;${ghostBody("(viewMatrix * vec4(vW, 1.0)).xyz")}
     vec3 n = normalize(vN);
     vec3 v = normalize(cameraPosition - vW);
     vec3 c = vC * (shade + keyC * smoothstep(-0.4, 0.7, dot(n, vL)) * vK);
@@ -238,15 +256,17 @@ export class CityFigures {
   readonly group = new THREE.Group();
   private at: THREE.Vector4[] = [];
   private body: THREE.Vector4[] = [];
+  private look: number[] = [];
   constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live = false, made?: THREE.BufferGeometry) {
     const moves = live && !!light;
     for (const s of list) {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
       this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
+      this.look.push(0);
     }
     const g = keep(made ?? CityFigures.shape(list, night, moves));
-    const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body, look: this.look } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
     mesh.castShadow = mesh.receiveShadow = !moves;
     // (They are wherever the numbers put them.)
     mesh.frustumCulled = !moves;
@@ -288,6 +308,10 @@ export class CityFigures {
     this.at[i]?.set(x, z, turn, Math.max(0, phase));
     const b = this.body[i];
     if (b) b.w = phase < 0 ? 0 : how;
+  }
+  /** How far his head is turned (radians, + to his left). */
+  glance(i: number, yaw: number) {
+    if (i < this.look.length) this.look[i] = yaw;
   }
   /** How high he stands (feet): on a pavement or beside it. */
   lift(i: number, y: number) {
