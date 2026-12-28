@@ -13,6 +13,7 @@ import type { Ent, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { has, want } from "../../athlete/packs";
 import type { Guest } from "./court3d";
 import { standIn, type HoopShot } from "./pregame/basketball-show";
+import { benchLook } from "./scene-faces";
 
 /** A basket that went in while he sat: which team, how many points, and when in the scene (0…1). */
 export interface AsidePlay {
@@ -178,12 +179,17 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
     return { at, look, men: 0.78, down: 0, ball: true };
   };
 
+  let now = 0;
+  const onFace = { baskets: plays.map((p) => ({ at: p.u * T, ours: p.team === a.team })), cheers: a.cheers.map((c) => c * T), up: a.back ? up : null };
   return {
     T: Infinity,
     view,
     cues,
     cam,
+    // (The lead as the board has it: nothing on his face against what is happening.)
+    faces: () => new Map([[me.i, { f: benchLook(now, { ...onFace, lead: sim.score[a.team] - sim.score[a.team ? 0 : 1] }), ball: true }]]),
     step(t) {
+      now = t;
       const face = -Math.PI / 2;
       const w = a.back ? smooth((t - up - RISE) / WALK) : 0;
       const w2 = a.back ? smooth((t + 0.02 - up - RISE) / WALK) : 0;

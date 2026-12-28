@@ -108,7 +108,8 @@ export class Face {
   private late: { t: number; f: Features } | null = null;
   private readonly clav: readonly [THREE.Vector3, THREE.Vector3];
 
-  constructor(readonly ath: Athlete, private readonly seed = 0) {
+  /** `moves` false: the face alone, nothing done to his head or shoulders. */
+  constructor(readonly ath: Athlete, private readonly seed = 0, private readonly moves = true) {
     ath.root.traverse((o) => {
       const p = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.["face"] as Paint | undefined;
       if (p?.lips && !this.paints.includes(p)) this.paints.push(p);
@@ -118,6 +119,10 @@ export class Face {
   /** From now on he looks like that, `k` of it. */
   feels(m: Mood, k = 1) {
     (this.mood = m), (this.want = lookOf(m, k)), (this.late = null);
+  }
+  /** Any face at all (a scene's own). */
+  wears(f: Partial<Features>) {
+    (this.want = { ...NONE, ...f }), (this.late = null);
   }
   /** Somebody else says something: he takes it in, a moment later. Never with his mouth open. */
   listens(m: Mood, k = 0.5) {
@@ -146,6 +151,7 @@ export class Face {
       if (shakes) k.lips.x = clamp(k.lips.x + 0.12 * shakes, 0, 1);
     }
     // Head and shoulders, over whatever they do already.
+    if (!this.moves) return;
     const { bones, H } = this.ath;
     _q.setFromEuler(_e.set(n.down + 0.03 * w * Math.sin(t * 3.1) + 0.012 * shakes, n.turn + 0.03 * w * Math.sin(t * 1.9 + 1), n.tip, "YXZ"));
     bones[BI.head]!.quaternion.multiply(_q);

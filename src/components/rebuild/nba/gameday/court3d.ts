@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { SceneFaces } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
@@ -2655,6 +2656,7 @@ export class Court3D {
 
   /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
   private staged: ShowCam | null = null;
+  private readonly faces = new SceneFaces();
   /** Whether this phone draws the arcade building well enough for one. */
   get canStage() {
     return !!this.arc && !!this.arena && this.quality <= 1;
@@ -2673,12 +2675,16 @@ export class Court3D {
     }
     this.frame(view, kits, dt, -1);
     this.staged = null;
+    const looks = shot.faces?.();
+    if (looks) this.faces.apply(looks, this.rigs, cam.ball ? this.shown : null, dt, cut);
+    else if (cut) this.faces.clear();
   }
   cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number; from?: number }) {
     if (has(move, "nba")) this.rigs[Number(id)]?.scene(move as Move, o);
   }
   /** It is over, seen or skipped: the game opens as it would have without it. */
   sceneOver() {
+    this.faces.clear();
     for (const r of this.rigs) r.cut();
     this.snap = true;
     this.intro = -1;
