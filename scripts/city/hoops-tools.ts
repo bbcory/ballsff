@@ -4,20 +4,20 @@
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
 import * as THREE from "three";
-import { at, chunk, col, cones, dots, People, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
+import { coralSky } from "./coral-sky";
+import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
+import { at, chunk, col, cones, dots, People, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 
 export const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 export const SUN: V3 = [0.42, 0.29, -0.86];
-export const MOON: V3 = [0.06, 0.125, -0.99];
-const DAY = { sunC: c3(2.7, 1.85, 1.05), shade: c3(0.2, 0.25, 0.41), top: c3(0.15, 0.2, 0.33), haze: c3(1.0, 0.86, 0.74) };
-const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095) };
-const FAR = { thick: 0.0003, clear: 180 };
+export const MOON: V3 = [0.36, 0.3, -0.88];
 
 /** The lights of a place, and everything it is built with. */
 export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
@@ -31,7 +31,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
-  const bulb = c3(7, 4.6, 2.0);
+  const bulb = LAMP.bulb;
   const paleBulb = c3(0.95, 0.9, 0.78);
 
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
@@ -142,7 +142,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
         C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], [K.pennant[0], K.pennant[1], K.pennant[2], K.pennant[3]], { tint: cloth[i % 4]!, cell: 9, sway: [0.09, 0.09], k: 1.2 });
       } else {
         ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: bulb, dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: 1.5, kind: 0, c: c3(0.9, 0.55, 0.2) });
+        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -154,11 +154,11 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
     bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
-    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) });
+    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
     if (night) {
-      halos.push({ at: [lx, 12.4, z], size: 7, kind: 0, c: c3(1.0, 0.66, 0.3) });
+      halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
@@ -241,6 +241,7 @@ export interface Place {
   /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean };
   /** Where one looks from and to, on its side and upright. */
   cam: { wide: View; tall: View };
 }
@@ -283,8 +284,8 @@ export async function finishPlace(k: Tools, o: {
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(2.0, 1.5, 0.98), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   const by = <A,>(list: readonly A[], where: (a: A) => [number, number]) => {
     const m = new Map<number, A[]>();
@@ -301,7 +302,11 @@ export async function finishPlace(k: Tools, o: {
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
   for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
-  const goers: { figs: CityFigures; i: number; spot: number; at: Spot; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
+  const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
+  let stands: Body2[] = [];
+  const goers = new Strollers((x, z) => about.may(x, z), () => [...stands, ...about.more()]);
+  const goerSpot: number[] = [];
   // (One at a time: built all at once they were a stutter for whoever walks meanwhile.)
   const few = <A,>(m: Map<number, A[]>, n: number) => [...m].flatMap(([i, list]) => Array.from({ length: Math.ceil(list.length / n) }, (_, j) => [i, list.slice(j * n, j * n + n)] as const));
   for (const [i, list] of few(by(spots, (q) => [q.x, q.z]), o.live ? 1 : 99)) {
@@ -312,7 +317,8 @@ export async function finishPlace(k: Tools, o: {
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
         const stride = strideOf(sp.look);
-        goers.push({ figs, i: j, spot: spots.indexOf(sp), at: sp, far: 24, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: k.rnd() * 24 });
+        goerSpot.push(spots.indexOf(sp));
+        goers.add({ figs, i: j, x: sp.x, z: sp.z, turn: sp.turn, far: 24, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: k.rnd() * 24 });
       });
   }
   const crowds: [People, boolean][] = [];
@@ -343,21 +349,16 @@ export async function finishPlace(k: Tools, o: {
   group.add(
     await ground(
       { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
-      { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
       o.rest,
     ),
-    sky(
-      night
-        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
-        : { low: c3(1.15, 0.86, 0.62), mid: c3(0.46, 0.64, 0.98), high: c3(0.11, 0.3, 0.84), orb: SUN, orbC: c3(3.2, 2.1, 1.1), orbSize: 0.0011, stars: 0, band: 0.13 },
-      keep,
-    ),
+    coralSky(skyOf(night, SUN, MOON), u.t, keep),
   );
   if (night) {
     k.ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 105, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
-    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 520, kind: 0, c: c3(0.14, 0.17, 0.24) });
+    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 420, kind: 0, c: c3(0.07, 0.09, 0.14) });
     for (let i = 0; i < 140; i++) {
       const [a, e] = [k.rnd() * TAU, 0.12 + k.rnd() * 1.2];
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + k.rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
@@ -372,11 +373,13 @@ export async function finishPlace(k: Tools, o: {
   if (halos.length) group.add(dots(halos, keep, u.t));
   if (beams.length) group.add(cones(beams, keep, u.t, 0.2));
   for (const m of o.more ?? []) group.add(m);
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : 3.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? o.key : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
+  const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
@@ -384,25 +387,18 @@ export async function finishPlace(k: Tools, o: {
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
-    stood: [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])],
-    walkers: (t) =>
-      goers.map((w): [number, number] => {
-        const m = (w.off + w.pace * t) % (2 * w.far);
-        const along = m < w.far ? m : 2 * w.far - m;
-        return [w.at.x + Math.sin(w.at.turn) * along, w.at.z + Math.cos(w.at.turn) * along];
-      }),
+    stood,
+    about,
+    walkers: () => goers.at(),
     counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const d = w.off + w.pace * t;
-        const m = d % (2 * w.far);
-        const [along, turned] = m < w.far ? [m, false] : [2 * w.far - m, true];
-        const [x, z] = [w.at.x + Math.sin(w.at.turn) * along, w.at.z + Math.cos(w.at.turn) * along];
-        w.figs.walker(w.i, x, z, w.at.turn + (turned ? Math.PI : 0), d / w.stride, Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace)));
-        const r = 1.7 * w.at.look.size;
-        const y = (w.at.y ?? 0) + 0.05;
-        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], j) => under.setXYZ(w.spot * 4 + j, x + dx!, y, z + dz!));
+      goers.step(t);
+      for (const [k, [x, z]] of goers.at().entries()) {
+        const [spot, at] = [goerSpot[k]!, spots[goerSpot[k]!]!];
+        const r = 1.7 * at.look.size;
+        const y = (at.y ?? 0) + 0.05;
+        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], j) => under.setXYZ(spot * 4 + j, x + dx!, y, z + dz!));
         under.needsUpdate = true;
       }
       for (const [p, play] of crowds) p.tick(t, play ? 0.78 : 0.05, 0);

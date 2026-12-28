@@ -14,14 +14,36 @@ const smooth = (x: number) => {
 };
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const he = { x: 0, y: 0, z: 0, on: false };
+/** Him: where he stands, and how fast he goes (feet a second). */
+export const he = { x: 0, y: 0, z: 0, vx: 0, vz: 0, at: 0, on: false };
 const talks = new Set<string>();
 /** Where he stands (his feet), once a picture. */
-export const him = (x: number, y: number, z: number) => void Object.assign(he, { x, y, z, on: true });
+export const him = (x: number, y: number, z: number) => {
+  const now = performance.now() / 1000;
+  const dt = now - he.at;
+  // (Put somewhere else he didn't walk there.)
+  const far = Math.hypot(x - he.x, z - he.z);
+  const k = he.on && dt > 0.001 && dt < 0.3 && far < 4 ? 1 : 0;
+  if (dt > 0.001 || !he.on) [he.vx, he.vz, he.at] = [k * (he.vx + ((x - he.x) / dt - he.vx) * 0.35) || 0, k * (he.vz + ((z - he.z) / dt - he.vz) * 0.35) || 0, now];
+  Object.assign(he, { x, y, z, on: true });
+};
 /** He is somewhere else: nobody looks for him. */
 export const gone = () => void (he.on = false);
 /** Somebody begins or ends saying something. */
 export const says = (id: string, on: boolean) => void (on ? talks.add(id) : talks.delete(id));
+
+/** Where each of those who are talking has their head. */
+const mouths = new Map<string, { x: number; z: number }>();
+/** Whoever is talking right by (x, z). */
+export function speaker(x: number, z: number): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let far = 14;
+  for (const [id, m] of mouths) {
+    const d = Math.hypot(m.x - x, m.z - z);
+    if (talks.has(id) && d < far) [best, far] = [m, d];
+  }
+  return best;
+}
 
 /** From how far he is noticed, how far round a head goes for him, and up or down. */
 export const SEES = { far: 17, close: 9, round: 1.2, up: 0.42, behind: 1.9 };
@@ -116,6 +138,7 @@ export class Notice {
     const far = Math.hypot(dx, dz);
     const round = near(Math.atan2(dx, dz) - face) - o.look;
     const speaks = talks.has(this.id);
+    if (speaks) mouths.set(this.id, { x: head.x, z: head.z });
     const on = this.att.step(dt, far, he.on && Math.abs(round) < SEES.behind && far > 1.2, speaks);
     // (A head has weight: it sets off, goes, and arrives. A spring that doesn't swing over.)
     const [ty, tp] = on ? [clamp(round, -SEES.round, SEES.round), clamp(Math.atan2(he.y + 5.9 - head.y, Math.max(2, far)), -SEES.up, SEES.up)] : [0, 0];

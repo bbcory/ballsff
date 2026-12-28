@@ -81,7 +81,7 @@ export const wears = (o: Outfit, p: Piece): boolean => Object.entries(p.set).eve
 /** His clothes with a piece put on. (Socks show with shorts only; boots and joggers need none said.) */
 export const puton = (o: Outfit, p: Piece): Outfit => (p.drip ? dripOn(o, p.drip) : { ...o, ...p.set });
 /** On the street, at DRIP SHOP's door and walking at it: in he goes. `way` is where he walks (0 looks toward +z, -PI/2 at the shop fronts). */
-export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < -21.6 && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.55;
+export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < -21.6 && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.7;
 /** In the room, on the mat in the doorway and walking out of the picture: out he goes. */
 export const goesOut = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && Math.abs(x) < 2.4 && z > -0.9 && Math.cos(way) > 0.55;
 /** The camera for the room: fixed, from the door's side; further back and higher when the phone is upright. */

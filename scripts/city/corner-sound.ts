@@ -5,13 +5,19 @@
  */
 import { dice, making, RATE, TAKES, type SoundId } from "@/components/rebuild/gameday/audio/bodies";
 import { Keeper } from "@/components/rebuild/gameday/audio/keeper";
+import { volumeOf } from "@/components/rebuild/gameday/audio/volumes";
+import { footfall, TAKES_OF_A_STEP, type Floor } from "./city-steps";
 import * as M from "./corner-makers";
 import { CornerPlan, PLACE, type Cue, type Thing } from "./corner-plan";
 
 /** Milliseconds of making between two breaths, and seconds that are planned ahead. */
 const SLICE = 4;
 const AHEAD = 0.7;
-const LOUD = 2.6;
+/** The street as a bed, about 45 dB under full (Cory's background): it was 19 dB over that. The "Background" slider turns this. */
+const LOUD = 0.29;
+/** His steps and the doors, close to him, a little under soft: the "Game" slider turns these. */
+const STEP = 0.07;
+const DOOR = 0.2;
 type Maker = (r: ReturnType<typeof dice>) => M.Making;
 const ready = (id: SoundId, take: number): Maker => () => making(id, take);
 /** What there is of each, and how many kinds. */
@@ -66,6 +72,8 @@ const DAY_ONLY = new Set<string>(["gull", "child"]);
 interface Desk {
   ctx: AudioContext;
   out: GainNode;
+  /** What he does himself: his steps and doors. Past the street's own loudness, and with a slider of its own. */
+  near: GainNode;
   street: GainNode;
   /** Everything of the day goes through one, everything of the night through the other; what belongs to both, to `street`. */
   hour: { day: GainNode; night: GainNode };
@@ -142,6 +150,10 @@ export class CornerSound {
     const b = i === undefined ? null : this.buffer(d, `${what}:${i}`);
     if (!b || i === undefined) return;
     this.lived.set(what, i);
+    if (what === "door") {
+      this.close(d, b, DOOR, 0);
+      return void (globalThis as { __corner?: unknown[] }).__corner?.push([+d.ctx.currentTime.toFixed(2), "door", DOOR, 0]);
+    }
     const src = d.ctx.createBufferSource();
     src.buffer = b;
     src.playbackRate.value = 0.96 + Math.random() * 0.08;
@@ -150,6 +162,37 @@ export class CornerSound {
     (globalThis as { __corner?: unknown[] }).__corner?.push([+d.ctx.currentTime.toFixed(2), what, LIFE[what].vol, pan]);
   }
   private lived = new Map<Life, number>();
+  /** His foot comes down (city-steps.ts says when, from the foot itself). */
+  foot(floor: Floor, hard: number, pan: number) {
+    const d = this.desk;
+    if (!d) return;
+    // (Never the same one twice running.)
+    this.trod = (this.trod + 1 + Math.floor(Math.random() * (TAKES_OF_A_STEP - 1))) % TAKES_OF_A_STEP;
+    const key = `${floor}:${this.trod}`;
+    let b = this.soles.get(key);
+    if (!b) {
+      const o = footfall(floor, this.trod);
+      b = d.ctx.createBuffer(1, o.length, RATE);
+      b.copyToChannel(o, 0);
+      this.soles.set(key, b);
+    }
+    this.close(d, b, STEP * (0.55 + 0.45 * hard), pan);
+    (globalThis as { __corner?: unknown[] }).__corner?.push([+d.ctx.currentTime.toFixed(2), `step:${floor}`, +hard.toFixed(2), pan]);
+  }
+  private trod = 0;
+  private soles = new Map<string, AudioBuffer>();
+  private close(d: Desk, b: AudioBuffer, vol: number, pan: number) {
+    const [src, g] = [d.ctx.createBufferSource(), d.ctx.createGain()];
+    src.buffer = b;
+    src.playbackRate.value = 0.95 + Math.random() * 0.1;
+    g.gain.value = vol;
+    const side = d.ctx.createStereoPanner ? d.ctx.createStereoPanner() : null;
+    if (side) side.pan.value = pan;
+    const last = src.connect(g);
+    (side ? last.connect(side) : last).connect(d.near);
+    src.addEventListener("ended", () => g.disconnect());
+    src.start();
+  }
   /** The page is left. */
   gone() {
     this.off();
@@ -157,6 +200,7 @@ export class CornerSound {
     this.keeper = this.unlisten = null;
     this.made.clear();
     this.bufs.clear();
+    this.soles.clear();
     this.line = [];
     this.now = null;
   }
@@ -247,8 +291,11 @@ export class CornerSound {
     }
     low.connect(stop).connect(out).connect(ctx.destination);
     out.gain.value = 0;
-    out.gain.setTargetAtTime(LOUD, ctx.currentTime, 0.35);
-    const desk: Desk = { ctx, out, street, hour: { day, night }, loops: new Map(), zero: ctx.currentTime };
+    out.gain.setTargetAtTime(LOUD * volumeOf("bed"), ctx.currentTime, 0.35);
+    const near = ctx.createGain();
+    near.gain.value = volumeOf("game");
+    near.connect(ctx.destination);
+    const desk: Desk = { ctx, out, near, street, hour: { day, night }, loops: new Map(), zero: ctx.currentTime };
     this.plan = new CornerPlan(Math.random);
     this.hours(desk, 0);
     return desk;
@@ -267,6 +314,7 @@ export class CornerSound {
     setTimeout(() => {
       for (const s of d.loops.values()) s.stop();
       d.out.disconnect();
+      d.near.disconnect();
       // (Nobody listens: the phone's engine may rest too.)
       if (!this.desk && d.ctx.state === "running") void d.ctx.suspend().catch(() => undefined);
     }, 450);
@@ -320,6 +368,9 @@ export class CornerSound {
     if (!this.wanted || !ctx) return;
     if (this.desk?.ctx !== ctx) this.desk = this.build(ctx);
     const d = this.desk;
+    // (A slider moved meanwhile.)
+    d.out.gain.setTargetAtTime(LOUD * volumeOf("bed"), ctx.currentTime, 0.35);
+    d.near.gain.value = volumeOf("game");
     for (const k of Object.keys(LOOPS) as Loop[]) {
       const l = LOOPS[k];
       if (d.loops.has(k) || (l.night && !this.isNight)) continue;
