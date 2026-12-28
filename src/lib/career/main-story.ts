@@ -27,7 +27,10 @@ export function mainStory(save: CareerSave, history: SeasonLine[], stage: string
   if (stage === "predraft") return { pct: BEFORE.share, chapter: CALL.name };
   if (stage === "college") {
     const done = history.some((h) => h.stage === "college" && h.gp > 0);
-    return done ? { pct: BEFORE.share, chapter: BEFORE.name, waits: "The story goes on at the draft." } : { pct: BEFORE.share / 2, chapter: BEFORE.name };
+    return done
+      ? { pct: BEFORE.share, chapter: "College", waits: "The story goes on at the draft." }
+      : { pct: BEFORE.share / 2, chapter: "College", waits: "Your first college season moves it." };
   }
-  return { pct: fact("commit") ? 4 : 0, chapter: BEFORE.name };
+  // (School's part is called by where he is. The bar never moves by games, so while it stands it says what it waits for.)
+  return fact("commit") ? { pct: 4, chapter: "High school" } : { pct: 0, chapter: "High school", waits: "It moves when you sign with a college." };
 }
