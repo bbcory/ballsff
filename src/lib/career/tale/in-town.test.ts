@@ -31,14 +31,28 @@ beforeEach(() => {
 
 describe("a scene in the town", () => {
   it("only names scenes there are", () => {
-    const all = [...CHAIR.moments, ...FOOTBALL.moments, ...YEARS.moments];
+    const all = [...PACK.moments, ...CHAIR.moments, ...FOOTBALL.moments, ...YEARS.moments];
     for (const id of Object.keys(IN_TOWN)) expect(all.some((m) => m.id === id), id).toBe(true);
   });
-  it("never puts a scene of football's there that the story must have: whoever only plays games misses nothing", () => {
-    for (const m of [...FOOTBALL.moments, ...YEARS.moments].filter((x) => IN_TOWN[x.id])) {
-      expect(m.must, m.id).toBeUndefined();
-      expect(m.when, m.id).toBe("between");
-      expect(m.stage, m.id).toEqual(["pro"]);
+  it("says of a scene the story must have that it is one, and of no other", () => {
+    for (const m of [...PACK.moments, ...CHAIR.moments, ...FOOTBALL.moments, ...YEARS.moments].filter((x) => IN_TOWN[x.id])) expect(!!IN_TOWN[m.id]!.main, m.id).toBe(!!m.must);
+  });
+  it("has something to go to from high school on, in both sports", () => {
+    for (const all of [[...PACK.moments, ...CHAIR.moments], [...FOOTBALL.moments, ...YEARS.moments]]) {
+      const here = all.filter((m) => IN_TOWN[m.id]);
+      for (const stage of ["hs", "predraft", "pro"] as const) expect(here.some((m) => m.stage.includes(stage)), stage).toBe(true);
+      expect(here.filter((m) => m.must).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("two wait at once and no more, one the story turns on before a small one", () => {
+    const q = (id: string) => ({ ...waits.story.queue.at(-1)!, id }) as never;
+    const s = { ...waits, story: { ...waits.story, queue: [q("nba.town.two-chairs"), q("nba.junie.left"), q("nba.town.wall"), q("nba.town.board")] } };
+    expect(waitingInTown(s).map((w) => w.show.id)).toEqual(["nba.town.wall", "nba.town.two-chairs"]);
+  });
+  it("one before the draft that nobody answers has an answer of its own, so that it doesn't wait for ever", () => {
+    for (const m of [...PACK.moments, ...FOOTBALL.moments].filter((x) => IN_TOWN[x.id] && x.stage.includes("predraft") && x.choices)) {
+      expect(m.lapses?.length, m.id).toBeGreaterThan(0);
+      expect(m.choices!.some((c) => c.id === m.lapses![0] && !c.if), m.id).toBe(true);
     }
   });
   it("football: Lou's board has his name once Lou sells it, and \"resting\" under it until somebody orders it again", () => {

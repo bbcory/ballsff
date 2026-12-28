@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { CHAIR_MOMENTS } from "@/lib/career/nba/tale/chair";
+import { PACK as BASKETBALL } from "@/lib/career/nba/tale";
 import { PACK as FOOTBALL } from "@/lib/career/nfl/tale";
 import { YEARS } from "@/lib/career/nfl/tale/years";
 import { IN_TOWN } from "@/lib/career/tale/in-town";
 import type { TaleLine, TaleNow } from "@/lib/career/tale/types";
 import { between, shotOf } from "./street-tale";
 import { PLACES } from "./street-tales";
+import { GUESTS } from "./tale-cast";
 import { BESIDE } from "./ghost";
 import { doorAt, walk } from "./walk-map";
 
 const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, facts: [], story: { cast: {} } }, tale: { people: {} } } as unknown as TaleNow;
-const text = (l: TaleLine) => (typeof l.t === "string" ? l.t : l.t(now));
+/** (Words worked out from a whole career are not made here: who says it is enough.) */
+const text = (l: TaleLine): string => { if (typeof l.t === "string") return l.t; try { return l.t(now); } catch { return "…"; } };
 
-const EVERY = [...CHAIR_MOMENTS, ...FOOTBALL.moments, ...YEARS.moments];
+const EVERY = [...CHAIR_MOMENTS, ...BASKETBALL.moments, ...FOOTBALL.moments, ...YEARS.moments];
 describe("the scenes on the street", () => {
   it("knows the lines it looks elsewhere for by the words they have now", () => {
     const said = EVERY.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]).map((l) => (typeof l.t === "string" ? l.t : ""));
@@ -37,8 +40,17 @@ describe("the scenes on the street", () => {
       expect(p, id).toBeTruthy();
       for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) {
         expect(p.shots[shotOf(p, { id: l.who, t: text(l) })], `${id}: ${l.who}`).toBeTruthy();
-        if (!["narrator", "you", "quade"].includes(l.who)) expect(p.body[l.who], `${id}: ${l.who}`).toBeTruthy();
+        // (On the phone somebody is only heard.)
+        if (!["narrator", "you", "quade"].includes(l.who) && !p.others) expect(p.body[l.who], `${id}: ${l.who}`).toBeTruthy();
       }
+    }
+  });
+  it("bring somebody only for a scene that has a place, somebody who speaks in it", () => {
+    for (const [id, g] of Object.entries(GUESTS)) {
+      const m = EVERY.find((x) => x.id === id)!;
+      expect(IN_TOWN[id], id).toBeTruthy();
+      expect([...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].some((l) => l.who === g.who), id).toBe(true);
+      expect(PLACES[IN_TOWN[id]!.room]!.body[g.who], id).toBeTruthy();
     }
   });
   it("look at people from far enough that they don't thin away as somebody beside the camera", () => {

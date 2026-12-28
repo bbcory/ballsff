@@ -8,17 +8,30 @@
 import type { CareerSave } from "../contract";
 import type { TaleShow } from "./engine";
 
-export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL";
+export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE";
+/** `main`: the main story turns on it, so it comes before the small ones. `night`: its words say it is night (here it waits in the evening; in the career at any time). `text`: read, not held to his ear. */
+export interface InTown { room: TownRoom; line: string; main?: true; night?: true; text?: true }
+/** No more than this many wait at once: a mark over a door stays something to go and see. */
+export const AT_ONCE = 2;
 /** The scenes that have a place in the town: the room, and what is said about it at the door. */
-export const IN_TOWN: Readonly<Record<string, { room: TownRoom; line: string }>> = {
+export const IN_TOWN: Readonly<Record<string, InTown>> = {
   "nba.town.two-chairs": { room: "FRESH CUTS", line: "they're talking about you" },
   "nba.town.quade": { room: "LOU", line: "you're on his TV" },
   "nba.town.board": { room: "LOU", line: "look at the board" },
   "nba.town.earned-back": { room: "LOU", line: "look at the board" },
   "nba.junie.left": { room: "JUNIE", line: "has a question" },
   "nba.eat.asked": { room: "YOUR PLACE", line: "your phone is ringing" },
-  "nba.town.wall": { room: "THE WALL", line: "the painter is waiting" },
-  // Football. (All of them small and his to leave: none is one the story must have.)
+  "nba.town.wall": { room: "THE WALL", line: "the painter is waiting", main: true },
+  // The first years, and the run-up to the draft.
+  "nba.home.two": { room: "LOU", line: "somebody is waiting for you", main: true, night: true },
+  "nba.bell.quick-one": { room: "YOUR PHONE", line: "the newspaper is calling" },
+  "nba.call.parent": { room: "YOUR PHONE", line: "it keeps ringing", main: true, night: true },
+  "nba.call.uncle": { room: "LOU", line: "somebody says he's family", main: true },
+  "nfl.friend.four-minutes": { room: "YOUR PHONE", line: "he sent you a video", text: true },
+  "nfl.friend.saturdays": { room: "YOUR PHONE", line: "he keeps count", main: true, text: true },
+  "nfl.call.booth": { room: "LOU", line: "an agent wants to meet you", main: true },
+  "nfl.call.two-of-everything": { room: "YOUR PHONE", line: "Emory is calling", main: true },
+  // Football, in the league. (All of these small.)
   "nfl.tape.not-him": { room: "FRESH CUTS", line: "your game is on" },
   "nfl.cuts.signature": { room: "FRESH CUTS", line: "the barber wants a favor" },
   "nfl.chairtwo.found": { room: "FRESH CUTS", line: "they're talking about you" },
@@ -30,18 +43,20 @@ export const IN_TOWN: Readonly<Record<string, { room: TownRoom; line: string }>>
 };
 /** An answer given in the town. `pick` is "" where nothing was asked: he has been through it. */
 export interface TownAnswer { sport: string; slot: number; seed: number; id: string; pick: string }
-export interface TownScene { of: Omit<TownAnswer, "id" | "pick">; show: TaleShow; room: TownRoom; line: string }
+export interface TownScene extends InTown { of: Omit<TownAnswer, "id" | "pick">; show: TaleShow }
 type Save = Pick<CareerSave, "sport" | "slot" | "seed" | "story" | "storyMode" | "tale">;
 
 const same = (a: Omit<TownAnswer, "id" | "pick">, s: Save) => a.sport === s.sport && a.slot === s.slot && a.seed === s.seed;
 const tales = (s: Save) => s.story.queue.filter((q): q is TaleShow => "tale" in q);
 
-/** The scenes that wait for him in the town, one for a place. One he has been through there already doesn't wait any more. */
+/** The scenes that wait for him in the town, one for a place and two in all, those the main story turns on first. One he has been through there already doesn't wait any more. */
 export function waitingInTown(save: Save | null | undefined, told: readonly TownAnswer[] = []): TownScene[] {
   const out: TownScene[] = [];
   if (!save || save.storyMode === "off" || !save.tale) return out;
-  for (const show of tales(save)) {
+  const main = (q: TaleShow) => (IN_TOWN[q.id]?.main ? 0 : 1);
+  for (const show of tales(save).sort((a, b) => main(a) - main(b))) {
     const at = IN_TOWN[show.id];
+    if (out.length >= AT_ONCE) break;
     if (at && !out.some((x) => x.room === at.room) && !told.some((a) => a.id === show.id && same(a, save))) out.push({ of: { sport: save.sport, slot: save.slot, seed: save.seed }, show, ...at });
   }
   return out;

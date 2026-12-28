@@ -184,9 +184,9 @@ export const CALL: Moment[] = [
     ],
   }),
   scene("booth", {
-    place: "office", title: "The bad one now", if: all(done("showcase"), not(done("combine"))),
+    place: "office", title: "The bad one now", lapses: ["none"], if: all(done("showcase"), not(done("combine"))),
     lines: [
-      see("A booth at the back of a sandwich place. It's only a first meeting, nothing gets signed. The agent has a folder on the table, shut."),
+      see("Lou's, at the counter. It's only a first meeting, nothing gets signed. The agent has a folder next to the napkins, shut."),
       agent("I take three percent. I like to get that out first, so you don't sit there wondering."),
       agent("Okay, bad news first. I can't get you picked. If somebody tells you they can, make them write it down."),
       iff(kind("deal"), agent("You don't have to like me, by the way. You just need somebody who reads page nine of a contract before you sign it.")),
@@ -197,7 +197,7 @@ export const CALL: Moment[] = [
     ],
     choices: [
       a("first", "He said first round.", [agent("Did he now."), see("They write something on a napkin and turn it face down."), agent("Hang on to that. When it's all over, turn it around and we'll see who was right.")], "call.first-round"),
-      a("shoes", "A shoe deal.", [see("They look under the table at your shoes."), agent("You might get one, sure. Not with the people who made those, I hope.")]),
+      a("shoes", "A shoe deal.", [see("They lean back and look down at your shoes."), agent("You might get one, sure. Not with the people who made those, I hope.")]),
       a("none", "There wasn't one. You're the first.", [agent("Really? Okay. Thanks for being straight with me."), agent("Don't tell the next one that, though. Say you've been talking to people.")]),
     ],
   }),
@@ -373,7 +373,7 @@ export const CALL: Moment[] = [
     lines: [agent("Heard you signed with somebody else. No hard feelings, they're good people."), agent("Do me a favor and read page nine before anything else. And good luck, I mean it.")],
   }),
   scene("two-of-everything", {
-    kind: "phone", title: "Emory Tull", if: all(done("workout"), tullIn),
+    kind: "phone", title: "Emory Tull", lapses: ["depends"], if: all(done("workout"), tullIn),
     lines: [
       tull("Hello, it's Emory. I'm in a parking lot. I've had both my visits, and they were so kind to me that I think it's a no."),
       tull("Are you nervous? About the draft, I mean."),

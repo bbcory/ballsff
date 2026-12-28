@@ -332,8 +332,8 @@ const two: Moment = {
   id: "nba.home.two", thread: "nba.home", kind: "talk", when: "event", end: "fed", stage: HS, place: "gym", must: true,
   if: all(over, ended),
   lines: [
-    act("Outside the gym, Lou's cart is the only light in the lot. Dad's already there with his toolbox at his feet, straight from the yard.", (n) => n.save.story.cast.parent !== "Mom"),
-    act("Outside the gym, Lou's cart is the only light in the lot. Mom's already there with her toolbox at her feet, straight from the yard.", (n) => n.save.story.cast.parent === "Mom"),
+    act("Down the block, Lou's cart is the only light left. Dad's already there with his toolbox at his feet, straight from the yard.", (n) => n.save.story.cast.parent !== "Mom"),
+    act("Down the block, Lou's cart is the only light left. Mom's already there with her toolbox at her feet, straight from the yard.", (n) => n.save.story.cast.parent === "Mom"),
     say(LOU, "Two?"), say(DAD, "Two."),
     say(DAD, "I made it for the second half.", clean), act("A moment.", clean),
     say(DAD, "It was a good half.", all(clean, wonIt(5))), say(LOU, "It's on the house.", all(clean, wonIt(5))), say(DAD, "Since when is anything on the house?", all(clean, wonIt(5))), say(LOU, "First time for everything.", all(clean, wonIt(5))),

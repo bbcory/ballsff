@@ -15,6 +15,7 @@ import { type Arm, setArm, WAYS } from "./stances";
 import { type FullPerson, FULL, wear } from "./people";
 import { PANEL, type Panel, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
+import { GUEST, GUESTS } from "./tale-cast";
 
 const R = Math.PI / 2;
 export const PLACES: Partial<Record<TownRoom, Place>> = {
@@ -26,11 +27,14 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     near: 7.5,
     after: R,
     by: [-5, 7, 8],
-    who: { lou: "lou", quade: "tv" },
-    body: { lou: "city-lou" },
+    // (Whoever has come for it stands beside him: tale-cast.ts.)
+    who: { lou: "lou", quade: "tv", parent: "guest", ray: "guest", agent: "guest" },
+    body: { lou: "city-lou", parent: GUEST, ray: GUEST, agent: GUEST },
     seen: [
       { says: /wiped off Lou's board|back (up )?on the board|writes "resting"|wipes the board around/, shot: "board" },
       { says: /^You have to think about it/, shot: "you" },
+      { says: /^(He thinks|They write something on a napkin|He nods a whole lot|He really is asking|Ray looks over)/, shot: "guest" },
+      { says: /^They lean back and look down/, shot: "guest" },
       { says: /the same (fish|sandwich), I swear|^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
       { says: /^The (big )?screen/, shot: "tv" },
@@ -39,6 +43,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
+      guest: { from: [8, 6.2, -5.2], to: [12.8, 5.5, 2.2], deg: 28 },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
       tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
       // Sideways the board; upright it is Lou's face (the board was just shown, and from it they are turned away).
@@ -100,6 +105,22 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
   },
 };
 
+/** Before his own door, by himself: his phone rings, and he answers it, or reads. Whoever is on it is only heard. */
+PLACES["YOUR PHONE"] = {
+  sign: "YOUR PHONE",
+  mark: [-18.6, 9.4, -31],
+  him: { x: -18.6, z: -31, turn: R - 0.5 },
+  near: 5.5,
+  after: R - 0.5,
+  who: {},
+  others: "you",
+  body: {},
+  shots: {
+    all: { from: [-5, 6.4, -40], to: [-18.6, 5.2, -31], deg: 34, up: { deg: 58 } },
+    you: { from: [-11.6, 6, -26.8], to: [-18.4, 5.5, -31], deg: 36, up: { deg: 54 } },
+  },
+};
+
 /** A phone at the ear: where the right hand is for it (heights), and the thing itself in the hand. */
 const EAR: [number, number, number] = [-0.085, 0.915, 0.05];
 export function phone(ath: Athlete): THREE.Mesh {
@@ -138,6 +159,19 @@ export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
   ath.shape[1] = k > 0 ? "fist" : "easy";
   if (ath.hasFingers) (ath as unknown as { fingers(k: number): void }).fingers(1);
   toEar(ath, k, HIS);
+  inHand(ath, it, k);
+}
+/** The same, read: held before his chest, his head down to it. */
+export function reads(ath: Athlete, it: THREE.Mesh, k: number): void {
+  ath.shape[1] = k > 0 ? "fist" : "easy";
+  if (ath.hasFingers) (ath as unknown as { fingers(k: number): void }).fingers(1);
+  if (k > 0) armTo(ath, 1, { at: [-0.045, 0.715, 0.185], elbow: [-0.6, -1, 0.05], palm: [0.15, 0.45, -1], along: [0.3, 0.85, 0.3] }, k);
+  for (const [b, by] of [[BI.neck, 0.14], [BI.head, 0.24]] as const) ath.bones[b]!.quaternion.premultiply(_down.setFromAxisAngle(_side, by * k));
+  ath.root.updateMatrixWorld(true);
+  inHand(ath, it, k);
+}
+const _down = new THREE.Quaternion(), _side = new THREE.Vector3(1, 0, 0);
+function inHand(ath: Athlete, it: THREE.Mesh, k: number): void {
   // (The other arm hangs: ready to play, as the game has it, its hand floated before his hip.)
   if (k > 0) armTo(ath, 0, WAYS.easy.arms[0], k);
   if (it.parent !== ath.root) ath.root.add(it);
@@ -152,7 +186,7 @@ export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
   it.updateMatrixWorld(true);
 }
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
-export interface Cast { room: TownRoom; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
+export interface Cast { room: TownRoom; /** Made for this scene alone. */ scene?: string; /** Only in the evening. */ night?: true | undefined; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
 const [CREAM, CORAL, SAND, TEAL] = ["#f3e6cc", "#e8735a", "#d8c39a", "#1f8f95"];
 const from = (id: string, more: Partial<FullPerson>): FullPerson => ({ ...FULL.find((p) => p.id === id)!, ...more });
 const CAST: Partial<Record<TownRoom, { at: [number, number, number, number]; who(home: FromHome | null): FullPerson; instead?: string; /** What stands there with them, on the ground. */ with?(): THREE.Object3D }>> = {
@@ -173,8 +207,10 @@ const CAST: Partial<Record<TownRoom, { at: [number, number, number, number]; who
   },
   JUNIE: { at: [13.2, 0.5, -17.5, -R], instead: "city-junie", who: () => { const { tilt: _t, ...p } = from("city-junie", { id: "tale-junie", holds: "dribble" }); return p; } },
 };
-export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D, home: FromHome | null): Promise<Cast | null> {
-  const c = CAST[room];
+export async function cast(s: TownScene, night: boolean, into: THREE.Object3D, home: FromHome | null, guest: FullPerson | null = null): Promise<Cast | null> {
+  const { room } = s, g = GUESTS[s.show.id];
+  if (g && !guest) return null;
+  const c = g ? { at: g.at, who: () => guest!, ...(g.instead ? { instead: g.instead } : {}), ...(g.tools ? { with: toolbox } : {}) } : CAST[room];
   if (!c) return null;
   const p = c.who(home);
   await loadStreet(1, piecesOf(night ? p.night : p.day)).then(loadPrints);
@@ -187,13 +223,25 @@ export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D,
   const thing = c.with?.();
   if (thing) {
     thing.position.set(x, 0.5, z);
-    // (Its front to the wall.)
-    thing.rotation.y = Math.PI;
+    // (Its front to the wall; a box at his feet, on the side away from the counter.)
+    if (g) thing.position.add(new THREE.Vector3(-1.5, 0, 0.6)), (thing.rotation.y = 0.5);
+    else thing.rotation.y = Math.PI;
   }
   into.add(one.ath.root);
-  return { room, ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
+  return { room, ...(g ? { scene: s.show.id } : {}), night: s.night, ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), thing?.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
 }
 
+/** A steel toolbox with a red lid, straight from the yard. */
+function toolbox(): THREE.Object3D {
+  const g = new THREE.Group();
+  for (const [w, h, d, y, c] of [[1.5, 0.55, 0.72, 0.28, "#5d6673"], [1.56, 0.2, 0.78, 0.64, "#c8423a"], [0.7, 0.07, 0.1, 0.86, "#20242c"]] as const) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+    m.position.y = y;
+    m.castShadow = true;
+    g.add(m);
+  }
+  return g;
+}
 /** What a scene has at hand on the street. */
 export interface Props {
   /** His last name. */
@@ -244,7 +292,8 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
       holds: () => k > 0 && k < 1,
     };
   }
-  if (s.show.id === "nba.eat.asked") {
+  if (s.show.id === "nba.eat.asked" || s.room === "YOUR PHONE") {
+    const holds = s.text ? reads : calls;
     // His own phone, up to his ear, and away again when it is over.
     let k = 0, it: THREE.Mesh | null = null, over = false;
     return {
@@ -253,7 +302,7 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
         it ??= phone(ath);
         // (In his hand from the pocket on, not out of the air at his ear.)
         it.visible = k > 0.25;
-        calls(ath, it, k * k * (3 - 2 * k));
+        holds(ath, it, k * k * (3 - 2 * k));
         if (over && k === 0) it.removeFromParent();
       },
       ends: () => void ((over = true), it?.removeFromParent()),
