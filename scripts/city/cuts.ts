@@ -373,7 +373,8 @@ press();
 let going = false;
 sh.getElementById("out")!.addEventListener("click", () => {
   if (going) return;
-  const leave = () => out(cut || !his ? me : undefined);
+  // (Said only after a cut: anything said has him dressed anew on the street, which holds the game.)
+  const leave = () => out(cut ? me : undefined);
   // After a cut the cap stays off, or nobody sees it: until he puts one on again himself.
   const worn = more.own?.wear ?? myOutfit();
   if (!fresh || worn.hat === "none") return leave();

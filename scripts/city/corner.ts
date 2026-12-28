@@ -144,7 +144,7 @@ interface Stand {
   /** All its shaders, asked for together. */
   shaders(): Promise<void>;
   /** The shaders of a room walked into, asked for before the first picture of it (by the light it will have there: the street's is off). */
-  ahead(theirs: THREE.Object3D): Promise<void>;
+  ahead(theirs?: THREE.Object3D): Promise<void>;
   /** The eight in full, if they were left for later. */
   later(rest: () => Promise<void>): Promise<void>;
 }
@@ -279,12 +279,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             a.root.position.copy(ath.root.position);
             a.root.rotation.y = ath.root.rotation.y;
             a.root.updateMatrixWorld(true);
+            takesSun(a.root);
+            sunHim(a.root);
+            // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
+            await shadersOf(r, picture?.target ?? null, a.root, cam, scene);
             home.remove(ath.root);
             man.dispose();
             home.add(a.root);
             [ath, man, body] = [a, m, new Body(a)];
-            takesSun(a.root);
-            sunHim(a.root);
           },
         };
         if (town.on) kept = you;
@@ -567,12 +569,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       for (const job of jobs.splice(0)) await job(rest);
     },
     shaders: () => shadersOf(r, picture?.target ?? null, scene, cam, scene),
-    ahead(theirs) {
+    ahead(theirs = room ?? undefined) {
+      if (!theirs) return Promise.resolve();
       // (The lights are counted as the shaders are asked for, not when they are ready: the street's are off for that moment only.)
       const was = street.visible;
-      street.visible = false;
+      const shown = theirs.visible;
+      [street.visible, theirs.visible] = [false, true];
       const asked = shadersOf(r, picture?.target ?? null, theirs, cam, scene);
-      street.visible = was;
+      [street.visible, theirs.visible] = [was, shown];
       return asked;
     },
     async ready() {
@@ -777,6 +781,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
       sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scene?.room === door ? `${door} · ${tale.scene.line}` : `${door} · walk in, or tap`) : on;
+      // (DRIP SHOP is walked into: its shaders are asked for at its door, or its first picture waits two seconds for them.)
+      if (door === "DRIP SHOP" && shopAsked !== now) ((shopAsked = now), void now.ahead());
       // (A door's sign is also its handle: a tap goes in.)
       sign.style.pointerEvents = door ? "auto" : "none";
       sign.onclick = () => door && enter(door);
@@ -797,7 +803,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     else visit(door as Room);
   };
   /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
-  let home: Home | null = null, homing = false;
+  let home: Home | null = null, homing = false, shopAsked: Stand | null = null;
   const goHome = async () => {
     if (homing) return;
     homing = true;
@@ -1082,7 +1088,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     hand.look(me.yaw);
     Object.assign(town, {
       // (One picture drawn between two of them, whatever the thumb does.)
-      later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))),
+      // (DRIP SHOP's shaders too, asked for and not waited for.)
+      later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))).then(() => void now.ahead()),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.coral = {
