@@ -22,8 +22,9 @@ import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/pla
 import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { aimMet } from "../../aim";
 import { footballBox } from "../../box";
-import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
+import type { FootballPos, GameAsk, GameResult, GameStory, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { RATED, STAR, star } from "@/lib/rebuild/play/rated";
 import { keenOf } from "./keen";
@@ -186,6 +187,8 @@ export class CareerSession {
   private drive = 0;
   /** The drive his last pass play was in, whether a ball came to him in it, and how many before it went by without one. */
   private fedIn = { drive: 0, got: false, without: 0 };
+  /** A quarterback, arcade: whom he threw to, for the story. Read-only on the game. */
+  private threw = new Map<string, { id: string; name: string; passes: number; caught: number; yds: number; td: number }>();
   private inDrive = true;
   private unitDrives = 0;
   private played = false;
@@ -613,6 +616,13 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    if (this.arcade && this.pos === "QB" && (r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== this.me.id) {
+      const id = r.target;
+      const row = this.threw.get(id) ?? { id, name: (this.ask.us.roster as Player[]).find((p) => p.id === id)?.n ?? "", passes: 0, caught: 0, yds: 0, td: 0 };
+      row.passes++;
+      if (r.kind === "pass") (row.caught++, (row.yds += r.yards), (row.td += r.td ? 1 : 0));
+      this.threw.set(id, row);
+    }
     if (r.kind !== "run") {
       const f = this.fedIn, ball = !!report.extra["tgt"];
       this.fedIn = f.drive === this.drive ? { ...f, got: f.got || ball } : { drive: this.drive, got: ball, without: f.drive && !f.got ? f.without + 1 : 0 };
@@ -769,6 +779,12 @@ export class CareerSession {
       out.injury = { what, weeks: 1 + roll.int(4) };
     }
     if (this.ask.goals?.length) out.goals = this.ask.goals.map((g) => (stats[g.k] ?? 0) >= g.v);
+    if (this.arcade) {
+      const story: GameStory = this.threw.size ? { threw: [...this.threw.values()].sort((a, b) => b.passes - a.passes) } : {};
+      const met = this.ask.aim ? aimMet(this.ask.aim, stats, this.pos === "QB" && this.reports.length ? { threw: [], ...story } : undefined) : undefined;
+      if (met !== undefined) story.aim = met;
+      if (Object.keys(story).length) out.story = story;
+    }
     return out;
   }
 

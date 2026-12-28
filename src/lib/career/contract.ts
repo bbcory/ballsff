@@ -394,6 +394,10 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
+  note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   sport: CareerSport;
   mode: GameMode;
   level: Level;
@@ -528,6 +532,31 @@ export interface GameResult {
   goals?: boolean[];
   /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
   box?: BoxScore;
+  /** Basketball, arcade: what was seen on the floor, for the story (nba/engine/told.ts). Absent = not known. */
+  story?: GameStory;
+}
+
+/** A stat of his (`stat`), or a teammate (`to`) who scores or catches from his passes: at least `min` of it. */
+export interface GameAim {
+  stat?: string;
+  to?: string;
+  min: number;
+}
+
+/** What a played game can tell the story about him. */
+export interface GameStory {
+  /** Teammates he passed to (and the story's own men, passed to or not): passes, baskets that came straight from them, their points, the man's minutes. Most passes first. */
+  to?: { id: string; name: string; passes: number; scored: number; missed: number; pts: number; min: number }[];
+  /** His team's shot in the last 24 seconds, the last of them. */
+  last?: { id: string; name: string; mine: boolean; open: boolean; made: boolean; fromMe: boolean };
+  /** Drives to the basket by the side he came down. */
+  drives?: { left: number; right: number };
+  /** His first shot of the night. */
+  first?: { open: boolean; made: boolean };
+  /** Football, a quarterback: whom he threw to on the snaps he played, and what became of it. Most passes first. */
+  threw?: { id: string; name: string; passes: number; caught: number; yds: number; td: number }[];
+  /** Was the small line's target done (`GameAsk.aim`)? Absent: there was none, or it was not seen. */
+  aim?: boolean;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -551,6 +580,8 @@ export interface Todo {
   kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
   title: string;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
   /** For choice/decision/contract: what he can pick. */
   options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
   /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
@@ -588,6 +619,8 @@ export interface Person {
   /** 0…100 where it applies. */
   trust?: number;
   note?: string;
+  /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
+  aim?: GameAim;
 }
 
 export interface DraftView {

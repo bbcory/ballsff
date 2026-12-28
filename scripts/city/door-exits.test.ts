@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OUT_AT } from "./drip-shop";
 import { CAGE_VIEW, HOOPS_ST, walksOn } from "./hoops-walk";
-import { CAM, OUT_VIEW, ROOMS, SEAT, free } from "./walk-map";
+import { CAM, OUT_VIEW, ROOMS, SEAT, STREET, free, walk, type Ground } from "./walk-map";
 import { backOf, camOf, type Seat } from "./you-walk";
 
 /** Where a point lands in the picture of a phone lying down (874 x 402, 38 degrees high): -1..1 is inside. */
@@ -26,6 +26,17 @@ function whole(x: number, z: number, yaw: number, seat: Seat) {
   for (let k = 0; k < 0.9; k += 0.03) expect(seat.tall(c.from[0]! + (x - c.from[0]!) * k, c.from[2]! + (z - c.from[2]!) * k), `solid ${k.toFixed(2)} of the way`).toBe(false);
 }
 
+/** Five feet and more from where he was put: straight away from the door, and along its front (one way may end at the street's edge). */
+function leaves(x: number, z: number, way: number, g: Ground) {
+  const [away, left, right] = [0, Math.PI / 2, -Math.PI / 2].map((turn) => {
+    const [ex, ez] = walk(x, z, Math.sin(way + turn) * 7, Math.cos(way + turn) * 7, [], { side: 0 }, g);
+    return Math.hypot(ex - x, ez - z);
+  });
+  expect(away).toBeGreaterThanOrEqual(5);
+  expect(Math.max(left!, right!)).toBeGreaterThanOrEqual(5);
+  expect(Math.min(left!, right!)).toBeGreaterThanOrEqual(4);
+}
+
 describe("out of every door", () => {
   const doors = { "DRIP SHOP": OUT_AT, ...ROOMS } as Record<string, readonly [number, number, number]>;
   for (const [name, [x, z]] of Object.entries(doors))
@@ -34,6 +45,8 @@ describe("out of every door", () => {
       expect([0, 1, 2, 3, 4, 5, 6, 7].filter((i) => free(x + Math.sin((i * Math.PI) / 4) * 0.8, z + Math.cos((i * Math.PI) / 4) * 0.8)).length).toBeGreaterThanOrEqual(5);
       whole(x, z, OUT_VIEW, SEAT);
     });
+  for (const [name, [x, z, way]] of Object.entries(doors))
+    it(`${name}: five feet away and nothing holds him`, () => leaves(x, z, way, STREET));
   it("THE CAGE: whole in the picture, the fence not between", () => {
     const map = walksOn(HOOPS_ST);
     whole(HOOPS_ST.doors[0]!.x, HOOPS_ST.doors[0]!.z, CAGE_VIEW, map.seat);

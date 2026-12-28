@@ -297,7 +297,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.updateMatrixWorld(true);
     LEGS.forEach(([t, f], k) => {
       legs.bend(t, foot[k]!, true, 2);
-      ath.root.updateMatrixWorld(true);
+      // (Only that leg has moved: the rest of him is as it was.)
+      ath.bones[t]!.updateWorldMatrix(false, true);
       ath.bones[f]!.quaternion.copy(ath.bones[f]!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned[k]!));
     });
     ath.root.updateMatrixWorld(true);

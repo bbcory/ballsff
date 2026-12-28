@@ -182,7 +182,11 @@ function stride(dt: number, t: number) {
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
   const asks = at ? "THE LOT · walk in, or tap" : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
-  if (sign.textContent !== asks) (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+  if (sign.textContent !== asks) {
+    (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+    // (The way on is said for three seconds; the gate's words stay while he is at it.)
+    if (asks && !at) setTimeout(() => sign.textContent === asks && (sign.style.display = "none"), 3000);
+  }
   sign.style.pointerEvents = at ? "auto" : "none";
   // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
   if (p.much === 0) me.barred = false;
