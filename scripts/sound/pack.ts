@@ -103,10 +103,10 @@ export function hits(o: Float32Array): [from: number, long: number, top: number]
   });
 }
 
-function encode(o: Float32Array): Buffer {
+function encode(o: Float32Array, bits = 96000): Buffer {
   const [w, m] = [join(tmp, "bed.wav"), join(tmp, "bed.m4a")];
   writeFileSync(w, wav(o, R));
-  convert(w, m);
+  convert(w, m, bits);
   const bytes = readFileSync(m);
   if (bytes.length > 0.6 * 1024 * 1024)
     throw new Error(`${(bytes.length / 1048576).toFixed(2)} MB: over the 0.6 a place may have`);
@@ -243,9 +243,10 @@ if (import.meta.main) {
         `from ${f.toFixed(3)}  long ${l.toFixed(3)}  top ${t} dB  weight ${Math.round(weight(o, f, l))} Hz`,
       );
   } else if (how === "bed") {
-    // bun scripts/sound/pack.ts bed <recording> <name> <places, with commas> [from second]
-    const [, , name = "", places = "", start = "0"] = process.argv.slice(2);
-    const bytes = encode(bedOf(read(a), Number(start)));
+    // bun scripts/sound/pack.ts bed <recording> <name> <places, with commas> [from second] [seconds that go round] [bits a second]
+    const [, , name = "", places = "", start = "0", long = String(BED_LONG), bits = "96000"] =
+      process.argv.slice(2);
+    const bytes = encode(bedOf(read(a), Number(start), Number(long)), Number(bits));
     const file = `bed-${name}-${createHash("sha1").update(bytes).digest("hex").slice(0, 8)}.m4a`;
     mkdirSync("public/sounds", { recursive: true });
     writeFileSync(join("public/sounds", file), bytes);
@@ -255,7 +256,7 @@ if (import.meta.main) {
     // (Read as code, not as text: prettier lays the list out in its own way.)
     const list: Record<string, unknown> = { ...(await import(resolve(f))).BEDS };
     for (const p of places.split(","))
-      list[p] = { file: `/sounds/${file}`, from: BED_EDGE, long: BED_LONG };
+      list[p] = { file: `/sounds/${file}`, from: BED_EDGE, long: Number(long) };
     writeFileSync(
       f,
       s.slice(0, at) +
