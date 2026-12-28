@@ -11,6 +11,8 @@ import { sceneSound } from "@/components/rebuild/gameday/audio/rooms";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { modelOf, someone, useStills } from "./tale/people";
+import { tabOf } from "./tab-color";
+import "./bubbles.css";
 
 const initials = (n: string) => n.replace(/^Coach /, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
 /** A steady color for each person's circle. */
@@ -194,7 +196,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
     // (A scene both sports share may name the field: in basketball that is the gym.)
     const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : me.sport === "nba" && scene.place === "field" ? "gym" : scene.place;
     body = (
-      <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} onClick={tap}>
+      <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} data-bubbles={arcade && save.tale && !call ? "1" : undefined} onClick={tap}>
         {arcade ? (
           <ArcadePlace place={place ?? "rays"} c={colors.c} c2={colors.c2} />
         ) : (
@@ -225,14 +227,14 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
         {talk ? (
           <div className="cr-talk" key={pick ?? ""}>
             {(pick ? lines.slice(scene.beats.length) : lines).map((x, i, said) => (
-              <div key={i} className="cr-caption" data-who={x.who} style={{ animationDelay: `${i * 260}ms` }}>
+              <div key={i} className="cr-caption" data-who={x.who} style={{ ...tabOf(x), animationDelay: `${i * 260}ms` }}>
                 {x.who !== "narrator" && (said[i - 1]?.who !== x.who || said[i - 1]?.name !== x.name) && <b>{x.who === "me" ? me.first : x.name}</b>}
                 <p>{x.t}</p>
               </div>
             ))}
           </div>
         ) : (
-          <div className="cr-caption" data-who={l.who} key={`${shown}${pick}`}>
+          <div className="cr-caption" data-who={l.who} key={`${shown}${pick}`} style={tabOf(l)}>
             {l.who !== "narrator" && <b>{l.who === "me" ? me.first : l.name}</b>}
             <p>{l.t}</p>
           </div>
