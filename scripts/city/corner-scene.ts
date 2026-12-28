@@ -835,7 +835,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (Short and upright beside tall and leaning: no two alike.)
   palm(14.6, -22, 24, [0.6, -1]);
   palm(14.6, -58, 33, [-2.6, 2.8]);
-  palm(-14.6, -63, 34, [3.2, 1.2]);
+  palm(-14.6, -49, 34, [3.2, 1.2]);
   palm(14.6, -120, 25, [0.5, 1]);
   palm(-14.6, -150, 34, [-3, -2.5]);
   palm(14.6, -182, 25, [2.6, 0]);
