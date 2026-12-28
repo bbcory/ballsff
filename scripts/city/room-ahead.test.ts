@@ -10,8 +10,8 @@ describe("which room is made ahead", () => {
   });
   it("the one walked up to, kept a little longer than it takes to begin it", () => {
     expect(roomFor(-20, -20, DOORS, null)).toBe("THE SHOE WALL");
-    expect(roomFor(-20, -34, DOORS, null)).toBeNull();
-    expect(roomFor(-20, -34, DOORS, "THE SHOE WALL")).toBe("THE SHOE WALL");
+    expect(roomFor(-20, -31, DOORS, null)).toBeNull();
+    expect(roomFor(-20, -31, DOORS, "THE SHOE WALL")).toBe("THE SHOE WALL");
   });
 });
 
