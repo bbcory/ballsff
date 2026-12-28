@@ -47,13 +47,20 @@ export function creamFront(o: {
     }
   });
 
-  // TIDE RECORDS, between PACK DAY and the empty wall.
+  // The record shop, between PACK DAY and the empty wall.
   const cv = document.createElement("canvas");
   [cv.width, cv.height] = [512, 288];
   const c = cv.getContext("2d")!;
   c.fillStyle = "#1f4f57";
   c.fillRect(0, 0, 512, 288);
-  text(c, "TIDE RECORDS", 256, 40, SIGN(46), "#f6efe2", "center", 480);
+  text(c, "RECORDS", 282, 40, SIGN(46), "#f6efe2", "center", 360);
+  // (A disc beside the word.)
+  for (const [r, ink] of [[28, "#14141a"], [11, "#f0b84a"], [3, "#14141a"]] as const) {
+    c.fillStyle = ink;
+    c.beginPath();
+    c.arc(132, 40, r, 0, Math.PI * 2);
+    c.fill();
+  }
   c.fillStyle = "#f0b84a";
   rr(c, 16, 76, 344, 200, 10);
   c.fill();
