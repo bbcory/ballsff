@@ -261,6 +261,34 @@ export async function street(o: PlaceOptions): Promise<Place> {
   tube(98, -76, 43, 51, 4, 4, col("#8a5a44"));
   await rest();
   k.T.add(new THREE.ConeGeometry(4.4, 2.6, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(98, 52.3, -76));
+  // Past the Cage, looking out sideways, the ground ran bare to the sky: the Ring Line on its bank, a street of
+  // low houses behind it and a water tower. Far and calm.
+  if (WALLS) {
+    slab(90, 99, 0, 4, -40, 110, col("#8d8578"));
+    for (const x of [92.2, 96.4]) bar([x, 4.35, -40], [x, 4.35, 110], 0.22, col("#3a3f48"));
+    for (let z = -38; z < 110; z += 6) slab(91, 97.6, 4, 4.2, z, z + 1.6, col("#6f5a45"));
+    for (let z = -40; z <= 110; z += 10) tube(89.6, z, 0.5, 4.6, 0.14, 0.14, col("#6a7078"));
+    bar([89.6, 4.5, -40], [89.6, 4.5, 110], 0.1, col("#6a7078"));
+    const looks = [
+      [L.coralPlain, L.coralBay, 30],
+      [L.creamBay[0]!, L.creamBay, 24],
+      [L.brickPlain, L.brickBay, 34],
+      [L.coralPlain, L.coralBay, 24],
+      [L.creamBay[0]!, L.creamBay, 30],
+    ] as const;
+    for (const [i, [plain, bays, h]] of looks.entries()) {
+      const [z0, z1] = [-50 + i * 33, -50 + i * 33 + 31];
+      F.wall([114, 0, z0], [114, 0, z1], h - 10.5, plain, { cell: 9 });
+      await rest();
+      flats([114, 0, z0], [114, 0, z1], h - 10.5, 1, 10.5, 3, bays, 0.5);
+      F.wall([140, 0, z0], [114, 0, z0], h, plain, { cell: 12 });
+      slab(113.3, 140, h, h + 1.2, z0 - 0.4, z1 + 0.4, col("#e6dccb"));
+    }
+    for (const [dx, dz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]] as const) tube(122 + dx, -4 + dz, 24, 44, 0.4, 0.4, col("#3a3f48"));
+    tube(122, -4, 44, 54, 6, 6, col("#8a5a44"));
+    k.T.add(new THREE.ConeGeometry(6.6, 3.8, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(122, 55.9, -4));
+    block({ x0: 114, x1: 140, y0: 0, y1: 34, z0: -50, z1: 113 });
+  }
   // Further on: the lot nobody has built on, with its sign; the tram's stop with old arena seats.
   fence([26, 0.5, -186], [26, 0.5, -126], 6);
   await rest();
