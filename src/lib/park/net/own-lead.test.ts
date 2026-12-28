@@ -72,6 +72,8 @@ describe("five on five's buttons on the joined phone", () => {
     expect(earlyMove(sim("me", "x"), "me", "throwTo")).toBeNull();
     const qb = { ...sim("x", "x"), phase: "live", qb: { id: "me" }, ball: { held: "me" } } as unknown as PlaySim;
     expect(earlyMove(qb, "me", "throwTo")).toBe("throw:bullet");
+    const air = (t: number) => ({ ...sim("x", "x"), phase: "air", userDef: "me", userOff: "me", ball: { air: { dur: 1, t } } }) as unknown as PlaySim;
+    expect([earlyMove(air(0.7), "me", "playBall"), earlyMove(air(0.7), "me", "grab"), earlyMove(air(0.2), "me", "playBall")]).toEqual(["swat", "grab", null]);
   });
 });
 
