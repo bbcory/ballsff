@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PACE, pacer, sharpen, startRatio } from "./pace";
+import { at, fresh, PACE, pacer, sharpen, startRatio } from "./pace";
 
 describe("the City on a phone", () => {
   it("starts sharp", () => {
@@ -7,15 +7,30 @@ describe("the City on a phone", () => {
     expect(startRatio(false, 3)).toBe(2);
     expect(startRatio(true, 1)).toBe(1);
   });
-  it("steps down a little at a time to 1.6, never for an even 30, and keeps the glow", () => {
-    let s = { ratio: 2, glow: true };
-    expect(sharpen(s, 16.7)).toEqual(s);
+  it("gives up the beams, then the sparkle, then sharpness to 1.6, never for an even 30, never the glow", () => {
+    let s = fresh(2);
+    expect(sharpen(s, 16.7).level).toBe(0);
     expect(sharpen(s, 33.4)).toEqual(s);
     const seen: number[] = [];
-    for (let i = 0; i < 6; i++) seen.push((s = sharpen(s, 25)).ratio);
-    expect(seen).toEqual([1.9, 1.8, 1.7, 1.6, 1.6, 1.6]);
+    for (let i = 0; i < 8; i++) seen.push((s = sharpen(s, 25)).ratio);
+    expect(seen).toEqual([2, 2, 1.9, 1.8, 1.7, 1.6, 1.6, 1.6]);
+    expect(at(1, 2)).toEqual({ beams: false, glitter: true, ratio: 2 });
+    expect(at(2, 2)).toEqual({ beams: false, glitter: false, ratio: 2 });
     expect(s.glow).toBe(true);
-    expect(sharpen({ ratio: 1, glow: true }, 90)).toEqual({ ratio: 1, glow: true });
+    let low = fresh(1);
+    for (let i = 0; i < 8; i++) low = sharpen(low, 90);
+    expect([low.ratio, low.level]).toEqual([1, 2]);
+  });
+  it("comes back up after a long good while, and is slower to try a step that was too much", () => {
+    let s = sharpen(sharpen(fresh(2), 25), 25);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(1);
+    s = sharpen(s, 25);
+    expect(s.level).toBe(2);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(2);
+    for (let i = 0; i < PACE.up; i++) s = sharpen(s, 16.7);
+    expect(s.level).toBe(1);
   });
   it("judges the walking after five seconds of it", () => {
     const p = pacer();

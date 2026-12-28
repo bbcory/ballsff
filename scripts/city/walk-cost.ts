@@ -47,7 +47,7 @@ await call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setI
   let last = -1;
   window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); C.js += performance.now() - a; if (t !== last) (C.frames++, last = t); });
 })();` });
-await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}` });
+await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}${process.env["Q"] ?? ""}` });
 const until = async (test: string, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(test)) return true; await Bun.sleep(100); } return false; };
 await until("document.title === 'done'", 240000);
 await Bun.sleep(2000);
@@ -67,6 +67,20 @@ const measure = async (name: string) => { await Bun.sleep(1500); await clear(); 
 console.log(`${hour}, processor ${slower} times slower`);
 await measure("start, standing");
 console.log("  scenes: " + (await things()));
+// "one": a whole picture with the chip's share (drawn and waited for, `live.one`), at the start and up the street, with the draws; pictures of both.
+if (profile === "one") {
+  await Bun.sleep(20000);
+  const here = async (name: string) => {
+    await Bun.sleep(4000);
+    const got = [] as number[];
+    for (let i = 0; i < 3; i++) got.push(JSON.parse(await js("JSON.stringify(live.one(150))")).onePicture);
+    console.log(name, "one picture ms", JSON.stringify(got), "draws/tris", await js("JSON.stringify(DRAWS())"));
+    require("node:fs").writeFileSync(`${out}-${hour}-${name}.jpg`, Buffer.from((await call("Page.captureScreenshot", { format: "jpeg", quality: 85 })).data, "base64"));
+  };
+  await here("start");
+  await to(0, -20, 9000); await here("up");
+  ws.close(); chrome.kill(); stop(); process.exit(0);
+}
 // "parts": on Coral Street after walking up a little, each part of a picture timed on its own (corner.ts `live.parts`).
 if (profile === "parts") {
   await Bun.sleep(20000); await to(0, -20, 9000); await Bun.sleep(8000);
