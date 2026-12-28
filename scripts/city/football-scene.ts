@@ -30,6 +30,7 @@ import { fieldEnd } from "./field-far";
 import { fieldThings } from "./street-things";
 import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
 import { fieldFine, shelves } from "./hoops-fine";
+import { WALLS } from "./walls";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -248,6 +249,16 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     box(x - 0.3, x + 0.9, 15.4, 16.2, LOT_AT.z1, 106, col("#d6cbb6"));
     block({ x0: x, x1: x + 14, y0: 0, y1: 16, z0: LOT_AT.z1, z1: 106 });
     S.F.wall([x, 0.5, LOT_AT.z1], [x + 14, 0.5, LOT_AT.z1], 15.4, L.brickPlain, { cell: 5 });
+    if (WALLS) {
+      // Posts standing out of it with their caps, and a pipe rail on top: the long wall has a near side and a far side.
+      for (let z = LOT_AT.z1 + 1; z < 100; z += 13.6) {
+        box(x - 0.7, x, 0.5, 15.4, z - 0.6, z + 0.6, col("#8d8474"));
+        box(x - 0.95, x + 0.2, 16.2, 16.9, z - 0.85, z + 0.85, col("#efe6d2"));
+        box(x + 0.15, x + 0.4, 16.2, 18.4, z - 0.12, z + 0.12, col("#2b2f36"));
+      }
+      box(x + 0.15, x + 0.4, 18.2, 18.45, LOT_AT.z1 + 1, 100, col("#2b2f36"));
+      box(x - 0.35, x, 0.5, 2, LOT_AT.z1, 106, col("#6f685c"));
+    }
     // Cloth banners down the street from the lamps' side.
     for (const z of [-20, -44]) {
       bar([x - 0.2, 14.4, z], [x - 3.6, 14.4, z], 0.07, col("#2b2f36"));

@@ -97,31 +97,9 @@ export function pigskin(c: C2, x: number, z: number, r: number) {
 }
 
 // ── what years of use leave on a road, big enough to be seen on a phone (every street: the road runs along z, `half` to each kerb) ──
-/**
- * Where it was dug up and laid again: a few big squares of new tar, darker than the old road and never lighter, hard at the
- * edge with a thin sealed seam, the corners not quite true. `start` is where one arrives: the first three lie just before it.
- * UNDER the street's paint.
- */
-export function roadPatches(c: C2, roll: () => number, half: number, start = 14) {
-  const lay = (x0: number, x1: number, z0: number, z1: number) => {
-    const off = () => roll() * 0.9 - 0.45;
-    c.beginPath();
-    c.moveTo(x0 + off(), z0 + off());
-    c.lineTo(x1 + off(), z0 + off());
-    c.lineTo(x1 + off(), z1 + off());
-    c.lineTo(x0 + off(), z1 + off());
-    c.closePath();
-    c.fill();
-    c.stroke();
-  };
-  c.fillStyle = "rgba(9,9,12,0.86)";
-  c.strokeStyle = "#050507";
-  c.lineWidth = 0.34;
-  lay(-7.5, -1.2, start - 13, start - 4);
-  lay(1.4, 8.8, start - 29, start - 20);
-  lay(-1.8, 5.4, start + 3, start + 9);
-  // The few big calm things behind him, in the lower half of an upright picture: an iron cover, and the crown of a palm's
-  // shadow thrown in from a tree the picture doesn't show.
+/** The few big calm things behind where one arrives (`start`), in the lower half of an upright picture. UNDER the street's paint. */
+export function behind(c: C2, start: number) {
+  // An iron cover, and the crown of a palm's shadow thrown in from a tree the picture doesn't show.
   const disc = (r: number, fill: string) => {
     c.fillStyle = fill;
     c.beginPath();
@@ -148,10 +126,6 @@ export function roadPatches(c: C2, roll: () => number, half: number, start = 14)
     c.restore();
   }
   c.restore();
-  for (let z = start - 80; z > -200; z -= 44) {
-    const w = 5 + roll() * 3, x = -half + 3 + roll() * (2 * half - 6 - w);
-    lay(x, x + w, z, z + 7 + roll() * 4);
-  }
 }
 /** The darker tracks of the wheels, grit along both kerbs, oil where things park. OVER the street's paint, so that wears too. */
 export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 = 50) {
