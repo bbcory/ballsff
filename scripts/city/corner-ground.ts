@@ -12,7 +12,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt } from "./corner-road";
+import { ASPHALT, roadArt, roadPatches, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -109,6 +109,7 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
+    roadPatches(c, roll(31), 12);
     // The crossings: wide bars, worn where everybody walks.
     c.fillStyle = "rgba(244,238,220,0.86)";
     for (let x = -10.5; x < 11; x += 3.6) c.fillRect(x, -73, 1.9, 8);
@@ -144,15 +145,8 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(30,30,33,0.5)";
     c.fillRect(-12, -13.3, 24, 0.22);
     c.fillRect(-12, -11.7, 24, 0.22);
-    // Where the wheels run: two darker bands each way, and the curve of whoever turned into Gull Lane too fast.
-    for (const x of [-8.6, -3.4, 3.4, 8.6]) {
-      const band = c.createLinearGradient(x - 1.1, 0, x + 1.1, 0);
-      band.addColorStop(0, "rgba(22,22,25,0)");
-      band.addColorStop(0.5, "rgba(22,22,25,0.2)");
-      band.addColorStop(1, "rgba(22,22,25,0)");
-      c.fillStyle = band;
-      c.fillRect(x - 1.1, all.z0, 2.2, AREA.d);
-    }
+    // Where the wheels run, what lies along the kerbs; and the curve of whoever turned into Gull Lane too fast.
+    roadWear(c, roll(37), 12, all.z0, all.z0 + AREA.d);
     c.strokeStyle = "rgba(14,14,16,0.42)";
     c.lineWidth = 0.55;
     for (const k of [0, 5.2]) {
@@ -215,6 +209,7 @@ function painting(p: GroundPlan): Atlas {
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
     }
+    for (const s of p.walks) walkWear(c, s);
     litter(c, roll(19), p.walks);
     // Where the pavement dips to the crossings: pads of yellow studs. The kerb painted red by the hydrant, yellow where the tram stops.
     for (const [x, z, w, d] of [[-14.4, -72.6, 2.4, 6.8], [12, -72.6, 2.4, 6.8], [-14.4, -100.6, 2.4, 6.8], [12, -100.6, 2.4, 6.8], [-22.6, -75.4, 8.4, 1.4], [14.2, -75.4, 8.4, 1.4]] as const) {
@@ -603,7 +598,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           float paintOn = top * smoothstep(0.42, 0.6, lum);
           float flake = smoothstep(0.66, 0.82, vn(vW.xz * 1.7) * 0.42 + vn(vW.xz * 6.3) * 0.36 + g4 * 0.34);
           float wheel = 1.0 - smoothstep(0.4, 1.5, min(abs(abs(vW.x) - 3.4), abs(abs(vW.x) - 8.6)));
-          float wear = clamp(flake * 0.6 + wheel * g3 * 0.42 + smoothstep(1.08, 1.35, grit) * 0.26, 0.0, 0.8);
+          float wear = clamp(flake * 0.75 + wheel * (0.22 + g3 * 0.5) + smoothstep(1.08, 1.35, grit) * 0.26, 0.0, 0.85);
+          // (And all of it a little dull: paint on tar, not a lit sign.)
+          c *= 1.0 - paintOn * 0.1;
           c = mix(c, vec3(0.235, 0.21, 0.2) * (0.9 + 0.3 * g2), paintOn * wear);
           // Squares of newer, blacker tar with a shine to their edge.
           vec2 pq = vW.xz / vec2(5.5, 8.5); vec2 pf = abs(fract(pq) - 0.5);

@@ -1,7 +1,7 @@
 /** City · the football part: what is painted. The ground of Field Street, the cars' lot and the Lot, and the signs. */
 import { Atlas, type UV } from "./corner-kit";
 import type { Area } from "./corner-ground";
-import { CORAL, CREAM, HAND, INK, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
+import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
 import { pigskin, word } from "./corner-road";
@@ -270,6 +270,7 @@ export function fieldSigns(a: Atlas): FieldLooks {
       runner(1130, 1.24, "#f6efe2", 1.1);
       ball(c, 1204, 118, 27, -0.5);
       text(c, "ROOM TO RUN", 200, 118, HAND(82), "#16203a", "left");
+      joints(c, w, h, 33);
       streaks(c, 30, 24, w - 60, 90, 9, 0.08);
       worn(c, w, h, 12, 0.7);
     }),
