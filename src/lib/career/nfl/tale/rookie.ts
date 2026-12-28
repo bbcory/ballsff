@@ -30,7 +30,7 @@ const won: Test = (n) => !!n.last?.won;
 /** Quarterback, back, catcher, defensive back, front: the five the lines change for. */
 type Job = "qb" | "rb" | "wr" | "db" | "front";
 const job = (n: TaleNow): Job => ({ QB: "qb", RB: "rb", WR: "wr", TE: "wr", CB: "db", S: "db" } as Record<string, Job>)[n.save.player.pos] ?? "front";
-const by = (who: (t: string, x?: Omit<TaleLine, "who" | "t">) => TaleLine, words: Record<Job, string>): TaleLine => who((n) => words[job(n)]);
+const by = (who: ReturnType<typeof says>, words: Record<Job, string>): TaleLine => who((n) => words[job(n)]);
 /** The one thing: what the game counts for his job. */
 const didIt: Test = (n) => {
   const s = n.last?.stats ?? {};
@@ -357,7 +357,7 @@ export const ROOKIE: Moment[] = [
         mulgrew("We didn't. Do we need that lamp? We don't have anywhere to put that lamp."),
       ),
       iff(has("tape.owned"), mulgrew("I told them one of us says my fault. I didn't say which.")),
-      iff((n) => !!n.tale.marks["tape.blamed"] || !!n.tale.marks["tape.silent"], mulgrew("We're going to work on the talking.")),
+      iff(has("tape.blamed", "tape.silent"), mulgrew("We're going to work on the talking.")),
       crandall("Take the stool. It's not a present. I can't get it in the car."),
       iff(has("tape.chicken", "tape.couch"), sut("I have you down for the chicken. I have the next one.")),
       iff(has("tape.honest"), mari("The ankle and I are still on speaking terms. That's down to you.")),
