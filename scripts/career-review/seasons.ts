@@ -20,7 +20,7 @@ const pack = (f: string) => JSON.parse(readFileSync(`public/rebuild-data/${f}`, 
 const engine = (await import(`../../src/lib/career/${sport}/engine/index.ts`)).engine, WM = await import(`../../src/lib/career/${sport}/world/index.ts`);
 if (sport === "nfl") { await WM.ready().catch(() => undefined); (await import("../../src/lib/career/nfl/world/world")).setPack(pack("nfl.v7.json")); } else (await import("../../src/lib/career/nba/world/league")).givePack(pack("nba.v1.json"));
 const k: Kit = { engine, world: WM.world, scenes: await loadScenes(sport, WM.world.scenes), tale: await loadPacks(sport) }, POS = sport === "nba" ? ["PG", "SG", "SF", "PF", "C"] : ["QB", "WR", "RB", "CB", "TE", "LB", "EDGE", "S"];
-if (how === "story" && sport === "nba" && !k.tale!.some((p) => p.moments.some((m) => m.id.startsWith("nba.books.")))) k.tale!.push((await import("../../src/lib/career/nba/tale/chair")).CHAIR, (await import("../../src/lib/career/nba/tale/somebody")).SOMEBODY);
+if (how === "story" && sport === "nba" && !k.tale!.some((p) => p.moments.some((m) => m.id.startsWith("nba.books.")))) k.tale!.push((await import("../../src/lib/career/nba/tale/chair")).CHAIR, (await import("../../src/lib/career/nba/tale/somebody")).SOMEBODY, (await import("../../src/lib/career/nba/tale/name")).NAME, (await import("../../src/lib/career/nba/tale/turn")).TURN, (await import("../../src/lib/career/nba/tale/again")).AGAIN, (await import("../../src/lib/career/nba/tale/last")).LAST);
 let asked = 0;
 for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT; i++) {
   const pos = POS[i % POS.length]!, t = k.engine.tables[pos as "QB"]!, sets = t.pies.sets.skill, attrs = attrsOf(t);
@@ -40,6 +40,8 @@ for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT;
   drain();
   for (let n = 0; n < 6000 && Date.now() - T0 < LIMIT + 60_000; n++) {
     const now = k.world.now(s.world, s.player);
+    // (Who has said it is the last one, and played it, stops.)
+    if (how === "story" && s.tale?.seen["nba.lastone.lid"]) break;
     if (now.stage === "retired" || s.player.age > 38) break;
     if (now.stage === "pro") {
       first ||= now.season;

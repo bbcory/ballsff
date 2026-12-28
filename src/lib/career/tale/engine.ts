@@ -164,11 +164,14 @@ type When = Moment["when"];
 function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>, not?: (m: Moment) => boolean): { pack: TalePack; m: Moment; n: TaleNow } | null {
   // (A paced story is the main thread: its own moments are asked for first.)
   const order = [...packs].sort((a, b) => Number(!!b.pace) - Number(!!a.pace));
-  const lets = gate(packs, s);
+  const nows = new Map<TalePack, TaleNow>(), look = (p: TalePack) => { let n = nows.get(p); if (!n) nows.set(p, (n = taleNow(k, p, s, step))); return n; };
+  // (A short school plays some moments at another time of the week.)
+  const now = (m: Moment) => when.includes(m.short && (s.world as { short?: true }).short ? m.short : m.when) && (!!m.must || !skip.has(m.thread));
+  const lets = gate(packs, s, (m) => { const p = now(m) ? packs.find((x) => x.moments.includes(m)) : undefined; return !!p && taleCan(m, look(p)); });
   for (const must of [true, false])
     for (const pack of order) {
-      const n = taleNow(k, pack, s, step);
-      for (const m of pack.moments) if (!!m.must === must && when.includes(m.short && (s.world as { short?: true }).short ? m.short : m.when) && (must || !skip.has(m.thread)) && lets(m) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
+      const n = look(pack);
+      for (const m of pack.moments) if (!!m.must === must && now(m) && lets(m) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
     }
   return null;
 }

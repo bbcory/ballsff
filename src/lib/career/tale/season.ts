@@ -151,11 +151,12 @@ export function opensNext(s: CareerSave, d: Season): boolean {
     // (That one is the rookie season.)
     case "chair": return true;
     // One of the best, or a ring.
-    case "somebody": return long >= 2 && (d.ovr >= STAR || facts("allstar", "allpro", "mvp", "title") || long >= 4);
+    case "somebody": return long >= 2 && (d.ovr >= STAR || facts("allstar", "allpro", "mvp", "title") || long >= 3);
     // A trade, an injury, his place gone, a step lost.
-    case "name": return facts("trade", "injury", "benched", "cut") ? long >= (facts("trade", "benched", "cut") ? 1 : 2) : d.ovr <= d.best - 2 || long >= 5;
-    case "turn": return long >= 2 && (old >= (nfl ? 29 : 30) || d.n >= 8 || long >= 3);
-    case "again": return long >= 2 && (old >= (nfl ? 33 : 35) || d.ovr <= d.best - 5 || (long >= 3 && old >= 32));
+    case "name": return facts("trade", "cut") || (long >= 2 && (facts("benched") || d.ovr <= d.best - 2)) || long >= (facts("injury") ? 3 : 4);
+    // Past his best, and never before his seventh season.
+    case "turn": return long >= 2 && d.n >= 6 && (d.ovr <= d.best - 2 || old >= (nfl ? 30 : 31) || long >= 3);
+    case "again": return long >= 2 && (old >= (nfl ? 33 : 35) || d.ovr <= d.best - 6 || long >= 4);
     default: return false;
   }
 }
@@ -171,12 +172,12 @@ const tagged = (packs: readonly TalePack[]): Tagged[] =>
     return l;
   });
 /** Said without looking at the game: is this one of this season's? (Its own `if`, and whether it has been, is the engine's to ask.) */
-function fits(m: Moment & { tag: Tag }, s: CareerSave, d: Season, beat: Slot["beat"] | null, t = truth(s, d)): boolean {
+function fits(m: Moment & { tag: Tag }, s: CareerSave, d: Season, beat: Slot["beat"] | null, t = truth(s, d), anybody = false): boolean {
   const g = m.tag;
   if (g.chapter !== undefined && !list(g.chapter).includes(d.ch)) return false;
   // (A day comes when it comes: it doesn't ask whose season it is.)
-  if (!g.day && g.for === "person" && g.who !== d.who) return false;
-  if (!g.day && g.for === "town" && g.town !== d.town) return false;
+  if (!g.day && !anybody && g.for === "person" && g.who !== d.who) return false;
+  if (!g.day && !anybody && g.for === "town" && g.town !== d.town) return false;
   if (g.role && !g.role.includes(t.role)) return false;
   if (g.team && !g.team.includes(t.team)) return false;
   if (g.is && !g.is.every((x) => t.is.includes(x))) return false;
@@ -257,23 +258,39 @@ function due(s: CareerSave, d: Season): Slot | null {
   const two = last.beat === "summer" ? all : last.at >= 1 ? all.filter((x) => x.at >= 1) : [last];
   return two.find((x) => !x.by) ?? null;
 }
-/** What the season lets play now: asked once by the engine, each time it looks for the next moment, then told of every moment. */
-export function gate(packs: readonly TalePack[], s: CareerSave): (m: Moment) => boolean {
+/** How far the time of the place that is due has gone by, 0 to 1. The summer and June are one look each: gone by at once. */
+function waited(s: CareerSave, d: Season, x: Slot): number {
+  if (x.beat === "summer" || x.at >= 1) return 1;
+  const to = d.slots.find((y) => y.at > x.at)?.at ?? 1;
+  return (d.g / GAMES[s.sport] - x.at) / (to - x.at);
+}
+/** From then on a place takes what was meant for another one; and, in a season with too little in it, what belongs to somebody else's season. */
+const LENDS = 0.25, OPENS = 0.4, LEAST = 4;
+/**
+ * What the season lets play now: asked once by the engine, each time it looks for the next moment, then told of every moment. `ready`: could this one play at once, if it may?
+ * (Its own `if`, and its time of day.) A place first waits for what it is for; then, rather than stay empty, it takes what there is.
+ */
+export function gate(packs: readonly TalePack[], s: CareerSave, ready: (m: Moment) => boolean = () => true): (m: Moment) => boolean {
   const all = tagged(packs);
   if (!all.length) return () => true;
   const d = isLed(s.tale) ? seasonOf(s.tale) : null;
   if (!d) return (m) => !m.tag;
   const slot = due(s, d), now = come(s, d).at(-1)?.beat, t = truth(s, d), full = open(packs, s.tale!, d).length >= AT_ONCE;
-  const free = (m: Moment & { tag: Tag }) => !m.tag.then && !(full && d.th[m.thread] === undefined) && !s.tale!.seen[m.id] && !s.tale!.threads[m.thread]?.end;
-  const can = (m: Moment & { tag: Tag }) => !!slot && free(m) && fits(m, s, d, slot.beat, t);
-  const day = (m: Moment & { tag: Tag }) => !!m.tag.day && !!now && (d.extra ?? 0) < EXTRA && free(m) && fits(m, s, d, now, t);
-  // What this place is for comes first; if there is nothing for it, whatever else belongs to this season.
-  const own = !!slot && all.some((m) => m.tag.for === slot.kind && can(m));
+  const free = (m: Tagged) => !m.tag.then && !(full && d.th[m.thread] === undefined) && !s.tale!.seen[m.id] && !s.tale!.threads[m.thread]?.end;
+  const day = (m: Tagged) => !!m.tag.day && !!now && (d.extra ?? 0) < EXTRA && free(m) && fits(m, s, d, now, t);
+  const mine = new Set<string>();
+  if (slot) {
+    const gone = waited(s, d, slot), few = d.slots.filter((x) => x.by && x.by !== "-").length + (d.extra ?? 0) < LEAST;
+    const could = all.filter((m) => free(m) && ready(m)), of = (l: Tagged[]) => (l.length ? l : null);
+    const strict = could.filter((m) => fits(m, s, d, slot.beat, t));
+    const take = of(strict.filter((m) => m.tag.for === slot.kind)) ?? (gone >= LENDS ? of(strict) : null) ?? (gone >= OPENS && few ? of(could.filter((m) => fits(m, s, d, slot.beat, t, true))) : null);
+    for (const m of take ?? []) mine.add(m.id);
+  }
   return (m) => {
     if (!m.tag) return true;
-    const g = m as Moment & { tag: Tag }, from = d.th[m.thread];
+    const g = m as Tagged, from = d.th[m.thread];
     if (g.tag.then) return from !== undefined && (g.tag.years === undefined || d.n - from >= g.tag.years);
-    return day(g) || (can(g) && (!own || g.tag.for === slot!.kind));
+    return day(g) || mine.has(m.id);
   };
 }
 /** It has played: its place is taken. One without a tag takes the place that was due as well, so that nothing comes on top of it. */

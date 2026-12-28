@@ -4,50 +4,17 @@
  * fact the game doesn't have keeps its scene waiting (league.ts), it is never made up. Only in a career that began with chapter 2.
  */
 import type { CareerSave } from "../../contract";
-import { opensNext, seasonOf, type Tag } from "../../tale/season";
-import type { Moment, TaleChoice, TaleEffect, TaleLine, TaleNow, TalePack, Test } from "../../tale/types";
+import { opensNext, seasonOf } from "../../tale/season";
+import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
+import { BARBER, bell, chose, dez, DEZ, door, him, hurt, junie, JUNIE, just, known, losing, lou, me, over, PAINTER, par, PARENT, PERRY, pike, PIKE, pts, quade, QUADE, quietly, renner, RENNER, scene, season, seen, since, stat, summer, sunny, SUNNY, tagsOf, talks, TAPE, tay, THEN, THREE, TWO, vance, VANCE, vs, winning, won } from "./kit";
 import { chair, club, dezNear, hot, just as filed, L, lostRow, phase, rennerHere, sunnyAvg, sunnyHere, sunnyTeam, thisYear, years } from "./league";
 import { act as narr, all, any, first, LOU, mark, near, not, note, pick, rate, say, TAY, W } from "./read";
-import { bellIn, game, world, worldOf, youIn } from "./world";
+import { BELL, bellIn, game, world, worldOf, youIn } from "./world";
 
-const DEZ = "dez", SUNNY = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell", JUNIE = "junie";
-const ORANGES = "Man with oranges", TWO = "Man in chair two", THREE = "Man in chair three", BARBER = "The barber", PERRY = "Perry", TAPE = "Man with a tape", PAINTER = "The painter", VET = "The man beside you";
-type Said = Parameters<typeof say>[1];
-const by = (who: string) => (t: Said, m?: Test) => say(who, t, m ?? {});
-const sunny = by(SUNNY), dez = by(DEZ), renner = by(RENNER), vance = by(VANCE), pike = by(PIKE), quade = by(QUADE), par = by(PARENT), bell = by(BELL), lou = by(LOU), tay = by(TAY), junie = by(JUNIE), me = by("you");
-
-const ours: Test = (n) => !!n.tale.people[DEZ] && !!W(n).tale?.chair && n.stage === "pro";
-const season: Test = phase("season"), summer: Test = phase("summer", "camp"), over: Test = phase("review", "deal", "free");
-const seen = (id: string): Test => (n) => !!n.tale.seen[`nba.${id}`];
-const chose = (id: string, ...p: string[]): Test => (n) => p.includes(n.tale.seen[`nba.${id}`]?.pick ?? "");
-/** The game that scene set up is the one just played. */
-const just = (id: string): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.step - x.at <= 1; };
-/** At least so many steps after it. */
-const since = (id: string, k: number): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.step - x.at >= k; };
-const stat = (n: TaleNow, k: string) => n.last?.stats[k] ?? 0;
-const pts = (n: TaleNow) => stat(n, "pts");
-const known = (n: TaleNow, k: string) => n.last?.stats[k] !== undefined;
-const won: Test = (n) => !!n.last?.won;
-const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 0;
-const talks: Test = (n) => !n.tale.people[BELL]?.silent;
-const vs = (n: TaleNow) => W(n).tale?.vs ?? [0, 0];
+const ORANGES = "Man with oranges", VET = "The man beside you";
 const opp = (t: (n: TaleNow) => number | undefined): Test => (n) => { const x = t(n), l = L(n); return x !== undefined && !!l?.next && l.next.opp === x && x !== l.t; };
 const oldTeam = (n: TaleNow) => (thisYear("trade")(n) || W(n).tale?.went?.s === W(n).season - 1 ? W(n).tale?.went?.from : undefined);
-/** So far this season: more won than lost, by a lot, or the other way round. */
-const losing: Test = (n) => { const l = L(n); return !!l && l.w + l.l >= 25 && l.l > l.w; };
-const winning: Test = (n) => { const l = L(n); return !!l && l.w + l.l >= 25 && l.w >= (l.w + l.l) * 0.6; };
-const hurt = (days: number): Test => (n) => (L(n)?.out ?? 0) >= days;
-
-type Rest = Omit<Moment, "id" | "thread" | "kind" | "when" | "stage" | "if" | "tag">;
-const some = (at: Tag["at"], o: Partial<Tag> = {}): Tag => ({ for: "chapter", chapter: "somebody", ...(at ? { at } : {}), ...o });
-const person = (who: string, at: Tag["at"], o: Partial<Tag> = {}): Tag => ({ for: "person", who, chapter: "somebody", ...(at ? { at } : {}), ...o });
-const town = (t: NonNullable<Tag["town"]>, at: Tag["at"], o: Partial<Tag> = {}): Tag => ({ for: "town", town: t, chapter: "somebody", ...(at ? { at } : {}), ...o });
-const THEN: Tag = { for: "chapter", then: true };
-const scene = (thread: string, name: string, kind: Moment["kind"], when: Moment["when"], tag: Tag | null, cond: Test, rest: Rest): Moment =>
-  ({ id: `nba.${thread}.${name}`, thread: `nba.${thread}`, kind, when, stage: ["pro"], ...(tag ? { tag } : {}), if: all(ours, cond), ...rest });
-const door = (w: string): TaleEffect => ({ world: w });
-/** A story that ends without a word when what it waited for can't come any more. */
-const quietly = (thread: string, end: string, cond: Test): Moment => scene(thread, "over", "moment", "event", THEN, cond, { end, lines: [] });
+const { part: some, person, town } = tagsOf("somebody", "name", "turn");
 
 export const SOMEBODY_MOMENTS: Moment[] = [
   // ---- what the summers settle, without a word: where Dez went, whether Sunny is kept, whom Renner still coaches
@@ -184,7 +151,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   quietly("traded", "never", all(seen("traded.stool"), not(seen("traded.tunnel")), (n) => W(n).season > (W(n).tale?.went?.s ?? 0) + 1)),
-  scene("lawn", "sold", "phone", "between", some(["open", "turn", "end"], { day: true }), all(thisYear("coach.fired"), (n) => chair(n).fired === undefined && rennerHere(n)), {
+  scene("lawn", "sold", "phone", "between", some(["open", "turn", "end"], { day: true, chapter: ["somebody", "name", "turn"] }), all(thisYear("coach.fired"), (n) => chair(n).fired === undefined && rennerHere(n)), {
     end: "called",
     do: [door("renner-fired")],
     lines: [
@@ -380,7 +347,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   }),
 
   // ---- story night: the last shot
-  scene("address", "corner", "faceoff", "before-game", some("end", { day: true }), all(season, sunnyHere, (n) => { const l = L(n); return !!l?.next && ((l.homeLeft === 1 && l.next.home && !l.next.po) || l.edge); }), {
+  scene("address", "corner", "faceoff", "before-game", some("end", { day: true, chapter: ["somebody", "name"] }), all(season, sunnyHere, (n) => { const l = L(n); return !!l?.next && ((l.homeLeft === 1 && l.next.home && !l.next.po) || l.edge); }), {
     place: "tunnel", must: true, do: [door("note:Sunny is in the corner")],
     lines: [
       narr("He is retying a shoe that is tied."),
@@ -490,7 +457,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     ],
   }),
   quietly("van", "past", mark("walked-on")),
-  scene("taller", "left", "talk", "between", town("junie", ["summer", "open"]), years(1), {
+  scene("taller", "left", "talk", "between", town("junie", ["summer", "open"]), all(years(1), not(seen("letter.camp"))), {
     place: "gym", end: "counted",
     lines: [
       narr("The Cage. She is taller."), junie("Do you still go left?"),
@@ -502,7 +469,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
       pick("next", "\"Next time.\"", [junie("Okay."), narr("She has stopped saying it the old way.")], [near(-1, JUNIE)]),
     ],
   }),
-  scene("rectangle", "tape", "talk", "between", town("grounds", ["summer", "open", "turn", "end"]), years(2), {
+  scene("rectangle", "tape", "talk", "between", town("grounds", ["summer", "open", "turn", "end"]), all(years(2), not(seen("rect.sign"))), {
     place: "gym", end: "begun",
     lines: [
       narr("The fence. There's a sign now with a picture of a parking garage, and a family smiling at it. The man has his tape out again."),
@@ -528,7 +495,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   }),
 
   // ================================================================ F. the end of a season
-  scene("wall", "panel", "talk", "between", town("wall", "end", { day: true }), all(over, years(2)), {
+  scene("wall", "panel", "talk", "between", town("wall", "end", { day: true }), all(over, years(2), not(seen("ladder.happened"))), {
     place: "home",
     lines: [
       narr("June, Coral Street. The painter is lower on the ladder now."), say(PAINTER, "What happened this year?"),
@@ -551,7 +518,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
   }),
   quietly("wall", "dry", all(years(6), seen("wall.panel"), not(bellBetter))),
   scene("tape", "chair", "talk", "between", some("end", { day: true }), all(over, years(3), lastOfIt), {
-    place: "home", end: "kept", must: true,
+    place: "home", end: "kept",
     lines: [
       narr("Your garage. The chair from year one. The tape on the back is still two names deep."),
       ...first("who", sunny("Are you keeping that?", sunnyHere), junie(() => "Are you keeping that?")),
@@ -601,7 +568,7 @@ const KEEPS = 6;
  *   sunny-safe    his spot next year is his.   sunny-room   he asked, and your bench has room next summer.
  *   renner-fired  he isn't your coach any more.
  */
-function doors(save: CareerSave, name: string): CareerSave {
+export function doors(save: CareerSave, name: string): CareerSave {
   const w = worldOf(save), t = w.tale, c = t?.chair;
   if (!t || !c || !["league-year", "sunny-safe", "sunny-room", "renner-fired"].includes(name)) return world(save, name);
   const mine = youIn(w)?.t ?? -1, put = (x: typeof c): CareerSave => ({ ...save, world: { ...w, tale: { ...t, chair: x } } });

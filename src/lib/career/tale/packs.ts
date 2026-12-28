@@ -14,7 +14,7 @@ const SPORT: Record<CareerSport, Load | null> = {
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
 /** The later chapters of the league story, both sports: the arcade look only (the site admin's) until Cory has read them. */
 const CHAPTER: Partial<Record<CareerSport, Load[]>> = {
-  nba: [() => import("../nba/tale/chair").then((m) => m.CHAIR), () => import("../nba/tale/somebody").then((m) => m.SOMEBODY)],
+  nba: [() => import("../nba/tale/chair").then((m) => m.CHAIR), () => import("../nba/tale/somebody").then((m) => m.SOMEBODY), () => import("../nba/tale/name").then((m) => m.NAME), () => import("../nba/tale/turn").then((m) => m.TURN), () => import("../nba/tale/again").then((m) => m.AGAIN), () => import("../nba/tale/last").then((m) => m.LAST)],
   nfl: [() => import("../nfl/tale/years").then((m) => m.YEARS), () => import("../nfl/tale/again").then((m) => m.AGAIN_PACK), () => import("../nfl/tale/last").then((m) => m.LAST_PACK)],
 };
 
