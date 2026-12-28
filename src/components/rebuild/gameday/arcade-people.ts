@@ -133,20 +133,20 @@ export class Crowd {
           vL += uSunCol * 0.62 * max( 0.0, dot( in_, uSunDir ) + 0.12 ) * smoothstep( 13.0, 24.0, y );
           // Each row a little darker toward the lap, so it stands off the one behind it. All of it held under the field: they
           // are what the players are seen against.
-          vL *= iOwn.w * 0.6 * mix( 0.42, 1.14, position.y ); vQ = position.xy; vR = r;
+          vL *= iOwn.w * 0.54 * mix( 0.3, 1.2, position.y ); vQ = position.xy; vR = r;
         }`,
       fragmentShader: `uniform sampler2D uMap; uniform float uHype, uPhones, uSnap, uTime; uniform vec3 uFlash; varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
         ${HAZE}
         void main() {
           vec4 t = texture2D( uMap, vUv ); float a = clamp( ( t.a - 0.45 ) / max( fwidth( t.a ), 0.001 ) + 0.5, 0.0, 1.0 );
           // Phone lights, held up and swaying; and on a kick or a deep ball, cameras.
-          float lamp = step( fract( vR * 77.0 ), uPhones ) + step( 0.985, fract( vR * 53.0 + floor( uTime * 9.0 + vR * 40.0 ) * 0.377 ) ) * uSnap;
+          float lamp = step( fract( vR * 77.0 ), uPhones ) + step( 0.985, fract( vR * 53.0 + floor( uTime * 9.0 + vR * 40.0 ) * 0.377 ) ) * max( uSnap, 0.55 * step( 0.955, fract( vR * 19.0 + floor( uTime * 1.7 ) * 0.137 ) ) );
           float dot_ = lamp > 0.0 ? smoothstep( 1.0, 0.2, length( ( vQ - vec2( 0.27, 0.86 ) ) * vec2( 1.0, 1.5 ) ) / ( 0.055 + vFar * 0.0011 ) ) * min( lamp, 1.0 ) : 0.0;
           if ( max( a, dot_ ) < 0.3 ) discard;
           vec3 c = vA * t.r + vB * t.g + vC * t.b + ( vA * 0.16 + vec3( 0.012, 0.014, 0.03 ) ) * max( 0.0, 1.0 - t.r - t.g - t.b );
           // A person, not a cut-out: rounder toward the lamps, a bright line on hair and shoulders, less color the deeper he sits.
           c *= 0.70 + 0.42 * smoothstep( - 0.42, 0.34, vQ.x + 0.25 * vQ.y );
-          c += vec3( 0.10, 0.11, 0.14 ) * smoothstep( 0.62, 0.98, vQ.y ) * ( 0.4 + t.g );
+          c += vec3( 0.17, 0.19, 0.26 ) * smoothstep( 0.6, 0.98, vQ.y ) * ( 0.4 + t.g );
           c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ), c, 0.94 ) * 1.16;
           // The nearest rows are the biggest thing on the screen, so they sit back: closer to one color, and darker.
           float close = smoothstep( 58.0, 16.0, vFar );
@@ -398,7 +398,12 @@ const PERSON_FRAG = `varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying
     #else
     vec3 w = vW;
     #endif
-    c = lit( c, normalize( vN ), normalize( vV ), w, vGloss ) * uDim + c * uFlash * 0.15; gl_FragColor = vec4( haze( c, length( vV ) ), 1.0 ); }`;
+    c = lit( c, normalize( vN ), normalize( vV ), w, vGloss ) * uDim + c * uFlash * 0.15;
+    #ifndef ON_FIELD
+    // (They stand behind the game: quieter in color than the men who play it, and in the wall's own shade.)
+    c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.8, 0.88, 1.24 ), c, 0.66 ) * 0.8;
+    #endif
+    gl_FragColor = vec4( haze( c, length( vV ) ), 1.0 ); }`;
 
 export class Folk {
   mesh: THREE.Mesh;
