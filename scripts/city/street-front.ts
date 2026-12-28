@@ -5,6 +5,7 @@
  * everything else does (solids.ts). Nothing stands where one comes in, on a walker's line, in the kid's plays or in a door.
  * Feet; the street runs toward -z, the kerbs are at x ±13.5.
  */
+import { middle } from "./corner-road";
 import * as THREE from "three";
 import { at, chunk, col } from "@/components/park/courts/kit";
 
@@ -419,6 +420,11 @@ export function chalkFront(c: C2, street: Street): void {
   };
   if (street === "hoops") {
     hop(4.4, 22);
+    // A big ball in its ring, painted on the road just behind where one arrives, worn so he stays the clearest.
+    c.save();
+    c.globalAlpha = 0.62;
+    middle(c, -2.6, 22.5, 4.6);
+    c.restore();
     ink(0);
     ring(-4, 6, 3.4);
     path([-4, 2.6], [-4, 9.4]);
