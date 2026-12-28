@@ -1,9 +1,31 @@
 /**
- * City · THE palm, for every street: a trunk ringed and scaled with old leaf stumps, and a head of folded leaves the wind moves, the light
+ * City · THE palm, for every street: a round ringed trunk, and a head of folded leaves the wind moves, the light
  * coming through them. (Coral Street's own copy stands in corner-scene.ts.)
  */
 import * as THREE from "three";
 import type { Faces, Twin, UV, V3 } from "./corner-kit";
+
+/** A palm's trunk: round, tapering, its rings drawn on as thin darker bands. (The two numbers a stump used to roll are still rolled, so
+ *  that everything made after a palm comes out as before.) */
+export function palmTrunk(T: Twin, rnd: () => number, at2: (k: number) => V3, h: number, near: boolean): void {
+  const up = new THREE.Vector3(0, 1, 0);
+  const [light, dark, ring] = [new THREE.Color("#a58a66"), new THREE.Color("#977c59"), new THREE.Color("#6f573d")];
+  const sides = near ? 9 : 4;
+  const piece = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, c: THREE.Color) => {
+    const d = b.clone().sub(a);
+    const turn = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
+    T.add(new THREE.CylinderGeometry(r1, r0, d.length(), sides, 1, true), c, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, new THREE.Vector3(1, 1, 1)));
+  };
+  const rings = Math.round(h / (near ? 1.5 : 3.5));
+  const wide = (k: number) => 0.55 - k * 0.26;
+  for (let i = 0; i < rings; i++) {
+    const [a, b] = [new THREE.Vector3(...at2(i / rings)), new THREE.Vector3(...at2((i + 1) / rings))];
+    const [r0, r1] = [wide(i / rings), wide((i + 1) / rings)];
+    piece(a, b, r0, r1, i % 2 ? light : dark);
+    if (near) piece(b.clone().lerp(a, 0.09), b, r1 * 1.07, r1 * 1.07, ring);
+    for (let j = 0; near && j < 10; j++) rnd();
+  }
+}
 
 export function growPalm(T: Twin, C: Faces, frond: UV, rnd: () => number, x: number, z: number, h: number, lean: [number, number]): void {
   const up = new THREE.Vector3(0, 1, 0);
@@ -18,23 +40,11 @@ export function growPalm(T: Twin, C: Faces, frond: UV, rnd: () => number, x: num
   };
   const ball = (px: number, py: number, pz: number, r: number, c: THREE.Color, _more: object = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, new THREE.Matrix4().makeTranslation(px, py, pz));
   const K = { frond };
-    const barks = [col("#a9885f"), col("#8d6e4d"), col("#bd9c73"), col("#7c6042")];
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
     // (One you never come near is drawn with a third of it.)
     const near = z > -170 && Math.abs(x) < 30;
-    const rings = Math.round(h / (near ? 1.5 : 3.5));
-    for (let i = 0; i < rings; i++) {
-      const r = 0.58 - (i / rings) * 0.28;
-      const [a, b] = [at2(i / rings), at2((i + 1) / rings)];
-      bar(a, b, r * 0.82, barks[(i * 3 + 1) % 4]!, r * 1.06, undefined, near ? 6 : 4);
-      // (The stumps: little tongues standing off the ring's lip, turned a bit from the ring below.)
-      for (let j = 0; near && j < 5; j++) {
-        const an = (j / 5) * TAU + i * 0.55 + rnd() * 0.3;
-        const [ox, oz] = [Math.cos(an), Math.sin(an)];
-        bar([b[0] + ox * r * 0.9, b[1] - 0.45, b[2] + oz * r * 0.9], [b[0] + ox * r * 1.3, b[1] + 0.12 + rnd() * 0.2, b[2] + oz * r * 1.3], 0.14, barks[(i + j) % 4]!, 0.02, undefined, 3);
-      }
-    }
+    palmTrunk(T, rnd, at2, h, near);
     bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56, undefined, near ? 6 : 4);
     ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
     for (let j = 0; near && j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));

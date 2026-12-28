@@ -14,6 +14,7 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos } from "../../contract";
 import { openOverall } from "../../open";
+import { boardPlace, placeOf, worthAt } from "../../climb";
 import { tables } from "../engine/tables";
 import { hashId } from "@/lib/rebuild/ratings";
 import { asEnginePlayer, meId, overallNow } from "./roster";
@@ -153,6 +154,12 @@ export function pickFromGrade(grade: number): number | null {
   return null;
 }
 
+/** A career that climbs (climb.ts): where a season's mock has him before there is a class. Null: not in it. */
+export function climbPick(p: CareerPlayer, parts: GradeParts): number | null {
+  const n = Math.round(placeOf("nfl", overallNow(p) + (p.climb?.f ?? 0) + besides(parts)));
+  return n > 256 ? null : Math.max(1, n);
+}
+
 const PART_WORDS: Record<keyof GradeParts, [string, string]> = {
   now: ["Ready to play now", "Still raw"],
   ceiling: ["Scouts love his ceiling", "Scouts see a limited ceiling"],
@@ -217,15 +224,19 @@ export function asProspect(p: CareerPlayer, parts: GradeParts, year: number, rk:
   };
 }
 
+/** What the boards make of one of the class. */
+const boardOf = (x: Player) => 0.7 * (0.5 * (x.pr?.seen ?? x.ovr) + 0.5 * x.ovr) + 0.3 * (0.5 * (x.pr?.seenPot ?? x.pot) + 0.5 * x.pot) + (POS_VALUE[x.p] ?? 0) * 0.3;
 /** His consensus board rank among the real class. */
 export function boardRank(save: RebuildSave, me: Player): number {
-  const v = (x: Player) => 0.7 * (0.5 * (x.pr?.seen ?? x.ovr) + 0.5 * x.ovr) + 0.3 * (0.5 * (x.pr?.seenPot ?? x.pot) + 0.5 * x.pot) + (POS_VALUE[x.p] ?? 0) * 0.3;
+  const v = boardOf;
   const mine = v(me);
   return 1 + save.prospects.filter((x) => x.id !== me.id && v(x) > mine).length;
 }
 
 /** What a team adds for him from its interview and private workout. */
 export const teamLean = (w: NflWorld, ab: string, pos = "") => ((w.pre?.interviews[ab] ?? 60) - 60) / 8 + (w.pre?.workouts.includes(ab) ? 2 : 0) + (POS_DRAFT[pos] ?? 0);
+/** A career that climbs (climb.ts): what is not his game, in points of overall. It moves him a few places, no more. */
+const besides = (g: GradeParts) => clamp((g.combine - 50) / 90 + (g.character - 60) / 90 + (g.health - 80) / 90, -0.7, 0.7);
 
 /** Put him into the league's class (replacing an older copy of him). */
 export function enterClass(w: NflWorld, save: RebuildSave, p: CareerPlayer, injuries: number): Player {
@@ -236,6 +247,12 @@ export function enterClass(w: NflWorld, save: RebuildSave, p: CareerPlayer, inju
   const draftee = asProspect(p, parts, draftYear, 0);
   // (Draft night reads out where he played: without it his own card said "WR,".)
   if (w.col) draftee.col = school(w.col.ab).name;
+  if (p.climb && draftee.pr) {
+    // Where his overall has him in this class: they see him that much better or worse than he is.
+    const by = worthAt(save.prospects.map(boardOf), boardPlace("nfl", draftee.ovr + p.climb.f + besides(parts))), pr = { ...draftee.pr, seen: draftee.ovr, seenPot: draftee.pot };
+    const more = (by - boardOf({ ...draftee, pr })) * 2;
+    draftee.pr = { ...pr, seen: pr.seen + more, seenPot: pr.seenPot + more };
+  }
   draftee.pr = { ...(draftee.pr as NonNullable<Player["pr"]>), rk: boardRank(save, draftee) };
   save.prospects.push(draftee);
   return draftee;
@@ -272,7 +289,7 @@ export function runDraft(w: NflWorld, save: RebuildSave, p: CareerPlayer, seed: 
   const view = (t: number, pl: Player, r: number) => {
     let v = aiValue(save, t, pl, r);
     if (pl.id === id) {
-      v += teamLean(w, save.teams[t]?.ab ?? "", pl.p);
+      v += teamLean(w, save.teams[t]?.ab ?? "", p.climb ? "" : pl.p);
       if (opts.mock) v += (mockNoise[t] ??= rng.normal() * 2.2);
     }
     return v;

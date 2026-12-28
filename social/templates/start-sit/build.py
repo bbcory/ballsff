@@ -54,8 +54,8 @@ script += stagger(["w0", "h0"], T_HOOK + 0.25, 0.6)
 for i, t in list(enumerate(starts))[1:]:
     script += f'tl.fromTo("#v{i}", {{ opacity: 0, scale: 2.6 }}, {{ opacity: 1, scale: 1, duration: 0.22, ease: "power4.in" }}, {t + STAMP:.3f});\n'
     script += stagger([f"w{i}", f"h{i}"], t + STAMP + 0.4, 0.6)
-script += 'tl.set("#n", { opacity: 0 }, %.3f);\n' % T_LIST + stagger([f"l{i}" for i in range(len(C))], T_LIST + 0.1, 0.2)
-script += f'tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
+script += 'tl.set("#n", { opacity: 0 }, %.3f);\n' % T_LIST + "".join(f'tl.fromTo("#l{i}", {{ x: 80 }}, {{ x: 0, duration: 0.3, ease: "back.out(2)" }}, {T_LIST + i * 0.05:.3f});\n' for i in range(len(C)))
+script += f'tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
 ev = [[0.05, "impact"], [0.1, f"roll:{T_ASK - 0.1:.2f}"], [T_ASK, "stamp"], [T_ASK + 0.16, "impact"]] + [[t, "whoosh"] for t in starts] + [[t + STAMP, "stamp"] for t in starts[1:]] + [[t + STAMP + 0.2, "impact", 0.7] for t in starts[1:]] + \
-     [[T_LIST, "swish"]] + [[T_LIST + 0.1 + i * 0.2, "tick"] for i in range(len(C))] + [[T_CTA, "impact"]]
+     [[T_LIST, "swish"]] + [[T_LIST + 0.05 + i * 0.05, "tick"] for i in range(len(C))] + [[T_CTA, "impact"]]
 write(OUT, "st", css, body, script, TOTAL, {"events": ev, "quiet": [[0.1, T_ASK]] + [[t + 0.2, t + STAMP] for t in starts[1:]]})

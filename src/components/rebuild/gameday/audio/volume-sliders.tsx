@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { setSlider, slider, sliderAt, type Which } from "./volumes";
 import { small } from "@/components/rebuild/gameday/small";
 import { localXY } from "@/components/rebuild/gameday/sideways";
@@ -18,6 +18,18 @@ export function VolumeSliders() {
     setSlider(w, v);
     setAt((a) => ({ ...a, [w]: v }));
   };
+  // A quick drag counts to the browser as a flick, and the next tap (on Done) only "stops" it: the slider's touch is
+  // refused as it starts, so there is no flick. The finger is read below either way.
+  const rows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rows.current;
+    if (!el) return;
+    const own = (e: TouchEvent) => {
+      if (e.target instanceof HTMLInputElement && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchstart", own, { passive: false });
+    return () => el.removeEventListener("touchstart", own);
+  }, []);
   const finger = (w: Which) => (e: PointerEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
     if (e.type === "pointerdown") el.setPointerCapture(e.pointerId);
@@ -26,7 +38,7 @@ export function VolumeSliders() {
     put(w, sliderAt(x, width));
   };
   return (
-    <div className="mt-2">
+    <div ref={rows} className="mt-2">
       {ROWS.map(({ w, label }) => (
         <label key={w} className="flex h-11 items-center gap-2">
           <span

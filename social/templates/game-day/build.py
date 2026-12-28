@@ -98,11 +98,11 @@ script = open_script(T_ASK, T_HOOK)
 script += f'tl.fromTo("#hva, #hvb", {{ opacity: 0, scale: 2.2 }}, {{ opacity: 1, scale: 1, duration: 0.2, ease: "power4.in" }}, {T_ASK:.3f});\n'
 script += f'tl.fromTo("#flash", {{ opacity: 0.5 }}, {{ opacity: 0, duration: 0.3, immediateRender: false }}, {T_ASK + 0.2:.3f});\n'
 for i, ((sid, d, _, kids), t) in enumerate(zip(scenes, starts)):
-    script += f'tl.set("#d{i}", {{ autoAlpha: 1 }}, {t:.3f});\n'
-    script += f'tl.fromTo("#d{i}", {{ x: 90, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.32, ease: "back.out(1.8)" }}, {t:.3f});\n'
-    script += f'tl.to("#d{i}", {{ x: -90, opacity: 0, duration: 0.22 }}, {t + d - 0.24:.3f});\n'
-    script += f'tl.set("#d{i}", {{ autoAlpha: 0 }}, {t + d:.3f});\n'
-    script += stagger(kids, t + 0.7, EDGE_GAP if sid == "edges" else min(0.9, (d - 2.6) / max(1, len(kids))))
-script += f'tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
+    # One clean cut (see lib/info.py deck_script): the next card is whole on the frame the old one goes.
+    script += f'tl.set("#d{i}", {{ visibility: "visible", opacity: 1 }}, {t:.3f});\n'
+    script += f'tl.fromTo("#d{i}", {{ x: 44 }}, {{ x: 0, duration: 0.24, ease: "power3.out" }}, {t:.3f});\n'
+    script += f'tl.set("#d{i}", {{ visibility: "hidden" }}, {t + d:.3f});\n'
+    script += stagger(kids, t + 0.2, EDGE_GAP if sid == "edges" else min(0.9, (d - 2.6) / max(1, len(kids))))
+script += f'tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
 ev = [[0.05, "impact"], [0.1, f"roll:{T_ASK - 0.1:.2f}"], [T_ASK, "stamp"], [T_ASK + 0.2, "impact"]] + [[t, "whoosh"] for t in starts] + [[T_CTA, "impact"]]
 write(OUT, "gd", css, body, script, TOTAL, {"events": ev, "quiet": [[0.1, T_ASK]]})

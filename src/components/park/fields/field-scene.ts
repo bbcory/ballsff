@@ -69,6 +69,8 @@ export interface FieldPlace {
   people?: People;
   /** It has laid its own ground: the arena's is put out of sight with the stands. */
   ownGround?: boolean;
+  /** Where the play is, in the place's own feet, so its light can go with it. */
+  play?(x: number, z: number): void;
   setKit?(kit: Kit): void;
   celebrate?(text: string, color: string): void;
   /** `at` = where on the field it happened, in the place's own feet (across, along). */

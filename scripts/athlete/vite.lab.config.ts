@@ -25,9 +25,9 @@ const shots = {
 /** `import { camFor } from "virtual:football-cam"`: the game's own camera, cut straight out of play-field.tsx, so a bench can't drift from it. */
 const cam = {
   name: "football-cam",
-  resolveId: (id: string) => (id === "virtual:football-cam" ? "/@football-cam.ts" : undefined),
+  resolveId: (id: string) => (id === "virtual:football-cam" ? "/@football-cam.tsx" : undefined),
   load(id: string) {
-    if (id !== "/@football-cam.ts") return;
+    if (id !== "/@football-cam.tsx") return;
     const s = readFileSync(fileURLToPath(new URL("../../src/components/rebuild/gameday/play-field.tsx", import.meta.url)), "utf8");
     const [a, b] = [s.indexOf("const landing ="), s.indexOf("export function PlayField(")];
     if (a < 0 || b < a) throw new Error("play-field.tsx: the camera has moved");
