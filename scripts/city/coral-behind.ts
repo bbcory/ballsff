@@ -159,9 +159,10 @@ export function laneEnds(k: BehindKit): void {
       t.put(new THREE.CylinderGeometry(0.02, 1, 1, 4, 1).rotateY(Math.PI / 4).scale((w + 3) / Math.SQRT2, 5, 13 / Math.SQRT2), col(roof), at(hx, y + h + 2.5, hz - 1), 0.08);
       for (let i = 0; i < 3; i++) t.flat(hx + ((i - 1) * w) / 3.2 - 1.2, hx + ((i - 1) * w) / 3.2 + 1.2, y + 3, y + 6.6, hz + 4.15, col("#3d5872"), 0.08, { glow: i === 1 ? new THREE.Color(1.5, 0.95, 0.42) : new THREE.Color(0.5, 0.33, 0.16) });
     }
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 20; i++) {
       const [x, z] = [side * (-78 + 132 * ((i * 0.618) % 1)), -(far + 10 + 62 * t.rnd())], y = up(x, z);
-      if (y > 7) t.tree(x, z, y - 0.6, 3.4 + 3 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
+      // (Not before a house.)
+      if (y > 7 && ![[-58, 46], [-26, 50], [-44, 74]].some(([a, b]) => Math.abs(side * a! - x) < 13 && -z - far < b! + 6)) t.tree(x, z, y - 0.6, 2.6 + 2.4 * t.rnd(), 0.1, ["#4f8a5c", "#5c9661", "#457a55"][i % 3]!, i % 3 ? 1 : 0);
     }
     if (turn < 0) row([far + 170, -260, 260, 56, 60, 108, 0.45]);
   }
