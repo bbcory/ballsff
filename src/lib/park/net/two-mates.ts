@@ -51,8 +51,12 @@ export interface MateWord {
   ag?: number;
   /** From either: this phone's person has left the game for good. */
   bye?: true;
+  /** The maker was gone and joins the friend's game: the two change places. */
+  j?: true;
   /** With `bye`: not gone home, only done waiting. That phone plays on with the computer. (An older one reads the goodbye.) */
   on?: true;
+  /** With `on`, from the maker: its drive is over, and this is how. (An older phone reads the goodbye.) */
+  end?: true;
   /** From either: this phone's field is still loading. Nothing is played that he can't see. (An older phone never says it.) */
   dk?: true;
 }
@@ -344,6 +348,7 @@ export class MateDrive {
   private carried = false;
   private passed = false;
   private toldAt = -1e9;
+  private endSaid = -1e9;
   /** This phone's person stops waiting for a friend who never came: the computer is the second receiver. */
   carryOn() {
     if (this.alone) return;
@@ -369,13 +374,39 @@ export class MateDrive {
     if (cur?.part === "host") cur.goesAlone();
     else if (cur?.part === "copy") cur.leave();
   }
+  // THE MAKER'S GAME COUNTS WHILE THE MAKER IS THERE; a maker who was really gone (put away or frozen as long as it takes to
+  // be taken for gone) joins the friend's. The two change places: the friend's phone runs the downs from the next one, the
+  // maker's man is the second receiver. A line that was merely lost changes nothing.
+  private ticked: number | null = null;
+  private awayAt: number | null = null;
+  private wasGone = false;
+  /** This phone's maker has joined the friend's and waits to be answered. */
+  private joining = false;
+  /** The screen is to take a new ball, whatever this one shows. */
+  private anew = false;
+  /** The down that ran with the computer's man when the maker joined: not shown to him. */
+  private unshared: MateDown | null = null;
+  private looks() {
+    const t = this.now();
+    if (this.ticked !== null && t - this.ticked >= MATES.gone) this.wasGone = true;
+    this.ticked = t;
+    if (this.away) this.awayAt ??= t;
+    else if (this.awayAt !== null) (this.wasGone ||= t - this.awayAt >= MATES.gone), (this.awayAt = null);
+  }
+  private changePlaces(seat: 0 | 1) {
+    this.seat = seat;
+    [this.alone, this.carried, this.passed, this.since, this.asked, this.more, this.inbox, this.told, this.before] = [false, false, false, null, null, null, null, null, null];
+    [this.farDv, this.farWn, this.farHave, this.presses] = [-1, 0, 0, []];
+    this.did.clear();
+    this.heard = this.now();
+  }
   /** This phone is put away: it says nothing and hears nothing until it is back (the other one shows that it waits). */
   away = false;
   /** This phone's field is still loading (the screen says so); and the other one's, a minute in all at the most (dark.ts). */
   dark = false;
   private readonly far = new DarkWait(NET.quiet);
 
-  constructor(readonly seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
+  constructor(public seat: 0 | 1, private wire: Pick<Wire, "send">, private channel: string, private o: { off: Lineup; def: Lineup; play: Play }, private now: () => number = () => performance.now(), private seed: () => number = freshSeed) {}
 
   /** The other phone is heard. */
   get met() {
@@ -412,6 +443,7 @@ export class MateDrive {
   }
   /** The practice's screen asks for the next down (null: none yet). The first answer is the line-up they wait in. */
   makes(o: { off: Lineup; def: Lineup; play: Play } = this.o): MateDown | null {
+    if (this.anew) (this.ball = null), (this.anew = false);
     const cur = this.ball, t = this.now(), d = this.drive;
     if (!cur) return this.build({ k: -1, n: 0, down: 1, toGo: DRIVE.toGo, tds: 0, seed: 1 }, o);
     if (this.alone) {
@@ -438,6 +470,7 @@ export class MateDrive {
   /** Asked in every picture: the next down now, whatever this one shows. */
   wants(s: unknown): boolean {
     const cur = this.ball, inb = this.inbox, t = this.now();
+    if (this.anew) return true;
     if (!cur || s !== cur) return false;
     if (this.alone) return cur.part !== "host" && !this.drive.over;
     if (cur.part === "idle") return this.seat === 0 ? this.there && !this.drive.over : !!inb;
@@ -469,6 +502,7 @@ export class MateDrive {
   tick() {
     // (Heard once and then not for a long while: they are gone. Who never came is waited for until this person says.)
     const t = this.now();
+    this.looks();
     if (this.away || this.heard >= 0) this.asking = null;
     else this.asking ??= t;
     if (this.met || this.heard < 0 || this.away || this.passed) this.since = null;
@@ -477,13 +511,21 @@ export class MateDrive {
       this.carried = true;
       this.left();
     }
+    // The two went on alone, each with a drive of its own. The maker's counts: once it is over it is said now and then,
+    // for the friend's phone to take when the line is back. (A maker who was really gone joins the friend's instead.)
+    if (this.seat === 0 && this.alone && this.carried && !this.wasGone && !this.away && this.drive.over && t - this.endSaid >= 1000) {
+      this.endSaid = t;
+      this.wire.send(this.channel, { seat: 0, d: this.drive, dv: this.dv, bye: true, on: true, end: true } satisfies MateWord);
+    }
     if (t - this.last >= NET.every) this.send();
   }
   send() {
     if (this.away || this.alone) return;
     const cur = this.ball, w: MateWord = { seat: this.seat, d: this.drive, dv: this.dv };
     this.last = this.now();
-    if (cur?.part === "host") {
+    // (Said as the maker still, until the friend's phone has answered in its new place.)
+    if (this.joining) return void this.wire.send(this.channel, { seat: 0, d: this.drive, dv: this.dv, j: true } satisfies MateWord);
+    if (cur?.part === "host" && cur !== this.unshared) {
       // (From the first step the other phone lacks, a message's worth at a time: a window of only the newest ones left a hole
       // after a break of a second and a half, and its picture stood still until the next one.)
       const a = Math.min(cur.rows.length, this.farHave);
@@ -499,7 +541,29 @@ export class MateDrive {
   }
   hear(m: unknown) {
     const w = m as MateWord, cur = this.ball, other = this.seat ? 0 : 1;
-    if (this.away || !w || typeof w !== "object" || w.seat !== other || typeof w.dv !== "number") return;
+    if (this.away || !w || typeof w !== "object" || typeof w.dv !== "number") return;
+    this.looks();
+    // The friend's phone, which went on alone, is told that the maker is back and joins it.
+    if (w.j === true) {
+      if (this.seat !== 1 || w.seat !== 0 || !this.alone || !this.carried) return;
+      this.changePlaces(0);
+      this.unshared = cur;
+      this.farHave = 1e9;
+      return this.send();
+    }
+    if (w.seat !== other) return;
+    // The maker was really gone and the friend has gone on: his is the game now.
+    if (this.seat === 0 && this.wasGone && w.bye === true && w.on && w.d && typeof w.d === "object") {
+      this.changePlaces(1);
+      [this.drive, this.farDv, this.wasGone, this.joining, this.anew] = [w.d, w.dv, false, true, true];
+      return this.send();
+    }
+    this.joining = false;
+    if (w.end === true && this.alone) {
+      // (The same drive only: one this person has started since is their own.)
+      if (this.seat === 1 && this.carried && w.d && w.d.over && w.d.n === this.drive.n && JSON.stringify(w.d) !== JSON.stringify(this.drive)) [this.drive, this.dv] = [w.d, this.dv + 1];
+      return;
+    }
     if (this.alone) {
       // Somebody who turns up after this phone stopped waiting is told at once.
       if (this.carried && !w.bye && this.now() - this.toldAt >= 500) this.tellOn();

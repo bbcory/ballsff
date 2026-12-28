@@ -185,7 +185,7 @@ export function ParkFriends({
     return (
       <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
         <p className="max-w-xs text-base font-semibold">
-          That code is for a football game. Open football Park, With a friend, and join there.
+          That code is for a football game. Open football Park, Against a friend, and join there.
         </p>
         <button
           type="button"

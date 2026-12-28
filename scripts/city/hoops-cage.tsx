@@ -53,7 +53,7 @@ export function openGame(id: DoorId, night: boolean, gate: string, done: () => v
   const root = createRoot(over);
   const out = () => {
     // (Not in the middle of its own last picture.)
-    setTimeout(() => (lift(), root.unmount(), setParkNight(false), (standIn.num = "1"), over.remove(), done()), 0);
+    setTimeout(() => (lift(), root.unmount(), setParkNight(null), (standIn.num = "1"), over.remove(), done()), 0);
   };
   // (His own number, the one on his back out here.)
   void cityYou().then((y) => ((standIn.num = y.num), parkSquadFor(null))).then((squad) => {

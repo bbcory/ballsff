@@ -35,9 +35,9 @@ export const inviteText = (code: string, game: InviteFor, site = SITE): string =
   game === "one"
     ? `Play me one on one on BB Sports: ${inviteLink(code, game, site)}\nOr open Park, One on one with a friend, Join with a code: ${code}`
     : game === "two"
-    ? `Play two on two with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, With a friend under Two on two, Join with a code: ${code}`
+    ? `Play two on two with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, Same team with a friend, Join with a code: ${code}`
     : game === "foot"
-    ? `Play football with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, With a friend, Join with a code: ${code}`
+    ? `Play football with me on BB Sports: ${inviteLink(code, game, site)}\nOr open football Park, Against a friend, Join with a code: ${code}`
     : `Play Park with me on BB Sports: ${inviteLink(code, game, site)}\nOr tap With friends, then Join with a code: ${code}`;
 
 /** An address's question part as an invitation. Null: there is none in it. */
@@ -60,12 +60,41 @@ export const cameByLink = (): boolean => (came ? ((came = false), true) : false)
 let held: Invite | null | undefined;
 const now = () => {
   if (held === undefined) {
-    held = typeof window === "undefined" ? null : readInvite(window.location.search);
-    if (held) wipe();
+    const said = typeof window === "undefined" ? null : readInvite(window.location.search);
+    if (said) (wipe(), keep(said));
+    held = said ?? (typeof window === "undefined" ? null : kept());
   }
   return held;
 };
-/** The invitation leaves the address the moment it is read (it is kept nowhere else: not in storage, not in a link). */
+/**
+ * Signing in may load the app anew, and the address no longer has the code: so it is also kept in this tab until it is used
+ * or given up, for half an hour at the most. (Nothing of the sign-in is touched.)
+ */
+const KEPT = "bb.park.invite";
+export const KEPT_FOR = 30 * 60_000;
+function keep(i: Invite) {
+  try {
+    window.sessionStorage.setItem(KEPT, JSON.stringify({ q: `?park=${i.code}&pg=${i.one ? "one" : i.two ? "two" : i.game}`, t: Date.now() }));
+  } catch {
+    /* private mode: kept only as long as the page is */
+  }
+}
+function kept(): Invite | null {
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(KEPT) ?? "null") as { q?: unknown; t?: unknown } | null;
+    return v && typeof v.q === "string" && typeof v.t === "number" && Date.now() - v.t < KEPT_FOR ? readInvite(v.q) : null;
+  } catch {
+    return null;
+  }
+}
+function forget() {
+  try {
+    window.sessionStorage.removeItem(KEPT);
+  } catch {
+    /* nothing kept */
+  }
+}
+/** The invitation leaves the address the moment it is read. */
 function wipe() {
   try {
     const u = new URL(window.location.href);
@@ -77,7 +106,7 @@ function wipe() {
   }
 }
 /** Nobody will use it (this isn't open for him): it is forgotten. */
-export const dropInvite = () => void (now(), (taken = true));
+export const dropInvite = () => void (now(), forget(), (taken = true));
 /** The words for somebody whose app doesn't have this yet. */
 /** The same for somebody Gameday itself isn't open to. */
 export const INVITE_SHUT_OUT = "Playing Park with a friend isn't open for you yet.";
@@ -90,6 +119,7 @@ export function takeInvite(game: InviteGame): string {
   if (!i || i.game !== game) return "";
   taken = true;
   came = true;
+  forget();
   return i.code;
 }
 /** Tests only. */

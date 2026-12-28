@@ -6,6 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { clampRating, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, FootballPos, GameAsk, Side } from "../../contract";
+import { throwsOf } from "./keen";
 import { overallFor } from "../../open";
 import { tables } from "./tables";
 
@@ -18,7 +19,7 @@ const REAL = 27 / 35;
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
   const pos = c.pos as FootballPos;
-  const a = { ...c.now } as Attrs;
+  const a = { ...c.now, ...throwsOf(pos, c.now, !!c.open && c.base !== undefined) } as Attrs;
   // Made since every build starts at 60 and ends at 95 (`base`): his number says how far along he is, not how good, and a finished one has fewer points than the
   // league's own 95s. The defense minds him as the 87 he is, whatever he put them in: a point he spends must never make him worse.
   // (`grown`: how far along he is, from 0 to 1, whatever league he is in.)

@@ -28,7 +28,7 @@ const TEAM = "night", SEED = 7;
 const ENDS = { touchdown: "Touchdown", stopped: "Stopped", picked: "Picked off" } as const;
 
 export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the one who made the game; his phone runs the downs. 1: the friend. */ seat: 0 | 1; wire: Wire; channel: string; onLeave: () => void; /** Test pages: the game as it is made. */ onGame?: (g: MateDrive) => void }) {
-  useMemo(() => setParkField("lot"), []);
+  useMemo(() => setParkField("lot", false, true), []);
   useEffect(() => () => setParkField(null), []);
   const lot = useMemo(() => new LotGame(TEAM, SEED), []);
   const [off, def] = useMemo(() => {

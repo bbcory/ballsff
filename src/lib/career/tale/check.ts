@@ -162,7 +162,9 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
         if (q.title) words(say, q.title, 90);
         if (lazy && q.choices && !q.tale.brief && rng.next() < 0.6) {
           s = answerTale([spied], k, s, q.id);
-          if (!s.tale!.open.includes(q.id)) say("skipping it lost its choice");
+          // (One that is too late by now drops out instead: `drops`.)
+          const late = [spied].some((p) => p.moments.some((m) => s.tale!.seen[m.id] && m.drops?.includes(q.id)));
+          if (!late && !s.tale!.open.includes(q.id)) say("skipping it lost its choice");
           break;
         }
         const pick = q.choices?.[rng.int(q.choices.length)];

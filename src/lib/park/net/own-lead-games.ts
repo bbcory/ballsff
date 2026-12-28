@@ -77,7 +77,11 @@ export function earlyMove(sim: PlaySim, id: string, what: string): string | null
   if (sim.phase !== "live" && sim.phase !== "air" && sim.phase !== "run") return null;
   const me = sim.byId.get(id);
   if (!me || me.stun > 0 || me.pose === "down") return null;
+  // (A throw: the arm starts, and the ball leaves it when the game says so.)
+  if (what === "throwTo" || what === "throwAt") return sim.phase === "live" && sim.qb?.id === id && sim.ball.held === id ? "throw:bullet" : null;
   if (what === "juke" || what === "spin" || what === "truck" || what === "hurdle" || what === "plunge") return sim.carrier()?.id !== id ? null : what === "plunge" ? "dive" : what;
-  if (what === "swat" || what === "strip" || what === "lunge" || what === "wrap" || what === "shed") return sim.userDef === id && sim.carrier()?.id !== id ? what : null;
+  // (Under a ball: only in its last half second, the only time the game takes the press.)
+  if (what === "playBall") return sim.userDef === id && sim.ball.air && sim.ball.air.dur - sim.ball.air.t <= 0.5 ? "swat" : null;
+  if (what === "strip" || what === "lunge" || what === "wrap" || what === "shed") return sim.userDef === id && sim.carrier()?.id !== id ? what : null;
   return null;
 }

@@ -661,6 +661,17 @@ describe("the room after a game", () => {
     expect(names(c)).toEqual(["Sam", "Jo", "Max"]);
   });
 
+  it("the others are told the maker left, by name, also once one of them is the maker; silence alone says nothing", () => {
+    const { t, a, b, c } = three();
+    for (const r of [a, b, c]) r.again();
+    t.run(4);
+    expect(b.state().makerLeft).toBeUndefined();
+    t.close(0);
+    t.run(5);
+    expect(b.state().makerLeft).toBe("Cory");
+    expect(c.state().makerLeft).toBe("Cory");
+  });
+
   it("the maker leaves from the card after the game: the room goes on with the next person as the maker", () => {
     const { t, a, b, c } = three();
     for (const r of [a, b, c]) r.again();
@@ -672,6 +683,26 @@ describe("the room after a game", () => {
       expect(r.state().at).toBe("in");
       expect(names(r)).toEqual(["Sam", "Jo"]);
     }
+  });
+
+  it("the friend's line gone while the game ended: when it is back he has the maker's end, whoever runs the room by then", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6])
+      for (const who of [0, 1]) {
+        const t = table(75, 0.05, seed);
+        const a = t.open(0, "Cory", true);
+        t.run(2);
+        const b = t.open(1, "Sam", false);
+        t.run(3);
+        a.start(5);
+        t.run(ROOM.startFor + 2);
+        t.line.cut(who, true);
+        a.again(false, { seed: 5, score: [6, 0], stats: null });
+        b.again();
+        t.run(20);
+        t.line.cut(who, false);
+        t.run(8);
+        expect(b.state().ended, `seed ${seed}, line ${who}`).toMatchObject({ seed: 5, score: [6, 0] });
+      }
   });
 
   it("nobody told them the maker was gone: they find out by the silence, a little later, and only one becomes the maker", () => {

@@ -33,21 +33,21 @@ const says = (who: string, won: string, lost: string, close: string, poster: str
 /** `won`: HE won last time. `lost`: THEY did. */
 export const REMEMBERS: Record<MetTeam, { who: string; lines: Record<MetHow, string> }> = {
   // Three friends, twenty years of Sundays.
-  sunday: says("Pops", "You again. Earl hasn't slept right since.", "Back for more? We'll go easy. We always say that.", "That one took a year off me. Let's do it again.", "Deacon still tells people it was a slip."),
+  sunday: says("Pops", "Oh, you again. Earl still ain't slept right, man.", "You're back? Okay, we'll go easy. We always say that.", "Man, that one took a year off me. Come on, run it back.", "Deacon's still telling people he slipped. Let him."),
   // Small, quick to shoot, happy.
-  deep: says("Lefty", "You guarded us out to the fence. Rude. Run it back.", "We made a few last time. We'll make a few more.", "One shot decided it. I've got another one right here.", "You dunked on Net. Net shoots from farther out now."),
+  deep: says("Lefty", "Man, you guarded us clear out to the fence. That's rude.", "We hit a few last time, didn't we? Got a few more.", "One shot, man. I've been wanting it back all week.", "You dunked on Net! He won't shoot inside the arc now."),
   // In your shirt.
-  hands: says("Ghost", "You kept the ball last time. Didn't like that.", "I've still got your dribble from last time. Want it back?", "It came down to one loose ball. I think about it.", "You went over Magpie. Magpie's hands have been up since."),
+  hands: says("Ghost", "You wouldn't let go of the ball. I didn't care for that.", "I had your dribble all day last time. Want some more?", "That loose ball at the end? Yeah, I still think about it.", "You went over Magpie, and his hands ain't come down since."),
   // Young legs, everything to the rim.
-  rattlers: says("Jet", "You walled it up on us. We jump higher today.", "We were up there all day last time. Look up.", "Two points. Hammer hasn't said a word since.", "You dunked on Spring. On SPRING. Spring wants you first."),
+  rattlers: says("Jet", "You walled us up last time. We're jumping higher today.", "We were up there all day, remember? Look up.", "Two points! Hammer hasn't said a word since, not one.", "You dunked on Spring. On SPRING! He wants you first."),
   // Two guards and the biggest man in the park.
-  light: says("Skip", "You shot over him all day. He's coming out today.", "You went at Beacon last time. How did that go.", "That was close, and he only blocked half of them.", "Somebody dunked on Beacon. He wants to meet you."),
+  light: says("Skip", "You shot over him all day, so today he's coming out.", "You went right at Beacon last time. How'd that go?", "That was close, and he only blocked like half of 'em.", "Somebody dunked on Beacon, and he wants to meet you."),
   // Two men, one play, since they were kids.
-  screen: says("Slip", "You guarded it right. Nobody guards it right. Again.", "Same play as last time. You know it's coming.", "One stop decided it. We ran it once too few.", "You dunked on Hinge. We've got a play for that now."),
+  screen: says("Slip", "You guarded it right. Nobody does that. Do it again.", "Same play as last time, and you know it's coming.", "One stop, man. We should've run it one more time.", "You dunked on Hinge, so now we got a play for that."),
   // They don't say much.
-  watch: says("Owl", "You won.", "You know how this goes.", "Close.", "Lantern remembers."),
+  watch: says("Owl", "You won.", "You know how it goes.", "That was close.", "Lantern remembers."),
   // Their court.
-  regulars: says("Boss", "You beat us here. Once. Sit down, we've got next.", "Visiting again? The bench is where you left it.", "That one was closer than we like. It won't be.", "Doc hadn't been dunked on in years. Doc is counting."),
+  regulars: says("Boss", "You beat us here one time. Sit down, we got next.", "Back to visit? Your bench is right where you left it.", "That one was closer than we like. Won't happen again.", "Doc hadn't been dunked on in years. He's still counting."),
 };
 
 /**

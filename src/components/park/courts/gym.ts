@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { halfPaint, layGround, lines } from "./ground";
+import { halfPaint, layGround, lines, six } from "./ground";
 import { Board } from "./board";
 import { Hoops } from "./hoop";
 import {
@@ -174,6 +174,37 @@ const GROUND_BODY = `
   }
 `;
 
+/**
+ * Round 6 (`?court6=0` shows the floor without it): cooler shade against the windows' gold, the gold patches brighter,
+ * the hanging lamps standing in the varnish, and boards that are boards: each its own tone, scuffed where they play.
+ */
+const GROUND_SIX = GROUND_BODY + `
+  if (wood) {
+    float board = floor(vFl.x / 0.85);
+    float cut = floor((vFl.z + 7.3 * fract(board * 0.37)) / 7.0);
+    float tone = fract(sin(board * 12.9898 + cut * 78.233) * 43758.5453) - 0.5;
+    float near = clamp(1.7 - distance(cameraPosition, vFl) / 80.0, 0.0, 1.0);
+    outgoingLight *= 1.0 + tone * 0.17 * near;
+    float seam = 1.0 - smoothstep(0.02, 0.07, abs(fract(vFl.x / 0.85) - 0.5) * -0.85 + 0.425);
+    outgoingLight *= 1.0 - seam * 0.16 * near;
+  }
+  // Out of the sun the hall is dim and cool; in it the boards burn. The beams run on past the lane's near edge.
+  float on2 = smoothstep(3.9, 2.4, abs(cell)) * smoothstep(-9.0, -7.0, vFl.x) * (1.0 - smoothstep(2.0, 27.0, vFl.x));
+  outgoingLight *= mix(vec3(0.7, 0.68, 0.8), vec3(1.0), clamp(gold + on2, 0.0, 1.0));
+  outgoingLight += paint * vec3(0.95, 0.62, 0.24) * on2 * sun * uCourt;
+  // The windows' side is warm and the far side cool; the patches of sun are gold.
+  outgoingLight *= mix(vec3(1.16, 1.02, 0.82), vec3(0.8, 0.84, 1.02), smoothstep(-20.0, 24.0, vFl.x) * (1.0 - gold));
+  outgoingLight += paint * vec3(0.95, 0.66, 0.26) * gold * panes * uCourt;
+  // The lamps overhead, standing in the varnish as hot spots drawn a little long toward whoever looks.
+  float spot = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec3 l = normalize(vec3(i < 3 ? -16.0 : 16.0, 28.8, 8.0 + float(i < 3 ? i : i - 3) * 39.0) - vFl);
+    float a = max(dot(normalize(r.xz), normalize(l.xz)), 0.0);
+    spot += pow(a, 700.0) * exp(-pow((r.y - l.y) / 0.17, 2.0));
+  }
+  outgoingLight += vec3(1.0, 0.86, 0.6) * spot * 1.4 * gloss * uCourt;
+`;
+
 const BW = 1024;
 const BH = 512;
 const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [
@@ -273,8 +304,8 @@ class Gym extends Spot {
       ctx.shine,
       this.ground,
       GROUND_HEAD,
-      GROUND_BODY,
-      "park-gym-ground",
+      six() ? GROUND_SIX : GROUND_BODY,
+      `park-gym-ground${six() ? "-6" : ""}`,
       140,
     );
     this.room();
@@ -734,7 +765,26 @@ class Gym extends Spot {
           legs,
           k: 0.5 + rnd() * 0.5,
           pose: 0,
-          size: 0.88 + rnd() * 0.24,
+          size: 0.8 + rnd() * 0.38,
+        });
+      }
+    // A second row against the pads, up on the bottom bench, gaps between. (From a roll of its own: nobody above moves.)
+    const back = roll(78);
+    for (const end of [0, 1])
+      for (let x = -30; x <= 30; x += 2.8) {
+        if (Math.abs(x) < 8.5 || back() < 0.35) continue;
+        const [shirt, legs] = dress(back, ctx.k.main, 0.3, 0.7);
+        all.push({
+          x: x + (back() - 0.5) * 0.6,
+          y: 0.6,
+          z: end ? CT.len + WALL_Z - 0.9 : -WALL_Z + 0.9,
+          turn: (end ? Math.PI : 0) + (back() - 0.5) * 0.6,
+          shirt,
+          legs,
+          k: 0.5 + back() * 0.5,
+          pose: 0,
+          far: true,
+          size: 0.85 + back() * 0.3,
         });
       }
     // A few on their feet by the doors.
@@ -778,13 +828,13 @@ class Gym extends Spot {
       const z = WIN0 + i * WIN_STEP;
       list.push({
         from: [-WALL_X + 0.5, 23, z] as [number, number, number],
-        to: [-17, 0, z + 9.7] as [number, number, number],
+        to: (six() ? [-5, 0, z + 14] : [-17, 0, z + 9.7]) as [number, number, number],
         r0: 3.6,
         r1: 6.4,
         c: col("#ffd89a"),
       });
     }
-    const shafts = cones(list, this.keep, this.u.t, 0.32);
+    const shafts = cones(list, this.keep, this.u.t, six() ? 0.56 : 0.32);
     const rnd = roll(3);
     const motes: Parameters<typeof dots>[0] = [];
     for (let i = 0; i < 70; i++)
@@ -866,9 +916,10 @@ export function make(ctx: PlaceCtx): Made {
     spot,
     hoops,
     lights: {
-      key: { c: "#ffe6bc", i: 2.7, at: [-24, 36, 15] },
+      // (The windows' side: low and gold, so each of them has a sunny and a shady side.)
+      key: six() ? { c: "#ffd391", i: 3.5, at: [-34, 26, 8] } : { c: "#ffe6bc", i: 2.7, at: [-24, 36, 15] },
       fixed: false,
-      sky: { up: "#ffe2bc", down: "#c07a44", i: 1.25 },
+      sky: six() ? { up: "#c4ccf0", down: "#c07a44", i: 0.95 } : { up: "#ffe2bc", down: "#c07a44", i: 1.25 },
       back: [
         // (From the sides, level with the play, not from behind the camera: five on five looks straight down the floor,
         // and two lamps at the lens's back lit every man's back flat and pale.)

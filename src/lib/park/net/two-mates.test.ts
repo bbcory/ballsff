@@ -132,3 +132,33 @@ describe("the maker's game counts: fifteen seconds gone", () => {
     expect([alone, dropped, r.over, r.same, r.wrong]).toEqual([false, 0, true, true, 0]);
   }, 120_000);
 });
+
+describe("a drive that ended while the two were apart", () => {
+  it("the line down half a minute and more: once it is back both phones have the maker's end, whoever's line it was", () => {
+    for (const seed of [4, 5, 6])
+      for (const who of [[0], [1]]) {
+        let apart: string | null = null, maker: string | null = null;
+        const r = playMates({ seed, ms: 100, lost: 0.03, cut: [300, 6000, who], most: 60 * 200, each: (phones, now) => {
+          const [m, f] = [phones[0]!.game, phones[1]!.game];
+          if (now < (5990 / 60) * 1000) (apart = m.alone && f.alone ? "apart" : apart), (maker = m.drive.over ? JSON.stringify(m.drive) : null);
+        } });
+        const note = `seed ${seed}, line ${who}`;
+        expect([apart, maker !== null], note).toEqual(["apart", true]);
+        expect([r.over, r.same, JSON.stringify(r.drive[0])], note).toEqual([true, true, maker]);
+      }
+  }, 120_000);
+});
+
+describe("a maker really gone joins the friend's game", () => {
+  it("put away for twenty-five seconds: the friend goes on, and when the maker is back the two play the friend's drive, he running it", () => {
+    for (const seed of [4, 5]) {
+      let alone = false, shared: number[] | null = null;
+      const r = playMates({ seed, ms: 100, lost: 0.03, who: 0, away: [200, 1700], each: (phones) => {
+        const [m, f] = [phones[0]!.game, phones[1]!.game];
+        alone ||= f.view().alone;
+        if (!f.view().alone && alone && !m.view().alone) shared = [m.seat, f.seat];
+      } });
+      expect([alone, shared, r.over, r.same, r.wrong], `seed ${seed}`).toEqual([true, [1, 0], true, true, 0]);
+    }
+  }, 120_000);
+});

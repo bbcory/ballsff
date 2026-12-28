@@ -50,103 +50,103 @@ delete LATE_LID.tag;
 export const LAST_MOMENTS: Moment[] = [
   scene("fridge", "hums", "talk", "between", part(["summer", "open"], { chapter: ["last", "again"] }), late, {
     place: "home",
-    lines: [narr("Your own kitchen. Nothing happens. It is very quiet. The fridge hums.")],
+    lines: [narr("You're standing in your own kitchen. Nothing's going on, just the fridge humming.")],
     choices: [
-      pick("last", "\"This is the last one.\"", [narr("Saying it to the fridge is easy.")], [note("last-one"), door("bye")]),
-      pick("more", "\"One more, then see.\"", [narr("The fridge has no view on it.")], [note("then-see")]),
-      pick("not", "\"I'm not deciding.\"", [narr("Your knee has an opinion on the stairs.")], [note("then-see")]),
+      pick("last", "\"This is my last one.\"", [narr("Saying it to a fridge is pretty easy.")], [note("last-one"), door("bye")]),
+      pick("more", "\"One more, then I'll see.\"", [narr("The fridge doesn't care either way.")], [note("then-see")]),
+      pick("not", "\"I'm not deciding yet.\"", [narr("Your knee lets you know what it thinks on the stairs.")], [note("then-see")]),
     ],
   }),
   // (Asked once more in January.)
   scene("fridge", "january", "talk", "between", THEN, all(seen("fridge.hums"), not(said), season, (n) => (L(n)?.w ?? 0) + (L(n)?.l ?? 0) >= 40), {
     place: "home",
-    lines: [narr("January. The same kitchen, the same fridge.")],
+    lines: [narr("It's January. Same kitchen, same fridge.")],
     choices: [
-      pick("last", "\"Okay. This is the last one.\"", [narr("It is harder the second time you say it.")], [note("last-one"), door("bye")]),
-      pick("not", "\"Not yet.\"", [narr("The light goes off when you shut the door. You check.")]),
+      pick("last", "\"Okay. This is it. Last one.\"", [narr("It's harder the second time.")], [note("last-one"), door("bye")]),
+      pick("not", "\"Not yet.\"", [narr("You shut the fridge. You open it again to check the light.")]),
     ],
   }),
   // (And every summer he goes on.)
   scene("fridge", "higher", "talk", "between", THEN, all(not(said), any(summer, season), gone("fridge.hums", 1)), {
     place: "home",
-    lines: [narr("Another summer. There is a new fridge. It hums higher.")],
+    lines: [narr("Another summer, and a new fridge. This one hums louder.")],
     choices: [
-      pick("last", "\"This one. Then I'm done.\"", [narr("The new one takes it well.")], [note("last-one"), door("bye")]),
-      pick("not", "\"I'm still good.\"", [narr("You say it standing on one leg, to be fair to the other.")]),
+      pick("last", "\"This one, and then I'm done.\"", [narr("The new one takes it pretty well.")], [note("last-one"), door("bye")]),
+      pick("not", "\"Nah, I'm still good.\"", [narr("You say it standing on one leg, to give the other one a break.")]),
     ],
   }),
   scene("fridge", "morning", "talk", "between", THEN, all(not(said), any(summer, season), gone("fridge.higher", 1)), {
     place: "home",
-    lines: [narr("You have started saying good morning to the fridge.")],
+    lines: [narr("You've started telling the fridge good morning.")],
     choices: [
-      pick("last", "\"Morning. Last year.\"", [narr("You both leave it there.")], [note("last-one"), door("bye")]),
-      pick("not", "\"Morning.\"", [narr("That is all you had for it.")]),
+      pick("last", "\"Morning. Last year, huh.\"", [narr("You both leave it at that.")], [note("last-one"), door("bye")]),
+      pick("not", "\"Morning.\"", [narr("That's all you've got for it today.")]),
     ],
   }),
   scene("fridge", "asks", "phone", "between", THEN, all(not(said), any(summer, season), gone("fridge.morning", 1)), {
     end: "asked",
-    lines: [par("Are you doing it again."), par("I'm not saying anything. I'm asking so I know about the bus.")],
+    lines: [par("Are you doing it again?"), par("I'm not saying anything. I'm just asking so I know about the bus.")],
     choices: [
-      pick("last", "\"One more. The last one.\"", [par("I'll get the good seat, then.")], [note("last-one"), door("bye")]),
-      pick("not", "\"I don't know yet.\"", [par("Eat, then.")]),
+      pick("last", "\"One more. Last one, I swear.\"", [par("Then I'm getting the good seat.")], [note("last-one"), door("bye")]),
+      pick("not", "\"I don't know yet.\"", [par("Then eat something.")]),
     ],
   }),
   quietly("fridge", "said", all(seen("fridge.hums"), said)),
   scene("cake", "office", "talk", "between", part(["open", "turn"]), all(season, (n) => W(n).pro?.starter === false), {
     place: "office", end: "eaten",
-    lines: [narr("The manager's office. A cake."), manager("We want to celebrate you, early and often, starting now, so there's no confusion about when it ends.")],
+    lines: [narr("The manager's office, and there's a cake."), manager("We want to celebrate you, early and often, starting now, so nobody's confused about when it ends.")],
     choices: [
-      pick("eat", "Eat the cake.", [narr("With relief:"), manager("He's eating it.")], [near(1, LOU)]),
-      pick("not", "\"I haven't said.\"", [manager("And what a journey not saying has been.")], [near(1, JUNIE)]),
-      pick("straight", "\"Say it straight.\"", [narr("A long time."), manager("We can't pay for you to sit."), narr("He looks surprised he did it.")], [rate(1, LOU)]),
+      pick("eat", "Eat the cake.", [narr("He's so relieved:"), manager("Oh, good, he's eating it.")], [near(1, LOU)]),
+      pick("not", "\"I haven't said I'm done.\"", [manager("And what a journey you not saying it has been.")], [near(1, JUNIE)]),
+      pick("straight", "\"Just say it to me straight.\"", [narr("He takes a long time."), manager("We can't pay you to sit."), narr("He looks surprised he got it out.")], [rate(1, LOU)]),
     ],
   }),
   scene("knewit", "spring", "phone", "between", person(VANCE, ["open", "turn", "end"], { day: true }), all(season, said), {
     end: "told",
     lines: [
-      vance("Are you calling to tell me? You're not calling to tell me. Did I know in the spring? I knew in the spring."),
-      vance("Do I have something for after? I have three things. Do you want any? Not today."),
+      vance("Are you calling to tell me? No, you're not calling to tell me. Did I know back in the spring? Honey, I knew."),
+      vance("Do I have something for you after? I've got three things. Do you want any? Not today, you don't."),
     ],
     choices: [
-      pick("you", "\"What would you do?\"", [vance("Me? I'd miss it."), narr("For once she doesn't ask why.")], [near(2, VANCE)]),
-      pick("wrong", "\"Did I sign anything wrong?\"", [vance("One. Maybe two. Are you all right? That's the only page.")], [near(2, VANCE)]),
+      pick("you", "\"What would you do?\"", [vance("Me? I'd miss it like crazy."), narr("And for once she doesn't ask you why.")], [near(2, VANCE)]),
+      pick("wrong", "\"Did I ever sign something I shouldn't have?\"", [vance("One. Maybe two. Are you okay? That's the only page I care about.")], [near(2, VANCE)]),
     ],
   }),
   scene("practiced", "rings", "phone", "between", person(SUNNY, ["open", "turn", "end"], { day: true }), all(season, said), {
     end: "there",
     lines: [
       ...first("ring", narr("He picks up on the first ring.", any(mark("good-to-him"), mark("goose"))), narr("He picks up on the fourth try.")),
-      sunny("Is this the one? This is the one. I practiced. I'm not doing the practiced one."), sunny("Also did you get the goose.", mark("goose")),
+      sunny("Is this it? This is it. I practiced something. I'm not gonna do the practiced one."), sunny("Also did you get the goose?", mark("goose")),
     ],
     choices: [
-      pick("be", "\"Be there.\"", [sunny("Where else. Where do you think I'd be.")], [near(3, SUNNY), note("sunny-there")]),
-      pick("goose", "\"I got the goose.\"", [narr("Very quietly:"), sunny("Okay.")], [near(3, SUNNY), note("sunny-there")], mark("goose")),
-      pick("hear", "\"Say the practiced one.\"", [narr("It is about four minutes long. There is a goose in it.")], [near(2, SUNNY), note("sunny-there")]),
+      pick("be", "\"Just be there.\"", [sunny("Where else would I be, man? Seriously.")], [near(3, SUNNY), note("sunny-there")]),
+      pick("goose", "\"I got the goose.\"", [narr("Real quiet:"), sunny("Okay.")], [near(3, SUNNY), note("sunny-there")], mark("goose")),
+      pick("hear", "\"All right, do the practiced one.\"", [narr("It's about four minutes long, and there's a goose in it.")], [near(2, SUNNY), note("sunny-there")]),
     ],
   }),
   scene("suits", "terrible", "talk", "between", person(DEZ, ["open", "turn"]), season, {
     place: "home", end: "dinner",
     lines: [dez("Good morning, young man. You look terrible. It suits you."), dez("Do you still have my cup?")],
     choices: [
-      pick("how", "\"How did you stop?\"", [dez("Badly. Over several days.")], [near(2, DEZ)]),
-      pick("stay", "\"Stay for dinner.\"", [dez(echo("I'd like that."))], [near(2, DEZ)]),
-      pick("cup", "\"I washed it.\"", [narr("A long silence."), dez("Why would you do that.")], [near(1, DEZ)]),
+      pick("how", "\"How did you quit?\"", [dez("Badly. It took me several days.")], [near(2, DEZ)]),
+      pick("stay", "\"Stay for dinner.\"", [dez(echo("I'd really like that."))], [near(2, DEZ)]),
+      pick("cup", "\"Yeah, I washed it.\"", [narr("A long silence."), dez("Why on earth would you do that?")], [near(1, DEZ)]),
     ],
   }),
   scene("findings", "once", "talk", "between", person(QUADE, ["turn", "end"], { day: true }), all(season, said), {
     place: "home", end: "wrong",
     lines: [
-      narr("The screen at Lou's."), quade("I have been asked for a tribute. I don't do tributes. I do findings."), narr("A very long pause."),
-      quade("I said three years. I was wrong. I would like it noted that I am only saying it once."), narr("He says it again on Thursday. Lou turns it up."),
+      narr("The screen at Lou's."), quade("I've been asked to do a tribute. I don't do tributes, I do findings."), narr("A very long pause."),
+      quade("I said three years. I was wrong. And I want it noted that I'm only saying that one time."), narr("He says it again on Thursday, and Lou turns it up."),
     ],
   }),
   scene("wednesdays", "table", "talk", "between", person(BELL, ["turn", "end"], { day: true }), all(season, talks, said, (n) => vs(n)[0] + vs(n)[1] > 0), {
     place: "home", end: "closed",
-    lines: [narr("Your kitchen table, at night. Bell sets the notebook down between you. Two pages are left."), bell((n) => score(n)), bell("i don't know what i do on wednesdays after")],
+    lines: [narr("Your kitchen table, late. Bell sets the notebook down between you. There's two pages left."), bell((n) => score(n)), bell("i dont know what i do on wednesdays after")],
     choices: [
-      pick("you", "\"You won.\"", [bell("yes. it's smaller than i thought")], [near(3, BELL)], (n) => vs(n)[1] > vs(n)[0]),
-      pick("come", "\"Come to breakfast anyway.\"", [bell("without the book?"), narr("A long time."), bell("ok")], [near(3, BELL)]),
-      pick("pen", "Take the pen and write on the last page.", [narr("He reads it, closes it, and sits there.")], [near(3, BELL), note("last-page")]),
+      pick("you", "\"Hey. You won, man.\"", [bell("yes. it is smaller than i thought")], [near(3, BELL)], (n) => vs(n)[1] > vs(n)[0]),
+      pick("come", "\"Come over for breakfast anyway.\"", [bell("without the book?"), narr("It takes him a long time."), bell("ok")], [near(3, BELL)]),
+      pick("pen", "Take the pen and write on the last page.", [narr("He reads it, closes the book, and just sits there.")], [near(3, BELL), note("last-page")]),
     ],
   }),
 
@@ -154,50 +154,50 @@ export const LAST_MOMENTS: Moment[] = [
   scene("lastone", "tunnel", "faceoff", "before-game", part("end", { day: true, chapter: ["last", "again"] }), all(season, said, lastHome), {
     place: "tunnel", must: true, do: [door("note:The last one")],
     lines: [
-      narr("The tunnel. Everyone who is still here."),
-      narr("A man you nearly don't know, very tall now, carrying a stool.", any(mark("perry"), mark("stool"))), say(PERRY, "You moved it. So.", mark("stool")),
-      narr("Your phone.", rennerOut), renner("Don't. Play it. Just. Don't.", rennerOut),
-      narr("Lou, with the awning over one arm. It was in the freezer. It smokes a little in the warm.", mark("awning")),
-      narr("Your cousin Trey, holding a folder, then thinking better of it.", seen("trey.partner")),
-      tay("i'm in the building"), tay("don't look"), junie(echo("Where do you want me?"), junieHere),
+      narr("The tunnel, and everybody who's still around is in it."),
+      narr("A guy you barely recognize, real tall now, is carrying a stool.", any(mark("perry"), mark("stool"))), say(PERRY, "You moved it that time. So.", mark("stool")),
+      narr("Your phone rings.", rennerOut), renner("Don't. Just go play it. Just, don't.", rennerOut),
+      narr("Lou's got the awning over one arm. It's been in the freezer, and it's smoking a little.", mark("awning")),
+      narr("Your cousin Trey is holding a folder, and then he thinks better of it.", seen("trey.partner")),
+      tay("I'm in the building."), tay("Don't look up here."), junie(echo("So where do you want me?"), junieHere),
     ],
     choices: [
-      pick("corner", "\"Corner.\"", [junie(echo("Okay."))], [near(2, JUNIE)], junieHere),
-      pick("open", "\"Wherever you're open.\"", [junie("That's not how you play.")], [near(2, JUNIE)], junieHere),
-      pick("go", "Go.", [narr("Left. You don't need anybody to turn you around.")]),
-      pick("look", "Look.", [narr("Section twelve. Both arms up. Tay said don't.")], [near(2, TAY)]),
+      pick("corner", "\"In the corner.\"", [junie(echo("Okay."))], [near(2, JUNIE)], junieHere),
+      pick("open", "\"Wherever you're open.\"", [junie("That's not how you're supposed to play!")], [near(2, JUNIE)], junieHere),
+      pick("go", "Get going.", [narr("Turn left. You don't need anybody to turn you around.")]),
+      pick("look", "Look up.", [narr("Section twelve, both arms up in the air. Tay said don't.")], [near(2, TAY)]),
     ],
   }),
   scene("lastone", "shot", "talk", "after-game", THEN, just("lastone.tunnel"), {
     place: "field", must: true,
     lines: [
       ...first("how",
-        narr("You don't hear it. You see your parent stand up.", (n) => close10(n) && stat(n, "lastMine") === 1 && n.last?.stats["lastIn"] === 1),
-        bell("i'm not writing that one", (n) => talks(n) && close10(n) && stat(n, "lastMine") === 1 && n.last?.stats["lastIn"] === 0),
-        junie("You could've.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1),
+        narr("You can't hear anything, but you see your parent stand up.", (n) => close10(n) && stat(n, "lastMine") === 1 && n.last?.stats["lastIn"] === 1),
+        bell("i am not writing that one down", (n) => talks(n) && close10(n) && stat(n, "lastMine") === 1 && n.last?.stats["lastIn"] === 0),
+        junie("You could've had it.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1),
         junie("I'm sorry.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 0),
-        sunny((n) => `${pts(n)} points! In the last one! Where's the drama.`, (n) => won(n) && pts(n) >= 20),
-        narr("Then it is over, and nobody goes home.")),
-      me("I know.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1), me("Don't be. Go left next time.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 0),
+        sunny((n) => `${pts(n)} points in your last one! Where's the drama, man?`, (n) => won(n) && pts(n) >= 20),
+        narr("And then it's over, and nobody goes home.")),
+      me("I know.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1), me("Don't be sorry. Just go left next time.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 0),
     ],
   }),
   scene("lastone", "speech", "talk", "after-game", THEN, seen("lastone.shot"), {
     place: "field", must: true,
-    lines: [narr("At center, a microphone that whines. You have a card. You don't need to read it.")],
+    lines: [narr("There's a mic at center court that whines. You've got a card, and you don't need it.")],
     choices: [
-      pick("lou", "\"Lou. I owe you for two sandwiches.\"", [narr("From row four:"), lou("Three.")], [near(3, LOU)]),
+      pick("lou", "\"Lou. I still owe you for two sandwiches.\"", [narr("From row four:"), lou("Three!")], [near(3, LOU)]),
       pick("sit", "\"Sit down, you're making me tired.\"", [narr("Your parent does not sit down.")], [near(3, PARENT)]),
-      pick("better", "\"She's better than me.\"", [narr("Junie looks at the floor the whole time.")], [near(3, JUNIE)], junieHere),
-      pick("thanks", "\"Thank you.\"", [narr("That is all. It is a long, good quiet.")], [near(2, LOU)]),
+      pick("better", "\"She's better than me.\"", [narr("Junie stares at the floor the whole time.")], [near(3, JUNIE)], junieHere),
+      pick("thanks", "\"Thank you.\"", [narr("That's all you say. It stays quiet a long time, in a good way.")], [near(2, LOU)]),
     ],
   }),
   quietly("lastone", "unplayed", all(since("lastone.tunnel", 3), not(seen("lastone.shot")))),
   scene("lastone", "hair", "talk", "between", THEN, seen("lastone.speech"), {
     place: "home",
-    lines: [narr("Fresh Cuts, after. The light is on, long after nine."), say(THREE, "I never liked him."), say(TWO, "You cried."), say(THREE, "There was hair in my eye."), narr("Then, to you:"), say(THREE, "Sit. You need it. You looked bad up there.")],
+    lines: [narr("Fresh Cuts, after. It's way past nine and the light's still on."), say(THREE, "I never even liked him."), say(TWO, "Man, you cried."), say(THREE, "I had hair in my eye."), narr("Then he turns to you:"), say(THREE, "Sit, sit. You looked rough out there on that microphone.")],
     choices: [
-      pick("sit", "Sit.", [narr("The barber takes a very long time, and takes nothing off.")], [near(2, LOU)]),
-      pick("stand", "Stand a while first.", [say(BARBER, "Take your time. I'm closed.")], [near(2, LOU)]),
+      pick("sit", "Sit down.", [narr("The barber takes a really long time and doesn't cut a thing.")], [near(2, LOU)]),
+      pick("stand", "All right, stand there a while first.", [say(BARBER, "Take your time. I'm closed anyway.")], [near(2, LOU)]),
     ],
   }),
   LID,
@@ -205,10 +205,10 @@ export const LAST_MOMENTS: Moment[] = [
   // (He stopped, and then he didn't.)
   scene("goodbye", "bus", "phone", "between", part(["summer", "open"], { day: true }), all(any(summer, season), seen("lastone.speech"), gone("lastone.speech", 1)), {
     end: "back", must: true,
-    lines: [par("I already cried. What do I do with that.")],
+    lines: [par("I already cried. What am I supposed to do with that?")],
     choices: [
-      pick("keep", "\"Keep it. I'll need it.\"", [par("It keeps.")], [near(2, PARENT)]),
-      pick("sorry", "\"I wasn't done.\"", [par("No. You never told me you were. You told a fridge.")], [near(1, PARENT)]),
+      pick("keep", "\"Hang on to it. I'm gonna need it.\"", [par("All right, it'll keep.")], [near(2, PARENT)]),
+      pick("sorry", "\"Hey, I wasn't done talking.\"", [par("No, you never told me you were done. You told a refrigerator.")], [near(1, PARENT)]),
     ],
   }),
 
@@ -217,94 +217,94 @@ export const LAST_MOMENTS: Moment[] = [
   LATE_LID,
   // (He stopped without having said it to anybody: the short goodbye.)
   { ...after("walkout", "call", "phone", unsaid, {
-    lines: [par("You're home early this year."), narr("The pot lid."), par("Are you home, or are you home home.")],
+    lines: [par("You're home early this year."), narr("The pot lid clanks."), par("Are you home, or are you home home?")],
     choices: [
-      pick("home", "\"Home home.\"", [par("All right. I'll make the big one.")], [near(3, PARENT)]),
-      pick("think", "\"I think so.\"", [par("Think at the table.")], [near(2, PARENT)]),
+      pick("home", "\"Home home.\"", [par("Okay. I'll make the big pot.")], [near(3, PARENT)]),
+      pick("think", "\"Yeah, I think so.\"", [par("Then come think at the table.")], [near(2, PARENT)]),
     ],
   }), if: unsaid },
   { ...after("walkout", "card", "talk", unsaid, {
     place: "locker",
-    lines: [narr("Your stall. A card from the club leans on the shelf. It says \"So proud\", printed. Somebody has put the folding chair in front of it, with its back to you.")],
+    lines: [narr("There's a card from the club on your stall that says \"So proud,\" printed. Somebody set the folding chair right in front of it, facing away from you.")],
     choices: [
-      pick("tape", "Put your tape back on the chair.", [narr("Over everybody else's. It holds.")], [near(1, LOU)]),
-      pick("leave", "Leave it.", [narr("Yours is in there somewhere. Somebody will peel down to it.")], [near(1, LOU)]),
+      pick("tape", "Put your tape back on the chair.", [narr("You stick it over everybody else's, and it holds.")], [near(1, LOU)]),
+      pick("leave", "Leave it how it is.", [narr("Yours is in there someplace. Somebody's gonna peel down to it one day.")], [near(1, LOU)]),
     ],
   }), if: unsaid },
   { ...after("walkout", "tunnel", "moment", unsaid, {
     place: "tunnel", end: "walked",
-    lines: [narr("The tunnel, half the lights off. You turn left without thinking about it. The floor is covered for a concert, and you walk across it anyway, all the way to the other basket.")],
+    lines: [narr("The tunnel, half the lights off. You turn left without even thinking. The floor's covered up for a concert, and you walk across it anyway, all the way down to the other basket.")],
   }), if: unsaid },
   after("vote", "call", "phone", (n) => !!W(n).hof, {
     end: "read",
     lines: first("how",
-      say("A writer", "You're in. First try.", (n) => !!W(n).hof?.in), say("A writer", "Not this year. Next year, I'd think.", (n) => (W(n).hof?.pct ?? 0) >= 45), narr("Nobody calls. You find it on page nine.")),
+      say("A writer", "You're in, on the first try.", (n) => !!W(n).hof?.in), say("A writer", "Not this year. Next year, I'd guess.", (n) => (W(n).hof?.pct ?? 0) >= 45), narr("Nobody calls you. You find out on page nine.")),
     choices: [
-      pick("parent", "Call home.", [par("A man with teeth already told me.")], [near(1, PARENT)]),
-      pick("saw", "\"I saw.\"", [narr("Then the phone is down, and the kettle is on.")], [], seen("rice.saw")),
-      pick("lou", "Call Lou.", [lou("Fish still costs.")], [near(1, LOU)]),
+      pick("parent", "Call home.", [par("Some man with a lot of teeth already told me.")], [near(1, PARENT)]),
+      pick("saw", "\"Yeah, I saw.\"", [narr("Then you hear the phone go down and the kettle go on.")], [], seen("rice.saw")),
+      pick("lou", "Call Lou.", [lou("Fish still costs money.")], [near(1, LOU)]),
     ],
   }),
   // (What she had for after, and wouldn't say.)
   after("vance", "three", "phone", seen("knewit.spring"), {
     end: "asked",
     lines: [
-      vance("It's today."), narr("You had forgotten. She hadn't."), vance("One. A desk on TV. You'd be good at it. You'd hate the shoes."), vance("Two. A chair upstairs. Nobody up there has ever been tired."),
-      vance("Three is mine. A kid, nineteen. Talks over me. I need somebody in the room who has been nineteen."),
+      vance("It's today."), narr("You forgot all about it. She didn't."), vance("One, a desk on TV. You'd be good at it, and you'd hate the shoes."), vance("Two, a chair upstairs. Nobody up there has ever been tired in their life."),
+      vance("Three is mine. There's a kid, nineteen, talks right over me. I need somebody in the room who's been nineteen."),
     ],
     choices: [
-      pick("desk", "\"The desk.\"", [vance("I'll tell them no shoes.")], [note("after-desk")]),
-      pick("chair", "\"The chair.\"", [vance("Bring a tie. They like it when you own one.")], [note("after-chair")]),
-      pick("kid", "\"What do I tell the kid?\"", [vance("Nothing. That's why it has to be you.")], [near(2, VANCE), note("after-kid")]),
-      pick("not", "\"Not today.\"", [vance("That's what I said. It's a good answer.")], [near(1, VANCE)]),
+      pick("desk", "\"I'll take the desk.\"", [vance("I'll tell 'em you don't wear the shoes.")], [note("after-desk")]),
+      pick("chair", "\"I'll take the chair.\"", [vance("Bring a tie. They like it when you own one.")], [note("after-chair")]),
+      pick("kid", "\"So what do I tell the kid?\"", [vance("Nothing. That's why it's gotta be you.")], [near(2, VANCE), note("after-kid")]),
+      pick("not", "\"Not today.\"", [vance("Yeah, that's what I said. It's a good answer.")], [near(1, VANCE)]),
     ],
   }),
   after("lastsquare", "ladder", "talk", () => true, {
     place: "home", end: "finished",
-    lines: [narr("Coral Street. The painter is down off the ladder. Under the last square Reuben, grown, is counting the others out loud."), painter("That's all of it. Anything I got wrong, you did.")],
+    lines: [narr("Coral Street. The painter's down off the ladder. Reuben's all grown up, standing under the last square, counting the others out loud."), painter("That's all of 'em. If I got something wrong, you're the one who did it.")],
     choices: [
-      pick("read", "Read it left to right.", [narr("The grays are in it. So is the count with Bell, small, in one corner.")], [near(1, LOU)]),
-      pick("who", "\"Who's that beside me?\"", [painter("Who you said.")], [near(1, LOU)], any(mark("beside-sunny"), mark("beside-bell"), mark("beside-dez"), mark("beside-him"))),
-      pick("not", "Don't look yet.", [painter("It'll be here.")], [near(1, LOU)]),
+      pick("read", "Go ahead, read it left to right.", [narr("The gray ones are in there. So is that count with Bell, real small, down in a corner.")], [near(1, LOU)]),
+      pick("who", "\"Who's that standing next to me?\"", [painter("Who you told me.")], [near(1, LOU)], any(mark("beside-sunny"), mark("beside-bell"), mark("beside-dez"), mark("beside-him"))),
+      pick("not", "Don't look just yet.", [painter("It'll still be here.")], [near(1, LOU)]),
     ],
   }),
   after("clipboard", "wing", "talk", all(any(mark("gave-corner"), mark("gave-move"), mark("gave-dell"), mark("dell-yes")), not((n) => big(n) && court(n))), {
     place: "gym", end: "bench",
-    lines: [narr("A suit. A clipboard. The shoes have no give."), say("A rookie", "Why do you point at the wing?")],
+    lines: [narr("You've got a suit and a clipboard, and these shoes don't give at all."), say("A rookie", "Hey, how come you point at the wing?")],
     choices: [
-      pick("corner", "\"Go to the corner.\"", [narr("The rookie goes. You hear yourself.")], [near(1, DEZ)]),
-      pick("show", "\"Good question. Show me yours.\"", [narr("It is not a bad one.")], [near(1, DEZ)]),
+      pick("corner", "\"Just go to the corner.\"", [narr("The rookie goes, and then you hear yourself.")], [near(1, DEZ)]),
+      pick("show", "\"Good question. Show me how you'd do it.\"", [narr("What the rookie shows you isn't bad.")], [near(1, DEZ)]),
     ],
   }),
   after("drawer", "whistle", "talk", court, {
     place: "gym", end: "thursday",
-    lines: [narr("The rec center.", mark("tay-key")), narr("The Cage.", not(mark("tay-key"))), tay("your whistle is in the drawer"), tay("it's not yours it's a whistle. don't name it"), narr("Nine children. You are losing to them."), tay(echo("thursday"), mark("thursdays"))],
+    lines: [narr("Over at the rec center.", mark("tay-key")), narr("Out at the Cage.", not(mark("tay-key"))), tay("your whistles in the drawer"), tay("its not yours its a whistle. dont name it"), narr("There's nine little kids, and you're losing to them."), tay(echo("thursday"), mark("thursdays"))],
   }),
   after("colleague", "month", "talk", all(big, seen("press.finished")), {
     place: "press", end: "chair",
-    lines: [narr("The chair is warm. Quade is in the next one, not retired, never retired."), quade("And what does our new colleague say of this young man?")],
+    lines: [narr("The chair on the set's still warm. Quade's in the next one over, not retired, never gonna retire."), quade("And what does our new colleague have to say about this young man?")],
     choices: [
-      pick("month", "\"Give him a month.\"", [quade("A MONTH. He wants a month!")], [near(1, QUADE)]),
-      pick("door", "\"Lovely front door.\"", [narr("He puts his pen down and cannot speak for some seconds.")], [near(3, QUADE)]),
+      pick("month", "\"Give him a month.\"", [quade("A MONTH. Listen to this, he wants a month!")], [near(1, QUADE)]),
+      pick("door", "\"He's got a lovely front door.\"", [narr("He puts his pen down and can't get a word out for a few seconds.")], [near(3, QUADE)]),
     ],
   }),
   after("apron", "one-day", "talk", () => true, {
     place: "home", end: "hung",
     lines: [
-      narr("A weekday, at Lou's."), lou("One day. Don't talk to them about basketball. Don't round up."), narr("A man orders the sandwich with your name. He doesn't look at you."), me("Exact change."),
-      say("The man", "All I've got is bills."), me("Then come back."), narr("Lou doesn't say anything. There is a second apron on the nail."),
+      narr("A weekday, over at Lou's."), lou("One day, that's all. Don't talk basketball at 'em, and don't round up."), narr("A guy orders the sandwich with your name on it and doesn't even look at you."), me("Exact change."),
+      say("The man", "All I got is big bills."), me("Then come back later."), narr("Lou doesn't say a word. There's a second apron hanging on the nail."),
     ],
   }),
   after("knees", "october", "moment", () => true, {
     place: "tunnel", end: "october",
     lines: [
-      narr("The arena, October. You are in the seats. A kid you've never seen sits down by the door. The door hits their knees."), narr("You don't go over."),
-      narr("Somebody on the bench does: Junie, in her socks.", (n) => !!chair(n).jn), narr("Somebody on the bench does.", (n) => !chair(n).jn),
+      narr("The arena, October. You're sitting in the seats. Some kid you've never seen sits down by the door, and it hits the kid's knees."), narr("Stay in your seat."),
+      narr("Somebody on the bench goes over, though. It's Junie, in her socks.", (n) => !!chair(n).jn), narr("Somebody on the bench goes over.", (n) => !chair(n).jn),
     ],
   }),
   after("itson", "eat", "phone", () => true, {
     end: "home",
-    lines: [narr("A weeknight, some year after. No game on. Your phone."), par("Did you eat."), me("Not yet."), narr("A long pause."), par("Well."), par("It's on."), narr("You get your keys.")],
+    lines: [narr("A weeknight, a few years later. There's no game on, and your phone rings."), par("Hey. You eat yet?"), me("Not yet."), narr("A long pause."), par("Well."), par("It's on the stove."), narr("You grab your keys.")],
   }),
 ];
 

@@ -1,3 +1,5 @@
+import { nightIn } from "./hour";
+
 /** Which Park court the next game is played on. Empty = the arena. Kept apart from the courts so asking costs nothing. */
 export interface ParkCourt {
   id: "cage" | "shore" | "gym";
@@ -17,9 +19,7 @@ export interface ParkOwner {
   c2: string;
 }
 let on: ParkCourt | null = null;
-let dark = false;
-/** What hour it is outside, for courts asked for from now on: somebody who comes in from a street at night plays at night. */
-export const setParkNight = (night: boolean) => void (dark = night);
+export { setParkNight } from "./hour";
 export const parkCourt = () => on;
 export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner, row = 0) =>
-  void (on = id ? { id, lite, ...(owner ? { owner } : {}), ...(row > 0 ? { row } : {}), ...(dark && id === "shore" ? { night: true } : {}) } : null);
+  void (on = id ? { id, lite, ...(owner ? { owner } : {}), ...(row > 0 ? { row } : {}), ...(id === "shore" && nightIn(false) ? { night: true } : {}) } : null);

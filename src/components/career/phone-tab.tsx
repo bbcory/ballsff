@@ -12,7 +12,7 @@ const TALK = new Set(["text", "group", "call", "scene", "interview", "press"]);
 /** What he said and what came back, after the scene. */
 const answered = (p: Played) => {
   const c = p.choices?.find((x) => x.id === p.pick);
-  return c ? [{ who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [];
+  return c ? [c.act ? { who: "narrator", name: "", t: c.act } : { who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [];
 };
 
 export function PhoneTab({ save, onRead }: { save: CareerSave; onRead: () => void }) {

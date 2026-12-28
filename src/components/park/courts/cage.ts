@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { halfPaint, layGround, lines, type HalfPaint } from "./ground";
+import { halfPaint, layGround, lines, six, type HalfPaint } from "./ground";
 import { Hoops } from "./hoop";
 import {
   at,
@@ -499,6 +499,42 @@ function grain(h: HalfPaint) {
   }
 }
 
+/** Round 6: cracks with a lit lip, the pale marks of soles where people stop and turn, chips out of the lines. */
+function wear(h: HalfPaint) {
+  const { c, px, py, PX } = h;
+  const q = roll(37);
+  c.lineCap = "round";
+  for (const [x, y, rx, ry, n] of [[25, 6, 8, 5, 40], [25, 19, 8, 3, 30], [8, 15, 6, 8, 18], [42, 15, 6, 8, 18], [25, 31, 14, 6, 24]] as const)
+    for (let i = 0; i < n; i++) {
+      const [X, Y, a] = [px(x + (q() - 0.5) * 2 * rx), py(y + (q() - 0.5) * 2 * ry), q() * TAU];
+      c.strokeStyle = `rgba(206,212,240,${0.07 + q() * 0.13})`;
+      c.lineWidth = (0.07 + q() * 0.14) * PX;
+      c.beginPath();
+      c.arc(X, Y, (0.4 + q() * 0.9) * PX, a, a + 0.5 + q() * 1.1);
+      c.stroke();
+    }
+  for (let i = 0; i < 260; i++) {
+    const [x, y] = q() < 0.5 ? [q() < 0.5 ? 0 : CT.w, q() * CT.half] : [q() * CT.w, q() < 0.6 ? CT.ftY : 0];
+    c.fillStyle = "rgba(36,39,66,0.85)";
+    c.beginPath();
+    c.arc(px(x + (q() - 0.5) * 0.3), py(y + (q() - 0.5) * 0.3), (0.04 + q() * 0.11) * PX, 0, TAU);
+    c.fill();
+  }
+  for (let i = 0; i < 12; i++) {
+    let [x, y] = [q() * 54 - 2, q() * 46];
+    const way = q() * TAU;
+    const pts: [number, number][] = [[x, y]];
+    for (let k = 0; k < 7; k++) pts.push([(x += Math.cos(way) * 1.1 + (q() - 0.5)), (y += Math.sin(way) * 1.1 + (q() - 0.5))]);
+    for (const [ink, off, w] of [["rgba(8,9,22,0.7)", 0, 0.11], ["rgba(190,196,230,0.2)", 0.13, 0.06]] as const) {
+      c.strokeStyle = ink;
+      c.lineWidth = w * PX;
+      c.beginPath();
+      pts.forEach(([X, Y], k) => (k ? c.lineTo(px(X + off), py(Y + off)) : c.moveTo(px(X + off), py(Y + off))));
+      c.stroke();
+    }
+  }
+}
+
 function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   const h = halfPaint(ctx.lite ? 12 : 24);
   const { c, px, py, PX, box } = h;
@@ -582,6 +618,7 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.strokeStyle = "#f4f1e6";
   c.fillStyle = "#f4f1e6";
   lines(h, 0.34);
+  if (six()) wear(h);
   c.strokeStyle = css(k.trim);
   c.globalAlpha = 0.85;
   c.lineWidth = 0.36 * PX;
@@ -757,10 +794,64 @@ const FLOODS: [number, number, number][] = [
 
 const GROUND_HEAD = `
 uniform vec2 uPlay; uniform vec3 uBoss; uniform vec3 uNeon; uniform float uLoud; uniform float uCourt; uniform float uFire; uniform float uT;
+float sn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 /** Where each floodlight is aimed: four pools, and dark between them. */
 /** Three of them to a half: one under the rim, one out on each wing (x, feet from the baseline, radius). */
 const vec3 POOL[3] = vec3[3](vec3(0.0, 9.0, 14.0), vec3(-14.0, 29.0, 13.0), vec3(14.0, 29.0, 13.0));
 const vec3 FL[4] = vec3[4](${FLOODS.map((f) => `vec3(${f.map((v) => v.toFixed(1)).join(", ")})`).join(", ")});
+`;
+/** Where Round 6 goes in: before the far ground goes to the night. */
+const LAST = "  // Far ground goes to the night.";
+/** Round 6: standing water that holds the lamps sharp beside dry rough tar, and a warm light where the ball is. */
+const SIX = `
+  // One strong floodlight: its pool on the court, and everything away from it a step down. The red sign on the fence
+  // lies on the floor under it.
+  if (inPaint) {
+    vec2 one = (vFl.xz - vec2(11.0, e < -28.0 ? vFl.z : 17.0 + step(47.0, vFl.z) * 60.0)) / vec2(17.0, 19.0);
+    float beam = exp(-dot(one, one) * dot(one, one) * 0.6);
+    outgoingLight *= mix(0.8, 1.0, beam);
+    outgoingLight += (paint + 0.04) * vec3(1.5, 1.05, 0.6) * 0.55 * beam * sun;
+    float neon = exp(-pow((e - 6.0) / 4.5, 2.0)) * exp(-pow((ax - 18.0) / 9.0, 2.0));
+    outgoingLight += vec3(1.0, 0.1, 0.08) * neon * (0.2 + 0.1 * sn(vFl.xz * vec2(2.0, 0.6)));
+  }
+  // A warm side and a cool side, and the chain link's own shadow thrown in across the wings by the lamp beyond it.
+  outgoingLight *= mix(vec3(0.8, 0.9, 1.22), vec3(1.22, 1.0, 0.76), smoothstep(-26.0, 26.0, vFl.x));
+  if (inPaint) {
+    // (All across the court, a little stronger out on the wings. Its edges are widened by what one pixel covers, and
+    // it is gone before it gets finer than that, so it holds still when the camera moves.)
+    float wing = 0.72 + 0.28 * smoothstep(9.0, 24.0, abs(vFl.x));
+    vec2 q = vec2(vFl.x * 0.8 + vFl.z * 0.55, vFl.z * 0.8 - vFl.x * 0.55) / 1.9;
+    vec2 w = abs(fract(q) - 0.5);
+    float aa = max(fwidth(q.x), fwidth(q.y));
+    float link = smoothstep(0.39 - aa, 0.46 + aa, max(w.x, w.y)) * clamp(1.5 - aa * 3.5, 0.0, 1.0);
+    float post = 1.0 - smoothstep(0.3, 0.6, abs(fract((vFl.z + vFl.x * 0.45) / 13.0) - 0.5) * 13.0);
+    outgoingLight *= 1.0 - wing * max(link * 0.4, post * 0.3);
+    float rough = sn(vFl.xz * 4.5) - 0.5;
+    outgoingLight *= 1.0 + rough * 0.22 * clamp(1.6 - distance(cameraPosition, vFl) / 90.0, 0.0, 1.0);
+    outgoingLight += paint * vec3(1.5, 0.95, 0.5) * 0.55 * exp(-far * far / 260.0) * sun;
+    float pud = smoothstep(0.68, 0.73, sn(vFl.xz * vec2(0.17, 0.25) + vec2(3.0, 7.0)) * 0.78 + sn(vFl.xz * 0.9) * 0.22);
+    if (pud > 0.0) {
+      vec3 water = outgoingLight * 0.62 + vec3(0.07, 0.06, 0.16) * fr;
+      for (int i = 0; i < 4; i++) water += vec3(1.3, 1.05, 0.7) * pow(max(dot(r, normalize(FL[i] - vFl)), 0.0), 700.0) * 2.0;
+      water += mix(vec3(0.15, 0.95, 0.55), vec3(1.0, 0.25, 0.75), step(0.0, r.x)) * 0.14 * smoothstep(0.55, 0.8, sn(vec2(r.x / max(r.y, 0.1) * 3.0, 1.0)));
+      if (uReflK > 0.0) { vec3 rf = mirror(0.0); water = mix(water, rf, uReflK * 0.55 * smoothstep(0.02, 0.25, max(rf.r, max(rf.g, rf.b)))); }
+      outgoingLight = mix(outgoingLight, water, pud * 0.85);
+    }
+    // The two signs lying long in the wet paint: the deli's yellow on the left, HOT SLICE's red on the right. Never
+    // over a painted line.
+    float x1 = vFl.x + sin(vFl.z * 0.45) * 0.4;
+    float left = exp(-pow((x1 + 19.0) / 1.7, 2.0)) + 0.6 * exp(-pow((x1 + 12.5) / 0.9, 2.0));
+    float right = exp(-pow((x1 - 17.0) / 1.7, 2.0)) + 0.6 * exp(-pow((x1 - 23.5) / 0.9, 2.0));
+    float broke = 0.45 + 0.55 * sn(vec2(vFl.x * 0.5, vFl.z * 1.3));
+    float chalk = smoothstep(0.3, 0.55, dot(paint, vec3(0.299, 0.587, 0.114)));
+    float reach = smoothstep(-40.0, -4.0, e) * 0.7 + 0.3;
+    outgoingLight += (vec3(1.0, 0.62, 0.08) * left + vec3(1.0, 0.07, 0.04) * right) * 0.3 * broke * reach * (1.0 - chalk);
+  }
 `;
 const groundBody = (lite: boolean, warm = false) => `
   // Where this is: feet past the baseline (e), and outside the fence or not.
@@ -925,7 +1016,7 @@ class Cage extends Spot {
       top: col("#0c0c22"),
       lamps,
       haze: HAZE.clone().multiplyScalar(0.55),
-      thick: 0.0042,
+      thick: six() ? 0.0018 : 0.0042,
       clear: 75,
     });
     this.ground.uBoss.value.copy(k.glow).multiplyScalar(0.55);
@@ -953,8 +1044,8 @@ class Cage extends Spot {
       ctx.shine,
       this.ground,
       GROUND_HEAD,
-      groundBody(ctx.lite, this.warm),
-      `park-cage-ground${ctx.lite ? "-lite" : ""}${this.warm ? "-warm" : ""}`,
+      six() && !ctx.lite ? groundBody(ctx.lite, this.warm).replace(LAST, SIX + LAST) : groundBody(ctx.lite, this.warm),
+      `park-cage-ground${ctx.lite ? "-lite" : ""}${this.warm ? "-warm" : ""}${six() && !ctx.lite ? "-6" : ""}`,
     );
     this.city();
     this.fence();
@@ -1635,7 +1726,7 @@ class Cage extends Spot {
         legs,
         k: 0.45 + rnd() * 0.55,
         pose,
-        size: 0.88 + rnd() * 0.24,
+        size: 0.8 + rnd() * 0.38,
         far,
       });
     };
@@ -1688,13 +1779,14 @@ class Cage extends Spot {
     this.people = new People(
       ctx.lite ? all.filter((_, i) => i % 2 === 0) : all,
       {
-        key: new THREE.Vector4(0, 16, CT.half, 1),
+        // (Round 6: from one side, as the one floodlight would.)
+        key: six() ? new THREE.Vector4(0.86, 0.42, 0.28, 0).normalize() : new THREE.Vector4(0, 16, CT.half, 1),
         keyC: col(this.warm ? "#ffc486" : "#ffd2a0").multiplyScalar(1.5),
         reach: 52,
         shade: col("#1a1a3c"),
         rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.8),
         haze: HAZE.clone().multiplyScalar(0.55),
-        thick: 0.0042,
+        thick: six() ? 0.0018 : 0.0042,
       },
       this.keep,
       7,
@@ -1900,9 +1992,11 @@ export function make(ctx: PlaceCtx): Made {
     hoops,
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
-      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.9, at: [24, 36, 15] },
+      key: six()
+        ? { c: rowStep(ctx.row) >= 2 ? "#ffb468" : "#ffc98a", i: 5.3, at: [34, 26, 12] }
+        : { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.9, at: [24, 36, 15] },
       fixed: false,
-      sky: { up: "#8f9cff", down: "#ffb27a", i: 1.1 },
+      sky: { up: "#8f9cff", down: "#ffb27a", i: six() ? 0.85 : 1.1 },
       back: [
         { c: css(mixed(col("#bcd0ff"), spotNeon(ctx), 0.25)), i: 4.4, at: [-26, 24, -34] },
         { c: css(mixed(col("#ffd2f0"), ctx.k.glow, 0.25)), i: 3.4, at: [28, 20, -30] },

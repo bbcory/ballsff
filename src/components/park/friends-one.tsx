@@ -33,7 +33,7 @@ const LIGHT: Record<Light, string> = {
 };
 
 export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the one who made the game, the receiver first. 1: the friend. */ seat: 0 | 1; wire: Wire; channel: string; onLeave: () => void; /** Test pages: the game as it is made. */ onDuel?: (d: TwoDuel) => void }) {
-  useMemo(() => setParkField("lot"), []);
+  useMemo(() => setParkField("lot", false, true), []);
   useEffect(() => () => setParkField(null), []);
   const game = useMemo(() => new LotGame(TEAM, SEED), []);
   const [off, def] = useMemo(() => {

@@ -51,8 +51,8 @@ describe("what Coral Street says", () => {
   });
 
   it("answers by id, and says nothing for somebody who isn't there", () => {
-    expect(says("city-lou", "loss", "pass")).toBe("Extra onion. Don't argue.");
-    expect(says("city-dad", "win", "pass")).toBe("Good.");
+    expect(says("city-lou", "loss", "pass")).toBe("Extra onion, don't argue.");
+    expect(says("city-dad", "win", "pass")).toBe("Hey. Good game.");
     expect(says("city-nobody", "day", "tap")).toBe("");
   });
 

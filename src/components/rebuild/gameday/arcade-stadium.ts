@@ -18,6 +18,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ArcadeRibbons, ArcadeSparks, Casts, Contact, Party, Rings, type Shared } from "./arcade-marks";
 import { Air } from "./arcade-air";
 import { GROUND_FRAG, GROUND_VERT, groundUniforms } from "./arcade-ground";
+import { sixes } from "./arcade-six";
 import { type Home, homeOf, type Hour, type HourId, HOURS, hourOf } from "./arcade-hours";
 import {
   css,
@@ -906,6 +907,7 @@ export class Arena {
     this.ground = new THREE.ShaderMaterial({
       vertexShader: GROUND_VERT,
       fragmentShader: GROUND_FRAG,
+      defines: sixes(),
       lights: true,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
@@ -1107,6 +1109,7 @@ export class Arena {
     this.crowd = new Crowd(
       keep("seats", JSON.stringify(home), () => seating(home)),
       this.shared,
+      BLOCKS,
     );
     this.group.add(this.crowd.mesh);
     this.crowd.fill(this.lvl < 3);

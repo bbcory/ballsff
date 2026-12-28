@@ -96,6 +96,55 @@ function room(people: number[], ms: number, lost: number, seed = 5) {
   return { line, phones, open, run, at: () => now };
 }
 
+describe("a game that ends while the two are apart", () => {
+  /** A point every second, against whichever team's person is away: apart, each phone's own game is lost by its own person. */
+  class Sides extends Counter {
+    two: [number, number] = [0, 0];
+    constructor(save: { two?: [number, number] } | null) {
+      super(save as never);
+      if (save?.two) this.two = [save.two[0], save.two[1]];
+    }
+    override step() {
+      this.n++;
+      if (this.n % 60 === 0 && !this.over()) this.two[!this.person[0] ? 1 : !this.person[1] ? 0 : (this.n / 60) % 2]!++;
+    }
+    override over() {
+      return Math.max(...this.two) >= 20;
+    }
+    override score(): [number, number] {
+      return [this.two[0], this.two[1]];
+    }
+    override save() {
+      return { ...super.save(), two: [...this.two] as [number, number] };
+    }
+  }
+  const kit: LinkKit = { game: (s) => new Sides(s as never), copy: () => new CounterCopy() };
+  it("the line back afterwards: both phones end with one result, the maker's, whoever's line it was", () => {
+    for (const seed of [1, 2, 3, 4])
+      for (const who of [[0], [1], [0, 1]]) {
+        const line = new PretendLine(makeRng(seed), { ms: 75, lost: 0.03 });
+        const phones = [0, 1].map((seat) => new ParkPhone({ room: "r", seat, line: [0, 1], kit, wire: line.wire(seat), begin: true }));
+        let now = 0;
+        const run = (s: number) => {
+          for (const end = now + s * 1000; now < end; now += 1000 / 60) {
+            line.advance(now);
+            for (const p of phones) p.tick(now);
+          }
+        };
+        run(12);
+        for (const s of who) line.cut(s, true);
+        run(40);
+        const makers = phones[0]!.state().score;
+        for (const s of who) line.cut(s, false);
+        run(6);
+        const note = `seed ${seed}, line ${who.join("+")}`;
+        expect(phones.map((p) => p.state().over), note).toEqual([true, true]);
+        expect(phones[0]!.state().score, note).toEqual(makers);
+        expect(phones[1]!.state().score, note).toEqual(makers);
+      }
+  });
+});
+
 describe("the link, on a game that only counts", () => {
   it("every press arrives once and only once with one message in five lost", () => {
     const r = room([0, 1, 2], 75, 0.2);
@@ -353,6 +402,54 @@ describe("the link, on a game that only counts", () => {
       expect(Math.abs(points(r, 0) - points(r, 1))).toBeLessThanOrEqual(1);
       expect(r.phones.get(0)!.role).toBe("host");
     });
+  });
+
+  describe("four phones: who keeps the game when lines go for fifteen seconds", () => {
+    // Seat 0 made the game. A line that goes, goes for that phone alone: two that are cut can't hear each other either.
+    const cases: { gone: number[]; keeps: "maker" | "others" }[] = [
+      { gone: [1], keeps: "maker" },
+      { gone: [3], keeps: "maker" },
+      { gone: [1, 2], keeps: "maker" },
+      { gone: [2, 3], keeps: "maker" },
+      { gone: [0], keeps: "others" },
+      { gone: [0, 1], keeps: "others" },
+      { gone: [0, 3], keeps: "others" },
+      { gone: [0, 1, 2], keeps: "maker" },
+      // (All four lines gone at once is not here: the three that come back join up first and outvote the maker.)
+    ];
+    for (const { gone, keeps } of cases)
+      it(`${gone.join(" and ")} gone: ${keeps === "maker" ? "the maker's game" : "the larger group's game"}, and its score never goes down`, () => {
+        for (const seed of [5, 6, 7]) {
+          const r = room([0, 1, 2, 3], 75, 0.03, seed);
+          const points = (s: number) => {
+            const p = r.phones.get(s)!;
+            return p.role === "host" ? (p.game as Counter).points : (p.copy as CounterCopy).points;
+          };
+          r.run(12);
+          // Somebody who keeps the game: the maker, or else the first whose line stayed.
+          const kept = keeps === "maker" ? 0 : [1, 2, 3].find((s) => !gone.includes(s))!;
+          let most = 0;
+          let fell = 0;
+          const watch = (seconds: number) => {
+            for (let i = 0; i < seconds * 2; i++) {
+              r.run(0.5);
+              // (A screen that has just changed hands may be a picture behind.)
+              fell = Math.max(fell, most - points(kept));
+              most = Math.max(most, points(kept));
+            }
+          };
+          for (const s of gone) r.line.cut(s, true);
+          watch(15);
+          for (const s of gone) r.line.cut(s, false);
+          watch(5);
+          const hosts = [0, 1, 2, 3].filter((s) => r.phones.get(s)!.role === "host");
+          expect(hosts.length).toBe(1);
+          expect(hosts[0] === 0).toBe(keeps === "maker");
+          for (const s of [0, 1, 2, 3]) expect(r.phones.get(s)!.state().host).toBe(hosts[0]);
+          for (const s of [0, 1, 2, 3]) expect(Math.abs(points(s) - points(hosts[0]!))).toBeLessThanOrEqual(1);
+          expect(fell).toBeLessThanOrEqual(1);
+        }
+      });
   });
 
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {

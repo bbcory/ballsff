@@ -23,7 +23,7 @@ const looks: Plugin = {
   load(id) {
     const p = id.replace(/\\/g, "/").split("?")[0]!;
     if (p.endsWith("/scripts/city/hoops-cage.tsx")) return "export const doorSays = () => 'This game opens in the app'; export function openGame(_id, _night, done) { setTimeout(done, 0); }";
-    if (p.endsWith("/scripts/city/football-door.tsx")) return "export function openLot(back) { setTimeout(back, 0); }";
+    if (p.endsWith("/scripts/city/football-door.tsx")) return "export function openLot(_night, back) { setTimeout(back, 0); }";
     return null;
   },
 };

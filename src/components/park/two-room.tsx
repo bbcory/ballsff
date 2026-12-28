@@ -107,6 +107,18 @@ export function TwoRoom({ room, onClose, say }: { room: ParkRoomView; onClose: (
       </Page>
     );
   const after = room.after;
+  if (after && room.makerLeft)
+    return (
+      <Page title={say.title} onBack={room.leave}>
+        <p className={`text-4xl font-black ${after.won ? "text-primary" : ""}`}>
+          {after.won ? "You won" : "You lost"} {after.score[0]} - {after.score[1]}
+        </p>
+        <p role="status" className="text-sm font-semibold">{madeLeft(room.makerLeft)}</p>
+        <button type="button" className={plain} onClick={room.leave}>
+          Leave
+        </button>
+      </Page>
+    );
   if (after)
     return (
       <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
@@ -199,6 +211,8 @@ export function TwoRoom({ room, onClose, say }: { room: ParkRoomView; onClose: (
     </Page>
   );
 }
+/** Said on the end screen, in either sport, when the one who made the game has left. */
+export const madeLeft = (name: string) => `${name} left. You can start a new game.`;
 const Row = ({ name, note }: { name: string; note: string }) => (
   <div className="flex items-center justify-between border-b border-border px-4 py-3 last:border-b-0">
     <span className="font-bold">{name}</span>

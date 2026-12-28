@@ -17,6 +17,7 @@ import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { dressGame, loadStreet } from "@/components/park/clothes/wear";
 import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
+import { setParkNight } from "@/lib/park/hour";
 import { footballCrew } from "@/lib/park/football/brain/men";
 import { lineupOf, ParkDown } from "@/lib/park/football/down";
 import { crew } from "@/lib/park/football/people";
@@ -33,6 +34,7 @@ const q = new URLSearchParams(location.search);
 const N = (k: string, d: number) => Number(q.get(k) ?? d);
 const name = q.get("name") ?? "lot-ten";
 (globalThis as any).__LOOK = N("tier", 0);
+if (q.has("day")) setParkNight(q.get("day") !== "1");
 setParkField("lot", q.get("lite") === "1");
 const team = footballTeam(q.get("team") ?? "night");
 await Promise.all([

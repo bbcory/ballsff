@@ -582,6 +582,8 @@ export class ParkPhone {
     const leading = this.role === "host" || this.claimAt !== null;
     if (!leading && this.now - this.heardHost > PARK_NET.alive) return rank;
     const mine = leading ? this.following() : this.hostHas;
+    // Equally many on both sides: a phone that is with the maker stays there.
+    if (!leading && has === mine && this.host === this.line[0]) return false;
     if (!(has !== mine ? has > mine : rank)) return false;
     if (t >= this.round) return true;
     if (this.rival && this.rival.t === t && this.rival.h === h)
@@ -620,13 +622,21 @@ export class ParkPhone {
     if (!int(t) || !int(h) || t < 1 || !this.line.includes(h) || h === this.seat) return;
     if (m["y"] === "S") return this.hearSave(t, h, m);
     if (m["y"] !== "P" && m["y"] !== "C") return;
-    if (this.isOver) return;
     const has = int(m["f"]) ? m["f"] : 1;
-    // Each on its own (the line of one of the two went): the maker's game counts (tick). Where others already follow the
-    // one who took over, they keep it.
-    if (this.steady && this.role === "host" && t > this.round && has === 1 && this.following() === 1) {
+    // Somebody took the game for himself while a line was gone. Equally many on both sides: the maker's game counts
+    // (tick). Fewer than the maker's side lose by the rule below, and more keep theirs and the maker joins them.
+    if (this.steady && this.role === "host" && t > this.round && has === this.following()) {
       this.claimedBy = t;
       return;
+    }
+    // Over, and over is over, with one thing still to hear: the two were apart and each game ran to its end. The maker's
+    // end counts, said in a later round than this phone's own (the maker's is, once it has heard of the other game).
+    if (this.isOver) {
+      if (h !== this.line[0] || t <= this.round || m["o"] !== 1) return;
+      this.follow(t, h);
+      this.heardHost = this.now;
+      this.hostHas = has;
+      return this.hearPicture(m);
     }
     if (this.claimAt !== null && h === this.wasHost && t === this.round - 1) {
       // The host this phone was about to replace is talking after all.

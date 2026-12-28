@@ -52,7 +52,7 @@ await call("Runtime.enable");
 await call("Page.enable");
 for (const [shape, width, height] of [["upright", 402, 874], ["lying", 874, 402]] as const) {
   await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
-  for (const s of ["left-hoops", "left-foot", "card-cage", "card-foot", "card-three", "wait-two"]) {
+  for (const s of ["left-hoops", "left-foot", "card-cage", "card-foot", "card-left", "card-three", "wait-two"]) {
     await call("Page.navigate", { url: `http://127.0.0.1:${port}/ends.html?s=${s}` });
     // (Until something is drawn; the card with the squad standing takes longer.)
     for (let i = 0; i < 100; i++) {

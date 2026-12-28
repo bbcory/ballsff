@@ -23,7 +23,7 @@ import { cityYou } from "./city-you";
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
  * `out(wear)`: he tapped "‹ Street", with what he has on now. The answer closes the room again.
  */
-export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => void, has: { night?: boolean; own?: Partial<Outfit>; /** Made ahead: false until he is in (room-ahead.ts), and nothing is drawn. */ seen?: () => boolean } = {}): Promise<() => void> {
+export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => void, has: { night?: boolean; own?: Partial<Outfit> } = {}): Promise<() => void> {
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
@@ -38,7 +38,10 @@ const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(docu
 r.debug.checkShaderErrors = false;
 const forget = forgetful(r);
 r.toneMapping = THREE.ACESFilmicToneMapping;
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// (The maker of the surroundings is thrown away once they are made, as the street's is: it kept a second sheet as large, 6 MB on the graphics card.)
+const maker = new THREE.PMREMGenerator(r);
+const env = maker.fromScene(new RoomEnvironment(), 0.04).texture;
+maker.dispose();
 const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
 const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
 const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f", topX: "none", hat: "none", low: "longs", lowA: "#4a4f58" };
@@ -46,8 +49,6 @@ await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("n
 
 const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-// (A picture between two steps: made as he walks up, all in one go held his walk half a second.)
-const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 type Man = ReturnType<typeof makeHero>;
 const d = new Drive();
 const make = (wear: Outfit): [Athlete, Man] => {
@@ -144,14 +145,11 @@ let on: number | null = null, was: number | null = null;
 // (The foot mirror draws the room a second time, with shaders of its own: a plain plate stands there until they are made.)
 let mirror: { glass: THREE.Object3D; plate: THREE.Object3D } | null = null, mirrorReady = false;
 const showMirror = () => mirror && ((mirror.glass.visible = mirrorReady), (mirror.plate.visible = !mirrorReady));
-await breathe();
 let [ath, man] = make(own);
-await breathe();
 const shade = shadowOf(0, 0, night, (o) => o);
 scene.add(ath.root, shade);
 const keeper = alive({ ...plain, id: "city-wall", name: "", size: 0.92, look: { ...amos.look, skin: "#c58f63" }, day: fit, night: fit, pose: "i_tall", holds: null, apron: "#e8735a", bow: 0.06, tilt: [-0.2, 0, 0] } as typeof lou, night, 1, -42);
 scene.add(keeper.ath.root);
-await breathe();
 
 function build() {
   for (const t of things) t.dispose();
@@ -256,9 +254,7 @@ leave.style.cssText = "position:fixed;z-index:3;left:max(12px,env(safe-area-inse
 leave.textContent = "‹ Street";
 leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(on === null && has.own ? (has.own as Outfit) : feet(own, on)));
 shell.append(word, leave);
-await breathe();
 build();
-await breathe();
 addEventListener("resize", build, { signal: off.signal });
 function label() {
   word.replaceChildren();
@@ -277,19 +273,6 @@ r.domElement.addEventListener("pointerdown", (e) => {
 step(0, true);
 for (let i = 0; i < 60; i++) step(1 / 60);
 await roomShaders(r, scene, cam, false);
-// (Made ahead: everything goes up to the graphics chip now, a thing at a time, or the first picture inside stands still.)
-if (has.seen && !has.seen()) {
-  const all = [...place.children.flatMap((c) => (c.children.length ? c.children : [c])), ath.root, keeper.ath.root, shade].filter((o) => o.visible);
-  for (const o of all) o.visible = false;
-  r.setScissorTest(true);
-  r.setScissor(0, 0, 2, 2);
-  for (const o of all) {
-    o.visible = true;
-    r.render(scene, cam);
-    await breathe();
-  }
-  r.setScissorTest(false);
-}
 cover.gone();
 const mirroring = roomShaders(r, scene, cam, true).then(() => {
   mirrorReady = true;
@@ -305,7 +288,6 @@ const draw = () => {
 Object.assign(window, { SHOE: { tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
 stats["ready"] = Math.round(performance.now() - started);
 if (!q.has("keep")) r.setAnimationLoop(() => {
-  if (has.seen && !has.seen()) return void (before = performance.now());
   const now = performance.now();
   step(Math.min(0.05, (now - before) / 1000));
   before = now;

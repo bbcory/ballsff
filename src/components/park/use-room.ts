@@ -72,6 +72,8 @@ export interface ParkRoomView {
   host: boolean;
   /** The name of whoever made it. */
   by: string;
+  /** Their name once they have left the room (room.ts). Empty: they haven't. */
+  makerLeft: string;
   /** The computer team's id. */
   team: string;
   /** A game to play now, or null. */
@@ -201,6 +203,7 @@ export function useParkRoom({
   );
   const wire = useRef<ParkWire | null>(null);
   const room = useRef<ParkRoom | null>(null);
+  const known = useRef(new Map<string, string>());
   const [st, setSt] = useState<RoomState | null>(null);
   /** The game this phone has already played, so a finished game doesn't start again by itself. */
   const [played, setPlayed] = useState(-1);
@@ -213,6 +216,8 @@ export function useParkRoom({
     gym: { stays: boolean; row: number } | null;
     /** Who played, by member id, with his numbers. */
     people: { id: string; name: string; mine: boolean; s: number[] }[] | null;
+    /** Which game, whether this phone made it, and which side of the maker's score is this phone's. */
+    of: { seed: number; made: boolean; side: 0 | 1 };
   } | null>(null);
   const [want, setWant] = useState<"" | "again">("");
 
@@ -377,6 +382,15 @@ export function useParkRoom({
     ? [...go.ids, ...(go.away ? [...Array(ROOM.seats - go.ids.length).fill(""), ...go.away] : [])]
     : [];
   const member = (id: string) => st?.members.findIndex((m) => m.id === id) ?? -1;
+  // Names as last heard: the list can lose somebody in the middle of a game (his phone put away, or this one), and a game's
+  // screen must go on calling him by his name.
+  for (const [k, m] of (st?.members ?? []).entries()) if (shown[k]) known.current.set(m.id, shown[k]!);
+  // (This phone's own person is always known by name, list or no list.)
+  const called = (id: string) => shown[member(id)] ?? known.current.get(id) ?? (id === me.id ? me.name : "A player");
+  // How the maker's phone had it counts. A phone that lost the line over the last play finished a game of its own and
+  // may read "You lost" while the maker's reads the same: the maker's word, whenever it arrives, puts the card right.
+  const end = after && !after.of.made && st?.ended?.seed === after.of.seed ? st.ended : null;
+  const [ours, theirs] = end && after ? [end.score[after.of.side]!, end.score[1 - after.of.side]!] : [0, 0];
   return {
     at: st ? st.at : "door",
     code: st?.code ?? "",
@@ -386,6 +400,7 @@ export function useParkRoom({
     side: mySide,
     host: st?.leader ?? false,
     by: st?.by ?? "",
+    makerLeft: st?.makerLeft ?? "",
     // (In the gym this stays the last team picked, so the room has a team to show when he goes back.)
     team: st && st.foe !== GYM_ROOM ? st.foe : lastTeam.current,
     game:
@@ -394,7 +409,7 @@ export function useParkRoom({
             code: st.code,
             go,
             me,
-            names: seatIds.map((id) => (id ? (shown[member(id)] ?? "A player") : "Computer")),
+            names: seatIds.map((id) => (id ? called(id) : "Computer")),
             outfits: seatIds.map((id) => (id ? st.members[member(id)]?.outfit : undefined)),
             cards: seatIds.map((id) => (id ? st.members[member(id)]?.card : undefined)),
             seat: seatIds.indexOf(me.id),
@@ -406,8 +421,8 @@ export function useParkRoom({
       st?.at === "in" && !!st.go && !st.go.ids.includes(me.id) && !st.go.away?.includes(me.id),
     after: after
       ? {
-          won: after.won,
-          score: after.score,
+          won: end ? ours > theirs : after.won,
+          score: end ? ([ours, theirs] as [number, number]) : after.score,
           team: after.team,
           ...(after.versus ? { versus: true } : {}),
           ...(after.gym ? { gym: after.gym } : {}),
@@ -513,6 +528,7 @@ export function useParkRoom({
       setAfter(
         result && g
           ? {
+              of: { seed: g.seed, made: leader, side: myTeam },
               won: result.won,
               score: result.score,
               team: g.foe,
@@ -534,7 +550,7 @@ export function useParkRoom({
                       ? [
                           {
                             id,
-                            name: shown[member(id)] ?? "A player",
+                            name: called(id),
                             mine: (k >= ROOM.seats ? 1 : 0) === myTeam,
                             s,
                           },

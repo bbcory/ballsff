@@ -101,6 +101,10 @@ export interface Moment {
   date?: string;
   /** Left unanswered and the stage it belongs to is over: the first of these answers it offers is taken, as if he had picked it. */
   lapses?: string[];
+  /** Once this has come, these can't happen any more: one he put off drops out without a word (a lesson on the floor, after the knee). */
+  drops?: string[];
+  /** In the picture without saying anything: somebody the narrator describes. */
+  shows?: string[];
 }
 /** What a part hands over. Paths: `src/lib/career/nba/tale/index.ts` and `src/lib/career/nfl/tale/index.ts` export `PACK`; `src/lib/career/tale/shared.ts` exports `SHARED`. */
 export interface TalePack {

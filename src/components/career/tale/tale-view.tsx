@@ -52,14 +52,14 @@ const PLAYS = ["field", "gym", "locker", "tunnel", "training"];
 const TURN = 0.6, BACK = "~";
 
 /** What the narrator says of where they are. */
-const placeOf = (scene: TaleShow) => whereIs(scene.beats.map(said).filter((b) => b.who === "narrator").slice(0, 2).map((b) => b.t).join(" "), scene.place);
+const placeOf = (scene: TaleShow) => whereIs(scene.beats.map(said).filter((b) => b.who === "narrator").slice(0, 2).map((b) => b.t).join(" "), scene.place, scene.title);
 
 /** Everybody in it, with a picture each as it gets ready. */
 function useCast({ scene, save, colors }: TaleProps) {
   const cast = useMemo(() => {
     const names = new Map<string, string>();
     for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id && !FAR.test(b.id)) names.set(b.id, b.name);
-    for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
+    for (const w of [...scene.tale.with, ...(scene.tale.shows ?? [])]) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
     // (Everybody who speaks has a figure: a fifth voice with nobody in the picture was a voice out of the air.)
     return [...names].slice(0, 6).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps

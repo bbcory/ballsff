@@ -3,6 +3,8 @@
  * own beat) and the people on the sidelines (chunky little bodies, one shape bent into poses by the shader, also one draw).
  */
 import * as THREE from "three";
+
+import { six, sixes } from "./arcade-six";
 import { glassOnly } from "../glass";
 
 import { FAN_KINDS, paintFans, punch, scatter, type Teams } from "./arcade-paint";
@@ -75,6 +77,7 @@ export class Crowd {
   constructor(
     private seats: Seat[],
     shared: Shared,
+    blocks: number,
   ) {
     // Lower deck first, so half of them can be left out by drawing fewer.
     const r = scatter(3);
@@ -133,6 +136,16 @@ export class Crowd {
           vL += uSunCol * 0.62 * max( 0.0, dot( in_, uSunDir ) + 0.12 ) * smoothstep( 13.0, 24.0, y );
           // Each row a little darker toward the lap, so it stands off the one behind it. All of it held under the field: they
           // are what the players are seen against.
+          #ifdef SIX
+          // Round 6: the house in blocks, one lighter, the next darker; and with a low sun, the stand's shadow up the seats across.
+          float bk = floor( iOwn.y * BLOCKS ), tone6 = fract( sin( bk * 12.9898 + upper * 4.1 ) * 43758.5453 );
+          vL *= mix( 0.34, 2.1, mix( tone6, mod( bk, 2.0 ), 0.6 ) );
+          vL += uLamp2 * vec3( 0.05, 0.046, 0.04 ) * step( 0.5, mix( tone6, mod( bk, 2.0 ), 0.6 ) ) * ( 1.0 - 0.45 * upper );
+          if ( uSunCol.r > 0.6 ) {
+            float up6 = y - 2.6 - 2.4 * step( 0.5, fract( bk * 0.5 ) ) - 0.05 * abs( iAt.z + 50.0 );
+            vL = mix( vL * vec3( 0.8, 0.9, 1.25 ), vL + uSunCol * vec3( 1.15, 1.22, 1.3 ) * ( 0.75 + 0.5 * mod( bk, 2.0 ) ), clamp( up6 * 2.0, 0.0, 1.0 ) * step( 0.35, dot( in_, uSunDir ) ) );
+          }
+          #endif
           vL *= iOwn.w * 0.54 * mix( 0.3, 1.2, position.y ); vQ = position.xy; vR = r;
         }`,
       fragmentShader: `uniform sampler2D uMap; uniform float uHype, uPhones, uSnap, uTime; uniform vec3 uFlash; varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
@@ -156,6 +169,7 @@ export class Crowd {
           gl_FragColor = vec4( c, max( a, dot_ ) );
         }`,
       alphaToCoverage: true,
+      defines: { ...sixes(), ...(six() ? { BLOCKS: blocks.toFixed(1) } : {}) },
     });
     this.mesh = new THREE.Mesh(this.g, m);
     this.mesh.frustumCulled = false;
@@ -402,6 +416,9 @@ const PERSON_FRAG = `varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying
     #ifndef ON_FIELD
     // (They stand behind the game: quieter in color than the men who play it, and in the wall's own shade.)
     c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.8, 0.88, 1.24 ), c, 0.66 ) * 0.8;
+    #ifdef SIX
+    if ( uSunCol.r > 0.6 ) c *= vW.x > 0.0 ? vec3( 1.7, 1.42, 1.0 ) : vec3( 0.8, 0.9, 1.15 );
+    #endif
     #endif
     gl_FragColor = vec4( haze( c, length( vV ) ), 1.0 ); }`;
 
@@ -416,7 +433,7 @@ export class Folk {
       new THREE.ShaderMaterial({
         vertexShader: PERSON_VERT,
         fragmentShader: PERSON_FRAG,
-        defines: onField ? { ON_FIELD: "1" } : {},
+        defines: { ...sixes(), ...(onField ? { ON_FIELD: "1" } : {}) },
         uniforms: { ...shared, uDim: { value: dim } },
         side: THREE.DoubleSide,
       }),

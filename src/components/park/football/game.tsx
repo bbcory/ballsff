@@ -87,6 +87,12 @@ export interface LotDrive {
   ahead?(sim: PlaySim, dt: number): (() => void) | null;
   /** The moves pressed here that can be shown before the game's word (the joined phone only). */
   early?(sim: PlaySim): string[];
+  /** "Play again" at the end of a game: leaves it and says he is in for the next one, in one tap. */
+  again?(): void;
+  /** "Leave" at the end of a game: out of the friend's room, in one tap. */
+  leave?(): void;
+  /** The friend who made the game, once they have left: the end screen says so, and offers no other game. */
+  makerLeft?: string | undefined;
   /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
   them?: string | undefined;
   /**
@@ -159,7 +165,7 @@ function front(sim: PlaySim, drive: LotDrive): PlaySim {
 export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, practice, two, passer }: { /** TWO ON TWO: which of the four quarterbacks throws (lot-looks.ts PASSERS); only his looks. Left out: the calm one. */ passer?: PasserId | undefined; /** With `practice`: TWO ON TWO, one drive with a quarterback, in place of ONE ON ONE. */ two?: boolean | undefined; /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined; /** Catch practice instead of a game: him, a ball machine, then a corner. */ practice?: boolean | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
-  useMemo(() => setParkField("lot", !!lite), [lite]);
+  useMemo(() => setParkField("lot", !!lite, !!drive), [lite]); // eslint-disable-line react-hooks/exhaustive-deps -- a game on two phones stays one
   useEffect(() => () => setParkField(null), []);
   // The clothes come down while he picks a team (useParkClothes on that page). If they aren't there yet, wait for them a moment:
   // a game that starts without them is played in pads and helmets to its end.
@@ -510,11 +516,19 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
             {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
         </div>
+        {drive?.makerLeft && <p role="status" className="text-[15px] font-semibold">{drive.makerLeft} left. You can start a new game.</p>}
         <div className="flex justify-center gap-3">
-          <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
-            {/* (With a friend it leads to the room's card after a game, where "Play again" with them is, and Leave.) */}
-            {drive ? "Play again" : "Other teams"}
-          </button>
+          {!drive?.makerLeft && (
+            <button type="button" onClick={drive?.again ?? onLeave} className={`${big} border border-border bg-background/85`}>
+              {/* (With a friend: the room's card after a game, already saying he is in.) */}
+              {drive ? "Play again" : "Other teams"}
+            </button>
+          )}
+          {drive?.leave && (
+            <button type="button" onClick={drive.leave} className={`${big} border border-border bg-background/85`}>
+              Leave
+            </button>
+          )}
           {!drive && (
             <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
               Play again
