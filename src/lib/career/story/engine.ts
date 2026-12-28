@@ -2,6 +2,7 @@
  * Career mode — the story engine. It looks at what has happened, finds the scenes whose conditions are true,
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
+import { ACTS, told } from "./acts";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";
@@ -151,7 +152,10 @@ function play(sc: Scene, s: StorySave, now: StoryNow): Played | null {
   const beats = said.map(say);
   const choices = sc.choices
     ?.filter((c) => (c.if ?? []).every((x) => holds(x, s, now)))
-    .map((c) => ({ id: c.id, t: say({ who: "me", t: c.t }).t, ...(c.then ? { then: c.then.map(say) } : {}) }));
+    .map((c) => {
+      const t = say({ who: "me", t: c.t }).t;
+      return { id: c.id, t, ...(ACTS.has(c.t) && t ? { act: told(c.t, t) } : {}), ...(c.then ? { then: c.then.map(say) } : {}) };
+    });
   if (bad || title === null || (sc.choices && !choices?.length)) return null;
   return { id: sc.id, kind: sc.kind, from: sc.from, name: nameOf(sc.from), ...(sc.place ? { place: sc.place } : {}), ...(title ? { title } : {}), at: s.story.step, when: now.when, beats, ...(choices?.length ? { choices } : {}) };
 }
