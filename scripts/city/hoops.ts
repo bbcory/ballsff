@@ -23,6 +23,7 @@ import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
+import { him } from "./notice";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -506,6 +507,7 @@ if (LIVE) {
       const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
+      him(me.x, y, me.z);
       const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
