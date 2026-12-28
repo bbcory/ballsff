@@ -270,6 +270,8 @@ export interface PlayOptions {
   arcade?: ArcadeStart | undefined;
   /** Arcade career: the man the person plays. Every rating of his does something (sight.ts). Left out, nothing here changes. */
   rated?: string | undefined;
+  /** Arcade career: how often a ball he would take away is his, and a passer he gets to goes down (career/nfl/engine/keen.ts `keepOf`): else it is knocked down, or thrown away. Left out, always. */
+  keep?: { id: string; odds: number } | undefined;
   /** Arcade: this receiver (a person's) and the man on him play the game inside the game (duel.ts). `seen` = which way his last breaks went, newest first. */
   /** The back against the man in the hole (hole.ts): his id, when a run is his. Arcade only. */
   hole?: { me: string } | undefined;
@@ -1289,11 +1291,16 @@ export class PlaySim {
     const p = this.mine(e);
     return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "live" && !e.role.startsWith("DL") && this.rushes(e) ? COVER.blitz(p) : 0) + (this.phase === "run" || this.phase === "air" ? (e.role.startsWith("DL") ? CHASE(p) : COVER.chases(p, this.o.play.kind === "run")) : 0) : 1;
   }
+  /** This one isn't his after all (`keep`). Only a man who has it uses the down's dice. */
+  private gotAway(e: Ent): boolean {
+    const k = this.o.keep;
+    return !!k && k.id === e.id && k.odds < 1 && this.o.rng.next() >= k.odds;
+  }
   /** The passer feels him coming and throws it away. */
   private ridOf(e: Ent): boolean {
     const p = this.mine(e);
-    if (!p || this.o.rng.next() >= RESPECT.rid(p)) return false;
-    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${p.n.split(" ").slice(-1)[0]} on him` });
+    if (!this.gotAway(e) && (!p || this.o.rng.next() >= RESPECT.rid(p))) return false;
+    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${e.p.n.split(" ").slice(-1)[0]} on him` });
     return true;
   }
   private shove(e: Ent, b: Ent, to: { x: number; y: number }, dt: number) {
@@ -2591,6 +2598,7 @@ export class PlaySim {
   private pickedOff(e: Ent, base: { yards: number; air: number; target?: string | undefined; td: boolean }) {
     const own = this.mine(this.qb);
     if (own && this.luck(PASS.saved(own))) return this.finish({ ...base, kind: "inc", by: e.id, note: `Thrown where ${e.p.n} can't get it` });
+    if (this.gotAway(e)) return this.finish({ ...base, kind: "inc", by: e.id, note: `Broken up by ${e.p.n}` });
     this.ret = { id: e.id, y0: e.y, t: 0, base: { yards: 0, air: base.air, target: base.target, td: false } };
     this.phase = "ret";
     this.ball.air = null;

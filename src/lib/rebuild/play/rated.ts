@@ -217,7 +217,7 @@ export const SHADOWED = {
  * for it: so many times his share, from `least` to `top`, by how many of his cuts are on time (session.ts `most`; `fade` more at `from`, so no point he spends costs him). `dry`: none of the team's last so many throws came to him,
  * and he is looked for first (session.ts `forgotten`), so it is spread over the game.
  */
-export const STAR = { from: 88, after: 0.6, most: 1.8, cuts: 0.55, thumb: 4, least: 1.2, top: 2.1, fade: 0.3, dry: 4 };
+export const STAR = { from: 88, after: 0.6, most: 1.8, cuts: 0.55, thumb: 4, least: 1.2, top: 2.1, fade: 0.3, dry: 4, share: 0.33 };
 export const star = (p: Player) => (p.p === "WR" ? Math.max(0, Math.min(1, (((p as Player & { worth?: number }).worth ?? p.ovr) - STAR.from) / (97 - STAR.from))) : 0);
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.045);

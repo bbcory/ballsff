@@ -31,3 +31,19 @@ export function keenOf(pos: FootballPos, me: string, played: readonly { result: 
   const free = (made ? k.now : undefined) ?? k.free;
   return Math.max(0, Math.min(k.most, ((did - free[0] - (free[1] - free[0]) * Math.max(0, Math.min(1, (ovr - 70) / 27))) / 10) * k.per));
 }
+
+/**
+ * A finished man of the builder since Dec 28, 2026 ends near the best season anybody ever had, not past it: every one he already has today (interceptions for a
+ * corner, sacks for a rusher) makes the next one harder. What he loses is a ball knocked down, or a passer who had to throw it away. Nothing for a beginner, all of it at 95.
+ */
+export const KEEP: Partial<Record<FootballPos, { of: "int" | "sack"; odds: readonly number[] }>> = {
+  CB: { of: "int", odds: [0.6, 0.12] },
+  EDGE: { of: "sack", odds: [0.72, 0.3, 0.1, 0.04] },
+  LB: { of: "sack", odds: [0.72, 0.3, 0.1, 0.04] },
+};
+export function keepOf(pos: FootballPos, me: string, played: readonly { result: PlayResult }[], grown: number | undefined): number {
+  const k = KEEP[pos];
+  if (!k || grown === undefined) return 1;
+  const n = played.filter((x) => x.result.kind === k.of && x.result.by === me).length, g = Math.max(0, Math.min(1, grown));
+  return 1 - (1 - (k.odds[Math.min(n, k.odds.length - 1)] as number)) * g;
+}

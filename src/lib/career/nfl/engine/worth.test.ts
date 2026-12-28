@@ -5,7 +5,7 @@ import { blankBuild } from "../../math";
 import { openNorm, rolesOf, scratch, spendFor } from "../../open";
 import { pieOf } from "../../pie";
 import { CLEAN, COVER, craft, CROWD, KEYED, ratedAt, SHADOWED, shy, star } from "@/lib/rebuild/play/rated";
-import { keenOf } from "./keen";
+import { keenOf, keepOf } from "./keen";
 import { toPlayer } from "./me";
 import { tables } from "./tables";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -32,6 +32,18 @@ describe("what the defense minds", () => {
     expect([COVER.stays(first), COVER.swat(first), shy(first)]).toEqual([0, 0, 0]);
     expect([ratedAt("CB", done), ratedAt("CB", old), ratedAt("CB"), ratedAt("S", done)]).toEqual([true, false, false, false]);
     expect(shy(old)).toBe(0);
+  });
+  it("the more he already has today, the harder the next one; a beginner and everybody made before keep all of theirs", () => {
+    const had = (n: number, kind: string, by = "me") => Array.from({ length: n }, () => ({ result: { kind, by } })) as any;
+    for (const [pos, kind] of [["CB", "int"], ["EDGE", "sack"], ["LB", "sack"]] as const) {
+      const at = [0, 1, 2, 3, 9].map((n) => keepOf(pos, "me", had(n, kind), 1));
+      for (let i = 1; i < at.length; i++) expect(at[i]!).toBeLessThanOrEqual(at[i - 1]!);
+      expect(at[1]!).toBeLessThan(at[0]!);
+      expect(at.at(-1)!).toBeGreaterThan(0);
+      expect(keepOf(pos, "me", had(3, kind, "him"), 1)).toBe(at[0]);
+      expect([keepOf(pos, "me", had(3, kind), 0), keepOf(pos, "me", had(3, kind), undefined)]).toEqual([1, 1]);
+    }
+    expect(keepOf("WR", "me", had(3, "int"), 1)).toBe(1);
   });
   it("being a route runner is his own: both ratings, never a loss, nobody made before", () => {
     const p = toPlayer(made("WR", 1, true)) as any, at = (rte: number, rel: number, more = {}) => craft({ ...p, a: { ...p.a, rte, rel }, ...more }, "ball");
