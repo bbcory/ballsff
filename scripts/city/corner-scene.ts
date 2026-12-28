@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import { bay } from "./coral-water";
-import { behind } from "./coral-behind";
+import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
@@ -947,7 +947,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
-  behind({ night, T, F, halos, farBlock: L.farBlock });
+  behind({ night, T, halos });
+  laneEnds({ night, T, halos });
   const shore = farShore({ night, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
@@ -982,9 +983,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     // (Nobody stands in the line of sight behind your head: two there read as one body in another.)
     ["student", -2.5, -75, R, 0, "walk"],
     ["fisher", 9, -206, R, 0.5, "walk"],
-    ["hooper", 14.2, -44, R, 0.5],
     night ? ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"] : ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
-    ["busker", -15, -60.7, 0.2, 0.5],
     night ? ["teen", 15.4, -45, R, 0.5] : ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     night ? ["shopkeeper", -19, -106, 0.2, 0.5] : ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
   ];
@@ -1012,9 +1011,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // ── the small things that make it somebody's street ──
   await rest();
-  // In FRESH CUTS: somebody in the middle chair under a white cape, the barber behind him.
-  stand(-27.1, 2.2, -50.65, Math.PI / 2, "#f6efe2", "#f6efe2", 1, 0.98);
-  stand(-28.5, 0.5, -51.4, Math.PI / 2 - 0.3, "#27324f", "#20242c", 0, 1.02);
   await rest();
   // On her balcony over the barber's, Mrs. upstairs waters the pots: the can tipped, a thread of water.
   stand(-22.6, 13.5, -59.2, 0.5, "#e8735a", "#d8c39a", 0, 0.92);

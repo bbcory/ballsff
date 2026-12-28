@@ -6,6 +6,8 @@ import { town } from "./town";
 
 /** How many marks the way in makes, counted in a day and a night (town.steps). More than this: the bar waits, full. */
 const STEPS = 19;
+/** The longest it ever stays, in thousandths of a second from the start: the town then opens with what it has. */
+export const COVER_MOST = 12000;
 
 export function cover(): { lift(): void } {
   // (In the app the page already stands there with its words: public/park-town.html.)

@@ -7,12 +7,22 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGN, TEXT } from "./corner-paint";
 import { COUNTER, RACKS, ROOM, TABLE } from "./drip-shop";
+import { dripMan } from "./drip-man";
+import { soft } from "./room-soft";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
 const C = (hex: string) => new THREE.Color(hex);
 
 export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const parts: THREE.BufferGeometry[] = [];
+  const near = (x: number, y: number, z: number, ax: number, ay: number, az: number, r: number) => Math.max(0, 1 - Math.hypot(x - ax, y - ay, z - az) / r) ** 1.3;
+  const shade = (x: number, y: number, z: number, dim: number[]) => {
+    const d = [ROOM.wide / 2 - Math.abs(x), z + ROOM.deep, y].sort((a, b) => a - b);
+    const corner = 1 - 0.3 * Math.max(0, 1 - Math.max(0, d[1]!) / 2.8);
+    const spot = near(x, y, z, -9.6, 7.4, -7, 6.5) + near(x, y, z, 9.6, 7.4, -7, 6.5), lamp = [-6, 0, 6].reduce((s, lx) => s + near(x, y, z, lx, 10, -9, 10), 0);
+    const grain = 1 + 0.03 * Math.sin(x * 5.1 + z * 3.7) * Math.sin(y * 4.3 + x * 2.9 - z * 4.6);
+    return [0, 1, 2].map((j) => Math.min(1.3, dim[j]! * (night ? 0.86 : 0.88) + spot * [0.75, 0.6, 0.4][j]! + lamp * (night ? [0.42, 0.3, 0.16] : [0.2, 0.16, 0.1])[j]!) * corner * grain);
+  };
   /** A shape with its color, lit by where each face looks: tops bright, the side toward the door a little less, the far sides in shade. */
   const add = (g: THREE.BufferGeometry, color: THREE.Color, m?: THREE.Matrix4, flat = false) => {
     const geo = g.index ? g.toNonIndexed() : g;
@@ -21,33 +31,55 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     const [n, cols] = [geo.getAttribute("normal"), new Float32Array(geo.getAttribute("position").count * 3)];
     for (let i = 0; i < n.count; i++) {
       const k = flat ? 1 : 0.62 + 0.3 * Math.max(0, n.getY(i)) + 0.14 * Math.max(0, n.getZ(i)) + 0.06 * n.getX(i) - 0.2 * Math.max(0, -n.getY(i));
-      cols.set([color.r * k, color.g * k, color.b * k], i * 3);
+      const dim = night && !flat ? [0.8, 0.66, 0.6] : [1, 1, 1];
+      const p = geo.getAttribute("position"), l = flat ? [1, 1, 1] : shade(p.getX(i), p.getY(i), p.getZ(i), dim);
+      cols.set([color.r * k * l[0]!, color.g * k * l[1]!, color.b * k * l[2]!], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
     geo.deleteAttribute("uv");
     parts.push(geo);
   };
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string, flat = false) =>
-    add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), C(c), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), flat);
+    // (Cut small where it is big, so the light can fall across it.)
+    add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), ...([x1 - x0, y1 - y0, z1 - z0].map((v) => (flat ? 1 : Math.min(30, Math.max(1, Math.ceil(Math.abs(v) / 0.8))))) as [number, number, number])), C(c), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), flat);
   const { wide, deep, tall } = ROOM;
   const [W, D] = [wide / 2, -deep];
   const [CREAM, TEAL, NAVY, CORAL, WOOD, SUNC] = ["#f6efe0", "#1f8f95", "#27324f", "#e8735a", "#c79a62", "#f0b84a"];
 
   // ── the room itself: a pale board floor with a teal runner from the door to the counter, cream walls with a teal foot
-  box(-W, W, -0.6, 0, D, 1.2, "#e9dcc4");
+  box(-W, W, -0.6, 0, D, 1.2, "#c99e66");
   // (Round the room, where the picture looks past it: the wall's own colour, in shade.)
-  box(-90, 90, -1.2, -0.6, D - 30, 60, "#a99f8d", true);
-  box(-90, 90, -1.2, 60, D - 31, D - 30, "#a99f8d", true);
-  for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, "#d2c2a4", true);
+  box(-90, 90, -1.2, -0.6, D - 30, 60, "#a87458", true);
+  box(-90, 90, -1.2, 60, D - 31, D - 30, "#a87458", true);
+  for (let i = 0; i < 11; i++) box(-W + i * 2 + 0.03, -W + i * 2 + 0.09, 0, 0.012, D, 0, night ? "#6e4a30" : "#a97f4b", true);
   box(-1.9, 1.9, 0, 0.03, -12.6, -0.4, TEAL);
   box(-1.6, 1.6, 0.03, 0.045, -12.3, -0.7, "#2aa3a9");
   box(-2.6, 2.6, 0, 0.05, -0.2, 1.2, NAVY);
-  box(-W, W, 0, tall, D - 0.5, D, CREAM);
-  box(-W - 0.5, -W, 0, tall, D, 0.4, "#efe6d3");
-  box(W, W + 0.5, 0, tall, D, 0.4, "#efe6d3");
-  box(-W, W, 0, 1.1, D, D + 0.12, TEAL);
-  box(-W, -W + 0.12, 0, 1.1, D, 0.4, TEAL);
-  box(W - 0.12, W, 0, 1.1, D, 0.4, TEAL);
+  box(-W, W, 0, tall, D - 0.5, D, "#f2c9a0");
+  box(-W - 0.5, -W, 0, tall, D, 0.4, "#e8a87c");
+  box(W, W + 0.5, 0, tall, D, 0.4, "#e8a87c");
+  box(-W, W, 0, 2.4, D, D + 0.12, TEAL);
+  box(-W, -W + 0.12, 0, 2.4, D, 0.4, TEAL);
+  box(W - 0.12, W, 0, 2.4, D, 0.4, TEAL);
+  box(-W, W, 2.4, 2.6, D, D + 0.16, CREAM);
+  box(-W, -W + 0.16, 2.4, 2.6, D, 0.4, CREAM);
+  box(W - 0.16, W, 2.4, 2.6, D, 0.4, CREAM);
+  // A window in each side wall behind the rails, the town outside: sky, roofs, their windows.
+  for (const s of [-1, 1]) {
+    const at = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => box(s > 0 ? W - x1 : -W + x0, s > 0 ? W - x0 : -W + x1, y0, y1, z0, z1, c, true);
+    const [z0, z1] = [-15.8, -11.6];
+    at(0, 0.14, 3.7, 9.9, z0 - 0.3, z1 + 0.3, CREAM);
+    at(0.14, 0.18, 4, 9.6, z0, z1, night ? "#1a2348" : "#8fd0f0");
+    at(0.14, 0.19, 4, 6.2, z0, z1, night ? "#2b2f5c" : "#cfe9f2");
+    [3.1, 2.2, 3.8, 2.6].forEach((h, i) => {
+      const z = z0 + i * 1.05;
+      at(0.18, 0.22, 4, 4 + h, z + 0.04, z + 1.01, (night ? ["#3a2c48", "#2a2e50"] : ["#e8735a", "#f3d9a8"])[i % 2]!);
+      for (let y = 4.4; y < 3.6 + h; y += 0.8) at(0.22, 0.24, y, y + 0.4, z + 0.3, z + 0.72, night ? (i + Math.round(y)) % 3 ? "#ffd27a" : "#14162c" : "#3d6c86");
+    });
+    at(0.14, 0.26, 4, 9.6, (z0 + z1) / 2 - 0.07, (z0 + z1) / 2 + 0.07, CREAM);
+    at(0.14, 0.26, 7.3, 7.44, z0, z1, CREAM);
+    at(0, 0.55, 3.55, 3.75, z0 - 0.4, z1 + 0.4, WOOD);
+  }
   // (A coral line round the room at the height of a hand, and a shelf of folded things high on the back wall.)
   box(-W, 3.0, 10.9, 11.05, D, D + 0.1, CORAL, true);
   box(-10.4, -5.6, 11.6, 11.8, D, D + 1.3, WOOD);
@@ -160,6 +192,21 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const room = new THREE.Mesh(keep(mergeGeometries(parts, false)!), keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   for (const p of parts) p.dispose();
   group.add(room);
+  // Shadows under what stands on the floor; the floor shines under the lamps, the spots lie on the wall behind the racks.
+  const flat = (x0: number, x1: number, z0: number, z1: number, a: number, y = 0.07, c = "#000000") =>
+    ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
+  group.add(soft([
+    flat(TABLE.x0 - 0.9, TABLE.x1 + 0.9, TABLE.z0 - 0.8, TABLE.z1 + 0.9, 0.55), flat(COUNTER.x0 - 0.9, COUNTER.x1 + 0.9, COUNTER.z0 - 0.8, COUNTER.z1 + 1.1, 0.55),
+    flat(-W, -W + 2.6, -11.8, -2.2, 0.5), flat(W - 2.6, W, -11.8, -2.2, 0.5), flat(-10.9, -8.3, -17, -14.4, 0.55), flat(-6.2, -3.8, -17.4, -15, 0.5), flat(-10.1, -5.9, -18, -16.6, 0.35),
+  ], false, keep));
+  const wallSpot = (s: number) => ({ at: [[s * (W - 0.14), 1.6, -11.6], [s * (W - 0.14), 1.6, -2.4], [s * (W - 0.14), 10.4, -2.4], [s * (W - 0.14), 10.4, -11.6]] as [number, number, number][], c: "#ffd9a0", a: night ? 0.3 : 0.18 });
+  group.add(soft([
+    wallSpot(-1), wallSpot(1),
+    ...[-6, 0, 6].map((x) => flat(x - 3, x + 3, -13, -4.4, night ? 0.22 : 0.14, 0.08, "#fff0d0")),
+    flat(-2.2, -0.6, -17.5, -0.5, 0.08, 0.085, "#ffffff"), flat(3.6, 4.6, -12.5, -1, 0.08, 0.085, "#ffffff"), flat(-6.4, -5.4, -14, -2, 0.07, 0.085, "#ffffff"),
+  ], true, keep));
+  // (Behind the counter.)
+  void dripMan(night).then((m) => group.add(m)).catch(() => {});
 
   // ── the sign over the counter, and the small cards on the rails: one picture
   {

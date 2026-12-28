@@ -36,6 +36,8 @@ import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./
 import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
+import { packReady } from "./pack-shop";
+import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
@@ -292,8 +294,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
       // (For the picture they look over at you all the time. Walked past, they do it by themselves: notice.ts.)
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
-      // (And those on the court, who are never near.)
-      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2 };
+      // (Those on the court, who are never near, and all of crowd-full.ts in the lightest build: a quarter of the triangles, and the same face and clothes.)
+      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2, ...Object.fromEntries(MORE.map((m) => [m.id, 2 as const])) };
       for (const q2 of [...FULL, ...NEAR, ...MORE]) {
         const p = asParent(q2, home);
         const spot = where[p.id];
@@ -305,7 +307,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, walks: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
         keep({ dispose: one.gone });
         const [x, y, z, turn] = spot;
-        one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
+        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
         ghostly(one.ath.root);
@@ -357,7 +359,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
   };
   if (q.get("four") !== "0") {
-    await eight(rest ?? (waits ? breathe : undefined));
+    const made = eight(rest ?? (waits ? breathe : undefined));
+    // (Nobody sits before a bar: twelve seconds in, the town opens with whoever is made, and the others come when they are.)
+    await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
   // DRIP SHOP's room, well off the street: drawn only while he is in it, the street only while he is not.
@@ -647,6 +651,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
     now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
     const door = doorAt(me.x, me.z);
+    // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
+    if (door === "PACK DAY") void packReady().catch(() => undefined);
     const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)

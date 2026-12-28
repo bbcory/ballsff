@@ -1,23 +1,17 @@
 // City · PACK DAY inside, drawn (a trial): pack.html. One room seen from the customer's side of a glass counter. The keeper slides a pack across; a finger across its top tears it
 // where the finger goes; five cards come out face down and each is turned with a tap. Looks only (pack-day.ts).
 import { dayOf, five, HAND, tear, TORN, waits, type Card } from "./pack-day";
+import { packShop } from "./pack-shop";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
 #room{height:100%;overflow:hidden;background:#0d1320;font:600 14px system-ui,sans-serif;color:#f6efe0;touch-action:none}
 #room{position:relative;display:flex;flex-direction:column}
-.back{flex:0 0 36%;min-height:0;position:relative;background:linear-gradient(#1b2440,#232d4d);overflow:hidden}
-.shelf{position:absolute;left:0;right:0;height:11px;background:#8a6236;box-shadow:0 5px 12px #0007}
-.binder{position:absolute;bottom:11px;border-radius:3px 3px 0 0}
-.keeper{position:absolute;left:8%;bottom:0;width:120px;height:82%}
-.keeper i{position:absolute;display:block}
-.sign{position:absolute;right:3%;top:8%;max-width:44%;background:#f6efe0;color:#27324f;border-radius:4px;padding:8px 10px;text-align:center;transform:rotate(2deg);box-shadow:0 4px 10px #0008;font-size:13px;line-height:1.25}
-.sign small{display:block;margin-top:5px;font-size:11px;font-weight:600;color:#5b6482}
-.lamp{position:absolute;left:50%;top:-40px;width:120px;height:70px;margin-left:-60px;border-radius:0 0 60px 60px;background:#f0b84a;box-shadow:0 30px 90px 30px #f0b84a44}
-.counter{flex:1;min-height:0;position:relative;background:linear-gradient(#cfe9f2 0 6px,#2a4a63 6px,#1a3146 70%,#13202f);border-top:3px solid #e8f6ff}
-.under{position:absolute;inset:auto 0 6px 0;display:flex;justify-content:space-around;opacity:.34;pointer-events:none}
-.under i{display:block;width:34px;height:46px;border-radius:3px;border:2px solid #fff}
+.back{flex:0 0 36%;min-height:0;position:relative}
+.sign{position:absolute;right:2%;top:4%;max-width:30%;background:#f6efe0;color:#27324f;border-radius:4px;padding:5px 8px;text-align:center;transform:rotate(2deg);box-shadow:0 4px 10px #0008;font-size:11px;line-height:1.2}
+.sign small{display:block;margin-top:3px;font-size:9px;font-weight:600;color:#5b6482}
+.counter{flex:1;min-height:0;position:relative;background:linear-gradient(#0d132000 30%,#0d132055 60%,#0d132099)}
 .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
 .say{font-size:15px;text-align:center;min-height:20px;text-shadow:0 2px 6px #000}
 .pack{position:relative;width:min(46vw,160px);aspect-ratio:2/3;max-height:74%;animation:slide .45s cubic-bezier(.2,.8,.3,1)}
@@ -60,45 +54,16 @@ const room = el("div");
 room.id = "room";
 sh.append(Object.assign(document.createElement("style"), { textContent: CSS }), room);
 host.append(box);
-const back = el("div", "back"), counter = el("div", "counter"), stage = el("div", "stage"), say = el("p", "say"), under = el("div", "under");
+const back = el("div", "back"), counter = el("div", "counter"), stage = el("div", "stage"), say = el("p", "say");
 say.setAttribute("role", "status");
 
-// The shop behind the counter: binders on two shelves, the lamp, the handwritten sign, and the keeper, who counts cards without looking.
-back.append(el("div", "lamp"));
-for (const y of [44, 82]) {
-  const shelf = el("div", "shelf");
-  shelf.style.top = `${y}%`;
-  for (let i = 0, x = 1; x < 98; i++) {
-    const b = el("i", "binder"), w = 2.4 + ((i * 7) % 5) * 0.5;
-    b.style.cssText = `display:block;left:${x}%;width:${w}%;height:${30 + ((i * 11) % 4) * 7}px;background:${["#e8735a", "#1f8f95", "#f0b84a", "#27324f", "#c79a62"][(i * 3 + y) % 5]}`;
-    shelf.append(b);
-    x += w + 0.7;
-  }
-  back.append(shelf);
-}
-const keeper = el("div", "keeper"), part = (css: string) => {
-  const p = el("i");
-  p.style.cssText = css;
-  keeper.append(p);
-  return p;
-};
-part("left:27px;bottom:0;width:70px;height:62%;border-radius:26px 26px 0 0;background:#3f6b4a");
-part("left:43px;bottom:0;width:38px;height:44%;border-radius:6px 6px 0 0;background:#c79a62");
-part("left:41px;bottom:60%;width:42px;height:44px;border-radius:48%;background:#8d5a3c");
-part("left:41px;bottom:calc(60% + 30px);width:42px;height:17px;border-radius:20px 20px 4px 4px;background:#d8d2c4");
-for (const x of [50, 66]) part(`left:${x}px;bottom:calc(60% + 21px);width:8px;height:3px;background:#1a1010`);
-const hand = part("left:30px;bottom:24%;width:30px;height:20px;border-radius:10px;background:#8d5a3c"), other = part("left:66px;bottom:24%;width:30px;height:20px;border-radius:10px;background:#8d5a3c"), held = part("left:50px;bottom:calc(24% + 8px);width:24px;height:31px;border-radius:3px;background:#f6efe0;border:2px solid #27324f");
-const counting = [
-  held.animate([{ transform: "translateX(-9px) rotate(-10deg)" }, { transform: "translateX(9px) rotate(10deg)" }], { duration: 420, iterations: Infinity, direction: "alternate" }),
-  hand.animate([{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }], { duration: 420, iterations: Infinity, direction: "alternate" }),
-  other.animate([{ transform: "translateY(-4px)" }, { transform: "translateY(0)" }], { duration: 420, iterations: Infinity, direction: "alternate" }),
-];
+// The shop itself is drawn behind all this (pack-shop.ts); over it only the handwritten sign.
+const shut = packShop(room);
 const sign = el("div", "sign", "No returns on opened packs. Obviously.");
 sign.append(el("small", "", "These are for looking. Cards in the app cost BB Points, not BB Coins."));
-back.append(keeper, sign);
+back.append(sign);
 
-for (let i = 0; i < 7; i++) under.append(el("i"));
-counter.append(under, stage);
+counter.append(stage);
 const leave = el("button", "btn leave", "Back"), more = el("button", "btn more", "Another pack");
 leave.onclick = () => out();
 room.append(back, counter, leave);
@@ -115,7 +80,6 @@ const face = (c: Card): HTMLElement => {
 let again = 0;
 function lay() {
   more.remove();
-  counting.forEach((a) => a.play());
   const pack = el("div", "pack"), flap = el("div", "flap"), cut = el("div", "cut");
   pack.append(el("div", "foil", "PACK DAY"), flap, cut);
   pack.setAttribute("role", "button");
@@ -165,7 +129,6 @@ function deal(cards: Card[]) {
         b.classList.add("up");
         b.setAttribute("aria-label", `${c.n}, number ${c.j}, ${c.team}`);
         if (turned === HAND && row.querySelectorAll(".up").length === HAND) {
-          counting.forEach((a) => a.pause());
           say.textContent = "That's the pack";
           room.append(more);
         }
@@ -181,7 +144,7 @@ more.onclick = () => {
 };
 lay();
 return () => {
-  counting.forEach((a) => a.cancel());
+  shut();
   box.remove();
 };
 }

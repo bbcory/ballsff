@@ -2,7 +2,7 @@
 // A cover with a bar until Coral Street is whole, people and all (cover.ts). The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
 import { nightAt } from "./hour";
-import { cover } from "./cover";
+import { COVER_MOST, cover } from "./cover";
 import { pacer, sharpen, type Sharp } from "./pace";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
@@ -79,8 +79,8 @@ const getHoops = () =>
 // (Hoops Street first: it says when the football side stands.)
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
-// (Waited for under the cover. A download that hangs must not shut the town for good: after 25 s it opens with what it has.)
-await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, 25000))]);
+// (Waited for under the cover. A download that hangs must not shut the town for good: 12 s in it opens with what it has.)
+await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
 over.lift();
 times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
@@ -97,4 +97,7 @@ if (field) {
   town.come.hoops?.(NaN, null);
   dark.style.opacity = "0";
 }
+// The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
+// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). One second first, for the thumb to get going.
+else setTimeout(() => void getFoot().catch(() => undefined), 1000);
 document.title = "done";

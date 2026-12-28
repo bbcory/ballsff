@@ -5,6 +5,7 @@ import { CORAL, CREAM, HAND, INK, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
 import { pigskin, word } from "./corner-road";
+import { chalkPlays } from "./street-catch";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
@@ -55,8 +56,19 @@ export function fieldGround(): Atlas {
     });
     word(c, "FIELD ST", 0, -16, 19, 8);
     pigskin(c, 0, -52, 8.4);
+    chalkPlays(c);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
+    // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
+    for (const [x0, z0, x1, z1] of [[-92, -30, -58, -12], [-92, -118, -58, -98], [41, -58, 142, 24], [142.5, -214, 262, -58]] as const) {
+      area(x0, z0, x1, z1, "#5d7a42", WALK);
+      for (let i = Math.round((x1 - x0) * (z1 - z0) / 26); i > 0; i--) {
+        c.fillStyle = `rgba(${rnd() < 0.5 ? "52,84,40" : "140,164,84"},${0.35 + rnd() * 0.35})`;
+        c.beginPath();
+        c.ellipse(x0 + rnd() * (x1 - x0), z0 + rnd() * (z1 - z0), 0.3 + rnd() * 0.9, 0.2 + rnd() * 0.6, rnd() * 3, 0, 7);
+        c.fill();
+      }
+    }
     // The lot outside the Lot: old tarmac, bays in white, oil where cars have stood.
     area(CARS_AT.x0 - 2, CARS_AT.z0, CARS_AT.x1, CARS_AT.z1, "#57514c", ROAD);
     for (let z = CARS_AT.z1 - 4; z > CARS_AT.z0; z -= 13) area(CARS_AT.x0, z, CARS_AT.x0 + 18, z - 0.4, "#ddd6c6", PAINT);
