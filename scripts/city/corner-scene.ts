@@ -21,6 +21,7 @@ import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-f
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
+import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
@@ -1330,6 +1331,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, STREET, rest);
+  // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
+  group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();
   // Smoke off the grill by day and night; the lamps' glow and the light in the air after dark.
   const smoke: Parameters<typeof dots>[0] = [];
