@@ -12,6 +12,7 @@ import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
 import { plainHead } from "./plain-head";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
+import { handShape, settle, waysOn } from "./figure-ways";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -63,6 +64,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   // (Heads with their own hair on show: ours has a hairline and sideburns, in place of the courts' cap of hair.)
   const cutOf = (h: string) => (h === "big" ? "full" : h === "short" || h === "bun" || h === "tail" || h === "long" ? "short" : undefined);
   const bare = !!l.bare && !night;
+  const from = out.p.length;
   const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
   const sh = 4.72 - pose.drop;
@@ -157,6 +159,10 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
     const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
     const out_ = new THREE.Vector3(0, 0, 1).addScaledVector(on, -on.z).normalize();
+    if (waysOn) {
+      for (const b of handShape(hand, on, out_)) add(b, 1, 2 * s);
+      continue;
+    }
     const finger = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
       const d = to.clone().sub(from);
       add(new THREE.CylinderGeometry(r * 0.75, r, d.length() + r, 3, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), 1, 2 * s);
@@ -201,6 +207,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     ball(0.6, 0, hy - 0.45, hz - 0.3, [1.08, 1.35, 0.62]);
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
+  if (waysOn) settle(out, from, m, way ? asBuilt(way, l.age, l.wide) : null, head, sh, pose.lean + 0.06);
 }
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
 /** Seconds, for those who stand: told by whichever of them is drawn first in a picture. */
