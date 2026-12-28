@@ -63,6 +63,43 @@ export const FINISH_NIGHT = finish({
   punch: 0.28,
 });
 
+/** Round 6, material and depth (CITY-GRAPHICS.md): `?court6=0` in the address shows the court without it. */
+export const six = () => !(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("court6") === "0");
+
+/** Wear: black sole marks where people stop and turn, chips out of the lines, cracks in the stone. */
+function wear(h: ReturnType<typeof halfPaint>) {
+  const { c, px, py, PX } = h;
+  const q = roll(31);
+  c.lineCap = "round";
+  for (const [x, y, rx, ry, n] of [[25, 6, 8, 5, 46], [25, 19, 8, 3, 30], [8, 14, 6, 8, 16], [42, 14, 6, 8, 16], [25, 30, 14, 6, 18]] as const)
+    for (let i = 0; i < n; i++) {
+      const [X, Y, a] = [px(x + (q() - 0.5) * 2 * rx), py(y + (q() - 0.5) * 2 * ry), q() * TAU];
+      c.strokeStyle = `rgba(14,32,52,${0.1 + q() * 0.16})`;
+      c.lineWidth = (0.07 + q() * 0.14) * PX;
+      c.beginPath();
+      c.arc(X, Y, (0.4 + q() * 0.9) * PX, a, a + 0.5 + q() * 1.1);
+      c.stroke();
+    }
+  // Chips: the paint under shows through the white.
+  for (let i = 0; i < 260; i++) {
+    const [x, y] = q() < 0.5 ? [q() < 0.5 ? 0 : CT.w, q() * CT.half] : [q() * CT.w, q() < 0.6 ? CT.ftY : 0];
+    c.fillStyle = q() < 0.5 ? "rgba(18,128,142,0.85)" : "rgba(214,190,140,0.8)";
+    c.beginPath();
+    c.arc(px(x + (q() - 0.5) * 0.3), py(y + (q() - 0.5) * 0.3), (0.04 + q() * 0.11) * PX, 0, TAU);
+    c.fill();
+  }
+  c.strokeStyle = "rgba(96,72,44,0.45)";
+  c.lineWidth = 0.09 * PX;
+  for (let i = 0; i < 16; i++) {
+    let [x, y] = [-9 + q() * 68, -9 + q() * 7];
+    if (i > 8) [x, y] = [q() < 0.5 ? -8 + q() * 5 : 53 + q() * 5, q() * 44];
+    c.beginPath();
+    c.moveTo(px(x), py(y));
+    for (let k = 0; k < 4; k++) c.lineTo(px((x += (q() - 0.4) * 1.6)), py((y += (q() - 0.5) * 1.2)));
+    c.stroke();
+  }
+}
+
 function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   const h = halfPaint(ctx.lite ? 12 : 24);
   const { c, px, py, PX, box } = h;
@@ -140,6 +177,7 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.strokeStyle = "#fffdf4";
   c.fillStyle = "#fffdf4";
   lines(h, 0.34);
+  if (six()) wear(h);
   // Its name on the stone behind the basket.
   // Sand, blown in off the beach and lying in the corners and along the edges: real drifts, pale on top.
   const drift = (x: number, y: number, rx: number, ry: number, seed: number) => {
@@ -276,6 +314,42 @@ export const NIGHT_BODY = GROUND_BODY.replace(/ {2}vec3 shade = [\s\S]*?mix\(sha
 `)
   .replace(`vec3(${HAZE.r.toFixed(3)}, ${HAZE.g.toFixed(3)}, ${HAZE.b.toFixed(3)})`, `vec3(${DARK.r.toFixed(3)}, ${DARK.g.toFixed(3)}, ${DARK.b.toFixed(3)})`);
 
+/** Where Round 6 goes in: the last line of either light (the haze). */
+const LAST = "  float out2 = max(";
+/** Day: the court's acrylic has a grain, the stone is speckled, and slow cloud shadows go over all of it and the sea. */
+export const GROUND_SIX = GROUND_BODY.replace(LAST, `
+  if (sea < 0.5) {
+    float near = clamp(1.6 - distance(cameraPosition, vFl) / 90.0, 0.0, 1.0);
+    if (ax < 25.0 && e < 0.0) {
+      outgoingLight *= 1.0 + (sn(vFl.xz * 5.0) - 0.5) * 0.2 * near;
+      vec2 hot = (vFl.xz - vec2(9.0, e < -28.0 ? vFl.z : 16.0)) / vec2(13.0, 17.0);
+      outgoingLight += vec3(0.2, 0.15, 0.07) * exp(-dot(hot, hot)) * sun;
+    } else {
+      float g = sn(vFl.xz * 3.6);
+      outgoingLight *= 1.0 + ((g - 0.5) * 0.16 - step(0.82, sn(vFl.xz * 7.0)) * 0.14) * near;
+    }
+  }
+  float cloud = smoothstep(0.5, 0.74, sn(vFl.xz * 0.028 + uT * vec2(0.07, 0.03)));
+  outgoingLight *= mix(vec3(1.0), vec3(0.72, 0.79, 0.99), cloud);
+` + LAST);
+/** Night: the floodlights and the rail's lamps stand in the floor, broken by its grain, and move as he does. */
+export const NIGHT_SIX = NIGHT_BODY.replace(LAST, `
+  if (sea < 0.5) {
+    outgoingLight *= 1.0 + (sn(vFl.xz * 5.0) - 0.5) * 0.18;
+    vec3 r = vec3(-v.x, v.y, -v.z);
+    vec2 rd = normalize(r.xz);
+    float grain = 0.55 + 0.45 * sn(vFl.xz * vec2(2.6, 1.1));
+    vec3 glow = vec3(0.0);
+    ${FLOODS.map(([x, z]) => `{ vec3 l = normalize(vec3(${(x * 0.8).toFixed(1)}, ${TALL}.0, ${z.toFixed(1)}) - vFl); float a = max(dot(rd, normalize(l.xz)), 0.0); glow += vec3(1.0, 0.86, 0.62) * (pow(a, 900.0) * 0.55 + pow(a, 90.0) * 0.12) * exp(-pow((r.y - l.y) / 0.3, 2.0)); }`).join("\n    ")}
+    {
+      vec3 l = normalize(vec3(sign(vFl.x) * 44.0, 13.6, vFl.z < 47.0 ? -28.5 : ${(CT.len + 28.5).toFixed(1)}) - vFl);
+      float a = max(dot(rd, normalize(l.xz)), 0.0);
+      glow += vec3(1.0, 0.62, 0.28) * pow(a, 700.0) * 0.7 * exp(-pow((r.y - l.y) / 0.34, 2.0));
+    }
+    outgoingLight += glow * grain * (inPaint ? 1.0 : 0.45);
+  }
+` + LAST);
+
 class Shore extends Spot {
   private people!: People;
   private board: Board;
@@ -315,8 +389,8 @@ class Shore extends Spot {
       ctx.shine,
       this.ground,
       GROUND_HEAD,
-      ctx.night ? NIGHT_BODY : GROUND_BODY,
-      ctx.night ? "park-shore-ground-night" : "park-shore-ground",
+      ctx.night ? (six() ? NIGHT_SIX : NIGHT_BODY) : six() ? GROUND_SIX : GROUND_BODY,
+      `park-shore-ground${ctx.night ? "-night" : ""}${six() ? "-6" : ""}`,
       900,
     );
     this.built();
@@ -381,7 +455,7 @@ class Shore extends Spot {
       top: col("#3c4a5a"),
       sun: { from: SUN, c: col("#fff0d4").multiplyScalar(0.95) },
       haze: HAZE,
-      thick: 0.0022,
+      thick: six() ? 0.0009 : 0.0022,
       clear: 110,
     });
     const m = new Mass();
@@ -410,7 +484,7 @@ class Shore extends Spot {
         );
       }
       const [cx, cy] = [x + lean * 5, tall];
-      const leaves = 15;
+      const leaves = 17;
       for (let i = 0; i < leaves; i++) {
         const age = i % 5 === 4 ? 2 : i % 3 === 0 ? 0 : 1;
         const a = (i / leaves) * TAU + rnd() * 0.4;
@@ -420,16 +494,16 @@ class Shore extends Spot {
         const spine = (s: number) =>
           new THREE.Vector3(cx + dx * len * s * 0.9, cy + (s * rise - s * s * 1.45) * len * 0.62, z + dz * len * s * 0.9);
         const wing = (s: number, side: number, out: number) => {
-          const w = 2.3 * k * Math.sin(Math.min(1, s * 0.9 + 0.1) * Math.PI) * out;
+          const w = 1.7 * k * Math.sin(Math.min(1, s * 0.9 + 0.1) * Math.PI) * out;
           return spine(s).add(new THREE.Vector3(-dz * side * w, -0.45 * w, dx * side * w));
         };
-        const base = col(age === 0 ? "#9bd64a" : age === 1 ? (i % 2 ? "#2f9440" : "#4cb548") : "#b7a046");
-        for (let part = 0; part < 5; part++) {
-          const [s0, s1] = [part / 5, (part + 1) / 5];
+        const base = col(age === 0 ? "#7fd04c" : age === 1 ? (i % 2 ? "#2f9440" : "#4cb548") : "#8f9e3c");
+        for (let part = 0; part < 8; part++) {
+          const [s0, s1] = [part / 8, (part + 1) / 8];
           for (const side of [-1, 1]) {
             // (One half of the fold takes the sun, the other is in its own shade.)
             const green = bk.at(base, cx, cy, z, 0, 1, 0).multiplyScalar(side < 0 ? 0.72 : 1.08);
-            m.quad(spine(s0), wing(s0, side, 1.2), wing(s1, side, 0.4), spine(s1), green, green.clone().multiplyScalar(0.82));
+            m.quad(spine(s0), wing(s0 + 0.07, side, 1.25), wing(s1 + 0.02, side, 0.55), spine(s1), green, green.clone().multiplyScalar(0.82));
           }
         }
       }
@@ -468,9 +542,12 @@ class Shore extends Spot {
       // Two young ones just behind the fence, low enough to be in the picture when the phone is on its side: one at the
       // right edge, one left of the basket, neither over the rim nor up in the score's corner.
       palm(sx * 34, z(13.5), 10.5, sx * -0.25, 0.72);
-      palm(sx * -15.5, z(15), 11.5, sx * 0.2, 0.68);
+      palm(sx * -27, z(15), 11.5, sx * 0.2, 0.68);
       // A step behind the fence, for the second row.
-      box(66, 0.9, 2.4, col("#c98a4a"), 0, 0.45, z(FEN + 4.3));
+      if (six())
+        for (let i = 0; i < 33; i++)
+          box(1.9, 0.9, 2.4, col(["#c98a4a", "#b3773c", "#d69a58"][(i * 7) % 3]!), -32 + i * 2, 0.45, z(FEN + 4.3), { r: 0.03 });
+      else box(66, 0.9, 2.4, col("#c98a4a"), 0, 0.45, z(FEN + 4.3));
       // Towels on the sand.
       for (const [cx, c2] of [
         [-27, CORAL],
@@ -695,11 +772,11 @@ class Shore extends Spot {
             turn - (i - (n - 1) / 2) * 0.2,
             rnd() < 0.5 ? 2 : 0,
           );
-        x += 1.8 + rnd() * 3;
+        x += 3 + rnd() * 4;
       }
       // A second row up on a step, looking over their shoulders, gaps between.
-      for (let x2 = -31; x2 <= 31; x2 += 2.7)
-        if (rnd() < 0.7) add(x2 + rnd() * 0.8, 0.9, z(FEN + 4.3), turn + (rnd() - 0.5) * 0.5, 0, { far: true });
+      for (let x2 = -31; x2 <= 31; x2 += 4.6)
+        if (rnd() < 0.6) add(x2 + rnd() * 0.8, 0.9, z(FEN + 4.3), turn + (rnd() - 0.5) * 0.5, 0, { far: true });
       for (const bx of [-25.5, -23, 10.5, 13]) add((end ? -1 : 1) * bx, 0.25, z(15.5), turn, 1);
       // Under the sunshades, and on the sand by the water: threes on their towels, knees up, watching. (After dark they have gone home.)
       if (!ctx.night) for (const ux of [-11.4, 2.6, -39.4])
@@ -734,7 +811,7 @@ class Shore extends Spot {
         shade: col("#5567a4"),
         rim: col("#d8ecff").multiplyScalar(0.18),
         haze: HAZE,
-        thick: 0.0022,
+        thick: six() ? 0.0009 : 0.0022,
       },
       this.keep,
       9,
