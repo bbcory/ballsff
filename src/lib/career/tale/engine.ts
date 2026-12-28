@@ -237,12 +237,14 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   const missed = new Map<string, { said: Said[]; q: TaleShow }>();
   let came = 0;
   const pace = packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
+  // (The day a career is over is its last: football's goodbye has three things for it, and the vote, when he is in, takes the place of one.)
+  const most = stage === "retired" && packs.some((p) => p.moments.some((m) => m.closes)) ? (s.facts.some((f) => f.k === "hof" && f.v === "in") ? 2 : 3) : MOST;
   // (The count is only a stop for a pack that would never end.)
   for (let i = 0; i < 60; i++) {
     // Paced: what doesn't fit between these two games waits, or falls away. A story night's own halves always come.
     const x = next(packs, k, s, step, when, busy, pace && !ahead ? (m) => !(m.must && m.when !== "between") && (pace.came >= (m.turn ? 3 : 2) || (pace.asked > 0 && !m.turn && !!m.choices)) : undefined);
     // (Two after one game, the sport's own first. What must come isn't counted out.)
-    if (!x || (!x.m.must && came >= (ahead ? 60 : MOST))) break;
+    if (!x || (!x.m.must && came >= (ahead ? 60 : most))) break;
     const { pack, m, n } = x;
     const q = show(m, n, label);
     s = played(k, pack, s, m, step);
@@ -276,6 +278,10 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
     add(q);
   }
   if (pace) s = { ...s, tale: { ...s.tale!, notes: { ...s.tale!.notes, "base.window": pace.key, "base.came": pace.came, "base.asked": pace.asked } } };
+  if (stage === "retired") {
+    const ends = (q: { id: string }) => Number(!!momentOf(packs, q.id)?.closes);
+    if (s.story.queue.some(ends)) s = { ...s, story: { ...s.story, queue: [...s.story.queue].sort((a, b) => ends(a) - ends(b)) } };
+  }
   // Threads that went on without asking anything: a line or two each. (On light they are only in his phone.)
   if (!light) for (const { said, q } of missed.values()) if (said.length) add({ ...q, beats: said, tale: { ...q.tale, brief: true } });
   return { save: s, came };
@@ -359,7 +365,7 @@ export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: 
   const own = s.story.queue.filter((q) => !isTale(q));
   const paced = !!s.tale && packs.some((x) => x.pace);
   const room = !paced ? MOST - came : packs.some((x) => x.hush?.(s)) ? 0 : Math.max(0, 2 - Number(s.tale!.notes["base.came"] ?? 0));
-  const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, room);
+  const story = advance(k.scenes.filter((x) => !quiet.has(x.id) && !packs.some((p) => p.aside?.(x, s))), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, room);
   let more = story.queue.slice(own.length);
   if (!paced) return { ...s, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...more] } };
   let asked = Number(s.tale!.notes["base.asked"] ?? 0);
