@@ -6,6 +6,7 @@ import { CHAPTER_AGENT } from "./state";
 import { minutesAfter } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { dpoyRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { dateText } from "@/lib/rebuild/nba/cba";
 import { prospects } from "@/lib/rebuild/nba/draft";
 import { confOrder, standings } from "@/lib/rebuild/nba/league";
@@ -75,7 +76,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}) };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}) };
     startHs(w, player);
     return w;
   },

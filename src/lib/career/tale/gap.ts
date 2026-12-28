@@ -30,6 +30,11 @@ export function spread(packs: readonly TalePack[], before: CareerSave, after: Ca
     .filter((q) => !waited.has(q.id) || BIG.test(q.id) || (!(o.games > 0 && oneGame(q.id)) && after.story.step - q.at <= TOO_LONG));
   const used = o.games > 0 || (!o.inSeason && after.story.step !== before.story.step) ? 0 : (before.story.gap ?? 0);
   const room = Math.max(0, (o.inSeason ? IN_SEASON : NO_GAMES) - used);
+  // (After the last game there is no next gap: everything that is left comes, in its own order.)
+  if ((after.world as { stage?: string } | undefined)?.stage === "retired") {
+    const { held: _h, gap: _g, ...rest } = after.story;
+    return { ...after, story: rest };
+  }
   const now = [...come.filter((q) => BIG.test(q.id)), ...come.filter((q) => !BIG.test(q.id))].slice(0, room);
   const held = come.filter((q) => !now.includes(q));
   const { held: _, gap: __, ...story } = after.story;

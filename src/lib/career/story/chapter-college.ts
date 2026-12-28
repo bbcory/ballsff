@@ -329,7 +329,8 @@ export const COLLEGE_CHAPTER: Scene[] = [
   },
   {
     id: "all.predraft.mock-high", kind: "show", stage: ["predraft"], from: "voice", rank: 2, title: "How high can {last} go?",
-    if: [{ fact: "mock", within: 2, lte: 12 }],
+    // (0 = in nobody's mock at all.)
+    if: [{ fact: "mock", within: 2, gte: 1, lte: 12 }],
     beats: [
       { who: "voice", t: "I called four teams this week and asked about {last}. Three of them said they love him." },
       { who: "voice", t: "The fourth one said no comment and hung up. That's the one that wants him." },

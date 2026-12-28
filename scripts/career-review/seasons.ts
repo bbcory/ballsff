@@ -40,8 +40,6 @@ for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT;
   drain();
   for (let n = 0; n < 6000 && Date.now() - T0 < LIMIT + 60_000; n++) {
     const now = k.world.now(s.world, s.player);
-    // (Who has said it is the last one, and played it, stops.)
-    if (how === "story" && s.tale?.seen["nba.lastone.lid"]) break;
     if (now.stage === "retired" || s.player.age > 38) break;
     if (now.stage === "pro") {
       first ||= now.season;
@@ -51,12 +49,12 @@ for (let i = Number(i0); i < Number(i0) + Number(n0) && Date.now() - T0 < LIMIT;
     const td = now.todos[0];
     if (!td) break;
     if (td.kind === "game") (s = beforeGame(k, s, td.id)), drain(), (s = simGame(k, s, td.id, { show: true }).save);
-    else s = act(k, s, td.id, { option: td.options?.find((x) => !(x as any).locked)?.id, score: 70 } as never, { show: true }).save;
+    else s = act(k, s, td.id, { option: (process.env["AGAIN"] && td.id === "retire" ? td.options?.find((x) => x.id === "play") : td.options?.find((x) => !(x as any).locked))?.id, score: 70 } as never, { show: true }).save;
     drain();
     let p = s.player;
     for (let g = 0; p.points > 0 && g < 60; g++) { const o = openTo(p, k.engine), c = attrs.filter((x) => p.now[x]! < o[x]!).sort((a, b) => o[b]! - p.now[b]! - (o[a]! - p.now[a]!))[0]; if (!c) break; p = place(p, c, o); }
     s = { ...s, player: { ...p, points: 0 } };
   }
-  console.log(JSON.stringify({ sport, saw: how === "story" ? Object.keys(s.tale?.seen ?? {}).filter((x) => x.startsWith("nba.")).join(" ") : "", how: how || "after", pos, ovr: ovrOf(k, s.player), age: s.player.age, seasons: [...by.values()].map((x, j) => [j + 1, x.age, x.tale, x.old, x.ch]), holes: holes.map((h) => [h.season, h.role, h.team, h.chapter, h.kind, h.beat, h.is.join("+")]), notes: String(s.tale?.notes["base.season"] ?? "").length, sec: Math.round((Date.now() - T0) / 1000) }));
+  console.log(JSON.stringify({ sport, end: k.world.now(s.world, s.player).stage, ends: s.facts.filter((f) => /^(retire|contract|season.over)$/.test(f.k)).slice(-5).map((f) => `${f.s}:${f.k}:${f.v ?? ""}`).join(" "), bye: [(s.world as any).tale?.bye, (s.world as any).tale?.again],  saw: how === "story" ? Object.keys(s.tale?.seen ?? {}).filter((x) => x.startsWith("nba.")).join(" ") : "", how: how || "after", pos, ovr: ovrOf(k, s.player), age: s.player.age, seasons: [...by.values()].map((x, j) => [j + 1, x.age, x.tale, x.old, x.ch]), holes: holes.map((h) => [h.season, h.role, h.team, h.chapter, h.kind, h.beat, h.is.join("+")]), notes: String(s.tale?.notes["base.season"] ?? "").length, sec: Math.round((Date.now() - T0) / 1000) }));
 }
 process.exit(0);

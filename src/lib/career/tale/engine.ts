@@ -236,9 +236,10 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   /** What went by in each thread while he skipped ahead, said in a line each. */
   const missed = new Map<string, { said: Said[]; q: TaleShow }>();
   let came = 0;
-  const pace = packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
   // (The day a career is over is its last: football's goodbye has three things for it, and the vote, when he is in, takes the place of one.)
   const most = stage === "retired" && packs.some((p) => p.moments.some((m) => m.closes)) ? (s.facts.some((f) => f.k === "hof" && f.v === "in") ? 2 : 3) : MOST;
+  // (After the last game nothing waits for the next one.)
+  const pace = stage !== "retired" && packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
   // (The count is only a stop for a pack that would never end.)
   for (let i = 0; i < 60; i++) {
     // Paced: what doesn't fit between these two games waits, or falls away. A story night's own halves always come.
@@ -343,6 +344,7 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
 export const feelings = (packs: TalePack[], t: TaleState): Partial<Record<Role, number>> => Object.assign({}, ...packs.map((k) => k.feeling?.(t) ?? {})) as Partial<Record<Role, number>>;
 
 const SPARE = ["Okonkwo", "Villanueva", "Marchetti", "Sato", "Dlamini", "Kowalczyk"];
+const SPARE_FIRST = ["Rashad", "Everett", "Luis", "Priya", "Owen"];
 /** The later chapters are for careers begun with them. */
 const ofThis = (packs: TalePack[], s: CareerSave): TalePack[] => (isLed(s.tale) ? packs : packs.filter((k) => !k.chapter));
 
@@ -353,7 +355,14 @@ export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave[
   // (A person who is one of the cast is no clash with himself.)
   const mine = new Set(Object.values(cast)), taken = new Set(packs.flatMap((p) => p.people(save).filter((x) => !mine.has(x.name)).map((x) => last(x.name))));
   const spare = SPARE.filter((x) => !Object.values(cast).some((n) => last(n) === x));
-  return Object.fromEntries(Object.entries(cast).map(([r, n]) => [r, n.includes(" ") && taken.has(last(n)) ? `${n.slice(0, n.lastIndexOf(" "))} ${spare.shift() ?? last(n)}` : n])) as typeof cast;
+  // (Nor a first name: a second Eli reads as Eli.)
+  const firstOf = (n: string) => n.split(" ")[0]!, called = new Set([...packs.flatMap((p) => p.people(save).map((x) => firstOf(x.name))), firstOf(cast.friend ?? "")]);
+  const firsts = SPARE_FIRST.filter((x) => !called.has(x) && !Object.values(cast).some((n) => firstOf(n) === x));
+  return Object.fromEntries(Object.entries(cast).map(([r, n]) => {
+    if (!n.includes(" ")) return [r, n];
+    const head = r !== "friend" && r !== "rival" && r !== "parent" && called.has(firstOf(n)) ? `${firsts.shift() ?? firstOf(n)}${n.slice(firstOf(n).length)}` : n;
+    return [r, taken.has(last(head)) ? `${head.slice(0, head.lastIndexOf(" "))} ${spare.shift() ?? last(head)}` : head];
+  })) as typeof cast;
 }
 
 /** One step told whole: the new story first, today's scenes in the room it leaves, the quiet ones not at all. */
