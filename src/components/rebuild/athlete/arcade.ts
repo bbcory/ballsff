@@ -1454,7 +1454,7 @@ function bodyMat(
         "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform vec3 uEdge;\n${cutPaint(glsl, paint)[0]}`)
+      .replace("#include <common>", `#include <common>\nuniform vec3 uEdge; uniform float uFade;\n${cutPaint(glsl, paint)[0]}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
       .replace("#include <map_fragment>", cutPaint(glsl, gold ? golden(paint) : paint)[1])
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")

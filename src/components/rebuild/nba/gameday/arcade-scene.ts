@@ -5,6 +5,7 @@
  */
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
 import { ArcadeArena, type Mood } from "./arcade-arena";
 import { room, styleOf, type Room } from "./arcade-light";
 import { ArcadeHoops, layFloor, type FloorLight, type Shine } from "./arcade-floor";
@@ -98,16 +99,18 @@ export class ArcadeSet {
     );
     scene.add(this.arena.group, ...this.hoops.list.map((h) => h.group));
 
+    // (The bright edge behind the men; dispose puts it out.)
+    EDGE.uEdge.value.setRGB(0.28, 0.35, 0.5);
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
     this.key = key;
     key.color.set("#fff1d6");
-    key.intensity = 3.5;
+    key.intensity = 3.9;
     const sky = new THREE.HemisphereLight(0x9aa6ff, 0xffb27a, 1.6);
     sky.layers.enableAll();
     this.sky = sky;
     scene.add(sky);
     for (const [c, i] of [
-      ["#bcd0ff", 4.3],
+      ["#bcd0ff", 3.6],
       ["#ffd2f0", 3.2],
     ] as const) {
       const l = new THREE.DirectionalLight(mixed(new THREE.Color(c), k.glow, 0.12), i);
@@ -147,7 +150,7 @@ export class ArcadeSet {
       l.position.set(x * cs + z * sn, y, s.z - x * sn + z * cs);
       l.target.position.set(0, 0, s.z);
     };
-    put(this.key, 17, 44, 17);
+    put(this.key, 24, 36, 15);
     put(this.back[0]!, -26, 24, -34);
     put(this.back[1]!, 28, 20, -30);
     this.arena.follow(s.end, s.x, s.z);
@@ -155,7 +158,7 @@ export class ArcadeSet {
     this.arena.tick(dt, clock);
     // The show before the tip: the players are shapes with bright edges until the lights come up.
     const on = this.light.uCourt.value;
-    this.key.intensity = 3.5 * on;
+    this.key.intensity = 3.9 * on;
     this.sky.intensity = 1.6 * (0.25 + 0.75 * on);
     this.light.uPlay.value.set(s.x * 0.5, s.z);
     this.light.uLoud.value = this.arena.noise;
@@ -168,6 +171,7 @@ export class ArcadeSet {
   }
 
   dispose() {
+    EDGE.uEdge.value.setRGB(0, 0, 0);
     this.arena.dispose();
     for (const t of this.trash) (t.dispose(), emptied(t));
   }

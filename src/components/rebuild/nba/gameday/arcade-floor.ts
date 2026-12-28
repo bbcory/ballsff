@@ -306,7 +306,7 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
           bool lane = (abs(vFl.x) < 8.0 && end < 19.0 && end > 0.0) || length(vec2(vFl.x, end - 19.0)) < 6.0;
           vec3 lit = mix(vec3(0.17, 0.13, 0.36), wood ? vec3(1.2, 1.06, 0.86) : vec3(0.62, 0.52, 0.6), pool);
           vec3 shade = vec3(0.3, 0.2, 0.5);
-          outgoingLight = paint * mix(shade * (0.3 + 0.8 * pool), lit, sun) * mix(vec3(0.62, 0.5, 1.15), vec3(1.0), uCourt) * uCourt;
+          outgoingLight = paint * mix(shade * (0.2 + 0.6 * pool), lit, sun) * mix(vec3(0.62, 0.5, 1.15), vec3(1.0), uCourt) * uCourt;
           for (int i = 0; i < 4; i++) {
             float d = length(vFl.xz - uSpot[i].xy) / uSpot[i].z;
             outgoingLight += (paint * 0.85 + 0.1) * uSpotC[i] * uSpot[i].w * (1.0 - smoothstep(0.35, 1.0, d));
@@ -345,7 +345,7 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
             vec2 suv = gl_FragCoord.xy / uRes;
             suv.y = 1.0 - suv.y;
             vec3 rf = textureLod(tRefl, suv, 1.5).rgb * 0.55 + textureLod(tRefl, suv, 3.0).rgb * 0.45;
-            outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.22 + fr * 0.75) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
+            outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.5 + fr * 0.6) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
           }
         }
         #include <opaque_fragment>`,

@@ -847,7 +847,7 @@ ${lite ? "" : `  if (inPaint) {
   }`}
   if (uReflK > 0.0) {
     vec3 rf = mirror(1.0);
-    outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + min(rf, vec3(1.2)) * 0.85, uReflK * wet * (0.2 + fr * 0.7) * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
+    outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + min(rf, vec3(1.2)) * 0.85, uReflK * max(wet, inPaint ? 0.7 : 0.0) * (0.45 + fr * 0.6) * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
   }
   // Far ground goes to the night.
   float out2 = max(length(vFl.xz - vec2(0.0, 47.0)) - 70.0, 0.0);
@@ -1897,13 +1897,13 @@ export function make(ctx: PlaceCtx): Made {
   );
   spot.onBig = (end) => hoops.whip(end);
   // (The bright edge behind the men; park-scene.ts puts it out with the place.)
-  EDGE.uEdge.value.setRGB(0.6, 0.74, 1.0);
+  EDGE.uEdge.value.setRGB(0.36, 0.46, 0.66);
   return {
     spot,
     hoops,
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
-      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 4.8, at: [24, 36, 15] },
+      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 4.6, at: [24, 36, 15] },
       fixed: false,
       sky: { up: "#8f9cff", down: "#ffb27a", i: 1.1 },
       back: [

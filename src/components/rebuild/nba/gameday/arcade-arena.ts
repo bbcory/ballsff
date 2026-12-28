@@ -1097,6 +1097,7 @@ export class ArcadeArena {
           float k = smoothstep(0.0, 0.45, dot(n, vL));
           // Cloth: two soft steps, nothing shines. Warm off the floor in front, the boards' color where they are near.
           vec3 c = vC * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
+          c *= 1.0 + 2.2 * (1.0 - smoothstep(0.0, 9.0, vO));
           // The rig behind them draws a line round heads and shoulders.
           float edge = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.1, 0.7, n.y);
           c += (rim * 0.5 + vG.rgb * 0.5) * edge * (0.24 + loud * 0.25) * (0.35 + 0.65 * uHouse + dark * 0.4);
@@ -1207,7 +1208,7 @@ export class ArcadeArena {
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         uniforms: { ...this.beamU, t: this.u.t },
-        vertexShader: `uniform vec3 targets[${N0}]; uniform vec3 from[${N0}]; attribute float aI; attribute vec3 aC; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp;
+        vertexShader: `uniform vec3 targets[${N0}]; uniform vec3 from[${N0}]; attribute float aI; attribute vec3 aC; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp; varying float vTwo;
         void main() {
           int i = int(aI + 0.5);
           vec3 a = from[i], to = targets[i];
@@ -1215,19 +1216,20 @@ export class ArcadeArena {
           vec3 sx = normalize(cross(ax, vec3(0.0, 0.0, 1.0)));
           vec3 sz = cross(sx, ax);
           vUp = step(5.5, aI);
+          vTwo = abs(aI - 7.5) > 1.0 ? 1.0 : 0.0;
           vY = position.y; vC = aC;
           vec3 ring = sx * position.x + sz * position.z;
-          vW = mix(a, to, vY) + ring * mix(vUp > 0.5 ? 1.6 : 0.7, 7.5, vY);
+          vW = mix(a, to, vY) + ring * mix(vUp > 0.5 ? 0.6 : 0.7, vUp > 0.5 ? 3.2 : 7.5, vY);
           vN = ring; vV = cameraPosition - vW;
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
         }`,
-        fragmentShader: `uniform float k; uniform float back; uniform float t; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp;
+        fragmentShader: `uniform float k; uniform float back; uniform float t; varying float vY; varying vec3 vC; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vUp; varying float vTwo;
         void main() {
           float e = abs(dot(normalize(vN), normalize(vV)));
           // Haze hanging in the light, drifting.
           float h = sin(vW.x * 0.31 + t * 0.5 + sin(vW.y * 0.23 - t * 0.37) * 1.7) * sin(vW.y * 0.27 - t * 0.31 + vW.z * 0.12);
           float a = e * e * (0.72 + 0.38 * h) * smoothstep(0.0, 0.05, vY);
-          a *= vUp > 0.5 ? (1.0 - smoothstep(0.15, 1.0, vY)) * back : mix(1.0, 0.16, smoothstep(0.3, 0.8, vY)) * (1.0 - smoothstep(0.93, 1.0, vY)) * k;
+          a *= vUp > 0.5 ? (1.0 - smoothstep(0.15, 1.0, vY)) * back * 2.6 * vTwo : mix(1.0, 0.16, smoothstep(0.3, 0.8, vY)) * (1.0 - smoothstep(0.93, 1.0, vY)) * k;
           gl_FragColor = vec4(vC * a, a);
           #include <colorspace_fragment>
         }`,
@@ -1288,10 +1290,11 @@ export class ArcadeArena {
             float wink = step(1.0 - 0.012 - loud * 0.3, fract(sin(w * 12.9898 + aI.y * 78.233) * 43758.5453));
             // Lights down: they hold their phones up and sway.
             float held = step(fract(aI.y * 9.7), dark * 0.9) * 0.55;
+            float phone = step(0.9, fract(aI.y * 23.3)) * 0.6;
             q.x += held * sin(t * 1.7) * 0.5;
             q.y += held * 0.9;
-            vA = max(wink, held);
-            if (wink < 0.5) { size *= 0.62; vS = 0.25; }
+            vA = max(max(wink, held), phone);
+            if (wink < 0.5) { size *= phone > 0.0 ? 0.42 : 0.62; vS = 0.25; }
           }
           vec4 p = modelViewMatrix * vec4(q, 1.0);
           gl_PointSize = max(size * h * projectionMatrix[1][1] / -p.z, 1.5);

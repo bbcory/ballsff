@@ -181,6 +181,10 @@ for (const [k, stop] of (q.get("at") ?? "3").split(",").filter(Boolean).entries(
   else if (stop === "win") {
     court.win();
     for (let i = 0; i < 150; i++) step(i === 149);
+  } else if (stop === "air") {
+    // (The first time a man is well off the floor: a shot, a lay-up, a dunk.)
+    for (let i = 0; i < 60 * 200 && !sim.ents.some((e) => e.jump > 1.6); i++) step(false);
+    for (let j = 0; j < num("after", 4); j++) step(j === num("after", 4) - 1);
   } else {
     for (let i = 0; i < 60 * 400; i++) {
       const hit = step(false).some(
@@ -198,7 +202,7 @@ for (const [k, stop] of (q.get("at") ?? "3").split(",").filter(Boolean).entries(
   if (q.get("near")) {
     const rigs = (court as unknown as { rigs: { root: THREE.Object3D }[] }).rigs;
     const mid = rigs[0]!.root.position.clone().add(rigs[1]!.root.position).multiplyScalar(0.5);
-    court.view([mid.x + 3, 9.5, mid.z + 19], [mid.x, 3.6, mid.z]);
+    court.view([mid.x + 3, q.get("at") === "air" ? 11 : 9.5, mid.z + (q.get("at") === "air" ? 27 : 19)], [mid.x, q.get("at") === "air" ? 5.8 : 3.6, mid.z]);
     step(true);
   }
   Object.assign(window, { film: () => (step(false), step(true), cv.toDataURL("image/jpeg", 0.92)) });
