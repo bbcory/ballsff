@@ -86,7 +86,7 @@ export const STREET_VOICES: readonly StreetVoice[] = [
       day: ["Hey! You shooting or just walking by?", "I coached your coach, you know that? He didn't listen either, and look, he turned out all right. Mostly."],
       night: ["You're still out here? Does your dad know?", "I gotta lock up at ten. All right, ten more shots, but I'm counting 'em."],
       win: ["Hey, I saw you! That was you, right?", "I stood up! My knees hate you right now. Do that again Friday and I'll stand up again."],
-      loss: ["Tough one. Come here, sit a minute.", "We lost that one in the second quarter, you know that, right? Nobody got back on defense. Get some sleep, we'll work on it."],
+      loss: ["Tough one. Come here, sit a minute.", "We lost that one in the second quarter, you know that, right? Nobody got back on D. Get some sleep, we'll work on it."],
     },
   },
   {

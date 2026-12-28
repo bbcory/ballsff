@@ -41,22 +41,22 @@ export const TURN_MOMENTS: Moment[] = [
   scene("shoe", "floor", "talk", "between", part(["open", "turn", "end"], { day: true, is: ["hurt"] }), all(down, any(sunnyHere, dellHere)), {
     place: "tunnel", must: true,
     lines: [
-      narr("You're on your back in the arena tunnel, watching the ceiling lights go by one at a time. Somebody's holding your shoe."),
-      ...first("who", sunny("I got your shoe, man. I got it, okay? Nobody's taking this shoe.", sunnyHere), dell("Hey, so, do I hang on to the shoe or does a doctor need it?")),
+      narr("They're wheeling you down the tunnel on your back. Somebody's holding your shoe."),
+      ...first("who", sunny("Hey, hey, look at me. I got your shoe. Are you okay? Don't look at your leg.", sunnyHere), dell("Coach said stay with you, so I'm staying. Do I give the doctor the shoe or what?")),
     ],
     choices: [
-      pick("bad", "\"Tell me. How bad is it?\"", [...first("a", sunny("Man, don't ask me, I don't do bad news. There's a guy for that, he's coming.", sunnyHere), dell(echo("There's a guy for that, he's coming.")))], [near(1, SUNNY)]),
-      pick("call", "\"Can you call home for me?\"", [...first("a", sunny("It's ringing. Okay, it's still ringing. Oh, they picked up before I even said anything!", sunnyHere), dell(echo("It's ringing. Okay, it's still ringing.")))], [near(1, PARENT)]),
+      pick("bad", "\"Tell me. How bad is it?\"", [...first("a", sunny("I don't know, man! I'm not the guy. There's a doctor guy, he's coming, he's running.", sunnyHere), dell(echo("I don't know! There's a doctor guy, he's coming.")))], [near(1, SUNNY)]),
+      pick("call", "\"Can you call home for me?\"", [...first("a", sunny("Yeah, yeah, it's ringing. Hi! It's me. No, he's okay. I mean he's talking. Here, talk.", sunnyHere), dell(echo("It's ringing. Okay, it's still ringing.")))], [near(1, PARENT)]),
       pick("hold", "\"Don't you let go of that shoe.\"", [...first("a", sunny("Never, man. They can bury me with it.", sunnyHere), dell(echo("Never, man.")))], [near(2, SUNNY)]),
     ],
   }),
   scene("shoe", "lid", "phone", "between", THEN, since("shoe.floor", 1), {
     must: true, end: "sat",
-    lines: [narr("That night. For a long time it's just breathing on the line, and a tap running."), par("I turned the TV off and back on again. Like that would help. It still happened.")],
+    lines: [narr("That night your parent calls, and for a while doesn't say anything."), par("I saw it on the TV. I turned it off, I turned it back on. How's the leg?")],
     choices: [
-      pick("right", "\"I'm okay. Really.\"", [par("No, you're not. Come on, tell me the real one.")], [near(-1, PARENT)]),
+      pick("right", "\"I'm okay. Really.\"", [par("Don't do that. You sound just like me. How bad does it hurt?")], [near(-1, PARENT)]),
       pick("scared", "\"I'm scared.\"", [narr("The tap shuts off."), par("Okay."), narr("You hear a chair scrape."), par("Okay, baby. I'm sitting down. I've got all night.")], [near(3, PARENT), note("true-one")]),
-      pick("eat", "\"Did you eat tonight?\"", [narr("A long breath."), par("...No. I didn't.")], [near(2, PARENT)]),
+      pick("eat", "\"Did you eat tonight?\"", [narr("It gets quiet again."), par("...No. I didn't.")], [near(2, PARENT)]),
     ],
   }),
   scene("gaspump", "gas", "phone", "between", part(["summer", "open", "turn", "end"], { day: true }), all(filed(1, "trade"), unasked, (n) => W(n).tale?.went?.from === homeClub(n) && chair(n).pf === undefined), {
@@ -78,7 +78,7 @@ export const TURN_MOMENTS: Moment[] = [
     ],
     choices: [
       pick("say", "\"Okay, what did he say?\"", [barber("He said you shoot like you're asking permission.")], [near(1, LOU)]),
-      pick("cut", "\"Just cut it all off.\"", [barber((n) => `No way. A man shaves his head averaging ${Math.round(nowAvg(n) ?? 0)} a night, people are gonna talk.`)], [near(1, LOU)]),
+      pick("cut", "\"Just cut it all off.\"", [barber((n) => `No way. You're at ${Math.round(nowAvg(n) ?? 0)} a night, you shave your head now, they're gonna say you lost it.`)], [near(1, LOU)]),
       pick("sit", "\"Can I just sit here a while?\"", [narr("He turns the radio down low and sweeps around your feet.")], [near(2, LOU), note("after-nine")]),
     ],
   }),
@@ -90,7 +90,7 @@ export const TURN_MOMENTS: Moment[] = [
     ],
     choices: [
       pick("eat", "\"Then come eat with me.\"", [sunny("Obviously! That was the whole point of the rule. I made it up for me.")], [near(2, SUNNY)]),
-      pick("not", "\"I'm not playing that bad.\"", [sunny("Nah, sure. You're just giving your good stuff the night off.")], [near(-1, SUNNY)]),
+      pick("not", "\"I'm not playing that bad.\"", [sunny("Okay, sure, you're great. So come eat with me 'cause you're so great.")], [near(-1, SUNNY)]),
       pick("how", "\"How did you get through it?\"", [narr("He thinks about it, which for him takes a long time."), sunny("I don't know, somebody kept throwing me the ball anyway."), sunny("That was you, by the way. In case you didn't know.", mark("corner"))], [near(2, SUNNY)]),
     ],
   }),
@@ -105,7 +105,7 @@ export const TURN_MOMENTS: Moment[] = [
     choices: [
       pick("vance", "Call Vance back.", [vance("Wait, you called me back? Nobody calls me back. Okay, this is great.")], [near(2, VANCE), note("called-vance")]),
       pick("dez", "Call Dez.", [dez("Oh! I wasn't ready for you. Hang on, let me sit down first.")], [near(2, DEZ), note("called-dez")]),
-      pick("bell", "Call Bell.", [bell("a dash isn't a zero. it just means wait")], [near(2, BELL), note("called-bell")], all(talks, seen("shoe.floor"))),
+      pick("bell", "Call Bell.", [bell("its not a zero. i left it so i can fill it in")], [near(2, BELL), note("called-bell")], all(talks, seen("shoe.floor"))),
       pick("over", "Flip the phone over.", [narr("It buzzes on the table two more times, then quits.")], [near(-1, VANCE)]),
     ],
   }),
@@ -240,9 +240,9 @@ export const TURN_MOMENTS: Moment[] = [
   }),
   scene("weather", "were", "talk", "between", person(DEZ, ["open", "turn", "end"]), all(season, low), {
     place: "home", end: "sat",
-    lines: [dez("Nice weather out, huh?"), dez("You keep asking when you're gonna be what you were. I'd quit asking. That kid was twenty-three and had never been anywhere.")],
+    lines: [dez("Nice weather out, huh?"), dez("You keep asking when you'll be the old you. Quit it. That kid hadn't been through anything. What can you do today?")],
     choices: [
-      pick("now", "\"So what am I now?\"", [dez("I don't know yet. But I'm kind of excited to find out.")], [near(2, DEZ)]),
+      pick("now", "\"So what am I now?\"", [dez("I don't know! That's what I wanna see. Come shoot with me and we'll find out.")], [near(2, DEZ)]),
       pick("easy", "\"Easy for you to say.\"", [dez("It wasn't, actually."), narr("He sets his cup down."), dez("It was not easy, young man. Not one bit.")], [rate(1, DEZ)]),
       pick("sit", "\"Stay and sit a while.\"", [dez("Yeah. All right.")], [near(2, DEZ)]),
     ],
@@ -319,7 +319,7 @@ export const TURN_MOMENTS: Moment[] = [
       pick("back", "\"Paint the night I came back.\"", [narr("The painter spends a long time mixing colors.")], [note("wall-back")], seen("dash.after")),
       pick("over", "\"Paint who came over.\"", [narr("The painter asks their shoe size and writes it down on one hand.")], [note("wall-over")], any(seen("ceiling.nearby"), mark("good-to-him"), seen("eighthours.stove"))),
       pick("grey", "\"Just make it gray.\"", [painter("The whole thing gray?"), narr("A long look."), painter("All right, then. I'll make it a good gray.")], [note("wall-grey")]),
-      pick("gate", "\"Paint the gate.\"", [narr("Then the gate goes up first, and whatever was behind it after that.")], [note("wall-gate")]),
+      pick("gate", "\"Paint the gate.\"", [narr("Okay, the gate. Was it open or shut? You tell me, you were the one standing there.")], [note("wall-gate")]),
     ],
   }),
 ];
