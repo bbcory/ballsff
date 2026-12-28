@@ -14,7 +14,7 @@ const SHOPPER = wear(["tee", ROSE, CREAM], ["jeans", DENIM, SAND], ["runner", WH
 const PASSER = wear(["tank", CORAL, CREAM], ["shorts", INK, CORAL], ["hightop", WHITE, CORAL, SAND], ["none", CORAL, CREAM], { number: true, band: "thin", bandC: CREAM, socks: "high", sockC: WHITE });
 const CATCHER = wear(["tee", TEAL, SEA], ["shorts", SLATE, TEAL], ["hightop", TEAL, CREAM, WHITE], ["none", TEAL, SEA], { wrist: "both", wristC: SEA });
 const LEANER = wear(["hoodie", OLIVE, CREAM], ["joggers", SAND, OLIVE], ["court", CREAM, OLIVE, SAND], ["phones", CREAM, OLIVE], { topX: "split", bag: "yes", bagC: BRICK, front: "wave", printC: CREAM });
-const BARBER = wear(["polo", WHITE, NAVY], ["longs", SLATE, INK], ["court", INK, WHITE, WHITE], ["none", NAVY, WHITE], { glasses: "square", glassC: INK });
+const BARBER = wear(["jacket", WHITE, WHITE], ["longs", SLATE, INK], ["court", INK, WHITE, WHITE], ["none", NAVY, WHITE], { glasses: "square", glassC: INK });
 const CLIENT = wear(["tee", SAND, BROWN], ["jeans", DENIM, SAND], ["runner", WHITE, DENIM, WHITE], ["none", SAND, BROWN]);
 // The two who are always in the other chairs: one for you (the town's coral and teal, on their sleeve), one never (grey, buttoned up).
 const CHEERS = wear(["vest", CORAL, TEAL], ["track", TEAL, CORAL], ["runner", WHITE, CORAL, TEAL], ["cap", TEAL, CORAL], { wrist: "both", wristC: CORAL });
@@ -46,7 +46,7 @@ export const MORE: readonly FullPerson[] = [
     hero: { head: "a", face: { ...HERS.face, smile: 0.5 }, frame: "lean", flesh: { guns: -0.2 }, hair: { style: "cornrows", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#241812" }, eye: "#4a2a16", marks: {} } },
     CATCHER, over(CATCHER, TEAL, SEA), { head: 1.08, hands: 0.85, feet: 0.9, reach: [[0.08, 0.68, 0.27], [-0.08, 0.68, 0.27]] }),
   who("city-leaner", "A man", "Waits for next", 27, 1.11, { skin: "#dca880", build: { shoulders: 0.88, chest: 0.84, waist: 0.82, arms: 0.84, legs: 0.94, neck: 0.86 },
-    hero: { head: "f", face: { nose: 0.7, nlen: 0.7, smile: -0.1, jaw: -0.3, headl: 0.5 }, frame: "lean", flesh: { belly: -0.5 }, hair: { style: "spiky", color: "#b58a4a" }, beard: { style: "none", color: "#6d4a35" }, brow: { style: 5, color: "#6d4a35" }, eye: "#4a7a8c", marks: {} } },
+    hero: { head: "n", face: { smile: 0.4, jaw: 0.4, chin: 0.1 }, frame: "lean", flesh: { belly: -0.3 }, hair: { style: "curly", color: "#b58a4a" }, beard: { style: "none", color: "#6d4a35" }, brow: { style: 5, color: "#6d4a35" }, eye: "#4a7a8c", marks: {} } },
     LEANER, over(LEANER, SUN, INK), { tilt: [-0.14, 0.1, -0.2], bow: -0.05, holds: "phone", arms: ["pocket", "side"] }),
   who("city-turned", "A big man", "Tells them how", 36, 1.05, { skin: "#6e432d", build: { shoulders: 1.1, chest: 1.12, waist: 1.14, arms: 1.1, legs: 1.02, neck: 1.1 },
     hero: { head: "p", face: { jaw: 0.4, cheeks: 0.3 }, frame: "soft", flesh: { belly: 0.45 }, hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } },
@@ -63,7 +63,7 @@ export const MORE: readonly FullPerson[] = [
   // FRESH CUTS: the barber, and somebody in the middle chair under the cape.
   who("city-barber", "The barber", "Talks while he cuts", 44, 1.01, { skin: "#8d5a3c", build: { shoulders: 1, chest: 1, waist: 1.04, arms: 1, legs: 0.98, neck: 1.02 },
     hero: { head: "h", face: { age: 0.5, smile: 0.3 }, frame: "soft", flesh: { belly: 0.2 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "beard", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } },
-    BARBER, BARBER, { apron: NAVY, reach: [[0.1, 0.7, 0.3], [-0.06, 0.74, 0.3]], tilt: [-0.1, 0, 0] }),
+    BARBER, BARBER, { skirt: { color: WHITE, low: 0.34 }, reach: [[0.1, 0.7, 0.3], [-0.06, 0.74, 0.3]], tilt: [-0.1, 0, 0] }),
   who("city-client", "In the chair", "Holds very still", 31, 0.96, { skin: "#c48a62", build: { shoulders: 0.94, chest: 0.94, waist: 0.96, arms: 0.92, legs: 0.98, neck: 0.95 },
     hero: { head: "n", face: { brow: -0.3 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "stubble", color: "#35231a" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: {} } },
     CLIENT, CLIENT, { pose: "b_sit", pack: "nba-offball", apron: WHITE }),

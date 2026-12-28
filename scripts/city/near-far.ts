@@ -9,7 +9,7 @@ import type { CityFigures } from "./figures";
 import { inSight } from "./fewer";
 import { loadFull, walker, wardrobe } from "./full";
 import { ghostly } from "./ghost";
-import { HERS, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
+import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
 export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean }
@@ -23,10 +23,10 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
   // (Which of these somebody is, from their name: the same one near or far, today and tomorrow.)
-  const n = l.id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+  const { n, bag } = styleOf(l.id);
   const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
-  const over = l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
-  const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(n % 3 === 0 ? { bag: "yes" as const, bagC: second } : {}), ...(n % 4 === 1 ? { glasses: "square" as const, glassC: "#20242c" } : {}) });
+  const over = l.id === "porter" ? "vest" : l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
+  const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag ? { bag: "yes" as const, bagC: second } : {}), ...(n % 4 === 1 ? { glasses: "square" as const, glassC: "#20242c" } : {}) });
   const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,

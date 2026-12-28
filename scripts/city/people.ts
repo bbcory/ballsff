@@ -196,6 +196,15 @@ export const NEAR: readonly FullPerson[] = [
   },
 ];
 
+/**
+ * What one of the plain ones has on, from their name: the same far off (figures.ts paints it) and near (near-far.ts dresses them in it).
+ * `paint`: 0 plain, 1 stripes, 2 two halves, 3 checks, 4 a second color over the shoulders, 5 a vest.
+ */
+export function styleOf(id: string): { n: number; paint: number; bag: boolean } {
+  const n = id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: [1, 3, 4, 3, 2, 0, 4, 3][n % 8]!, bag: n % 3 === 0 };
+}
+
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */
 export type FigureHead = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun" | "bald" | "bun" | "tail" | "long";
 /** The courts' poses, and two of a step (figures.ts): walking, and walking with a box in both arms. */
