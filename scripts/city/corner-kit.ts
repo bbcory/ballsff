@@ -119,11 +119,12 @@ export class Twin {
         vertexShader: `${STAGGER} attribute vec3 aDay; attribute vec3 aNight; uniform float n; uniform float lamps; uniform vec3 tint; varying vec3 vC; varying vec3 vSw; ${thin ? "varying vec3 vQ;" : ""}
         // (Brighter than white after dark: a lamp. It comes on by itself; the rest goes with the hour.)
         void main() { vC = mix(aDay * tint, aNight, max(aNight.r, max(aNight.g, aNight.b)) > 1.02 ? on1(lamps, aNight) : n); vSw = (modelMatrix * vec4(position, 1.0)).xyz; ${thin ? "vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;" : ""} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `varying vec3 vC; varying vec3 vSw; ${SUN_HEAD} ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""} void main() { ${thin ? ghostBody("vQ") : ""} gl_FragColor = vec4(vC * sunTint(vSw), 1.0); }`,
+        fragmentShader: `varying vec3 vC; varying vec3 vSw; ${SUN_HEAD} ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""} void main() { ${thin ? ghostBody("vQ") : ""} gl_FragColor = vec4(sunLit(vC, vSw), 1.0); }`,
       }),
     );
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
+    mesh.userData["sunCast"] = "solid";
     return mesh;
   }
 }
@@ -227,13 +228,14 @@ export class Faces {
         void main() {
           ${thin ? ghostBody("vQ") : ""}
           vec4 c = texture2D(map, vUv);
-          ${mode === "cut" ? "if (c.a < 0.45) discard; gl_FragColor = vec4(c.rgb * vL + c.rgb * vG, 1.0);" : mode === "blend" ? "gl_FragColor = vec4(c.rgb * vL, c.a);" : "gl_FragColor = vec4(c.rgb * vL + c.rgb * c.a * vG, 1.0);"}
+          ${mode === "cut" ? "if (c.a < 0.45) discard; gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * vG, 1.0);" : mode === "blend" ? "gl_FragColor = vec4(c.rgb * vL, c.a);" : "gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * c.a * vG, 1.0);"}
         }`,
       }),
     );
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     if (mode === "blend") mesh.renderOrder = 3;
+    else mesh.userData["sunCast"] = mode;
     // (See-through, but a wire fence holds a body: solids.ts.)
     if (mode === "blend") mesh.userData['stands'] = true;
     return mesh;

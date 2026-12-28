@@ -305,7 +305,7 @@ void main() {
   float smoothness = 1.0 - c.a;
   float spec = pow(max(dot(up, normalize(L + V)), 0.0), mix(6.0, 90.0, smoothness)) * smoothness * smoothness;
   vec3 shine = mix(vec3(1.3, 1.0, 0.72) * vLit, vec3(0.12, 0.15, 0.24), n) * spec * 1.6;
-  gl_FragColor = vec4((base * vL * shade + shine) * sunTint(vW), 1.0);
+  gl_FragColor = vec4(sunLit(base * vL * shade + shine, vW), 1.0);
 }`;
 const materials = new WeakMap<object, THREE.ShaderMaterial>(), thinned = new WeakMap<object, THREE.ShaderMaterial>();
 /** THE material: one for each hour-dial `n` (and one shader for all of them). */
@@ -408,6 +408,7 @@ export class Surfaces {
     put("aNight", this.night, 3);
     const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso, undefined, thin));
     mesh.frustumCulled = false;
+    mesh.userData["sunCast"] = "solid";
     return mesh;
   }
 }
