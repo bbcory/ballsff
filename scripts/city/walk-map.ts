@@ -148,7 +148,7 @@ export const paceOf = (much: number): number => (much <= 0 ? 0 : much < 0.42 ? S
 
 // ── the camera behind him ─────────────────────────────────────────────────────────────────────────────────────────────
 /** The camera behind him (you-walk.ts): how far and how high, and how far behind the street's start it may stand. */
-export const CAM = { back: 17.5, up: 6.6, side: 3.4, ahead: 60, eye: 6.4, hold: { z1: 44 } };
+export const CAM = { back: 19, up: 6.6, side: 3.4, ahead: 60, eye: 6.4, hold: { z1: 44 } };
 /** Inside something as big as a stand (with a little room round it)? */
 const inStand = (x: number, z: number): boolean => BOXES.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
 /** The shortest way round from one heading to another. */

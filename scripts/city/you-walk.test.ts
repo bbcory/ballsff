@@ -38,6 +38,14 @@ describe("walking the City", () => {
     expect(back).toBeLessThan(10);
     expect(camOf(0, 0, 0, Math.PI / 2, 0, back, wall).from[0]).toBeGreaterThanOrEqual(-8);
   });
+  it("has his feet in the picture, near or far", () => {
+    for (const back of [CAM.back, 12.5, 8, 6]) {
+      const c = camOf(0, 0, 0, Math.PI, 0, back, open);
+      const look = Math.atan2(c.from[1] - c.to[1], Math.hypot(c.to[0] - c.from[0], c.to[2] - c.from[2]));
+      const feet = Math.atan2(c.from[1], c.from[2]);
+      expect((feet - look) * (180 / Math.PI)).toBeLessThan(19);
+    }
+  });
   it("never leaves somebody at the lens", () => {
     const c = camOf(0, 0, 0, Math.PI, 0, CAM.back, open).from;
     const who = [{ name: "somebody", x: c[0] + 2, z: c[2], r: 0.9 }];
