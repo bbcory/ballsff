@@ -54,7 +54,7 @@ const LOOKS: Record<Mood, Partial<Features>> = {
   laugh: { smile: 1, open: 0.95, wide: 0.22, teeth: 1, brow: 0.45, eyes: -0.55, under: 1, fold: 0.9, down: -0.13, tip: 0.04, shoulders: 0.35 },
   worry: { smile: -0.6, press: 0.3, wide: -0.08, brow: 0.35, inner: 1, eyes: 0.2, frown: 0.5, down: 0.06, tip: -0.05, shoulders: 0.55 },
   annoyed: { smile: -0.65, skew: -0.3, press: 0.8, brow: -0.7, inner: -1, eyes: -0.32, under: 0.35, frown: 1, fold: 0.3, down: 0.07, turn: -0.06 },
-  surprised: { smile: -0.15, open: 0.8, wide: -0.42, brow: 1.3, inner: 0.15, eyes: 0.9, down: -0.07, shoulders: 0.3 },
+  surprised: { smile: -0.5, open: 0.8, wide: -0.58, brow: 1.3, inner: 0.15, eyes: 0.9, down: -0.07, shoulders: 0.3 },
   sad: { smile: -1.25, press: 0.15, brow: -0.05, inner: 0.95, eyes: -0.42, up: -0.6, down: 0.17, tip: 0.07, shoulders: -0.35 },
   thinking: { smile: -0.05, skew: 0.4, press: 0.6, wide: -0.12, brow: -0.1, one: 0.85, inner: -0.25, eyes: -0.18, left: 0.75, up: 0.8, frown: 0.3, down: -0.03, turn: 0.14, tip: 0.08 },
 };
