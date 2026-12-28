@@ -7,12 +7,22 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGN, TEXT } from "./corner-paint";
 import { COUNTER, RACKS, ROOM, TABLE } from "./drip-shop";
+import { dripMan } from "./drip-man";
+import { soft } from "./room-soft";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
 const C = (hex: string) => new THREE.Color(hex);
 
 export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const parts: THREE.BufferGeometry[] = [];
+  const near = (x: number, y: number, z: number, ax: number, ay: number, az: number, r: number) => Math.max(0, 1 - Math.hypot(x - ax, y - ay, z - az) / r) ** 1.3;
+  const shade = (x: number, y: number, z: number, dim: number[]) => {
+    const d = [ROOM.wide / 2 - Math.abs(x), z + ROOM.deep, y].sort((a, b) => a - b);
+    const corner = 1 - 0.3 * Math.max(0, 1 - Math.max(0, d[1]!) / 2.8);
+    const spot = near(x, y, z, -9.6, 7.4, -7, 6.5) + near(x, y, z, 9.6, 7.4, -7, 6.5), lamp = [-6, 0, 6].reduce((s, lx) => s + near(x, y, z, lx, 10, -9, 10), 0);
+    const grain = 1 + 0.03 * Math.sin(x * 5.1 + z * 3.7) * Math.sin(y * 4.3 + x * 2.9 - z * 4.6);
+    return [0, 1, 2].map((j) => Math.min(1.3, dim[j]! * (night ? 0.86 : 0.88) + spot * [0.75, 0.6, 0.4][j]! + lamp * (night ? [0.42, 0.3, 0.16] : [0.2, 0.16, 0.1])[j]!) * corner * grain);
+  };
   /** A shape with its color, lit by where each face looks: tops bright, the side toward the door a little less, the far sides in shade. */
   const add = (g: THREE.BufferGeometry, color: THREE.Color, m?: THREE.Matrix4, flat = false) => {
     const geo = g.index ? g.toNonIndexed() : g;
@@ -22,14 +32,16 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     for (let i = 0; i < n.count; i++) {
       const k = flat ? 1 : 0.62 + 0.3 * Math.max(0, n.getY(i)) + 0.14 * Math.max(0, n.getZ(i)) + 0.06 * n.getX(i) - 0.2 * Math.max(0, -n.getY(i));
       const dim = night && !flat ? [0.8, 0.66, 0.6] : [1, 1, 1];
-      cols.set([color.r * k * dim[0]!, color.g * k * dim[1]!, color.b * k * dim[2]!], i * 3);
+      const p = geo.getAttribute("position"), l = flat ? [1, 1, 1] : shade(p.getX(i), p.getY(i), p.getZ(i), dim);
+      cols.set([color.r * k * l[0]!, color.g * k * l[1]!, color.b * k * l[2]!], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
     geo.deleteAttribute("uv");
     parts.push(geo);
   };
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string, flat = false) =>
-    add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), C(c), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), flat);
+    // (Cut small where it is big, so the light can fall across it.)
+    add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), ...([x1 - x0, y1 - y0, z1 - z0].map((v) => (flat ? 1 : Math.min(30, Math.max(1, Math.ceil(Math.abs(v) / 0.8))))) as [number, number, number])), C(c), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), flat);
   const { wide, deep, tall } = ROOM;
   const [W, D] = [wide / 2, -deep];
   const [CREAM, TEAL, NAVY, CORAL, WOOD, SUNC] = ["#f6efe0", "#1f8f95", "#27324f", "#e8735a", "#c79a62", "#f0b84a"];
@@ -176,12 +188,25 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     add(new THREE.SphereGeometry(0.34, 10, 8), C(night ? "#fff0c4" : "#fff7e0"), new THREE.Matrix4().makeTranslation(x, 10.85, -9), true);
   }
 
-  if (night) for (const x of [-6, 0, 6]) [[2.6, "#a8713f"], [1.7, "#b27b48"], [0.9, "#bd8653"]].forEach(([r, c], i) => add(new THREE.CircleGeometry(r as number, 28), C(c as string), new THREE.Matrix4().compose(new THREE.Vector3(x, 0.014 + i * 0.002, -8.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1)), true));
-
   const group = new THREE.Group();
   const room = new THREE.Mesh(keep(mergeGeometries(parts, false)!), keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   for (const p of parts) p.dispose();
   group.add(room);
+  // Shadows under what stands on the floor; the floor shines under the lamps, the spots lie on the wall behind the racks.
+  const flat = (x0: number, x1: number, z0: number, z1: number, a: number, y = 0.07, c = "#000000") =>
+    ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
+  group.add(soft([
+    flat(TABLE.x0 - 0.9, TABLE.x1 + 0.9, TABLE.z0 - 0.8, TABLE.z1 + 0.9, 0.55), flat(COUNTER.x0 - 0.9, COUNTER.x1 + 0.9, COUNTER.z0 - 0.8, COUNTER.z1 + 1.1, 0.55),
+    flat(-W, -W + 2.6, -11.8, -2.2, 0.5), flat(W - 2.6, W, -11.8, -2.2, 0.5), flat(-10.9, -8.3, -17, -14.4, 0.55), flat(-6.2, -3.8, -17.4, -15, 0.5), flat(-10.1, -5.9, -18, -16.6, 0.35),
+  ], false, keep));
+  const wallSpot = (s: number) => ({ at: [[s * (W - 0.14), 1.6, -11.6], [s * (W - 0.14), 1.6, -2.4], [s * (W - 0.14), 10.4, -2.4], [s * (W - 0.14), 10.4, -11.6]] as [number, number, number][], c: "#ffd9a0", a: night ? 0.3 : 0.18 });
+  group.add(soft([
+    wallSpot(-1), wallSpot(1),
+    ...[-6, 0, 6].map((x) => flat(x - 3, x + 3, -13, -4.4, night ? 0.22 : 0.14, 0.08, "#fff0d0")),
+    flat(-2.2, -0.6, -17.5, -0.5, 0.08, 0.085, "#ffffff"), flat(3.6, 4.6, -12.5, -1, 0.08, 0.085, "#ffffff"), flat(-6.4, -5.4, -14, -2, 0.07, 0.085, "#ffffff"),
+  ], true, keep));
+  // (Behind the counter.)
+  void dripMan(night).then((m) => group.add(m)).catch(() => {});
 
   // ── the sign over the counter, and the small cards on the rails: one picture
   {

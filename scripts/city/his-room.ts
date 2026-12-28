@@ -6,6 +6,7 @@ import type { CareerSave, CareerSport } from "@/lib/career/contract";
 import { hisPlace, saysOf, type HisPlace, type Shape, WALL } from "@/lib/career/his-place";
 import { type CareerCard, listCareers, loadCareer } from "@/lib/career/store";
 import { resolveTeam } from "@/lib/team-identity";
+import { soft } from "./room-soft";
 import { maker } from "./shoe-room";
 
 type Keep = <T extends { dispose(): void }>(o: T) => T;
@@ -403,26 +404,6 @@ function view(night: boolean): HTMLCanvasElement {
       }
   }
   return cv;
-}
-/** A soft dark patch (a shadow) or a soft bright one (light on the floor), many of them in one mesh. `at`: four corners. */
-function soft(quads: { at: [number, number, number][]; c: string; a: number }[], add: boolean, keep: Keep): THREE.Mesh {
-  const cv = document.createElement("canvas");
-  [cv.width, cv.height] = [128, 128];
-  const c = cv.getContext("2d")!;
-  // (Only the blur is drawn: the shape itself lies off the picture.)
-  [c.shadowColor, c.shadowBlur, c.shadowOffsetX] = ["#fff", 26, 200];
-  c.fillRect(-176, 24, 80, 80);
-  const map = keep(new THREE.CanvasTexture(cv));
-  const pos: number[] = [], uv: number[] = [], col: number[] = [];
-  for (const q of quads) {
-    const k = new THREE.Color(q.c);
-    for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...q.at[i]!), uv.push(i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0), col.push(k.r, k.g, k.b, q.a);
-  }
-  const g = keep(new THREE.BufferGeometry());
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
-  return new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })));
 }
 export function buildPlace(p: HisPlace, night: boolean): Place {
   const trash: { dispose(): void }[] = [], keep: Keep = (o) => (trash.push(o), o);
