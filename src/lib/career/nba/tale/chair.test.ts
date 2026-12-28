@@ -23,9 +23,9 @@ describe("chapter 2", () => {
         if (w.wk > 30) w.pro!.starter = w.pro!.starter || rng.next() < 0.15;
         const won = rng.next() < 0.45;
         const facts = [...s.facts, { k: won ? "game.win" : "game.loss", v: "XX", s: 1, at: w.wk }] as CareerSave["facts"];
-        const stats = { pts: rng.int(28), ast: rng.int(9), tov: rng.int(6), min: rng.int(34) };
+        const stats = { pts: rng.int(28), ast: rng.int(9), tov: rng.int(6), min: rng.int(34), nkFed: rng.int(2), nkMissed: rng.int(2), nkMin: rng.int(3), dzPts: rng.int(12), dzFed: rng.int(2), lastMine: rng.int(2), dzLast: rng.int(2) };
         // (Half the steps are a practice or a day off.)
-        const game = w.pro!.ph === "season" && rng.next() < 0.5 ? { won, margin: won ? 5 : -5, stats, started: !!w.pro!.starter } : undefined;
+        const game = w.pro!.ph === "season" && rng.next() < 0.5 ? { won, margin: won ? 5 : -5, stats, started: !!w.pro!.starter, ...(rng.next() < 0.5 ? { other: { pts: rng.int(25) } } : {}) } : undefined;
         return { save: { ...s, world: w, facts }, ...(game ? { game } : {}) };
       },
     });

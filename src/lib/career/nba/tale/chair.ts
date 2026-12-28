@@ -4,9 +4,10 @@
  * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Nickel and Dez.
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
+import type { CareerSave } from "../../contract";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { LOU, TAY, act, all, first, mark, near, not, note, pick, rate, say, W } from "./read";
-import { game, world } from "./world";
+import { game, world, worldOf } from "./world";
 
 const DEZ = "dez", NICKEL = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell";
 const BARBER = "The barber", CHAIR2 = "Man in chair two", CHAIR3 = "Man in chair three", MAN = "Man with a tape", PAINTER = "The painter", WRITER = "A writer";
@@ -19,6 +20,17 @@ const ours: Test = (n) => !!n.tale.people[DEZ] && n.stage === "pro";
 const rookie: Test = (n) => ours(n) && proSeasons(n) === 0 && W(n).pro?.ph === "season";
 /** The season is over and nothing new has started. */
 const over: Test = (n) => ours(n) && proSeasons(n) <= 1 && W(n).pro?.ph !== undefined && W(n).pro!.ph !== "season" && n.games >= 12;
+/** From the draft to the end of the first season: the chair is there before the first game is. */
+const newcomer: Test = (n) => ours(n) && proSeasons(n) === 0 && ["summer", "camp", "season"].includes(W(n).pro?.ph ?? "");
+/** His regular-season games so far (summer league isn't one). */
+const dressed = (n: TaleNow) => W(n).lg?.players.find((p) => p.id === W(n).id)?.s.gp ?? n.games;
+const opener: Test = (n) => rookie(n) && dressed(n) === 0;
+/** The next one at home is the last of the year. */
+const lastHome: Test = (n) => {
+  const lg = W(n).lg, mine = lg?.players.find((p) => p.id === W(n).id)?.t;
+  if (!lg?.games || mine === undefined) return n.games >= 24;
+  return lg.games.filter((x) => x.h === mine && x.hs === undefined && (x.k ?? "reg") === "reg").length === 1;
+};
 const g = (k: number): Test => (n) => n.games >= k;
 const starts: Test = (n) => !!W(n).pro?.starter;
 const stat = (n: TaleNow, k: string) => n.last?.stats[k] ?? 0;
@@ -28,9 +40,15 @@ const lostRow = (k: number): Test => (n) => {
   return f.length === k && f.every((x) => x.k === "game.loss");
 };
 const seen = (id: string): Test => (n) => !!n.tale.seen[`nba.${id}`];
+/** The game that scene set up is the one just played: a number in the line is never from another night. */
+const just = (id: string): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.step - x.at <= 1; };
 /** A night somebody else had, drawn once from the career: stands in until the game keeps a teammate's own line. */
 const luck = (n: TaleNow, k: string) => makeRng(mixSeed(n.save.seed, `chair:${k}`)).next();
-const fed: Test = (n) => stat(n, "ast") >= 4;
+/** His passes to Nickel that went in, and that didn't, as the game counted them. */
+const nkFed: Test = (n) => stat(n, "nkFed") > 0;
+const nkMissed: Test = (n) => !nkFed(n) && stat(n, "nkMissed") > 0;
+const nkSat: Test = (n) => stat(n, "nkMin") === 0;
+const dzGot: Test = (n) => stat(n, "dzPts") >= 6;
 const hurt: Test = (n) => !!n.last && !n.last.won && stat(n, "min") < 8;
 const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 8 + Math.floor(luck(n, `bell:${n.games}`) * 18);
 
@@ -47,7 +65,7 @@ const scene = (thread: string, name: string, kind: Moment["kind"], when: Moment[
   ({ id: `nba.${thread}.${name}`, thread: `nba.${thread}`, kind, when, stage: ["pro"], if: cond, ...rest });
 
 export const CHAIR_MOMENTS: Moment[] = [
-  scene("chair", "first-day", "talk", "between", all(rookie, (n) => n.games === 0), {
+  scene("chair", "first-day", "talk", "between", all(newcomer, (n) => dressed(n) === 0), {
     place: "locker", must: true,
     lines: [
       narr("A folding chair by the door. Your name on a strip of tape across the back. The tape is over another strip of tape."),
@@ -62,7 +80,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("back", "\"Do you want it back?\"", [nick("Do I want it BACK. He's offering me the chair!"), narr("Somebody throws a sock. He catches it without looking and keeps it.")], [near(2, NICKEL)]),
     ],
   }),
-  scene("chair", "young-man", "talk", "between", all(rookie, seen("chair.first-day"), (n) => n.games <= 2), {
+  scene("chair", "young-man", "talk", "between", all(newcomer, seen("chair.first-day"), (n) => dressed(n) <= 6), {
     place: "gym",
     lines: [
       narr("The practice gym has one light on. Dez Hollis is in a folding chair under the basket with a coffee. He is in his socks."),
@@ -76,7 +94,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("fine", "\"I've got it, thanks.\"", [dez("You do."), narr("He sits."), dez("I'll tell them I showed you.")], [rate(1, DEZ)]),
     ],
   }),
-  scene("eat", "asked", "phone", "between", all(rookie, (n) => n.games === 0), {
+  scene("eat", "asked", "phone", "between", all(newcomer, (n) => dressed(n) === 0), {
     end: "asked",
     lines: [narr("The night before your first game as a pro."), par("Did you eat."), me("Yeah."), par("What.")],
     choices: [
@@ -85,7 +103,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("coming", "\"Are you coming tomorrow?\"", [par("I asked about food."), narr("A long pause."), par("The bus gets in at five. If it's on time. It never is."), par("Don't, tomorrow. Never mind. Wear socks.")], [near(2, PARENT), note("asked-come")]),
     ],
   }),
-  scene("night", "opening", "faceoff", "before-game", all(rookie, (n) => n.games === 0, seen("chair.first-day")), {
+  scene("night", "opening", "faceoff", "before-game", all(opener, seen("chair.first-day")), {
     place: "tunnel", must: true,
     lines: [
       nick("Don't look at the top rows. First time, you look up there, your legs go. Mine went. I ran into a referee."),
@@ -93,14 +111,14 @@ export const CHAIR_MOMENTS: Moment[] = [
       narr("Your parent is in the second row from the top, holding a coat in both hands.", mark("asked-come")),
     ],
   }),
-  scene("night", "opening-after", "talk", "after-game", all(rookie, seen("night.opening"), g(1)), {
+  scene("night", "opening-after", "talk", "after-game", all(rookie, just("night.opening"), g(1)), {
     place: "locker", must: true,
     lines: [
       // (The game doesn't keep the first shot yet: how the night's shooting went stands in for it.)
       ...first("shot",
         dez("You didn't take one. I'd like you to take one. You're allowed.", (n) => stat(n, "fga") === 0),
-        dez("You waited for it. I didn't think you'd listen.", (n) => stat(n, "fgm") >= stat(n, "fga") * 0.45),
-        dez("You didn't wait for the first one. I said I'd be watching. We'll try again Saturday.")),
+        dez("You shot it well. I'd like to think you waited.", (n) => stat(n, "fgm") >= stat(n, "fga") * 0.45),
+        dez("Not much went in. Saturday, wait a beat longer.")),
       ...first("how",
         nick((n) => `${pts(n)}! From THAT chair! I'm sitting in it tonight.`, (n) => starts(n) && !!n.last?.won && pts(n) >= 15),
         nick("We lost, but that's not, you were good. I mean it.", (n) => starts(n) && !n.last?.won),
@@ -127,7 +145,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("chair", "knee", "talk", "between", all(rookie, g(3), seen("chair.young-man")), {
-    place: "gym", must: true,
+    place: "gym", must: true, do: [{ world: "dez-knee" }],
     lines: [
       narr("Full-court practice. Dez is guarding you. You go left, he goes with you, and his knee doesn't. He stays on the floor."),
       renner("Get. Somebody get. Not you."), narr("Later, the training room. His leg is wrapped to the hip."),
@@ -182,7 +200,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("better", "\"Was he better than me?\"", [narr("He thinks about it honestly, which is the worst part."), nick("Ask me in April.")], [rate(1, NICKEL)]),
     ],
   }),
-  scene("bell", "count", "phone", "before-game", all(rookie, g(8), (n) => !n.tale.people[BELL]?.silent), {
+  scene("bell", "count", "phone", "between", all(rookie, g(8), (n) => !n.tale.people[BELL]?.silent), {
     lines: [say(BELL, "20 and 6. that's what you had on me the last time it counted"), say(BELL, "i have it written down. i have all of them written down"), say(BELL, "everybody home is watching this one. they want to know which of us made it")],
     choices: [
       pick("strange", "\"You're a strange man.\"", [say(BELL, "yes")], [near(1, BELL)]),
@@ -190,7 +208,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("see", "\"Good to see you too.\"", [say(BELL, "we haven't seen each other. warmups are at 6:40")], [near(-1, BELL)]),
     ],
   }),
-  scene("bell", "count-after", "phone", "after-game", all(rookie, seen("bell.count")), {
+  scene("bell", "count-after", "phone", "after-game", all(rookie, seen("bell.count"), (n) => !!n.last?.other), {
     lines: [...first("who",
       say(BELL, (n) => `that doesn't count. ${pts(n)} and ${him(n)}. we're going again`, (n) => Math.abs(pts(n) - him(n)) <= 2),
       say(BELL, (n) => `${pts(n)} to ${him(n)}. i'm not saving this one`, (n) => pts(n) > him(n)),
@@ -229,17 +247,18 @@ export const CHAIR_MOMENTS: Moment[] = [
     place: "tunnel", must: true,
     lines: [nick("Don't look for me. Play regular. If you play weird they'll know."), nick("My mom's watching. She doesn't know it's, I didn't tell her it's a thing. So. Regular."), narr("Passing to the corner is his night.")],
   }),
-  scene("night", "corner-after", "talk", "after-game", all(rookie, seen("night.corner")), {
+  scene("night", "corner-after", "talk", "after-game", all(rookie, just("night.corner")), {
     place: "locker", must: true,
     lines: [
       ...first("how",
-        nick("Did you SEE that. No you did, you threw it.", (n) => fed(n) && luck(n, "nickel") > 0.4),
-        nick("You kept throwing it. Why'd you keep throwing it.", fed),
-        nick("Great game. Seriously. You were. Yeah.", (n) => !fed(n) && !!n.last?.won),
+        nick("Did you SEE that. No you did, you threw it.", nkFed),
+        nick("You kept throwing it. Why'd you keep throwing it.", nkMissed),
+        nick("I never got in. You looked over at me twice. I saw.", nkSat),
+        nick("Great game. Seriously. You were. Yeah.", (n) => !!n.last?.won),
         nick("We all. That was everybody.")),
-      narr("He sits down on the floor.", (n) => fed(n) && luck(n, "nickel") > 0.4),
-      me("I thought you were open.", (n) => fed(n) && luck(n, "nickel") <= 0.4), nick("Yeah. Yeah, I was.", (n) => fed(n) && luck(n, "nickel") <= 0.4),
-      narr("He showers fast and is gone before the writers.", (n) => !fed(n) && !!n.last?.won),
+      narr("He sits down on the floor.", nkFed),
+      me("I thought you were open.", nkMissed), nick("Yeah. Yeah, I was.", nkMissed),
+      narr("He showers fast and is gone before the writers.", (n) => !nkFed(n) && !nkMissed(n) && !nkSat(n) && !!n.last?.won),
     ],
     do: [near(1, NICKEL)],
   }),
@@ -255,7 +274,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       pick("start", "\"Show me how to start.\"", [narr("A long breath."), dez("The first three minutes, do nothing I would call interesting.")], [near(2, DEZ), note("took-it")]),
     ],
   }),
-  scene("night", "november-after", "talk", "after-game", all(rookie, seen("night.november")), {
+  scene("night", "november-after", "talk", "after-game", all(rookie, just("night.november")), {
     place: "locker", must: true,
     lines: [
       ...first("how",
@@ -343,43 +362,45 @@ export const CHAIR_MOMENTS: Moment[] = [
     place: "tunnel", must: true,
     lines: [dez("Someone's been telling you a number."), nick("It's me. I told everybody."), nick("He'd have had it by now, without the knee.", mark("knee")), dez("Please play your own game."), narr("He tears his tape."), dez("The second half of it could be near me.")],
   }),
-  scene("night", "number-after", "talk", "after-game", all(rookie, seen("night.number")), {
+  scene("night", "number-after", "talk", "after-game", all(rookie, just("night.number")), {
     place: "locker", must: true,
     lines: [
+      // (Six short of the number.)
       ...first("how",
-        narr("They stop the game. He holds the ball and looks up, and then looks for one person, and it is you.", (n) => fed(n)),
-        dez("It's a nice ball.", (n) => luck(n, "dez") > 0.5),
+        narr("They stop the game. He holds the ball and looks up, and then looks for one person, and it is you.", (n) => dzGot(n) && stat(n, "dzFed") > 0),
+        dez("It's a nice ball.", dzGot),
         dez("Next time.")),
-      dez("I'd have preferred it be somebody I liked less. It would've been easier to leave.", fed),
-      narr("It goes in his bag.", (n) => !fed(n) && luck(n, "dez") > 0.5),
-      narr("He knows what you both know about next time. He takes the chair by the door to take his shoes off.", (n) => !fed(n) && luck(n, "dez") <= 0.5),
+      dez("I'd have preferred it be somebody I liked less. It would've been easier to leave.", (n) => dzGot(n) && stat(n, "dzFed") > 0),
+      narr("It goes in his bag.", (n) => dzGot(n) && stat(n, "dzFed") === 0),
+      narr("He knows what you both know about next time. He takes the chair by the door to take his shoes off.", (n) => !dzGot(n)),
     ],
     do: [near(1, DEZ)],
   }),
   scene("nickel", "morning", "phone", "between", all(rookie, g(15), seen("night.corner-after")), {
     lines: [
       ...first("how",
-        nick("I'M NEVER PARKING ANYWHERE ELSE", (n) => luck(n, "kept") > 0.35),
+        nick("I'M NEVER PARKING ANYWHERE ELSE", (n) => kept(n.save.seed)),
         nick("They told me in the hall. By the drinking fountain. That's not a door.", mark("door")),
         narr("His stall is empty. There is one sock.")),
-      narr("A picture: a parking space with his name on it, spelled NIKEL.", (n) => luck(n, "kept") > 0.35),
-      nick("Not your fault. You don't do the telling.", (n) => luck(n, "kept") <= 0.35 && !!n.tale.marks["door"]),
+      narr("A picture: a parking space with his name on it, spelled NIKEL.", (n) => kept(n.save.seed)),
+      nick("Not your fault. You don't do the telling.", (n) => !kept(n.save.seed) && !!n.tale.marks["door"]),
     ],
-    end: "told",
+    end: "told", do: [{ world: "nickel-tenth" }],
   }),
   scene("bell", "again", "phone", "before-game", all(rookie, g(22), seen("bell.count"), (n) => !n.tale.people[BELL]?.silent), {
     lines: [say(BELL, "you play different now"), say(BELL, "somebody taught you"), say(BELL, "who is the kid", mark("junie-1"))],
     end: "counted",
   }),
-  scene("night", "last-home", "faceoff", "before-game", all(rookie, g(24), seen("chair.young-man")), {
+  scene("night", "last-home", "faceoff", "before-game", all(rookie, g(12), lastHome, seen("chair.young-man")), {
     place: "tunnel", must: true,
     lines: [renner("You two. Last five minutes. Don't. Just the two of you, don't."), narr("He points at you and then at Dez, and walks off before finishing.")],
   }),
-  scene("night", "last-home-after", "talk", "after-game", all(rookie, seen("night.last-home")), {
+  scene("night", "last-home-after", "talk", "after-game", all(rookie, just("night.last-home")), {
     place: "locker", must: true, end: "played",
     lines: [...first("how",
-      dez("Good shot. I'd have liked that one.", (n) => !!n.last?.won && pts(n) >= 14),
-      dez("That was foolish, young man.", (n) => !!n.last?.won),
+      dez("Good shot. I'd have liked that one.", (n) => !!n.last?.won && stat(n, "lastMine") === 1),
+      dez("That was foolish, young man.", (n) => !!n.last?.won && stat(n, "dzLast") === 1),
+      dez("Good. That's a good one to end a year on.", (n) => !!n.last?.won),
       narr("He sits in the chair by the door in his uniform until the lights go to half."))],
   }),
   scene("office", "exit", "talk", "between", all(over), {
@@ -421,6 +442,27 @@ export const CHAIR_MOMENTS: Moment[] = [
   }),
 ];
 
+/** How many league days the knee takes. */
+const KNEE = 42;
+/** Does Nickel make it past January the tenth: the same answer every time it is asked in one career. */
+const kept = (seed: number) => makeRng(mixSeed(seed, "chair:kept")).next() > 0.35;
+/**
+ *   begin         the two of them join his pro team's games.
+ *   dez-knee      Dez is out for six weeks.
+ *   nickel-tenth  the day comes: kept, or cut.
+ */
+function door(save: CareerSave, name: string): CareerSave {
+  const s = name === "begin" ? world(save, name) : save;
+  const w = worldOf(s);
+  if (!w.tale) return s;
+  if (name === "begin") return w.tale.chair ? s : { ...s, world: { ...w, tale: { ...w.tale, chair: {} } } };
+  const chair = w.tale.chair;
+  if (!chair) return s;
+  if (name === "dez-knee") return { ...s, world: { ...w, tale: { ...w.tale, chair: { ...chair, back: w.lg.day + KNEE } } } };
+  if (name === "nickel-tenth" && !kept(s.seed)) return { ...s, world: { ...w, tale: { ...w.tale, chair: { ...chair, cut: true } } } };
+  return s;
+}
+
 const person = (id: string, name: string, close = 0, where: "team" | "other" | "home" = "team") => ({ id, name, close, respect: 0, where, memory: [] });
 
 export const CHAIR: TalePack = {
@@ -431,7 +473,7 @@ export const CHAIR: TalePack = {
   ],
   moments: CHAIR_MOMENTS,
   quiet: [],
-  world,
+  world: door,
   game,
   later: {
     "can": "chapter 5: the can on the train", "unsigned": "chapter 4: she is who you call", "corner": "chapter 3: how Nickel remembers it", 

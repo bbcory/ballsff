@@ -9,7 +9,7 @@ import type { GameAsk, GameResult } from "../../contract";
 /** `watch`: whose line the story wants. `late`: he sits the first quarter. */
 export type TaleAsk = GameAsk & { watch?: string; late?: true };
 /** That man's line, from the game that was really played. */
-export type TaleResult = GameResult & { watched?: Record<string, number> };
+export type TaleResult = GameResult & { watched?: Record<string, number>; story?: Record<string, number> };
 
 /** One engine row in the keys everybody reads. */
 const line = (r: ArrayLike<number>, sec = false): Record<string, number> => {
@@ -47,4 +47,31 @@ export function sitFirst(ask: GameAsk, side: SideInput, i: number) {
   // The second quarter opens with him, as he was told.
   const five = side.grid[6]!;
   if (!five.includes(i)) five[4] = i;
+}
+
+/** The two made-up team-mates of the new league story (roster.ts). */
+export const MATES = { dz: "ch-dez", nk: "ch-nickel" } as const;
+/**
+ * What happened between him and the story's team-mates, in the game's own numbers: their minutes and points, his passes to each that went in and
+ * that didn't, and who took the last shot. Nothing when neither of them is on his roster.
+ */
+export function storyIn(ask: GameAsk, eng: NGameSim, meId: string): Pick<TaleResult, "story"> {
+  for (const [s, side] of eng.sides.entries()) {
+    const at = (id: string) => side.inp.pl.findIndex((p) => p.id === id);
+    const me = at(meId);
+    if (me < 0 || Object.values(MATES).every((id) => at(id) < 0)) continue;
+    const out: Record<string, number> = {};
+    const last = eng.lastShot?.s === s ? eng.lastShot : undefined;
+    out["lastMine"] = last?.p === me ? 1 : 0;
+    for (const [k, id] of Object.entries(MATES)) {
+      const i = at(id);
+      if (i < 0) continue;
+      const row = line(side.st[i]!, true);
+      const fed = eng.fed[`${s}:${me}>${i}`] ?? [0, 0];
+      Object.assign(out, { [`${k}Min`]: row["min"], [`${k}Pts`]: row["pts"], [`${k}Fed`]: fed[0], [`${k}Missed`]: fed[1] });
+      out[`${k}Last`] = last?.p === i && last.p2 === me ? 1 : 0;
+    }
+    return { story: out };
+  }
+  return {};
 }

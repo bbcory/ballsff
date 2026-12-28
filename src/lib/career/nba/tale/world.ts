@@ -52,6 +52,8 @@ export interface TaleWorld {
   sits?: number;
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];
+  /** Chapter 2 (chair.ts) started with this career: its two team-mates play in its pro games. `back` = the league day Dez is well again. */
+  chair?: { back?: number; cut?: true };
   /** The last game played, of any kind. */
   last?: Night & { stats: Record<string, number> };
 }
@@ -121,7 +123,7 @@ export function keep(w: HoopsWorld, stage: string, r: GameResult) {
   const his = (r as TaleResult).watched;
   const late = stage === "hs" && t.sits === t.nights.length;
   const n: Night = { won: r.won, margin: r.score[0] - r.score[1], pts: r.stats["pts"] ?? 0, started: stage === "hs" ? !late : r.role ? r.role.starter : true, ...(his ? { his } : {}) };
-  t.last = { ...n, stats: r.stats };
+  t.last = { ...n, stats: { ...r.stats, ...(r as TaleResult).story } };
   if (stage === "hs") {
     t.nights.push(n);
     if (late) delete t.sits;
