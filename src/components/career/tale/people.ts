@@ -4,7 +4,7 @@
  * whoever he built, everybody else with a look of their own. Away from the game (home, the bus) people wear their own clothes, him too. Only a
  * phone that can't draw them shows flat shapes (`Extra` in extra.tsx). A person looks the same every time: it all comes from his id and the seed.
  */
-import { faceOfShow, type Show } from "@/lib/career/tale/feel";
+import { type Show } from "@/lib/career/tale/feel";
 import { useEffect, useState } from "react";
 import { BEARDS, HAIRS, HEADS, SKINS } from "@/components/rebuild/athlete/hero-look";
 import { myOutfit } from "@/components/park/clothes/mine";
@@ -82,7 +82,7 @@ async function still(p: Model, colors: Colors, turn?: number, faces: readonly Sh
       // (A child is framed as a grown man would be, and so stands small in his picture.)
       view.stageHt = p.body.ht < 62 ? 74 : 0;
       const gear = p.gear["home"] ?? {};
-      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn, faces.map(faceOfShow), (i, shot) => void (made[faces[i]!] = shot));
+      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn, faces, (i, shot) => void (made[faces[i]!] = shot));
     },
   );
   if (!pic) return null;
