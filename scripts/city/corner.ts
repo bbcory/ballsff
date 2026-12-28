@@ -830,8 +830,8 @@ if (LIVE) {
     cv.style.touchAction = "none";
     const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
     Object.assign(town, {
-      // (Each of them waits for a picture to spare: town-page.ts says when. Till then they stay as they are.)
-      later: () => now.later(async () => void (await town.calm?.())),
+      // (One picture drawn between two of them, whatever the thumb does.)
+      later: () => now.later(() => new Promise<void>((ok) => void requestAnimationFrame(() => ok()))),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.coral = {
