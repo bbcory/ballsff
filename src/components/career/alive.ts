@@ -65,7 +65,7 @@ export const ACTS: Record<string, Act> = {
     // (Palms up, then their backs.)
     const c = Math.cos(over * Math.PI), z = Math.sin(over * Math.PI);
     a.way = [{ finger: [-0.45, 0.35, 0.85], palm: [z * 0.9, c, -0.4] }, { finger: [0.45, 0.35, 0.85], palm: [-z * 0.9, c, -0.4] }];
-    a.head = [k * 0.56, k * 0.12 * Math.sin(u * turn), 0];
+    a.head = [k * 0.4, k * 0.12 * Math.sin(u * turn), 0];
     a.chest[0] = k * 0.06;
   } },
   /** Pulls his jersey straight: takes it at the hem, twice down. */
@@ -266,15 +266,15 @@ export class Alive {
     hips.position.z = hips.position.z * rec * 0.5 - 0.004 * Math.abs(w) * H;
     on(BI.hips, 0, -w * 0.05, w * 0.062);
     on(BI.spine, 0.012 * breath, w * 0.03, -w * 0.06);
-    on(BI.chest, a.chest[0] - 0.034 * breath, a.chest[1] + w * 0.03, a.chest[2] - w * 0.042);
-    on(BI.neck, a.head[0] * 0.4 + 0.012 * breath, a.head[1] * 0.4, -a.head[2] * 0.4 + w * 0.02);
-    on(BI.head, 0.17 + a.head[0] * 0.6 + 0.01 * breath, a.head[1] * 0.6, -a.head[2] * 0.6 + w * 0.02);
+    on(BI.chest, a.chest[0] - 0.05 * breath, a.chest[1] + w * 0.03, a.chest[2] - w * 0.042);
+    on(BI.neck, a.head[0] * 0.4 + 0.02 * breath, a.head[1] * 0.4, -a.head[2] * 0.4 + w * 0.02);
+    on(BI.head, 0.31 + a.head[0] * 0.6 + 0.012 * breath, a.head[1] * 0.6, -a.head[2] * 0.6 + w * 0.02);
     for (const s of [0, 1] as const) {
       const m = s ? -1 : 1, g = this.hang[s]!;
       // Each arm hangs: it stays behind when he goes over, and swings out.
       g.v += (-34 * g.at - 5 * g.v - acc * 0.32) * dt;
       g.at += g.v * dt;
-      on(s ? BI.clavn : BI.clavp, 0, -m * a.fore[s], m * (a.up[s] + 0.05 * breath));
+      on(s ? BI.clavn : BI.clavp, 0, -m * a.fore[s], m * (a.up[s] + 0.085 * breath));
       on(s ? BI.armn : BI.armp, 0.03 * Math.sin(t * 0.8 + s * 2) * k - 0.02 * breath, 0, clamp(g.at, -0.16, 0.16) + m * (0.03 * breath - 0.03 * Math.max(0, m * w)));
       on(s ? BI.foren : BI.forep, -0.05 * Math.max(0, -m * w) + 0.02 * Math.sin(t * 0.63 + s) * k, 0, 0);
     }

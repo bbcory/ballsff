@@ -27,5 +27,5 @@ export function howHeFeels(games: readonly { result?: string; won?: boolean }[],
   let row = 0;
   for (let i = played.length - 1; i >= 0 && played[i]!.won === last.won && !tied(played[i]!.result!); i--) row++;
   const much = row >= 3 ? 1 : 0;
-  return last.won ? { rest: ["smile", 0.3 + 0.15 * much], hello: ["smile", 0.85 + 0.15 * much], tired } : { rest: ["sad", 0.35 + 0.2 * much], hello: ["sad", 0.15], tired };
+  return last.won ? { rest: ["smile", 0.45 + 0.2 * much], hello: ["smile", 0.85 + 0.15 * much], tired } : { rest: ["sad", 0.35 + 0.2 * much], hello: ["sad", 0.15], tired };
 }
