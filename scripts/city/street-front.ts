@@ -1,0 +1,382 @@
+/**
+ * City · big things in the near half of Hoops Street, Gym Street and Field Street, which stood bare: parked cars, a cart under a
+ * striped umbrella, café tables, gear for that street's game, chalk on the road. Few and large, so one sees them at once on a phone.
+ * All of it goes into the street's own shapes (no new draws, no new picture), and what stands between shin and head holds him as
+ * everything else does (solids.ts). Nothing stands where one comes in, on a walker's line, in the kid's plays or in a door.
+ * Feet; the street runs toward -z, the kerbs are at x ±13.5.
+ */
+import * as THREE from "three";
+import { at, chunk, col } from "@/components/park/courts/kit";
+
+type C2 = CanvasRenderingContext2D;
+type Box = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number };
+export interface Kit {
+  T: { add(g: THREE.BufferGeometry, c: THREE.Color, m?: THREE.Matrix4, o?: { glow?: THREE.Color }): unknown };
+  /** A shadow on the ground (and in the sun's way). */
+  block(b: Box, onGround?: boolean): void;
+}
+export type Street = "hoops" | "gym" | "field";
+type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks" | "line";
+export interface Thing {
+  kind: Kind;
+  x: number;
+  z: number;
+  /** Its main color (a car's paint, an umbrella, the crates). */
+  color?: string;
+  /** Turned this far round (a car's nose is toward -z at 0). */
+  turn?: number;
+}
+/** How much ground each takes (wide along x, long along z), before it is turned. */
+export const FOOT: Record<Kind, [number, number]> = {
+  car: [6.2, 14], cart: [3.6, 6.6], table: [3, 7], hoop: [6, 4], tyres: [3.6, 3.6], plyo: [3.4, 7], weights: [6.6, 8],
+  crates: [3.4, 6], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6], line: [0, 0],
+};
+
+export const FRONT: Record<Street, readonly Thing[]> = {
+  hoops: [
+    { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
+    { kind: "cart", x: 10.8, z: 6, color: "#e8735a" },
+    { kind: "car", x: 10.2, z: -30, color: "#1f8f95", turn: Math.PI },
+    { kind: "hoop", x: -11.2, z: -22 },
+    { kind: "table", x: 19.6, z: 14, color: "#f0b84a" },
+    { kind: "table", x: 19.6, z: -2, color: "#1f8f95" },
+    { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
+    { kind: "bikes", x: -16.4, z: 24 },
+  ],
+  gym: [
+    { kind: "car", x: -10.2, z: 2, color: "#f0b84a" },
+    { kind: "weights", x: 10.1, z: 4 },
+    { kind: "tyres", x: 11.2, z: -6 },
+    { kind: "plyo", x: 11.2, z: -14 },
+    { kind: "cart", x: -10.8, z: -26, color: "#1f8f95" },
+    { kind: "drinks", x: 19.4, z: 6 },
+    { kind: "table", x: -19.4, z: 16, color: "#e8735a" },
+    { kind: "bikes", x: 20.6, z: 22 },
+    { kind: "line", x: 0, z: -4 },
+  ],
+  field: [
+    { kind: "car", x: 8.6, z: 9, color: "#27324f", turn: Math.PI },
+    { kind: "car", x: -8.6, z: -7, color: "#c8503f" },
+    { kind: "cart", x: 8.8, z: -18, color: "#f0b84a" },
+    { kind: "dummies", x: -21.4, z: 16 },
+    { kind: "drinks", x: 19.8, z: 15 },
+    { kind: "table", x: 21.8, z: -46, color: "#c8503f" },
+    { kind: "crates", x: -21.4, z: -4, color: "#27324f" },
+    { kind: "bikes", x: -20, z: 27 },
+  ],
+};
+/** Somebody by some of them: who, where, which way they face, what they do (as the street's own figures are listed). */
+export type Who = [string, number, number, number, number, ("sitB" | "fold" | "pocket" | "film")?];
+export const FRONT_WHO: Record<Street, readonly Who[]> = {
+  hoops: [
+    ["shopkeeper", 14.9, 0.5, 6, -Math.PI / 2, "pocket"],
+    ["student", 20.4, 0.5, 11.6, 0, "sitB"],
+    ["mother", 20.4, 0.5, 0.4, Math.PI, "sitB"],
+  ],
+  gym: [
+    ["shopkeeper", -14.9, 0.5, -26, Math.PI / 2, "pocket"],
+    ["teen", -20.2, 0.5, 13.6, 0, "sitB"],
+    ["big-man", 16.2, 0.5, 6, -Math.PI / 2, "fold"],
+  ],
+  field: [
+    ["shopkeeper", 14, 0.5, -18, -Math.PI / 2, "pocket"],
+    ["mother", 21.8, 0.5, -48.4, 0, "sitB"],
+    ["teen", 17.6, 0.5, 15, -Math.PI / 2, "fold"],
+  ],
+};
+/** The ground one of them takes. */
+export function footOf(t: Thing): { x0: number; x1: number; z0: number; z1: number } {
+  const [w, l] = FOOT[t.kind];
+  const across = Math.abs(Math.sin(t.turn ?? 0)) > 0.5;
+  const [a, b] = across ? [l, w] : [w, l];
+  return { x0: t.x - a / 2, x1: t.x + a / 2, z0: t.z - b / 2, z1: t.z + b / 2 };
+}
+
+/** Where each street's road ends. */
+export const KERB: Record<Street, number> = { hoops: 13.5, gym: 13.5, field: 12 };
+const IRON = "#2b3038", CREAM = "#f3e6cc", WOOD = "#b88a58", BLACK = "#1d1f26", STEEL = "#c9cdd2", ORANGE = "#e8803a";
+const Y = new THREE.Vector3(0, 1, 0);
+
+/** Everything of one street, a piece between two rests. */
+export async function streetFront(k: Kit, street: Street, rest: () => Promise<void> | void = () => undefined): Promise<void> {
+  for (const t of FRONT[street]) {
+    await rest();
+    one(k, t, street);
+  }
+}
+
+export function one(k: Kit, t: Thing, street: Street): void {
+  const turn = new THREE.Matrix4().makeRotationY(t.turn ?? 0);
+  // (On the road it stands on the road, on a pavement half a foot up.)
+  const ground = Math.abs(t.x) > KERB[street] ? 0.5 : 0;
+  const home = new THREE.Matrix4().makeTranslation(t.x, ground, t.z).multiply(turn);
+  const add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4) => {
+    const local = new THREE.Matrix4().makeTranslation(x, y, z);
+    if (m) local.multiply(m);
+    k.T.add(g, typeof c === "string" ? col(c) : c, home.clone().multiply(local), o);
+  };
+  const block = (w: number, h: number, d: number, c: string, x: number, y: number, z: number) => add(new THREE.BoxGeometry(w, h, d), c, x, y, z);
+  const soft = (w: number, h: number, d: number, c: string | THREE.Color, x: number, y: number, z: number, r = 0.2) => add(chunk(w, h, d, r), c, x, y, z);
+  const rod = (a: [number, number, number], b: [number, number, number], r: number, c: string, sides = 6) => {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), long = d.length();
+    add(new THREE.CylinderGeometry(r, r, long, sides), c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())));
+  };
+  /** A wheel or a plate standing, its axle along x. */
+  const wheel = (r: number, w: number, c: string, x: number, y: number, z: number, sides = 14) => add(new THREE.CylinderGeometry(r, r, w, sides).rotateZ(Math.PI / 2), c, x, y, z);
+  const ball = (r: number, c: string, x: number, y: number, z: number) => add(new THREE.IcosahedronGeometry(r, 1), c, x, y, z);
+  /** A striped umbrella on its pole, high enough to walk under. */
+  const umbrella = (x: number, z: number, r: number, high: number, c: string) => {
+    rod([x, 0, z], [x, high + 0.6, z], 0.12, STEEL);
+    for (let i = 0; i < 8; i++) add(new THREE.ConeGeometry(r, 1.7, 2, 1, true, (i / 8) * Math.PI * 2, Math.PI / 4), i % 2 ? CREAM : c, x, high, z);
+    ball(0.22, c, x, high + 1, z);
+  };
+  const shade = (h: number) => {
+    const f = footOf(t);
+    k.block({ ...f, y0: ground, y1: ground + h });
+  };
+
+  if (t.kind === "car") {
+    const paint = col(t.color!), dark = paint.clone().multiplyScalar(0.7);
+    soft(6.2, 1.9, 14, paint, 0, 1.95, 0, 0.5);
+    soft(5.9, 0.8, 13.5, dark, 0, 1.15, 0);
+    soft(5.6, 1.8, 7.4, "#2a3a4c", 0, 3.6, 0.9, 0.6);
+    soft(5.4, 0.3, 6.4, paint, 0, 4.55, 1.1, 0.12);
+    block(0.2, 1.7, 0.4, BLACK, -2.82, 3.55, 1.1);
+    block(0.2, 1.7, 0.4, BLACK, 2.82, 3.55, 1.1);
+    for (const s of [-1, 1]) {
+      for (const z of [-4.5, 4.5]) {
+        wheel(1.2, 0.8, BLACK, s * 2.8, 1.2, z, 16);
+        wheel(0.6, 0.86, STEEL, s * 2.8, 1.2, z, 10);
+      }
+      block(1.2, 0.5, 0.14, "#fdf3d0", s * 2.1, 2.3, -7);
+      block(1.0, 0.55, 0.14, "#b8322a", s * 2.3, 2.35, 7);
+      soft(0.6, 0.45, 0.8, paint, s * 3.2, 3.0, -2.6);
+    }
+    block(2.6, 0.7, 0.16, BLACK, 0, 1.75, -7);
+    block(1.8, 0.5, 0.16, CREAM, 0, 1.5, 7.02);
+    shade(4.6);
+  } else if (t.kind === "cart") {
+    const c = t.color!;
+    soft(3.4, 2.2, 5.6, c, 0, 2.4, 0, 0.25);
+    soft(3.7, 0.3, 6, CREAM, 0, 3.65, 0, 0.1);
+    block(3.5, 0.45, 5.7, CREAM, 0, 2.5, 0);
+    for (const s of [-1, 1]) {
+      wheel(1.05, 0.3, BLACK, s * 1.85, 1.05, -1.6);
+      wheel(0.45, 0.36, STEEL, s * 1.85, 1.05, -1.6, 8);
+      rod([s * 1.2, 0, 2.2], [s * 1.2, 1.4, 2.2], 0.12, IRON);
+    }
+    rod([-1.5, 3.5, 3], [1.5, 3.5, 3], 0.1, IRON);
+    // What is for sale on top: a box of fruit and bottles.
+    soft(2.4, 0.6, 1.8, WOOD, 0, 4.1, -1.6, 0.08);
+    for (let i = 0; i < 6; i++) ball(0.34, i % 2 ? ORANGE : "#e0c03a", -0.8 + (i % 3) * 0.8, 4.55, -2 + Math.floor(i / 3) * 0.75);
+    for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!);
+    umbrella(0, 0.4, 4.2, 8.6, c);
+    shade(3.8);
+  } else if (t.kind === "table") {
+    add(new THREE.CylinderGeometry(1.5, 1.5, 0.18, 14), CREAM, 0, 2.6, 0);
+    rod([0, 0, 0], [0, 2.6, 0], 0.16, IRON);
+    add(new THREE.CylinderGeometry(0.9, 0.9, 0.14, 10), IRON, 0, 0.07, 0);
+    for (const s of [-1, 1]) {
+      const z = s * 2.6;
+      block(1.6, 0.18, 1.5, t.color!, 0, 1.6, z);
+      block(1.6, 1.5, 0.16, t.color!, 0, 2.6, z + s * 0.72);
+      for (const dx of [-0.7, 0.7]) for (const dz of [-0.6, 0.6]) rod([dx, 0, z + dz], [dx, 1.6, z + dz], 0.07, IRON);
+    }
+    for (const [x, z, c] of [[-0.5, -0.3, ORANGE], [0.55, 0.35, "#c8503f"]] as const) rod([x, 2.7, z], [x, 3.25, z], 0.2, c, 8);
+    umbrella(0, 0, 3.6, 8.2, t.color!);
+    shade(2.7);
+  } else if (t.kind === "hoop") {
+    // A goal on wheels, wheeled out onto the road.
+    soft(3.4, 1, 4, BLACK, 0, 0.6, 0, 0.3);
+    for (const s of [-1, 1]) wheel(0.5, 0.4, IRON, s * 1.5, 0.5, 1.9, 10);
+    rod([0, 1, 0.6], [0, 9, -0.6], 0.3, IRON, 8);
+    block(5.6, 3.4, 0.22, "#f4f4f0", 0, 10, -1);
+    block(5.9, 0.22, 0.3, "#c8503f", 0, 11.75, -1);
+    block(5.9, 0.22, 0.3, "#c8503f", 0, 8.25, -1);
+    for (const s of [-1, 1]) block(0.22, 3.6, 0.3, "#c8503f", s * 2.85, 10, -1);
+    add(new THREE.TorusGeometry(0.9, 0.11, 5, 14).rotateX(Math.PI / 2), "#e8532a", 0, 9, -2.05);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      rod([Math.sin(a) * 0.9, 9, -2.05 + Math.cos(a) * 0.9], [Math.sin(a) * 0.5, 7.7, -2.05 + Math.cos(a) * 0.5], 0.035, "#f4f4f0", 4);
+    }
+    for (const [x, z] of [[-1.2, 1.2], [0.9, 2.6]] as const) ball(0.45, ORANGE, x, 1.55, z - 1.4);
+    shade(1.2);
+  } else if (t.kind === "tyres") {
+    const lay = (x: number, y: number, z: number) => add(new THREE.TorusGeometry(1.2, 0.55, 7, 14).rotateX(Math.PI / 2), BLACK, x, y, z);
+    for (let i = 0; i < 3; i++) lay((i % 2) * 0.2 - 0.1, 0.55 + i * 1.1, 0);
+    add(new THREE.TorusGeometry(1.15, 0.5, 7, 14).rotateY(0.3), BLACK, -0.1, 1.65, -1.9);
+    block(0.3, 0.1, 1.4, "#f0b84a", 0, 3.4, 0);
+    shade(3.3);
+  } else if (t.kind === "plyo") {
+    [["#c8503f", 2.9, 2.6, -1.9], ["#1f8f95", 2.6, 2.0, 0.9], ["#f0b84a", 2.2, 1.3, 2.9]].forEach(([c, w, h, z]) => {
+      soft(w as number, h as number, 1.9, c as string, 0, (h as number) / 2, z as number, 0.15);
+      block((w as number) * 0.5, 0.2, 1.95, CREAM, 0, (h as number) * 0.6, z as number);
+    });
+    for (const [z, c] of [[-1.9, "#2e8b57"], [0.9, ORANGE]] as const) ball(0.55, c, 0, z < 0 ? 3.15 : 2.55, z);
+    shade(2.6);
+  } else if (t.kind === "weights") {
+    // A bench with its bar across, and a rack of round weights behind it.
+    soft(1.6, 0.5, 4.6, "#c8503f", 0, 1.9, -1.4, 0.15);
+    for (const z of [-3.3, 0.5]) block(1.2, 1.7, 0.35, IRON, 0, 0.85, z);
+    for (const x of [-1.5, 1.5]) rod([x, 0, -3.4], [x, 4, -3.4], 0.16, IRON);
+    rod([-3, 3.9, -3.2], [3, 3.9, -3.2], 0.13, STEEL);
+    for (const s of [-1, 1]) {
+      wheel(1.05, 0.45, BLACK, s * 2.2, 3.9, -3.2);
+      wheel(0.75, 0.4, "#27324f", s * 2.7, 3.9, -3.2);
+    }
+    for (const x of [-1.8, 1.8]) rod([x, 0, 3], [x, 3.2, 3], 0.14, IRON);
+    for (const y of [1.1, 2.6]) {
+      rod([-1.8, y, 3], [1.8, y, 3], 0.1, IRON);
+      for (let i = 0; i < 3; i++) {
+        ball(0.5, i % 2 ? BLACK : "#27324f", -1.1 + i * 1.1, y + 0.5, 3);
+        add(new THREE.TorusGeometry(0.28, 0.08, 4, 8), BLACK, -1.1 + i * 1.1, y + 1.05, 3);
+      }
+    }
+    shade(2.2);
+  } else if (t.kind === "crates") {
+    const fill = ["#e8803a", "#c8503f", "#7aa83e", "#e0c03a"];
+    let n = 0;
+    for (const [z, y] of [[-1.9, 0], [0.3, 0], [2.4, 0], [-0.8, 1.6], [1.3, 1.6]] as const) {
+      const c = fill[n++ % 4]!;
+      soft(2.8, 1.5, 1.95, t.color!, 0, y + 0.75, z, 0.08);
+      block(2.9, 0.18, 2.02, IRON, 0, y + 0.75, z);
+      // (Heaped with fruit: only the ones on top show.)
+      if (y || z > 2) for (let i = 0; i < 6; i++) ball(0.38, c, -0.8 + (i % 3) * 0.8, y + 1.65, z - 0.4 + Math.floor(i / 3) * 0.8);
+    }
+    shade(3.2);
+  } else if (t.kind === "bikes") {
+    [["#c8503f", -2.9], ["#1f8f95", 0], ["#f0b84a", 2.9]].forEach(([c, z]) => bike(rod, wheel, z as number, c as string));
+    // The hoop of iron they stand against.
+    for (const z of [-4.3, 4.3]) rod([-1.5, 0, z], [-1.5, 2.4, z], 0.12, STEEL);
+    rod([-1.5, 2.4, -4.3], [-1.5, 2.4, 4.3], 0.12, STEEL);
+  } else if (t.kind === "dummies") {
+    for (const [z, c] of [[-3.2, "#c8503f"], [0, "#27324f"], [3.2, "#c8503f"]] as const) {
+      add(new THREE.CylinderGeometry(1.1, 1.25, 0.6, 12), BLACK, 0, 0.3, z);
+      add(new THREE.CylinderGeometry(0.85, 0.95, 4, 12), c, 0, 2.6, z);
+      add(new THREE.SphereGeometry(0.85, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 4.6, z);
+      add(new THREE.CylinderGeometry(0.93, 0.93, 0.6, 12), "#f0b84a", 0, 3.3, z);
+    }
+    shade(4.8);
+  } else if (t.kind === "drinks") {
+    // A long table with a cloth, two big coolers of water with taps, cups in a row.
+    block(2.4, 0.2, 6, CREAM, 0, 2.7, 0);
+    block(2.45, 1.1, 6.05, "#27324f", 0, 2.1, 0);
+    for (const x of [-0.9, 0.9]) for (const z of [-2.7, 2.7]) rod([x, 0, z], [x, 1.6, z], 0.1, IRON);
+    for (const [z, c] of [[-1.9, "#f07a28"], [0.2, "#f07a28"]] as const) {
+      add(new THREE.CylinderGeometry(0.8, 0.8, 1.9, 12), c, 0, 3.75, z);
+      add(new THREE.CylinderGeometry(0.84, 0.84, 0.25, 12), CREAM, 0, 4.8, z);
+      block(0.35, 0.25, 0.25, IRON, -0.9, 3.2, z);
+    }
+    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.19, 0.14, 0.45, 7), "#f4f4f0", -0.4 + (i % 2) * 0.55, 3.03, 1.6 + Math.floor(i / 2) * 0.5);
+    shade(2.8);
+  } else if (t.kind === "line") {
+    // Washing strung from house to house, high over the road.
+    const [x0, x1, high] = [-24, 27, 17];
+    const y = (x: number) => high - 1.6 * (1 - ((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2);
+    for (let i = 0; i < 10; i++) {
+      const a = x0 + ((x1 - x0) * i) / 10, b = x0 + ((x1 - x0) * (i + 1)) / 10;
+      rod([a, y(a), 0], [b, y(b), 0], 0.05, "#575b66", 4);
+    }
+    const wash = ["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#f4f4f0", "#2e8b57", "#c8503f", "#f3e6cc", "#3b6fb5"];
+    wash.forEach((c, i) => {
+      const x = x0 + 4 + i * 5.3, top = y(x);
+      block(1.9, 2.6, 0.1, c, x, top - 1.35, 0);
+      if (i % 3 !== 1) for (const s of [-1, 1]) block(0.8, 0.8, 0.1, c, x + s * 1.3, top - 0.5, 0);
+    });
+  }
+}
+
+/** A bike standing along z at its own place in the row. */
+function bike(rod: (a: [number, number, number], b: [number, number, number], r: number, c: string, sides?: number) => void, wheel: (r: number, w: number, c: string, x: number, y: number, z: number, sides?: number) => void, z: number, paint: string): void {
+  // (Seen from the street, side on: it stands across the row, its wheels along x.)
+  const P = (along: number, y: number): [number, number, number] => [along - 0.6, y, z];
+  for (const a of [-0.55, 1.75]) {
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+      rod(P(a + Math.cos(p) * 0.95, 0.95 + Math.sin(p) * 0.95), P(a + Math.cos(q) * 0.95, 0.95 + Math.sin(q) * 0.95), 0.09, BLACK, 4);
+    }
+    wheel(0.12, 0.2, STEEL, a - 0.6, 0.95, z, 6);
+  }
+  const pedal = P(0.55, 0.9), seat = P(0.15, 2.3), head = P(1.45, 2.4);
+  for (const [a, b] of [[P(-0.55, 0.95), pedal], [pedal, seat], [pedal, head], [seat, head], [P(-0.55, 0.95), seat], [head, P(1.75, 0.95)], [head, P(1.35, 2.85)]] as const) rod(a, b, 0.08, paint);
+  rod([0.75, 2.85, z - 0.45], [0.75, 2.85, z + 0.45], 0.09, IRON);
+  rod(P(-0.1, 2.42), P(0.5, 2.42), 0.14, BLACK);
+}
+
+/** Chalk on the near road, painted into the ground (feet): no shapes at all. */
+export function chalkFront(c: C2, street: Street): void {
+  c.save();
+  c.lineWidth = 0.3;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  const inks = ["rgba(250,244,226,0.9)", "rgba(255,206,110,0.9)", "rgba(150,226,218,0.9)", "rgba(245,150,130,0.9)"];
+  const ink = (i: number) => (c.strokeStyle = c.fillStyle = inks[i % 4]!);
+  const path = (...pts: [number, number][]) => {
+    c.beginPath();
+    pts.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z)));
+    c.stroke();
+  };
+  const ring = (x: number, z: number, r: number) => {
+    c.beginPath();
+    c.arc(x, z, r, 0, Math.PI * 2);
+    c.stroke();
+  };
+  const sun = (x: number, z: number, r: number) => {
+    ring(x, z, r);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      path([x + Math.cos(a) * r * 1.35, z + Math.sin(a) * r * 1.35], [x + Math.cos(a) * r * 1.9, z + Math.sin(a) * r * 1.9]);
+    }
+  };
+  const star = (x: number, z: number, r: number) => path(...Array.from({ length: 6 }, (_, i): [number, number] => [x + Math.sin((i * 4 * Math.PI) / 5) * r, z - Math.cos((i * 4 * Math.PI) / 5) * r]));
+  /** Hopscotch, one and two by turns, walked away from whoever comes. */
+  const hop = (x: number, z: number) => {
+    let at = z;
+    for (const [i, two] of [false, false, true, false, true, false].entries()) {
+      ink(i);
+      for (const dx of two ? [-1.3, 1.3] : [0]) c.strokeRect(x + dx - 1.2, at - 2.4, 2.4, 2.4);
+      at -= 2.5;
+    }
+    ink(1);
+    ring(x, at - 1.4, 1.5);
+  };
+  if (street === "hoops") {
+    hop(4.4, 22);
+    ink(0);
+    ring(-4, 6, 3.4);
+    path([-4, 2.6], [-4, 9.4]);
+    ink(3);
+    star(-1, 15, 2);
+    ink(1);
+    sun(9, 18, 1.4);
+  } else if (street === "gym") {
+    hop(-3.6, 18);
+    // A ladder for quick feet.
+    ink(1);
+    for (let z = 4; z >= -12; z -= 2) path([3, z], [6.4, z]);
+    path([3, 4], [3, -12]);
+    path([6.4, 4], [6.4, -12]);
+    ink(2);
+    ring(1, -20, 2.6);
+    ink(3);
+    star(7, 16, 1.8);
+  } else {
+    // A play drawn big: our crosses, their rings, and where each one runs.
+    for (const x of [-5, -1.5, 2, 5.5]) {
+      ink(0);
+      path([x - 0.9, 16.1], [x + 0.9, 17.9]);
+      path([x + 0.9, 16.1], [x - 0.9, 17.9]);
+      ink(3);
+      ring(x, 11, 1.1);
+    }
+    ink(1);
+    path([-5, 15], [-5, 6], [-1, 0]);
+    path([-2.2, 0.2], [-1, 0], [-1.2, 1.4]);
+    path([5.5, 15], [5.5, 4]);
+    path([4.6, 5.2], [5.5, 4], [6.4, 5.2]);
+    ink(2);
+    sun(-8, 22, 1.4);
+  }
+  c.restore();
+}

@@ -24,6 +24,7 @@ import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
+import { chalkFront, FRONT_WHO, streetFront } from "./street-front";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
 const R = Math.PI / 2;
@@ -437,6 +438,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
+  await streetFront(k, "hoops", rest);
+  figures.push(...FRONT_WHO.hoops);
   const made = await finishPlace(k, {
     keep,
     aniso: o.aniso,
@@ -452,6 +455,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
         crossing(c, -34);
         crossing(c, -110);
         word(c, "HOOPS ST", 0, -20, 19, 8);
+        chalkFront(c, "hoops");
         middle(c, 0, -60, 8.6);
         chevrons(c, -103);
         // A ball's own path: footprints of paint from the gate to the Cage.
@@ -668,6 +672,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
+  await streetFront(k, "gym", rest);
   doors(k, k.D, GYM_DOORS, night);
   gymFine(k.U);
   closeStart(k, 26);
@@ -738,6 +743,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       ["shopkeeper", -20.6, -88, R, 0.5],
       // Coming out, arms folded: he sat this one out.
       ["painter", 23, -38.6, -R + 0.4, 2],
+      ...FRONT_WHO.gym,
     ],
     folk,
     walks,
@@ -766,6 +772,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
         c.restore();
         // (Worn through where the tyres and the shoes go.)
         word(c, "GYM ST", 0, -108, 18, 8);
+        chalkFront(c, "gym");
         c.fillStyle = "rgba(59,53,51,0.55)";
         for (let i = 0; i < 260; i++) c.fillRect(-13 + r() * 26, -88 + r() * 86, 0.4 + r() * 2.2, 0.3 + r() * 1.6);
         crossing(c, -132);

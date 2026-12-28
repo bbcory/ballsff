@@ -823,8 +823,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
 
   await rest();
   // ── the street's own things ─────────────────────────────────────────────
-  // (Up the street from the drop, so that from the corner it never stands in front of it.)
-  post(-13.2, 4, 1);
+  // (Its arm toward the houses: over the road its head hung before DRIP SHOP's blue drop, from the start and from the crossing.)
+  post(-13.2, 4, -1);
   // One on Gull Lane, by the tram's rails: after dark the lane is somewhere, not a black gap.
   post(-46, -73, 1, true);
   post(13.2, -46, -1);

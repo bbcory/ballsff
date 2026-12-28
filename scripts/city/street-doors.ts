@@ -7,6 +7,7 @@ import type * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import type { Atlas, Faces, UV, V3 } from "./corner-kit";
 import { HAND, rr, SIGN, text, type walls, worn } from "./corner-paint";
+import { glassed } from "./window-glass";
 import { c3, sub } from "./street-kit";
 
 /** What a door is built with: any street's own kit. `G` draws from the sheet the pictures are in. */
@@ -140,13 +141,18 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   c.rect(wx, wy, ww, wh);
   c.clip();
   wares(c, s.in, wx + 4, wy + 2, ww - 8, wh);
-  c.fillStyle = "rgba(255,255,255,0.22)";
-  c.beginPath();
-  c.moveTo(wx + 12, wy);
-  c.lineTo(wx + 34, wy);
-  c.lineTo(wx, wy + 74);
-  c.lineTo(wx, wy + 40);
-  c.fill();
+  glassed(c, wx, wy, ww, wh, "#8a5a3c");
+  // On the ledge, three large things: a plant in its pot, a ball, a box.
+  const floor = wy + wh - 13;
+  const disc = (px: number, py: number, r: number, ink: string) => ((c.fillStyle = ink), c.beginPath(), c.arc(px, py, r, 0, 7), c.fill());
+  c.fillStyle = "#b5633f";
+  c.fillRect(wx + 8, floor - 16, 18, 16);
+  disc(wx + 17, floor - 23, 11, "#4f9444");
+  disc(wx + 48, floor - 11, 12, "#e8803a");
+  c.fillStyle = "#f4f4f0";
+  c.fillRect(wx + 67, floor - 20, 22, 20);
+  c.fillStyle = s.wood;
+  c.fillRect(wx + 67, floor - 13, 22, 4);
   c.restore();
   g.fillStyle = "#c0c0c0";
   g.fillRect(wx, wy, ww, wh);
