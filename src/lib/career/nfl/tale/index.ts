@@ -18,6 +18,7 @@ import { FRIEND_LATER } from "./friend-later";
 import { namesFor } from "./names";
 import { QUIET } from "./quiet";
 import { RIVAL_MOMENTS } from "./rival";
+import { ROOKIE, ROOKIE_LATER } from "./rookie";
 
 const person = (id: string, name: string, close: number, respect: number, where: TalePerson["where"]): TalePerson => ({ id, name, close, respect, where, memory: [] });
 
@@ -31,6 +32,9 @@ export function people(save: CareerSave): TalePerson[] {
     person("friend.mom", n.mom, 5, 5, "home"),
     person("dunn", n.dunn, 0, 3, "other"),
     person("coach.hs", coach, 3, 3, "team"),
+    // (The rookie season's own people: rookie.ts.)
+    ...([["crandall", "Crandall"], ["sut", "Sut"], ["mulgrew", "Coach Mulgrew"], ["hollings", "Coach Hollings"], ["mari", "Mari"], ["harold", "Harold"]] as const).map(([id, name]) => person(id, name, 3, 3, "team")),
+    ...([["lou", "Lou"], ["barber", "The barber"], ["chair", "Chair Two"]] as const).map(([id, name]) => person(id, name, 3, 3, "home")),
   ];
 }
 
@@ -47,4 +51,4 @@ export function feeling(tale: TaleState): Partial<Record<Role, number>> {
   return { ...(f ? { friend: clamp((f.close - 3) * (f.close >= 3 ? 12 : 30) + (f.silent ? -30 : 20)) } : {}), ...(r ? { rival: clamp((r.close - 3) * 14) } : {}) };
 }
 
-export const PACK: TalePack = { people, moments: [...FIVE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling };
+export const PACK: TalePack = { people, moments: [...FIVE, ...ROOKIE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: ROOKIE_LATER };

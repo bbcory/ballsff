@@ -2,6 +2,7 @@
  * Career · Football, the new story: the doors from a scene into the career (`TalePack.world`). Each takes a save and gives back the changed one.
  * A door that has nothing to do gives the save back as it was, so a late or a repeated answer can't break anything. Pure.
  *
+ * arcade           this career was made with the arcade look
  * begin            the friend and the fast sophomore are on the team (safe to call twice; scene 1 calls it as well)
  * friend.bond n    the teammate the world follows moves with the story's closeness (one point = ten)
  * friend.star      half a star
@@ -51,6 +52,9 @@ function open(w: NflWorld, s: CareerSave, name: string, value: Say, facts: Fact[
   const t = w.tale!, f = friendIn(w), r = rivalIn(w), hs = w.stage === "hs" ? w.hs : undefined;
   const say = (g: NonNullable<typeof f>, x: string) => void g.log.push({ season: w.year, t: x });
   switch (name) {
+    case "arcade":
+      t.arcade = true;
+      return true;
     case "friend.bond":
       if (!f) return false;
       f.bond = clamp(f.bond + Number(value ?? 0) * 10, 0, 100);

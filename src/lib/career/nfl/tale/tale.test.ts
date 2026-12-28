@@ -315,7 +315,7 @@ describe("the pack", () => {
     }
   });
   it("reads every mark it sets somewhere else, or says who will", () => {
-    const src = ["five", "friend-later", "rival", "read"].map((f) => readFileSync(`src/lib/career/nfl/tale/${f}.ts`, "utf8")).join("\n");
+    const src = ["five", "rookie", "friend-later", "rival", "read"].map((f) => readFileSync(`src/lib/career/nfl/tale/${f}.ts`, "utf8")).join("\n");
     const set = new Set(PACK.moments.flatMap((m) => [...(m.do ?? []), ...(m.choices ?? []).flatMap((c) => c.do ?? [])]).flatMap((e) => ("mark" in e ? [e.mark] : [])));
     const read = [...set].filter((m) => new RegExp(`(has|echo)\\([^)]*"${m.replace(".", "\\.")}"`).test(src));
     expect([...set].filter((m) => !read.includes(m) && !PACK.later?.[m])).toEqual([]);
