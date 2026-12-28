@@ -77,7 +77,7 @@ const SHADE: Three = [0.7, 0.66, 0.94];
  */
 const LAST = typeof location === "undefined" || new URLSearchParams(location.search).get("last") !== "0";
 export const highSun = (l: DayLook): number => (LAST ? step(0.5, 1, l.sun) * (1 - Math.min(1, l.n * 2)) * (1 - Math.min(1, l.glow * 2)) * (1 - (l.gray ?? 0)) : 0);
-const HIGH = { shade: [3.6, 2.75, 1.6] as Three, walls: [0.96, 1.08, 1.26] as Three, people: 1.5 };
+const HIGH = { shade: [3.6, 2.75, 1.6] as Three, walls: [0.94, 1.1, 1.4] as Three, people: 1.5 };
 /** The color of what the sun doesn't reach: the hour's own, and in the evening (and a little in the morning) the sky's. Gone before the lamps' night takes over. */
 export function shadeTint(l: DayLook): Three {
   const k = l.glow * (l.morning ? 0.5 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
@@ -100,6 +100,8 @@ export const daylight = {
   lamps: { value: 0 },
   tint: { value: new THREE.Vector3(1, 1, 1) },
   gold: { value: 0 },
+  /** How high the sun is, 0 to 1 (`highSun`): the road's light is whiter then and its shadows are lighter. */
+  high: { value: 0 },
   look: lookAt(12),
   /** Told every time the numbers have moved. Whoever goes away takes himself off. */
   told: new Set<(l: DayLook) => void>(),
@@ -116,7 +118,7 @@ export function setDay(l: DayLook): void {
   const cool = shadeTint(l), calm = l.glow * (l.morning ? 0.4 : 1) * Math.max(0, 1 - 2 * l.n);
   DUSK.shade.value.set(cool[0] / l.tint[0], cool[1] / l.tint[1], cool[2] / l.tint[2]);
   DUSK.walls.value.set(1 - 0.24 * calm, 1 - 0.2 * calm, 1 - 0.1 * calm);
-  const high = highSun(l), up = (v: number) => 1 + (v - 1) * high;
+  const high = (daylight.high.value = highSun(l)), up = (v: number) => 1 + (v - 1) * high;
   DUSK.shade.value.set(DUSK.shade.value.x * up(HIGH.shade[0]), DUSK.shade.value.y * up(HIGH.shade[1]), DUSK.shade.value.z * up(HIGH.shade[2]));
   DUSK.walls.value.set(DUSK.walls.value.x * up(HIGH.walls[0]), DUSK.walls.value.y * up(HIGH.walls[1]), DUSK.walls.value.z * up(HIGH.walls[2]));
   for (const f of daylight.told) f(l);
