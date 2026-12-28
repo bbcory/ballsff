@@ -70,6 +70,8 @@ describe("a new career of the arcade look", () => {
     expect(starsAt(b.s)).toBeLessThan(two);
     expect(W(a.s).hs.offers.length).toBeGreaterThanOrEqual(W(b.s).hs.offers.length + 5);
     expect([a.s.player.origin, b.s.player.origin]).toEqual(["bluechip", "smalltown"]);
+    // (Nobody is left without a school.)
+    expect(W(b.s).hs.offers.length).toBeGreaterThan(0);
     expect(a.s.story.followers).toBeGreaterThan(b.s.story.followers * 4);
     // Said once, with the result.
     expect(a.notes.filter((x) => /-star now\.$/.test(x))).toEqual(["Blue chip: Two big nights. You're a five-star now."]);

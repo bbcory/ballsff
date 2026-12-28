@@ -73,8 +73,12 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 }
 
 export const OFFER_AT = 62;
-/** Nobody who isn't on a list yet has an offer; the fewer stars, the surer a school has to be of him. */
-const offerAt = (w: NflWorld, hs: HsState) => (w.origin !== OPEN ? OFFER_AT : w.prospect ? OFFER_AT + clamp(4 - hs.stars, 0, 1.1) * 6 : Infinity);
+/** Nobody picked where he comes from: how many schools have offered after his last high school game, by his stars, from those that want him most. */
+const OFFERS = [0, 0, 2, 6, 11, 16];
+/** None before his first game, half of them after it; a camp can bring one more. */
+const offersDue = (w: NflWorld, hs: HsState) => (w.prospect ? Math.round(OFFERS[starsShown(hs.stars)]! * (hs.run.games.every((g) => g.res) ? 1 : 0.5)) + (hs.camps?.length ?? 0) : 0);
+/** A school that isn't interested at all doesn't offer because the number says so. */
+const SOME = 35;
 /** Interest at his own level, and how far below it schools still offer (program-pull points). */
 const BASE = 46;
 /** How much a school's need at his position moves its interest: most schools that offer need the spot. */
@@ -115,11 +119,17 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       continue;
     }
     hs.interest[s.ab] = v;
-    if (v >= offerAt(w, hs) && !hs.offers.includes(s.ab)) {
+    if (w.origin !== OPEN && v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
       fresh.push(s.ab);
     }
   }
+  if (w.origin === OPEN)
+    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+      if (v < SOME || hs.offers.length >= offersDue(w, hs)) break;
+      hs.offers.push(ab);
+      fresh.push(ab);
+    }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
   // Best programs first.
