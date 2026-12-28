@@ -145,6 +145,12 @@ function car(add: Add, color: string): void {
   // The windscreen and the back window lie on the cabin's two slopes.
   for (const [z, y, a, out] of [[-1.93, 3.62, 0.82, -1], [4.6, 3.55, -0.62, 1]] as const)
     add(new THREE.BoxGeometry(4.5, 1.6, 0.12), GLASS, 0, y + Math.abs(Math.sin(a)) * 0.04, z + out * Math.cos(a) * 0.04, undefined, new THREE.Matrix4().makeRotationX(a), PANE);
+  // Two streaks of sky across each of those two panes: what says glass from across the street.
+  for (const [z, y, a, out] of [[-1.93, 3.62, 0.82, -1], [4.6, 3.55, -0.62, 1]] as const) {
+    const lie = (x: number, w: number) => add(new THREE.BoxGeometry(w, 1.45, 0.06), "#eaf7ff", x, y + Math.abs(Math.sin(a)) * 0.11, z + out * Math.cos(a) * 0.11, undefined, new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)), 0.7);
+    lie(-0.95, 0.5);
+    lie(-0.15, 0.17);
+  }
   for (const s of [-1, 1]) {
     // The darker lower half, between the arches.
     add(chunk(0.14, 0.8, 4.5, 0.06), dark, s * 3, 1.45, 0, undefined, undefined, 0.3);
