@@ -56,37 +56,37 @@ export const STREET_VOICES: readonly StreetVoice[] = [
   {
     id: "city-barber", name: "Cass", at: "the barber, in the door of Fresh Cuts, clippers off",
     lines: {
-      day: ["Okay, who did that to your head?", "Sit, I'm not cutting, I'm just looking. All right, I'm cutting."],
-      night: ["Chair's open, if you're brave.", "Before a game everybody wants the same cut, and after it they all want their hair back."],
-      win: ["There's my star. Don't you touch that hair!", "Good game! I watched it in my mirror, so as far as I know you went left all night."],
-      loss: ["New week, new cut. Come on.", "I've cut hair after every kind of night, and it grows back the same. So will you."],
+      day: ["Whoa. Who did that to your head?", "Sit down, I'm only looking. Okay, I'm cutting. You weren't gonna walk around like that."],
+      night: ["Chair's open! You scared?", "A man just showed me a picture of a movie star. I said sir, I've got clippers, I don't have miracles."],
+      win: ["There he is! Don't you touch that hair!", "I watched you in the mirror, so I thought you went left all night. You didn't, did you? Junie's been yelling at me."],
+      loss: ["Uh-uh, get that face in this chair.", "I'm not gonna talk about the game. I'm gonna talk about your neckline, which lost worse than you did."],
     },
   },
   {
     id: "city-drip", name: "Dot", at: "the keeper, at the counter of Drip Shop, folding",
     lines: {
-      day: ["New rail's out. Don't you touch the white!", "My sister did the window and I did everything else. Doesn't say that anywhere, does it?"],
-      night: ["We close when the new stuff runs out.", "Try it on in here, then step outside. I swear it's two different shirts."],
-      win: ["You wore one of ours, I saw!", "People keep asking for what you had on. I told 'em it's the player, and they took the shirt."],
-      loss: ["Well, the fit was good at least.", "Nobody ever lost a game 'cause of a jacket. Come on in anyway."],
+      day: ["Ooh, wash your hands before you touch that!", "Do you like the window? My sister did it. You can say no, I've been waiting all day for somebody to say no."],
+      night: ["I'm closing! Okay, what do you need?", "Try it on, then go stand under the streetlight. No, go. It's a whole different color out there, I'm not kidding."],
+      win: ["You wore our shirt! I screamed!", "Three people came in asking for it. I told the first one it sold out, and it hadn't. Now it has."],
+      loss: ["Hey. You still looked good out there.", "Don't you dare blame the jacket. Come in, we'll find you something for next time and you can blame that."],
     },
   },
   {
     id: "city-busker", name: "The busker", at: "on a crate by the tram stop, guitar",
     lines: {
-      day: ["I take requests. Just not that one.", "I know four songs, man. I switch up the order so it feels like eight."],
-      night: ["This one's for your walk home.", "The night crowd claps off the beat, so I've started playing to them."],
-      win: ["Hey! I wrote you a verse. It's short.", "A win's only three chords, anybody can play it. Sit down, I'll show you."],
-      loss: ["All right, we'll do a slow one.", "I only know one sad song and the dog can't stand it, so here's a happy one, slow."],
+      day: ["Hey, hold up, I need an opinion!", "I played that one three times today. Can you tell? The lady with the plant can tell."],
+      night: ["Walking home? I got you, hang on.", "That guy over there's been clapping wrong for an hour. I can't stop him, so now that's how the song goes."],
+      win: ["You won! I already wrote you a verse!", "I need something that rhymes with your name. You got anything? No? Okay, it's gonna be a short song."],
+      loss: ["Aw, man. You want the slow one?", "I'd do the sad song, but that dog's right there and he hates it. So you're getting the happy one, real slow."],
     },
   },
   {
     id: "city-amos", name: "Coach Amos", at: "at the court's gate, keys on a rope",
     lines: {
-      day: ["Gate's open, I swept. Go on.", "I coached your coach, you know. He didn't listen to me either."],
-      night: ["Lights go off at ten. I don't.", "Next is whoever's standing there when I look up. I'm old, so I look up real slow."],
-      win: ["Saw you out there.", "Now that was a game. Do it again and I might start writing it down in ink."],
-      loss: ["Saw that one too. Come sit a minute.", "You lose it in the second quarter and don't find out till the fourth. Most things are like that. Go home."],
+      day: ["Hey! You shooting or just walking by?", "I coached your coach, you know that? He didn't listen either, and look, he turned out all right. Mostly."],
+      night: ["You're still out here? Does your dad know?", "I gotta lock up at ten. All right, ten more shots, but I'm counting 'em."],
+      win: ["Hey, I saw you! That was you, right?", "I stood up! My knees hate you right now. Do that again Friday and I'll stand up again."],
+      loss: ["Tough one. Come here, sit a minute.", "We lost that one in the second quarter, you know that, right? Nobody got back on defense. Get some sleep, we'll work on it."],
     },
   },
   {
