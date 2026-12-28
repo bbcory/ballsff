@@ -44,6 +44,20 @@ export class Keeper {
     this.wantedAt = this.w.now();
   }
 
+  /**
+   * Built ahead, while a page loads: building the engine can hold the page for a second or more, and a tap must not pay for it. It sleeps until a tap
+   * wakes it (an iPhone lets one be built without a finger, and be woken only by one).
+   */
+  ready() {
+    if (this.ctx) return;
+    try {
+      this.ctx = this.w.make();
+      this.rest();
+    } catch {
+      this.ctx = null;
+    }
+  }
+
   /** A finger was lifted, a mouse or a key pressed: what a phone takes for a person's say-so. */
   tap() {
     const t = this.w.now();

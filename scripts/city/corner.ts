@@ -815,6 +815,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     him(me.x, y, me.z);
     treads(u, went, dt, false);
     sound.where(me.z);
+    sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
     ghostAt(me.x, y, me.z);
     // (People never move the camera, they thin away: ghost.ts. Only houses and things bring it nearer.)
