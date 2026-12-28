@@ -360,7 +360,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
-    // (Nobody sits before a bar: twelve seconds in, the town opens with whoever is made, and the others come when they are.)
+    // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
     await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
