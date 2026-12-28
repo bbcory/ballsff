@@ -35,6 +35,7 @@ const own: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain
 const started = performance.now(), stats: Record<string, number | string> = {};
 if (!(window as { STATS?: unknown }).STATS) Object.assign(window, { STATS: stats });
 const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
+r.debug.checkShaderErrors = false;
 r.toneMapping = THREE.ACESFilmicToneMapping;
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball"), loadStreet(1, [...new Set([own, ...PAIRS.map((_, i) => feet(own, i))].flatMap(piecesOf))]).then(loadPrints)]);

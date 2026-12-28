@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped } from "./says-at";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, offFace, placed, tapped } from "./says-at";
 import { BOUNDS } from "./walk-map";
 import { SHOP } from "./drip-shop";
 
@@ -59,5 +59,20 @@ describe("who says something as he walks by", () => {
       expect(z).toBeGreaterThan(BOUNDS.z0);
     }
     for (const [x, , z] of Object.values(SAY_IN_SHOP)) expect(x > SHOP.bounds.x0 && x < SHOP.bounds.x1 && z > SHOP.bounds.z0).toBe(true);
+  });
+});
+
+describe("a bubble and his face", () => {
+  const face = [400, 150, 460, 230] as const;
+  const over = ([x, y]: [number, number], w: number, h: number) => x + w / 2 > face[0] && x - w / 2 < face[2] && y > face[1] && y - h < face[3];
+  it("never lies over it, and stays on the screen", () => {
+    for (let x = 40; x <= 834; x += 13)
+      for (let y = 90; y <= 390; y += 11)
+        for (const w of [28, 120, 240]) {
+          const at = offFace([x, y], w, 50, face, 874);
+          expect(over(at, w, 50)).toBe(false);
+          if (!over([x, y], w, 50)) expect(at).toEqual([x, y]);
+          else expect(at[0] - w / 2).toBeGreaterThanOrEqual(0);
+        }
   });
 });
