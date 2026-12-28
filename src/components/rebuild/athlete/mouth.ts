@@ -130,10 +130,16 @@ export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and ro
   col *= 1.0 - 0.30 * front * exp( - pow( ( myL + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
   col *= 1.0 - 0.78 * front * aa( abs( my ) - ( 0.00085 + 0.0004 * moodL.w ) * ( 1.0 - 0.55 * ml ) * thin - 0.00025 * soft * thin ) * thin * ( 1.0 - 0.3 * soft ) * step( ml, 1.0 ) * ( 1.0 - opened );
   col *= 1.0 - 0.34 * ( 1.0 - 0.85 * soft ) * ( 1.0 - round_ ) * front * exp( - pow( ( ax - mw - 0.0008 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 - 0.0035 * mCurve ) / 0.0026, 2.0 ) );
+  // (On darker skin a small round mouth was one brown smudge: it gets a rosier lip all round it, a redder inside and its tongue.)
+  float dk = smoothstep( 0.45, 0.14, dot( toneC, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * round_;
+  if ( dk > 0.0 ) {
+    float r = length( vec2( ax / ( mw + 0.0044 ), my / ( 0.5 * mOpen * 0.0172 + 0.0044 ) ) );
+    col = mix( col, mix( lipC, vec3( 0.46, 0.13, 0.13 ), 0.5 ), 0.8 * dk * front * smoothstep( 1.08, 0.86, r ) * ( 1.0 - hole ) );
+  }
   float toothK = 0.0;
   if ( hole > 0.0 ) {
     // Inside: dark, the tongue low down, and the upper teeth under the upper lip.
-    float d = -myU / max( gap, 0.0001 ); vec3 in_ = mix( vec3( 0.10, 0.018, 0.018 ), vec3( 0.42, 0.10, 0.10 ), smoothstep( 0.55, 0.85, d ) * smoothstep( 0.95, 0.35, ml ) * ( 1.0 - 0.8 * round_ ) );
+    float d = -myU / max( gap, 0.0001 ); vec3 in_ = mix( mix( vec3( 0.10, 0.018, 0.018 ), vec3( 0.13, 0.014, 0.020 ), dk ), mix( vec3( 0.42, 0.10, 0.10 ), vec3( 0.52, 0.12, 0.13 ), dk ), smoothstep( 0.55 + 0.08 * dk, 0.85, d ) * smoothstep( 0.95, 0.35, ml ) * ( 1.0 - 0.8 * round_ * ( 1.0 - dk ) ) );
     float tooth = aa( - myU - 0.0021 * min( 1.0, mOpen * 2.2 ) ) * step( ml, mix( 0.9, 0.7, round_ ) ) * smoothstep( 0.15, 0.5, mTeeth );
     in_ = mix( in_, vec3( 0.86, 0.84, 0.80 ) * ( 1.0 - 0.25 * ml * ml ), tooth );
     col = mix( col, in_, hole ); toothK = tooth;
