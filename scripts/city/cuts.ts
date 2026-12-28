@@ -45,7 +45,7 @@ export const cutsAhead = (wear: Outfit): void => void loadFull([0], piecesOf(wea
  * `tale`: a scene of his career that is told first (cuts-tale.ts), and what he answers; `soap`: the word is on the mirror from another day.
  * `own`: his own player, face and clothes; without it a plain one.
  */
-export async function freshCuts(host: HTMLElement, out: (me?: { hair: string; beard: string }) => void, has: { hair?: string; beard?: string } = {}, more: { tale?: { show: TaleShow; said(pick: string): void } | null; soap?: boolean; own?: { look?: LookPatch | undefined; wear: Outfit } | undefined } = {}): Promise<() => void> {
+export async function freshCuts(host: HTMLElement, out: (me?: { hair: string; beard: string }) => void, has: { hair?: string; beard?: string } = {}, more: { tale?: { show: TaleShow; said(pick: string): void } | null; soap?: boolean; own?: { look?: LookPatch | undefined; wear: Outfit } | undefined; seen?: () => boolean } = {}): Promise<() => void> {
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none";
 const sh = shell.attachShadow({ mode: "open" });
@@ -509,15 +509,21 @@ const finer = async () => {
   self = next;
   busy = false;
 };
+const unseen = () => !!more.seen && !more.seen();
 if (still) await poster();
-else {
-  void finer().catch(() => (busy = false));
-  void poster().catch(() => undefined);
-}
+else
+  void (async () => {
+    // (Made ahead: what draws the pictures on the buttons waits until he is in, or it would hold his walk.)
+    while (unseen() && !left) await wait(100);
+    if (left) return;
+    void finer().catch(() => (busy = false));
+    void poster().catch(() => undefined);
+  })();
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (unseen()) return void (left || requestAnimationFrame(frame));
   spin += (want - spin) * Math.min(1, dt * 10);
   if (told && !mine) {
     told.step(dt);
