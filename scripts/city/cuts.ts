@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { myOutfit } from "@/components/park/clothes/mine";
 import { piecesOf } from "@/components/park/clothes/wear";
 import { loadFull, person } from "./full";
 import { roomCover, roomShaders } from "./room-ready";
@@ -48,7 +49,8 @@ const me = { hair: "curls", beard: "none", ...has };
 const you = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
-  day: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]), night: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]),
+  // (What you walk the street in, not a shirt of the room's own.)
+  day: myOutfit(), night: myOutfit(),
   pose: "b_sit", pack: "nba-offball", holds: null,
 });
 const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
