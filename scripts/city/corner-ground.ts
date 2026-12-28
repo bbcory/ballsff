@@ -346,6 +346,13 @@ function painting(p: GroundPlan): Atlas {
 }
 
 /** The ground's light: lamp pools in color, and how deep in shadow each spot is by day in the fourth channel. */
+/** The same two sheets at half the width and height (the light is all soft pools and soft shadow). */
+function halfOf(a: Atlas): Atlas {
+  const small = new Atlas(a.w / 2, a.h / 2);
+  for (const [from, to] of [[a.cv, small.cv], [a.gv, small.gv]] as const) to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+  a.cv.width = a.gv.width = 1;
+  return small;
+}
 function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A: Area = AREA): Atlas {
   const a = new Atlas(1024, 1024);
   a.slot(1024, 1024, (c, g) => {
@@ -787,7 +794,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   await rest();
   const paint = await sheetOf(a, keep, aniso, rest);
   await rest();
-  const b = lighting(p, A);
+  const b = halfOf(lighting(p, A));
   await rest();
   const light = await sheetOf(b, keep, 1, rest);
   // (Light and the stuff it lies on are numbers, not colors.)
