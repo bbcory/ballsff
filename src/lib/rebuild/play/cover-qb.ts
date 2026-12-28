@@ -32,7 +32,7 @@ export const READS = {
   /** STAYING WITH HIM IS WORTH SOMETHING BY ITSELF. Nothing pressed, and so near the man and the ball as it comes down (yards): then his hand goes up on its own, a little late (seconds before it is
    *  there), so often (against the level 0 and 1). It only ever knocks it away: to hold on to it he has to press himself, and in time. */
   own: { near: 3.8, ball: 4.2, at: 0.24, often: [0.6, 1], reach: 1.8 },
-  /** Somebody's very first balls: a man counts as open only from here on, so the passer holds it longer. */
+  /** Somebody's very first balls: a man counts as open only from here on, so the passer holds it longer; and then he always puts it up, never away: there is a ball to go up for. */
   gentle: 4.6,
 } as const;
 
@@ -89,7 +89,7 @@ export class CoverQb extends CoverOne {
     if (saw > (this.gentle ? READS.gentle : READS.open)) return void ((this.reads = "threw"), this.toss());
     if (this.reads === "looks") (this.reads = "holds"), this.free.events.push(`holds:${this.qb.id}`);
     if (this.held < READS.waits) return;
-    if (saw > (this.gentle ? READS.last : READS.easy + (READS.last - READS.easy) * this.level)) return void ((this.reads = "threw"), this.toss());
+    if (saw > (this.gentle ? -9 : READS.easy + (READS.last - READS.easy) * this.level)) return void ((this.reads = "threw"), this.toss());
     this.away();
   }
   /** Held, he runs on as he broke; but not into the passer, and not out of the field. */
