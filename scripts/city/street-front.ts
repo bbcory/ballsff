@@ -69,7 +69,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
 export type Who = [string, number, number, number, number, ("sitB" | "fold" | "pocket" | "film")?];
 export const FRONT_WHO: Record<Street, readonly Who[]> = {
   hoops: [
-    ["shopkeeper", 14.9, 0.5, 6, -Math.PI / 2, "pocket"],
+    ["shopkeeper", 14.6, 0.5, 10.4, -0.5, "pocket"],
     ["student", 20.4, 0.25, 11.6, 0, "sitB"],
     ["mother", 20.4, 0.25, 0.4, Math.PI, "sitB"],
   ],
