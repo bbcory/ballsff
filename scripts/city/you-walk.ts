@@ -34,13 +34,20 @@ export interface Seat {
 export const FEET = { under: 0.7, half: 0.31 };
 /** His middle, feet up. */
 const MID = 3.3;
+/** The screen's width over its height (a test names its own; with no screen, a phone lying down). */
+const screen_ = (): number => (typeof window === "undefined" || !window.innerHeight ? 2 : window.innerWidth / window.innerHeight);
+/**
+ * How much of a wide screen's way of standing this screen takes: 1 sideways, 0 upright. Upright the picture is a third as wide (17 degrees to each
+ * side on a phone), and a camera that stands to his side loses half of him off the edge: there it stands straight behind him.
+ */
+export const wideness = (shape: number): number => Math.min(1, Math.max(0, (shape - 0.6) / 0.7));
 /**
  * Where the camera stands for how far back: behind him and a little to his right. A wall that will not have it there makes it slide along the
  * wall, never nearer than where all of him is in the picture. `moved`: how far the wall has put it from where it wanted to be.
  */
-export function standAt(x: number, z: number, yaw: number, back: number, seat: Seat): { cx: number; cz: number; moved: number } {
+export function standAt(x: number, z: number, yaw: number, back: number, seat: Seat, shape = screen_()): { cx: number; cz: number; moved: number } {
   const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
-  const side = CAM.side * (0.45 + 0.55 * (back / CAM.back));
+  const side = CAM.side * (0.45 + 0.55 * (back / CAM.back)) * wideness(shape);
   const [wx, wz] = [x - fx * back - fz * side, z - fz * back + fx * side];
   let [cx, cz] = seat.hold(wx, wz, x);
   const moved = Math.hypot(cx - wx, cz - wz);
@@ -63,20 +70,22 @@ export function standAt(x: number, z: number, yaw: number, back: number, seat: S
   return { cx, cz, moved };
 }
 /** The picture from there: along the player's heading; where a wall has moved the camera, turned as far as it takes to have him in it. */
-export function camOf(x: number, y: number, z: number, yaw: number, pitch: number, back: number, seat: Seat): { from: [number, number, number]; to: [number, number, number]; /** The way the picture looks: up the screen for the thumb. */ seen: number } {
+export function camOf(x: number, y: number, z: number, yaw: number, pitch: number, back: number, seat: Seat, shape = screen_()): { from: [number, number, number]; to: [number, number, number]; /** The way the picture looks: up the screen for the thumb. */ seen: number } {
   const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
   const [rx, rz] = [-fz, fx];
-  const { cx, cz, moved } = standAt(x, z, yaw, back, seat);
+  const wide = wideness(shape);
+  const { cx, cz, moved } = standAt(x, z, yaw, back, seat, shape);
   const drop = Math.tan(pitch);
   const h = Math.hypot(x - cx, z - cz);
   // (Never steeper than 35 degrees down to his chest.)
   const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0));
   // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
   const down = Math.min(0.8, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
-  const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2];
+  const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2 * wide, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2 * wide];
   // (The picture keeps his heading: it turns to him only as far as it takes to have him in it, else the same push walks another way.)
   const off_ = Math.abs(Math.atan2(Math.sin(Math.atan2(x - cx, z - cz) - yaw), Math.cos(Math.atan2(x - cx, z - cz) - yaw)));
-  const k = Math.min(1, Math.max(0, (off_ - 0.4) / 0.25));
+  // (A narrow picture has less room to the side: it turns to him sooner.)
+  const k = Math.min(1, Math.max(0, (off_ - (0.08 + 0.32 * wide)) / (0.1 + 0.15 * wide)));
   if (!k) return { from: [cx, high, cz], to: far, seen: yaw };
   const d = Math.max(0.3, h);
   const near: [number, number, number] = [cx + ((x - cx) / d) * CAM.ahead, high - ((high - y - MID) / d) * CAM.ahead, cz + ((z - cz) / d) * CAM.ahead];
@@ -99,12 +108,12 @@ export const LENS = 3;
 /** From here on it is a camera behind him; nearer is only for walls and a crowd at the lens. */
 export const FAR = 12.5;
 /** The farthest it may stand: inside the walls, nothing big between, no post or person between or at the lens. In a crowd with no such place: where the lens has the most room. */
-export function backOf(x: number, z: number, yaw: number, seat: Seat, more: readonly Post[] = []): number {
+export function backOf(x: number, z: number, yaw: number, seat: Seat, more: readonly Post[] = [], shape = screen_()): number {
   // (Those beside him, within a step, are not in the way.)
   const things = [...seat.posts, ...more].filter((p) => Math.hypot(p.x - x, p.z - z) > 2.6);
   let [best, room] = [BACKS[BACKS.length - 1]! as number, -Infinity];
   for (const back of BACKS) {
-    const { cx, cz } = standAt(x, z, yaw, back, seat);
+    const { cx, cz } = standAt(x, z, yaw, back, seat, shape);
     // (Up to a step short of him.)
     const len = Math.hypot(x - cx, z - cz) || 1;
     const [ex, ez] = [x + ((cx - x) / len) * 2.6, z + ((cz - z) / len) * 2.6];
