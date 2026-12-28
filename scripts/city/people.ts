@@ -189,7 +189,7 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "bigcurl", color: "#c9c6c0" }, beard: { style: "none", color: "#c9c6c0" }, brow: { style: 5, color: "#77726c" }, eye: "#4a7a8c", marks: { blush: 0.5 },
       },
     },
-    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", walks: 1, bow: 0.15, tilt: [0.12, 0, 0], holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
+    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", walks: 1, bow: 0.15, holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
     reach: [[0.19, 0.55, 0.17], null], tilt: [-0.06, 0.1, 0.1],
   },
 ];
