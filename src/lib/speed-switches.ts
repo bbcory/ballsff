@@ -45,8 +45,12 @@ export type SpeedSwitch = keyof typeof SPEED_SWITCHES;
 export const SPEED_SWITCH_NAMES = Object.keys(SPEED_SWITCHES) as SpeedSwitch[];
 export type SpeedModes = Record<SpeedSwitch, SpeedMode>;
 
-/** Everything starts admin-only: Cory sees it first, then turns it on for everyone or off. */
-export const DEFAULT_MODES: SpeedModes = { keepScreens: "admin", fastSignIn: "admin", lateStartup: "admin", appCache: "admin", warmTabs: "admin", quickSaves: "admin", fastLive: "admin" };
+/**
+ * On for everyone unless Site Admin says otherwise (Dec 28, 2026, Cory: "if the speed switch is better keep it on for everyone").
+ * They started admin-only on Dec 14 and ran on his account for two weeks first. A switch saved in Site Admin still wins,
+ * so any one of them can be turned back to admin-only or off there without a new build.
+ */
+export const DEFAULT_MODES: SpeedModes = { keepScreens: "everyone", fastSignIn: "everyone", lateStartup: "everyone", appCache: "everyone", warmTabs: "everyone", quickSaves: "everyone", fastLive: "everyone" };
 
 const isMode = (v: unknown): v is SpeedMode => v === "off" || v === "admin" || v === "everyone";
 

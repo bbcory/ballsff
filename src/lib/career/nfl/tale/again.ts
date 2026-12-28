@@ -3,8 +3,8 @@
  * at his position, has the job coming. Left out until the game keeps a roster line for Vickery: his being cut and his being hurt. Pure.
  */
 import type { Moment  } from "../../tale/types";
-import { a, agent, barber, byJob, chair, chapter, mulgrew, crandall, first, friendName, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick, vickeryHere, fit } from "./late";
-import { all, emory, has, him, not, saw, see } from "./read";
+import { a, barber, behind, boothOne, byJob, chair, chapter, mulgrew, crandall, first, friendName, over, grown, inChapter, sits, vickeryCould, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick, vickeryHere, fit } from "./late";
+import { all, any, emory, has, him, not, saw, see } from "./read";
 
 const scene = chapter("again");
 const summer = { for: "chapter", at: "summer" } as const;
@@ -14,20 +14,23 @@ const end = { for: "chapter", at: "end" } as const;
 const stool = has("turn.stool-by", "turn.stool-there", "turn.stool-mine");
 
 const SCENES: Moment[] = [
+  // (Nothing is said: he sits this year, and it is Vickery he sits behind.)
+  { id: "nfl.vickeryup.now", thread: "nfl.vickeryup", kind: "moment", when: "event", stage: ["pro"], if: all(grown, vickeryCould, inChapter("turn", "again")), end: "done", lines: [], do: [{ world: "league.vickery-up" }] },
   scene("fivethirty", {
     tag: summer, place: "locker", title: "The first sentence", if: has("name.drafted-yes", "name.drafted-coach", "name.drafted-not"),
     lines: [
       ...first("said",
         iff(has("name.drafted-yes"), vick("Five thirty.")),
         iff(has("name.drafted-coach"), vick("I quit asking Mulgrew. I'm asking you.")),
-        vick("You said ask when I wasn't after your job. I'm not after it. I've got it.")),
-      iff(has("turn.stool-by"), see("Your stool is beside his locker. He has saved it.")),
-      iff(has("turn.stool-there"), see("He still looks over to where you sit.")),
-      iff(has("turn.stool-mine"), see("He has your old chair, and has put it back the way you had it.")),
+        iff(behind, vick("You said ask when I wasn't after your job. I'm not after it. I've got it.")),
+        vick("You said ask when I'm not after your job. I'm still after it. I'm asking anyway.")),
+      iff(all(behind, has("turn.stool-by")), see("Your stool is beside his locker. He has saved it.")),
+      iff(all(behind, has("turn.stool-there")), see("He still looks over to where you sit.")),
+      iff(all(behind, has("turn.stool-mine")), see("He has your old chair, and has put it back the way you had it.")),
     ],
   }),
   scene("level", {
-    tag: summer, place: "locker", title: "Level",
+    tag: summer, place: "locker", title: "Level", if: behind,
     lines: [
       see("The equipment room. Harold has moved Vickery's helmet to the end of the shelf where yours was, and yours one along."),
       harold("They had me move it."),
@@ -74,7 +77,8 @@ const SCENES: Moment[] = [
     lines: [parent("I froze you six containers. Does the young one have a freezer?")],
     choices: [
       a("two", "I'll take him two.", [parent("Take him three. He looks like cereal.")]),
-      a("job", "He's after my job.", [parent("Then he'll need his strength, won't he, if he's going to have it.")]),
+      a("has", "He's got my job.", [parent("I know. I've got a television."), see("A lid being pressed on."), parent("He'll still need to eat.")], undefined, { if: behind }),
+      a("job", "He's after my job.", [parent("Then he'll need his strength, won't he, if he's going to have it.")], undefined, { if: not(behind) }),
       a("sound", "Are you watching with the sound on yet?", [parent("Sometimes. On the other team.")]),
     ],
   }),
@@ -110,7 +114,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("opener", {
-    tag: { for: "chapter", at: ["open", "any"] }, place: "tunnel", title: "Say something", if: fit,
+    tag: { for: "chapter", at: ["open", "any"] }, place: "tunnel", title: "Say something", if: all(fit, behind),
     lines: [see("The tunnel. Harold checks Vickery's face mask and not yours."), vick("Say something.")],
     choices: [
       a("one", "Find one man and do one thing to him.", [vick("Which man?"), see("You pick one. He looks at him the whole anthem.")], "again.one-thing"),
@@ -123,7 +127,7 @@ const SCENES: Moment[] = [
     lines: [see("Vickery has his phone face down."), vick("Lunch came. Am I the one that pays? Nobody told me.")],
     choices: [
       a("buy", "I've got it.", [vick("Why?"), see("You think of who bought yours.")]),
-      a("agent", "Call my agent.", [vick("Your agent said I'll say the bad one now, and said it for an hour.")]),
+      a("agent", "Call my agent.", [...first("call", iff(boothOne, vick("Your agent said I'll say the bad one now, and said it for an hour.")), vick("I did. I was on hold for an hour. There's music."))]),
       a("you", "It's you.", [vick("All of it?"), see("He counts the table twice.")]),
     ],
   }),
@@ -131,16 +135,16 @@ const SCENES: Moment[] = [
     tag: { for: "person", who: "tull", at: "turn" }, kind: "phone", title: "Emory Tull", if: tullPlays,
     lines: [
       emory("We've got a young man too. He brought me a coffee. I didn't care for the way he brought it."),
-      emory("Are you being replaced? I ask because I am, and I'd like it to be both of us."),
+      emory("Are you being replaced? I ask because they tell me I am, and I'd like it to be both of us."),
     ],
     choices: [
-      a("yes", "Yes.", [emory("Oh, good."), see("A breath."), emory("I don't mean good.")]),
-      a("notyet", "Not yet.", [emory("No. You'd fight it. I've tried being charming to mine.")]),
+      a("yes", "Yes.", [emory("Oh, good."), see("A breath."), emory("I don't mean good.")], undefined, { if: behind }),
+      a("notyet", "Not yet.", [emory("No. You'd fight it. I've tried being charming to mine.")], undefined, { if: not(behind) }),
       a("june", "Come up in June.", [emory("To do what? Not compete?"), see("He is writing it down.")], "again.june"),
     ],
   }),
   scene("scoutshirt", {
-    tag: turn, place: "locker", title: "Red shirt",
+    tag: turn, place: "locker", title: "Red shirt", if: behind,
     lines: [
       see("Wednesday. You have somebody else's number on: you are playing their best man for the scout team."),
       iff(not((n) => n.tale.people["sut"]?.where === "gone"), sut("You go like this.")),
@@ -152,7 +156,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("whonow", {
-    tag: { for: "town", town: "barber" }, place: "home", title: "That's him",
+    tag: { for: "town", town: "barber" }, place: "home", title: "That's him", if: behind,
     lines: [see("Fresh Cuts. The barber has the game on, muted. It is Vickery."), chair("That's him. Now who are you?"), barber("Hold that.")],
     choices: [
       a("taught", "I taught him.", [chair("Then why's he better?")]),
@@ -161,7 +165,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("smaller", {
-    tag: { for: "town", town: "stand" }, place: "home", title: "Sandwich",
+    tag: { for: "town", town: "stand" }, place: "home", title: "Sandwich", if: behind,
     lines: [lou("The kid's done something twice. I have to put him up. I've only got so much board.")],
     choices: [
       a("down", "Take mine down.", [lou("No. I'll put him under you, in smaller.")]),
@@ -172,7 +176,7 @@ const SCENES: Moment[] = [
   scene("ladder", {
     tag: turn, place: "home", title: "The ladder",
     lines: [
-      see("Your place. Something of yours is broken. Vickery has come over without asking, and is holding a ladder you haven't gone up."),
+      see("Your place. The gutters. Vickery has come over without asking, and is holding a ladder you haven't gone up."),
       vick("Are you stopping? Everybody says."),
     ],
     choices: [
@@ -183,7 +187,7 @@ const SCENES: Moment[] = [
   }),
   scene("hisstool", {
     tag: turn, place: "locker", title: "The stool", if: not(stool),
-    lines: [see("Before a home game. His locker. You have a stool in your hand.")],
+    lines: [see("His locker, early. You have a stool in your hand.")],
     choices: [
       a("put", "Set it there and say nothing.", [see("He sits on it. He doesn't look up. That's right.")], "again.stool-his"),
       a("say", "Don't say anything about it.", [vick("About what?")], "again.stool-his"),
@@ -191,7 +195,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("hecalls", {
-    tag: turn, when: "after-game", kind: "phone", title: "Vickery", if: played,
+    tag: turn, when: "after-game", kind: "phone", title: "Vickery", if: all(played, behind),
     lines: [
       vick("I didn't call. It's been three hours. I want it noted."),
       iff(friendTalks, him("that's MY thing")),
@@ -202,7 +206,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("tellme", {
-    tag: { for: "chapter", at: "any" }, place: "locker", title: "Out of ten", if: signed,
+    tag: { for: "chapter", at: "any" }, place: "locker", title: "Out of ten", if: all(signed, behind),
     lines: [mari("Out of ten, the true one. He's starting. If he goes down it's you.")],
     choices: [
       a("true", "The true number.", [mari("Thank you. Limited.")]),
@@ -211,7 +215,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("lastfive", {
-    tag: { for: "chapter", at: ["turn", "end"] }, place: "tunnel", title: "If it gets late", if: fit,
+    tag: { for: "chapter", at: ["turn", "end"] }, place: "tunnel", title: "If it gets late", if: all(fit, behind),
     lines: [
       see("Before a late game your side has to win. Vickery is retying a shoe."),
       vick("If I'm bad today. Do you want it?"),
@@ -223,7 +227,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("benches", {
-    tag: { for: "person", who: "tull", at: ["turn", "end"], day: true }, when: "before-game", place: "tunnel", title: "Both of us", if: all(tullPlays, fit),
+    tag: { for: "person", who: "tull", at: ["turn", "end"], day: true }, when: "before-game", place: "tunnel", title: "Both of us", if: all(tullPlays, fit, sits),
     lines: [emory("We're both near the end of a bench. I've saved you a spot on mine, in case.")],
     choices: [
       a("shake", "Shake his hand.", [see("He holds it."), emory("I'm going to stop counting."), see("He doesn't.")]),
@@ -231,7 +235,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("turned", {
-    tag: { for: "person", who: "friend" }, kind: "phone", title: friendName, if: friendTalks,
+    tag: { for: "person", who: "friend" }, kind: "phone", title: friendName, if: all(friendTalks, behind),
     lines: [
       him("i'm in it. same seat"),
       him("there's a kid in front of me wearing HIM"),
@@ -243,7 +247,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("waiting", {
-    tag: { ...end, day: true }, place: "locker", title: "Exit meetings",
+    tag: { ...end, day: true }, place: "locker", title: "Exit meetings", if: over,
     lines: [
       see("Black bags. Vickery has been waiting by your locker with nothing to say for twenty minutes."),
       vick("Are you coming back? Don't say you don't know."),
@@ -255,7 +259,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("hispanel", {
-    tag: { for: "town", town: "wall", at: "summer" }, place: "home", title: "The panel", if: saw("nfl.level.a"),
+    tag: { for: "town", town: "wall", at: "summer" }, place: "home", title: "The panel", if: any(saw("nfl.level.a"), saw("nfl.knock.a"), saw("nfl.count.a")),
     lines: [painter("I only paint what happened. He's asked me if he can be in yours. Small. Holding something.")],
     choices: [
       a("stool", "A stool.", [painter("I can do a stool.")], "again.painted"),

@@ -187,7 +187,7 @@ export function payShare(save: RebuildSave, p: Player): number {
 }
 
 function holdoutChance(save: RebuildSave, p: Player): number {
-  if (!p.k || p.t < 0 || p.st !== "act" || p.ovr < 82 || p.age > 30 || p.exp < 3 || p.k.tag) return 0;
+  if (p.id === save.own || !p.k || p.t < 0 || p.st !== "act" || p.ovr < 82 || p.age > 30 || p.exp < 3 || p.k.tag) return 0;
   const share = payShare(save, p);
   if (share > 0.55) return 0;
   const tr = traitsOf(p);

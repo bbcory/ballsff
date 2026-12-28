@@ -157,7 +157,9 @@ const ask: Moment = {
   id: "nba.tay.the-first-ask", thread: T, kind: "phone", when: "between", stage: PRO, title: "Tay calling",
   if: all((n) => proYears(n) >= 4, road, calm(4)),
   lines: [
-    act("In all these years Tay has never asked you for one thing. So when the phone rings and nobody makes a joke, you stand up."),
+    ...first("asked",
+      act("In all these years Tay has asked you for one thing, and that was a title. So when the phone rings and nobody makes a joke, you stand up.", (n) => !!n.tale.seen["nba.payroll.title"]),
+      act("In all these years Tay has never asked you for one thing. So when the phone rings and nobody makes a joke, you stand up.")),
     tays("i need you to not say yes right away"),
     tays("they're closing amos's gym. it's the roof. they need somebody to stand there on the twelfth and be tall. and they need a roof"),
     ...first("old",

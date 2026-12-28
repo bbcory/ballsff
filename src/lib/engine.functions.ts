@@ -773,10 +773,14 @@ export const teamWeek = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMemberFast(data.leagueId, context.userId);
     // Shared ready-made copy (fantasy-copy.server.ts): football and daily sports alike.
-    const [{ sharedCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
-    return sharedCopy(await teamWeekCopy(data.leagueId, data.teamId, data.week));
+    // (Dec 28, 2026: the membership check, the copy's own lookups and its read all go out together. See readAhead.)
+    const member = assertMemberFast(data.leagueId, context.userId);
+    member.catch(() => null);
+    const [{ sharedCopy, readAhead }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    const ahead = readAhead("teamweek", data.leagueId, data.teamId, data.week);
+    const [spec] = await Promise.all([teamWeekCopy(data.leagueId, data.teamId, data.week), member]);
+    return sharedCopy(spec, ahead);
   });
 
 /** "What you need to win": the remaining players' season games + league scoring, loaded when the strip opens. */
@@ -812,25 +816,27 @@ export const myTeamOpen = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: mine }, sport] = await Promise.all([
-      (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId).then((t) => ({ data: t })),
-      leagueSport(data.leagueId),
-    ]);
-    let info: { week: number; season: number; weeks: number; regular?: number; first?: number; labels?: Record<number, string> };
-    if (isDailySport(sport)) {
-      const h = await import("./hoops.server");
-      info = (await h.getHoopsWeekInfo(data.leagueId)) as typeof info;
-    } else {
+    // Dec 28, 2026: these used to run one after another (membership, then team and sport, then the week, then the
+    // copy: five or six trips to the database at about half a second each). Now everything that doesn't depend on
+    // another answer goes out together, and the copy is read while its own small lookups run.
+    type Info = { week: number; season: number; weeks: number; regular?: number; first?: number; labels?: Record<number, string> };
+    const member = assertMember(data.leagueId, context.userId);
+    member.catch(() => null);
+    const [{ sharedCopy, readAhead }, { teamWeekCopy, leagueSportCached }, access] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server"), import("./team-access.server")]);
+    const sportP = leagueSportCached(data.leagueId);
+    // (Football's week, asked for before the sport is known: nearly every league is football, and for the others it is two small reads thrown away.)
+    const footballP = (async (): Promise<Info> => {
       const l = await lineups();
-      const [{ week, season }, weeks, regular] = await Promise.all([l.leagueNow(data.leagueId), l.leagueLastWeek(data.leagueId), l.leagueWeeks(data.leagueId)]);
-      info = { week: Math.min(week, weeks), season, weeks, regular, ...(await playoffWeekMeta(data.leagueId)) };
-    }
+      const [{ week, season }, weeks, regular, meta] = await Promise.all([l.leagueNow(data.leagueId), l.leagueLastWeek(data.leagueId), l.leagueWeeks(data.leagueId), playoffWeekMeta(data.leagueId)]);
+      return { week: Math.min(week, weeks), season, weeks, regular, ...meta };
+    })();
+    footballP.catch(() => null);
+    const [mine, sport] = await Promise.all([access.myTeamInLeague(data.leagueId, context.userId), sportP, member]);
+    const info: Info = isDailySport(sport as never) ? ((await (await import("./hoops.server")).getHoopsWeekInfo(data.leagueId)) as Info) : await footballP;
     const teamId = (mine?.id as string | undefined) ?? null;
     if (!teamId) return { info, teamId: null, teamWeek: null };
-    const [{ sharedCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
-    const teamWeek = await sharedCopy(await teamWeekCopy(data.leagueId, teamId, info.week));
+    const ahead = readAhead("teamweek", data.leagueId, teamId, info.week);
+    const teamWeek = await sharedCopy(await teamWeekCopy(data.leagueId, teamId, info.week), ahead);
     return { info, teamId, teamWeek };
   });
 
@@ -875,11 +881,14 @@ export const weekScoreboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMemberFast(data.leagueId, context.userId);
     // The whole-league board is the heaviest build in the app: one shared copy per
     // league and week (fantasy-copy.server.ts), shown at once while a newer one builds.
-    const [{ sharedCopy }, { boardCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
-    return sharedCopy(await boardCopy(data.leagueId, data.week));
+    const member = assertMemberFast(data.leagueId, context.userId);
+    member.catch(() => null);
+    const [{ sharedCopy, readAhead }, { boardCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    const ahead = readAhead("board", data.leagueId, null, data.week);
+    const [spec] = await Promise.all([boardCopy(data.leagueId, data.week), member]);
+    return sharedCopy(spec, ahead);
   });
 
 /** Who a team plays this week — tiny, so the matchup screen can load both sides at once. */
@@ -902,17 +911,24 @@ export const myMatchup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; week?: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMemberFast(data.leagueId, context.userId);
-    const [{ sharedCopy }, { matchupCopy, leagueSportCached }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
-    const daily = isDailySport(await leagueSportCached(data.leagueId));
-    const teamId = daily
-      ? await (await import("./hoops.server")).hoopsMyTeamId(data.leagueId, context.userId)
-      : ((await (await import("./team-access.server")).myTeamInLeague<{ id: string }>(data.leagueId, context.userId, "id"))?.id ?? null);
+    // (Dec 28, 2026: membership, sport, my team and the week go out together; the copy is read beside its own lookups.)
+    const member = assertMemberFast(data.leagueId, context.userId);
+    member.catch(() => null);
+    const [{ sharedCopy, readAhead }, { matchupCopy, leagueSportCached }, access] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server"), import("./team-access.server")]);
+    // (Football's answers, asked for before the sport is known: nearly every league is football.)
+    const footballTeam = access.myTeamInLeague<{ id: string }>(data.leagueId, context.userId, "id").then((t) => t?.id ?? null);
+    const footballWeek = data.week !== undefined ? Promise.resolve(data.week) : lineups().then((l) => l.leagueNow(data.leagueId)).then((n) => n.week);
+    footballTeam.catch(() => null);
+    footballWeek.catch(() => null);
+    const [sport] = await Promise.all([leagueSportCached(data.leagueId), member]);
+    const daily = isDailySport(sport as never);
+    const teamId = daily ? await (await import("./hoops.server")).hoopsMyTeamId(data.leagueId, context.userId) : await footballTeam;
     // Shared copy per team; someone with no team in the league gets a direct build.
     // Football keys "this week" by its number, so Tuesday's switchover never shows last week's copy.
     if (teamId) {
-      const week = data.week ?? (daily ? null : (await (await lineups()).leagueNow(data.leagueId)).week);
-      return sharedCopy(await matchupCopy(data.leagueId, teamId, week));
+      const week = data.week ?? (daily ? null : await footballWeek);
+      const ahead = readAhead("matchup", data.leagueId, teamId, week);
+      return sharedCopy(await matchupCopy(data.leagueId, teamId, week), ahead);
     }
     const res = daily
       ? await (await import("./hoops.server")).getHoopsTeamMatchup(data.leagueId, null, data.week)

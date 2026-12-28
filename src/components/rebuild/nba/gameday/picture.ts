@@ -26,6 +26,8 @@ export class Picture {
   kick = 0;
   /** false: the small passes are left out and nothing glows (the City on a slow phone). */
   glow = true;
+  /** How bright a spot must be before it starts to glow. */
+  cut = 1;
 
   /** A phone that can't keep up, in the middle of a game: no glow and no smoothed edges, but the same buffer. (Without it everything would be drawn
    *  straight onto the screen, and for that every paint in the place is built again: seconds of a game that stands still.) */
@@ -49,10 +51,10 @@ export class Picture {
     const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
     // Only what is brighter than a lit white jersey glows.
     this.pick = mat(
-      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
-      vec3 g(vec2 o) { vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(12.0)); float l = max(c.r, max(c.g, c.b)); return c * smoothstep(1.0, 1.7, l) / (1.0 + l * 0.12); }
+      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float cut;
+      vec3 g(vec2 o) { vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(12.0)); float l = max(c.r, max(c.g, c.b)); return c * smoothstep(cut, cut + 0.7, l) / (1.0 + l * 0.12); }
       void main() { gl_FragColor = vec4((g(vec2(-1.0, -1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0, 1.0))) * 0.25, 1.0); }`,
-      { t: { value: null }, px: { value: new THREE.Vector2() } },
+      { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 1 } },
     );
     this.blur = mat(
       `varying vec2 vUv; uniform sampler2D t; uniform vec2 d;
@@ -124,6 +126,7 @@ export class Picture {
       if (!this.glow) return;
       if (i === 0) {
         this.pick.uniforms["t"]!.value = from;
+        this.pick.uniforms["cut"]!.value = this.cut;
         (this.pick.uniforms["px"]!.value as THREE.Vector2).set(1 / this.size.x, 1 / this.size.y);
         this.pass(r, this.pick, a);
         from = a.texture;
