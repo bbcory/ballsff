@@ -170,7 +170,7 @@ export const COLLEGE: Scene[] = [
      ["fourth", "The fourth one wasn't on me.", [["coach", "No, it wasn't, I saw that too. So it's one less. It's still a lot, though, right?"]], rel("coach", 2), me(5)]],
     { place: "bus", rank: 2 }),
   sc("college.poscoach-birthday", "text", "posCoach", [likes("posCoach", 24), season("game.win", 5)],
-    [["posCoach", "my daughter had to write a paper called People My Dad Talks About At Dinner"],
+    [["posCoach", "my daughter had to write a school paper about all the people I talk about at dinner"],
      ["posCoach", "you're second! first is a kid from 2011 who set a hotel microwave on fire"]],
     [["first", "What do I have to do to be first?", [["posCoach", "nothing. please don't do anything"]], rel("posCoach", 7), loud(3)],
      ["what", "What do you say about me?", [["posCoach", "I don't even know, ask her. she got an A. she wrote that you \"sound like you listen\""]], rel("posCoach", 9)]],
