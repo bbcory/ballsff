@@ -127,7 +127,7 @@ const SCENES: Moment[] = [
     lines: [vick("Hey, quick question. Lunch came for the whole room and the guy's looking at me. Am I supposed to pay for that now? Nobody told me!")],
     choices: [
       a("buy", "I got it this time.", [vick("Really? How come?"), see("Somebody bought yours once. You tell him that.")]),
-      a("agent", "Call my agent, seriously.", [...first("call", iff(boothOne, vick("I did, last week. I got \"I'll say the bad one now\" and then a whole hour of the bad one.")), vick("I did, last week. I was on hold for an hour. I know that song by heart now."))]),
+      a("agent", "Call my agent, seriously.", [...first("call", iff(boothOne, vick("I did, last week. I got \"Okay, bad news first\" and then a whole hour of bad news.")), vick("I did, last week. I was on hold for an hour. I know that song by heart now."))]),
       a("you", "Yep. It's you now.", [vick("For ALL of them?"), see("He counts the table, and then he counts it again.")]),
     ],
   }),

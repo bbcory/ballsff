@@ -77,7 +77,7 @@ export const LAST: Moment[] = [
     tag: { for: "chapter", at: ["summer", "any"] }, kind: "phone", title: agentName, if: all(unsigned, unsaid),
     lines: [
       see("It's August, and no team has signed you."),
-      ...first("none", iff(boothOne, agent("I'll say the bad one now. It's the same bad one as last week. Nobody's called back.")), agent("I've called every team there is. I called one guy twice by accident, and he was really nice about it.")),
+      ...first("none", iff(boothOne, agent("Okay, bad news first. It's the same bad news as last week. Nobody's called back.")), agent("I've called every team there is. I called one guy twice by accident, and he was really nice about it.")),
       iff(has("name.asked-back"), agent("You asked me once what they could take back from you. I should've told you about this part. I'm sorry.")),
     ],
     choices: [

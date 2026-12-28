@@ -23,9 +23,9 @@ export const crandall = says("crandall"), sut = says("sut"), tull = says("tull")
 export const mulgrew = says("mulgrew"), hollings = says("hollings"), lou = says("lou"), barber = says("barber"), two = says("chair"), you = says("you"), see = says("narrator");
 /** One agent all career: the one he signed with (the person goes by that name from the day he signs, call.ts). */
 export const agent = says("agent"), agentName = (n: TaleNow) => n.tale.people["agent"]?.name ?? "Your agent";
-/** He signed with the one from the booth. Only that one has the napkin, and says the bad one first. */
+/** He signed with the one from the booth. Only that one has the napkin, and says the bad news first. */
 export const boothOne: Test = (n) => { const id = W(n).pre?.agent; return !id || id === boothAgent(W(n).seed); };
-export const bad = (t: string): TaleLine => agent((n) => (boothOne(n) ? `I'll say the bad one now. ${t}` : t));
+export const bad = (t: string): TaleLine => agent((n) => (boothOne(n) ? `Okay, bad news first. ${t}` : t));
 export const gm = says("The GM"), painter = says("The painter"), junie = says("Junie"), dooley = says("Dooley"), vickery = says("Vickery");
 
 // ---------------------------------------------------------------- the league

@@ -119,7 +119,7 @@ export const STREET_VOICES: readonly StreetVoice[] = [
   {
     id: "city-dad", name: "Dad", at: "on the way home from the boatyard, toolbox in hand (\"Mom\" where the career says so)",
     lines: {
-      day: ["Home by six, okay? Tell the fish.", "Hey, let me see those hands. Man, soft. What do they have you doing all day, just playing?"],
+      day: ["Home by six, okay? I'm not reheating it twice.", "Hey, let me see those hands. Man, soft. What do they have you doing all day, just playing?"],
       night: ["Don't wait up for me, I mean it.", "I came straight from the yard. I'll sit down when it's over. I never have yet, but I might."],
       win: ["Hey. Good game.", "I only caught the second half. Guy said the first was better, and I don't buy it."],
       loss: ["Hey. You hungry?", "Come on, get in the truck. We'll take the long way."],

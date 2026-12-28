@@ -123,7 +123,7 @@ describe("the faults of two whole careers", () => {
   });
   it("3: one agent: the one he signed with, under that name, and nobody else's sayings", () => {
     const booth = man({ agent: boothAgent(3) }), other = man({ agent: ["deal", "brand", "steady"].find((x) => x !== boothAgent(3))! });
-    expect(say(bad("It's a tryout."), booth)).toBe("I'll say the bad one now. It's a tryout.");
+    expect(say(bad("It's a tryout."), booth)).toBe("Okay, bad news first. It's a tryout.");
     expect(say(bad("It's a tryout."), other)).toBe("It's a tryout.");
     const all = YEARS.moments.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]);
     expect(all.filter((l) => /^your agent$/i.test(l.who))).toEqual([]);
