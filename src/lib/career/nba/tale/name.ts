@@ -39,7 +39,7 @@ export const NAME_MOMENTS: Moment[] = [
     place: "home", end: "counted",
     lines: [
       narr("Coral Street. The wall has what it has. A boy is standing in front of it eating cereal out of the box."),
-      ...first("q", boy("Why's there a grey one?", chose("wall.panel", "grey")), boy("Why's there all that space?")),
+      ...first("q", boy("Why's there a gray one?", chose("wall.panel", "grey")), boy("Why's there all that space?")),
     ],
     choices: [
       pick("bad", "\"I had a bad year.\"", [boy("Like how bad.")], [near(1, LOU)]),
@@ -203,7 +203,7 @@ export const NAME_MOMENTS: Moment[] = [
     ],
   }),
   scene("four", "title", "talk", "after-game", THEN, all(since("four.minutes", 0), final("me")), {
-    place: "locker", end: "title", must: true,
+    place: "locker", end: "title", must: true, hush: ["all.pro.title", "nba.pro.title"],
     lines: [
       ...first("how",
         sunny("No. No no.", (n) => sunnyHere(n) && close10(n) && stat(n, "nkLast") === 1 && stat(n, "lastIn") === 1),
@@ -223,7 +223,7 @@ export const NAME_MOMENTS: Moment[] = [
   }),
   quietly("four", "went-on", all(seen("four.minutes"), any(phase("review", "deal", "free", "summer"), since("four.minutes", 16)))),
   scene("paper", "morning", "talk", "between", part("end", { day: true, chapter: ["name", "turn", "again", "last"] }), all(thisYear("title"), over), {
-    place: "home", end: "gold", must: true,
+    place: "home", end: "gold", must: true, hush: ["nba.pro.title-day-after"],
     lines: [narr("Coral Street is under paper. Lou is sweeping around one man asleep on the curb."), lou("That's Mr. Abara from the bank. He's not usually like this."), lou("You want your sandwich?")],
     choices: [
       pick("yes", "\"Yes.\"", [narr("Lou makes it without a word and puts two on the paper.")], [near(2, LOU)]),

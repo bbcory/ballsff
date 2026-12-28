@@ -14,6 +14,8 @@ const { part, person, town } = tagsOf("again", "last");
 const CHILD = "A child you don't know", WRITER = "A writer", HERS = "A woman at a car window";
 const manager = by(MANAGER);
 const nth = (n: TaleNow) => proYears(n) + 1;
+/** Her first season on your team. */
+const fresh: Test = (n) => junieHere(n) && chair(n).jn?.s === W(n).season;
 const here: Test = junieHere, benched: Test = (n) => W(n).pro?.starter === false;
 const hers = (n: TaleNow) => stat(n, "jnPts");
 /** What she has had a night, in his games. */
@@ -34,7 +36,7 @@ export const AGAIN_MOMENTS: Moment[] = [
   scene("whosebench", "bell", "moment", "event", null, all(chapterIs("again", "last"), (n) => !!W(n).tale?.bell.lg && (bellIn(W(n))?.t ?? -3) === -3 && chair(n).bt === undefined), { must: true, end: "coach", lines: [], do: [door("bell-coaches")] }),
 
   // ================================================================ she comes
-  scene("weird", "call", "phone", "between", part(["summer", "open"]), here, {
+  scene("weird", "call", "phone", "between", part(["summer", "open"], { day: true }), fresh, {
     lines: [
       junie("Dell says you came early for him.", mark("dell-yes")), junie("Dell says you told him it was coach's business.", mark("dell-no")),
       junie("They picked me. Yours. Your team. Is that going to be weird for you?"),
@@ -45,9 +47,9 @@ export const AGAIN_MOMENTS: Moment[] = [
       pick("who", "\"Who wrote your camp letter?\"", [junie("Some guy. He didn't say I was nice.")], [near(2, JUNIE)], mark("camp-letter")),
     ],
   }),
-  scene("weird", "coat", "moment", "between", THEN, all(seen("weird.call"), mark("dell-yes"), since("weird.call", 1)), { place: "home", end: "card", lines: [narr("A card in the post, that week. A green coat, drawn in pen.")] }),
+  scene("weird", "coat", "moment", "between", THEN, all(seen("weird.call"), mark("dell-yes"), since("weird.call", 1)), { place: "home", end: "card", lines: [narr("A card in the mail, that week. A green coat, drawn in pen.")] }),
   quietly("weird", "said", all(seen("weird.call"), not(mark("dell-yes")))),
-  scene("stripes", "tape", "talk", "between", part(["open", "turn"]), all(season, here), {
+  scene("stripes", "tape", "talk", "between", part("open", { day: true }), all(season, fresh), {
     place: "locker", end: "sat",
     lines: [
       narr("Her first day. The folding chair is by the door. There are many strips of tape on it now."), junie("Is this the one?"), narr("She peels down through them. Yours is near the bottom, under it Kettering's."),
@@ -77,7 +79,7 @@ export const AGAIN_MOMENTS: Moment[] = [
       pick("your", "\"I'm your child.\"", [par("You're fine. Bring her."), narr("Two plates. She gets the big one.")], [near(2, JUNIE)]),
     ],
   }),
-  scene("herfirst", "tunnel", "faceoff", "before-game", part(["open", "turn"]), all(season, here), {
+  scene("herfirst", "tunnel", "faceoff", "before-game", part(["open", "turn"], { day: true }), all(season, fresh), {
     place: "tunnel", must: true, do: [door("note:Junie's first night")],
     lines: [junie("What do I do with my first one?")],
     choices: [
@@ -138,7 +140,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     ],
   }),
   quietly("january", "gone", all(seen("january.day"), any(not(here), summer))),
-  scene("besideyou", "seat", "talk", "between", part(["open", "turn", "end"]), all(season, here), {
+  scene("besideyou", "seat", "talk", "between", part(["open", "turn"]), all(season, fresh), {
     place: "bus",
     lines: [narr("The first long flight. Your bag is on the seat beside you.")],
     choices: [
@@ -327,7 +329,7 @@ export const AGAIN_MOMENTS: Moment[] = [
       narr("The practice gym, one light, the same folding chair. This time you're in it. She has a face on."), me("Sit down, you're making me tired."),
       ...first("how",
         junie("They want you to stop.", chose("chair.how", "retire")), junie("They want to know what you want. They don't. I do.", chose("chair.how", "want")), narr("She talks about anything else. At the door:")),
-      junie(echo("When you do get round to it, I already know."), not(chose("chair.how", "retire", "want"))),
+      junie(echo("When you do get around to it, I already know."), not(chose("chair.how", "retire", "want"))),
     ],
     choices: [
       pick("pretty", "\"Thank you for not making it pretty.\"", [narr("She nods for a long time.")], [near(3, JUNIE), note("last-soon")], chose("chair.how", "retire")),

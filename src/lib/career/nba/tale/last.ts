@@ -6,7 +6,7 @@ import type { CareerSave } from "../../contract";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { againDoors } from "./again";
 import { BARBER, bell, by, chose, dez, DEZ, door, echo, junie, JUNIE, junieHere, just, known, lou, MANAGER, me, PAINTER, par, PARENT, PERRY, pts, quade, QUADE, quietly, renner, scene, score, season, seen, since, stat, summer, sunny, SUNNY, tagsOf, talks, tay, THREE, THEN, TWO, vance, VANCE, vs, won } from "./kit";
-import { chair, homeClub, L, phase } from "./league";
+import { chair, homeClub, L, phase, rennerOut } from "./league";
 import { act as narr, age, all, any, first, LOU, mark, near, not, note, pick, proYears, rate, say, TAY, W } from "./read";
 import { BELL, game, youIn } from "./world";
 
@@ -31,7 +31,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home",
     lines: [narr("Your own kitchen. Nothing happens. It is very quiet. The fridge hums.")],
     choices: [
-      pick("last", "\"This is the last one.\"", [narr("Saying it to the fridge is easy.")], [note("last-one")]),
+      pick("last", "\"This is the last one.\"", [narr("Saying it to the fridge is easy.")], [note("last-one"), door("bye")]),
       pick("more", "\"One more, then see.\"", [narr("The fridge has no view on it.")], [note("then-see")]),
       pick("not", "\"I'm not deciding.\"", [narr("Your knee has an opinion on the stairs.")], [note("then-see")]),
     ],
@@ -41,7 +41,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home",
     lines: [narr("January. The same kitchen, the same fridge.")],
     choices: [
-      pick("last", "\"Okay. This is the last one.\"", [narr("It is harder the second time you say it.")], [note("last-one")]),
+      pick("last", "\"Okay. This is the last one.\"", [narr("It is harder the second time you say it.")], [note("last-one"), door("bye")]),
       pick("not", "\"Not yet.\"", [narr("The light goes off when you shut the door. You check.")]),
     ],
   }),
@@ -50,7 +50,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home",
     lines: [narr("Another summer. There is a new fridge. It hums higher.")],
     choices: [
-      pick("last", "\"This one. Then I'm done.\"", [narr("The new one takes it well.")], [note("last-one")]),
+      pick("last", "\"This one. Then I'm done.\"", [narr("The new one takes it well.")], [note("last-one"), door("bye")]),
       pick("not", "\"I'm still good.\"", [narr("You say it standing on one leg, to be fair to the other.")]),
     ],
   }),
@@ -58,7 +58,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home",
     lines: [narr("You have started saying good morning to the fridge.")],
     choices: [
-      pick("last", "\"Morning. Last year.\"", [narr("You both leave it there.")], [note("last-one")]),
+      pick("last", "\"Morning. Last year.\"", [narr("You both leave it there.")], [note("last-one"), door("bye")]),
       pick("not", "\"Morning.\"", [narr("That is all you had for it.")]),
     ],
   }),
@@ -66,7 +66,7 @@ export const LAST_MOMENTS: Moment[] = [
     end: "asked",
     lines: [par("Are you doing it again."), par("I'm not saying anything. I'm asking so I know about the bus.")],
     choices: [
-      pick("last", "\"One more. The last one.\"", [par("I'll get the good seat, then.")], [note("last-one")]),
+      pick("last", "\"One more. The last one.\"", [par("I'll get the good seat, then.")], [note("last-one"), door("bye")]),
       pick("not", "\"I don't know yet.\"", [par("Eat, then.")]),
     ],
   }),
@@ -135,7 +135,7 @@ export const LAST_MOMENTS: Moment[] = [
     lines: [
       narr("The tunnel. Everyone who is still here."),
       narr("A man you nearly don't know, very tall now, carrying a stool.", any(mark("perry"), mark("stool"))), say(PERRY, "You moved it. So.", mark("stool")),
-      narr("Your phone.", (n) => chair(n).fired !== undefined), renner("Don't. Play it. Just. Don't.", (n) => chair(n).fired !== undefined),
+      narr("Your phone.", rennerOut), renner("Don't. Play it. Just. Don't.", rennerOut),
       narr("Lou, with the awning over one arm. It was in the freezer. It smokes a little in the warm.", mark("awning")),
       narr("Your cousin Trey, holding a folder, then thinking better of it.", seen("trey.partner")),
       tay("i'm in the building"), tay("don't look"), junie(echo("Where do you want me?"), junieHere),
@@ -143,7 +143,7 @@ export const LAST_MOMENTS: Moment[] = [
     choices: [
       pick("corner", "\"Corner.\"", [junie(echo("Okay."))], [near(2, JUNIE)], junieHere),
       pick("open", "\"Wherever you're open.\"", [junie("That's not how you play.")], [near(2, JUNIE)], junieHere),
-      pick("go", "Go.", [narr("Left. You don't need anybody to turn you round.")]),
+      pick("go", "Go.", [narr("Left. You don't need anybody to turn you around.")]),
       pick("look", "Look.", [narr("Section twelve. Both arms up. Tay said don't.")], [near(2, TAY)]),
     ],
   }),
@@ -192,6 +192,16 @@ export const LAST_MOMENTS: Moment[] = [
     ],
   }),
 
+  // (He stopped, and then he didn't.)
+  scene("goodbye", "bus", "phone", "between", part(["summer", "open"], { day: true }), all(any(summer, season), seen("lastone.speech"), gone("lastone.speech", 1)), {
+    end: "back", must: true,
+    lines: [par("I already cried. What do I do with that.")],
+    choices: [
+      pick("keep", "\"Keep it. I'll need it.\"", [par("It keeps.")], [near(2, PARENT)]),
+      pick("sorry", "\"I wasn't done.\"", [par("No. You never told me you were. You told a fridge.")], [near(1, PARENT)]),
+    ],
+  }),
+
   // ================================================================ after it
   after("vote", "call", "phone", (n) => !!W(n).hof, {
     end: "read",
@@ -207,7 +217,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home", end: "finished",
     lines: [narr("Coral Street. The painter is down off the ladder. Under the last square Reuben, grown, is counting the others out loud."), painter("That's all of it. Anything I got wrong, you did.")],
     choices: [
-      pick("read", "Read it left to right.", [narr("The greys are in it. So is the count with Bell, small, in one corner.")], [near(1, LOU)]),
+      pick("read", "Read it left to right.", [narr("The grays are in it. So is the count with Bell, small, in one corner.")], [near(1, LOU)]),
       pick("who", "\"Who's that beside me?\"", [painter("Who you said.")], [near(1, LOU)], any(mark("beside-sunny"), mark("beside-bell"), mark("beside-dez"), mark("beside-him"))),
       pick("not", "Don't look yet.", [painter("It'll be here.")], [near(1, LOU)]),
     ],

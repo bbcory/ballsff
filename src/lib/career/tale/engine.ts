@@ -45,6 +45,8 @@ export interface TaleStep {
 }
 
 const MOST = 2;
+/** So many steps what a moment has told isn't told again by another scene. */
+const HUSH = 40;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // ---------------------------------------------------------------- starting one
@@ -126,9 +128,10 @@ const KIND: Record<Moment["kind"], Played["kind"]> = { talk: "scene", faceoff: "
 export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const beats = speak(m.lines, n);
   const who = voices(m);
-  const from = beats.find((b) => b.who === "anon")?.name ?? (who[0] ? (n.tale.people[who[0]]?.name ?? who[0]) : "");
   const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
   const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
+  // (Whoever speaks first, now or in an answer to him. Somebody who would have said something in another career isn't whose message this is.)
+  const from = [...beats, ...(choices ?? []).flatMap((c) => c.then ?? [])].find((b) => b.who === "anon")?.name ?? "";
   return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when: m.date ?? when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 
@@ -352,7 +355,7 @@ export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: 
   packs = ofThis(packs, save);
   const { save: told, came } = taleStep(packs, k, save, { ...o, ovr: now.ovr });
   const s = { ...told, story: { ...told.story, cast: told.story.cast } };
-  const quiet = new Set(packs.flatMap((x) => x.quiet));
+  const quiet = new Set(packs.flatMap((x) => [...x.quiet, ...x.moments.flatMap((m) => (m.hush && s.tale?.seen[m.id] && s.story.step - s.tale.seen[m.id]!.at < HUSH ? m.hush : []))]));
   const own = s.story.queue.filter((q) => !isTale(q));
   const paced = !!s.tale && packs.some((x) => x.pace);
   const room = !paced ? MOST - came : packs.some((x) => x.hush?.(s)) ? 0 : Math.max(0, 2 - Number(s.tale!.notes["base.came"] ?? 0));
