@@ -70,6 +70,8 @@ describe("five on five's buttons on the joined phone", () => {
     expect(earlyMove(sim("him", "x"), "me", "swat")).toBeNull();
     expect(earlyMove(sim("me", "x", { stun: 0.3 }), "me", "spin")).toBeNull();
     expect(earlyMove(sim("me", "x"), "me", "throwTo")).toBeNull();
+    const qb = { ...sim("x", "x"), phase: "live", qb: { id: "me" }, ball: { held: "me" } } as unknown as PlaySim;
+    expect(earlyMove(qb, "me", "throwTo")).toBe("throw:bullet");
   });
 });
 

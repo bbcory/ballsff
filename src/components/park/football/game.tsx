@@ -87,6 +87,8 @@ export interface LotDrive {
   ahead?(sim: PlaySim, dt: number): (() => void) | null;
   /** The moves pressed here that can be shown before the game's word (the joined phone only). */
   early?(sim: PlaySim): string[];
+  /** "Play again" at the end of a game: leaves it and says he is in for the next one, in one tap. */
+  again?(): void;
   /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
   them?: string | undefined;
   /**
@@ -511,8 +513,8 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
           </p>
         </div>
         <div className="flex justify-center gap-3">
-          <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
-            {/* (With a friend it leads to the room's card after a game, where "Play again" with them is, and Leave.) */}
+          <button type="button" onClick={drive?.again ?? onLeave} className={`${big} border border-border bg-background/85`}>
+            {/* (With a friend: the room's card after a game, already saying he is in.) */}
             {drive ? "Play again" : "Other teams"}
           </button>
           {!drive && (
