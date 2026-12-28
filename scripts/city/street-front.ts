@@ -20,7 +20,7 @@ export interface Kit {
   S?: Shine | undefined;
 }
 export type Street = "hoops" | "gym" | "field";
-type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks" | "line";
+type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks";
 export interface Thing {
   kind: Kind;
   x: number;
@@ -33,17 +33,16 @@ export interface Thing {
 /** How much ground each takes (wide along x, long along z), before it is turned. */
 export const FOOT: Record<Kind, [number, number]> = {
   car: [6.4, 13.4], cart: [3.6, 6.6], table: [3, 7], hoop: [6, 4], tyres: [3.6, 3.6], plyo: [3.4, 7], weights: [6.6, 8],
-  crates: [3.4, 6], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6], line: [0, 0],
+  crates: [3.4, 6], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6],
 };
 
 export const FRONT: Record<Street, readonly Thing[]> = {
   hoops: [
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
-    { kind: "cart", x: 10.8, z: 6, color: "#e8735a" },
+    { kind: "cart", x: 10.8, z: 6, color: "#f2b632" },
     { kind: "car", x: 10.2, z: -43, color: "#35b0a8", turn: Math.PI },
     { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
-    { kind: "table", x: 19.6, z: 14, color: "#f0b84a" },
-    { kind: "table", x: 19.6, z: -2, color: "#1f8f95" },
+    { kind: "table", x: 19.6, z: 14, color: "#58a85a" },
     { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
     { kind: "bikes", x: -16.4, z: 24 },
   ],
@@ -56,7 +55,6 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "drinks", x: 19.4, z: 6 },
     { kind: "table", x: -19.4, z: 16, color: "#e8735a" },
     { kind: "bikes", x: 20.6, z: 22 },
-    { kind: "line", x: 0, z: -4 },
   ],
   field: [
     { kind: "car", x: 8.8, z: -4.4, color: "#35b0a8", turn: Math.PI },
@@ -75,7 +73,6 @@ export const FRONT_WHO: Record<Street, readonly Who[]> = {
   hoops: [
     ["shopkeeper", 14.9, 0.5, 6, -Math.PI / 2, "pocket"],
     ["student", 20.4, 0.25, 11.6, 0, "sitB"],
-    ["mother", 20.4, 0.25, 0.4, Math.PI, "sitB"],
   ],
   gym: [
     ["shopkeeper", -14.9, 0.5, -26, Math.PI / 2, "pocket"],
@@ -242,6 +239,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (let i = 0; i < 6; i++) ball(0.34, i % 2 ? ORANGE : "#e0c03a", -0.8 + (i % 3) * 0.8, 4.55, -2 + Math.floor(i / 3) * 0.75);
     for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!, 6, true);
     umbrella(0, 0.4, 4.2, 8.6, c);
+    for (const x of [-2.3, 0, 2.3]) add(new THREE.IcosahedronGeometry(0.26, 0), "#ffe9b0", x, 7.45, 0.4 + (x ? 0 : 2.3), { glow: new THREE.Color(5, 3.6, 1.7) });
     shade(3.8);
   } else if (t.kind === "table") {
     add(new THREE.CylinderGeometry(1.5, 1.5, 0.18, 14), CREAM, 0, 2.6, 0);
@@ -290,21 +288,31 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (const [z, c] of [[-1.9, "#2e8b57"], [0.9, ORANGE]] as const) ball(0.55, c, 0, z < 0 ? 3.15 : 2.55, z);
     shade(2.6);
   } else if (t.kind === "weights") {
-    // A bench with its bar across, and a rack of round weights behind it.
-    soft(1.6, 0.5, 4.6, "#c8503f", 0, 1.9, -1.4, 0.15);
-    for (const z of [-3.3, 0.5]) block(1.2, 1.7, 0.35, IRON, 0, 0.85, z);
-    for (const x of [-1.5, 1.5]) rod([x, 0, -3.4], [x, 4, -3.4], 0.16, IRON);
-    rod([-3, 3.9, -3.2], [3, 3.9, -3.2], 0.13, STEEL);
+    // A bench with its bar across, and a rack of round weights behind it: pale steel that catches the light, plates and bells in color
+    // (black iron in the gym's shade was one dark shape).
+    const METAL = "#aeb9c8";
+    const steel = (a: [number, number, number], b: [number, number, number], r: number) => {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), long = d.length();
+      add(new THREE.CylinderGeometry(r, r, long, 6, 1, true), METAL, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())), 0.9);
+    };
+    const plate = (r: number, w: number, c: string, x: number) => add(new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2), c, x, 3.9, -3.2, undefined, undefined, 0.75);
+    soft(1.6, 0.5, 4.6, "#e2483a", 0, 1.9, -1.4, 0.15);
+    block(1.65, 0.1, 4.65, CREAM, 0, 1.68, -1.4);
+    for (const z of [-3.3, 0.5]) add(new THREE.BoxGeometry(1.2, 1.7, 0.35), METAL, 0, 0.85, z, undefined, undefined, 0.8);
+    for (const x of [-1.5, 1.5]) steel([x, 0, -3.4], [x, 4, -3.4], 0.16);
+    steel([-3.1, 3.9, -3.2], [3.1, 3.9, -3.2], 0.13);
     for (const s of [-1, 1]) {
-      wheel(1.05, 0.45, BLACK, s * 2.2, 3.9, -3.2);
-      wheel(0.75, 0.4, "#27324f", s * 2.7, 3.9, -3.2);
+      plate(1.05, 0.42, "#f2b632", s * 2.15);
+      plate(0.8, 0.36, "#2fb3a8", s * 2.6);
+      plate(0.24, 0.2, METAL, s * 2.95);
     }
-    for (const x of [-1.8, 1.8]) rod([x, 0, 3], [x, 3.2, 3], 0.14, IRON);
+    for (const x of [-1.8, 1.8]) steel([x, 0, 3], [x, 3.2, 3], 0.14);
     for (const y of [1.1, 2.6]) {
-      rod([-1.8, y, 3], [1.8, y, 3], 0.1, IRON);
+      steel([-1.8, y, 3], [1.8, y, 3], 0.1);
       for (let i = 0; i < 3; i++) {
-        ball(0.5, i % 2 ? BLACK : "#27324f", -1.1 + i * 1.1, y + 0.5, 3);
-        add(new THREE.TorusGeometry(0.28, 0.08, 4, 8), BLACK, -1.1 + i * 1.1, y + 1.05, 3);
+        const c = ["#e2483a", "#f2b632", "#2fb3a8"][(i + (y > 2 ? 1 : 0)) % 3]!;
+        add(new THREE.IcosahedronGeometry(0.5, 1), c, -1.1 + i * 1.1, y + 0.5, 3, undefined, undefined, 0.7);
+        add(new THREE.TorusGeometry(0.28, 0.08, 4, 8), METAL, -1.1 + i * 1.1, y + 1.05, 3, undefined, undefined, 0.9);
       }
     }
     shade(2.2);
@@ -332,6 +340,20 @@ export function one(k: Kit, t: Thing, street: Street): void {
       add(new THREE.CylinderGeometry(0.85, 0.95, 4, 12, 1, true), c, 0, 2.6, z);
       add(new THREE.SphereGeometry(0.85, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 4.6, z);
       add(new THREE.CylinderGeometry(0.93, 0.93, 0.6, 12), "#f0b84a", 0, 3.3, z);
+      // Seams round it, a strip of stitching down the street side, a strap to drag it by, a taped patch, the dirt of the field low down.
+      const worn = col(c).multiplyScalar(0.55), scuff = col(c).lerp(col(CREAM), 0.45);
+      for (const [y, r] of [[1.25, 0.96], [2.95, 0.93], [3.65, 0.93], [4.55, 0.87]] as const) add(new THREE.CylinderGeometry(r, r, 0.09, 12, 1, true), worn, 0, y, z);
+      // (Both of the sides one sees: toward the road, and toward where one comes from.)
+      for (const [dx, dz, turn] of [[1, 0, Math.PI / 2], [0, 1, 0]] as const) {
+        const on = (w: number, h: number, c2: string | THREE.Color, along: number, y: number, out: number) => add(new THREE.PlaneGeometry(w, h), c2, dx * out + dz * along, y, z + dz * out - dx * along, undefined, new THREE.Matrix4().makeRotationY(turn));
+        on(0.07, 1.7, worn, 0, 2.05, 0.955);
+        for (let i = 0; i < 6; i++) on(0.24, 0.06, CREAM, 0, 1.4 + i * 0.27, 0.962);
+        on(0.62, 0.42, "#8d97a5", dx ? 0.18 : -0.18, z > 0 ? 2.45 : 1.85, 0.955);
+        on(0.34, 0.15, scuff, dx ? -0.2 : 0.2, 2.3 + (z % 2) * 0.2, 0.952);
+        on(0.5, 0.26, "#7d6a4c", z ? 0.2 : -0.2, 0.8, 0.94);
+        on(0.28, 0.14, "#7d6a4c", z ? -0.35 : 0.35, 0.98, 0.945);
+      }
+      add(new THREE.TorusGeometry(0.32, 0.09, 4, 8, Math.PI), BLACK, 0, 5.4, z);
     }
     shade(4.8);
   } else if (t.kind === "drinks") {
@@ -346,33 +368,6 @@ export function one(k: Kit, t: Thing, street: Street): void {
     }
     for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.19, 0.14, 0.45, 7), "#f4f4f0", -0.4 + (i % 2) * 0.55, 3.03, 1.6 + Math.floor(i / 2) * 0.5);
     shade(2.8);
-  } else if (t.kind === "line") {
-    // Washing strung from house to house, high over the road: shirts in folds, towels and socks.
-    const [x0, x1, high] = [-24, 27, 20];
-    const y = (x: number) => high - 1.3 * (1 - ((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2);
-    for (let i = 0; i < 10; i++) {
-      const a = x0 + ((x1 - x0) * i) / 10, b = x0 + ((x1 - x0) * (i + 1)) / 10;
-      rod([a, y(a), 0], [b, y(b), 0], 0.035, "#575b66", 3);
-    }
-    /** Cloth in three folds: a strip forward, one back, each a shade of its own. */
-    const cloth = (x: number, top: number, w: number, h: number, c: string) => {
-      for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(w / 3 + 0.02, h - (i % 2) * 0.12, 0.06), col(c).multiplyScalar(i === 1 ? 0.78 : 1), x + ((i - 1) * w) / 3, top - h / 2, i === 1 ? -0.09 : 0.03);
-    };
-    const wash = [["shirt", "#e8735a"], ["sock", "#f4f4f0"], ["towel", "#35b0a8"], ["shirt", "#f3e6cc"], ["sock", "#f0b84a"], ["towel", "#e8735a"], ["shirt", "#3b9ad6"], ["sock", "#f4f4f0"], ["towel", "#f3e6cc"]] as const;
-    wash.forEach(([what, c], i) => {
-      const x = x0 + 6 + i * 4.7 + (i % 3) * 0.4, top = y(x);
-      if (what === "shirt") {
-        cloth(x, top, 0.95, 1.25, c);
-        for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.34, 0.62, 0.06), col(c).multiplyScalar(0.88), x + s * 0.6, top - 0.3, 0, undefined, new THREE.Matrix4().makeRotationZ(s * 0.6));
-      } else if (what === "towel") {
-        cloth(x, top, 0.8, 1.7, c);
-        block(0.82, 0.14, 0.2, "#f4f4f0", x, top - 1.35, 0);
-      } else
-        for (const d of [-0.22, 0.22]) {
-          block(0.2, 0.55, 0.08, c, x + d, top - 0.3, 0);
-          block(0.34, 0.2, 0.08, c, x + d + 0.07, top - 0.64, 0);
-        }
-    });
   }
 }
 

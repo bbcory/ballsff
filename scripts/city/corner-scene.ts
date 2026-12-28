@@ -38,7 +38,9 @@ import { shower } from "./day-parts";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
+import { louCounter } from "./lou-counter";
 import { louStand } from "./lou-stand";
+import { Shine, shines } from "./shine";
 import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
@@ -230,7 +232,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     piece(u, 1, 0, 1);
   };
   /** Cloth out over a shopfront from the wall line a to b, `out` feet into the street: full over its frame, sagging between the ribs, a scalloped edge. */
-  const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV) => {
+  const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV, short = 1) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 4.6));
     const far = Math.hypot(out[0], out[2]);
@@ -257,7 +259,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
           }
         }
         const [p, q] = [at3(s0, 1), at3(s1, 1)];
-        const hang = (k: number) => 0.55 + 0.4 * Math.sin((Math.PI * k) / 4);
+        const hang = (k: number) => (0.55 + 0.4 * Math.sin((Math.PI * k) / 4)) * short;
         ROOF.quad([p[0], p[1] - hang(u), p[2]], [q[0], q[1] - hang(u + 1), q[2]], q, p, sub(strip, 0, 1, 0.55, 1), { cell: 9, sway: [0.03, 0.03] });
       }
     }
@@ -761,22 +763,23 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];
-  F.wall([sx0, 0.5, sz0], [sx0, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
-  F.wall([sx0, 0.5, sz1], [sx1, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
+  const glossy = shines() ? new Shine(H) : undefined;
+  const louSmoke = louCounter({ T, S: glossy, group, night, sx0, sx1, sz0, sz1 });
+  if (glossy) group.add(glossy.mesh(keep));
   mbox(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, c3(0.9, 0.88, 0.86), "wood");
   box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#b9a27c"));
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
   louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
-  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) mtube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
+  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 - 0.15, sz1 + 0.15], [sx1 - 0.2, sz1 - 0.2]] as const) mtube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
   ROOF.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
-  awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-4, 0, 0], 1.6, L.awnRed);
-  awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 4], 1.6, L.awnRed);
+  awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-2, 0, 0], 0.3, L.awnRed, 0.6);
+  awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 2], 0.3, L.awnRed, 0.6);
   block({ x0: sx0, x1: sx1, y0: 0, y1: 11, z0: sz0, z1: sz1 });
-  casters.push({ box: { x0: sx0 - 4, x1: sx0, z0: sz0, z1: sz1 }, y0: 6.9, h: 8.5 }, { box: { x0: sx0, x1: sx1, z0: sz1, z1: sz1 + 4 }, y0: 6.9, h: 8.5 });
+  casters.push({ box: { x0: sx0 - 2, x1: sx0, z0: sz0, z1: sz1 }, y0: 8, h: 8.5 }, { box: { x0: sx0, x1: sx1, z0: sz1, z1: sz1 + 2 }, y0: 8, h: 8.5 });
   await rest();
   // Inside: the grill, a row of bottles, a lamp; a pipe through the roof with the smoke coming out.
   box(21, 24, 4.3, 5.1, -3, 0, col("#23262c"));
@@ -1547,6 +1550,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const smoke: Parameters<typeof dots>[0] = [];
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: c3(1.3, 1.2, 1.1), rise: 4 });
+  for (const at of louSmoke) for (let i = 0; i < 4; i++) smoke.push({ at, size: 1.1, kind: 1, c: c3(1.35, 1.25, 1.15), rise: 3.5 });
   await rest();
   // (Out of the lid in the road, after dark.)
   const steam: typeof smoke = [];

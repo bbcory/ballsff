@@ -30,6 +30,7 @@ import { asParent, cityHome } from "./city-home";
 import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { StreetTale } from "./street-tale";
 import { type Cast, PLACES, cast, doing } from "./street-tales";
+import { warmFace } from "./lou-light";
 import { setLou } from "./lou-stand";
 import { type Panel, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
@@ -365,6 +366,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         one.ath.root.position.set(x, one.seat ? (p.id === "city-client" || p.id.startsWith("city-chair") ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
+        if (p.id === "city-lou") warmFace(one.ath.root, night);
         ghostly(one.ath.root, p.holds === "dog" ? 2 : 0);
         town.mark("a piece");
         street.add(one.ath.root);
