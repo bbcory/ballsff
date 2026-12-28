@@ -21,7 +21,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, CLEAN, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -115,6 +115,8 @@ export interface Ent {
   done: boolean;
   /** Seconds since his route ended (he starts working open after a beat). */
   doneT?: number;
+  /** He won his release clean: so much more often he is by his man on the way up (rated.ts CLEAN). */
+  clean?: number;
   /** Man defender: the release against his receiver's vertical stem has been decided (once a play). */
   stemmed?: boolean;
   // rush / block
@@ -1259,7 +1261,11 @@ export class PlaySim {
       const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press") + (this.mine(r) ? FEET.release(this.mine(r)!) : 0);
       if (x > 1) this.fire(r, "release");
       else if (x < -1) this.fire(d, "press");
-      if (x > 1) {
+      const own = this.mine(r), clean = own ? CLEAN(own) : 0;
+      if (x > 1 && clean) {
+        r.clean = clean;
+        this.events.push(`release:${r.id}`);
+      } else if (x > 1) {
         d.beat = clamp(0.16 + (x - 1) * 0.14, 0.16, 0.4);
         [d.bdx, d.bdy] = [0, 0];
         this.events.push(`release:${r.id}`);
@@ -3128,7 +3134,7 @@ export class PlaySim {
             if (!e.stemmed) {
               e.stemmed = true;
               const edge = (A(r.p, "rte", 65) + A(r.p, "spd", 80)) / 2 - (A(e.p, "man", 65) + A(e.p, "spd", 80)) / 2;
-              if (this.o.rng.next() < clamp(0.3 + edge * 0.02 + (r.ab === "burner" ? 0.15 : 0) - (e.ab === "lockdown" ? 0.12 : 0) + this.ease * 0.08, 0.08, 0.7)) {
+              if (this.o.rng.next() < clamp(0.3 + edge * 0.02 + (r.ab === "burner" ? 0.15 : 0) - (e.ab === "lockdown" ? 0.12 : 0) + this.ease * 0.08 + (r.clean ?? 0), 0.08, r.clean ? 0.9 : 0.7)) {
                 // Stacked: his hips are a beat late turning to run.
                 e.beat = Math.max(e.beat, 0.35 + this.o.rng.next() * 0.3);
                 [e.bdx, e.bdy] = [0, 0];
