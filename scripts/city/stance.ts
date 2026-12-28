@@ -1,7 +1,7 @@
 /**
  * City · how the full people hold their arms. The game's own standing pose is a player's: arms out, palms to the front. A street's people stand some one
  * way and some another, each their own: arms hanging, hands in pockets, folded, behind the back, one on a hip, one at the chin. Set once, when they are
- * made (a breath moves the chest and the arms go with it), so it costs nothing a picture. Walkers' arms are brought in by the same measure.
+ * made (a breath moves the chest and the arms go with it), so it costs nothing a picture.
  * Heights and places are in the body's own units (`ath.H`), + x their left, + z their front.
  */
 import * as THREE from "three";
@@ -42,22 +42,4 @@ export function stand(ath: Athlete, own: number, free: readonly [boolean, boolea
   const both = free[0] && free[1];
   if (free[0]) arm(ath, 0, both ? way[0] : HANG, k);
   if (free[1]) arm(ath, 1, both ? way[1] : right(HANG), k);
-}
-/** A walker's arms: nearer the sides, palms to the legs. Every picture, after the walk has set them. */
-export function swingIn(ath: Athlete, free: readonly [boolean, boolean]): void {
-  const fore = _face.set(0, 0, 1).applyQuaternion(ath.root.quaternion).clone();
-  ([[BI.armp, BI.handp, 1], [BI.armn, BI.handn, -1]] as const).forEach(([a, h, s], k) => {
-    if (!free[k]) return;
-    ath.bones[a]!.rotateOnWorldAxis(_at.copy(fore), -s * 0.16);
-    ath.bones[a]!.updateWorldMatrix(false, true);
-    const hand = ath.root.worldToLocal(ath.bones[h]!.getWorldPosition(_at));
-    ath.hug(k as 0 | 1, ath.root.localToWorld(hand.set(0, hand.y, hand.z)), 0, 0.85);
-  });
-}
-/** A hello to somebody who comes by: `u` 0 to 1 through it. `how`: a wave, or a hand held up to be slapped. */
-export function hello(ath: Athlete, s: 0 | 1, u: number, how: "wave" | "five"): void {
-  const k = Math.max(0, Math.min(1, u * 4, (1 - u) * 4)), sx = s ? -1 : 1;
-  const x = sx * (how === "wave" ? 0.2 + 0.045 * Math.sin(u * 26) : 0.17);
-  const at: At = how === "wave" ? [x, 0.93, 0.08] : [x, 0.87, 0.2];
-  arm(ath, s, [at, [x, at[1], 1]], k * k * (3 - 2 * k));
 }

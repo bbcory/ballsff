@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
-import { hello } from "./stance";
+import { hello } from "./gait";
 import { shapeAt } from "./talk-mouth";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
