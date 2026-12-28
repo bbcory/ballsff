@@ -7,6 +7,7 @@ import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
+import { ASPHALT, roadArt } from "./corner-road";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
 export const AREA = { x0: -64, z0: -226, w: 128, d: 256 } as const;
@@ -78,7 +79,7 @@ function painting(p: GroundPlan): Atlas {
     };
     const all: Slab = { x0: AREA.x0, x1: AREA.x0 + AREA.w, z0: AREA.z0, z1: AREA.z0 + AREA.d };
     // The road: old asphalt, a lighter strip where feet and wheels go, patches where it was dug up.
-    c.fillStyle = "#4a4a4f";
+    c.fillStyle = ASPHALT;
     c.fillRect(all.x0, all.z0, AREA.w, AREA.d);
     kind(255, all);
     c.fillStyle = "rgba(255,245,230,0.05)";
@@ -97,7 +98,7 @@ function painting(p: GroundPlan): Atlas {
       c.fillRect(all.x0, z - 0.1, AREA.w, 0.2);
     }
     // A faded line down the middle, and a word.
-    c.fillStyle = "rgba(240,232,210,0.5)";
+    c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     // The crossings: wide bars, worn where everybody walks.
@@ -108,8 +109,9 @@ function painting(p: GroundPlan): Atlas {
       c.fillRect(-23, z, 9, 1.9);
       c.fillRect(14, z, 9, 1.9);
     }
-    c.fillStyle = "rgba(74,74,79,0.35)";
+    c.fillStyle = "rgba(59,53,51,0.35)";
     for (let i = 0; i < 60; i++) c.fillRect(-12 + r() * 24, -74 + r() * 10, 0.8 + r() * 2, 0.5 + r() * 2);
+    roadArt(c, roll(11));
     // Covers and drains.
     for (const [x, z] of [
       [4, 4],
