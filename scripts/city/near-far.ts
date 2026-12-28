@@ -64,7 +64,16 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     let full = all.filter((a) => a.on).length;
     // Those who leave first, then the nearest who may come.
     for (const q of here) if (q.a.on && q.d > KEEP && q.unseen) (set(q.a, false), full--);
-    for (const q of here.sort((p, n) => p.d - n.d)) if (!q.a.on && q.d < FAR && q.unseen && full < MOST) (set(q.a, true), full++);
+    // (All places taken: the farthest one nobody sees gives theirs to somebody well nearer, so those left behind never hold up those ahead.)
+    for (const q of here.sort((p, n) => p.d - n.d)) {
+      if (q.a.on || q.d >= FAR || !q.unseen) continue;
+      if (full >= MOST) {
+        const out = here.findLast((o) => o.a.on && o.unseen && o.d > q.d + 12);
+        if (!out) continue;
+        (set(out.a, false), full--);
+      }
+      (set(q.a, true), full++);
+    }
     for (const { a, w } of here) {
       if (!a.on) continue;
       const root = a.one.ath.root, moved = Math.hypot(w.x - a.last.x, w.z - a.last.z);
