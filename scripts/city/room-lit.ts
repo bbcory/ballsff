@@ -78,7 +78,7 @@ export function under(o: THREE.Object3D): THREE.Object3D {
   return g;
 }
 /** The street outside, as it stands (a picture taken from the shop's own window), softly out of focus. */
-export function outside(keep: Keep, night: boolean, wide: number, tall: number, /** Which part of the picture, from the left (0 to 1). */ from = 0): THREE.Mesh {
+export function outside(keep: Keep, night: boolean, wide: number, tall: number, /** Which part of the picture, from the left (0 to 1). */ from = 0, /** From the street's own height, or from upstairs. */ which: "street" | "up" = "street"): THREE.Mesh {
   const cv = Object.assign(document.createElement("canvas"), { width: 384, height: Math.round((384 * tall) / wide) }), c = cv.getContext("2d")!;
   c.fillStyle = night ? "#1b2550" : "#9fd0ee";
   c.fillRect(0, 0, cv.width, cv.height);
@@ -97,6 +97,14 @@ export function outside(keep: Keep, night: boolean, wide: number, tall: number, 
     c.globalAlpha = 1;
     map.needsUpdate = true;
   };
-  i.src = new URL(night ? "./window-night.webp" : "./window-day.webp", import.meta.url).href;
+  i.src = (which === "up" ? (night ? new URL("./window-up-night.webp", import.meta.url) : new URL("./window-up-day.webp", import.meta.url)) : night ? new URL("./window-night.webp", import.meta.url) : new URL("./window-day.webp", import.meta.url)).href;
   return new THREE.Mesh(keep(new THREE.PlaneGeometry(wide, tall)), keep(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+}
+/** Boards with a grain for a room that is drawn without lamps (its light is painted in, or worked out ahead: soft.ts). */
+export function boards(keep: Keep, tint: string, x0: number, x1: number, z0: number, z1: number, y: number): THREE.Mesh {
+  const g = new THREE.BoxGeometry(x1 - x0, 0.01, z1 - z0).toNonIndexed().translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+  const wood = surfaceStandard("wood", "#ffffff");
+  const m = new THREE.Mesh(keep(feetUV(g, "wood")), keep(new THREE.MeshBasicMaterial({ map: wood.map, color: tint })));
+  wood.dispose();
+  return m;
 }

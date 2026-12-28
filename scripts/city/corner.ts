@@ -97,7 +97,9 @@ Object.assign(town, { r, env });
 if (q.get("four") !== "0") void loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]).catch(() => undefined);
 
 // (Dark in its corners: asked for beside everything else, and there when it is there.)
-void softFor("coral");
+void softFor("coral").then(() => softFor("drip"));
+/** The room of this scene he is in, if any. */
+let inRoom: "" | "drip" | "home" = "";
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
@@ -451,7 +453,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   frame();
   softly(scene);
-  softStreet(scene, "coral", night ? 1 : 0);
+  // (His own place and DRIP SHOP are rooms of this scene: in there their own dark corners are read, and their lamps.)
+  softStreet(scene, () => inRoom || "coral", () => (night || inRoom ? 1 : 0));
   return {
     night,
     scene,
@@ -629,6 +632,7 @@ if (LIVE) {
     if (mark) (mark.into(now.scene), mark.step(t));
     was = t;
     if (walking) {
+      inRoom = me.home ? "home" : me.shop ? "drip" : "";
       // (He goes by the clock however far apart the pictures come, in steps no wall can be walked through. Not after the page has slept.)
       let left = Math.min(0.5, gone);
       do {
@@ -743,7 +747,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.wait = true;
     try {
       const built = !home;
+      void softFor("home");
       home ??= await buildHome(now.night, ROOM_AT);
+      softly(home.group);
       r.localClippingEnabled = true;
       // (Built the first time: linked behind the street, not on the first picture of the room.)
       if (built) await now.ahead(home.group);

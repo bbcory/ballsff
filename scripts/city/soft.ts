@@ -100,7 +100,7 @@ export function softly(root: THREE.Object3D): void {
   });
 }
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
-export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number): void {
+export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number)): void {
   scene.onBeforeRender = (_r, _s, cam) => {
     const c = cam as THREE.PerspectiveCamera;
     const its = here.get(typeof street === "string" ? street : street());
@@ -110,7 +110,7 @@ export function softStreet(scene: THREE.Scene, street: string | (() => string), 
     u.uSoftCam.value.copy(c.matrixWorld);
     u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
     eye.value.setFromMatrixPosition(c.matrixWorld);
-    u.uSoftNight.value = night;
+    u.uSoftNight.value = typeof night === "number" ? night : night();
   };
   scene.onAfterRender = () => void (u.uSoftOn.value = 0);
 }
