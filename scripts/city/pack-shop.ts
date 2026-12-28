@@ -11,10 +11,30 @@ import { loadPrints, loadStreet, piecesOf, type Outfit } from "@/components/park
 import { faces } from "./corner-paint";
 import { alive, loadFull } from "./full";
 import { nightAt } from "./hour";
+import { roomCover, roomShaders } from "./room-ready";
 import { FULL } from "./people";
 import { maker } from "./shoe-room";
 
 const [WOOD, DARK, CREAM, NAVY, CORAL, TEAL, SUN, GOLD] = ["#b5814c", "#7d5530", "#efe2c8", "#27324f", "#e8735a", "#1f8f95", "#f0b84a", "#e9b949"];
+
+/** What the man behind the counter needs. Ask for it on the street (before the door), and he is standing there when the room shows. */
+let ready: Promise<void> | null = null;
+export function packReady(): Promise<void> {
+  ready ??= (async () => {
+    const { lou, fit } = dress();
+    await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball")]);
+    await loadFull([1], piecesOf(lou.day));
+    await loadStreet(1, piecesOf(fit)).then(loadPrints);
+  })();
+  // (Broken off: asked for again next time.)
+  ready.catch(() => (ready = null));
+  return ready;
+}
+const dress = () => {
+  const amos = FULL.find((p) => p.id === "city-amos")!, lou = FULL.find((p) => p.id === "city-lou")!;
+  const fit: Outfit = { ...lou.day, top: "ltee", topA: "#3f6b4a", topB: "#f3e6cc", topX: "none", hat: "cap", low: "longs", lowA: "#4a4f58" };
+  return { amos, lou, fit };
+};
 
 export function packShop(host: HTMLElement): () => void {
   const asked = new URLSearchParams(location.search).get("hour"), night = asked ? asked === "night" : nightAt(null);
@@ -100,19 +120,21 @@ export function packShop(host: HTMLElement): () => void {
   const watch = new ResizeObserver(lay);
   watch.observe(host);
 
+  // (Nobody pops in: the words stay over the room until he stands in it. Back stays on top of them. A man who never comes is not waited for.)
+  const cover = roomCover(host), late = setTimeout(() => cover.gone(), 8000);
   void (async () => {
-    const amos = FULL.find((p) => p.id === "city-amos")!, lou = FULL.find((p) => p.id === "city-lou")!;
-    const fit: Outfit = { ...lou.day, top: "ltee", topA: "#3f6b4a", topB: "#f3e6cc", topX: "none", hat: "cap", low: "longs", lowA: "#4a4f58" };
-    await Promise.all([faces(), loadAthletes("nba"), loadHero(1), loadInk(), want("nba-offball")]);
-    await loadFull([1], piecesOf(lou.day));
-    await loadStreet(1, piecesOf(fit)).then(loadPrints);
+    await packReady();
     if (dead) return;
+    const { amos, lou, fit } = dress();
     const { pack: _p, reach: _r, serves: _s, holds: _h, walrus: _w, ...plain } = { ...amos, serves: false } as typeof amos & { pack?: unknown };
     man = alive({ ...plain, id: "city-cards", name: "", size: 0.98, look: { ...amos.look, skin: "#8d5a3c" }, day: fit, night: fit, pose: "i_tall", holds: null, bow: 0.06, tilt: [-0.15, 0, 0] } as typeof lou, night, 1, -42);
     man.ath.root.position.set(0, 0, -3);
     man.ath.root.rotation.y = 0.25;
     scene.add(man.ath.root);
+    await roomShaders(r, scene, cam, false);
+    if (dead) return;
     lay();
+    cover.gone();
     // (He breathes and looks about; twelve pictures a second is plenty behind a counter.)
     const run = (now: number) => {
       if (dead) return;
@@ -123,10 +145,12 @@ export function packShop(host: HTMLElement): () => void {
       draw();
     };
     frame = requestAnimationFrame(run);
-  })().catch(() => {});
+  })().catch(() => cover.gone());
 
   return () => {
     dead = true;
+    clearTimeout(late);
+    cover.gone();
     cancelAnimationFrame(frame);
     watch.disconnect();
     for (const o of trash) o.dispose();

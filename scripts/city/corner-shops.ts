@@ -207,8 +207,8 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   c.fillStyle = "#0e2236";
   c.fillRect(x - 5, y - 5, ww + 10, hh + 10);
   const back = c.createLinearGradient(0, y, 0, y + hh);
-  back.addColorStop(0, "#f4fbff");
-  back.addColorStop(1, "#bfe3ee");
+  back.addColorStop(0, "#fbe6c4");
+  back.addColorStop(1, "#e3ad7c");
   c.fillStyle = back;
   c.fillRect(x, y, ww, hh);
   c.fillStyle = "#8aa6b0";
@@ -231,7 +231,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   const [dx, dy, dw, dh] = DRIP.panes[1]!;
   c.fillStyle = DROP;
   c.fillRect(dx - 5, dy - 5, dw + 10, dh + 5);
-  c.fillStyle = "#d9f1f8";
+  c.fillStyle = "#f2d2a6";
   c.fillRect(dx, dy, dw, dh);
   c.fillStyle = "#3d6c7c";
   c.fillRect(dx + 3, dy + 96, dw - 6, 3);
