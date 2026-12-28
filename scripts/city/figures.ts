@@ -34,7 +34,7 @@ STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 
 const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
-  walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
+  walk: { ...STEPS["walk"]!, right: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 } },
   carry: STEPS["carry"]!,
   push: STEPS["push"]!,
 };
