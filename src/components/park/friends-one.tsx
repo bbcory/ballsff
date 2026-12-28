@@ -62,7 +62,7 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
 /** Over the picture. Only the buttons take a touch. */
 function TwoOver({ view, onLeave }: { view: TwoView; onLeave: () => void }) {
   const [you, friend] = view.score, half = view.catches ? view.goes[0] : view.goes[1];
-  const word = view.over ? null : view.waiting ? "Waiting for your friend" : view.swap ? (view.catches ? "Swap. You catch now." : "Swap. You cover now.") : null;
+  const word = view.over ? null : view.gone ? "Your friend has gone" : view.waiting ? "Waiting for your friend" : view.swap ? (view.catches ? "Swap. You catch now." : "Swap. You cover now.") : null;
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
       {!view.over && (
@@ -84,8 +84,13 @@ function TwoOver({ view, onLeave }: { view: TwoView; onLeave: () => void }) {
         </>
       )}
       {word && (
-        <div className="absolute inset-x-0 top-1/3 flex justify-center">
+        <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-3">
           <span className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">{word}</span>
+          {view.gone && (
+            <button type="button" onClick={onLeave} className="pointer-events-auto h-12 rounded-xl bg-primary px-6 text-[15px] font-bold text-primary-foreground">
+              Leave
+            </button>
+          )}
         </div>
       )}
       {view.over && (

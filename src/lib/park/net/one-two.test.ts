@@ -59,6 +59,23 @@ describe("ONE ON ONE for two on two pretend phones", () => {
     expect(r.over && r.same).toBe(true);
     expect(r.wrong).toBe(0);
   });
+  it("after a break the corner's picture is back with the other phone at once, not at the next ball", () => {
+    for (const seed of [4, 6]) {
+      let rows = 0, seen = 0, frozen = 0, worst = 0;
+      const r = playTwo({
+        seed, ms: 60, lost: 0.03, cut: [600, 780],
+        each: (phones, now) => {
+          const copy = phones[1]!.sim;
+          if (now < 14_000 || copy?.part !== "copy" || copy.phase !== "live" || copy.end) return void (frozen = 0);
+          [frozen, seen] = copy.done === seen && rows === copy.key ? [frozen + 1, seen] : [0, copy.done];
+          rows = copy.key;
+          worst = Math.max(worst, frozen);
+        },
+      });
+      expect(worst).toBeLessThan(60);
+      expect(r.over && r.same).toBe(true);
+    }
+  });
   it("a line that is gone for three seconds: the game stands, then goes on to the same end on both phones", () => {
     const r = playTwo({ seed: 4, ms: 60, lost: 0.03, cut: [600, 780] });
     expect(r.stood).toBeGreaterThan(40);
