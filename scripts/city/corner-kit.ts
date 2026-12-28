@@ -301,20 +301,12 @@ export class Atlas {
     const [to, from] = [new Uint32Array(a.data.buffer), new Uint32Array(this.g.getImageData(0, 0, this.w, this.h).data.buffer)];
     for (let i = 0; i < to.length; i++) to[i] = (to[i]! & 0xffffff) | (from[i]! << 24);
     const t = keep(new THREE.DataTexture(new Uint8Array(a.data.buffer), this.w, this.h, THREE.RGBAFormat, THREE.UnsignedByteType));
-    spent(t);
     return dress(t, aniso);
   }
   /** The sheet with its holes (what was never painted is not there). */
   cut(keep: Keep, aniso: number): THREE.Texture {
     return dress(keep(new THREE.CanvasTexture(this.cv)), aniso);
   }
-}
-/**
- * A sheet that is thrown away gives its points back at once. Its street's paints are kept when the street goes (their programs take long to make),
- * and each went on holding its sheets: 34 MB more at every room he came out of. Only for sheets that are never drawn again once thrown away.
- */
-export function spent(t: THREE.DataTexture): void {
-  t.addEventListener("dispose", () => void (t.image = { data: null, width: 1, height: 1 } as never));
 }
 function dress<T extends THREE.Texture>(t: T, aniso: number): T {
   t.flipY = false;
