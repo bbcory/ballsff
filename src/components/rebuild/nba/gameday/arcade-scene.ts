@@ -100,11 +100,11 @@ export class ArcadeSet {
     scene.add(this.arena.group, ...this.hoops.list.map((h) => h.group));
 
     // (The bright edge behind the men; dispose puts it out.)
-    EDGE.uEdge.value.setRGB(0.4, 0.5, 0.7);
+    EDGE.uEdge.value.setRGB(0.28, 0.35, 0.49);
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
     this.key = key;
     key.color.set("#fff1d6");
-    key.intensity = 3.9;
+    key.intensity = 3.3;
     const sky = new THREE.HemisphereLight(0x9aa6ff, 0xffb27a, 1.6);
     sky.layers.enableAll();
     this.sky = sky;
@@ -158,7 +158,7 @@ export class ArcadeSet {
     this.arena.tick(dt, clock);
     // The show before the tip: the players are shapes with bright edges until the lights come up.
     const on = this.light.uCourt.value;
-    this.key.intensity = 3.9 * on;
+    this.key.intensity = 3.3 * on;
     this.sky.intensity = 1.6 * (0.25 + 0.75 * on);
     this.light.uPlay.value.set(s.x * 0.5, s.z);
     this.light.uLoud.value = this.arena.noise;

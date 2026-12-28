@@ -12,7 +12,8 @@ const [HAIR, BEARD, TIE, SOCK] = [K.hair, K.beard, K.tie, K.sock];
 const MARK = /* glsl */ `
 #include <normal_fragment_maps>
 float cityHair = kind == ${HAIR} || kind == ${BEARD} ? 1.0 : 0.0, cityShoe = kind == 3 || kind == 6 || kind == 36 || kind == 37 || kind == 44 || kind == 52 || kind == 53 ? 1.0 : 0.0;
-float cityCloth = ( kind == 0 || kind == 1 || kind == 10 || kind == ${TIE} ) ? 0.0 : ( 1.0 - clamp( isSkin * 2.0, 0.0, 1.0 ) ) * ( 1.0 - cityHair ) * ( 1.0 - cityShoe );
+float cityLid = kind == ${K.helmet} || kind == ${K.cage} ? 1.0 : 0.0;
+float cityCloth = ( kind == 0 || kind == 1 || kind == 10 || kind == ${TIE} ) ? 0.0 : ( 1.0 - clamp( isSkin * 2.0, 0.0, 1.0 ) ) * ( 1.0 - cityHair ) * ( 1.0 - cityShoe ) * ( 1.0 - cityLid );
 `;
 
 /**
@@ -59,7 +60,15 @@ const EDGES = /* glsl */ `
 const SHEEN = /* glsl */ `
   float side = 1.0;
   outgoingLight += vec3( 0.10, 0.075, 0.06 ) * pow( saturate( dot( normal, normalize( vec3( 0.25, 0.85, 0.45 ) ) ) ), 9.0 ) * isSkin * smoothstep( 0.55, 0.68, vR.y );
+  // A helmet is a hard shell: one small hard light on it, and the room's light in its top.
+  if ( cityLid > 0.0 ) outgoingLight += vec3( 0.85 ) * pow( saturate( dot( normal, normalize( vec3( 0.28, 0.72, 0.62 ) ) ) ), 60.0 ) + vec3( 0.07, 0.08, 0.11 ) * smoothstep( 0.2, 0.9, normal.y ) * ( kind == ${K.helmet} ? 1.0 : 0.4 );
+  // White cloth is a little grey in its shade and doesn't burn out under the lamps: the number and the folds stay.
+  float pale = smoothstep( 0.45, 0.8, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * ( 1.0 - clamp( isSkin * 2.0, 0.0, 1.0 ) ) * ( 1.0 - cityShoe ) * ( 1.0 - cityHair ) * ( 1.0 - cityLid );
+  outgoingLight *= 1.0 - pale * ( 0.17 + 0.17 * saturate( 0.8 - normal.y ) );
 `;
+
+/** In the games the camera stands further off: the big folds are twice as deep, with one more from the armpit to the waist. The weave is as it was. */
+const DEEP = FOLDS.replace("outgoingLight *= 1.0 + 0.30 * clamp( fold", "fold += 0.9 * smoothstep( 0.585, 0.62, r.y ) * smoothstep( 0.745, 0.70, r.y ) * smoothstep( 0.075, 0.105, abs( r.x ) ) * sin( r.y * 120.0 - abs( r.x ) * 90.0 + 5.0 * n );\n    outgoingLight *= 1.0 + 0.52 * clamp( fold");
 
 /** In the games his number and name are read from the camera: the cloth is all but smooth where they are printed. */
 const PLATE = /* glsl */ `
@@ -72,7 +81,7 @@ const last = (how: { edges: boolean }) => /* glsl */ `
   // Shade under, light over: the body reads round.
   outgoingLight *= 0.80 + 0.30 * saturate( normal.y * 0.55 + normal.x * -0.25 + 0.6 );
 ${how.edges ? "" : PLATE}  if ( cityCloth > 0.0 ) {
-${FOLDS}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
+${how.edges ? FOLDS : DEEP}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
     outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.20 * cityCloth;
     // Side seams, sewn twice.
     float seam = smoothstep( 0.0022, 0.0008, abs( abs( vR.z - 0.004 ) - 0.002 ) ) * step( 0.05, abs( vR.x ) ) * step( 0.37, vR.y ) * step( vR.y, 0.72 );
@@ -112,6 +121,6 @@ export function finish(root: THREE.Object3D, how: { edges: boolean } = { edges: 
         .replace("#include <normal_fragment_maps>", MARK)
         .replace("#include <opaque_fragment>", last(how));
     };
-    m.customProgramCacheKey = () => `${key}+coat-2${how.edges ? "e" : ""}`;
+    m.customProgramCacheKey = () => `${key}+coat-3${how.edges ? "e" : ""}`;
   });
 }

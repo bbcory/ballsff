@@ -1900,7 +1900,7 @@ export function make(ctx: PlaceCtx): Made {
     hoops,
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
-      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 4.6, at: [24, 36, 15] },
+      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.9, at: [24, 36, 15] },
       fixed: false,
       sky: { up: "#8f9cff", down: "#ffb27a", i: 1.1 },
       back: [
@@ -1909,7 +1909,7 @@ export function make(ctx: PlaceCtx): Made {
       ],
       fog: { c: HAZE.clone().multiplyScalar(0.5), near: 140, far: 520 },
       blob: { c: "#05040f", a: 0.86 },
-      edge: [0.45, 0.55, 0.76],
+      edge: [0.32, 0.4, 0.55],
     },
   };
 }
