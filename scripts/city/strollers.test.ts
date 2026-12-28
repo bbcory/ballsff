@@ -62,6 +62,21 @@ describe("those who walk in the City", () => {
     expect(r.toHim).toBeGreaterThan(0.9);
     expect(r.worst).toBeLessThan(14);
   });
+  it("he comes on a skateboard, nearly twice as fast: whoever walks toward him is out of his line before he is there", () => {
+    for (const off of [-0.8, 0, 0.8]) {
+      const s = new Strollers();
+      s.add({ figs, i: 0, x: off, z: 0, turn: 0, far: 60, stride: 4.6, pace: 4.4, off: 0 });
+      let least = 99;
+      for (let t = 0; t < 6; t += 1 / 60) {
+        const z = 110 - 30 * t;
+        Object.assign(he, { x: 0, z, y: 0, vx: 0, vz: -30, on: true, board: true });
+        s.step(t);
+        least = Math.min(least, Math.hypot(s.all[0]!.px, s.all[0]!.pz - z));
+      }
+      he.board = false;
+      expect(least, `off by ${off}`).toBeGreaterThan(WIDE + 0.95);
+    }
+  });
   it("Dad stops before he walks into him, and then goes round", () => {
     const at = (s: number) => [0, s, 0] as const;
     const l = new Loop(4, at, () => []);

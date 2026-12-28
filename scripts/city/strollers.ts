@@ -46,6 +46,8 @@ const RIGHT = 0.85;
 /** Half of him, and a hand's width. */
 const HIM = 1.15;
 
+/** From how far they see him come: 16 feet for somebody on foot, two and a half seconds of the way for somebody faster. */
+export const sight = (speed: number): number => (speed <= 19 ? 16 : Math.min(72, 16 + (speed - 19) * 5.4));
 /** A stride shorter than this is a child's. */
 const SMALL = 3.8;
 /** How quick (of the plain pace) and how long a step (of the whole one). */
@@ -125,7 +127,8 @@ export class Strollers {
     const sees = (o: Body2, him2: boolean) => {
       const [dx, dz] = [o.x - w.px, o.z - w.pz];
       const far = Math.hypot(dx, dz);
-      if (far > 16) return;
+      // (Him on a skateboard they see coming from further off, and are out of his way in good time.)
+      if (far > (him2 && he.board ? sight(Math.hypot(o.vx ?? 0, o.vz ?? 0)) : 16)) return;
       const need = o.r + WIDE + (him2 ? 0.5 : 0.25);
       const [ux, uz] = [fx * ahead - (o.vx ?? 0), fz * ahead - (o.vz ?? 0)];
       const s = ux * ux + uz * uz;

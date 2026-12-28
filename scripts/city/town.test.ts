@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOOPS_ST, walksOn } from "./hoops-walk";
 import { FIELD_GROUND } from "./football-map";
-import { across, bent, comesOut, leaves, MEET, saysWay, wayTo } from "./town";
+import { across, bent, comesOut, heads, leaves, MEET, saysWay, wayTo } from "./town";
 import { free, walk } from "./walk-map";
 
 const hoops = walksOn(HOOPS_ST);
@@ -33,6 +33,18 @@ describe("one town: where Coral Street and Hoops Street meet", () => {
   it("leads him who turns round back to where he came from", () => {
     for (const from of ["hoops", "field"] as const) for (let x = -24; x <= 26; x += 0.5) expect(wayTo("coral", comesOut(from, "coral", x))).toBe(from);
     expect([wayTo("hoops", -5), wayTo("field", 5)]).toEqual(["coral", "coral"]);
+  });
+  it("asks for the street he comes to as many seconds ahead on a skateboard as at a run", () => {
+    const secs = (v: number, x: number) => {
+      for (let z = -100; z < MEET.coral.out; z += 0.25) if (heads(x, z, 0, v)) return (MEET.coral.out - z) / v;
+      return 0;
+    };
+    for (const x of [-9, -3, 3, 9]) {
+      expect(secs(17, x)).toBeGreaterThan(2.3);
+      expect(secs(30, x)).toBeGreaterThan(secs(17, x) - 0.05);
+    }
+    expect(heads(3, -20, 0)).toBe(null);
+    expect(heads(3, -20, Math.PI, 30)).toBe(null);
   });
   it("carries him on with the thumb held, until it is lifted or clearly turned", () => {
     expect([bent(3, 1, 1), bent(3, 1, 1.4), bent(3, 1, 1 + 2 * Math.PI)]).toEqual([3, 3, 3]);
