@@ -16,6 +16,7 @@ import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
+import { MORE_AT } from "./crowd-full";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { LID } from "./life";
 import { streetLife } from "./street-life";
@@ -945,10 +946,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
   await rest();
   // ── the small things that make it somebody's street ──
-  // Two at THE SHOE WALL's window, one of them here every day to look at the empty box; one at DRIP SHOP's.
-  stand(-20.6, 0.5, -8.6, -Math.PI / 2, "#f0b84a", "#27324f", 0, 0.82);
-  stand(-20.9, 0.5, -11.4, -Math.PI / 2 + 0.3, "#3fa8b8", "#20242c", 0, 0.98);
-  stand(-21.2, 0.5, -33.4, -Math.PI / 2 - 0.2, "#f6efe2", "#4a6f9e", 0, 1.0);
   await rest();
   // In FRESH CUTS: somebody in the middle chair under a white cape, the barber behind him.
   stand(-27.1, 2.2, -50.65, Math.PI / 2, "#f6efe2", "#f6efe2", 1, 0.98);
@@ -995,14 +992,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   F.wall([-12.35, 1.3, -11.3], [-12.35, 1.3, -12.3], 1.4, L.posters[5]!, { cell: 9 });
   F.wall([-18.1, 2.6, -74.45], [-17.1, 2.6, -74.45], 1.4, L.posters[4]!, { cell: 9 });
   await rest();
-  // The game: six on the court, two waiting on the bench.
-  const game: Person[] = [];
-  const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
-  [[19, -57.5, 0.3, 0], [21.6, -56, -0.5, 1], [16.4, -52, 0.9, 1], [23, -49.5, -0.9, 0], [18.6, -47, 0.1, 1], [22.6, -59, -1.2, 0]].forEach(([x, z, turn, team], i) => {
-    game.push({ x: x!, y: 0.5, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04 });
-    casters.push({ pole: [x!, z!], h: 6, r: 0.8 });
-  });
-  stand(28.2, 0.5, -38, R, "#f08a2c", "#20242c", 1, 1.0);
+  // At the shop windows and on the court: made in full (crowd-full.ts). Their painted shadows are here from the start.
+  for (const [x, , z] of Object.values(MORE_AT)) casters.push({ pole: [x, z], h: 5.6, r: 0.8 });
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
@@ -1023,7 +1014,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (const p of cast) (byLamp.get(night ? p.lamp : 0) ?? byLamp.set(night ? p.lamp : 0, []).get(night ? p.lamp : 0)!).push(p);
   let seed = 11;
   const crowds: People[] = [];
-  let players: People | null = null;
   // (`later`: they come once the street can be walked, a few at a time; their shadows and the dark under them are there from the start.)
   const folk = async (rest: () => Promise<void> | void) => {
   for (const [i, list] of sets) {
@@ -1044,9 +1034,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
     crowds.push(new People(list, lit(i), keep, seed++));
     group.add(crowds.at(-1)!.group);
   }
-  await rest();
-  players = new People(game, lit(5), keep, 31, false, true);
-  group.add(players.group);
   };
   if (o.later) o.later(folk);
   else await folk(rest);
@@ -1054,7 +1041,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // A soft dark spot under everybody, so nobody floats (one draw for all of them).
   {
-    const feet: [number, number, number, number][] = [...spots.map((q) => [q.x, q.y ?? 0, q.z, 1.7 * q.look.size] as [number, number, number, number]), ...cast.map((q) => [q.x, q.y, q.z, 1.7 * q.size] as [number, number, number, number]), ...game.map((q) => [q.x, q.y, q.z, 1.9] as [number, number, number, number])];
+    const feet: [number, number, number, number][] = [...spots.map((q) => [q.x, q.y ?? 0, q.z, 1.7 * q.look.size] as [number, number, number, number]), ...cast.map((q) => [q.x, q.y, q.z, 1.7 * q.size] as [number, number, number, number]), ...Object.values(MORE_AT).map(([x, y, z]) => [x, y, z, 1.7] as [number, number, number, number])];
     const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
     feet.forEach(([x, y, z, r], i) => {
       pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -1277,7 +1264,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
       life.tick(t);
       riders?.tick(t);
       for (const p of crowds) p.tick(t, 0.05, 0);
-      players?.tick(t, 0.78, 0);
     },
     spots: {
       // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)
@@ -1290,12 +1276,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
       "city-renata": night ? [9.5, 0, 2.6, -R] : [-18.4, 0.5, -4.6, R],
       "city-moe": night ? [3.6, 0, 1.6, R] : [-15.6, 0.5, -4.4, -R + 0.5],
+      ...MORE_AT,
       "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
-    counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
-    stood: [...life.sits, ...[...cast, ...game].map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
+    counts: { people: cast.length + Object.keys(MORE_AT).length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
+    stood: [...life.sits, ...cast.map((c): [number, number] => [c.x, c.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z])],
   };
 }
 

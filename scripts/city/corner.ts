@@ -39,6 +39,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { him, says as saysNow } from "./notice";
 import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
+import { MORE } from "./crowd-full";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
 import { heard as lifeHeard } from "./life";
@@ -273,18 +274,19 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
   const eight = async (rest?: () => Promise<void>) => {
     home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR].map((p) => (night ? p.night : p.day)).concat(fit);
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day)).concat(fit);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
       // (For the picture they look over at you all the time. Walked past, they do it by themselves: notice.ts.)
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
-      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
-      for (const q2 of [...FULL, ...NEAR]) {
+      // (And those on the court, who are never near.)
+      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2 };
+      for (const q2 of [...FULL, ...NEAR, ...MORE]) {
         const p = asParent(q2, home);
         const spot = where[p.id];
         if (!spot) continue;
