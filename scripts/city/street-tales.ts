@@ -81,7 +81,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     seen: [{ says: /chalked out|^Vickery's already up there|^The next day there's a helmet/, shot: "panel" }, { says: /one square half done|^The painter (spends a long time|asks their shoe size)|^Okay, the gate/, shot: "square" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
-      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
+      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-31, 6.8, -79], to: [-30.2, 6.4, -99.8], deg: 76 } },
       you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
       square: { from: [SQUARE.x + 6, 6.4, -80], to: [SQUARE.x + 0.8, 6, -99.8], deg: 36, up: { from: [SQUARE.x + 2, 6.8, -79], deg: 80 } },
       panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
