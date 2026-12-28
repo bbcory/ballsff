@@ -10,7 +10,7 @@ import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
-import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching } from "./strollers";
@@ -172,7 +172,11 @@ function stride(dt: number, t: number) {
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
   const asks = at ? "THE LOT · walk in, or tap" : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
-  if (sign.textContent !== asks) (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+  if (sign.textContent !== asks) {
+    (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+    // (The way on is said for three seconds; the gate's words stay while he is at it.)
+    if (asks && !at) setTimeout(() => sign.textContent === asks && (sign.style.display = "none"), 3000);
+  }
   sign.style.pointerEvents = at ? "auto" : "none";
   // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
   if (p.much === 0) me.barred = false;
@@ -208,7 +212,7 @@ if (town.on) {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);
       await rest();
-      await r.compileAsync(now.scene, now.cam);
+      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene);
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
     },

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { coralSky } from "./coral-sky";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT, skyOf } from "./town-light";
-import { takeSolids } from "./solids";
+import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
 import { ground } from "./corner-ground";
@@ -292,7 +292,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
-  fieldThings({ slab, bar, ball });
+  await fieldThings({ slab, bar, ball }, rest);
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -534,7 +534,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const at = ([[-21.4, -35], [-21, -40.5], [-18.4, -46.4]] as const).map(([x, z]) => spots.findIndex((s) => s.x === x && s.z === z)).filter((i) => i >= 0);
     return {
       light: lit(night ? near(-20, -40) : 0),
-      spots: at.map((i) => ({ ...spots[i]!, x: spots[i]!.x + 1, turn: 1.9 })),
+      // (Up they get and out to the kerb, nearer the play, where the camera has them.)
+      spots: at.map((i, k) => ({ ...spots[i]!, x: -13.5 - (k % 2) * 1.6, y: 0, z: -45 - k * 4.2, turn: 1.9 })),
       hide: (yes: boolean) => {
         for (const i of at) {
           const where = night ? near(spots[i]!.x, spots[i]!.z) : 0;
@@ -607,7 +608,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   group.add(ring);
 
   // The kid with the ball on the road (street-catch.ts).
-  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+  const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, });
 
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
@@ -615,7 +616,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  takeSolids(group, FIELD_GROUND, true);
+  await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {

@@ -113,34 +113,6 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(59,53,51,0.35)";
     for (let i = 0; i < 60; i++) c.fillRect(-12 + r() * 24, -74 + r() * 10, 0.8 + r() * 2, 0.5 + r() * 2);
     roadArt(c, roll(11));
-    // Covers and drains.
-    for (const [x, z] of [
-      [4, 4],
-      [-5, -38],
-      [6, -84],
-      [-3, -128],
-    ] as const) {
-      c.fillStyle = "#2f3136";
-      c.beginPath();
-      c.ellipse(x, z, 1.2, 1.2, 0, 0, 7);
-      c.fill();
-      c.strokeStyle = "#6a6c72";
-      c.lineWidth = 0.18;
-      c.beginPath();
-      c.ellipse(x, z, 0.85, 0.85, 0, 0, 7);
-      c.moveTo(x - 0.8, z);
-      c.lineTo(x + 0.8, z);
-      c.moveTo(x, z - 0.8);
-      c.lineTo(x, z + 0.8);
-      c.stroke();
-    }
-    for (const z of [-2, -44, -120])
-      for (const x of [-11.6, 10.2]) {
-        c.fillStyle = "#1e2024";
-        c.fillRect(x, z, 1.4, 2.6);
-        c.fillStyle = "#55585e";
-        for (let k = 0; k < 5; k++) c.fillRect(x + 0.1, z + 0.25 + k * 0.5, 1.2, 0.14);
-      }
     // ── what years of use leave on a road ──
     // Where it was dug up and laid again: darker tar with a sealed edge; and the black lines where cracks were poured shut.
     for (const [x, z, w, d] of [[-9.5, -22, 6, 11], [3, -52, 7.5, 6], [-2, 18, 5, 9], [5, -112, 6, 12], [-11, -150, 8, 10]] as const) {
@@ -222,22 +194,6 @@ function painting(p: GroundPlan): Atlas {
         c.fillStyle = ["rgba(196,150,60,0.8)", "rgba(120,140,70,0.8)", "rgba(230,226,214,0.7)", "rgba(150,90,50,0.8)"][Math.floor(r() * 4)]!;
         c.fillRect(x + r() * 0.9, -190 + r() * 230, 0.3 + r() * 0.4, 0.3 + r() * 0.7);
       }
-    }
-    // Puddles from the morning's hosing: the sky lies in them.
-    for (const [x, z, rx, rz] of [[-10.6, -9, 1.5, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]] as const) {
-      c.fillStyle = "rgba(24,30,40,0.6)";
-      c.beginPath();
-      c.ellipse(x, z, rx * 1.12, rz * 1.12, 0.2, 0, 7);
-      c.fill();
-      c.fillStyle = "rgba(128,170,200,0.5)";
-      c.beginPath();
-      c.ellipse(x + 0.1, z, rx * 0.86, rz * 0.86, 0.2, 0, 7);
-      c.ellipse(x - rx * 0.5, z + rz * 0.7, rx * 0.5, rz * 0.4, 0.5, 0, 7);
-      c.fill();
-      g.fillStyle = "rgb(85,85,85)";
-      g.beginPath();
-      g.ellipse(x + 0.1, z, rx * 0.86, rz * 0.86, 0.2, 0, 7);
-      g.fill();
     }
     // Sand, past the shed.
     c.fillStyle = "#d9c7a0";
@@ -468,6 +424,8 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
 
 export interface GroundLight {
   n: { value: number };
+  /** The clock, for the ripple on standing water. */
+  t?: { value: number };
   sunC: THREE.Color;
   dayAmb: THREE.Color;
   nightAmb: THREE.Color;
@@ -479,15 +437,69 @@ export interface GroundLight {
   clear: number;
 }
 
+/** Water left lying after the morning's hosing: middle, and half as far across and along (feet). */
+const PUDDLES: readonly (readonly [number, number, number, number])[] = [[-9.9, -30, 1.9, 4.6], [8.4, -55, 3.6, 2.3], [-7.6, -61, 2.4, 1.5], [-10.4, -9, 1.6, 5], [7, -76.2, 4, 1.7], [-6, 26, 2.4, 3.6]];
+/** Iron in the road: covers (middle and how far out) and gully grates (middle, half across and along). */
+const COVERS: readonly (readonly [number, number, number])[] = [[4, -38.5, 1.35], [-5, -47, 1.15], [3.2, -63, 1.35], [6.5, -10, 1.2], [-3, -20, 0.9], [6, -84, 1.2]];
+const GRATES: readonly (readonly [number, number, number, number])[] = [[-11.25, -40, 0.7, 1.35], [10.9, -51, 0.7, 1.35], [-11.25, -63, 0.7, 1.35], [10.9, -2, 0.7, 1.35], [-11.25, -2, 0.7, 1.35], [10.9, -27, 0.7, 1.35]];
+
+/**
+ * A pavement's edge as it is laid: stones a yard long with a rounded nose that catches the light, a gap between two,
+ * here and there a piece knocked out. `put` takes a quad with how brightly each of its two sides is lit.
+ */
+function kerbStones(s: Slab, put: (a: V3, b: V3, c: V3, d: V3, k0: number, k1: number) => void, r: () => number): void {
+  // Along each of the four edges: from, to, which way is out.
+  const edges = [
+    [s.x0, s.z1, s.x1, s.z1, 0, 1, 0.84],
+    [s.x1, s.z0, s.x0, s.z0, 0, -1, 0.62],
+    [s.x1, s.z1, s.x1, s.z0, 1, 0, 0.92],
+    [s.x0, s.z0, s.x0, s.z1, -1, 0, 0.62],
+  ] as const;
+  for (const [ax, az, bx, bz, ox, oz, face] of edges) {
+    const long = Math.hypot(bx - ax, bz - az);
+    if (long < 0.5) continue;
+    const [ux, uz] = [(bx - ax) / long, (bz - az) / long];
+    const n = Math.max(1, Math.round(long / 3.2));
+    for (let i = 0; i < n; i++) {
+      const [t0, t1] = [(i * long) / n + 0.04, ((i + 1) * long) / n - 0.04];
+      const tone = 0.93 + r() * 0.14;
+      /** The stone's section: how far out from the edge, how high, how lit. A bite takes the nose off. */
+      const cut = (bite: number): [number, number, number][] => [
+        [-0.62, 0.525, 1.0],
+        [-0.2 - bite, 0.525, 1.04],
+        [-0.07 - bite * 0.8, 0.495 - bite * 0.3, 1.2],
+        [0.035 - bite * 0.4, 0.41 - bite * 0.5, 1.02],
+        [0.07, 0.29 - bite * 0.3, face],
+        [0.07, 0, face * 0.72],
+      ];
+      const chip = r() < 0.28 ? 0.12 + r() * 0.22 : 0;
+      const at = chip ? t0 + (t1 - t0) * (0.2 + r() * 0.6) : 0;
+      const marks: [number, number][] = chip ? [[t0, 0], [Math.max(t0, at - 0.35), 0], [at, chip], [Math.min(t1, at + 0.3), 0], [t1, 0]] : [[t0, 0], [t1, 0]];
+      const v = (t: number, q: [number, number, number]): V3 => [ax + ux * t + ox * q[0], q[1], az + uz * t + oz * q[0]];
+      for (let m = 1; m < marks.length; m++) {
+        const [a, b] = [cut(marks[m - 1]![1]), cut(marks[m]![1])];
+        for (let j = 1; j < a.length; j++) put(v(marks[m - 1]![0], a[j - 1]!), v(marks[m]![0], b[j - 1]!), v(marks[m]![0], b[j]!), v(marks[m - 1]![0], a[j]!), a[j - 1]![2] * tone, a[j]![2] * tone);
+      }
+      // (The stone's two ends, seen in the gap.)
+      for (const t of [t0, t1]) {
+        const c = cut(0);
+        for (let j = 1; j < c.length - 1; j++) put(v(t, c[0]!), v(t, c[j]!), v(t, c[j + 1]!), v(t, c[0]!), 0.55, 0.55);
+      }
+    }
+  }
+}
+
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
 export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab }): Promise<THREE.Mesh> {
   const A = of?.area ?? AREA;
   const pos: number[] = [];
   const side: number[] = [];
+  const kerb: number[] = [];
   const quad = (a: V3, b: V3, c: V3, d: V3, k: number) => {
     for (const v of [a, b, c, a, c, d]) {
       pos.push(...v);
       side.push(k);
+      kerb.push(0);
     }
   };
   const flat = (s: Slab, y: number) => quad([s.x0, y, s.z1], [s.x1, y, s.z1], [s.x1, y, s.z0], [s.x0, y, s.z0], 1);
@@ -499,9 +511,17 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
     quad([s.x1, 0, s.z0], [s.x1, 0, s.z1], [s.x1, 0.5, s.z1], [s.x1, 0.5, s.z0], 0.9);
     quad([s.x0, 0, s.z0], [s.x0, 0, s.z1], [s.x0, 0.5, s.z1], [s.x0, 0.5, s.z0], 0.6);
   }
+  // (Coral Street first: its kerbs are laid stone by stone.)
+  if (!of)
+    for (const s of p.walks)
+      kerbStones(s, (a, b, c, d, k0, k1) => {
+        for (const [v, k] of [[a, k0], [b, k0], [c, k1], [a, k0], [c, k1], [d, k1]] as const) (pos.push(...v), side.push(k), kerb.push(1));
+      }, roll(23));
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
+  g.setAttribute("aKerb", new THREE.Float32BufferAttribute(kerb, 1));
+  const near = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
   // (Painted and sent to the graphics chip a piece at a time, as the other streets' is.)
   const a = of?.paint ?? painting(p);
   await rest();
@@ -518,6 +538,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
       side: THREE.DoubleSide,
       uniforms: {
         n: l.n,
+        uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
         sun: { value: p.sun },
@@ -531,12 +552,19 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         thick: { value: l.thick },
         clear: { value: l.clear },
         area: { value: new THREE.Vector4(A.x0, A.z0, A.w, A.d) },
+        hi: { value: of ? 0 : 1 },
+        pud: { value: PUDDLES.map((v) => new THREE.Vector4(...v)) },
+        covers: { value: COVERS.map((v) => new THREE.Vector3(...v)) },
+        grates: { value: GRATES.map((v) => new THREE.Vector4(...v)) },
+        lampAt: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...(near[i]?.at ?? [0, -50, 0]))) },
       },
-      vertexShader: `attribute float aSide; varying vec3 vW; varying float vSide;
-      void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
+      void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
-      varying vec3 vW; varying float vSide;
+      uniform float uT;
+      uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6];
+      varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
@@ -550,9 +578,11 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         float stone = smoothstep(0.5, 0.64, pt.a) * (1.0 - road);
         vec3 c = pt.rgb;
         // The grain of it: stones in the tar, sand in the concrete.
-        float g1 = vn(vW.xz * 7.0), g2 = vn(vW.xz * 29.0);
+        // (The finest grain is gone by thirty feet, and sooner where a dot is smaller than the screen can hold: nothing glitters as he walks.)
+        float near = 1.0 - smoothstep(16.0, 30.0, d);
+        float g1 = vn(vW.xz * 7.0), g2 = mix(0.5, vn(vW.xz * 29.0), near * (1.0 - smoothstep(0.35, 1.0, length(fwidth(vW.xz * 29.0)))));
         c *= 1.0 + ((g1 - 0.5) * 0.2 + (g2 - 0.5) * 0.34) * fine * (road + stone * 0.45);
-        c += step(0.88, g2) * 0.07 * road * fine;
+        c += step(0.93, g2) * 0.035 * road * near;
         // Cracks in the road, and where it has sunk a little.
         float cr = abs(vn(vW.xz * 0.36 + 3.7) + (vn(vW.xz * 2.3) - 0.5) * 0.16 + (vn(vW.xz * 9.0) - 0.5) * 0.05 - 0.5);
         float crack = (1.0 - smoothstep(0.0, 0.004 + fwidth(cr) * 1.1, cr)) * smoothstep(0.42, 0.7, vn(vW.xz * 0.06 + 9.0));
@@ -568,6 +598,76 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         float b = vW.z / 0.5;
         float gap = smoothstep(0.42, 0.5, abs(fract(b) - 0.5)) * (1.0 - smoothstep(0.05, 0.5, fwidth(b)));
         c *= mix(1.0, (0.86 + h2(vec2(floor(b), 3.0)) * 0.28) * (1.0 - gap * 0.55) * (0.94 + 0.12 * vn(vec2(vW.x * 0.6, floor(b) * 7.0))), wood);
+        float iron = 0.0, lip = 0.0, water = 0.0, soak = 0.0;
+        if (hi > 0.5) {
+          float flat0 = 1.0 - step(0.25, vW.y);
+          float top = road * flat0;
+          float lum = max(pt.r, max(pt.g, pt.b));
+          float g3 = vn(vW.xz * 2.6), g4 = vn(vW.xz * 0.7 + 11.0);
+          // Stones in the tar: pale and dark chips, each its own, gone to an even tone further off.
+          vec2 cell = vW.xz * 11.0; float ch = h2(floor(cell));
+          float chip = (1.0 - smoothstep(0.2, 0.46, length(fract(cell) - 0.5 - (vec2(h2(floor(cell) + 5.0), h2(floor(cell) + 9.0)) - 0.5) * 0.5))) * (1.0 - smoothstep(0.25, 0.7, fwidth(cell.x)));
+          c += top * chip * near * (ch > 0.95 ? 0.04 : ch < 0.07 ? -0.05 : 0.0);
+          // Paint worn as paint is: thin where wheels run, flaked off in patches, the tar coming through its pits.
+          float paintOn = top * smoothstep(0.42, 0.6, lum);
+          float flake = smoothstep(0.66, 0.82, vn(vW.xz * 1.7) * 0.42 + vn(vW.xz * 6.3) * 0.36 + g4 * 0.34);
+          float wheel = 1.0 - smoothstep(0.4, 1.5, min(abs(abs(vW.x) - 3.4), abs(abs(vW.x) - 8.6)));
+          float wear = clamp(flake * 0.6 + wheel * g3 * 0.42 + step(0.76, g2) * 0.26, 0.0, 0.8);
+          c = mix(c, vec3(0.235, 0.21, 0.2) * (0.9 + 0.3 * g2), paintOn * wear);
+          // Squares of newer, blacker tar with a shine to their edge.
+          vec2 pq = vW.xz / vec2(5.5, 8.5); vec2 pf = abs(fract(pq) - 0.5);
+          float patchOn = step(0.86, h2(floor(pq) + 31.0)) * step(max(pf.x, pf.y * 1.08), 0.34 + (g3 - 0.5) * 0.03);
+          c = mix(c, c * 0.72, patchOn * top * (1.0 - smoothstep(0.42, 0.55, lum)));
+          // Pavement: every slab a shade of its own, a joint with a dark gap and a lit lip, a few cracked across, stains.
+          float walk = stone * (1.0 - vKerb);
+          vec2 sq = vW.xz / 3.0; vec2 sf = fract(sq); vec2 id = floor(sq);
+          float sharp = 1.0 - smoothstep(0.015, 0.12, jw);
+          c *= 1.0 + walk * (h2(id + 17.0) - 0.5) * 0.28;
+          c = mix(c, c * vec3(1.07, 1.0, 0.9), walk * step(0.6, h2(id + 5.0)));
+          c = mix(c, c * vec3(0.93, 0.97, 1.05), walk * step(h2(id + 29.0), 0.3));
+          c *= 1.0 - walk * sharp * (1.0 - smoothstep(0.012, 0.03, min(sf.x, sf.y))) * 0.34;
+          c += walk * sharp * (smoothstep(0.03, 0.045, min(sf.x, sf.y)) - smoothstep(0.06, 0.08, min(sf.x, sf.y))) * 0.075;
+          float split = abs(sf.y - mix(h2(id + 1.0), h2(id + 2.0), sf.x) + (vn(vW.xz * 4.0) - 0.5) * 0.14);
+          c *= 1.0 - walk * sharp * step(0.84, h2(id + 7.0)) * (1.0 - smoothstep(0.004, 0.018, split)) * 0.5;
+          c *= 1.0 - walk * smoothstep(0.6, 0.82, vn(vW.xz * 0.5 + 40.0)) * 0.14 - walk * step(0.9, vn(vW.xz * 2.2 + 3.0)) * 0.2;
+          c += walk * near * (step(0.92, g2) * 0.03 - step(g2, 0.1) * 0.05);
+          // Kerb stones: pale granite, speckled, darkened toward the gutter; painted ones keep their red and yellow.
+          float painted = step(0.3, max(pt.r, max(pt.g, pt.b)) - min(pt.r, min(pt.g, pt.b)));
+          vec3 granite = mix(vec3(0.72, 0.69, 0.64), pt.rgb, painted * 0.85) * (0.9 + 0.2 * vn(vW.xz * 3.1)) + (step(0.84, vn(vW.xz * 23.0 + vW.y * 37.0)) - step(vn(vW.xz * 19.0 - vW.y * 31.0), 0.18)) * 0.055 * near;
+          c = mix(c, granite * (0.74 + 0.26 * smoothstep(0.05, 0.4, vW.y)), vKerb);
+          // Iron covers and gully grates, rubbed bright on their high places.
+          for (int i = 0; i < ${COVERS.length}; i++) {
+            vec2 o = vW.xz - covers[i].xy; float rr = covers[i].z; float dd = length(o) / rr;
+            if (dd < 1.22 && flat0 > 0.5) {
+              float rim = smoothstep(0.86, 0.9, dd) - smoothstep(0.98, 1.02, dd);
+              float ring = smoothstep(0.6, 0.64, dd) - smoothstep(0.68, 0.72, dd);
+              vec2 kn = fract(o * 3.4) - 0.5;
+              float knob = (1.0 - smoothstep(0.22, 0.32, max(abs(kn.x), abs(kn.y)))) * step(dd, 0.56);
+              vec3 metal = vec3(0.2, 0.17, 0.15) * (0.85 + 0.35 * g1) + (rim + ring) * 0.16 + knob * (0.1 + 0.04 * sign(-kn.x - kn.y));
+              metal = mix(metal, vec3(0.34, 0.19, 0.11), smoothstep(0.55, 0.8, vn(o * 2.5 + float(i) * 9.0)) * 0.6);
+              float seat = step(1.02, dd);
+              c = mix(metal, vec3(0.5, 0.48, 0.45) * (0.9 + 0.2 * g2), seat);
+              c *= 1.0 - (smoothstep(0.98, 1.0, dd) - smoothstep(1.02, 1.05, dd)) * 0.55;
+              iron = 1.0 - seat; lip = rim + knob;
+            }
+          }
+          for (int i = 0; i < ${GRATES.length}; i++) {
+            vec2 o = vW.xz - grates[i].xy; vec2 m = abs(o) / grates[i].zw;
+            if (max(m.x, m.y) < 1.0 && flat0 > 0.5) {
+              float bar = fract(o.y * 2.6);
+              float slot = step(0.45, bar) * step(m.x, 0.8) * step(m.y, 0.86);
+              c = mix(vec3(0.24, 0.22, 0.2) + (1.0 - smoothstep(0.05, 0.2, bar)) * 0.14, vec3(0.03), slot);
+              iron = 1.0 - slot; lip = (1.0 - smoothstep(0.05, 0.2, bar)) * (1.0 - slot);
+            }
+          }
+          // Where water lies: a soaked dark edge round it.
+          for (int i = 0; i < ${PUDDLES.length}; i++) {
+            float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.55 + (vn(vW.xz * 3.1) - 0.5) * 0.16;
+            water = max(water, (1.0 - smoothstep(0.92, 1.0, dd)) * flat0);
+            soak = max(soak, (1.0 - smoothstep(1.0, 1.4, dd)) * flat0);
+          }
+          c *= 1.0 - soak * (1.0 - water) * 0.3;
+        }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         float sh = lt.a;
         vec3 V = normalize(cameraPosition - vW);
@@ -586,6 +686,45 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
         // (What is painted on the road keeps some of its color after dark, more under a lamp.)
         night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
+        if (hi > 0.5) {
+          float low = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
+          // The road's shine at a low angle: each stone turns a little its own way, and some throw the sun back.
+          vec3 bump = normalize(vec3((vn(vW.xz * 9.0 + 5.0) - 0.5) * 0.7, 1.0, (vn(vW.xz * 9.0 + 19.0) - 0.5) * 0.7));
+          float spark = pow(max(dot(reflect(-V, bump), sun), 0.0), 90.0) * near;
+          day += (sunC * spark * 0.055 * road + vec3(0.5, 0.66, 0.85) * low * 0.13 * road) * (1.0 - sh * 0.8);
+          day += sunC * iron * (0.04 + lip * 0.3) * (0.35 + 2.0 * pow(max(dot(reflect(-V, bump), sun), 0.0), 8.0)) * (1.0 - sh);
+          night += pools * iron * lip * 0.25;
+          if (water > 0.001) {
+            // Water gives back what is over it: the sky, the house fronts either side, the lamps.
+            // (A slow ripple crosses it.)
+            vec3 N = normalize(vec3((vn(vW.xz * 2.2 + vec2(uT * 0.22, uT * 0.13)) - 0.5) * 0.075, 1.0, (vn(vW.xz * 2.2 + vec2(8.0 - uT * 0.17, uT * 0.2)) - 0.5) * 0.075));
+            vec3 R = reflect(-V, N); float up = clamp(R.y, 0.0, 1.0);
+            vec3 skyD = mix(vec3(0.82, 0.9, 0.94), vec3(0.22, 0.48, 0.84), smoothstep(0.02, 0.55, up));
+            skyD = mix(skyD, vec3(0.92, 0.93, 0.95), smoothstep(0.7, 0.86, vn(R.xz / (up + 0.25) * 2.4)) * 0.35);
+            vec3 skyN = mix(vec3(0.2, 0.17, 0.3), vec3(0.03, 0.04, 0.1), smoothstep(0.02, 0.6, up));
+            float t = ((R.x > 0.0 ? 24.0 : -24.0) - vW.x) / (abs(R.x) < 0.001 ? 0.001 : R.x);
+            float hy = R.y * t, hz = vW.z + R.z * t;
+            float soft = 0.6 + d * 0.03;
+            float roof = 26.0 + 8.0 * h2(vec2(floor(hz / 14.0), 2.0));
+            float house = (1.0 - smoothstep(roof - soft * 2.0, roof + soft * 2.0, hy)) * smoothstep(-96.0, -84.0, hz);
+            vec2 wn = fract(vec2(hz / 3.6, hy / 7.0)) - 0.5;
+            float pane = (1.0 - smoothstep(0.12, 0.38, abs(wn.x))) * (1.0 - smoothstep(0.14, 0.42, abs(wn.y)));
+            vec3 front = mix(vec3(0.62, 0.3, 0.22), vec3(0.86, 0.76, 0.56), h2(vec2(floor(hz / 14.0), R.x > 0.0 ? 1.0 : 0.0)));
+            vec3 seenD = mix(skyD, mix(front, vec3(0.16, 0.24, 0.36), pane) * 0.8, house);
+            vec3 seenN = mix(skyN, mix(front * 0.09, vec3(1.1, 0.78, 0.4), pane * step(0.45, h2(floor(vec2(hz / 3.6, hy / 7.0))))), house);
+            for (int i = 0; i < 6; i++) {
+              float a = max(dot(R, normalize(lampAt[i] - vW)), 0.0);
+              seenN += vec3(1.6, 1.15, 0.62) * (pow(a, 900.0) * 1.4 + pow(a, 90.0) * 0.14);
+              seenD += vec3(0.5) * pow(a, 2500.0);
+            }
+            // (Seen from low down it is mostly the sky that lies in it.)
+            seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94), 0.5), low * 0.6);
+            seenN = mix(seenN, max(seenN, skyN), low * 0.6);
+            float mirror = 0.34 + 0.46 * low;
+            day = mix(day, mix(c * 0.2, seenD * 0.82, mirror), water);
+            night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
+          }
+        }
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));

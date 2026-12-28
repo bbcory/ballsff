@@ -104,7 +104,9 @@ export function packShop(host: HTMLElement): () => void {
   scene.add(k.mesh(keep));
 
   let man: ReturnType<typeof alive> | null = null, dead = false, frame = 0, last = 0;
-  const draw = () => !dead && r.render(scene, cam);
+  // (Not before its shaders are made: drawn at once, the game stood still 2 s going in.)
+  let shown = false;
+  const draw = () => !dead && shown && r.render(scene, cam);
   const lay = () => {
     const [w, h] = [host.clientWidth || innerWidth, host.clientHeight || innerHeight];
     r.setSize(w, h, false);
@@ -112,7 +114,7 @@ export function packShop(host: HTMLElement): () => void {
     cam.position.set(0, 7.4, 13.5);
     cam.lookAt(0, 5.2, 0);
     // (The eye's level sits near the top of the screen: the shop above, the counter under the cards.)
-    cam.setViewOffset(w, h, 0, h * (h > w ? 0.24 : 0.27), w, h);
+    cam.setViewOffset(w, h, 0, h * (h > w ? 0.16 : 0.11), w, h);
     if (man) man.ath.root.position.x = -Math.min(7.2, (w / h) * 3.4);
     draw();
   };
@@ -121,7 +123,7 @@ export function packShop(host: HTMLElement): () => void {
   watch.observe(host);
 
   // (Nobody pops in: the words stay over the room until he stands in it. Back stays on top of them. A man who never comes is not waited for.)
-  const cover = roomCover(host), late = setTimeout(() => cover.gone(), 8000);
+  const cover = roomCover(host), late = setTimeout(() => ((shown = true), draw(), cover.gone()), 8000);
   void (async () => {
     await packReady();
     if (dead) return;
@@ -133,6 +135,7 @@ export function packShop(host: HTMLElement): () => void {
     scene.add(man.ath.root);
     await roomShaders(r, scene, cam, false);
     if (dead) return;
+    shown = true;
     lay();
     cover.gone();
     // (He breathes and looks about; twelve pictures a second is plenty behind a counter.)
@@ -145,7 +148,7 @@ export function packShop(host: HTMLElement): () => void {
       draw();
     };
     frame = requestAnimationFrame(run);
-  })().catch(() => cover.gone());
+  })().catch(() => ((shown = true), draw(), cover.gone()));
 
   return () => {
     dead = true;
