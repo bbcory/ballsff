@@ -1,6 +1,6 @@
 /**
  * City · the one thing that comes next in the career he came in from: a gold mark at its place, a line at the top that says where,
- * and, standing there, the button that starts it (the career does the starting: the town is closed first). No career: nothing at all.
+ * and, standing there, the button that starts it (the line at the top starts it too) (the career does the starting: the town is closed first). No career: nothing at all.
  */
 import * as THREE from "three";
 import { asked } from "./from-career";
@@ -13,7 +13,7 @@ const SPOT = {
 } as const;
 export type Spot = keyof typeof SPOT;
 
-let made: { at: Spot; mark: THREE.Sprite; line: HTMLElement; go: HTMLButtonElement } | null | undefined;
+let made: { at: Spot; mark: THREE.Sprite; line: HTMLButtonElement; go: HTMLButtonElement } | null | undefined;
 function make() {
   const ask = asked(), next = ask?.next;
   if (!next) return null;
@@ -39,14 +39,16 @@ function make() {
   // (Seen through walls and palms: it is where he is going.)
   const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   mark.renderOrder = 9;
-  const line = document.createElement("div");
-  line.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:5;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 12px;border-radius:999px;background:rgba(13,19,32,.82);color:#f3e6cc;font:700 13px system-ui,sans-serif;pointer-events:none";
-  line.textContent = `Next: ${next.title} · ${SPOT[next.at].said}`;
+  // (It is also the one tap to it from anywhere in town: walking there is never asked of him.)
+  const line = document.createElement("button");
+  line.type = "button";
+  line.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:5;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:36px;padding:6px 14px;border:0;border-radius:999px;background:rgba(13,19,32,.82);color:#f3e6cc;font:700 13px system-ui,sans-serif";
+  line.textContent = `Next: ${next.title} · ${SPOT[next.at].said} ›`;
   const go = document.createElement("button");
   go.type = "button";
   go.textContent = next.go;
   go.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:6;min-height:52px;padding:0 28px;border:0;border-radius:14px;background:#f0b84a;color:#1b2233;font:800 17px system-ui,sans-serif;display:none";
-  go.onclick = () => ((go.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: () => void } }).BB_TOWN?.go?.());
+  go.onclick = line.onclick = () => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: () => void } }).BB_TOWN?.go?.());
   document.body.append(line, go);
   return { at: next.at, mark, line, go };
 }

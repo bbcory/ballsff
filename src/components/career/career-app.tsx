@@ -167,17 +167,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const unread = useRef(false);
   // ── the City (the career lives there; the menus stay as they are) ──
   const [city, setCity] = useState(false);
-  /** He started the thing from the City: "wait" until it is on screen, "in" until it is over, and then the City again. */
-  const toCity = useRef<"" | "wait" | "in">("");
-  const inIt = !!(busy || todo || game || drill || ride || after || reading || draft);
-  useEffect(() => {
-    if (toCity.current === "wait" && inIt) toCity.current = "in";
-    else if (toCity.current === "in" && !inIt) {
-      toCity.current = "";
-      // (A practice leaves its card on his home page: it is read there, and the City's button is beside it.)
-      if (!did) setCity(true);
-    }
-  }, [inIt, did]);
+  /** He started the thing from the City: the way back is offered (never taken by itself: it is a load). */
+  const [fromCity, setFromCity] = useState(false);
   /** After the last game everything still waiting comes, three at a time: how many of these three have been read. */
   const run = useRef(0);
   useEffect(() => void (reading || (run.current = 0)), [reading]);
@@ -456,12 +447,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <section className="cr-next">
                 <h2>{next.title}</h2>
                 {next.note && <p>{next.note}</p>}
-                <button type="button" onClick={() => ((toCity.current = ""), drills(next) ? void practise(next) : start(next))} className="rx-cta">
+                <button type="button" onClick={() => (setFromCity(false), drills(next) ? void practise(next) : start(next))} className="rx-cta">
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
                 {townOn(!!arcade) && (
-                  <button type="button" onClick={() => (haptic("light"), (toCity.current = ""), setCity(true))} className="mt-2 h-12 w-full rounded-xl border border-border text-[16px] font-bold">
-                    Go to the City
+                  <button type="button" onClick={() => (haptic("light"), setCity(true))} className="mt-2 h-12 w-full rounded-xl border border-border text-[16px] font-bold">
+                    {fromCity ? "Back to the City" : "Go to the City"}
                   </button>
                 )}
                 {drills(next) && (
@@ -506,13 +497,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             ask={{ sport, slot, next: cityNext(next, sport) }}
             onBack={() => {
               setCity(false);
+              setFromCity(false);
               heard();
             }}
             onGo={() => {
               setCity(false);
               heard();
               if (!next) return;
-              toCity.current = "wait";
+              setFromCity(true);
               if (drills(next)) void practise(next);
               else start(next);
             }}
@@ -616,7 +608,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), setCity(true)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
