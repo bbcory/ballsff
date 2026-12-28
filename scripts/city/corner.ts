@@ -19,13 +19,14 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
-import { Feet, floorAt, followSetting, type Body as Walking } from "./city-steps";
+import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
+import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import type { FromHome } from "@/lib/city/from-home";
@@ -100,7 +101,7 @@ interface Stand {
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
-  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** His body as it is drawn now (for his steps). */ body?(): Walking; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** His body as it is drawn now (for his steps). */ body?(): Treader; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
   /** `near`: nothing nearer to the camera than this is drawn (feet). */
   view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
   /** Where a place in the world is on the screen (dots), or null when it is not in the picture. */
@@ -304,6 +305,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
+        ghostly(one.ath.root);
         town.mark("a piece");
         street.add(one.ath.root);
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
@@ -620,8 +622,11 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     u.step(dt, went);
     him(me.x, y, me.z);
     treads(u, went, dt, false);
+    sound.where(me.z);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
-    const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
+    ghostAt(me.x, y, me.z);
+    // (People never move the camera, they thin away: ghost.ts. Only houses and things bring it nearer.)
+    const wants = backOf(me.x, me.z, me.yaw, SEAT);
     me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back, SEAT);
     me.eye = c.seen;
@@ -669,6 +674,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     away = true;
     tellWithin(true);
     sound.life("door", 0, 0.1);
+    sound.room(room);
     [me.wait, me.door, sign.style.opacity] = [true, null, "0"];
     hand!.release();
     hush();
@@ -692,6 +698,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
         await now.you?.dress();
       }
       town.back?.();
+      sound.room(null);
       const [x, z, heading] = ROOMS[room];
       Object.assign(me, { x, z, heading, yaw: heading, back: CAM.back, door: null, wait: true });
       hand!.look(heading);
@@ -774,10 +781,13 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   /** Through DRIP SHOP's door, in or out: the picture goes dark for a moment, and he stands on the other side. */
   const dim = document.createElement("div");
   const through = (inn: boolean) => {
+    ghostOff();
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
     sound.life("door", 0, 0.1);
-    Object.assign(me, { shop: inn, x, z, heading, yaw: heading, back: CAM.back, door: null, rack: "", wait: true });
-    hand!.look(heading);
+    sound.room(inn ? "DRIP SHOP" : null);
+    Object.assign(me, { shop: inn, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
+    // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
+    hand!.look(inn ? heading : Math.PI + 1.2);
     now.inside(inn);
       (inn ? town.aside : town.back)?.();
     hush();
@@ -825,7 +835,11 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   /** A step inside the room: its own walls, its own camera (fixed, from the door's side), the racks, and the way out. */
   const within = (u: NonNullable<Stand["you"]>, p: { x: number; y: number; much: number }, want: number, dt: number) => {
     let went = 0;
-    const way = p.much > 0 ? goes(p, Math.PI) : me.heading;
+    // (The right thumb turns this camera too, a third of a turn: further and it would look through the walls.)
+    const round_ = Math.atan2(Math.sin(me.yaw - Math.PI), Math.cos(me.yaw - Math.PI));
+    const swing = Math.max(-0.6, Math.min(0.6, round_));
+    if (swing !== round_) hand!.look(Math.PI + swing);
+    const way = p.much > 0 ? goes(p, Math.PI + swing) : me.heading;
     if (want > 0.05 && dt > 0) {
       me.heading = turned(me.heading, way, want, dt);
       const pace = Math.min(want, 6.5);
@@ -839,14 +853,18 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     u.step(dt, went);
     treads(u, went, dt, true);
     const c = roomCam(Ht > W);
-    now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
+    const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
+    const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
+    now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
       cards(rack);
       if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
-    if (p.much > 0 && !me.wait && goesOut(me.x, me.z, way, true)) through(false);
+    // (Out as in: walking AT the door a quarter second.)
+    me.knock = p.much > 0 && !me.wait && goesOut(me.x, me.z, way, true) ? me.knock + dt : 0;
+    if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
     sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
@@ -879,6 +897,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
   const step = (at: number) => {
+    sound.at(town.on ? town.at : "coral");
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();
