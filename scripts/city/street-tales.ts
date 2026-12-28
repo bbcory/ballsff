@@ -102,7 +102,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
 /** A phone at the ear: where the right hand is for it (heights), and the thing itself in the hand. */
 const EAR: [number, number, number] = [-0.085, 0.915, 0.05];
 export function phone(ath: Athlete): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.31), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.33), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
   m.userData["moves"] = true;
   ath.root.add(m);
   m.position.set((EAR[0] - 0.004) * ath.H, (EAR[1] + 0.02) * ath.H, (EAR[2] - 0.012) * ath.H);
@@ -141,7 +141,7 @@ export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
   // (The box is thin across x, long along y.)
   const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(flat, along, flat.clone().cross(along)));
   it.quaternion.copy(ath.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
-  it.position.copy(ath.root.worldToLocal(mid.addScaledVector(flat, 0.07).addScaledVector(along, 0.08)));
+  it.position.copy(ath.root.worldToLocal(mid.addScaledVector(flat, 0.07).addScaledVector(along, 0.24)));
   it.updateMatrixWorld(true);
 }
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
