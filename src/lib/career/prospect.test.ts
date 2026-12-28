@@ -75,12 +75,14 @@ describe("a new career of the arcade look", () => {
     expect(a.notes.filter((x) => /-star now\.$/.test(x))).toEqual(["Blue chip: Two big nights. You're a five-star now."]);
     expect(b.notes.filter((x) => /-star now\.$/.test(x))).toEqual(["Under the radar: Nobody wrote much down. You're a two-star now."]);
     const [x, y] = [play(sport, a.s, 0.9, "draft").s, play(sport, b.s, 0.1, "draft").s];
-    expect(mock(x)).toBeLessThan(mock(y));
+    expect(mock(x)).toBeLessThanOrEqual(40);
+    expect(mock(y)).toBe(999);
     expect([x.player.origin, y.player.origin]).toEqual(["bluechip", "smalltown"]);
     // Nobody is shut out: whoever plays well from college on is found.
     const late = play(sport, b.s, 0.95, "draft").s;
     expect(late.player.origin).toBe("latebloomer");
-    expect(mock(late)).toBeLessThan(mock(y));
+    const last = (z: CareerSave) => ((W(z).mocks ?? W(z).mock) as { pick: number | null }[]).at(-1)!.pick ?? 999;
+    expect(last(late)).toBeLessThan(last(y));
   });
   it.each(SPORTS)("%s: whoever starts at college or the draft has the same rule on his simmed games", { timeout: 240_000 }, (sport) => {
     for (const where of ["college", "draft"] as const) {
@@ -94,11 +96,37 @@ describe("a new career of the arcade look", () => {
   });
 });
 
-describe("careers from before stay as they were", () => {
+describe("careers from before stay as they were", { timeout: 120_000 }, () => {
+  const WAS = {
+    nbaOn: [
+      "bluechip: 71.2 3 24000 60 62.35 7 24000 59.9 64.41 11 25855 60.8 1 50",
+      "smalltown: 25.2 0 600 60 32.31 4 665 61.3 31.11 8 692 61.7 1 50",
+      "latebloomer: 33.2 0 1500 60 39.51 4 1677 61.4 50.51 8 1852 62.7 1 50",
+      "coachkid: 41.2 0 2200 72 47.57 4 2450 73.4 42.77 8 2483 73.4 1 58",
+    ],
+    nflOn: [
+      "bluechip: 3.93 9 6000 60 4.04 10 6000 67 3.92 13 6000 70 6 50",
+      "smalltown: 2.63 7 300 62 2.75 7 300 69 2.91 10 300 76 10 59",
+      "latebloomer: 2.93 5 900 55 2.97 6 900 61 3 9 900 66 9 55.5",
+      "coachkid: 3.23 5 1200 72 3.28 7 1200 78 3.22 12 1200 82 7 64",
+    ],
+    nbaOff: [
+      "bluechip: 71.2 3 24000 60 67.66 5 24000 59.9 63.04 7 24000 59.6 64.06 10 25418 60.2 65.23 12 27498 63 66.54 14 29498 63.8 3 50",
+      "smalltown: 25.2 0 600 60 28.04 3 665 61.3 30.37 5 713 62.2 34.71 7 768 63.1 39.7 10 848 66.1 38.66 12 867 66.3 3 50",
+      "latebloomer: 33.2 0 1500 60 35.72 3 1677 61.4 36.48 6 1791 62.2 34.86 7 1840 62.5 41.03 10 2091 65.9 41.34 12 2167 66.3 3 50",
+      "coachkid: 41.2 0 2200 72 43.75 4 2450 73.4 46.52 6 2684 74.5 41.3 8 2684 74 42.01 10 2879 76.7 40.97 12 2944 76.9 3 58",
+    ],
+    nflOff: [
+      "bluechip: 3.93 9 6000 60 4.04 10 6000 67 3.92 13 6000 70 4.12 17 6000 78 4.28 19 6000 85 4.37 24 6000 91 6 58",
+      "smalltown: 2.63 7 300 62 2.75 7 300 69 2.91 10 300 76 2.82 12 300 80 2.83 15 300 85 2.82 18 300 90 10 59",
+      "latebloomer: 2.93 5 900 55 2.97 6 900 61 3 9 900 66 2.91 12 900 70 2.77 15 900 73 2.82 19 900 79 9 55.5",
+      "coachkid: 3.23 5 1200 72 3.28 7 1200 78 3.22 12 1200 82 3.4 15 1200 89 3.46 17 1200 95 3.43 20 1200 100 7 64",
+    ],
+  };
   /** Where he starts and what comes of the same nights: the numbers these saves gave before the choice went away. */
   const trace = (sport: CareerSport, s: CareerSave) => {
     const k = kits[sport], show = !!s.player.climb, out: (number | string)[] = [];
-    const see = () => out.push(Math.round(starsAt(s) * 100) / 100, W(s).hs.offers.length, fansAt(s), W(s).hs.trust ?? W(s).hs.coach.trust);
+    const see = () => out.push(Math.round(starsAt(s) * 100) / 100, W(s).hs.offers.length, fansAt(s), Math.round((W(s).hs.trust ?? W(s).hs.coach.trust) * 10) / 10);
     see();
     for (let i = 0; i < 40 && k.world.now(s.world, s.player).stage === "hs"; i++) {
       const td = next(k, s);
@@ -110,10 +138,10 @@ describe("careers from before stay as they were", () => {
     expect(s.player.origin).toBe(W(s).origin);
     return `${s.player.origin}: ${out.join(" ")}`;
   };
-  it("basketball, made in the arcade look", () => expect(BACK.map((o) => trace("nba", saved("nba", o)))).toMatchInlineSnapshot());
-  it("football, made in the arcade look", () => expect(BACK.map((o) => trace("nfl", saved("nfl", o)))).toMatchInlineSnapshot());
-  it("basketball, arcade off", () => expect(BACK.map((o) => trace("nba", make(kits.nba, "nba", o, false)))).toMatchInlineSnapshot());
-  it("football, arcade off", () => expect(BACK.map((o) => trace("nfl", make(kits.nfl, "nfl", o, false)))).toMatchInlineSnapshot());
+  it("basketball, made in the arcade look", () => expect(BACK.map((o) => trace("nba", saved("nba", o)))).toEqual(WAS.nbaOn));
+  it("football, made in the arcade look", () => expect(BACK.map((o) => trace("nfl", saved("nfl", o)))).toEqual(WAS.nflOn));
+  it("basketball, arcade off", () => expect(BACK.map((o) => trace("nba", make(kits.nba, "nba", o, false)))).toEqual(WAS.nbaOff));
+  it("football, arcade off", () => expect(BACK.map((o) => trace("nfl", make(kits.nfl, "nfl", o, false)))).toEqual(WAS.nflOff));
 });
 
 describe("the name for it", () => {

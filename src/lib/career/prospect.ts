@@ -55,6 +55,10 @@ export const nameLine = (id: ProspectId, stars: number): string => `${PROSPECT[i
 /** How many more people follow him once the stars are out. */
 export const fansFor = (stars: number): number => [1, 1, 1, 1.6, 4, 10][stars] ?? 1;
 
+const FADE = 20;
+/** What his stars are worth to the first mock drafts of his first college season, in points of overall. Gone after `FADE` games: from there he is what he plays. */
+export const heardOf = (stars: number, games: number): number => (([0, 0, 0, 2, 9, 15][stars] ?? 0) * Math.max(0, FADE - games)) / FADE;
+
 /** The end of a college season: what the boards' last word makes of him. Null: he stays what he was. */
 export function nameAfterCollege(was: ProspectId, pick: number | null, sport: CareerSport): { id: ProspectId; line: string } | null {
   const [round1, early] = sport === "nfl" ? [32, 100] : [30, 45];

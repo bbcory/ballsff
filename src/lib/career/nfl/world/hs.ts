@@ -73,8 +73,8 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 }
 
 export const OFFER_AT = 62;
-/** Nobody who isn't on a list yet has an offer; few schools take a man of two stars. */
-const offerAt = (w: NflWorld, hs: HsState) => (w.origin !== OPEN ? OFFER_AT : w.prospect ? OFFER_AT + Math.max(0, 2.9 - hs.stars) * 8 : Infinity);
+/** Nobody who isn't on a list yet has an offer; the fewer stars, the surer a school has to be of him. */
+const offerAt = (w: NflWorld, hs: HsState) => (w.origin !== OPEN ? OFFER_AT : w.prospect ? OFFER_AT + clamp(4 - hs.stars, 0, 1.1) * 6 : Infinity);
 /** Interest at his own level, and how far below it schools still offer (program-pull points). */
 const BASE = 46;
 /** How much a school's need at his position moves its interest: most schools that offer need the spot. */

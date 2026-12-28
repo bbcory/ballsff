@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 import type { CareerSport, GameResult } from "../../src/lib/career/contract";
 import { act, askFor, finishGame, newCareer, ovrOf, type Kit } from "../../src/lib/career/core";
 import { openTo } from "../../src/lib/career/form";
-import { attrsOf, blankBuild, place } from "../../src/lib/career/math";
-import { pieOf } from "../../src/lib/career/pie";
+import { attrsOf, place } from "../../src/lib/career/math";
+import { openStyles } from "../../src/lib/career/open";
 import { makeRng } from "../../src/lib/games/rng";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [sport, i0 = "0", n0 = "20"] = process.argv.slice(2) as [CareerSport, string, string];
@@ -20,8 +20,8 @@ const THUMBS = { good: 0.9, average: 0.5, bad: 0.08 };
 /** An ordinary night by hand is graded a little differently from a simmed one. */
 const SHIFT = sport === "nba" ? -3 : 5;
 for (let i = Number(i0); i < Number(i0) + Number(n0); i++) {
-  const who = Object.keys(THUMBS)[i % 3] as keyof typeof THUMBS, pos = POS[i % POS.length]!, t = k.engine.tables[pos as "QB"]!, rng = makeRng(77 + i * 31), sets = t.pies.sets.skill;
-  const build = t.fill(blankBuild(t, undefined, pieOf(t, sets[(i * 5 + 1) % sets.length]!, t.pies.sets.body[4]!)));
+  const who = Object.keys(THUMBS)[i % 3] as keyof typeof THUMBS, pos = POS[i % POS.length]!, t = k.engine.tables[pos as "QB"]!, rng = makeRng(77 + i * 31), styles = openStyles(t);
+  const build = styles[i % styles.length]!.build;
   let s = newCareer(k, sport, 0, { first: "Test", last: "Player", num: "7", town: "Akron", origin: k.world.origins[i % 4]!.id, build, look: { skin: "#8d5524", head: "a", face: {}, shape: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, tattoos: {} } as any, gear: {} }, 2026, 9000 + i * 17, 0, true);
   const attrs = attrsOf(t), start = ovrOf(k, s.player), [lazy, good] = k.engine.growth.hand!.of[pos as "QB"]!, line: string[] = [], grades: number[] = [];
   let after = "", school = "", first: number | null | undefined, fans = 0;
