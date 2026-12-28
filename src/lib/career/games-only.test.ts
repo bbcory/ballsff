@@ -5,10 +5,11 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { CareerSport } from "./contract";
-import { act, beforeGame, newCareer, simGame, type Kit } from "./core";
+import { act, beforeGame, newCareer, reply, simGame, type Kit } from "./core";
 import { loadKit } from "./kit";
 import { mainStory } from "./main-story";
 import { isTale } from "./tale/engine";
+import { seasonOf } from "./tale/season";
 import { loadPacks } from "./tale/packs";
 
 vi.mock("@/lib/rebuild/arcade", async (real) => ({ ...(await real<object>()), arcadeOn: () => true }));
@@ -17,7 +18,7 @@ beforeAll(() => {
 });
 
 describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => {
-  it("goes from the first game to the goodbye and the vote, with nothing opened", { timeout: 900_000 }, async () => {
+  it.each(["games only", "reads all"])("%s: from the first game to the goodbye and the vote", { timeout: 900_000 }, async (way) => {
     const kit = (await loadKit(sport))!;
     const k: Kit = { ...kit, tale: await loadPacks(sport) };
     const t = k.engine.tables[sport === "nba" ? "SG" : "WR"]!;
@@ -34,6 +35,8 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
       if (!seen.chapters.includes(bar.chapter)) seen.chapters.push(bar.chapter);
       seen.waiting = Math.max(seen.waiting, s.story.queue.length);
       seen.taleWaiting = Math.max(seen.taleWaiting, s.story.queue.filter(isTale).length);
+      // (The other way of playing: everything that waits is read and answered.)
+      if (way === "reads all") for (const q of s.story.queue.slice()) s = reply(k, s, q.id, q.choices?.[0]?.id);
       const todo = now.todos.find((x) => x.kind === "game") ?? now.todos[0];
       if (!todo) break;
       if (todo.kind === "game") {
@@ -41,11 +44,15 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
         seen.games++;
       } else {
         const open = todo.options?.filter((o) => !(o as { locked?: unknown }).locked) ?? [];
-        const pick = todo.id === "retire" ? (s.player.age >= 33 ? "done" : "play") : todo.id === "decide" && open.some((o) => o.id === "declare") ? "declare" : open[0]?.id;
+        const pick = todo.id === "retire" ? (s.player.age >= 36 ? "done" : "play") : todo.id === "decide" && open.some((o) => o.id === "declare") ? "declare" : open[0]?.id;
         s = act(k, s, todo.id, { ...(pick ? { option: pick } : {}), score: 65 }).save;
       }
     }
     const end = k.world.now(s.world, s.player);
+    const last = (k.tale ?? []).flatMap((p) => p!.moments).filter((m) => m.stage.includes("retired") || [m.tag?.chapter].flat().includes("last"));
+    const got = [...new Set(last.map((m) => m.id))].filter((id) => s.tale!.seen[id]);
+    const d = seasonOf(s.tale);
+    console.log(`LAST ${sport} ${way} ${JSON.stringify({ ch: d?.ch, n: d?.n, pro: k.world.history(s.world).filter((l) => l.stage === "pro").length, retire: s.facts.filter((f) => f.k === "retire" || f.k === "cut").map((f) => f.t), got })}`);
     console.log(`GAMES-ONLY ${sport} ${JSON.stringify({ ...seen, end: end.stage, age: s.player.age, left: end.todos.map((x) => x.id), hof: s.facts.filter((f) => f.k === "hof").map((f) => f.v), queue: s.story.queue.length })}`);
     expect(end.stage).toBe("retired");
     expect(end.todos, "something is still in the way").toEqual([]);
