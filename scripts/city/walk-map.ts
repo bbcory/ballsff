@@ -12,6 +12,9 @@ export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number 
 export const BODY = 0.95;
 /** The street as far as one may go: the shop fronts on the left, the court's fence on the right, the tram stop's kerb, the top of the street. */
 export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
+/** The newsstand's block and the pole of the street's own hoop beside it (corner-scene.ts builds both from these): a body gets between them with a foot to spare. */
+export const NEWS = { x0: 23.5, x1: 30.5, z0: -73, z1: -68.6, /** The shelf of papers sticks out this far. */ shelf: 1.1 };
+export const HOOP = { x: 20, z: -63, /** The pole stands this far behind the board. */ pole: 3.2, r: 0.3 };
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
@@ -27,7 +30,7 @@ export const BOXES: readonly Box2[] = [
   { name: "the scooter", x0: -11.5, x1: -10.3, z0: -10.7, z1: -7 },
   // (Taken from what stands, seen from above: CITY-WALLS.md.)
   { name: "the front at the drip shop", x0: -24, x1: -23, z0: -46, z1: -37.5 },
-  { name: "the block at the far corner", x0: 21.3, x1: 25.6, z0: -72.4, z1: -67.5 },
+  { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf },
 ];
 export const POSTS: readonly Post[] = [
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
@@ -128,6 +131,37 @@ export function walk(x: number, z: number, dx: number, dz: number, more: readonl
     }
   }
   return [x, z];
+}
+/** His own from one picture to the next: `walk`'s way round, how long he has got nowhere (seconds) and from where, whether he stands against something, and how fast his legs go. */
+export type Press = { side: number; clear?: number; t: number; x: number; z: number; held: boolean; legs: number; /** Where he last stood so, and whether he came back to it: then he looks further on before he goes again. */ was: [number, number]; again: boolean };
+export const pressing = (): Press => ({ side: 0, t: 0, x: 0, z: 0, held: false, legs: 0, was: [Infinity, 0], again: false });
+/** Less than this part of the way he wants, for `after` seconds: he gets nowhere. `ahead`: how far on he looks for a way out, seconds (`again`: once he has come back to within `near` feet of where he stood). `ease`: his legs run out, feet a second each second. */
+export const HELD = { part: 0.15, after: 0.15, ahead: 0.4, again: 1.2, near: 2, ease: 17 / 0.12 };
+/**
+ * A moment of pushing one way, for every street and room: a step by `step` (`walk` with its ground), except that somebody who gets nowhere
+ * stands. (In a nook the ways round send him to and fro by inches, and his legs ran for it.) Standing he looks a few steps on each picture,
+ * and goes at once when they lead somewhere. Gives where he is and how fast his legs go.
+ */
+export function press(k: Press, x: number, z: number, heading: number, want: number, dt: number, step: (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => [number, number]): [number, number, number] {
+  if (want <= 0.05 || dt <= 0) {
+    if (dt > 0) [k.t, k.held, k.legs, k.was] = [0, false, 0, [Infinity, 0]];
+    return [x, z, k.legs];
+  }
+  const [sx, sz] = [Math.sin(heading) * want, Math.cos(heading) * want];
+  const far = (a: number, b: number, secs: number) => Math.hypot(a - x, b - z) > HELD.part * want * secs;
+  const on = k.again ? HELD.again : HELD.ahead;
+  if (k.held && far(...step(x, z, sx * on, sz * on, { side: k.side, clear: k.clear ?? 0 }), on)) [k.held, k.t] = [false, 0];
+  let went = 0;
+  if (!k.held) {
+    if (k.t === 0) [k.x, k.z] = [x, z];
+    const [nx, nz] = step(x, z, sx * dt, sz * dt, k);
+    went = Math.hypot(nx - x, nz - z) / dt;
+    [x, z, k.t] = [nx, nz, k.t + dt];
+    if (k.t >= HELD.after - 1e-6) [k.held, k.t] = [Math.hypot(x - k.x, z - k.z) <= HELD.part * want * k.t, 0];
+    if (k.held) [k.again, k.was] = [Math.hypot(x - k.was[0], z - k.was[1]) < HELD.near, [x, z]];
+  }
+  k.legs = Math.max(went, k.legs - HELD.ease * dt);
+  return [x, z, k.legs];
 }
 /** How high the ground is: the road, or a pavement a kerb higher (the step up is taken over a foot, not at once). */
 export function groundY(x: number): number {
