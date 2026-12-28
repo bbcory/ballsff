@@ -1,11 +1,12 @@
 /**
  * City · the bay at the end of Coral Street. The street looks straight at the moon and the arena, so the open sea's light (corner-ground.ts `sea`) turned the
- * whole water white after dark. Here the water stays navy, and each light over it lies on it as one long broken streak toward whoever looks. By day bands of
- * swell, clear teal near and blue far. One plane, one draw, as the sea it stands in for.
+ * whole water white after dark. Here the water stays navy, and each light over it lies on it as one long broken streak toward whoever looks. By day waves
+ * that show their own teal on one side and the sky on the other, glitter toward the sun, foam where it meets the land. One plane, one draw, as the sea it stands in for.
  */
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
 import { SEA_TILT } from "./corner-ground";
+import { daylight } from "./town-day";
 
 export interface Streak {
   /** Where the light is (x, z), how wide its streak is (radians, as one sees it), its color. */
@@ -20,31 +21,69 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
   const s = Array.from({ length: STREAKS }, (_, i) => o.streaks[i] ?? { at: [0, -1e6] as [number, number], wide: 0.001, c: new THREE.Color(0, 0, 0) });
   const m = keep(
     new THREE.ShaderMaterial({
-      uniforms: { n: o.n, t: o.t, sun: { value: o.sun }, sunC: { value: o.sunC }, tint: o.tint ?? { value: new THREE.Vector3(1, 1, 1) }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
-      vertexShader: `varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform float n; uniform float t; uniform vec3 sun; uniform vec3 sunC; uniform vec3 tint; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
-      varying vec3 vW;
+      uniforms: { n: o.n, t: o.t, gold: daylight.gold, sun: { value: o.sun }, sunC: { value: o.sunC }, tint: o.tint ?? { value: new THREE.Vector3(1, 1, 1) }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
+      vertexShader: `varying vec3 vW; varying float vE; void main() { vE = -position.z; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      fragmentShader: `uniform float n; uniform float t; uniform float gold; uniform vec3 sun; uniform vec3 sunC; uniform vec3 tint; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
+      varying vec3 vW; varying float vE;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      // Glints: short flat dashes, each on and off by a clock of its own.
+      float glint(vec2 p, float many) { vec2 c = floor(p), f = fract(p) - 0.5; float h = h2(c), b = fract(t * (0.35 + h * 0.5) + h * 17.0); return step(1.0 - many, h2(c + 7.3)) * smoothstep(0.5, 0.1, abs(f.x)) * smoothstep(0.42, 0.12, abs(f.y)) * smoothstep(0.0, 0.2, b) * smoothstep(0.75, 0.35, b); }
       void main() {
         vec2 to = vW.xz - cameraPosition.xz;
-        float d = length(to), far = 1.0 - exp(-d * 0.0011);
-        // Swell: long low bands across, the wider the nearer; seen from low down they are what tells one it is water. (By the log of the distance: as many of them far out as near.)
-        float row = log(d) * 26.0;
-        float swell = vn(vec2(vW.x * 0.012 + t * 0.05, row + t * 0.22)) * 0.6 + vn(vec2(vW.x * 0.045 - t * 0.09, row * 2.3 + t * 0.4)) * 0.4;
-        vec3 day = mix(vec3(0.03, 0.3, 0.36), vec3(0.16, 0.42, 0.62), far) * (0.78 + 0.5 * swell);
-        // The low sun on it: a path of glints under it, and a few all over.
-        float under = dot(normalize(to), normalize(sun.xz));
-        day += sunC * (pow(max(under, 0.0), 40.0) * 0.1 + 0.02) * smoothstep(0.62, 0.86, swell);
-        vec3 night = mix(vec3(0.008, 0.018, 0.045), vec3(0.016, 0.03, 0.07), far) * (0.7 + 0.6 * swell);
-        // Every light over the water: one streak from under it toward the eye, broken by the swell, a little torn at its sides.
+        float d = length(to), far = 1.0 - exp(-d * 0.0011), a = atan(to.x, -to.y);
+        // (By the log of the distance: as many waves far out as near, so it reads as water from a street that sees only a strip of it.)
+        float row = log(d) * 26.0, px = fwidth(row);
+        // Waves, not bands: long swell, wind waves on it that run slantwise, a fine ripple where it is near enough to be seen.
+        float w1 = vn(vec2(a * 9.0 + row * 0.12 + t * 0.05, row * 0.8 + t * 0.2));
+        float w2 = vn(vec2(a * 34.0 - row * 0.3 - t * 0.16, row * 2.1 + t * 0.46));
+        float w3 = vn(vec2(a * 90.0 + row * 0.5 + t * 0.3, row * 5.2 + t * 0.9));
+        float fine = 1.0 - smoothstep(0.1, 0.45, px * 2.6);
+        float swell = w1 * 0.42 + w2 * 0.38 + mix(0.5, w3, fine) * 0.2;
+        // The side of a wave that leans toward him shows the water's own colour, the back of it the sky.
+        float lean = smoothstep(0.36, 0.66, swell), crest = smoothstep(0.62, 0.74, swell);
+        vec3 deep = mix(vec3(0.012, 0.2, 0.27), vec3(0.05, 0.27, 0.43), far), sky = mix(vec3(0.12, 0.5, 0.55), vec3(0.36, 0.62, 0.8), far);
+        vec3 day = mix(deep, sky, lean * 0.72 + 0.1 * w1) + sky * crest * 0.2;
+        // Gusts: whole fields a little darker and rougher than the rest.
+        day *= 0.88 + 0.24 * smoothstep(0.3, 0.7, vn(vec2(a * 5.0 - t * 0.02, row * 0.22 + 3.0)));
+        // Toward the sun it glitters: thick right under it, a few all over; the lower it stands, the longer and redder the path.
+        float side = a - atan(sun.x, -sun.z); side = abs(atan(sin(side), cos(side)));
+        float path = exp(-side * side / mix(0.5, 0.035, gold)), glow = exp(-side * side / 0.02) * gold;
+        vec2 g = vec2(a * 130.0 + row * 0.7, row * 3.1);
+        float many = 0.02 + 0.3 * path;
+        day += sunC * (glint(g, many) + glint(g * 1.7 + 31.0, many * 0.8) * fine) * (0.18 + 0.5 * path) * (0.35 + 0.65 * lean);
+        day += sunC * glow * (0.05 + 0.3 * crest + 0.1 * lean);
+        // What stands on the far shore lies in it upside down, pulled long and torn by the waves: by day the pale arena and the towers' dark, at night their lights.
+        float tear = (swell - 0.5) * 0.05 + (w2 - 0.5) * 0.02;
+        vec3 night = mix(vec3(0.006, 0.014, 0.038), vec3(0.014, 0.028, 0.068), far) * (0.55 + 0.9 * lean);
         for (int i = 0; i < ${STREAKS}; i++) {
           vec2 l = sA[i].xy - cameraPosition.xz;
-          float a = atan(to.x, -to.y) - atan(l.x, -l.y) + (swell - 0.5) * sA[i].z * 1.6;
-          float k = exp(-a * a / (sA[i].z * sA[i].z)) * step(d, length(l)) * smoothstep(0.42, 0.66, swell) * mix(0.35, 1.0, far);
-          night += sC[i] * k;
+          float wide = sA[i].z, b = a - atan(l.x, -l.y) + tear * min(1.0, 0.35 + wide * 18.0);
+          float under = step(d, length(l)), k = exp(-b * b / (wide * wide)) * under;
+          // (Broken into pieces that wander, brighter and closer together toward the shore they come from.)
+          float broken = smoothstep(0.34, 0.62, swell + 0.12 * far), soft = 0.22 * mix(0.3, 1.0, far);
+          night += sC[i] * k * (broken * mix(0.55, 1.15, far) + soft);
+          if (i == 0) day = mix(day, vec3(0.62, 0.46, 0.47), exp(-b * b / (wide * wide * 3.0)) * under * broken * 0.34 * far);
+          // Downtown: a column for every row of lit windows, each its own length and warmth.
+          if (i == 4) {
+            float reach = smoothstep(0.17, 0.1, abs(b)) * under, col = floor((a + tear * 0.5) * 210.0), h = h2(vec2(col, 5.0));
+            night += mix(vec3(1.0, 0.68, 0.32), vec3(0.6, 0.74, 1.0), step(0.72, h2(vec2(col, 9.0)))) * reach * step(0.42, h) * broken * 0.26 * smoothstep(0.1 + h * 0.5, 1.0, far * 1.25);
+            day *= 1.0 - reach * step(0.35, h) * lean * 0.22 * far;
+          }
         }
-        gl_FragColor = vec4(mix(day * tint, night, n), 1.0);
+        // A few cold glints at night too.
+        night += vec3(0.3, 0.36, 0.5) * glint(g, 0.035) * 0.35;
+        // Where it meets the land: two lines of foam that come in and go out, and the wet light green of the shallows.
+        float in1 = 5.0 + 3.5 * sin(t * 0.5) + (vn(vec2(vW.x + vW.z * 0.3, t * 1.5) * 0.12) - 0.5) * 9.0, in2 = 21.0 + 5.0 * sin(t * 0.37 + 2.0) + (vn(vec2(vW.x + vW.z * 0.3, t) * 0.07 + 40.0) - 0.5) * 16.0;
+        float lace = 0.55 + 0.45 * step(0.42, vn(vW.xz * 0.9 + t * 0.2));
+        float foam = (smoothstep(3.2, 0.4, abs(vE - in1)) + smoothstep(in1, in1 - 5.0, vE) * 0.35 + smoothstep(2.4, 0.2, abs(vE - in2)) * 0.6) * lace;
+        day = mix(day, vec3(0.2, 0.6, 0.58), smoothstep(48.0, 0.0, vE) * 0.45);
+        day = mix(day, vec3(0.93, 0.97, 0.96), clamp(foam, 0.0, 0.9));
+        night = mix(night, vec3(0.16, 0.19, 0.27), clamp(foam, 0.0, 0.9) * 0.8);
+        day *= tint;
+        // (While the sky is red the backs of the waves are too.)
+        day = mix(day, mix(vec3(0.1, 0.13, 0.27), vec3(0.86, 0.46, 0.45), clamp(lean * 0.62 * (0.5 + 0.5 * far) + crest * 0.3, 0.0, 1.0)) + sunC * glow * (0.07 + 0.34 * crest + 0.12 * lean) * vec3(1.0, 0.72, 0.42), gold * 0.86 * (1.0 - clamp(foam, 0.0, 1.0) * 0.8));
+        gl_FragColor = vec4(mix(day, night, n), 1.0);
       }`,
     }),
   );

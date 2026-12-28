@@ -1355,7 +1355,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
         tint: daylight.tint,
         // The lights over the water, each with its streak: the arena's band, two of its masts, the lighthouse, downtown, the moon, the buoy's shore.
         streaks: [
-          { at: [215, -1300], wide: 0.03, c: c3(0.1, 0.52, 0.46) },
+          { at: [215, -1300], wide: 0.05, c: c3(0.09, 0.46, 0.41) },
           { at: [451, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
           { at: [-21, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
           { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
