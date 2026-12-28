@@ -40,7 +40,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
       tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
-      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
+      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { from: [15.4, 5, 17], to: [17.7, 3.8, 4], deg: 58 } },
     },
   },
   // By the court's fence, going left by herself.
@@ -72,9 +72,9 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     seen: [{ says: /chalked out/, shot: "panel" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
-      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34 },
+      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
       you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
-      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { to: [-35, 6.2, -99.8], deg: 68 } },
+      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
     },
   },
   // Up on the balcony over his own door, on the phone, with him down on the pavement.

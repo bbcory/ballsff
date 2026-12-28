@@ -64,6 +64,12 @@ export const round = (a: Omit<View, "up">, b: Omit<View, "up">, k: number, by?: 
   return { ...v, from: [v.from[0] + off[0], v.from[1] + off[1], v.from[2] + off[2]], to: [v.to[0] + off[0], v.to[1] + off[1], v.to[2] + off[2]] };
 };
 
+/** Held upright the picture is narrow: on the way in it turns to what it goes to at once (by half way), from wherever it now stands. */
+export const toward = (first: Omit<View, "up">, v: Omit<View, "up">, at: Omit<View, "up">, u: number): Omit<View, "up"> => {
+  const way = between({ ...v, to: [v.from[0] + first.to[0] - first.from[0], v.from[1] + first.to[1] - first.from[1], v.from[2] + first.to[2] - first.from[2]] }, { ...v, to: at.to }, smooth(u * 2));
+  return { ...v, to: way.to };
+};
+
 export interface Street {
   over: HTMLElement;
   /** Him: where he is, and put him somewhere (feet a second he goes there). */
@@ -146,7 +152,8 @@ export class StreetTale {
     const at = { ...v, from: mix(v.from, v.to, near) };
     // (The first picture is come to, from behind him; after that it cuts.)
     if (this.t >= IN) this.came = true;
-    this.last = this.came || this.shotAt > 0 ? at : round(this.first, at, smooth(this.t / IN), place.by);
+    const u = this.t / IN;
+    this.last = this.came || this.shotAt > 0 ? at : s.wide() ? round(this.first, at, smooth(u), place.by) : toward(this.first, round(this.first, at, smooth(u), place.by), at, u);
     s.view(this.last);
   }
 }
