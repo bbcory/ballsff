@@ -8,7 +8,6 @@
  * board (1), people (3), light in the air (2), the sky (1), the train (1), each hoop (4).
  */
 import * as THREE from "three";
-import { EDGE } from "@/components/rebuild/athlete/edge";
 import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines, type HalfPaint } from "./ground";
@@ -471,7 +470,7 @@ function grain(h: HalfPaint) {
   const fleck = (x: number, y: number, spread: number, n: number) => {
     for (let i = 0; i < n; i++) {
       const a = rnd() * TAU, far = rnd() * rnd() * spread;
-      c.fillStyle = `rgba(150,148,166,${0.08 + rnd() * 0.16})`;
+      c.fillStyle = `rgba(150,148,166,${0.04 + rnd() * 0.08})`;
       c.beginPath();
       c.ellipse(px(x + Math.cos(a) * far), py(y + Math.sin(a) * far * 0.7), (0.07 + rnd() * rnd() * 0.42) * PX, (0.05 + rnd() * 0.16) * PX, rnd() * TAU, 0, TAU);
       c.fill();
@@ -843,7 +842,7 @@ ${lite ? "" : `  if (inPaint) {
     float signs = smoothstep(11.0, 15.0, at.y) * smoothstep(30.0, 20.0, at.y) * smoothstep(5.0, 12.0, abs(at.x));
     vec3 ink = mix(vec3(0.15, 0.95, 0.55), vec3(1.0, 0.25, 0.75), step(0.0, at.x));
     ink = mix(ink, uNeon, step(24.0, abs(at.x)));
-    outgoingLight += (vec3(1.0, 0.14, 0.08) * boards * 0.3 + ink * signs * 0.22) * damp;
+    outgoingLight += (vec3(1.0, 0.14, 0.08) * boards * 0.2 + ink * signs * 0.2) * damp;
   }`}
   if (uReflK > 0.0) {
     vec3 rf = mirror(1.0);
@@ -1896,8 +1895,6 @@ export function make(ctx: PlaceCtx): Made {
     ctx.keep,
   );
   spot.onBig = (end) => hoops.whip(end);
-  // (The bright edge behind the men; park-scene.ts puts it out with the place.)
-  EDGE.uEdge.value.setRGB(0.36, 0.46, 0.66);
   return {
     spot,
     hoops,
@@ -1912,6 +1909,7 @@ export function make(ctx: PlaceCtx): Made {
       ],
       fog: { c: HAZE.clone().multiplyScalar(0.5), near: 140, far: 520 },
       blob: { c: "#05040f", a: 0.86 },
+      edge: [0.45, 0.55, 0.76],
     },
   };
 }

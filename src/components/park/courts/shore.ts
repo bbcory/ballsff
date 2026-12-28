@@ -778,7 +778,7 @@ export function make(ctx: PlaceCtx): Made {
     spot,
     hoops,
     lights: ctx.night ? {
-      key: { c: "#fff0d2", i: 3.1, at: [15, 46, 19] },
+      key: { c: "#ffe4b8", i: 3.7, at: [24, 36, 15] },
       fixed: false,
       sky: { up: "#8ea6ff", down: "#ffcf9a", i: 1.4 },
       back: [
@@ -786,9 +786,11 @@ export function make(ctx: PlaceCtx): Made {
         { c: "#ffdcae", i: 1.7, at: [28, 20, -30] },
       ],
       fog: null,
-      blob: { c: "#0a1030", a: 0.6 },
+      blob: { c: "#060a1e", a: 0.8 },
+      edge: [0.4, 0.5, 0.7],
     } : {
       key: { c: "#fff1d8", i: 3.5, at: [SUN[0] * 0.6, SUN[1] * 0.75, SUN[2] * 0.6 - 20] },
+      edge: [0.2, 0.19, 0.16],
       fixed: true,
       sky: { up: "#bfe2ff", down: "#f2d6a2", i: 2 },
       back: [

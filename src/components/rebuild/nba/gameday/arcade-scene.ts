@@ -100,7 +100,7 @@ export class ArcadeSet {
     scene.add(this.arena.group, ...this.hoops.list.map((h) => h.group));
 
     // (The bright edge behind the men; dispose puts it out.)
-    EDGE.uEdge.value.setRGB(0.28, 0.35, 0.5);
+    EDGE.uEdge.value.setRGB(0.4, 0.5, 0.7);
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
     this.key = key;
     key.color.set("#fff1d6");

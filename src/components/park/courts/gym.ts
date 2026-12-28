@@ -170,7 +170,7 @@ const GROUND_BODY = `
   outgoingLight += vec3(1.0, 0.82, 0.55) * glass * fr * 0.8 * gloss * uCourt;
   if (uReflK > 0.0) {
     vec3 rf = mirror(1.5);
-    outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + min(rf, vec3(1.2)) * 0.75, uReflK * (0.1 + fr * 0.55) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
+    outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + min(rf, vec3(1.2)) * 0.75, uReflK * (0.34 + fr * 0.55) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
   }
 `;
 
@@ -866,7 +866,7 @@ export function make(ctx: PlaceCtx): Made {
     spot,
     hoops,
     lights: {
-      key: { c: "#fff0d4", i: 3, at: [-16, 44, 15] },
+      key: { c: "#ffe6bc", i: 3.5, at: [-24, 36, 15] },
       fixed: false,
       sky: { up: "#ffe2bc", down: "#c07a44", i: 1.5 },
       back: [
@@ -876,7 +876,8 @@ export function make(ctx: PlaceCtx): Made {
         { c: "#ffc890", i: 1.1, at: [32, 18, -6] },
       ],
       fog: null,
-      blob: { c: "#2a0f06", a: 0.55 },
+      blob: { c: "#1c0903", a: 0.75 },
+      edge: [0.36, 0.33, 0.3],
     },
   };
 }
