@@ -11,8 +11,9 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
 import { Notice } from "./notice";
+import { stand, swingIn } from "./stance";
 import { mouth } from "./talk-mouth";
-import { beatAt, blend, idleArm, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
+import { asBuilt, beatAt, blend, idleArm, OWN_WAYS, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
 import type { FullPerson } from "./people";
 import { finish } from "./people-finish";
 
@@ -151,10 +152,15 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     }
   }
   ath.root.updateMatrixWorld(true);
+  // Which arms have nothing to do (stance.ts).
+  const idleArms = [0, 1].map((s) => !p.reach?.[s] && !p.holds && !p.serves) as [boolean, boolean];
   // What makes this body theirs, on top of the game's own pose: every picture anew if they move.
   const side = new THREE.Vector3();
   /** How they stand (stances.ts), if they do. */
-  const way: Way | null = p.way && !goes && !p.pack && !p.walks ? WAYS[p.way] : null;
+  // (Nobody said how, and their hands are free: a way of their own, always the same.)
+  const stands = !goes && !p.pack && !p.walks, ownWay = p.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+  const named = p.way ?? (stands && !p.laughs && idleArms[0] && idleArms[1] ? OWN_WAYS[ownWay % OWN_WAYS.length]! : undefined);
+  const way: Way | null = named && stands ? asBuilt(WAYS[named], p.age, p.look.build?.waist ?? 1) : null;
   const adjust = () => {
   const Z = side.set(0, 0, 1).applyQuaternion(ath.root.quaternion);
   if (p.close && !goes) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
@@ -168,9 +174,12 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.bow) for (const [b, k] of [[BI.spine, 0.45], [BI.chest, 0.55]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0).applyQuaternion(ath.root.quaternion), p.bow * k), ath.root.updateMatrixWorld(true));
   if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
   ath.root.updateMatrixWorld(true);
+  if (goes && !dribbles) swingIn(ath, idleArms);
   p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
   };
   adjust();
+  // (One hand is busy: the other hangs, stance.ts.)
+  if (!way && stands && !p.laughs) stand(ath, ownWay, idleArms);
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
@@ -428,6 +437,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       ath.root.updateMatrixWorld(true);
     } else tall(dt);
     adjust();
+    // (One who walks but stands just now holds their arms their own way, not ready for a pass.)
+    if (!dribbles && pace < 1.5) stand(ath, ownWay, idleArms, 1 - pace / 1.5);
     notice?.step(dt);
     follow?.(far, Math.min(1, pace / 2.5));
     hang?.(far, Math.min(1, pace / 2.5));

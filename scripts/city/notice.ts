@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
+import { hello } from "./stance";
 import { shapeAt } from "./talk-mouth";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -109,6 +110,7 @@ export class Notice {
   private side = 1;
   private lean = 0;
   private until = 3;
+  private waved = -99;
   private readonly arm: THREE.Quaternion[];
   private readonly hips: THREE.Vector3;
   private readonly legs: THREE.Quaternion[];
@@ -194,7 +196,13 @@ export class Notice {
       e.value.x = this.eyes0[i * 2]! * (on ? 0.3 : 1) + rest * 0.0062;
       e.value.y = this.eyes0[i * 2 + 1]! * (on ? 0.3 : 1) + lift * 0.0045;
     });
-    if (o.free !== null && !o.goes) this.hand(k, beat, face);
+    if (o.free !== null && !o.goes) {
+      this.hand(k, beat, face);
+      // (Come right up to, they say hello, and not again for a while.)
+      if (on && far < 7.5 && !speaks && this.clock - this.waved > 25) this.waved = this.clock + (this.own % 5) * 0.12;
+      const u = (this.clock - this.waved) / 1.8;
+      if (u > 0 && u < 1 && k < 0.01) hello(this.ath, o.free, u, this.own % 2 ? "five" : "wave");
+    }
   }
 
   /** A free hand that says it too: up in front of them, down again with the words. */
@@ -222,7 +230,7 @@ export class Notice {
     }
     this.lean += (this.side - this.lean) * (1 - Math.exp(-2.6 * dt));
     const H = ath.H;
-    const s = this.lean * 0.017 + Math.sin(this.clock * 0.8 + this.own) * 0.003;
+    const s = this.lean * 0.027 + Math.sin(this.clock * 0.8 + this.own) * 0.004;
     // (Worked out anew only when it would be seen: a three-hundredth of a foot. Between shifts that is one picture in a dozen.)
     if (Math.abs(s - this.leaned) < 0.0006) return;
     this.leaned = s;

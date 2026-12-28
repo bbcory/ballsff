@@ -9,7 +9,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
-import { farPose, wayFor, WAYS, type WayName } from "./stances";
+import { asBuilt, farPose, wayFor, WAYS, type WayName } from "./stances";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -39,8 +39,7 @@ STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 
 const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
-  ...(Object.fromEntries((Object.keys(WAYS) as WayName[]).map((n) => [`way-${n}`, farPose(WAYS[n])])) as typeof STEPS),
-  walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
+  walk: { ...STEPS["walk"]!, right: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 } },
   carry: STEPS["carry"]!,
   push: STEPS["push"]!,
 };
@@ -52,7 +51,8 @@ const DARK = "#17131c";
 function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
-  const pose = (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as] ?? EASY[as]!);
+  const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
+  const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;

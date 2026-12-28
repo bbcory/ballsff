@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatAt, blend, farPose, idleArm, wayFor, WAYS, type Way, type WayName } from "./stances";
+import { asBuilt, beatAt, blend, farPose, idleArm, wayFor, WAYS, type Way, type WayName } from "./stances";
 
 const names = Object.keys(WAYS) as WayName[];
 describe("how people stand", () => {
@@ -40,6 +40,13 @@ describe("how people stand", () => {
     expect(wayFor("walk", 0, 0)).toBeUndefined();
     expect(farPose(WAYS.folded).right.hand[2]).toBeGreaterThan(0.5);
     expect(farPose(WAYS.phone).phone).toBe(true);
+  });
+  it("old, young and heavy ones hold themselves differently, and still reach what they hold", () => {
+    const [man, old, kid, big] = [asBuilt(WAYS.easy, 35, 1), asBuilt(WAYS.easy, 74, 1), asBuilt(WAYS.easy, 8, 1), asBuilt(WAYS.easy, 41, 1.18)];
+    expect(old.trunk![0]).toBeGreaterThan(man.trunk![0] + 0.1);
+    expect(old.sway!).toBeLessThan(man.sway!), expect(kid.sway!).toBeGreaterThan(man.sway!);
+    expect(big.free[0]).toBeGreaterThan(man.free[0]);
+    for (const n of names) for (const [age, wide] of [[74, 1], [8, 0.95], [41, 1.18]] as const) asBuilt(WAYS[n], age, wide).arms.forEach((a, s) => expect(Math.hypot(a.at[0] - (s ? -0.13 : 0.13), a.at[1] - 0.81, a.at[2]), `${n} ${age}`).toBeLessThan(0.38));
   });
   it("only an arm with nothing to do talks along", () => {
     expect(idleArm(WAYS.folded)).toBeNull();

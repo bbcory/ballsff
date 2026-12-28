@@ -144,6 +144,29 @@ export const wayFor = (pose: string, x: number, z: number): WayName | undefined 
   return of?.[Math.abs(Math.round(x * 7.3 + z * 3.1)) % of.length];
 };
 
+/** For those nobody has said a way for (stance.ts had seven of the kind). */
+export const OWN_WAYS: readonly WayName[] = ["easy", "pockets", "folded", "hip", "chin"];
+/**
+ * The same way of standing in another body. Old: bent a little, the head up out of it, feet close and flat, less in the hips. A child: all of it more, never quite straight. Heavy: feet
+ * apart, the belly carried in front, arms round it.
+ */
+export function asBuilt(w: Way, age: number, wide: number): Way {
+  const old = Math.max(0, Math.min(1, (age - 54) / 16)), young = age < 15 ? Math.min(1, (15 - age) / 5) : 0, big = Math.max(0, Math.min(1, (wide - 1.06) / 0.1));
+  const [t, h, f] = [w.trunk ?? [0, 0, 0], w.head ?? [0, 0, 0], w.free], more = 1 - 0.45 * old + 0.4 * young, out = 0.012 * big;
+  const arm = (a: Arm, s: 1 | -1): Arm => ({ ...a, at: [a.at[0] + (a.at[1] < 0.6 ? s * out * 1.4 : 0), a.at[1] - 0.012 * old, a.at[2] + (a.at[2] > 0.1 ? 0.03 * big : 0) + 0.018 * old] });
+  const then = w.then?.arms ? { ...w.then, arms: w.then.arms.map((a, i) => (a?.at ? { ...a, at: arm({ ...w.arms[i]!, at: a.at }, i ? -1 : 1).at } : a)) as unknown as NonNullable<NonNullable<Way["then"]>["arms"]> } : w.then;
+  return {
+    ...w,
+    sway: (w.sway ?? 0.028) * more,
+    hip: (w.hip ?? 0.085) * more,
+    free: [f[0] * (1 - 0.5 * old + 0.25 * young) + 0.018 * big, f[1] * (1 - 0.5 * old + 0.5 * young), f[2] * (1 - 0.3 * old + 0.3 * big)],
+    trunk: [t[0] + 0.13 * old - 0.05 * big, t[1] + 0.03 * young, t[2]],
+    head: [h[0] - 0.1 * old, h[1] + 0.05 * young, h[2]],
+    arms: [arm(w.arms[0], 1), arm(w.arms[1], -1)],
+    ...(then ? { then } : {}),
+  };
+}
+
 /** How far `then` has it at a moment (0 to 1). `own`: who they are, so no two do it together; those who play a hand game share the clock and leave it out. */
 export function beatAt(kind: NonNullable<Way["beat"]>, t: number, own: number): number {
   const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
