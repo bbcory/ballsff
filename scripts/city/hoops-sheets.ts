@@ -20,15 +20,9 @@ const make = () => {
 let all: ReturnType<typeof make> | null = null;
 let up: { walls: THREE.Texture; cuts: THREE.Texture; own: THREE.Texture } | null = null;
 export const sheets = () => (all ??= make());
-/** A copy of both of a sheet's pictures at half the width and height; the places on it are told in parts of the whole, so nothing moves. */
-function halfOf(a: Atlas): Atlas {
-  const small = new Atlas(a.w / 2, a.h / 2);
-  for (const [from, to] of [[a.cv, small.cv], [a.gv, small.gv]] as const) to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
-  return small;
-}
 export const textures = (aniso: number) => {
   const { sheet, holes, own } = sheets();
-  return (up ??= { walls: halfOf(sheet).solid(forever, aniso), cuts: holes.cut(forever, aniso), own: own.solid(forever, aniso) });
+  return (up ??= { walls: sheet.solid(forever, aniso), cuts: holes.cut(forever, aniso), own: own.solid(forever, aniso) });
 };
 /** Another team's night: Hoops' own signs painted anew, in the places they had, in the picture the graphics chip already has. */
 export function repaint(aniso: number) {
