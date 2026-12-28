@@ -11,7 +11,7 @@ import { asParent } from "./city-home";
 import { ghostly } from "./ghost";
 import { alive } from "./full";
 import { setLou } from "./lou-stand";
-import { setArm } from "./stances";
+import { type Arm, setArm, WAYS } from "./stances";
 import { type FullPerson, FULL, wear } from "./people";
 import { PANEL, type Panel, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
@@ -120,10 +120,14 @@ const _at = new THREE.Vector3();
  */
 export function toEar(ath: Athlete, k = 1, wrist = WRIST): void {
   if (k <= 0) return;
-  const arm = [BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => ath.bones[i]!), was = arm.map((b) => b.quaternion.clone());
   ath.root.updateMatrixWorld(true);
   ath.root.worldToLocal(ath.bones[BI.head]!.localToWorld(_at.copy(wrist).multiplyScalar(ath.H))).divideScalar(ath.H);
-  setArm(ath, 1, { at: [_at.x, _at.y, _at.z], elbow: [-0.45, -1, 0.35], palm: [1, 0.05, -0.25], along: [0.2, 0.94, -0.28] });
+  armTo(ath, 1, { at: [_at.x, _at.y, _at.z], elbow: [-0.45, -1, 0.35], palm: [1, 0.05, -0.25], along: [0.2, 0.94, -0.28] }, k);
+}
+/** One arm there, `k` of the way from how it is. */
+function armTo(ath: Athlete, s: 0 | 1, to: Arm, k: number): void {
+  const arm = (s ? [BI.armn, BI.foren, BI.twistn, BI.handn] : [BI.armp, BI.forep, BI.twistp, BI.handp]).map((i) => ath.bones[i]!), was = arm.map((b) => b.quaternion.clone());
+  setArm(ath, s, to);
   if (k < 1) arm.forEach((b, i) => b.quaternion.copy(was[i]!.slerp(b.quaternion, k)));
   ath.root.updateMatrixWorld(true);
 }
@@ -133,6 +137,8 @@ export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
   ath.shape[1] = k > 0 ? "fist" : "easy";
   if (ath.hasFingers) (ath as unknown as { fingers(k: number): void }).fingers(1);
   toEar(ath, k, HIS);
+  // (The other arm hangs: ready to play, as the game has it, its hand floated before his hip.)
+  if (k > 0) armTo(ath, 0, WAYS.easy.arms[0], k);
   if (it.parent !== ath.root) ath.root.add(it);
   const [mid, out] = [new THREE.Vector3(), new THREE.Vector3()];
   ath.palm(1, mid, out);

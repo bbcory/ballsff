@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Shades } from "./fewer";
-import { BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
+import { bars, BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
 import { wholes } from "./whole";
 
 const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
@@ -163,6 +163,20 @@ describe("a bench is one thing", () => {
     expect(of[5]).toBe(of[4]);
     expect(of.slice(6)).toEqual([0, 0]);
     free.forEach((f) => f());
+  });
+  it("a trunk close before the lens lets the street through; one beside him, far ahead or behind him stands, and so does a bench", () => {
+    const trunk = (x: number, z: number): [number, number, number, number, number, number] => [x - 0.6, x + 0.6, 0, 28, z - 0.6, z + 0.6];
+    expect(bars(trunk(2.5, -10), EYE, HIM, false)).toBe(true);
+    for (const [x, z] of [[8, -10], [2.5, -20], [2, 6]] as const) expect(bars(trunk(x, z), EYE, HIM, false), `${x} ${z}`).toBe(false);
+    expect(bars([1, 6, 0, 2.6, -11, -9.5], EYE, HIM, false)).toBe(false);
+    // (Going past one it changes once and once back.)
+    let [was, turns] = [false, 0];
+    for (let z = -40; z < 10; z += 0.05) {
+      const now = bars(trunk(2.5, z), EYE, HIM, was);
+      turns += +(now !== was);
+      was = now;
+    }
+    expect(turns).toBe(2);
   });
   it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
     expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
