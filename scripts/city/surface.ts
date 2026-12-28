@@ -10,6 +10,7 @@
  * A tint multiplies the colour: plaster, painted metal and cloth are near white (the tint is their colour); brick, stone, asphalt and wood
  * have their own (tint white, or shift it). Feet everywhere.
  */
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Keep } from "@/components/park/courts/kit";
@@ -259,7 +260,13 @@ export function surfaceArrays(aniso = 4, size = SIZE) {
 
 const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+#endif
 void main() {
+#ifdef THIN
+  vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;
+#endif
   vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay, aNight, n);
   vLit = clamp(dot(aDay, vec3(0.4)), 0.0, 1.0);
   vec4 w = modelMatrix * vec4(position, 1.0);
@@ -269,7 +276,14 @@ void main() {
 const FRAGMENT = `precision highp sampler2DArray;
 uniform sampler2DArray colour; uniform sampler2DArray relief; uniform float n; uniform vec3 sunDir; uniform vec3 moonDir;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+${GHOST_HEAD}
+#endif
 void main() {
+#ifdef THIN
+  ${ghostBody("vQ")}
+#endif
   vec4 c = texture(colour, vec3(vUv, float(vLayer)));
   vec4 r = texture(relief, vec3(vUv, float(vLayer)));
   // (So that no picture is seen to come round again: a second, far larger and turned, leans on its tone.)
@@ -291,19 +305,55 @@ void main() {
   vec3 shine = mix(vec3(1.3, 1.0, 0.72) * vLit, vec3(0.12, 0.15, 0.24), n) * spec * 1.6;
   gl_FragColor = vec4(base * vL * shade + shine, 1.0);
 }`;
-const materials = new WeakMap<object, THREE.ShaderMaterial>();
+const materials = new WeakMap<object, THREE.ShaderMaterial>(), thinned = new WeakMap<object, THREE.ShaderMaterial>();
 /** THE material: one for each hour-dial `n` (and one shader for all of them). */
-export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88]): THREE.ShaderMaterial {
-  let m = materials.get(n);
+export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88], thin = false): THREE.ShaderMaterial {
+  // (`thin`: the street's own, with its poles in it: what stands between him and the camera thins away, ghost.ts.)
+  const cache = thin ? thinned : materials;
+  let m = cache.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    materials.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...(thin ? { uGhost: GHOST } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }
 
 /** A block with rounded edges, for everything that would catch a line of light (kerbs, sills, frames, counters, benches, signs). */
-export const rounded = (w: number, h: number, d: number, r = 0.08, turns = 1) => new RoundedBoxGeometry(w, h, d, turns, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
+export const rounded = (w: number, h: number, d: number, r = 0.08, turns = 1): THREE.BufferGeometry => {
+  const k = Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3);
+  return turns > 1 ? new RoundedBoxGeometry(w, h, d, turns, k) : chamfered(w, h, d, k);
+};
+/** The same block with one flat cut along each edge: 44 triangles for the 108 of a rounded one, shaded the same (each corner of a face keeps
+ *  that face's direction, so the light still runs round the edge). The bulge left out is a twentieth of an edge a few hundredths of a foot wide. */
+function chamfered(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
+  const half = [w / 2, h / 2, d / 2], pos: number[] = [], nor: number[] = [];
+  /** The corner (sx, sy, sz) as the face that looks along `axis` has it: on that face's plane, drawn in along the other two. */
+  const at = (c: number[], axis: number) => c.map((sign, i) => sign * (half[i]! - (i === axis ? 0 : r)));
+  const tri = (...v: [number[], number][]) => {
+    const p = v.map(([c, axis]) => ({ p: at(c, axis), n: [0, 1, 2].map((i) => (i === axis ? c[i]! : 0)) }));
+    const [a, b, c] = p.map((q) => new THREE.Vector3(...(q.p as [number, number, number])));
+    // (Wound to face outward.)
+    if (b!.clone().sub(a!).cross(c!.clone().sub(a!)).dot(a!.clone().add(b!).add(c!)) < 0) [p[1], p[2]] = [p[2]!, p[1]!];
+    for (const q of p) (pos.push(...q.p), nor.push(...q.n));
+  };
+  const quad = (a: [number[], number], b: [number[], number], c: [number[], number], e: [number[], number]) => (tri(a, b, c), tri(a, c, e));
+  for (let axis = 0; axis < 3; axis++) {
+    const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+    const corner = (s0: number, s1: number, s2: number) => {
+      const c = [0, 0, 0];
+      [c[axis], c[u], c[v]] = [s0, s1, s2];
+      return c;
+    };
+    for (const s0 of [-1, 1]) quad([corner(s0, -1, -1), axis], [corner(s0, 1, -1), axis], [corner(s0, 1, 1), axis], [corner(s0, -1, 1), axis]);
+    // (The four edges that run along this axis.)
+    for (const a of [-1, 1]) for (const b of [-1, 1]) quad([corner(-1, a, b), u], [corner(1, a, b), u], [corner(1, a, b), v], [corner(-1, a, b), v]);
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri([[x, y, z], 0], [[x, y, z], 1], [[x, y, z], 2]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
 
 /** Lays a surface's pictures on a geometry by its size in feet: each face is seen straight on (from x, y or z, whichever it looks to). */
 export function feetUV(g: THREE.BufferGeometry, s: Surf, name = "uv", shift: [number, number] = [0, 0], turn = false): THREE.BufferGeometry {
@@ -379,7 +429,7 @@ export class Surfaces {
   get triangles() {
     return this.pos.length / 9;
   }
-  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4): THREE.Mesh {
+  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4, thin = false): THREE.Mesh {
     const g = keep(new THREE.BufferGeometry());
     const put = (name: string, a: number[], k: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
     put("position", this.pos, 3);
@@ -388,7 +438,7 @@ export class Surfaces {
     put("aLayer", this.layer, 1);
     put("aDay", this.day, 3);
     put("aNight", this.night, 3);
-    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso));
+    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso, undefined, thin));
     mesh.frustumCulled = false;
     return mesh;
   }

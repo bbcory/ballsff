@@ -179,7 +179,8 @@ scene.add(new THREE.HemisphereLight("#fff4e4", "#8a5a4a", 1.1), sun);
 const real = room(), glass = room();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
-// The mirrors' counter, the jar of blue water and its combs. In the room only; the wall round them and what hangs on it: cuts-room.ts.
+// The mirrors' counter, the jar of blue water and its combs; the wall round them and what hangs on it: cuts-room.ts. In the room only
+// (`front`: the story scene's camera looks past it from behind).
 const front = new THREE.Group();
 scene.add(front);
 box(front, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });

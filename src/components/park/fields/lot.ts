@@ -240,7 +240,7 @@ const wallUv: [number, number, number, number] = [
   1 - 386 / SHEET[1],
 ];
 const FRONTS: { name: string; ink: string; wall: string; awn: string; in: number }[] = [
-  { name: "TYRES & BRAKES", ink: "#ffb52e", wall: "#3a2a36", awn: "#b23a48", in: 1 },
+  { name: "TIRES & BRAKES", ink: "#ffb52e", wall: "#3a2a36", awn: "#b23a48", in: 1 },
   { name: "NOODLES", ink: "#ff4fa8", wall: "#2c3350", awn: "#e0a03a", in: 2 },
   { name: "CORNER STORE", ink: "#3ff0e0", wall: "#40283c", awn: "#2f6f8a", in: 0 },
   { name: "KEYS CUT", ink: "#5dff7a", wall: "#2a2748", awn: "#3f7f6a", in: 3 },
