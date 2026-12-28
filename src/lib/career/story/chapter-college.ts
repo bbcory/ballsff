@@ -346,7 +346,7 @@ export const COLLEGE_CHAPTER: Scene[] = [
     ],
     choices: [
       { id: "true", t: "{friend}, {parent} and {rival}. And I'm the one who's late.", then: [{ who: "gm", t: "I'm sorry, your rival is helping you carry a couch?" }, { who: "me", t: "Oh, he'd do it. Then he'd tell everybody he carried me." }], do: [{ rel: "gm", by: 9 }, { rel: "rival", by: 3 }] },
-      { id: "plan", t: "The three strongest guys I know. And I'd tell them an hour early.", then: [{ who: "narrator", t: "Two of the seven write that down." }], do: [{ rel: "gm", by: 6 }, { persona: "me", by: -4 }] },
+      { id: "plan", t: "Three strong guys, and I'd tell them all an hour early.", then: [{ who: "narrator", t: "Two of the seven write that down." }], do: [{ rel: "gm", by: 6 }, { persona: "me", by: -4 }] },
       { id: "buy", t: "I'd just buy a couch when I got there.", then: [{ who: "gm", t: "I see. And whose money is that?" }], do: [{ rel: "gm", by: -3 }, { persona: "loud", by: 5 }] },
     ],
   },

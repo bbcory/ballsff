@@ -125,7 +125,7 @@ export const NBA_OWN_CHAPTER: Scene[] = [
       { who: "writer", t: "So tell me something about you that I haven't heard yet." },
     ],
     choices: [
-      { id: "honest", t: "I count my dribbles. Like, out loud, if the gym's loud enough.", then: [{ who: "writer", t: "Huh! No, nobody's told me that one. Okay. Then I'll be straight with you too, on the good nights and the bad ones." }], do: [{ rel: "writer", by: 14 }, { flag: "writer.trust", is: true }] },
+      { id: "honest", t: "I count my dribbles. Out loud, if the gym's noisy enough.", then: [{ who: "writer", t: "Huh! No, nobody's told me that one. Okay. Then I'll be straight with you too, on the good nights and the bad ones." }], do: [{ rel: "writer", by: 14 }, { flag: "writer.trust", is: true }] },
       { id: "dodge", t: "I mean, I just want to win.", then: [{ who: "writer", t: "Right. Well, that makes forty-one. Thanks for your time." }], do: [{ rel: "writer", by: -5 }, { persona: "loud", by: -3 }] },
       { id: "joke", t: "Come ask me after a bad game.", then: [{ who: "writer", t: "Oh, I will. I'm there for all of those, unfortunately." }], do: [{ rel: "writer", by: 4 }, { persona: "loud", by: 6 }, { flag: "writer.ask-later", is: true }] },
     ],
