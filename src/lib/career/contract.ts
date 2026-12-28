@@ -719,7 +719,7 @@ export interface Step<W> {
   world: W;
   facts: Fact[];
   /** Changes to the player the world decides (age at a new season, wear from rest, training points, a ceiling raise). */
-  player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string };
+  player?: { age?: number; wear?: number; points?: number; breaks?: number; num?: string; /** What kind of prospect his play has made him, and how many times more people follow him for it (prospect.ts). */ origin?: string; fans?: number };
   /** Small lines to show right away ("Coach moved you up to second on the depth chart"). */
   notes?: string[];
   /** Games of his that were simmed inside this step (skipping ahead), in order. The core grows him and his badges from each; their wear is ignored because `player.wear` is already final. */

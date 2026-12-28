@@ -21,6 +21,8 @@ import type { HoopsWorld, Log } from "./state";
 import { toPlayer } from "@/lib/rebuild/nba/play/sim";
 import { fans, goalsFor, side } from "./week";
 import { boardPlace, worthAt } from "../../climb";
+import { heardOf } from "../../prospect";
+import { starsOf } from "./hs";
 
 // ---------------------------------------------------------------- the grade
 
@@ -80,8 +82,8 @@ export function gradeNow(w: HoopsWorld, p: CareerPlayer): number {
 /** What is not his game, in points of overall: how he tested, his health, how he came across. It moves him a few places, no more. */
 const besides = (l: Part[]) => clamp(l.filter((x) => /^(combine|health|talk)$/.test(x.k)).reduce((n, x) => n + (x.v - 60) / 90, 0), -0.7, 0.7);
 /** A career that climbs (climb.ts): where his overall has him in this class, on its own scale. */
-function climbValue(w: HoopsWorld, p: CareerPlayer): number {
-  const id = meId(p), by = boardPlace("nba", overall(p) + (p.climb?.f ?? 0) + besides(parts(w, p)));
+function climbValue(w: HoopsWorld, p: CareerPlayer, more = 0): number {
+  const id = meId(p), by = boardPlace("nba", overall(p) + (p.climb?.f ?? 0) + besides(parts(w, p)) + more);
   // (Four years of school cost him nothing: what the years take off is put back.)
   return worthAt(prospects(w.lg).filter((x) => x.id !== id).map(viewOf), by) + Math.max(0, draftAge(p) - 21) * 0.5;
 }
@@ -100,7 +102,9 @@ export function mockPick(w: HoopsWorld, p: CareerPlayer, key: string): number | 
   const rng = makeRng(mixSeed(w.seed, `mock:${w.season}:${key}`));
   // A crowd changes its mind slowly: most of the error lasts about a month.
   const slow = makeRng(mixSeed(w.seed, `mood:${w.season}:${Math.floor(w.mock.length / 5)}`));
-  const v = valueOf(w, p) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
+  // (The first boards of a freshman season go by what he was in high school, until there are games to go by: prospect.ts.)
+  const heard = w.prospect?.id && w.hs && w.col?.yr === 1 && w.stage === "college" ? heardOf(starsOf(w.hs.rs), w.col.gp) : 0;
+  const v = (heard ? climbValue(w, p, heard) : valueOf(w, p)) - Math.max(0, draftAge(p) - 21) * 0.5 + slow.normal() * 0.8 + rng.normal() * 0.45 + (rng.next() < 0.06 ? rng.normal() * 2.4 : 0);
   const r = rankAt(w.lg, v, meId(p));
   return r > SPOTS ? null : r;
 }

@@ -13,6 +13,7 @@ import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, Gam
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
 import { openNorm, overallFor, takeovers } from "./open";
 import { climbFrom } from "./climb";
+import { OPEN } from "./prospect";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -88,7 +89,8 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     ...(n.nick ? { nick: n.nick } : {}),
     num: n.num,
     town: n.town,
-    origin: n.origin,
+    // (The arcade look's careers: nobody picks it, his play decides: prospect.ts.)
+    origin: one ? OPEN : n.origin,
     sport,
     pos: n.build.pos,
     age,
@@ -164,7 +166,7 @@ function take(k: Kit, s: CareerSave, step: Step<unknown>, extra: Fact[] = []): C
   let p = s.player;
   // Birthdays go one at a time, so a skipped year still fades the body.
   if (c.age !== undefined) while (p.age < c.age) p = birthday(p, k.engine);
-  p = { ...p, wear: clamp(c.wear ?? p.wear, 0, 100), points: p.points + (c.points ?? 0), breaks: p.breaks + (c.breaks ?? 0), num: c.num ?? p.num };
+  p = { ...p, wear: clamp(c.wear ?? p.wear, 0, 100), points: p.points + (c.points ?? 0), breaks: p.breaks + (c.breaks ?? 0), num: c.num ?? p.num, ...(c.origin ? { origin: c.origin } : {}) };
   const next: CareerSave = { ...s, player: p, world: step.world };
   return file(next, [...extra, ...step.facts], k.world.now(step.world, p).season);
 }
@@ -302,7 +304,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const extra: Fact[] = [];
   if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
   if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
-  const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
+  const followers = Math.round(followersAfter(s, now.stage, ovrOf(k, s.player), r.grade) * (step.player?.fans ?? 1));
   let mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   // The night's goals pay a little (arcade: goals.ts).
   let goalPay: GoalPay | undefined;

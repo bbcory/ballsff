@@ -4,8 +4,8 @@ import type { CareerPlayer, FootballPos } from "../../contract";
 import { blankBuild } from "../../math";
 import { openNorm, rolesOf, scratch, spendFor } from "../../open";
 import { pieOf } from "../../pie";
-import { CLEAN, CROWD, KEYED, SHADOWED, star } from "@/lib/rebuild/play/rated";
-import { keenOf } from "./keen";
+import { CLEAN, COVER, craft, CROWD, KEYED, ratedAt, SHADOWED, shy, star } from "@/lib/rebuild/play/rated";
+import { keenOf, keepOf } from "./keen";
 import { toPlayer } from "./me";
 import { tables } from "./tables";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -24,6 +24,32 @@ describe("what the defense minds", () => {
       expect(CROWD.quick(p)).toBeLessThan(CROWD.quick(as95));
       expect(SHADOWED.tight(p)).toBeLessThan(SHADOWED.tight(as95));
     }
+  });
+  it("a finished corner is felt, a first-day one is as he was, and one made before isn't rated at all", () => {
+    const done = toPlayer(made("CB", 0, true)) as any, first = { ...done, grown: 0 }, old = toPlayer(made("CB", 0, false)) as any;
+    expect(COVER.stays(done)).toBeGreaterThan(COVER.stays({ ...done, grown: 0.6 }) * 2);
+    expect(shy(done)).toBeGreaterThan(0.5);
+    expect([COVER.stays(first), COVER.swat(first), shy(first)]).toEqual([0, 0, 0]);
+    expect([ratedAt("CB", done), ratedAt("CB", old), ratedAt("CB"), ratedAt("S", done)]).toEqual([true, false, false, false]);
+    expect(shy(old)).toBe(0);
+  });
+  it("the more he already has today, the harder the next one; a beginner and everybody made before keep all of theirs", () => {
+    const had = (n: number, kind: string, by = "me") => Array.from({ length: n }, () => ({ result: { kind, by } })) as any;
+    for (const [pos, kind] of [["CB", "int"], ["EDGE", "sack"], ["LB", "sack"]] as const) {
+      const at = [0, 1, 2, 3, 9].map((n) => keepOf(pos, "me", had(n, kind), 1));
+      for (let i = 1; i < at.length; i++) expect(at[i]!).toBeLessThanOrEqual(at[i - 1]!);
+      expect(at[1]!).toBeLessThan(at[0]!);
+      expect(at.at(-1)!).toBeGreaterThan(0);
+      expect(keepOf(pos, "me", had(3, kind, "him"), 1)).toBe(at[0]);
+      expect([keepOf(pos, "me", had(3, kind), 0), keepOf(pos, "me", had(3, kind), undefined)]).toEqual([1, 1]);
+    }
+    expect(keepOf("WR", "me", had(3, "int"), 1)).toBe(1);
+  });
+  it("being a route runner is his own: both ratings, never a loss, nobody made before", () => {
+    const p = toPlayer(made("WR", 1, true)) as any, at = (rte: number, rel: number, more = {}) => craft({ ...p, a: { ...p.a, rte, rel }, ...more }, "ball");
+    expect(at(95, 95)).toBeGreaterThan(0.2);
+    expect([at(95, 80), at(80, 95), at(95, 95, { worth: undefined })]).toEqual([0, 0, 0]);
+    for (let v = 60; v < 99; v++) expect(at(v + 1, 95)).toBeGreaterThanOrEqual(at(v, 95));
   });
   it("nobody made before is touched", () => {
     const p = toPlayer(made("WR", 1, false)) as any;

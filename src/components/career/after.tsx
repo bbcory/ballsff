@@ -47,7 +47,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
         <div key={x.title} className={`rx-panel flex items-center gap-3 p-4 ${i ? "mt-3" : "mt-4"} ${i === news.length - 1 ? "mb-5" : ""}`}>
           {x.k === "offer" && <Mail className="h-7 w-7 shrink-0 text-primary" aria-hidden />}
           <span className="min-w-0 flex-1">
-            {x.k === "stars" && (
+            {x.k !== "offer" && (
               <span className="mb-1.5 flex gap-1" aria-hidden>
                 {[1, 2, 3, 4, 5].map((i) => (
                   <Star key={i} className={i <= (x.stars ?? 0) ? "h-7 w-7 fill-primary text-primary" : "h-7 w-7 text-muted-foreground/40"} />
