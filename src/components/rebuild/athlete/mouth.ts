@@ -62,8 +62,10 @@ export function setLines(root: THREE.Object3D, fold: number, frown: number): voi
 
 /** For the vertex shader: corners, cheeks and jaw go with the mouth. (In heights, on his face as it was modelled.) */
 export const MOUTH_MOVES = `
-if ( ( vKind == 0 || vKind == 22 ) && aR.z > 0.0 && aR.y > 0.86 ) {
-  vec3 mq = vec3( aR.x, aR.y - 0.016, aR.z ); float mx = abs( mq.x ), ms = mq.x < 0.0 ? -1.0 : 1.0; float mf = smoothstep( 0.012, 0.045, mq.z );
+// (The skin's aR is its place with the head's height still on it; a beard's, shell or strand, is its resting place without.)
+vM = vKind == 0 ? vec3( aR.x, aR.y - 0.016, aR.z ) : aR.xyz;
+if ( ( vKind == 0 || vKind == 22 ) && vM.z > 0.0 && vM.y > ( vKind == 22 ? 0.78 : 0.844 ) ) {
+  vec3 mq = vM; float mx = abs( mq.x ), ms = mq.x < 0.0 ? -1.0 : 1.0; float mf = smoothstep( 0.012, 0.045, mq.z );
   float mOpen = clamp( mouthK.x + moodK.y, 0.0, 1.0 ), mCurve = clamp( mouthK.y + moodK.x, -1.0, 1.0 ), mWide = mouthK.w + 0.5 * max( moodK.x, 0.0 );
   // (The skin goes down less than the paint does: on so few triangles more would crumple.)
   float round_ = smoothstep( 0.1, 0.45, - mWide ) * smoothstep( 0.1, 0.5, mOpen );
@@ -74,30 +76,47 @@ if ( ( vKind == 0 || vKind == 22 ) && aR.z > 0.0 && aR.y > 0.86 ) {
   transformed.x += ms * corner * ( 0.0022 * abs( turnUp ) + 0.0085 * mWide * ( 1.0 - round_ ) );
   transformed.z += - 0.0022 * max( turnUp, 0.0 ) * corner + 0.0036 * max( turnUp, 0.0 ) * cheek;
   // (What lies under the line of his lips goes down with his jaw.)
-  float jaw = mf * smoothstep( 0.8992, 0.8925, mq.y ) * smoothstep( 0.0560, 0.0180, mx ) * smoothstep( 0.8450, 0.8720, mq.y );
+  float jaw = mf * smoothstep( 0.8992, 0.8925, mq.y ) * smoothstep( 0.0560, 0.0180, mx ) * ( vKind == 22 ? 1.0 : smoothstep( 0.8450, 0.8720, mq.y ) );
   // (A round mouth is nearly all paint: pulled about by the jaw the oval came out flat on top.)
   float drop = mOpen * ( 1.0 - 0.7 * round_ ) * jaw;
   transformed.y -= 0.0120 * drop; transformed.z -= 0.0030 * drop;
+  // (A mustache goes up with the upper lip as the mouth opens.)
+  if ( vKind == 22 ) transformed.y += 0.0028 * mOpen * mf * smoothstep( 0.8990, 0.9012, mq.y ) * smoothstep( 0.9150, 0.9060, mq.y ) * smoothstep( 0.0340, 0.0220, mx );
 }`;
 
-/** In PAINT, for skin: sets ml, lip, hole and col. The closed mouth is where it was: the line at y 0.8987, half as wide as 0.0238. */
-export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
-  // (mouthK: open, curve, teeth, wide. moodK.x and .y, a scene's face, are its curve and opening as well.)
+/** For the fragment shader, before main: the shape of his mouth at a place on the resting face. */
+export const MOUTH_FN = `
+struct MouthAt { float open, curve, teeth, round_, mw, ml, md, gap, my, myU, myL, soft, thin; };
+MouthAt mouthAt( float x, float y ) {
   float mOpen = clamp( mouthK.x + moodK.y, 0.0, 1.0 ), mCurve = clamp( mouthK.y + moodK.x, -1.0, 1.0 ), mWide = mouthK.w + 0.5 * max( moodK.x, 0.0 );
   float mTeeth = max( mouthK.z, smoothstep( 0.3, 0.9, moodK.x ) );
   // (Pursed and open is round: narrower by more than it stretches, and nothing of his own smile left in it.)
   float round_ = smoothstep( 0.1, 0.45, - mWide ) * smoothstep( 0.1, 0.5, mOpen );
   float mw = 0.0238 * ( 1.0 + mix( 0.55, 1.0, round_ ) * mWide );
-  float ml = ax / mw; float md = max( 0.0, 1.0 - ml * ml );
+  float ml = abs( x ) / mw; float md = max( 0.0, 1.0 - ml * ml );
   // (A frown goes further than a smile: most faces are made a little pleased.)
-  float turn = ( mCurve + moodL.z * clamp( q.x / 0.016, - 1.0, 1.0 ) * 0.5 ) * ( 1.0 - round_ ); turn *= turn < 0.0 ? 1.45 : 1.0;
+  float turn = ( mCurve + moodL.z * clamp( x / 0.016, - 1.0, 1.0 ) * 0.5 ) * ( 1.0 - round_ ); turn *= turn < 0.0 ? 1.45 : 1.0;
   float bend = turn * ( 0.0052 * min( ml * ml, 1.3 ) - 0.0017 ) - 0.0012 * ml * ml * clamp( - turn, 0.0, 1.0 );
   // (A round mouth is an oval: level, and both its halves an ellipse.)
-  float my = q.y - 0.8987 - mix( 0.0012 * ml * ml + bend, -0.0022, round_ );
+  float my = y - 0.8987 - mix( 0.0012 * ml * ml + bend, -0.0022, round_ );
   float gap = mOpen * ( 0.0072 + 0.0100 * round_ ) * pow( md, mix( 0.55, 0.5, round_ ) );
   // (Turned down or pressed, the line thins to nothing before its ends: drawn right out to them it broke up into crumbs.)
   float soft = clamp( max( - turn, moodL.w ), 0.0, 1.0 ); float thin = 1.0 - soft * smoothstep( 0.55, 0.92, ml );
   float myU = my - ( 0.06 + 0.44 * round_ ) * gap, myL = my + ( 0.94 - 0.44 * round_ ) * gap;
+  return MouthAt( mOpen, mCurve, mTeeth, round_, mw, ml, md, gap, my, myU, myL, soft, thin );
+}
+/** Inside the open mouth, or a hair's breadth round it: no beard is drawn there. */
+bool mouthBare( vec3 q ) {
+  if ( q.z < 0.028 || abs( q.x ) > 0.045 || abs( q.y - 0.899 ) > 0.03 ) return false;
+  MouthAt m = mouthAt( q.x, q.y );
+  return m.open > 0.05 && m.ml < 1.08 && max( m.myU - 0.0009, - m.myL - 0.0009 ) < 0.0;
+}`;
+
+/** In PAINT, for skin: sets ml, lip, hole and col. The closed mouth is where it was: the line at y 0.8987, half as wide as 0.0238. */
+export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
+  // (mouthK: open, curve, teeth, wide. moodK.x and .y, a scene's face, are its curve and opening as well.)
+  MouthAt m_ = mouthAt( q.x, q.y );
+  float mOpen = m_.open, mCurve = m_.curve, mTeeth = m_.teeth, round_ = m_.round_, mw = m_.mw, ml = m_.ml, md = m_.md, gap = m_.gap, my = m_.my, myU = m_.myU, myL = m_.myL, soft = m_.soft, thin = m_.thin;
   float upL = smoothstep( 0.0012, -0.0006, myU - 0.0056 * ( 1.0 - 0.6 * moodL.w ) * pow( md, 0.7 ) * ( 0.84 + 0.30 * exp( - pow( ( ml - 0.30 ) / 0.22, 2.0 ) ) ) ) * step( 0.0, myU );
   float loL = smoothstep( 0.0014, -0.0006, - myL - 0.0072 * ( 1.0 - 0.6 * moodL.w ) * pow( md, 0.8 ) ) * step( myL, 0.0 );
   // (His mouth as modelled keeps a shadow where its lips met. Once the painted one moves away from there, that shadow alone is a row of crumbs.)
