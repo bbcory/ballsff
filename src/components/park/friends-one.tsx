@@ -12,6 +12,8 @@ import { footballCrew } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
 import { LotGame } from "@/lib/park/football/lot/game";
 import { lights, type Light } from "@/lib/park/football/one/go";
+import { OwnLead, ownLeadOn } from "@/lib/park/net/own-lead";
+import { aheadAir, type AirCopy } from "@/lib/park/net/own-lead-games";
 import { TWO, TwoDuel, type TwoView } from "@/lib/park/net/one-two";
 import type { Wire } from "@/lib/park/net/types";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -53,7 +55,8 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
       wire.leave(channel);
     };
   }, [duel, wire, channel, onDuel]);
-  const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s) }), [duel]);
+  const [lead] = useState(() => new OwnLead());
+  const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s), ahead: (s, t, dt) => (ownLeadOn() ? aheadAir(lead, s as AirCopy, t, dt) : null) }), [duel, lead]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: game.team.c, c2: game.team.c2 };
   return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} gear={{ solo: false, how: ONE_FRIEND_HOW }} />;
@@ -62,7 +65,7 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
 /** Over the picture. Only the buttons take a touch. */
 function TwoOver({ view, onLeave }: { view: TwoView; onLeave: () => void }) {
   const [you, friend] = view.score, half = view.catches ? view.goes[0] : view.goes[1];
-  const word = view.over ? null : view.waiting ? "Waiting for your friend" : view.swap ? (view.catches ? "Swap. You catch now." : "Swap. You cover now.") : null;
+  const word = view.over ? null : view.gone ? "Your friend has gone" : view.waiting ? "Waiting for your friend" : view.swap ? (view.catches ? "Swap. You catch now." : "Swap. You cover now.") : null;
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
       {!view.over && (
@@ -84,8 +87,13 @@ function TwoOver({ view, onLeave }: { view: TwoView; onLeave: () => void }) {
         </>
       )}
       {word && (
-        <div className="absolute inset-x-0 top-1/3 flex justify-center">
+        <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-3">
           <span className="rounded-xl bg-background/85 px-5 py-3 font-display text-2xl text-foreground">{word}</span>
+          {view.gone && (
+            <button type="button" onClick={onLeave} className="pointer-events-auto h-12 rounded-xl bg-primary px-6 text-[15px] font-bold text-primary-foreground">
+              Leave
+            </button>
+          )}
         </div>
       )}
       {view.over && (

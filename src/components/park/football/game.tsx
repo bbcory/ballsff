@@ -83,6 +83,10 @@ export interface LotDrive {
   tryFor(n: 1 | 2): void;
   press(what: string, ...args: (number | string | undefined)[]): void;
   stick(x: number, y: number): void;
+  /** On the phone that joined: its own man drawn ahead of the game, for one drawing (net/own-lead.ts). */
+  ahead?(sim: PlaySim, dt: number): (() => void) | null;
+  /** The moves pressed here that can be shown before the game's word (the joined phone only). */
+  early?(sim: PlaySim): string[];
   /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
   them?: string | undefined;
   /**
@@ -508,7 +512,8 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         </div>
         <div className="flex justify-center gap-3">
           <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
-            {drive ? "Leave" : "Other teams"}
+            {/* (With a friend it leads to the room's card after a game, where "Play again" with them is, and Leave.) */}
+            {drive ? "Play again" : "Other teams"}
           </button>
           {!drive && (
             <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
@@ -616,6 +621,8 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         panel={null}
         board={[score[0], score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
         career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close } : undefined}
+        ahead={drive?.ahead}
+        early={drive?.early}
         onFrame={(live) => {
           // The line about his job is gone at the snap.
           if (hintRef.current && live === sim && sim !== peek?.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);
