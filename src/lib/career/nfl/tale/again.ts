@@ -101,7 +101,7 @@ const SCENES: Moment[] = [
     choices: [
       a("shelf", "Go grab the card off my shelf.", [see("He reads it."), vick("Hold on, this isn't your handwriting."), see("You shake your head. He doesn't ask whose it is. He just copies it, and under it he writes \"yours.\"")], "again.card-on", { if: has("tape.card", "tape.copied") }),
       a("new", "Make up your own.", [see("You write him one line. It takes you forty minutes."), vick("That's it? That's the whole thing?"), see("It's the best thing you know.")], "again.card-new"),
-      a("knee", "So it's left knee, then right hip. That's the order they wake up in.", [vick("What are you even talking about?")]),
+      a("knee", "Left knee, then right hip. That's how they wake up.", [vick("What are you even talking about?")]),
     ],
   }),
   scene("twoankles", {
