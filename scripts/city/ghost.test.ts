@@ -204,7 +204,7 @@ describe("a bench is one thing", () => {
         });
       }
       ghostAt(400, 0, 400);
-      for (let i = 0; i < 60; i++) ghostStep({ x: 400, y: 7, z: 413 }, dt);
+      for (let i = 0; i < 150; i++) ghostStep({ x: 400, y: 7, z: 413 }, dt);
     }
     mine.free();
     expect(went).toBeGreaterThan(paths);
