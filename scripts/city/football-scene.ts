@@ -5,6 +5,7 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
+import { wholes } from "./whole";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT } from "./town-light";
 import { Passing } from "./day-parts";
@@ -595,7 +596,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     ),
     pass.sky(u.t),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
-    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight),
+    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight, "whole"),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
@@ -621,6 +622,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, FIELD_GROUND, rest, true);
+  // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
+  await wholes(group, keep, rest);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {

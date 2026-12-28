@@ -119,7 +119,7 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
   /** Everything of it as meshes: solid shapes, walls with their pictures, things with holes, wire, the halos and the beams. */
   const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture, pass?: Passing): THREE.Object3D[] => {
     const cut = up ?? holes.cut(keep, aniso);
-    return [...(U.triangles ? [U.mesh(keep, u, aniso)] : []), T.mesh(keep, u.n, daylight), F.mesh(walls, "solid", keep, u, daylight), C.mesh(cut, "cut", keep, u, daylight), X.mesh(cut, "blend", keep, u, daylight), ...(halos.length ? [pass ? pass.glows(halos, u.t) : dots(halos, keep, u.t)] : []), ...(smoke.length ? [dots(smoke, keep, u.t)] : []), ...(beams.length && !lite ? [pass ? pass.air(beams, u.t) : cones(beams, keep, u.t, 0.2)] : [])];
+    return [...(U.triangles ? [U.mesh(keep, u, aniso, true)] : []), T.mesh(keep, u.n, daylight, true), F.mesh(walls, "solid", keep, u, daylight, "whole"), C.mesh(cut, "cut", keep, u, daylight, "whole"), X.mesh(cut, "blend", keep, u, daylight), ...(halos.length ? [pass ? pass.glows(halos, u.t) : dots(halos, keep, u.t)] : []), ...(smoke.length ? [dots(smoke, keep, u.t)] : []), ...(beams.length && !lite ? [pass ? pass.air(beams, u.t) : cones(beams, keep, u.t, 0.2)] : [])];
   };
   return { U, skin, T, F, C, X, K, casters, halos, beams, smoke, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
 }

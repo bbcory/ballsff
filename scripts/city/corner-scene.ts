@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
@@ -823,7 +824,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   post(13.2, -46, -1);
   post(-13.2, -130, 1);
   post(13.2, -165, -1);
-  C.wall([-14.9, 9.2, -5.9], [-12.7, 9.2, -5.9], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
+  // (On its post: that had been moved, and the bush hung in the air.)
+  C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   palm(14.6, -22, 30, [1.5, -2]);
   palm(14.6, -58, 27, [-1, 1.5]);
   palm(-14.6, -70.5, 33, [2, 1]);
@@ -1428,11 +1430,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await surfacesReady(rest);
   group.add(T.mesh(keep, u.n, daylight, true), S.mesh(keep, u, o.aniso, true));
   await rest();
-  group.add(F.mesh(wallTex, "solid", keep, u, daylight), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
+  group.add(F.mesh(wallTex, "solid", keep, u, daylight, "whole"), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
   await rest();
-  group.add(C.mesh(cutTex, "cut", keep, u, daylight), X.mesh(cutTex, "blend", keep, u, daylight));
+  group.add(C.mesh(cutTex, "cut", keep, u, daylight, "whole"), X.mesh(cutTex, "blend", keep, u, daylight));
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, STREET, rest, true);
+  // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
+  await wholes(group, keep, rest);
   // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
   group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();
