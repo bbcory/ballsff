@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT } from "./corner-road";
+import { litter } from "./street-bits";
 
 /** What the painting covers. */
 export const AREA = { x0: -72, z0: -246, w: 160, d: 284 } as const;
@@ -125,6 +126,7 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
         c.fillRect(s.x0 + 1 + r() * (s.x1 - s.x0 - 2), s.z0 + 1 + r() * (s.z1 - s.z0 - 2), 0.3 + r() * 0.3, 0.4 + r() * 0.5);
       }
     }
+    litter(c, roll(19), p.walks);
     for (const [x, z] of p.pits) {
       c.fillStyle = "#5a4636";
       c.fillRect(x - 1.6, z - 1.6, 3.2, 3.2);

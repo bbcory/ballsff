@@ -13,6 +13,7 @@ import { sea, seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
 import { chevrons, middle, word } from "./corner-road";
+import { cat } from "./street-bits";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -64,6 +65,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
 
   // ── the gate ──
   const gz = -14;
+  // (Its cat, up on the left footing.)
+  cat({ bar, ball }, [-16.4, 3.2, gz + 1.75], 0.5);
   await rest();
   for (const s of [-1, 1]) {
     box(s * 17 - 2.1, s * 17 + 2.1, 0.5, 3.2, gz - 2.1, gz + 2.1, STONE);
