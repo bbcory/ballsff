@@ -420,11 +420,13 @@ const slimAbove = (p: Part, from: number, to = 0.6, over = 0.035, leg = false): 
   return { ...p, pos };
 };
 /** Glasses: thick frames that sit on his own nose and ears. */
-function glasses(g: Pile, sk: Skull, kind: string, hex: string, level: Level) {
+function glasses(g: Pile, sk: Skull, kind: string, hex: string, level: Level, /** Pushed up over his forehead: his eyes are seen. */ up = false) {
   const c = new THREE.Color(hex);
   const frame = [c.r, c.g, c.b, 0] as [number, number, number, number];
-  const at = (az: number, h: number, off: number): V3 => {
-    const r = Math.max(sk.clear(az, 0.931, 0.962), Math.abs(az) < 0.75 ? 0.0635 : 0) + off;
+  const at = (az: number, h0: number, off: number): V3 => {
+    // (Up: the front lies where his hair begins, the arms still come down to his ears.)
+    const k = up ? 1 - smooth((Math.abs(az) - 0.8) / 0.8) : 0, h = h0 + 0.056 * k;
+    const r = (up ? Math.max(sk.clear(az, h - 0.012, h + 0.006), sk.clear(az, 0.931, 0.962) * (1 - k)) + 0.011 * k : Math.max(sk.clear(az, 0.931, 0.962), Math.abs(az) < 0.75 ? 0.0635 : 0)) + off;
     return [HC[0] + Math.sin(az) * r, h, HC[2] + Math.cos(az) * r];
   };
   const [n, sides] = level === 2 ? [10, 4] : [22, 6];
@@ -919,7 +921,7 @@ function wear(gear: GearPick, level: Level): Street | null {
       if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"] ?? "") ? slimAbove(feet, 0.092) : long && shape === "slides" ? slimAbove(feet, 0.058, 0.36, 0.05, true) : feet, KINDS[shape as "runner"]);
       if ((gear["clGlass"] ?? "none") !== "none") {
         g.mode = "head";
-        glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level);
+        glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level, !!gear["clGlassUp"] && !hats);
         g.mode = "raw";
       }
       if (!hats) return;

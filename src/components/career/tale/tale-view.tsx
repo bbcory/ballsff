@@ -73,7 +73,12 @@ function useCast({ scene, save, colors }: TaleProps, near: Near = "body") {
   const arcade = useArcade();
   // (In the arcade look he wears a uniform only for a game, practice and the locker room.)
   const street = arcade ? !PLAYS.includes(scene.place ?? "tunnel") || !!placeOf(scene) : awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
-  const list = [mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))];
+  // (Close, dark glasses would hide half of what a scene is about: they are pushed up, unless he has something on his head.)
+  const seen = (d: ReturnType<typeof modelOf>) => {
+    const g = d.model.gear["home"];
+    return near === "bust" && (g?.["clGlass"] === "shades" || g?.["clGlass"] === "visor") ? { ...d, model: { ...d.model, gear: { ...d.model.gear, home: { ...g, clGlassUp: "1" } } } } : d;
+  };
+  const list = [mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))].map(seen);
   // (Everybody stands turned to who they talk with: him to the left, they to the right. The one in the middle has both ways.)
   const all = list.map((x) => ({ ...x, near, turn: x.id === "me" ? -TURN : TURN }));
   const every = [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said);

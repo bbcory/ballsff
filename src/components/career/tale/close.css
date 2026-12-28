@@ -49,6 +49,12 @@
   .ct[data-close]:not([data-kind="faceoff"]) .ct-say[data-side="right"] { inset: auto auto 0 calc(13% + env(safe-area-inset-left)); }
   .ct[data-close]:not([data-kind="faceoff"]) .ct-say[data-side="wide"] { inset: auto 27% 0; width: auto; }
   .ct[data-close] .ct-say .ct-next { min-height: 1.9rem; }
+  /* (Many answers, or long ones: closer together, and always some air under the last.) */
+  .ct[data-close]:not([data-kind="faceoff"]) .ct-say:has(.cr-answers) { padding-bottom: calc(.7rem + env(safe-area-inset-bottom)); }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .cr-answers { gap: .38rem; padding-top: .5rem; }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .cr-answers button { min-height: 2.5rem; padding: .22rem .8rem; font-size: 1.02rem; line-height: 1.08; }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .ct-bubble { padding: .95rem .95rem .5rem; }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(4)) { max-height: calc(100% - 2.2rem); }
   /* The places are drawn upright: across the screen the part with something in it, from under the ceiling. */
   .ct[data-close] .ct-cam > .cr-ap { inset: -22vw 0 auto; height: auto; aspect-ratio: 390 / 640; }
   .ct[data-close] .ct-cam > .cr-ap[preserveAspectRatio="xMidYMax slice"] { inset: auto 0 0; }
