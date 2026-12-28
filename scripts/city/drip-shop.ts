@@ -28,7 +28,7 @@ export const SHOP: Ground = {
 /** Where he stands when he comes in, and which way he looks (into the room). */
 export const IN_AT: [number, number, number] = [0, -1.4, Math.PI];
 /** Where he stands on the street when he comes out, and which way he looks (across it). */
-export const OUT_AT: [number, number, number] = [-22.4, -39.35, Math.PI / 2];
+export const OUT_AT: [number, number, number] = [-20.8, -39.35, Math.PI / 2];
 
 export interface Piece {
   name: string;

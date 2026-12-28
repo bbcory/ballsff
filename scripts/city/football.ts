@@ -6,7 +6,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { finish, letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
-import { atRing, FIELD_GROUND, groundAt, lineAt, SEAT } from "./football-map";
+import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
@@ -84,7 +84,7 @@ let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await s
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
-const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
+const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
 const round = { side: 0 };
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
@@ -101,6 +101,13 @@ const make = (tag: string, css: string) => {
 const BTN = "position:fixed;z-index:9;border:0;border-radius:14px;font:700 16px system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;";
 const go = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));min-height:60px;padding:10px 24px;background:#ffc648;color:#16203a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)") as HTMLButtonElement;
 go.innerHTML = `Go in<br><span style="font:600 12px system-ui,sans-serif;opacity:.8">The Lot · five on five</span>`;
+/** The kid's game (street-catch.ts): its button, where the gate's would be, and what it says. */
+const play = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));min-width:132px;min-height:60px;padding:10px 24px;background:#ffc648;color:#16203a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)") as HTMLButtonElement;
+const cheer = make("div", "position:fixed;z-index:8;left:50%;top:20%;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 17px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+play.onpointerdown = (e) => {
+  e.stopPropagation();
+  now.part.catching.tap(me, clock());
+};
 const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:14px;background:rgba(14,24,44,.66);color:#fff") as HTMLButtonElement;
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 if (!town.on) label();
@@ -122,6 +129,8 @@ function stride(dt: number, t: number) {
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
   // (They go round him: strollers.ts.)
   const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
+  const [kx, kz] = now.part.catching.kid();
+  all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
   if (want > 0.05 && dt > 0) {
     const way = p.much > 0 ? goes(p, me.eye) : me.heading;
@@ -131,6 +140,10 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
+  const says2 = now.part.catching.tick(me, t) ?? "";
+  if (cheer.textContent !== says2) (cheer.textContent = says2), (cheer.style.display = says2 ? "block" : "none");
+  const offer = now.part.catching.offers(me) ?? "";
+  if (play.textContent !== offer) (play.textContent = offer), (play.style.display = offer ? "block" : "none");
   const y = groundAt(me.x, me.z);
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
@@ -144,12 +157,18 @@ function stride(dt: number, t: number) {
   now.cam.position.set(...c.from);
   now.cam.lookAt(...c.to);
   if (town.on) {
-    const says = saysWay("field", me.x, me.z, me.heading, () => true);
-    if (sign.textContent !== says) (sign.textContent = says), (sign.style.display = says ? "block" : "none");
     if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
-  const at = atRing(me.x, me.z);
+  const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
+  // (The gate's sign is its handle too, as at the other doors.)
+  const asks = at ? "THE LOT · walk in, or tap" : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  if (sign.textContent !== asks) (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
+  sign.style.pointerEvents = at ? "auto" : "none";
+  // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
+  if (p.much === 0) me.barred = false;
+  me.knock = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0) ? me.knock + dt : 0;
+  if (me.knock >= 0.25) void enter();
 }
 
 const start = performance.now();
@@ -165,7 +184,7 @@ const fits = () => {
 };
 const loop = (at: number) => {
   requestAnimationFrame(loop);
-  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()));
+  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()), (play.textContent = cheer.textContent = ""), (play.style.display = cheer.style.display = "none"));
   if (town.on) fits();
   const t = clock(), dt = Math.min(0.1, Math.max(0, t - was));
   was = t;
@@ -221,27 +240,33 @@ addEventListener("resize", () => {
 
 // Through the gate: the street goes dark and stands still, the real game opens over it; leaving it, he stands in the ring again.
 let busy = false;
-go.onclick = async () => {
+async function enter() {
+  me.knock = 0;
   if (busy) return;
   busy = true;
   dim.style.opacity = "1";
-  go.style.display = "none";
+  go.style.display = sign.style.display = "none";
   try {
-    const { openLot } = await import("./football-door");
+    // (He stands where he went in while the game is fetched: a held thumb walks him no further.)
     me.away = true;
     hand.release();
+    const { openLot } = await import("./football-door");
     within(true);
     openLot(() => {
-      Object.assign(me, { away: false, ring: false });
+      Object.assign(me, { ...LOT_OUT, away: false, ring: false, yaw: LOT_OUT.heading, eye: LOT_OUT.heading, back: CAM.back, speed: 0, barred: true });
+      hand.look(LOT_OUT.heading);
+      sign.textContent = "";
       within(false);
       busy = false;
       dim.style.opacity = "0";
     });
   } catch (e) {
     said.push("the gate: " + String((e as Error)?.stack ?? e).slice(0, 400));
-    [busy, me.ring, dim.style.opacity] = [false, false, "0"];
+    [busy, me.away, me.ring, me.barred, dim.style.opacity] = [false, false, false, true, "0"];
   }
-};
+}
+go.onclick = () => void enter();
+sign.onclick = () => me.ring && void enter();
 hour.onclick = async () => {
   if (busy) return;
   busy = true;
