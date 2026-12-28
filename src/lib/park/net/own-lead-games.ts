@@ -16,7 +16,8 @@ export function aheadAir(lead: OwnLead, sim: AirCopy, t: number, dt: number): ((
   if (sim.part !== "copy") return null;
   const me = sim.me, w = sim.free, b = w.ball;
   const [sx, sy] = sim.stick;
-  lead.of(sim, me);
+  // (By his number: the copy makes its men anew in the middle of a down.)
+  lead.of(sim, me.id);
   lead.thumb(t, sx, sy);
   const row = sim.rows[sim.done - 1];
   if (row) lead.seen(t, row[2]!, row[3]!);
