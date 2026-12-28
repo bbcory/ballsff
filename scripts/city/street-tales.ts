@@ -1,0 +1,238 @@
+/**
+ * City · where the scenes of his career happen on Coral Street, as data for street-tale.ts: who, where they and he stand, what the camera
+ * looks at. Feet; x to the court, -z to the sea.
+ */
+import * as THREE from "three";
+import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
+import type { FromHome } from "@/lib/city/from-home";
+import { loadPrints, loadStreet, piecesOf } from "@/components/park/clothes/wear";
+import type { TownRoom, TownScene } from "@/lib/career/tale/in-town";
+import { asParent } from "./city-home";
+import { ghostly } from "./ghost";
+import { alive } from "./full";
+import { setLou } from "./lou-stand";
+import { turnIn } from "./notice";
+import { type FullPerson, FULL, wear } from "./people";
+import { PANEL, type Panel, TOP, steps } from "./wall-panel";
+import type { Doing, Place } from "./street-tale";
+
+const R = Math.PI / 2;
+export const PLACES: Partial<Record<TownRoom, Place>> = {
+  // At the counter, beside Dee. The board is round the corner, on the side one comes from.
+  LOU: {
+    sign: "LOU",
+    mark: [14.2, 9.6, 1],
+    him: { x: 12.4, z: -1.5, turn: R - 0.35 },
+    near: 7.5,
+    after: R,
+    by: [-5, 7, 8],
+    who: { lou: "lou" },
+    body: { lou: "city-lou" },
+    seen: [
+      { says: /wiped off Lou's board|back on the board/, shot: "board" },
+      { says: /^It's the same fish/, shot: "board" },
+      { says: /hands you the sandwich/, shot: "all" },
+    ],
+    shots: {
+      all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
+      lou: { from: [11.1, 6.7, -0.9], to: [16.4, 5.9, 1.9], deg: 34 },
+      you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
+      board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
+    },
+  },
+  // By the court's fence, going left by herself.
+  JUNIE: {
+    sign: "JUNIE",
+    mark: [13.2, 8.2, -17.5],
+    him: { x: 7.2, z: -17, turn: R },
+    near: 7,
+    after: R,
+    who: { junie: "junie" },
+    body: { junie: "tale-junie" },
+    seen: [{ says: /^She shows you|^She is still there|^She waits/, shot: "play" }],
+    shots: {
+      all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { deg: 58 } },
+      junie: { from: [7.6, 5.3, -19.6], to: [13.2, 4.3, -17.5], deg: 32 },
+      you: { from: [12.4, 4.6, -15.6], to: [7.2, 5.2, -17.2], deg: 36, up: { deg: 54 } },
+      play: { from: [7.2, 4.9, -24.4], to: [13, 2.5, -17.3], deg: 36, up: { deg: 56 } },
+    },
+  },
+  // Across the lane, on his steps by the grey end wall; he stands at the kerb.
+  "THE WALL": {
+    sign: "THE WALL",
+    mark: [PANEL.x + 7, 14, -97],
+    him: { x: -8.6, z: -70.4, turn: Math.PI + 0.62 },
+    near: 6,
+    after: Math.PI + 0.35,
+    who: { "The painter": "painter" },
+    body: { "The painter": "tale-painter" },
+    seen: [{ says: /chalked out/, shot: "panel" }],
+    shots: {
+      all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
+      painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34 },
+      you: { from: [-12.2, 6.2, -75.4], to: [-8.8, 5.6, -70.6], deg: 40, up: { deg: 56 } },
+      panel: { from: [-29.5, 6.4, -80], to: [-33.4, 6, -99.8], deg: 36, up: { deg: 60 } },
+    },
+  },
+  // Up on the balcony over his own door, on the phone, with him down on the pavement.
+  "YOUR PLACE": {
+    sign: "YOUR PLACE",
+    mark: [-20.6, 21.6, -25.6],
+    him: { x: -17.2, z: -24.6, turn: -R },
+    near: 6.5,
+    after: -R,
+    who: { parent: "parent" },
+    body: { parent: "tale-parent" },
+    seen: [{ says: /^The night before/, shot: "all" }, { says: /pot lid|long pause/, shot: "parent" }],
+    shots: {
+      all: { from: [-2.4, 6.6, -38], to: [-19.6, 9.6, -24.6], deg: 46, up: { from: [2, 7, -36], deg: 66 } },
+      parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
+      you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { deg: 52 } },
+    },
+  },
+};
+
+/** A phone at the ear: where the right hand is for it (heights), and the thing itself in the hand. */
+const EAR: [number, number, number] = [-0.085, 0.915, 0.05];
+/** The same on a head that turns (from the head's own joint, heights). */
+const BY_HEAD = new THREE.Vector3(-0.112, 0.012, 0.01);
+export function phone(ath: Athlete, head = false): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.3), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
+  m.userData["moves"] = true;
+  if (head) {
+    ath.bones[BI.head]!.add(m);
+    m.position.copy(BY_HEAD).multiplyScalar(ath.H);
+    m.position.x += 0.012 * ath.H;
+    m.position.y += 0.02 * ath.H;
+    m.rotation.set(0.35, 0, -0.12);
+    return m;
+  }
+  ath.root.add(m);
+  m.position.set((EAR[0] - 0.004) * ath.H, (EAR[1] + 0.02) * ath.H, (EAR[2] - 0.012) * ath.H);
+  m.rotation.set(0.35, 0, -0.12);
+  return m;
+}
+/** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
+export interface Cast { step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
+const [CREAM, CORAL, SAND, TEAL] = ["#f3e6cc", "#e8735a", "#d8c39a", "#1f8f95"];
+const from = (id: string, more: Partial<FullPerson>): FullPerson => ({ ...FULL.find((p) => p.id === id)!, ...more });
+const CAST: Partial<Record<TownRoom, { at: [number, number, number, number]; who(home: FromHome | null): FullPerson; instead?: string; /** What stands there with them, on the ground. */ with?(): THREE.Object3D }>> = {
+  "YOUR PLACE": { at: [-22.3, 13.5, -26.5, R - 0.3], instead: "city-dad", who: (home) => {
+    const { walks: _w, reach: _r, ...p } = asParent(from("city-dad", {}), home ?? { name: "Dad", pass: "", tap: "" });
+    // (The phone at the ear, in the right hand.)
+    return { ...p, id: "tale-parent", holds: null, reach: [null, EAR] };
+  } },
+  "THE WALL": {
+    at: [PANEL.x + 7.4, 0.5 + TOP, -97.6, R + 0.1],
+    who: () => {
+      const { serves: _s, reach: _r, apron: _a, walrus: _w, tilt: _t, ...p } = from("city-lou", {});
+      const on = wear(["tee", CREAM, CORAL], ["jeans", CREAM, SAND], ["runner", SAND, CORAL, CREAM], ["cap", TEAL, CREAM]);
+      // (Not Lou in other clothes: another head, skin and hair.)
+      return { ...p, id: "tale-painter", name: "The painter", size: 0.96, holds: null, day: on, night: on, head: 1, look: { skin: "#6b4028", hero: { head: "a", face: { age: 0.35, smile: 0.35, nlen: 0.3, jaw: -0.2 }, frame: "lean", hair: { style: "locs", color: "#15110f" }, beard: { style: "goatee", color: "#15110f" }, brow: { style: 7, color: "#15110f" }, eye: "#35231a" } }, reach: [[0.29, 0.8, 0.02], null] } as FullPerson;
+    },
+    with: () => steps(),
+  },
+  JUNIE: { at: [13.2, 0.5, -17.5, -R], instead: "city-junie", who: () => { const { tilt: _t, ...p } = from("city-junie", { id: "tale-junie", holds: "dribble" }); return p; } },
+};
+export async function cast(room: TownRoom, night: boolean, into: THREE.Object3D, home: FromHome | null): Promise<Cast | null> {
+  const c = CAST[room];
+  if (!c) return null;
+  const p = c.who(home);
+  await loadStreet(1, piecesOf(night ? p.night : p.day)).then(loadPrints);
+  const one = alive(p, night, 1), [x, y, z, turn] = c.at;
+  one.ath.root.position.set(x, y, z);
+  one.ath.root.rotation.y = turn;
+  one.step(1 / 60, 0);
+  if (p.reach?.[1] === EAR) phone(one.ath);
+  ghostly(one.ath.root);
+  const thing = c.with?.();
+  if (thing) {
+    thing.position.set(x, 0.5, z);
+    // (Its front to the wall.)
+    thing.rotation.y = Math.PI;
+  }
+  into.add(one.ath.root);
+  return { ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
+}
+
+/** What a scene has at hand on the street. */
+export interface Props {
+  /** His last name. */
+  name: string;
+  cast: Cast | null;
+  /** The panel on the wall, painted this far. */
+  paints(p: Panel, k: number): void;
+}
+/** What is done in a scene besides talking. */
+export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?(): boolean; ends?(): void; /** Done to his own body, after it has been moved. */ him?(ath: Athlete, dt: number): void } {
+  const his = `THE ${p.name}`;
+  if (s.show.id === "nba.town.board" || s.show.id === "nba.town.earned-back") {
+    // The board: a cloth goes over the name that is on it, and the other one is chalked in its place.
+    const [was, now, big] = s.show.id === "nba.town.board" ? [his, "THE SUNNY", false] : ["THE SUNNY", his, true];
+    let [t, on] = [0, false];
+    return {
+      does(d) {
+        on ||= !!d.line && d.since > 1;
+        if (!on || t > 3.4) return;
+        t += d.dt;
+        if (t < 1.2) setLou(was, { wiped: Math.min(1, t / 0.9) });
+        else setLou(now, { big, part: Math.min(1, (t - 1.2) / 2) });
+      },
+      holds: () => t < 3.2,
+      ends: () => setLou(now, { big }),
+    };
+  }
+  if (s.show.id === "nba.town.wall") {
+    let k = 0;
+    return {
+      does(d) {
+        if (!d.pick || k >= 1) return;
+        k = Math.min(1, k + d.dt / 3.2);
+        p.paints(d.pick as Panel, k);
+      },
+      holds: () => k > 0 && k < 1,
+    };
+  }
+  if (s.show.id === "nba.eat.asked") {
+    // His own phone, up to his ear, and away again when it is over.
+    let k = 0, it: THREE.Mesh | null = null, over = false;
+    return {
+      him(ath, dt) {
+        k = Math.min(1, Math.max(0, k + (over ? -dt : dt) * 2));
+        it ??= phone(ath, true);
+        it.visible = k > 0.9;
+        ath.stretch(1, ath.bones[BI.head]!.localToWorld(BY_HEAD.clone().multiplyScalar(ath.H)), k * k * (3 - 2 * k));
+        // (Fingers up along the phone, not across his mouth.)
+        ath.root.updateMatrixWorld(true);
+        const hand = ath.bones[BI.handn]!, a = hand.getWorldPosition(new THREE.Vector3()), b = ath.bones[BI.fingn]!.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
+        const up = new THREE.Vector3(0.15, 1, 0.12).transformDirection(ath.bones[BI.head]!.matrixWorld);
+        const by = new THREE.Vector3().crossVectors(b, up);
+        if (by.length() > 0.01) turnIn(hand, by.normalize(), b.angleTo(up) * k);
+        if (over && k === 0) it.removeFromParent();
+      },
+      ends: () => void ((over = true), it?.removeFromParent()),
+    };
+  }
+  if (s.show.id === "nba.junie.left" && p.cast) {
+    // "Show me": over to her other hand with the shoulder down, a step left; and back, and once more.
+    const [ath, at] = [p.cast.ath, p.cast.at];
+    let t = -1, did = -1;
+    return {
+      does(d) {
+        if (d.pick !== "show") return;
+        if (t < 0) t = 0;
+        t += d.dt;
+        const n = Math.floor(t / 1.5), u = (t % 1.5) / 1.5;
+        if (n > did && n < 3) ((did = n), ath.dribbleMove("cross", 0.42));
+        const way = n % 2 ? -1 : 1, on = n < 3 ? Math.sin(Math.PI * Math.min(1, u * 1.15)) : 0;
+        p.cast!.side = on * way * 4.2;
+        // (Her left, as she stands.)
+        at.x += Math.cos(at.turn) * p.cast!.side * d.dt;
+        at.z -= Math.sin(at.turn) * p.cast!.side * d.dt;
+      },
+      holds: () => t >= 0 && t < 3,
+      ends: () => void (p.cast!.side = 0),
+    };
+  }
+  return {};
+}

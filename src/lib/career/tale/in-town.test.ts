@@ -6,7 +6,7 @@ import { CHAIR } from "../nba/tale/chair";
 import { PACK } from "../nba/tale/index";
 import { begin, run, stageOf, testKit } from "../nba/world/testkit";
 import { show, startTale, taleNow } from "./engine";
-import { IN_TOWN, forget, soapOnMirror, takeUp, tellTown, toldInTown, waitingInTown } from "./in-town";
+import { IN_TOWN, forget, louBoard, soapOnMirror, takeUp, tellTown, toldInTown, waitingInTown } from "./in-town";
 import { SHARED } from "./shared";
 
 const ID = "nba.town.two-chairs";
@@ -19,7 +19,7 @@ const pro = run(k, first, (x) => stageOf(k, x) === "pro");
 const moment = CHAIR.moments.find((m) => m.id === ID)!;
 const waits: CareerSave = { ...pro, story: { ...pro.story, queue: [...pro.story.queue, show(moment, taleNow(k, CHAIR, pro), "November")] } };
 const answer = (pick: string) => ({ sport: waits.sport, slot: waits.slot, seed: waits.seed, id: ID, pick });
-const say = (s: CareerSave, id: string, pick: string) => reply(k, s, id, pick);
+const say = (s: CareerSave, id: string, pick?: string) => reply(k, s, id, pick);
 
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -28,17 +28,18 @@ beforeEach(() => {
 });
 
 describe("a scene in the town", () => {
-  it("only names scenes there are, with something to answer", () => {
-    for (const id of Object.keys(IN_TOWN)) expect(CHAIR.moments.find((m) => m.id === id)?.choices?.length, id).toBeGreaterThan(0);
+  it("only names scenes there are", () => {
+    for (const id of Object.keys(IN_TOWN)) expect(CHAIR.moments.some((m) => m.id === id), id).toBe(true);
   });
   it("waits while it waits in the career, and not once it is answered", () => {
-    expect(waitingInTown(waits)?.room).toBe("FRESH CUTS");
-    expect(waitingInTown(pro)).toBeNull();
-    expect(waitingInTown({ ...waits, storyMode: "off" })).toBeNull();
-    expect(waitingInTown(waits, [answer("hard")])).toBeNull();
+    const here = (s: CareerSave, told = [] as Parameters<typeof waitingInTown>[1]) => waitingInTown(s, told).map((w) => w.room).filter((r) => r === "FRESH CUTS").length;
+    expect(here(waits)).toBe(1);
+    expect(here(pro)).toBe(0);
+    expect(waitingInTown({ ...waits, storyMode: "off" })).toEqual([]);
+    expect(here(waits, [answer("hard")])).toBe(0);
     // (Somebody else's answer is not his.)
-    expect(waitingInTown(waits, [{ ...answer("hard"), seed: 1 }])).not.toBeNull();
-    expect(waitingInTown(say(waits, ID, "hard"))).toBeNull();
+    expect(here(waits, [{ ...answer("hard"), seed: 1 }])).toBe(1);
+    expect(here(say(waits, ID, "hard"))).toBe(0);
   });
   it("comes to the same as an answer in the career", () => {
     for (const c of moment.choices!) {
@@ -50,6 +51,20 @@ describe("a scene in the town", () => {
   it("leaves an answer given in the career meanwhile alone", () => {
     const s = say(waits, ID, "cut");
     expect(takeUp(s, [answer("hard")], say).save).toBe(s);
+  });
+  it("goes through a scene that asks nothing, and Lou's board follows", () => {
+    const at = (s: CareerSave, id: string): CareerSave => ({ ...s, tale: { ...s.tale!, seen: { ...s.tale!.seen, [id]: { at: 1 } } }, story: { ...s.story, queue: [show(CHAIR.moments.find((m) => m.id === id)!, taleNow(k, CHAIR, s), "")] } });
+    const gone = at(pro, "nba.town.board"), told = { ...answer("back"), id: "nba.town.board" };
+    const his = `THE ${pro.player.last}`.toUpperCase();
+    expect(louBoard(gone)?.words).toBe(his);
+    expect(louBoard(gone, [told])?.words).toBe("THE SUNNY");
+    const after = takeUp(gone, [told], say).save;
+    expect(louBoard(after)?.words).toBe("THE SUNNY");
+    const back = at(after, "nba.town.earned-back"), been = { ...answer(""), id: "nba.town.earned-back" };
+    expect(louBoard(back)?.words).toBe("THE SUNNY");
+    expect(louBoard(back, [been])).toEqual({ words: his, big: true });
+    expect(takeUp(back, [been], say).save).toEqual(say(back, "nba.town.earned-back"));
+    expect(louBoard(takeUp(back, [been], say).save)?.big).toBe(true);
   });
   it("keeps the word on the mirror", () => {
     expect(soapOnMirror(waits)).toBe(false);

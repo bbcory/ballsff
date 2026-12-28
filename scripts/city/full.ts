@@ -55,9 +55,9 @@ function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): ()
 }
 /** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2).
  * `look`: how much further to the left they turn their head, in degrees (- = right), to look at somebody; chest and neck go along. At most 75. */
-export function person(p: FullPerson, night: boolean, bench = false, level: Level = 0, look = 0, live = false): { ath: Athlete; seat: number; step(dt: number, speed: number): void; gone(): void } {
+export function person(p: FullPerson, night: boolean, bench = false, level: Level = 0, look = 0, live = false): { ath: Athlete; seat: number; step(dt: number, speed: number, side?: number): void; gone(): void } {
   // (Alive and standing: they breathe and glance about. Alive and walking: they go.)
-  const goes = live && !!p.walks;
+  const dribbles = live && p.holds === "dribble", goes = live && (!!p.walks || dribbles);
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
@@ -308,7 +308,15 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const idle = ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
   const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
   const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
-  const step = (dt: number, speed: number) => {
+  // (A ball that is played with: up and down from the hand, not held.)
+  const game = dribbles ? new THREE.Mesh(new THREE.SphereGeometry(0.39, 28, 18), new THREE.MeshStandardMaterial({ color: "#c8622b", roughness: 0.6 })) : null;
+  if (game) {
+    for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.012, 6, 40), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); game.add(t); }
+    game.castShadow = true;
+    ath.root.add(game);
+  }
+  const bounced = new THREE.Vector3();
+  const step = (dt: number, speed: number, side = 0) => {
     if (!live) return;
     if (!goes) {
       clock += dt;
@@ -320,11 +328,21 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     far += speed * dt;
     const was = pace;
     pace += (speed - pace) * Math.min(1, dt * 8);
-    ath.move({ dt, vf: speed / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 });
+    ath.move({ dt, vf: speed / ath.H, vl: side / ath.H, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: dribbles, stand: "i_tall" as never, snap: first, clock, seed: 0.3 });
     ath.finish(d, dt, first);
     first = false;
     ath.root.updateMatrixWorld(true);
-    tall(dt);
+    if (game) {
+      const up = ath.root.position.y;
+      // (The floor he bounces it on is his own feet.)
+      ath.root.position.y = 0;
+      ath.root.updateMatrixWorld(true);
+      ath.dribble(dt, 0.39, bounced);
+      game.position.copy(ath.root.worldToLocal(bounced));
+      game.rotation.x += dt * 7;
+      ath.root.position.y = up;
+      ath.root.updateMatrixWorld(true);
+    } else tall(dt);
     adjust();
     notice?.step(dt);
     follow?.(far, Math.min(1, pace / 2.5));

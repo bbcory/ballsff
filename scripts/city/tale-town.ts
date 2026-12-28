@@ -4,34 +4,42 @@
  */
 import * as THREE from "three";
 import { listCareers, loadCareer } from "@/lib/career/store";
-import { type TownScene, soapOnMirror, tellTown, toldInTown, waitingInTown } from "@/lib/career/tale/in-town";
+import { type TownScene, louBoard, soapOnMirror, tellTown, toldInTown, waitingInTown, wallOf } from "@/lib/career/tale/in-town";
 
 export interface TaleTown {
-  scene: TownScene | null;
+  scenes: TownScene[];
   /** The barber has written on the mirror. */
   soap: boolean;
+  /** Lou's board; null: what it says for everybody. */
+  board: ReturnType<typeof louBoard>;
+  /** The first panel on the wall across the lane (wall-panel.ts). */
+  wall: string | null;
+  /** His last name, his number. */
+  name: string;
+  num: string;
 }
+export const NOBODY: TaleTown = { scenes: [], soap: false, board: null, wall: null, name: "", num: "" };
 export async function taleTown(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<TaleTown> {
   try {
     const cards = (await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])).sort((a, b) => b.updated - a.updated);
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
-      if (save) return { scene: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()) };
+      if (save) return { scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), name: save.player.last, num: save.player.num };
     }
   } catch {
     // (A save that can't be read is no career to the street.)
   }
-  return { scene: null, soap: false };
+  return NOBODY;
 }
 /** He has answered. */
 export const answered = (t: TownScene, pick: string) => tellTown({ ...t.of, id: t.show.id, pick });
 
 /** Over whose door it hangs (feet): out from the wall, over the awning. */
-const OVER: Record<TownScene["room"], [number, number, number]> = { "FRESH CUTS": [-20.2, 10.2, -61.9] };
+export const OVER_DOOR = [-20.2, 10.2, -61.9] as const;
 /** A speech bubble with three dots that rises and falls a little. One draw. */
 export class TaleMark {
   private readonly sprite: THREE.Sprite;
-  constructor(room: TownScene["room"]) {
+  constructor(readonly at: readonly [number, number, number]) {
     const c = Object.assign(document.createElement("canvas"), { width: 128, height: 128 });
     const x = c.getContext("2d")!;
     x.lineJoin = "round";
@@ -50,16 +58,17 @@ export class TaleMark {
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
-    this.sprite.position.set(...OVER[room]);
+    this.sprite.position.set(...at);
     this.sprite.scale.setScalar(2.6);
-    this.y = OVER[room][1];
   }
-  private readonly y: number;
   into(s: THREE.Object3D) {
     if (this.sprite.parent !== s) s.add(this.sprite);
   }
   step(t: number) {
-    this.sprite.position.y = this.y + Math.sin(t * 2.1) * 0.16;
+    this.sprite.position.y = this.at[1] + Math.sin(t * 2.1) * 0.16;
+  }
+  show(on: boolean) {
+    this.sprite.visible = on;
   }
   gone() {
     this.sprite.removeFromParent();
