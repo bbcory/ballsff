@@ -19,7 +19,7 @@ export const MOUTHS = {
   talkB: [0.2, 0, 0.4, -0.45],
   frown: [0, -1, 0, -0.05],
   // (Surprised: a round O. Annoyed: lips pressed. Thinking: one corner up.)
-  oh: [0.75, 0, 0, -0.9],
+  oh: [0.8, -0.5, 0.35, -0.58],
   pressed: [0, -0.45, 0, 0, -0.3, 0.8],
   thinking: [0, -0.05, 0, -0.12, 0.6, 0.6],
 } as const satisfies Record<string, MouthPose>;
@@ -65,48 +65,57 @@ export const MOUTH_MOVES = `
 if ( ( vKind == 0 || vKind == 22 ) && aR.z > 0.0 && aR.y > 0.86 ) {
   vec3 mq = vec3( aR.x, aR.y - 0.016, aR.z ); float mx = abs( mq.x ), ms = mq.x < 0.0 ? -1.0 : 1.0; float mf = smoothstep( 0.012, 0.045, mq.z );
   float mOpen = clamp( mouthK.x + moodK.y, 0.0, 1.0 ), mCurve = clamp( mouthK.y + moodK.x, -1.0, 1.0 ), mWide = mouthK.w + 0.5 * max( moodK.x, 0.0 );
-  float turnUp = mCurve + moodL.z * ms * 0.5; turnUp *= turnUp < 0.0 ? 1.45 : 1.0;
+  // (The skin goes down less than the paint does: on so few triangles more would crumple.)
+  float round_ = smoothstep( 0.1, 0.45, - mWide ) * smoothstep( 0.1, 0.5, mOpen );
+  float turnUp = ( mCurve + moodL.z * ms * 0.5 ) * ( 1.0 - round_ );
   float corner = mf * exp( - pow( ( mx - 0.0250 ) / 0.0125, 2.0 ) - pow( ( mq.y - 0.8995 ) / 0.0120, 2.0 ) );
   float cheek = mf * exp( - pow( ( mx - 0.0400 ) / 0.0150, 2.0 ) - pow( ( mq.y - 0.9220 ) / 0.0140, 2.0 ) );
   transformed.y += 0.0062 * turnUp * corner + 0.0034 * max( turnUp, 0.0 ) * cheek;
-  transformed.x += ms * corner * ( 0.0022 * abs( turnUp ) + 0.0085 * mWide );
+  transformed.x += ms * corner * ( 0.0022 * abs( turnUp ) + 0.0085 * mWide * ( 1.0 - round_ ) );
   transformed.z += - 0.0022 * max( turnUp, 0.0 ) * corner + 0.0036 * max( turnUp, 0.0 ) * cheek;
   // (What lies under the line of his lips goes down with his jaw.)
   float jaw = mf * smoothstep( 0.8992, 0.8925, mq.y ) * smoothstep( 0.0560, 0.0180, mx ) * smoothstep( 0.8450, 0.8720, mq.y );
-  transformed.y -= 0.0120 * mOpen * jaw; transformed.z -= 0.0030 * mOpen * jaw;
+  // (A round mouth is nearly all paint: pulled about by the jaw the oval came out flat on top.)
+  float drop = mOpen * ( 1.0 - 0.7 * round_ ) * jaw;
+  transformed.y -= 0.0120 * drop; transformed.z -= 0.0030 * drop;
 }`;
 
 /** In PAINT, for skin: sets ml, lip, hole and col. The closed mouth is where it was: the line at y 0.8987, half as wide as 0.0238. */
 export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
-  // (mouthK: open, curve, teeth, wide — mouth.ts.)
   // (mouthK: open, curve, teeth, wide. moodK.x and .y, a scene's face, are its curve and opening as well.)
   float mOpen = clamp( mouthK.x + moodK.y, 0.0, 1.0 ), mCurve = clamp( mouthK.y + moodK.x, -1.0, 1.0 ), mWide = mouthK.w + 0.5 * max( moodK.x, 0.0 );
   float mTeeth = max( mouthK.z, smoothstep( 0.3, 0.9, moodK.x ) );
   // (Pursed and open is round: narrower by more than it stretches, and nothing of his own smile left in it.)
-  float round_ = clamp( - mWide, 0.0, 1.0 ) * smoothstep( 0.1, 0.5, mOpen );
-  float mw = 0.0238 * ( 1.0 + 0.55 * mWide );
+  float round_ = smoothstep( 0.1, 0.45, - mWide ) * smoothstep( 0.1, 0.5, mOpen );
+  float mw = 0.0238 * ( 1.0 + mix( 0.55, 1.0, round_ ) * mWide );
   float ml = ax / mw; float md = max( 0.0, 1.0 - ml * ml );
   // (A frown goes further than a smile: most faces are made a little pleased.)
-  float turn = mCurve + moodL.z * sign( q.x ) * 0.5; turn *= turn < 0.0 ? 1.45 : 1.0;
-  float bend = turn * ( 0.0052 * min( ml * ml, 1.3 ) - 0.0017 ) - 0.0012 * ml * ml * max( round_, clamp( - turn, 0.0, 1.0 ) );
-  float my = q.y - 0.8987 - 0.0012 * ml * ml - bend;
-  float gap = mOpen * ( 0.0072 + 0.0050 * round_ ) * pow( md, mix( 0.55, 0.35, round_ ) );
-  float myU = my - ( 0.06 + 0.30 * round_ ) * gap, myL = my + ( 0.94 - 0.30 * round_ ) * gap;
+  float turn = ( mCurve + moodL.z * clamp( q.x / 0.016, - 1.0, 1.0 ) * 0.5 ) * ( 1.0 - round_ ); turn *= turn < 0.0 ? 1.45 : 1.0;
+  float bend = turn * ( 0.0052 * min( ml * ml, 1.3 ) - 0.0017 ) - 0.0012 * ml * ml * clamp( - turn, 0.0, 1.0 );
+  // (A round mouth is an oval: level, and both its halves an ellipse.)
+  float my = q.y - 0.8987 - mix( 0.0012 * ml * ml + bend, -0.0022, round_ );
+  float gap = mOpen * ( 0.0072 + 0.0100 * round_ ) * pow( md, mix( 0.55, 0.5, round_ ) );
+  // (Turned down or pressed, the line thins to nothing before its ends: drawn right out to them it broke up into crumbs.)
+  float soft = clamp( max( - turn, moodL.w ), 0.0, 1.0 ); float thin = 1.0 - soft * smoothstep( 0.55, 0.92, ml );
+  float myU = my - ( 0.06 + 0.44 * round_ ) * gap, myL = my + ( 0.94 - 0.44 * round_ ) * gap;
   float upL = smoothstep( 0.0012, -0.0006, myU - 0.0056 * ( 1.0 - 0.6 * moodL.w ) * pow( md, 0.7 ) * ( 0.84 + 0.30 * exp( - pow( ( ml - 0.30 ) / 0.22, 2.0 ) ) ) ) * step( 0.0, myU );
   float loL = smoothstep( 0.0014, -0.0006, - myL - 0.0072 * ( 1.0 - 0.6 * moodL.w ) * pow( md, 0.8 ) ) * step( myL, 0.0 );
+  // (His mouth as modelled keeps a shadow where its lips met. Once the painted one moves away from there, that shadow alone is a row of crumbs.)
+  float moved = clamp( abs( mCurve ) + mOpen + moodL.w + abs( moodL.z ), 0.0, 1.0 );
+  open = mix( open, 1.0, moved * front * smoothstep( 0.040, 0.026, ax ) * exp( - pow( ( q.y - 0.8995 ) / 0.0060, 2.0 ) ) );
   float opened = smoothstep( 0.02, 0.10, mOpen );
   float hole = aa( max( myU, - myL ) ) * step( ml, 1.0 ) * opened * front;
   float lip = ( upL + loL ) * front * step( ml, 1.02 ) * ( 1.0 - hole );
   col = mix( toneC, lipC, clamp( upL * 0.62 + loL * 0.85, 0.0, 1.0 ) * front * step( ml, 1.02 ) ); col *= 1.0 - 0.16 * upL * front * step( ml, 1.02 );
   col *= 1.0 + 0.16 * front * exp( - pow( ( myL + 0.0040 ) / 0.0016, 2.0 ) - ml * ml * 5.0 );
   col *= 1.0 - 0.30 * front * exp( - pow( ( myL + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
-  col *= 1.0 - 0.78 * front * aa( abs( my ) - ( 0.00085 + 0.0004 * moodL.w ) * ( 1.0 - 0.55 * ml ) ) * step( ml, 1.0 + 0.14 * moodL.w ) * ( 1.0 - opened );
-  col *= 1.0 - 0.34 * front * exp( - pow( ( ax - mw - 0.0008 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 - 0.0035 * mCurve ) / 0.0026, 2.0 ) );
+  col *= 1.0 - 0.78 * front * aa( abs( my ) - ( 0.00085 + 0.0004 * moodL.w ) * ( 1.0 - 0.55 * ml ) * thin - 0.00025 * soft * thin ) * thin * ( 1.0 - 0.3 * soft ) * step( ml, 1.0 ) * ( 1.0 - opened );
+  col *= 1.0 - 0.34 * ( 1.0 - 0.85 * soft ) * ( 1.0 - round_ ) * front * exp( - pow( ( ax - mw - 0.0008 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 - 0.0035 * mCurve ) / 0.0026, 2.0 ) );
   float toothK = 0.0;
   if ( hole > 0.0 ) {
     // Inside: dark, the tongue low down, and the upper teeth under the upper lip.
-    float d = -myU / max( gap, 0.0001 ); vec3 in_ = mix( vec3( 0.10, 0.018, 0.018 ), vec3( 0.42, 0.10, 0.10 ), smoothstep( 0.55, 0.85, d ) * smoothstep( 0.95, 0.35, ml ) * ( 1.0 - 0.7 * round_ ) );
-    float tooth = aa( - myU - 0.0021 * min( 1.0, mOpen * 2.2 ) ) * step( ml, 0.9 ) * smoothstep( 0.15, 0.5, mTeeth );
+    float d = -myU / max( gap, 0.0001 ); vec3 in_ = mix( vec3( 0.10, 0.018, 0.018 ), vec3( 0.42, 0.10, 0.10 ), smoothstep( 0.55, 0.85, d ) * smoothstep( 0.95, 0.35, ml ) * ( 1.0 - 0.8 * round_ ) );
+    float tooth = aa( - myU - 0.0021 * min( 1.0, mOpen * 2.2 ) ) * step( ml, mix( 0.9, 0.7, round_ ) ) * smoothstep( 0.15, 0.5, mTeeth );
     in_ = mix( in_, vec3( 0.86, 0.84, 0.80 ) * ( 1.0 - 0.25 * ml * ml ), tooth );
     col = mix( col, in_, hole ); toothK = tooth;
   }
