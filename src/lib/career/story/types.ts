@@ -105,6 +105,19 @@ export interface Scene {
 }
 
 /** The story's own part of the save (`CareerSave.story`). */
+export interface LastGame {
+  won: boolean;
+  /** His side first. */
+  score: [number, number];
+  stats: Record<string, number>;
+  stage: string;
+  /** The other team; missing when the game went by in a skip. */
+  foe?: string;
+  started?: boolean;
+  /** Tells one game from the next. */
+  at: number;
+}
+
 export interface StoryState {
   /** Steps so far. */
   step: number;
@@ -115,6 +128,8 @@ export interface StoryState {
   /** Scene id → the last step it played, and what he answered. */
   seen: Record<string, { at: number; pick?: string }>;
   followers: number;
+  /** His last game, as it ended: what the town may say about it (city/career-words.ts). Missing in older careers. */
+  last?: LastGame;
   /** Everything that has reached his phone, newest last, trimmed. Text is kept filled in, so it never changes later. */
   log: Played[];
   /** Scenes waiting to be shown. */

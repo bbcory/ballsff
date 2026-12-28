@@ -27,6 +27,7 @@ import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
+import { aboutHisGame, readCareer } from "./city-career";
 import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { StreetTale } from "./street-tale";
 import { type Cast, PLACES, cast, doing } from "./street-tales";
@@ -240,6 +241,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
+  // (The newsstand is painted as the street is built: his career is read first.)
+  await readCareer();
   const place = await corner({ ...(rest ? { rest } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
@@ -1115,6 +1118,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else if (answers[v.id]) {
           line = answers[v.id]!;
           delete answers[v.id];
+        } else if ((line = aboutHisGame(v.id, how))) {
+          // (His career's last game, once: city-career.ts.)
         } else if (!TALK[who]) line = saysNext(v.id, { night: now.night }, how, turn);
         else {
           const near = how === "pass" ? at.filter((o) => o.id !== v.id && Math.hypot(o.x - v.x, o.z - v.z) < 14).map((o) => o.id) : [];
