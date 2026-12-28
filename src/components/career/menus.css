@@ -16,6 +16,8 @@
 .cr[data-arcade][data-view="home"] .rx-head .font-display { font-size: 1.9rem; line-height: 1; }
 .cr[data-arcade][data-view="home"] .rx-head .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .4); }
 
+.cr[data-arcade][data-long][data-view="home"] .rx-head .font-display { font-size: 1.45rem; white-space: normal; line-height: .95; }
+
 .hm-first { display: flex; flex-direction: column; min-height: calc(100dvh - 5.6rem - var(--safe-bottom, 0px)); }
 .hm-hero { position: relative; flex: 1; min-height: max(17rem, 40dvh); margin-bottom: -1rem; isolation: isolate; overflow: clip; }
 .hm-burst { position: absolute; z-index: -3; inset: 0; background: radial-gradient(circle at 53% 54%, color-mix(in oklab, var(--hm-room) 55%, white) 0 3%, transparent 40%), repeating-conic-gradient(at 53% 54%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg); }
@@ -56,19 +58,21 @@
   .hm .hm-fig { inset: calc(var(--safe-top, 0px) + 2.6rem) 0 0; }
   .hm-num { font-size: 40dvh; top: 4.4rem; }
   .hm-num[data-digits="3"] { font-size: 26dvh; }
-  .hm-sheet { align-self: center; max-height: calc(100% - 1.4rem); margin-top: 1rem; overflow-y: auto; }
-  .hm-sheet > small { top: .35rem; }
-  .hm-sheet { padding-top: 2rem; }
+  .hm-sheet { align-self: center; }
+  .rx-page:has(.ag) .cr-score { margin-bottom: .5rem; }
+  .rx-page:has(.ag) .cr-score b { font-size: 3.6rem; }
+  .rx-page:has(.ag) > .rx-dock { padding-block: .4rem; }
   .hm-sheet h2 { font-size: 1.7rem; }
   .hm-go { min-height: 3rem; }
 }
+@media (max-width: 359px) { .hm-tile { padding-inline: 0; font-size: .75rem; } .hm-tiles { gap: .3rem; } }
 @media (max-height: 640px) and (orientation: portrait) { .hm-hero { min-height: 14rem; } .hm-sheet h2 { font-size: 1.8rem; } .hm-go { min-height: 3.2rem; } }
 
 /* The result after a game (after.tsx): the same room and paper. */
 .rx-page:has(.ag) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; background: radial-gradient(120% 40% at 50% 0, transparent 30%, #0b1020), repeating-conic-gradient(at 50% 12%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 34rem no-repeat, #0b1020; color: #fff; }
 .rx-page:has(.ag) .rx-page-head h1 { padding: .15rem 1.4rem 0; rotate: -2deg; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
 .rx-page:has(.ag) .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
-.rx-page:has(.ag) .cr-score { gap: .7rem; margin: 0 0 .9rem; padding: 0; background: none; text-align: center; }
+.rx-page:has(.ag) .cr-score { gap: .7rem; margin: 0 0 .9rem; padding: 0 0 .4rem; background: none; text-align: center; -webkit-mask-image: none; mask-image: none; }
 .rx-page:has(.ag) .cr-score span { opacity: 1; padding: .5rem .4rem .7rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); text-align: center; }
 .rx-page:has(.ag) .cr-score span[data-won] { background: var(--gold); }
 .rx-page:has(.ag) .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --primary: var(--hm-room); --success: #1c6b32; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }

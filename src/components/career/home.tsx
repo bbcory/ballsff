@@ -93,7 +93,7 @@ export function ArcadeHome(p: {
             {p.scene && !p.goOn && tile(p.scene.who, <Face name={p.scene.face} size={24} />, p.onRead, p.scene.n, `${p.scene.who} is waiting`)}
             {p.badges > 0 && tile("Badges", <Award aria-hidden />, p.onBadges, p.badges)}
             {p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
-            {game && tile("Next game", <CalendarDays aria-hidden />, () => p.onAlso(game), undefined, game.title)}
+            {game && tile("Game", <CalendarDays aria-hidden />, () => p.onAlso(game), undefined, game.title)}
             {p.city && tile(p.city.back ? "Back to City" : "City", <Building2 aria-hidden />, p.city.open)}
             {p.onSkip && next && tile("Skip", <FastForward aria-hidden />, () => p.onSkip!(next), undefined, "Skip practice. It counts as an ordinary day.")}
           </div>
