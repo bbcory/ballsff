@@ -52,7 +52,9 @@ function manners() {
       let [wx, wz] = [0, 0];
       if (he.on) {
         const [dx, dz] = [x - he.x, z - he.z], d = Math.hypot(dx, dz);
-        if (d < 5) (busy = true), ([wx, wz] = [(dx / (d || 1)) * (5 - d), (dz / (d || 1)) * (5 - d)]);
+        // (Right on top of them there is no "away": then to the side.)
+        const [ux, uz] = d > 0.4 ? [dx / d, dz / d] : [1, 0];
+        if (d < 5) (busy = true), ([wx, wz] = [ux * (5 - d), uz * (5 - d)]);
       }
       o[0] += (wx - o[0]) * 0.12;
       o[1] += (wz - o[1]) * 0.12;
