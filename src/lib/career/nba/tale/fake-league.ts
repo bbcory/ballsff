@@ -102,7 +102,7 @@ export function turn(s: CareerSave, rng: Rng) {
       if (rng.next() < 0.04) (w.pro.starter = !w.pro.starter), file(w.pro.starter ? "starter" : "benched");
       if (rng.next() < 0.02) file("allstar");
       if (rng.next() < 0.03) (me.inj = { t: "Knee", d: 60 }), file("injury", "Knee");
-      if (rng.next() < 0.015) file("coach.fired", "Somebody");
+      if (rng.next() < 0.015) { file("coach.fired", "Somebody"); if ((t.chair.rt ?? me.t) === me.t) t.chair = { ...t.chair, let: t.chair.let ?? w.season }; }
       if (rng.next() < 0.03 && next.k !== "po") {
         const was = me.t; me.t = (me.t + 1 + rng.int(TEAMS - 1)) % TEAMS;
         for (const x of ["a", "b", "c"]) w.lg.players.find((p: any) => p.id === x).t = me.t;

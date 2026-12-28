@@ -90,8 +90,10 @@ export const homeClub = (n: TaleNow) => chair(n).rt ?? L(n)?.t;
 export const atHome: Test = (n) => { const l = L(n); return !!l && homeClub(n) === l.t; };
 /** Dez can speak to you in that building: on your bench, or beside your coach. */
 export const dezNear: Test = (n) => { const c = chair(n), l = L(n); return !!l && c.dez !== "other" && (c.rt === undefined || c.rt === l.t); };
+/** His team has let Renner go. */
+export const rennerOut: Test = (n) => chair(n).fired !== undefined || chair(n).let !== undefined;
 /** Renner is your coach. */
-export const rennerHere: Test = (n) => { const c = chair(n), l = L(n); return !!l && c.fired === undefined && (c.rt === undefined || c.rt === l.t); };
+export const rennerHere: Test = (n) => { const c = chair(n), l = L(n); return !!l && !rennerOut(n) && (c.rt === undefined || c.rt === l.t); };
 
 // ---- facts
 const facts = (n: TaleNow, ...k: string[]) => n.save.facts.filter((f) => k.includes(f.k));

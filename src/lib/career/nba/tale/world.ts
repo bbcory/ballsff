@@ -60,6 +60,8 @@ export interface TaleWorld {
   chair?: Chair;
   /** Nights you had more than he had, nights he had more, since the first one. */
   vs?: [number, number];
+  /** The season he said was his last. */
+  bye?: number;
   /** You had the most points a game on your team, this season so far (or the one just over). */
   top?: boolean;
   /** Your club when last looked at, and the last time it changed. */
@@ -87,6 +89,9 @@ export interface Chair {
   /** The team whose head coach is Renner, as the draft made it; the teams of the three who interviewed him. */
   renner?: number;
   rooms?: number[];
+  /** Who coached his team when the story began, and the season somebody else did: from then on he is nobody's coach. */
+  hc?: string;
+  let?: number;
   /** The summer Mr. Pike's own club let him go. */
   pf?: number;
   /** Bell has stopped playing: the team he helps coach. */
@@ -241,6 +246,11 @@ export function follow(w: HoopsWorld) {
       tw.top = !w.lg.players.some((x) => x.t === me.t && x !== me && avg(x) >= avg(me));
     }
   }
+  const c = tw.chair, cn = w.pro?.cn;
+  if (c && cn && c.let === undefined && cn[0] === (c.rt ?? tw.went?.from ?? tw.mine)) {
+    if (c.hc === undefined) tw.chair = { ...c, hc: cn[1] };
+    else if (c.hc !== cn[1]) tw.chair = { ...c, let: w.season };
+  }
   const id = b.lg ?? w.lg.players.find((x) => x.n === b.name)?.id;
   if (id) b.lg = id;
   const x = bellIn(w);
@@ -290,7 +300,8 @@ export function world(save: CareerSave, door: string): CareerSave {
   if (door === "begin") begin(w, { you: save.player.last, pos: save.player.pos as NPos, friend: save.story.cast.friend, others: Object.values(save.story.cast) });
   else if (!w.tale) return save;
   else if (door === "sit-next") w.tale.sits = w.tale.nights.length;
-  else if (door.startsWith("note:")) w.tale.note = door.slice(5);
+  else if (door.startsWith("note:")) w.tale.note = door.slice(5).replace(/\bBell\b/g, lastName(w.tale.bell.name));
+  else if (door === "bye") w.tale.bye = w.season;
   else if (door === "bell-hurt") {
     w.tale.bell.knee = w.season;
     const x = bellIn(w);

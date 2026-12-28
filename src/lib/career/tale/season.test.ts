@@ -101,9 +101,11 @@ describe("the season decides what is told in it", () => {
     expect(seen.map((x) => x.id)).toEqual([one.id, after.id, echo.id]);
     expect(seen[1]!.g - seen[0]!.g).toBeLessThanOrEqual(1);
     expect(seen[2]!.y - seen[0]!.y).toBe(3);
-    // Stories that wait for something that never comes hold up the fourth.
+    // Stories that are going on hold up the fourth. One that only waits, for something that may never come, doesn't.
     const never = Array.from({ length: 6 }, (_, i) => [scene({ for: "person", who: WHO[i % 4]! }, { thread: `w${i}` }), scene({ for: "person", who: WHO[i % 4]!, then: true }, { thread: `w${i}`, if: () => false })]).flat(), q = packOf(never);
-    expect(play(q, begin(q), 9).seen.length).toBe(AT_ONCE);
+    const all = play(q, begin(q), 9).seen;
+    expect(all.length).toBe(6);
+    for (const x of all) expect(all.filter((y) => y.y === x.y && y.g >= x.g && y.g - x.g < 20).length).toBeLessThanOrEqual(AT_ONCE);
   });
   it("draft night comes before the first game, also when the calendar turns in between, and is no season of its own", () => {
     const kitchen = scene({ for: "chapter", chapter: "chair", at: "summer", is: ["rookie"] }), p = packOf([scene({ for: "town", town: "stand", at: "summer" }), kitchen, ...full()]);
