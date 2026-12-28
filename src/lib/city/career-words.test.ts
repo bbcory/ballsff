@@ -4,6 +4,11 @@ import { SAYS_MAX, STREET_VOICES } from "./says";
 import { NEWS_MAX } from "./newsstand";
 
 const night = (o: Partial<LastNight> = {}): LastNight => ({ name: "Abernathy-Lee", sport: "nba", won: true, key: "nba:0:3", score: [112, 108], foe: "Washington Wizards", stage: "pro", stats: { pts: 31, reb: 4, ast: 2 }, ...o });
+const bare = (l: LastNight, k: "score" | "foe") => {
+  const out = { ...l };
+  delete out[k];
+  return out;
+};
 const save = (story: object, facts: string[] = []) => ({ sport: "nfl", slot: 1, player: { last: "Reyes" }, facts: facts.map((k) => ({ k, s: 1, at: 1 })), story }) as unknown as Parameters<typeof lastNight>[0];
 
 describe("what the town says about his career", () => {
@@ -40,7 +45,7 @@ describe("what the town says about his career", () => {
   });
   it("never leaves a hole where the save has no score, and says nothing with no game", () => {
     for (const id of CAREER_VOICES) {
-      const { line } = careerSays(night({ score: undefined, won: false }), id, "tap", {});
+      const { line } = careerSays(bare(night({ won: false }), "score"), id, "tap", {});
       expect(line).not.toBe("");
       expect(line).not.toMatch(/[{}]|undefined/);
     }
@@ -55,7 +60,7 @@ describe("what the town says about his career", () => {
     expect(lastPage(old)).toBeNull();
   });
   it("prints a page with the real score, with or without the other team's name", () => {
-    for (const l of [night(), night({ foe: undefined }), night({ sport: "nfl", won: false, score: [10, 24], stats: { pyd: 123, ptd: 1 } })]) {
+    for (const l of [night(), bare(night(), "foe"), night({ sport: "nfl", won: false, score: [10, 24], stats: { pyd: 123, ptd: 1 } })]) {
       const page = lastPage(l)!;
       expect(page.head.length).toBeLessThanOrEqual(NEWS_MAX.head);
       expect(page.head + page.under).not.toMatch(/undefined|NaN/);

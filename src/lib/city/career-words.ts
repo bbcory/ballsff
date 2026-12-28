@@ -107,7 +107,7 @@ export function lastPage(l: LastNight | null): (FrontPage & { paper: string; sco
   if (!l?.score) return null;
   const s = l.stats ?? {}, [mine, theirs] = l.score, score = `${Math.max(mine, theirs)}-${Math.min(mine, theirs)}`;
   if (!l.foe) return { id: "career.skipped", paper: PAPER, score, head: `${l.name.toUpperCase()} ${l.won ? "WINS" : "FALLS SHORT"}`, under: `${score}.` };
-  const line: Partial<NewsFact> = l.sport === "nba" ? { pts: s["pts"], reb: s["reb"], ast: s["ast"] } : { yds: (s["pyd"] ?? 0) || (s["ryd"] ?? 0) + (s["recyd"] ?? 0), td: (s["ptd"] ?? 0) + (s["rtd"] ?? 0) + (s["rectd"] ?? 0) };
+  const line: Partial<NewsFact> = l.sport === "nba" ? { pts: s["pts"] ?? 0, reb: s["reb"] ?? 0, ast: s["ast"] ?? 0 } : { yds: (s["pyd"] ?? 0) || (s["ryd"] ?? 0) + (s["recyd"] ?? 0), td: (s["ptd"] ?? 0) + (s["rtd"] ?? 0) + (s["rectd"] ?? 0) };
   const stage = l.stage === "hs" || l.stage === "college" || l.stage === "pro" ? { stage: l.stage as "hs" | "college" | "pro" } : {};
   const page = frontPage({ ...line, ...stage, name: l.name, where: "career", sport: l.sport === "nba" ? "hoops" : "football", won: l.won, mine, theirs, foe: l.foe, ...(l.started !== undefined ? { started: l.started } : {}) }, hash(l.key));
   return { ...page, paper: PAPER, score };
