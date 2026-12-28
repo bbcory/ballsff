@@ -394,6 +394,8 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** A small line the story wants said in the game ("Nickel is in the corner"): once, early, never over the play. */
+  note?: string;
   sport: CareerSport;
   mode: GameMode;
   level: Level;
@@ -528,6 +530,20 @@ export interface GameResult {
   goals?: boolean[];
   /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
   box?: BoxScore;
+  /** Basketball, arcade: what was seen on the floor, for the story (nba/engine/told.ts). Absent = not known. */
+  story?: GameStory;
+}
+
+/** What a played game can tell the story about him. */
+export interface GameStory {
+  /** Teammates he passed to: passes, baskets that came straight from them, the points of those. Most passes first. */
+  to?: { id: string; name: string; passes: number; scored: number; pts: number }[];
+  /** His team's shot in the last 24 seconds, the last of them. */
+  last?: { id: string; name: string; mine: boolean; open: boolean; made: boolean };
+  /** Drives to the basket by the side he came down. */
+  drives?: { left: number; right: number };
+  /** His first shot of the night. */
+  first?: { open: boolean; made: boolean };
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies

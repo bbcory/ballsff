@@ -103,5 +103,7 @@ export function finish(game: CareerGame): GameResult {
   }
   if (g.hand[1] > 0) out.hand = { v: g.hand[0] / g.hand[1], n: g.hand[1] };
   if (ask.goals) out.goals = ask.goals.map((x) => (stats[x.k as keyof SimLine] ?? 0) >= x.v);
+  const told = game.told.result(e.per + 1);
+  if (told) out.story = told;
   return out;
 }
