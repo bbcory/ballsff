@@ -5,9 +5,10 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
-import { coralSky } from "./coral-sky";
 import { bay as water } from "./coral-water";
-import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { DAY, FAR, NIGHT } from "./town-light";
+import { Passing } from "./day-parts";
+import { daylight } from "./town-day";
 import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
@@ -16,6 +17,7 @@ import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
@@ -49,7 +51,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const rest = o.rest ?? (() => undefined);
   const [had, up] = o.town ? [sheets(), textures(o.aniso)] : [null, null];
   const group = new THREE.Group();
-  const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
+  const pass = new Passing(keep, F_SUN, F_MOON), u = { n: pass.n, t: { value: 0 } };
   const rnd = roll(1310);
 
   // ── the light ──
@@ -137,7 +139,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     slab(-24, -21.6, 0.5, 1.5, dz - 2.6, dz + 2.6, col("#d6cbb6"));
     slab(-24, -20.8, 0.5, 1.0, dz - 3, dz + 3, col("#d6cbb6"));
     ball(-23.2, 11, dz, 0.3, c3(0.9, 0.86, 0.74), { glow: c3(6, 4, 1.8) }, 0);
-    if (night) S.halos.push({ at: [-23, 11, dz], size: 3.4, kind: 0, c: c3(0.9, 0.55, 0.22) });
+    S.halos.push({ at: [-23, 11, dz], size: 3.4, kind: 0, c: c3(0.9, 0.55, 0.22) });
   };
   house(96, 60, 1, "brick");
   house(60, 24, 2, "coral");
@@ -184,7 +186,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     P(chunk(2.2, 1.24, 0.34, 0.08), col("#f3e6cc"), -1.2, 4.3, -l * 0.5 + 0.9);
     P(chunk(1.7, 0.5, 1.3, 0.12), col("#e9dcc0"), 1.4, 3.3, -l * 0.5 + 0.9, { glow: c3(0.6, 0.45, 0.3) });
     const [bx, bz] = [c.x - Math.sin(c.turn) * (l / 2 + 0.6), c.z - Math.cos(c.turn) * (l / 2 + 0.6)];
-    if (night) S.halos.push({ at: [bx, 4.6, bz], size: 5, kind: 0, c: c3(0.75, 0.45, 0.18) });
+    S.halos.push({ at: [bx, 4.6, bz], size: 5, kind: 0, c: c3(0.75, 0.45, 0.18) });
     const across = Math.abs(Math.sin(c.turn)) > 0.5;
     block({ x0: c.x - (across ? l : w) / 2, x1: c.x + (across ? l : w) / 2, y0: 0.5, y1: 5.1, z0: c.z - (across ? w : l) / 2, z1: c.z + (across ? w : l) / 2 });
   }
@@ -196,8 +198,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     slab(x - 2.2, x + 2.2, 3.86, 3.95, z - 1.1, z + 1.1, col("#4a2a20"), { glow: c3(3.2, 0.9, 0.2), dayGlow: c3(0.6, 0.2, 0.08) });
     for (let i = 0; i < 7; i++) slab(x - 1.8 + i * 0.6, x - 1.5 + i * 0.6, 4.0, 4.2, z - 0.7 + (i % 3) * 0.4, z - 0.3 + (i % 3) * 0.4, col("#7a3f22"));
     S.T.add(new THREE.CylinderGeometry(1.2, 1.2, 4.6, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2), iron, new THREE.Matrix4().multiplyMatrices(at(x, 5.1, z - 1.3), new THREE.Matrix4().makeRotationX(1.9)));
-    for (let i = 0; i < 16; i++) S.halos.push({ at: [x - 1.6 + rnd() * 3.2, 4.4, z - 0.6 + rnd() * 1.2], size: 3.4 + rnd() * 2, kind: 1, rise: 15 + rnd() * 8, c: night ? c3(0.09, 0.075, 0.07) : c3(0.2, 0.19, 0.19) });
-    if (night) S.halos.push({ at: [x, 4.3, z], size: 7, kind: 0, c: c3(1.1, 0.42, 0.12) });
+    for (let i = 0; i < 16; i++) S.smoke.push({ at: [x - 1.6 + rnd() * 3.2, 4.4, z - 0.6 + rnd() * 1.2], size: 3.4 + rnd() * 2, kind: 1, rise: 15 + rnd() * 8, c: c3(0.2, 0.19, 0.19) });
+    S.halos.push({ at: [x, 4.3, z], size: 7, kind: 0, c: c3(1.1, 0.42, 0.12) });
     // A table with bread, cups and a bowl; chairs; the radio on the ground; the man who never leaves his chair.
     slab(-42, -39.4, 3.1, 3.3, -72, -64, col("#d8c39a"));
     for (const [tx, tz] of [[-41.8, -71.8], [-39.6, -71.8], [-41.8, -64.2], [-39.6, -64.2]] as const) bar([tx, 0.5, tz], [tx, 3.1, tz], 0.09, iron);
@@ -255,7 +257,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
     for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
     S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
-    if (night) S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
+    S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
     for (const [px, pz] of POLES) {
       const s = px < 60 ? 1 : -1;
@@ -266,7 +268,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       box(px + s * 3.9, px + s * 4.2, 44.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
       box(px + s * 4.2, px + s * 6.6, 46.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
       S.casters.push({ pole: [px, pz], h: 46, r: 0.5 });
-      if (night) {
+      {
         // (A small bright core at each lamp, and one soft glow round the head.)
         for (const dz of [-2.6, 0, 2.6]) S.halos.push({ at: [px + s * 5.3, 45, pz + dz], size: 2.2, kind: 0, c: c3(0.75, 0.82, 0.95) });
         S.halos.push({ at: [px + s * 5.3, 45, pz], size: 13, kind: 0, c: c3(0.1, 0.13, 0.19) });
@@ -341,7 +343,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       S.T.add(chunk(2, 3, 1.3, 0.3), c, at(x, y + 3.6, g1 - 4), { glow: c.clone().multiplyScalar(0.8) });
       ball(x, y + 6, g1 - 4, 0.8, col(["#8d5a3c", "#ddae8d", "#6f442d"][i % 3]!), {}, 1);
     }
-    if (night) for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 12, kind: 0, c: c3(0.34, 0.4, 0.52) });
+    for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 12, kind: 0, c: c3(0.34, 0.4, 0.52) });
     // The stadium: a bowl, its lamps on stalks, a band of light round it.
     const [sx, sz, r] = [-150, -620, 130];
     S.T.add(new THREE.CylinderGeometry(r, r * 0.78, 66, 40, 1, true), col("#d6cbb6"), at(sx, 33, sz));
@@ -354,7 +356,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const a = (i / 6) * TAU + 0.4, [x, zz] = [sx + Math.sin(a) * r, sz + Math.cos(a) * r];
       bar([x, 50, zz], [x, 128, zz], 1.6, col("#8a93a0"));
       S.T.add(new THREE.BoxGeometry(26, 14, 3), c3(0.9, 0.93, 0.97), at(x, 132, zz), { glow: c3(6, 6.6, 7.4) });
-      if (night) S.halos.push({ at: [x, 132, zz + 3], size: 36, kind: 0, c: c3(0.3, 0.35, 0.46) });
+      S.halos.push({ at: [x, 132, zz + 3], size: 36, kind: 0, c: c3(0.3, 0.35, 0.46) });
     }
     // Hills behind everything.
     for (let i = 0; i < 6; i++) S.T.add(new THREE.SphereGeometry(1, 14, 7).scale(260 + rnd() * 140, 70 + rnd() * 70, 60), col("#7f9a86"), at(-1200 + i * 250, -8, -1250 - rnd() * 120));
@@ -421,7 +423,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     // A drum on the sand, logs round it; after dark it burns, and that is where they all are.
     tube(288, -224, -2.2, 0.8, 1.1, 1.15, col("#5a3a2a"), { glow: c3(0.5, 0.18, 0.06) }, 12);
     for (const [x, z, a] of [[284.4, -219.6, 0.6], [292.6, -220.4, 2.2], [289.6, -229.4, 1.5]] as const) S.T.add(new THREE.CylinderGeometry(0.55, 0.6, 5, 8).rotateZ(Math.PI / 2).rotateY(a), col("#8a6a45"), at(x, -1.7, z));
-    if (night) {
+    {
       S.halos.push({ at: [288, 2, -224], size: 15, kind: 0, c: c3(1.5, 0.62, 0.18) });
       for (let i = 0; i < 14; i++) S.halos.push({ at: [287.4 + rnd() * 1.2, 0.9, -224.6 + rnd() * 1.2], size: 1.7 + rnd(), kind: 1, rise: 4 + rnd() * 3, c: c3(1.6, 0.6, 0.15) });
       for (let i = 0; i < 12; i++) S.halos.push({ at: [286 + rnd() * 4, 1, -226 + rnd() * 4], size: 0.2, kind: 1, rise: 11 + rnd() * 6, c: c3(2.4, 1.1, 0.3) });
@@ -506,12 +508,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("shopkeeper", 17.4, 0.5, -168, 0, "carry");
 
   const near = (x: number, z: number) => lamps.reduce((b, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) / l.r < Math.hypot(lamps[b]!.at[0] - x, lamps[b]!.at[2] - z) / lamps[b]!.r ? i : b), 0);
-  const lit = (i: number): PeopleLight => {
-    const l = lamps[i]!;
-    return night
-      ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(...F_SUN, 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
-  };
+  const lit = (i: number): PeopleLight => pass.people(lamps[i]!);
   // (strollers.ts: they step round him and each other.)
   let stands: Body2[] = [];
   const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
@@ -519,7 +516,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
   for (const sp of spots) {
-    const i = night ? near(sp.x, sp.z) : 0;
+    const i = near(sp.x, sp.z);
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
   }
   for (const [i, list] of sets) {
@@ -563,7 +560,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     g.setAttribute("position", (under = new THREE.Float32BufferAttribute(pos, 3)));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
-    const dark = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.42, depthWrite: false })));
+    const dark = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: 0x04060f, transparent: true, opacity: 0.42, depthWrite: false })));
+    pass.under(dark);
     dark.renderOrder = -1;
     dark.frustumCulled = false;
     group.add(dark);
@@ -589,19 +587,19 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         spills: [...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
         sun: H.sun,
       },
-      { n: u.n, t: u.t, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      pass.ground(),
       keep,
       o.aniso,
       rest,
       { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road) },
     ),
-    coralSky(skyOf(night, F_SUN, F_MOON), u.t, keep),
-    ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts),
-    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u),
+    pass.sky(u.t),
+    ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
+    G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
-  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
+  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), tint: daylight.tint, streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
   bay.rotation.y = -Math.PI / 2;
   bay.position.set(RAMP.shore - 214, 0, -236);
   group.add(bay);
@@ -616,7 +614,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const catching = streetCatch({ crowd: tailgate(), light: lit(night ? near(...HOME) : 0), keep, night, });
 
   // Two footballs in the air: over the cars, and through the posts.
-  const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
+  const leather = keep(new THREE.MeshBasicMaterial({ color: "#a05a30" }));
+  pass.color(leather.color, "#a05a30", "#6a3a22");
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
@@ -634,21 +633,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   /** The two who throw; the kicker and where his ball comes down. */
   const [A1, B1]: [V3, V3] = [[-57, 6.4, -44], [-31, 6.4, -84]];
 
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe8c4", night ? 2.4 : DAY.key);
-  key.position.set(...(night ? ([-9, 12, -24] as V3) : ([F_SUN[0] * 40, F_SUN[1] * 40, F_SUN[2] * 40] as V3)));
-  const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.3);
-  const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
-  back.position.set(8, 6, 12);
+  const lights = pass.lights([-9, 12, -24]);
+  pass.done();
+  const rains = pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0));
   stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
-    lights: [key, fill, back],
+    lights,
     you: [1.5, 0, 33, Math.PI],
     stood: spots.filter((q) => q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
     walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      rains(t);
       for (const [j, [x, z]] of goers.at().entries()) {
         const spot = goerSpot[j]!;
         const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];

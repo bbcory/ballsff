@@ -15,14 +15,14 @@ export interface Streak {
 }
 export const STREAKS = 7;
 
-export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.Vector3; sunC: THREE.Color; streaks: Streak[] }, keep: Keep): THREE.Mesh {
+export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.Vector3; sunC: THREE.Color; streaks: Streak[]; tint?: { value: THREE.Vector3 } }, keep: Keep): THREE.Mesh {
   const g = keep(new THREE.PlaneGeometry(9000, 5200, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, -2600));
   const s = Array.from({ length: STREAKS }, (_, i) => o.streaks[i] ?? { at: [0, -1e6] as [number, number], wide: 0.001, c: new THREE.Color(0, 0, 0) });
   const m = keep(
     new THREE.ShaderMaterial({
-      uniforms: { n: o.n, t: o.t, sun: { value: o.sun }, sunC: { value: o.sunC }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
+      uniforms: { n: o.n, t: o.t, sun: { value: o.sun }, sunC: { value: o.sunC }, tint: o.tint ?? { value: new THREE.Vector3(1, 1, 1) }, sA: { value: s.map((x) => new THREE.Vector3(x.at[0], x.at[1], x.wide)) }, sC: { value: s.map((x) => x.c) } },
       vertexShader: `varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform float n; uniform float t; uniform vec3 sun; uniform vec3 sunC; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
+      fragmentShader: `uniform float n; uniform float t; uniform vec3 sun; uniform vec3 sunC; uniform vec3 tint; uniform vec3 sA[${STREAKS}]; uniform vec3 sC[${STREAKS}];
       varying vec3 vW;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -44,7 +44,7 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
           float k = exp(-a * a / (sA[i].z * sA[i].z)) * step(d, length(l)) * smoothstep(0.42, 0.66, swell) * mix(0.35, 1.0, far);
           night += sC[i] * k;
         }
-        gl_FragColor = vec4(mix(day, night, n), 1.0);
+        gl_FragColor = vec4(mix(day * tint, night, n), 1.0);
       }`,
     }),
   );

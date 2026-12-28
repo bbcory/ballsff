@@ -8,6 +8,8 @@ import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
 import { standIns, SUN_HEAD, SUNU } from "./sun";
 import { surfaceArrays, surfacesReady } from "./surface";
+import { wetted, WET } from "./rain";
+import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT, roadArt } from "./corner-road";
@@ -521,6 +523,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         n: l.n,
         uPainted: PAINTED_SHADOWS,
         ...SUNU,
+        ...WET,
+        uTint: daylight.tint,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
@@ -544,10 +548,10 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       },
       vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
+      fragmentShader: wetted(`uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       ${SUN_HEAD}
-      uniform float uPainted; uniform float uT; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
+      uniform float uPainted; uniform float uT; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float fine;
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -691,7 +695,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           vec3 bump = normalize(vec3(bend.x, 1.0, -bend.y));
           day *= 1.0 + dot(bump.xz, normalize(sun.xz)) * 0.6 * onRoad * (1.0 - sh) * (1.0 - water);
           float spark = fine > 0.5 ? pow(max(dot(reflect(-V, bump), sun), 0.0), 90.0) * near : 0.0;
-          day += (sunC * spark * 0.03 * road + vec3(0.5, 0.66, 0.85) * low * 0.13 * road) * (1.0 - sh * 0.8);
+          day += (sunC * spark * 0.03 * road + vec3(0.5, 0.66, 0.85) * uTint * low * 0.13 * road) * (1.0 - sh * 0.8);
           day += sunC * iron * (0.04 + lip * 0.3) * (0.35 + 2.0 * pow(max(dot(reflect(-V, bump), sun), 0.0), 8.0)) * (1.0 - sh);
           night += pools * iron * lip * 0.25;
           if (water > 0.001) {
@@ -704,6 +708,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             vec2 high = R.xz / (up + 0.35) * 1.5 + vW.xz * 0.05;
             float cloud = smoothstep(0.42, 0.66, vn(high) * 0.7 + vn(high * 2.7 + 4.0) * 0.3);
             skyD = mix(skyD, vec3(0.98, 0.97, 0.95), cloud * 0.85);
+            skyD *= uTint;
             vec3 skyN = mix(vec3(0.2, 0.17, 0.3), vec3(0.03, 0.04, 0.1), smoothstep(0.02, 0.6, up));
             float t = ((R.x > 0.0 ? 24.0 : -24.0) - vW.x) / (abs(R.x) < 0.001 ? 0.001 : R.x);
             float hy = R.y * t, hz = vW.z + R.z * t;
@@ -721,7 +726,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
               seenD += vec3(0.5) * pow(a, 2500.0);
             }
             // (Seen from low down it is mostly the sky that lies in it.)
-            seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94), 0.5), low * 0.6);
+            seenD = mix(seenD, mix(skyD, vec3(0.66, 0.8, 0.94) * uTint, 0.5), low * 0.6);
             seenN = mix(seenN, max(seenN, skyN), low * 0.6);
             // (Dark wet road looking down into it; the sky lies in it only seen at a flat angle.)
             float mirror = 0.1 + 0.75 * low;
@@ -738,7 +743,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
         gl_FragColor = vec4(col, 1.0);
-      }`,
+      }`),
     }),
   );
 }
