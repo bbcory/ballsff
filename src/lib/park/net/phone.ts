@@ -780,7 +780,12 @@ export class ParkPhone {
       game.step();
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
       this.slowPic = slow;
-      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
+      // Something urgent goes at once only while there is room under the limit for the ones that follow. Sent past that,
+      // it fills the second, and then nothing at all goes for up to half of it: a freeze on every other phone.
+      const calmly =
+        now - this.picAt >= 1000 / PARK_NET.perSecond ||
+        this.sends.filter((t) => now - t < 1000).length < PARK_NET.perSecond - 3;
+      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || (calmly && game.urgent?.()))
         this.picDue = true;
     }
     if (this.acc > STEP) this.acc = 0;
