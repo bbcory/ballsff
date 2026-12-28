@@ -13,6 +13,8 @@ export interface Weather {
   soak: number;
   gray: number;
 }
+/** Off (the lead, Dec 28): no shower comes by itself. `rain=1` in the address still shows one. */
+export const SHOWERS: boolean = false;
 /** One shower in each of these (seconds of play), at another moment every time, this long. */
 export const [EVERY, LONG] = [540, 75] as const;
 const step = (a: number, b: number, x: number) => {

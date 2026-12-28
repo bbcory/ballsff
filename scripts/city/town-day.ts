@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { SkyLook } from "./coral-sky";
 import { DAY, NIGHT, skyOf } from "./town-light";
-import { setWeather, weather, weatherAt } from "./rain";
+import { setWeather, SHOWERS, weather, weatherAt } from "./rain";
 
 /** Seconds of play for one day of the town. */
 export const DAY_LONG = 20 * 60;
@@ -112,7 +112,7 @@ export function runDay(from: number, keeps?: (hour: number) => void): void {
     requestAnimationFrame(tick);
     if (now - last < 100) return;
     played += Math.min(0.5, (now - last) / 1000);
-    if (!clock.wet) setWeather(weatherAt(played, seed));
+    if (SHOWERS && !clock.wet) setWeather(weatherAt(played, seed));
     clock.hour = hourAt(Math.min(0.5, (now - last) / 1000), clock.hour);
     last = now;
     if (keeps && now - kept > 5000) (kept = now), keeps(clock.hour);
