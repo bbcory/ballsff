@@ -66,7 +66,7 @@ const tullFirst: Test = (n) => {
 
 /** His college record the season just gone, and games missed to injuries. */
 const record = (n: TaleNow) => [...W(n).hist].reverse().find((h) => h.stage === "college")?.record ?? "";
-const missed = (n: TaleNow) => n.save.facts.filter((f) => f.k === "injury").reduce((a, f) => a + Number(/out (\d+) week/.exec(f.t)?.[1] ?? 0), 0);
+const missed = (n: TaleNow) => n.save.facts.filter((f) => f.k === "injury").reduce((a, f) => a + Number(/out (\d+) week/.exec(f.t ?? "")?.[1] ?? 0), 0);
 const college = (n: TaleNow) => (W(n).col ? school(W(n).col!.ab).name : "your school");
 
 type Job = "qb" | "rb" | "wr" | "db" | "front";
