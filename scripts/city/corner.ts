@@ -896,7 +896,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (!door && on) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
-    const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
+    // (On the board it is the thumb that says which way he goes: the board comes round wide, and its nose was seldom square to the door.)
+    const at_ = skate?.on && p.much > 0 ? goes(p, me.eye) : me.heading;
+    const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, at_, true) ? "DRIP SHOP" : roomAt(me.x, me.z, at_, true)) : null;
     me.knock = at ? me.knock + dt : 0;
     if (at && me.knock >= 0.25) enter(at);
   };
