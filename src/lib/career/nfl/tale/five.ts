@@ -59,7 +59,7 @@ export const FIVE: Moment[] = [
     ],
     choices: [
       { id: "promise", t: "Yeah, I'll say your name.", lines: [him((n) => `Okay, it's ${names(n).last}. ${names(n).spell}, tell them that part. ${names(n).wrong}`)], do: [...nearer(1), mark("friend.promised")] },
-      { id: "earn", t: "Make them ask you.", lines: [him("That IS the plan. It's been the plan since freshman year."), him("It's just going kind of slow, is all.")], do: [mark("friend.told-to-earn")] },
+      { id: "earn", t: "Nah, make them ask about you.", lines: [him("That IS the plan. It's been the plan since freshman year."), him("It's just going kind of slow, is all.")], do: [mark("friend.told-to-earn")] },
       { id: "joke", t: "I'll tell them about the bathroom.", lines: [him("Hey, he said I gave great directions.", { mood: "easy" }), see("He laughs, and then he waits a second to see if you'll say anything else.")], do: [mark("friend.joked")] },
     ],
   },
