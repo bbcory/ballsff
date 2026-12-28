@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
-import { halfPaint, layGround, lines } from "./ground";
+import { halfPaint, layGround, lines, type HalfPaint } from "./ground";
 import { Hoops } from "./hoop";
 import {
   at,
@@ -55,8 +55,8 @@ const HAZE = col("#2a1f52");
 const WARM = col("#ffd9a0");
 
 export const FINISH = finish({
-  cool: "-0.012, -0.004, 0.04",
-  warm: "0.022, 0.008, -0.016",
+  cool: "-0.022, 0.002, 0.03",
+  warm: "0.04, 0.014, -0.03",
   edge: "0.16, 0.12, 0.34",
   edgeK: 0.85,
   sat: 1.14,
@@ -443,6 +443,47 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
 
 // ── the blacktop ────────────────────────────────────────────────────────────
 
+/** Blacktop that has been played on: the stone showing through the paint, tone that comes and goes by the yard, rubber left where the feet turn. */
+function grain(h: HalfPaint) {
+  const { c, px, py, PX } = h;
+  const rnd = roll(91);
+  // Big soft unevenness first (it is what a phone sees from across the court).
+  for (let i = 0; i < 260; i++) {
+    const [x, y, r] = [-10 + rnd() * 70, -11 + rnd() * 58, (1 + rnd() * 3.5) * PX];
+    const light = rnd() < 0.45;
+    const g = c.createRadialGradient(px(x), py(y), 0, px(x), py(y), r);
+    g.addColorStop(0, light ? "rgba(205,212,255,0.085)" : "rgba(2,3,18,0.13)");
+    g.addColorStop(1, light ? "rgba(205,212,255,0)" : "rgba(2,3,18,0)");
+    c.fillStyle = g;
+    c.fillRect(px(x) - r, py(y) - r, r * 2, r * 2);
+  }
+  // The stone: one small tile of speckle, repeated.
+  const [tile, t] = canvas(256, 256);
+  for (let i = 0; i < 2600; i++) {
+    const light = rnd() < 0.4;
+    t.fillStyle = light ? `rgba(230,234,255,${0.07 + rnd() * 0.14})` : `rgba(0,0,12,${0.1 + rnd() * 0.18})`;
+    const d = 1 + rnd() * rnd() * 2.6;
+    t.beginPath();
+    t.arc(4 + rnd() * 248, 4 + rnd() * 248, d, 0, TAU);
+    t.fill();
+  }
+  const pat = c.createPattern(tile, "repeat")!;
+  pat.setTransform(new DOMMatrix().scale(PX / 24));
+  c.fillStyle = pat;
+  c.fillRect(0, 0, h.cv.width, h.cv.height);
+  // Rubber: short dark arcs where men stop and turn, thickest round the lane.
+  c.lineCap = "round";
+  for (let i = 0; i < 150; i++) {
+    const [x, y] = [25 + (rnd() - 0.5) * (rnd() < 0.7 ? 24 : 48), 3 + rnd() * (rnd() < 0.7 ? 20 : 40)];
+    const a = rnd() * TAU;
+    c.strokeStyle = `rgba(8,6,20,${0.07 + rnd() * 0.14})`;
+    c.lineWidth = (0.08 + rnd() * 0.14) * PX;
+    c.beginPath();
+    c.arc(px(x), py(y), (0.4 + rnd() * 1.6) * PX, a, a + 0.5 + rnd() * 1.1);
+    c.stroke();
+  }
+}
+
 function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   const h = halfPaint(ctx.lite ? 12 : 24);
   const { c, px, py, PX, box } = h;
@@ -656,6 +697,7 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   });
   c.globalAlpha = 1;
 
+  grain(h);
   // Rain earlier: puddles are written into the paint's see-through (ground.ts reads it as wet). Everything is a little damp.
   c.globalCompositeOperation = "destination-out";
   c.fillStyle = "rgba(0,0,0,0.17)";
@@ -732,16 +774,23 @@ const groundBody = (lite: boolean, warm = false) => `
     vec3 d = FL[i] - vFl;
     float q = dot(d, d);
     vec2 dd = vFl.xz - AIM[i];
-    lamps += exp(-dot(dd, dd) / 470.0);
+    lamps += exp(-dot(dd, dd) / 250.0);
     ${lite ? "" : "streak += pow(max(dot(r, d / sqrt(q)), 0.0), 120.0) + 0.3 * pow(max(dot(r, d / sqrt(q)), 0.0), 14.0);"}
   }
   float far = length((vFl.xz - uPlay) * vec2(1.0, 0.86));
-  float pool = 1.0 - smoothstep(5.0, 46.0, far);
-  float on = clamp(lamps * 0.86, 0.0, 1.1) * (0.72 + 0.28 * pool);
-  vec3 shade = vec3(0.075, 0.075, 0.21);
+  float pool = 1.0 - smoothstep(4.0, 34.0, far);
+  // (The stone catches the light unevenly: fine tooth near by, gone before it can crawl far off.)
+  vec2 gp = vFl.xz * 6.0;
+  vec2 gi = floor(gp), gf = smoothstep(0.0, 1.0, fract(gp));
+  #define GRIT(o) fract(sin(dot(gi + o, vec2(12.9898, 78.233))) * 43758.5453)
+  float tooth = mix(mix(GRIT(vec2(0.0, 0.0)), GRIT(vec2(1.0, 0.0)), gf.x), mix(GRIT(vec2(0.0, 1.0)), GRIT(vec2(1.0, 1.0)), gf.x), gf.y) - 0.5;
+  tooth *= clamp(1.4 - length(fwidth(gp)) * 1.6, 0.0, 1.0);
+  float on = clamp(lamps * 1.02, 0.0, 1.16) * (0.55 + 0.45 * pool);
+  paint *= 1.0 + tooth * 0.2;
+  vec3 shade = vec3(0.045, 0.062, 0.15);
   // (A squad on fire: the whole court goes to embers, breathing.)
   float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
-  vec3 lit = shade + mix(${warm ? "vec3(1.4, 0.92, 0.5)" : "vec3(1.28, 1.0, 0.7)"}, vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
+  vec3 lit = shade + mix(${warm ? "vec3(1.66, 1.06, 0.52)" : "vec3(1.56, 1.14, 0.7)"}, vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
   outgoingLight = paint * mix(shade * 0.9 + lit * 0.22, lit, sun) * uCourt;
   // What glows near it: the boss's board and banner on the fence, the shop windows on the far pavement.
   float atFence = exp(-abs(e - ${FEN_Z}.0) * 0.2) * smoothstep(34.0, 10.0, ax) * step(8.0, ax);
@@ -761,7 +810,7 @@ const groundBody = (lite: boolean, warm = false) => `
   // (Drawn out long and broken up, the way light lies on a wet road.)
   float rip = 0.55 + 0.45 * sin(vFl.x * 1.9 + sin(vFl.z * 0.7) * 2.0);
   vec3 tube = mix(uNeon, vec3(1.0, 0.3, 0.6), 0.5 + 0.5 * sin(hit.x * 0.17)) * rip;
-  vec3 sheen = vec3(1.0, 0.9, 0.7) * streak * 3.4 * uCourt;
+  vec3 sheen = vec3(1.0, 0.86, 0.6) * streak * 4.6 * uCourt * max(0.0, 1.0 + tooth * 1.3);
   sheen += vec3(1.0, 0.72, 0.36) * 0.7 * rip * open * smoothstep(0.5, 3.0, hit.y) * smoothstep(9.5, 5.0, hit.y);
   sheen += tube * 0.8 * open * smoothstep(8.5, 11.0, hit.y) * smoothstep(16.0, 12.0, hit.y);
   // The glow of the town at the end of the street.
@@ -1389,7 +1438,7 @@ class Cage extends Spot {
     const W = FEN_X * 2;
     const L = CT.len + FEN_Z * 2;
     const tone = (x: number, z: number) =>
-      this.bk.at(col("#8a90b0"), x, 6, z, -Math.sign(x) * 0.5, 0.3, z < 47 ? 0.5 : -0.5, 1.6);
+      this.bk.at(col("#555a78"), x, 6, z, -Math.sign(x) * 0.5, 0.3, z < 47 ? 0.5 : -0.5, 1.6);
     const run = (a: [number, number, number], b: [number, number, number], len: number) => {
       // In pieces, so each takes the light where it stands.
       const n = Math.ceil(len / 6);
@@ -1427,6 +1476,7 @@ class Cage extends Spot {
         map: t,
         vertexColors: true,
         transparent: true,
+        opacity: 0.72,
         depthWrite: false,
         fog: false,
         side: THREE.DoubleSide,
@@ -1568,11 +1618,11 @@ class Cage extends Spot {
       // On the fence behind the basket, a second row behind them, a few by the cars.
       for (let x = -33; x <= 33; x += 2.5) {
         if (rnd() < 0.12) continue;
-        add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0);
-        if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.8, 0.3, true);
+        add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0, 1.45, 0.24);
+        if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.42, 0.3, true);
       }
       for (const x of [-21, -12, 3, 11, 22])
-        add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.7, 0.3, true);
+        add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.34, 0.3, true);
     }
     // Along the right-hand fence, and on the bleachers on the left.
     for (let z = -4; z <= CT.len + 4; z += 3.1)
@@ -1615,7 +1665,7 @@ class Cage extends Spot {
         keyC: col(this.warm ? "#ffc486" : "#ffd2a0").multiplyScalar(1.5),
         reach: 52,
         shade: col("#1a1a3c"),
-        rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.35),
+        rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.8),
         haze: HAZE.clone().multiplyScalar(0.55),
         thick: 0.0042,
       },
@@ -1823,15 +1873,15 @@ export function make(ctx: PlaceCtx): Made {
     hoops,
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
-      key: { c: rowStep(ctx.row) >= 2 ? "#ffd09a" : "#ffe9c8", i: 3, at: [15, 44, 19] },
+      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.6, at: [15, 44, 19] },
       fixed: false,
-      sky: { up: "#8f9cff", down: "#ffb27a", i: 1.35 },
+      sky: { up: "#8f9cff", down: "#ffb27a", i: 1.1 },
       back: [
-        { c: css(mixed(col("#bcd0ff"), spotNeon(ctx), 0.25)), i: 2.6, at: [-26, 24, -34] },
-        { c: css(mixed(col("#ffd2f0"), ctx.k.glow, 0.25)), i: 2, at: [28, 20, -30] },
+        { c: css(mixed(col("#bcd0ff"), spotNeon(ctx), 0.25)), i: 4.4, at: [-26, 24, -34] },
+        { c: css(mixed(col("#ffd2f0"), ctx.k.glow, 0.25)), i: 3.4, at: [28, 20, -30] },
       ],
       fog: { c: HAZE.clone().multiplyScalar(0.5), near: 140, far: 520 },
-      blob: { c: "#0c0a26", a: 0.62 },
+      blob: { c: "#05040f", a: 0.86 },
     },
   };
 }

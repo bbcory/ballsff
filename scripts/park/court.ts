@@ -27,6 +27,8 @@ for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arca
 localStorage.setItem("bb-arcade", q.get("arcade") === "0" ? "0" : "1");
 // (night=1: the Shore after dark.)
 if (q.get("night")) setParkNight(true), setParkCourt("shore", !!q.get("lite"));
+// (The place itself: the Cage's one on one wears the boss's name, "Him". Arcade off has no place.)
+else if (q.get("place") && q.get("arcade") !== "0") setParkCourt(q.get("place") as "cage", !!q.get("lite"), { name: "Him", ab: "HIM", c: "#c22f2f", c2: "#f4e3c1" });
 // (The arcade players: Park is arcade only.)
 await Promise.all([loadAthletes("nba"), courtMod.arcadeReady(), loadHero(1), loadHero(2)]);
 const names = [
