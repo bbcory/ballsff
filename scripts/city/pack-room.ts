@@ -9,9 +9,9 @@ const CSS = `
 #room{height:100%;overflow:hidden;background:#0d1320;font:600 14px system-ui,sans-serif;color:#f6efe0;touch-action:none}
 #room{position:relative;display:flex;flex-direction:column}
 .back{flex:0 0 36%;min-height:0;position:relative}
-.sign{position:absolute;right:3%;top:8%;max-width:44%;background:#f6efe0;color:#27324f;border-radius:4px;padding:8px 10px;text-align:center;transform:rotate(2deg);box-shadow:0 4px 10px #0008;font-size:13px;line-height:1.25}
-.sign small{display:block;margin-top:5px;font-size:11px;font-weight:600;color:#5b6482}
-.counter{flex:1;min-height:0;position:relative;background:linear-gradient(#0d132000,#0d1320a6 34%,#0d1320d9)}
+.sign{position:absolute;right:2%;top:4%;max-width:30%;background:#f6efe0;color:#27324f;border-radius:4px;padding:5px 8px;text-align:center;transform:rotate(2deg);box-shadow:0 4px 10px #0008;font-size:11px;line-height:1.2}
+.sign small{display:block;margin-top:3px;font-size:9px;font-weight:600;color:#5b6482}
+.counter{flex:1;min-height:0;position:relative;background:linear-gradient(#0d132000 30%,#0d132055 60%,#0d132099)}
 .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
 .say{font-size:15px;text-align:center;min-height:20px;text-shadow:0 2px 6px #000}
 .pack{position:relative;width:min(46vw,160px);aspect-ratio:2/3;max-height:74%;animation:slide .45s cubic-bezier(.2,.8,.3,1)}
