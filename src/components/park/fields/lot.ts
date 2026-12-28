@@ -21,7 +21,6 @@ import {
   col,
   cones,
   dots,
-  dress,
   Mass,
   mixed,
   People,
@@ -62,7 +61,7 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   const rnd = roll(71);
   const H = W / 2;
   // Blacktop: warm dark grey, in a few big slabs laid at different times.
-  c.fillStyle = "#2b2a30";
+  c.fillStyle = "#3b3f4c";
   c.fillRect(0, 0, cv.width, cv.height);
   for (let i = 0; i < 9; i++) {
     c.fillStyle = rnd() < 0.5 ? "rgba(150,150,170,0.07)" : "rgba(0,0,8,0.16)";
@@ -155,8 +154,9 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   zone(0, kit?.own?.c ?? kit?.oc ?? "#2a4a8a", kit?.own?.name ?? "Home", false);
   // The field's own paint between the goal lines: deep blue in bands five yards wide, and a fat gold edge.
   for (let y = 0; y < size.len; y += 5) {
-    c.globalAlpha = (y / 5) % 2 ? 0.62 : 0.5;
-    c.fillStyle = "#143a5e";
+    // (Thin, so it reads as paint on blacktop and not as a blue floor.)
+    c.globalAlpha = (y / 5) % 2 ? 0.44 : 0.3;
+    c.fillStyle = "#1f6cae";
     box(-H, -y * 3, H, -(y + 5) * 3);
   }
   c.globalAlpha = 0.9;
@@ -199,11 +199,27 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   star(c, px(0), pz(-L / 2), 7 * PX, "rgba(244,241,230,0.5)");
   c.globalAlpha = 1;
 
+  // Worn: tires and shoes have taken the paint off in flecks and scuffs, most where the plays are run.
+  for (let i = 0; i < (lite ? 1800 : 6000); i++) {
+    const x = -H - 2 + rnd() * (W + 4);
+    const z = EZ + 2 - rnd() * (L + 2 * EZ + 4);
+    c.fillStyle = `rgba(60,66,82,${0.2 + rnd() * 0.35})`;
+    box(x, z, x + 0.25 + rnd() * 0.7, z + 0.2 + rnd() * 0.5);
+  }
+  c.strokeStyle = "rgba(20,20,24,0.16)";
+  for (let i = 0; i < 40; i++) {
+    const [x, z, r] = [(rnd() - 0.5) * W * 0.8, -rnd() * L, 3 + rnd() * 8];
+    c.lineWidth = (0.4 + rnd() * 0.8) * PX;
+    c.beginPath();
+    c.arc(px(x), pz(z), r * PX, rnd() * TAU, rnd() * TAU);
+    c.stroke();
+  }
+
   // Rain earlier: everything a little wet, and puddles where the lot dips (the ground reads the see-through as wet).
   c.globalCompositeOperation = "destination-out";
-  c.fillStyle = "rgba(0,0,0,0.14)";
+  c.fillStyle = "rgba(0,0,0,0.06)";
   c.fillRect(0, 0, cv.width, cv.height);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 9; i++) {
     const [x, z, r] = [X0 + rnd() * (W + 2 * APRON), Z1 + rnd() * long, 5 + rnd() * 9];
     c.beginPath();
     for (let k = 0; k <= 14; k++) {
@@ -220,6 +236,23 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
     c.filter = "none";
   }
   c.globalCompositeOperation = "source-over";
+  return cv;
+}
+
+/** The stones in the blacktop: grey noise that tiles, 0.5 = leave the color as it is. */
+function grain(): HTMLCanvasElement {
+  const [cv, c] = canvas(256, 256);
+  const rnd = roll(5);
+  c.fillStyle = "#808080";
+  c.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5200; i++) {
+    const [x, y, r] = [rnd() * 256, rnd() * 256, 0.8 + rnd() * rnd() * 3];
+    const v = rnd() < 0.55 ? 40 + rnd() * 60 : 150 + rnd() * 90;
+    c.fillStyle = `rgb(${v},${v},${v})`;
+    // (Drawn again across the edges, so no seam shows.)
+    for (const dx of [0, x < 4 ? 256 : x > 252 ? -256 : 0])
+      for (const dy of [0, y < 4 ? 256 : y > 252 ? -256 : 0]) c.fillRect(x + dx, y + dy, r, r);
+  }
   return cv;
 }
 
@@ -240,7 +273,7 @@ const wallUv: [number, number, number, number] = [
   1 - 386 / SHEET[1],
 ];
 const FRONTS: { name: string; ink: string; wall: string; awn: string; in: number }[] = [
-  { name: "TYRES & BRAKES", ink: "#ffb52e", wall: "#3a2a36", awn: "#b23a48", in: 1 },
+  { name: "TIRES & BRAKES", ink: "#ffb52e", wall: "#3a2a36", awn: "#b23a48", in: 1 },
   { name: "NOODLES", ink: "#ff4fa8", wall: "#2c3350", awn: "#e0a03a", in: 2 },
   { name: "CORNER STORE", ink: "#3ff0e0", wall: "#40283c", awn: "#2f6f8a", in: 0 },
   { name: "KEYS CUT", ink: "#5dff7a", wall: "#2a2748", awn: "#3f7f6a", in: 3 },
@@ -385,15 +418,15 @@ export function make(
   const [ROPE, CARS, WALK, SHOP] = [FENCE, H + 22, H + 38, H + 56];
   const [NEAR, FAR] = [EZ + 26, -L - EZ - 26];
   const floods: [number, number, number][] = [];
-  for (const s of [-1, 1]) for (const z of [8, -L / 2, -L - 8]) floods.push([s * (H + 17), 58, z]);
+  for (const s of [-1, 1]) for (const z of [4, -L / 2, -L - 4]) floods.push([s * (H + 7), 21, z]);
   const lamps: Lamp[] = floods.map((f) => ({
     at: f,
-    c: col("#ffd9a0").multiplyScalar(1.5),
-    r: 56,
+    c: col("#ffe3b8").multiplyScalar(0.7),
+    r: 34,
   }));
   for (const s of [-1, 1])
     for (let z = 40; z > -L - 70; z -= 60)
-      lamps.push({ at: [s * (SHOP - 6), 7, z], c: col("#ffb060").multiplyScalar(0.9), r: 26 });
+      lamps.push({ at: [s * (SHOP - 6), 7, z], c: col("#ffb060").multiplyScalar(0.4), r: 22 });
   const bk = new Baker({
     shade: col("#14121f"),
     top: col("#0d0c18"),
@@ -435,7 +468,14 @@ export function make(
     uDip: { value: 0 },
     uTd: { value: 0 },
     uT: t,
+    /** Where the play is (across, along), and the blacktop's grain. */
+    uPlay: { value: new THREE.Vector2(0, -20) },
+    uGrain: { value: null as THREE.Texture | null },
   };
+  const stones = keep(new THREE.CanvasTexture(grain()));
+  stones.wrapS = stones.wrapT = THREE.RepeatWrapping;
+  stones.anisotropy = lite ? 2 : 8;
+  u.uGrain.value = stones;
   const tex = keep(glassOnly(new THREE.CanvasTexture(paint(size, null, lite))));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = lite ? 2 : 8;
@@ -451,7 +491,7 @@ export function make(
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vFl; varying vec3 vEye; uniform vec3 uLamp[6]; uniform vec3 uSize; uniform float uFire; uniform float uDip; uniform float uTd; uniform float uT;",
+        "#include <common>\nvarying vec3 vFl; varying vec3 vEye; uniform vec3 uLamp[6]; uniform vec3 uSize; uniform float uFire; uniform float uDip; uniform float uTd; uniform float uT; uniform vec2 uPlay; uniform sampler2D uGrain;",
       )
       .replace(
         "#include <shadowmap_pars_fragment>",
@@ -460,7 +500,9 @@ export function make(
       .replace(
         "#include <opaque_fragment>",
         `{
-          vec3 paint = diffuseColor.rgb;
+          // The stones, at two sizes so no tile is seen to repeat.
+          float stone = texture2D(uGrain, vFl.xz * 0.11).r + texture2D(uGrain, vFl.zx * 0.031 + 0.37).r - 1.0;
+          vec3 paint = diffuseColor.rgb * clamp(1.0 + stone * 0.62, 0.65, 1.4);
           float wet = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0);
           float sun = getShadowMask();
           vec3 v = normalize(vEye);
@@ -468,22 +510,36 @@ export function make(
           float pools = 0.0;
           ${lite ? "" : "float streak = 0.0; vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); r.y = max(r.y, 0.03);"}
           for (int i = 0; i < 6; i++) {
-            vec2 dd = vFl.xz - vec2(uLamp[i].x * 0.42, uLamp[i].z);
-            pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 1.9));
+            // (Aimed in over the field, long along it: the lamps' pools run nearly into one another.)
+            vec2 dd = (vFl.xz - vec2(uLamp[i].x * 0.52, uLamp[i].z)) * vec2(1.0, 0.82);
+            pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 0.12));
             ${lite ? "" : "vec3 d = normalize(uLamp[i] - vFl); streak += pow(max(dot(r, d), 0.0), 110.0) + 0.12 * pow(max(dot(r, d), 0.0), 12.0);"}
           }
-          float on = clamp(pools * 1.15, 0.0, 1.28) * (1.0 - uDip * 0.3);
-          vec3 shade = vec3(0.11, 0.1, 0.19);
+          vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
+          float spot = exp(-dot(near, near) / 900.0);
+          float wash = 0.48 * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
+          float on = clamp(wash + spot * 0.6, 0.0, 1.3) * (1.0 - uDip * 0.3);
+          vec3 shade = vec3(0.13, 0.17, 0.36);
           float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
           vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
-          outgoingLight = paint * mix(shade * 0.9 + lit * 0.22, lit, sun);
+          outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
+          // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
+          float under = min(pools, 1.15) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
+          outgoingLight += (paint + 0.022) * vec3(1.85, 1.15, 0.45) * under;
+          // The painted lines and numbers come up clean white where a lamp stands over them.
+          float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
+          outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under + spot * 0.6, 0.0, 1.0));
           // The shops' light lying across the pavement and out onto the lot's edge.
           float edge = exp(-max(uSize.z + 14.0 - abs(vFl.x), 0.0) * 0.07);
-          outgoingLight += (paint + 0.02) * vec3(1.0, 0.66, 0.3) * edge * 0.8;
+          vec3 neon = mix(vec3(1.0, 0.62, 0.22), mix(vec3(0.3, 0.95, 0.9), vec3(1.0, 0.32, 0.62), step(0.5, fract(vFl.z / 120.0))), step(0.5, fract(vFl.z / 60.0 + 0.25)));
+          outgoingLight += (paint + 0.03) * neon * edge * 0.9;
+          float beam = step(uSize.x - 4.0, abs(vFl.x)) * step(abs(vFl.x), uSize.x + 16.0) * step(-uSize.y - 30.0, vFl.z) * step(vFl.z, 30.0);
+          float pair = pow(0.5 + 0.5 * cos((vFl.z - 30.0) * 6.2831853 / 11.5), 6.0) * step(0.3, fract(floor((vFl.z - 30.0) / -11.5 + 0.5) * 0.37));
+          outgoingLight += (paint + 0.05) * vec3(1.3, 1.15, 0.85) * beam * pair * smoothstep(uSize.x - 4.0, uSize.x + 12.0, abs(vFl.x)) * 1.3;
           // Behind each end line: headlights across the ground, and the wall's lamps.
           float past = max(-(vFl.z + uSize.y + 30.0), vFl.z - 30.0);
           float ends = step(0.0, past) * exp(-past * 0.035) * smoothstep(uSize.x + 70.0, uSize.x + 10.0, abs(vFl.x));
-          outgoingLight += (paint + 0.03) * vec3(1.15, 0.98, 0.72) * ends * 1.1;
+          outgoingLight += (paint + 0.03) * vec3(1.15, 0.98, 0.72) * ends * 0.45;
           float fr = 0.14 + 0.5 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
           ${
             lite
@@ -494,9 +550,9 @@ export function make(
           float rip = 0.55 + 0.45 * sin(vFl.z * 0.6 + sin(vFl.x * 0.23) * 2.0);
           vec3 tube = mix(vec3(0.25, 0.94, 0.88), vec3(1.0, 0.3, 0.6), 0.5 + 0.5 * sin(hit.x * 0.05));
           // (Held down: from low and flat, as the touchdown shot is, six lamps would wash the whole lot white.)
-          vec3 sheen = vec3(1.0, 0.9, 0.7) * min(streak, 0.5) * 2.4;
+          vec3 sheen = vec3(1.0, 0.9, 0.7) * min(streak, 0.5) * 0.7;
           sheen += (vec3(1.0, 0.72, 0.36) * smoothstep(0.5, 3.0, hit.y) * smoothstep(10.0, 5.0, hit.y) * 0.7 + tube * smoothstep(9.0, 12.0, hit.y) * smoothstep(17.0, 13.0, hit.y) * 0.8) * rip * step(0.0, run);
-          outgoingLight += sheen * fr * (0.2 + 0.8 * wet) * (0.45 + 0.55 * sun);`
+          outgoingLight += sheen * fr * (0.04 + 0.7 * wet) * (0.45 + 0.55 * sun);`
           }
           float out2 = max(length(vFl.xz - vec2(0.0, -uSize.y * 0.5)) - uSize.y * 0.5 - 150.0, 0.0);
           outgoingLight = mix(outgoingLight, vec3(${(NIGHT_HAZE.r * 0.5).toFixed(3)}, ${(NIGHT_HAZE.g * 0.5).toFixed(3)}, ${(NIGHT_HAZE.b * 0.5).toFixed(3)}), 1.0 - exp(-out2 * 0.004));
@@ -541,7 +597,7 @@ export function make(
   g.add(ground);
 
   // ── what stands on it ──
-  const paints = ["#d8d2c2", "#b23a48", "#2f6f6a", "#4a4a7a", "#8a8298", "#3a6a8a", "#c98a3a"];
+  const paints = ["#a6adc2", "#86293a", "#22605f", "#353d78", "#5d627a", "#264f80", "#3c3f50"];
   /** Where somebody sits on a car: the spot, and which way he faces. */
   const seats: [number, number, number, number][] = [];
   const pics = new Sheet();
@@ -623,11 +679,18 @@ export function make(
     }
   }
   for (const f of floods) {
-    box(hard, 1, f[1], 1, steel, f[0], f[1] / 2, f[2], { r: 0.25 });
-    box(lamp, 0.4, 2.4, 7, col("#fff2d6"), f[0] - Math.sign(f[0]) * 1.2, f[1] + 0.4, f[2], {
-      glow: true,
-    });
+    const s = Math.sign(f[0]);
+    box(hard, 0.9, f[1], 0.9, steel, f[0], f[1] / 2, f[2], { r: 0.25 });
+    box(hard, 3.2, 0.5, 0.5, steel, f[0] - s * 1.6, f[1], f[2], { r: 0.1 });
+    box(hard, 3, 1.3, 2.6, col("#8a90a8"), f[0] - s * 3.6, f[1], f[2], { r: 0.5 });
+    box(lamp, 2.6, 0.55, 2.2, col("#fff2d6"), f[0] - s * 3.6, f[1] - 0.85, f[2], { glow: true });
   }
+  // Phones held up here and there along the front, lit.
+  for (const s of [-1, 1])
+    for (let z = EZ - 3; z > -L - EZ; z -= 9 + rnd() * 16)
+      box(lamp, 0.16, 0.62, 0.44, col("#cfe4ff").multiplyScalar(0.8), s * (ROPE + 1.1), 5.6 + rnd() * 0.8, z, {
+        glow: true,
+      });
   // The far end: a road on legs across it and the town behind. The near end (the touchdown shot turns and looks at
   // it): a yard wall with the lot's name on it in bulbs, a food truck with its hatch lit, a few more fronts.
   for (let x = -H - 200; x <= H + 200; x += 62)
@@ -787,10 +850,10 @@ export function make(
     air.push(
       cones(
         floods.map((f) => ({
-          from: f,
-          to: [f[0] * 0.3, 0, f[2]] as [number, number, number],
-          r0: 2,
-          r1: 36,
+          from: [f[0] - Math.sign(f[0]) * 3.6, f[1] - 1, f[2]] as [number, number, number],
+          to: [f[0] * 0.82, 0, f[2]] as [number, number, number],
+          r0: 1.2,
+          r1: 11,
           c: col("#ffd9a0"),
         })),
         keep,
@@ -799,8 +862,8 @@ export function make(
       ),
     );
     const list: Parameters<typeof dots>[0] = floods.map((f) => ({
-      at: f,
-      size: 28,
+      at: [f[0] - Math.sign(f[0]) * 3.6, f[1] - 1, f[2]] as [number, number, number],
+      size: 11,
       kind: 0 as const,
       c: col("#ffe6c0").multiplyScalar(0.7),
     }));
@@ -863,8 +926,8 @@ export function make(
             [s * FENCE, 0.5 + r * H3, s > 0 ? p : q],
             H3,
             [(za - p) / 1.5, (r * H3) / 1.5, (za - q) / 1.5, ((r + 1) * H3) / 1.5],
-            tone.clone().multiplyScalar(0.8 + r * 0.067),
-            tone.clone().multiplyScalar(0.867 + r * 0.067),
+            tone.clone().multiplyScalar(0.42 + r * 0.04),
+            tone.clone().multiplyScalar(0.46 + r * 0.04),
           );
       }
     const lm = keep(
@@ -936,8 +999,12 @@ export function make(
   // (A longer field has more people along it: the ones drawn in detail are spread thinner, so the cost stays put.)
   const near = Math.max(13, Math.round(size.len / 3.5));
   const all: Person[] = [];
-  const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, farOne: boolean) => {
-    const [shirt, legs2] = dress(rnd, col("#e0a03a"), 0.12, 0.85);
+  const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, farOne: boolean, front = false) => {
+    // (A few strong colors, held dim, in little bunches: shapes a player stands out from, not a brown mix.)
+    const shirt = front && rnd() < 0.62
+      ? col(FRONT[Math.floor(rnd() * FRONT.length)]!)
+      : col(CROWD[Math.floor(Math.abs(z) / 9 + Math.abs(x) / 11 + (rnd() < 0.2 ? rnd() * 6 : 0)) % CROWD.length]!);
+    const legs2 = col("#171826");
     all.push({
       x,
       y,
@@ -945,7 +1012,7 @@ export function make(
       turn: turn + (rnd() - 0.5) * 0.5,
       shirt,
       legs: legs2,
-      k: 0.45 + rnd() * 0.55,
+      k: front ? 0.9 + rnd() * 0.5 : 0.45 + rnd() * 0.55,
       pose,
       size: 0.88 + rnd() * 0.24,
       far: farOne,
@@ -964,6 +1031,7 @@ export function make(
           -s * (Math.PI / 2),
           fenceOn && rnd() < 0.7 ? 2 : 0,
           i % near !== 0,
+          true,
         );
       z -= 0.8 + rnd() * 2.2;
     }
@@ -988,15 +1056,16 @@ export function make(
             turn,
             0,
             r > 0 || Math.round(x / 2.5) % 7 !== 0,
+            r === 0,
           );
   const people = new People(
     lite ? all.filter((_, i) => i % 2 === 0) : all,
     {
       key: new THREE.Vector4(0, 16, -6, 1),
-      keyC: col("#ffd2a0").multiplyScalar(1.6),
+      keyC: col("#cfd6ff").multiplyScalar(0.78),
       reach: 34,
-      shade: col("#1c1a30"),
-      rim: col("#e0a03a").multiplyScalar(0.3),
+      shade: col("#171a38"),
+      rim: col("#7f9cff").multiplyScalar(0.34),
       haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
       thick: 0.012,
       fade: [3.5, 10],
@@ -1029,7 +1098,12 @@ export function make(
   return {
     people,
     ownGround: true,
+    // Lower than the hour's, so every man throws a shadow long enough to see.
+    sun: [-34, 42, 26],
     dust: 0x8a8894,
+    play(x, z) {
+      u.uPlay.value.set(x, z);
+    },
     setKit(kit) {
       const key = `${kit.ez}|${kit.ezName}|${kit.own?.c}|${kit.own?.name}|${kit.oc}`;
       if (key === kitKey) return;
@@ -1092,3 +1166,6 @@ export function make(
   };
 }
 const EMBER = new THREE.Color(2.4, 0.9, 0.35);
+/** What the people watching wear: navy, wine, pale, teal, near-black, royal. */
+const FRONT = ["#c23b3b", "#e0a03a", "#2f9e8f", "#d8d4cc", "#4a74d8", "#b8559a"];
+const CROWD = ["#24346e", "#7a1f30", "#9a98a6", "#14605c", "#20202c", "#2f4fa0", "#20202c"];

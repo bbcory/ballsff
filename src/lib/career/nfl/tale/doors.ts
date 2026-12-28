@@ -3,6 +3,7 @@
  * A door that has nothing to do gives the save back as it was, so a late or a repeated answer can't break anything. Pure.
  *
  * arcade           this career was made with the arcade look
+ * last             he has said it: this season is his last
  * agent.signed     the story's agent takes the name of the one he signed with
  * begin            the friend and the fast sophomore are on the team (safe to call twice; scene 1 calls it as well)
  * friend.bond n    the teammate the world follows moves with the story's closeness (one point = ten)
@@ -67,6 +68,12 @@ function open(w: NflWorld, s: CareerSave, name: string, value: Say, facts: Fact[
   switch (name) {
     case "arcade":
       t.arcade = true;
+      t.mended = true;
+      return true;
+    case "last":
+      // (Said once, for good. Between two seasons it is the one to come.)
+      if (t.bye || w.stage !== "pro" || !w.pro) return false;
+      t.bye = { y: w.pro.league.season + (w.pro.phase === "decide" ? 1 : 0) };
       return true;
     case "friend.bond":
       if (!f) return false;

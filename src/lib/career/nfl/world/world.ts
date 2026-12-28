@@ -22,7 +22,7 @@ import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refres
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
 import { seatRoom } from "../tale/room";
@@ -309,7 +309,7 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     return;
   }
   if (todo === "c:next") {
-    if (opt === "declare" && canDeclare(col, w.short)) return declare(w, p, facts, notes);
+    if (opt === "declare" && canDeclare(col, w.short)) return declare(w, p, facts, notes, player);
     if (opt === "portal") {
       col.portal = portalOffers(w, p);
       facts.push({ k: "portal.in", t: "Entered the transfer portal" });
@@ -318,7 +318,7 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     }
     return nextCollegeYear(w, p, col.ab, facts, notes, player);
   }
-  if (todo === "c:declare") return declare(w, p, facts, notes);
+  if (todo === "c:declare") return declare(w, p, facts, notes, player);
   if (todo === "c:portal-pick") {
     if (!opt || opt === "stay") {
       delete col.portal;
@@ -353,14 +353,21 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
 }
 
 /** He declares: the league (and its real draft class) is set up now. */
-function declare(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
+function declare(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
   if (w.col) guysCollegeSeason(w, w.col, notes);
   delete w.pitch;
   w.stage = "predraft";
   w.pre = newPre();
   w.pre.showcase = showcaseGame(w);
   w.year = (w.col?.run.year ?? w.year) + 1;
-  facts.push({ k: "declare", t: "Declared for the draft" });
+  // (Nobody is drafted before his third year out of high school: a short school plays one season, and the others go by here.)
+  const by = w.short && w.tale?.mended && w.col ? Math.max(0, w.start + 4 - w.year) : 0;
+  if (by) {
+    w.year += by;
+    player.age = p.age + by;
+    notes.push(`${by === 1 ? "Another season" : "Two more seasons"} at ${school(w.col!.ab).name} went by. You're ${player.age}.`);
+  }
+  facts.push({ k: "declare", t: by ? "Declared for the draft after his third year of college" : "Declared for the draft" });
   facts.push({ k: "stage", v: "predraft", t: "Draft season" });
   buildLeague(w, p, notes);
 }
@@ -462,26 +469,27 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
+    if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
   }
   if (todo === "p:contract" && me) {
     done.push("contract");
     if (opt === "resign") {
-      const offer = resignOffer(save, me);
+      const offer = lastOne(w, resignOffer(save, me));
       if (offer) {
-        signMe(save, me, me.t, offer.years, agentApy(w, offer.apy));
-        facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} years` });
+        signMe(save, me, me.t, offer.years, agentApy(w, offer.apy), w.tale?.mended);
+        facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}` });
         return;
       }
     }
-    pro.offers = faOffers(save, me, w.seed).map((o) => ({ ...o, apy: agentApy(w, o.apy) }));
+    pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
     facts.push({ k: "freeagent", t: "Became a free agent" });
     return;
   }
   if (todo === "p:fa" && me) {
     const o = pro.offers?.find((x) => String(x.t) === opt);
     if (o) {
-      signMe(save, me, o.t, o.years, o.apy);
+      signMe(save, me, o.t, o.years, o.apy, w.tale?.mended);
       facts.push({ k: "team", v: save.teams[o.t]?.ab ?? "", t: `Signed with the ${save.teams[o.t]?.n}` });
       facts.push({ k: "contract", v: o.years, t: `${o.years}-year deal` });
     } else {

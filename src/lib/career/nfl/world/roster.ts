@@ -9,7 +9,7 @@ import { buildAttrs } from "@/lib/rebuild/ratings";
 import { POS_ATTRS, ovrFrom, archetypeFor, clampRating } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, FootballPos, Level } from "../../contract";
-import { openOverall } from "../../open";
+import { overallFor } from "../../open";
 import { withLift } from "../engine/me";
 import { tables } from "../engine/tables";
 import { clamp, madeUpName, rngFor } from "./util";
@@ -94,8 +94,8 @@ export function asEnginePlayer(p: CareerPlayer, team = 0): Player {
     dp: 0,
     h: "",
     e: "",
-    ovr: p.open ? openOverall(tables()[pos as FootballPos], p.now) : ovrFrom(pos, a),
-    pot: p.open ? openOverall(tables()[pos as FootballPos], p.ceil) : ovrFrom(pos, { ...a, ...Object.fromEntries(POS_ATTRS[pos].map((k) => [k, clampRating(p.ceil[k] ?? a[k] ?? 45)])) }),
+    ovr: p.open ? overallFor(tables()[pos as FootballPos], p, p.now) : ovrFrom(pos, a),
+    pot: p.open ? overallFor(tables()[pos as FootballPos], p, p.ceil) : ovrFrom(pos, { ...a, ...Object.fromEntries(POS_ATTRS[pos].map((k) => [k, clampRating(p.ceil[k] ?? a[k] ?? 45)])) }),
     dev: 2,
     arch: archetypeFor(pos, a),
     a,

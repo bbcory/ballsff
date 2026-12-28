@@ -9,6 +9,7 @@
  * What it keeps is one line of text in `tale.notes`: "base.season".
  */
 import type { CareerSave, SeasonLine, Stage } from "../contract";
+import type { Scene } from "../story/types";
 import type { Moment, TalePack, TaleState } from "./types";
 
 // ---------------------------------------------------------------- the chapters
@@ -64,10 +65,14 @@ declare module "./types" {
     tag?: Tag;
     /** Ids of today's scenes that tell the same thing: quiet for a while once this one has played. */
     hush?: readonly string[];
+    /** What a career ends on: on its last day it is the last thing, and one more than usual may come before it. */
+    closes?: true;
   }
   interface TalePack {
     /** How much of the league season has gone by, 0 to 1, also while he can't play. Left out: by his own games. */
     part?: (save: CareerSave) => number | undefined;
+    /** One of today's scenes that can't be true now, or belongs to another career: it waits. Left out: none. */
+    aside?: (scene: Scene, save: CareerSave) => boolean;
   }
 }
 const list = <T,>(v: T | readonly T[] | undefined): readonly T[] => (v === undefined ? [] : Array.isArray(v) ? (v as readonly T[]) : [v as T]);

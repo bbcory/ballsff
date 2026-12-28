@@ -110,7 +110,38 @@ export const openOverall = (t: BuilderTable, r: Ratings) => clamp(Math.round(rol
  * A player's overall, the one number for him everywhere: the screen, the depth chart, the draft, contracts and awards. Somebody made in the open
  * builder is judged by his role; everybody else by the league's formula, as always.
  */
-export const overallFor = (t: BuilderTable, p: { open?: true | undefined }, r: Ratings): number => (p.open ? openOverall(t, r) : t.overall(r));
+export function overallFor(t: BuilderTable, p: { open?: true | undefined; ceil?: Ratings; norm?: number | undefined; base?: number | undefined; marks?: string[] | undefined }, r: Ratings): number {
+  if (!p.open) return t.overall(r);
+  const marks = new Set(p.marks ?? []).size;
+  const [worth, norm] = [roleOf(t, r).overall, p.norm ?? openNorm(t, p.ceil ?? r)];
+  // Every build starts at 60 (Cory, Dec 28, 2026: "builds should start at 60 no matter what"): what he was worth on his first day is 60, his ceilings 95.
+  const v = p.base === undefined ? scaled(t, worth, norm) : START + ((worth - p.base) * (TOP - START)) / Math.max(1, norm - p.base);
+  return clamp(Math.round(v) + marks, 25, Math.min(99, TOP + marks));
+}
+/** What every build made here is on his first day. */
+export const START = 60;
+
+/*
+ * Every finished build is a 95 (Dec 28, 2026, Cory: "exactly like 2K20: the build will always end up being a 95"). What his ceilings were
+ * worth the day he was made is his own measure (`norm`, kept on him): at them he is 95, a blank player is what a blank player is, and
+ * everything between is a straight line. So the number says how far along his own build he is. The four above 95 are his marks, one each.
+ * (Players made from the evening of Dec 28 also keep `base`, their worth on day one, and that is 60 for everybody.)
+ */
+/** What his ceilings are worth to the role he fits best: his build's own measure. */
+export const openNorm = (t: BuilderTable, ceil: Ratings): number => roleOf(t, ceil).overall;
+const floors = new WeakMap<BuilderTable, number>();
+const floorOf = (t: BuilderTable): number => floors.get(t) ?? (floors.set(t, roleOf(t, {}).overall), floors.get(t)!);
+const scaled = (t: BuilderTable, worthNow: number, norm: number, top = TOP): number => {
+  const lo = floorOf(t);
+  return lo + ((worthNow - lo) * (top - lo)) / Math.max(1, norm - lo);
+};
+/** In the builder: 95 once every point is spent, and on the way there as far as his points have gone. */
+export function openShown(t: BuilderTable, b: Build): number {
+  if (!canSpend(t, b)) return TOP;
+  return Math.min(TOP - 1, Math.round(START + (TOP - START) * clamp(openSpent(t, b.ceil, b.pie) / openPool(t), 0, 1)));
+}
+/** In the builder: what he is on his first day, on the same scale as `openShown`. */
+export const openYoung = (_t: BuilderTable, _b: Build, _start: Ratings): number => START;
 
 // ---------------------------------------------------------------- points
 
@@ -207,10 +238,23 @@ export function openPie(t: BuilderTable, b: Build, pie: Pie): Build {
 export function openSet(t: BuilderTable, b: Build, k: string, to: number): Build {
   const from = b.ceil[k] ?? BOTTOM;
   let v = clamp(Math.round(to), BOTTOM, openMax(t, b.body, k));
-  const top = Math.max(topOf(b), openOverall(t, b.ceil));
-  const can = (x: number) => costOf(t, k, x, b.pie) - costOf(t, k, from, b.pie) <= openLeft(t, b) && openOverall(t, { ...b.ceil, [k]: x }) <= top;
+  // (Dec 28, 2026: his points are the only limit now. Every finished build is a 95, so there is no top to run into: `overallFor`.)
+  const can = (x: number) => costOf(t, k, x, b.pie) - costOf(t, k, from, b.pie) <= openLeft(t, b);
   while (v > from && !can(v)) v--;
   return { ...b, ceil: whole(t, { ...b.ceil, [k]: v }, b.body) };
+}
+
+/** Every point has to be spent (Dec 28, 2026). Whatever "spend for me" left over goes on the cheapest rating that still takes one, until none does. */
+export function openFinish(t: BuilderTable, b: Build): Build {
+  let next = b;
+  for (let i = 0; i < 2000 && canSpend(t, next); i++) {
+    const k = know(t).attrs
+      .filter((x) => openSet(t, next, x, (next.ceil[x] ?? BOTTOM) + 1).ceil[x]! > (next.ceil[x] ?? BOTTOM))
+      .sort((x, y) => priceOf(t, x, (next.ceil[x] ?? BOTTOM) + 1, next.pie) - priceOf(t, y, (next.ceil[y] ?? BOTTOM) + 1, next.pie))[0];
+    if (!k) break;
+    next = openSet(t, next, k, (next.ceil[k] ?? BOTTOM) + 1);
+  }
+  return next;
 }
 
 /** A new body: anything it can't hold comes down to what it can, and those points are his again. */
@@ -227,13 +271,10 @@ export function limitsMoved(t: BuilderTable, from: Body, to: Body): { up: { k: s
 
 /** Spends what is left for one role: always the point that gives it the most for its price. */
 export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
-  const { attrs, step } = know(t);
-  // (His overall is only looked at again once it could have reached the top.)
-  let safe = 0;
+  const { attrs } = know(t);
   const ceil: Ratings = Object.fromEntries(attrs.map((k) => [k, b.ceil[k] ?? BOTTOM]));
   const max = Object.fromEntries(attrs.map((k) => [k, openMax(t, b.body, k)]));
   let have = openPool(t) - openSpent(t, ceil, b.pie);
-  const top = topOf(b);
   for (;;) {
     let [pick, rate, price] = ["", 0, 0];
     for (const k of attrs) {
@@ -244,14 +285,6 @@ export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
     }
     if (!pick) break;
     ceil[pick]!++;
-    const now = safe-- > 0 ? 0 : openOverall(t, ceil);
-    if (now && now <= top) safe = Math.floor((top - now) / step) - 1;
-    if (now > top) {
-      // Not this one any more; another may still take the points without passing the builder's top.
-      ceil[pick]!--;
-      max[pick] = ceil[pick]!;
-      continue;
-    }
     have -= price;
   }
   return { ...b, ceil: whole(t, ceil, b.body) };

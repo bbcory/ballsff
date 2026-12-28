@@ -166,10 +166,12 @@ export class PlayerView {
   }
   private report: Watched | null = null;
   /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
-  async snap(v: ViewOf, shot: Shot, near = 1): Promise<string | null> {
+  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number): Promise<string | null> {
     await this.show(v);
     if (this.dead || !this.rig) return null;
     this.look(shot);
+    if (turn !== undefined) this.turnTo = turn;
+    this.nod = turn === undefined ? 0 : 0.11;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [this.to[0], this.to[1] * near], 1, 0];
     this.to = [...this.at];
     // (Twice: the first settles his pose and puts his head where the camera looks for it.)
@@ -270,7 +272,7 @@ export class PlayerView {
     return !this.dead && this.cast.has(who);
   }
   /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
-  turnOf(who: string): Talker | null {
+  turnOf(who: string, turn?: number): Talker | null {
     const c = this.cast.get(who);
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
@@ -278,6 +280,7 @@ export class PlayerView {
     // (A child stands small, as in the still picture: people.ts.)
     this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
     this.look("body");
+    if (turn !== undefined) this.turnTo = turn;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
     return c.talker;
@@ -384,6 +387,8 @@ export class PlayerView {
   }
   private fresh = true;
   private pose = new Drive();
+  /** His chin down by this much, for somebody who looks at another and not over his head. */
+  private nod = 0;
   /** At ease: the recorded stand, breathing, looking about a little. */
   private stand(dt: number) {
     const ath = this.rig?.body;
@@ -393,7 +398,7 @@ export class PlayerView {
     if (this.talker) return this.talker.frame(dt);
     const d = this.pose;
     d.look = 0.55;
-    d.head.setFromEuler(_eu.set(0.05 + Math.sin(t * 1.5) * 0.01, Math.sin(t * 0.37) * 0.12, 0));
+    d.head.setFromEuler(_eu.set(0.05 + this.nod + Math.sin(t * 1.5) * 0.01, Math.sin(t * 0.37) * 0.12, 0));
     // Arms a little off his sides, so sleeves and gloves show.
     d.chest.setFromEuler(_eu.set(-0.02 + Math.sin(t * 1.5) * 0.012, 0, 0));
     d.arms = [0.8, 0.8];

@@ -27,6 +27,8 @@ for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arca
 localStorage.setItem("bb-arcade", q.get("arcade") === "0" ? "0" : "1");
 // (night=1: the Shore after dark.)
 if (q.get("night")) setParkNight(true), setParkCourt("shore", !!q.get("lite"));
+// (The place itself: the Cage's one on one wears the boss's name, "Him". Arcade off has no place.)
+else if (q.get("place") && q.get("arcade") !== "0") setParkCourt(q.get("place") as "cage", !!q.get("lite"), { name: "Him", ab: "HIM", c: "#c22f2f", c2: "#f4e3c1" });
 // (The arcade players: Park is arcade only.)
 await Promise.all([loadAthletes("nba"), courtMod.arcadeReady(), loadHero(1), loadHero(2)]);
 const names = [
@@ -179,6 +181,10 @@ for (const [k, stop] of (q.get("at") ?? "3").split(",").filter(Boolean).entries(
   else if (stop === "win") {
     court.win();
     for (let i = 0; i < 150; i++) step(i === 149);
+  } else if (stop === "air") {
+    // (The first time a man is well off the floor: a shot, a lay-up, a dunk.)
+    for (let i = 0; i < 60 * 200 && !sim.ents.some((e) => e.jump > 1.6); i++) step(false);
+    for (let j = 0; j < num("after", 4); j++) step(j === num("after", 4) - 1);
   } else {
     for (let i = 0; i < 60 * 400; i++) {
       const hit = step(false).some(
@@ -192,6 +198,14 @@ for (const [k, stop] of (q.get("at") ?? "3").split(",").filter(Boolean).entries(
       break;
     }
   }
+  // (near=1: close on the two men where they are now. film=1: two more frames of play and its picture, for whoever is filming.)
+  if (q.get("near")) {
+    const rigs = (court as unknown as { rigs: { root: THREE.Object3D }[] }).rigs;
+    const mid = rigs[0]!.root.position.clone().add(rigs[1]!.root.position).multiplyScalar(0.5);
+    court.view([mid.x + 3, q.get("at") === "air" ? 11 : 9.5, mid.z + (q.get("at") === "air" ? 27 : 19)], [mid.x, q.get("at") === "air" ? 5.8 : 3.6, mid.z]);
+    step(true);
+  }
+  Object.assign(window, { film: () => (step(false), step(true), cv.toDataURL("image/jpeg", 0.92)) });
   stats[name + k] = { calls: info.render.calls, triangles: info.render.triangles };
   if (!q.get("noshot")) await shot(name + k);
 }

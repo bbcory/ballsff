@@ -12,6 +12,9 @@
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
+import { finish } from "@/components/rebuild/athlete/finish";
+import { sway } from "@/components/rebuild/athlete/sway";
 import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -879,7 +882,7 @@ export class Court3D {
     sun.layers.enableAll();
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
-    sun.shadow.radius = 2.5;
+    sun.shadow.radius = 3.5;
     const sc = sun.shadow.camera;
     sc.left = sc.bottom = -36;
     sc.right = sc.top = 36;
@@ -1342,7 +1345,10 @@ export class Court3D {
     r.setRenderTarget(rt);
     r.setClearColor(0x000000);
     r.clear();
+    // (Only the foot of each man is wanted in the wood: athlete/edge.ts.)
+    EDGE.uFade.value = this.arc ? 0.38 : 0;
     r.render(this.scene, c);
+    EDGE.uFade.value = 0;
     r.setRenderTarget(null);
     r.setClearColor(this.arc ? 0x0b0a24 : 0x07090d);
     this.scene.fog = fog;
@@ -1404,6 +1410,9 @@ export class Court3D {
         this.scene.add(rig.root, rig.blob);
         this.rigs[i] = rig;
       };
+      // (Cloth, skin and shoes: athlete/finish.ts. Not for a phone that is already being spared.)
+      // (And hems and long hair that come along a moment later: athlete/sway.ts.)
+      if (arcadeOn() && !this.lite) (finish(rig.root), (rig.sway = sway(rig.root)));
       // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
       if (!old || !arcadeOn()) return enter();
       const come = (this.coming[i] = { rig });
@@ -2414,6 +2423,7 @@ export class Court3D {
       else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);
       if (big) a?.shout(ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
+      if (home(ev.e) && (ev.kind === "dunk" || (sim.game && sim.gclock < 60)) && a && "surge" in a) a.surge();
     } else if (ev.k === "block") {
       this.punch = 0.7;
       if (this.rigs[ev.by]?.wild && ev.how !== "pin") {
@@ -2422,6 +2432,7 @@ export class Court3D {
       }
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
+      if (home(ev.by) && a && "surge" in a) a.surge();
       // (Told what it was, and to a man who was told he was going up for it: his own jump has the rest of it, and so has the man he did it to.)
       const how = (ev as { how?: string }).how ?? (this.rigs[ev.by]?.knocking ? "swat" : undefined);
       if (how && this.rigs[ev.by]?.risen(how, ev.n)) this.rigs[ev.e]?.act("blocked", this.ball.position, how, ev.n);
@@ -2883,6 +2894,7 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
+      this.rigs[i]!.sway?.step(dt, this.snap);
     }
     this.showGuest(sim, cx);
 
@@ -3290,10 +3302,11 @@ export class Court3D {
     });
 
     if (this.arena) {
-      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.staged ? { show: this.staged.down, late: false, hush: false, run: false } : this.moodOf(sim, me) });
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, tick: this.staged ? dt : 2 * dt, mood: this.staged ? { show: this.staged.down, late: false, hush: false, run: false } : this.moodOf(sim, me) });
       // (The one light on the men stays up while the building's go down.)
       if (this.staged) this.sun.intensity = Math.max(this.sun.intensity, 3.1 * this.staged.men);
-      else this.arena.tick(dt, this.clock);
+      // (In arcade play the building is ticked once, above, twice as far: it has always moved at that pace, having been ticked twice.)
+      else if (!this.arc) this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
         this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);

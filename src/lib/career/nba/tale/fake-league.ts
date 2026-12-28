@@ -58,6 +58,8 @@ export function turn(s: CareerSave, rng: Rng) {
   const me = w.lg.players[0], him = w.lg.players[1], t = w.tale as any, kind = (s.seed + w.season) % 5, good = kind === 0 ? 0.25 : kind === 1 ? 0.75 : kind === 2 ? 0.12 : 0.5;
   let age = s.player.age, game: any;
   w.wk++;
+  // (Now and then he stops on the very night of the farewell.)
+  if (s.tale?.seen["nba.lastone.speech"] && !s.tale.seen["nba.lastone.lid"] && rng.next() < 0.3) (w.stage = "retired"), ((w as any).hof = { in: false, pct: 10, pts: 0 });
   if (w.wk === -8) file("season.over");
   if (w.pro.ph === "camp") {
     if (w.wk > 4) {

@@ -10,7 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, canSpend, forIdle, isIdle, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, canSpend, openFinish, forIdle, isIdle, limitsMoved, openBody, openMax, openPie, openShown, openYoung, overallFor, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesFor, doesWhat, gemsOf, marksOf, moveSays, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -37,23 +37,23 @@ const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Him, his number and his name. The number and the name come from what he has bought so far. */
 export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, today, children }: {  /** Somebody already playing: his ratings today. */ today?: Ratings | undefined; table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
-  const ovr = openOverall(t, b.ceil);
-  const best = useMemo(() => Math.max(ovr, openBest(t, b.body, b.cap, b.pie)), [t, b.body, b.cap, b.pie, ovr]);
-  const young = useMemo(() => openOverall(t, today ?? t.start(b, 17)), [t, b, today]);
-  const { name } = openName(t, b);
+  const ovr = openShown(t, b);
+  const done = !canSpend(t, b);
+  const young = useMemo(() => (today ? overallFor(t, { open: true, ceil: b.ceil }, today) : openYoung(t, b, t.start(b, 17))), [t, b, today]);
+  const { name, rare } = openName(t, b);
   return (
     <div className="cr-mk-stand">
       <Figure player={who} colors={colors} turn={turn} {...(stage ? { stage } : {})} className="cr-mk-man" />
       {!plain && (
         <div className="cr-mk-who">
-          <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}. ${today ? "Now he is" : "He starts at"} ${young}.`}>
+          <p aria-label={`${ovr} overall when he's grown${done ? "" : ", 95 once every point is spent"}. ${today ? "Now he is" : "He starts at"} ${young}.`}>
             <b>{ovr}</b>
             <span>
               {" "}
               <small>
                 {today ? "Now" : "Starts at"} {young},
                 <br />
-                can become {ovr}
+                {done ? "grows into 95" : "95 when spent"}
               </small>
             </span>
           </p>
@@ -65,6 +65,7 @@ export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, t
               </Fragment>
             ))}
           </h2>
+          {rare && <em className="cr-mk-rare">Rare build</em>}
         </div>
       )}
       {children}
@@ -230,8 +231,11 @@ interface RowProps {
   tint: string;
   left: number;
   onSet: (k: string, v: number) => void;
+  /** He is on this one: it spells out what it does. */
+  on: boolean;
+  onActive: (k: string) => void;
 }
-const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet }: RowProps) {
+const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet, on, onActive }: RowProps) {
   const v = b.ceil[k] ?? BOTTOM;
   const max = openMax(t, b.body, k);
   const name = t.attrName[k] ?? k;
@@ -250,6 +254,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
       taps.current.pop();
       return onSet(k, last.from);
     }
+    if (!on) onActive(k);
     const to = up ? tapUp(t, b, k) : tapDown(t, b, k);
     if (to === v) return;
     if (last?.to !== v) taps.current = [];
@@ -258,12 +263,13 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
   };
   const also = next ? Object.entries(next.also)[0] : undefined;
   const does = doesFor(t, b, k);
+  const price = buys.now > buys.usual ? "cheap" : buys.now < buys.usual ? "dear" : undefined;
   return (
-    <li className="cr-op-row" style={{ "--c": tint, "--v": at(v), "--max": at(max) } as CSSProperties}>
-      <p className="cr-op-name">
+    <li className="cr-op-row" data-on={on ? "1" : undefined} style={{ "--c": tint, "--v": at(v), "--max": at(max) } as CSSProperties}>
+      <button type="button" className="cr-op-name" aria-expanded={on} aria-label={`${name} ${v}. ${on ? "Hide" : "Show"} what it does`} onClick={() => (haptic("light"), onActive(on ? "" : k))}>
         {name} <b>{v}</b>
-        <small>{does}</small>
-      </p>
+        <span data-price={price}>{v >= max ? (max < 99 ? `Size limit ${max}` : "Maxed") : `+${buys.now} a point`}</span>
+      </button>
       <div className="cr-op-slide">
         <button type="button" aria-label={`${name} down one`} disabled={v <= BOTTOM} onClick={() => tap(false)}>
           <Minus aria-hidden />
@@ -285,6 +291,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
               const to = Number(e.target.value);
               if (gems?.tiers.some((x) => v < x !== to < x)) haptic("light");
               if (gem !== null) setGem(null);
+              if (!on) onActive(k);
               onSet(k, to);
             }}
           />
@@ -293,57 +300,49 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
           <Plus aria-hidden />
         </button>
       </div>
-      <p className="cr-op-next">
-        <span>
-          {gem !== null && gems ? (
-            <>
-              <b>{gems.tiers[gem]! <= v ? "Yours:" : `At ${gems.tiers[gem]}:`}</b> {RARITIES[gem]} {gems.name}. {gems.note}
-            </>
-          ) : next ? (
+      {gem !== null && gems ? (
+        <p className="cr-op-next">
+          <b>{gems.tiers[gem]! <= v ? "Yours:" : `At ${gems.tiers[gem]}:`}</b> {RARITIES[gem]} {gems.name}. {gems.note}
+        </p>
+      ) : on ? (
+        <p className="cr-op-next">
+          {does}.{" "}
+          {next ? (
             <>
               <b>{next.at - v} more:</b> {next.label}
-              {also && ` (and ${also[1]} ${low(t.attrName[also[0]] ?? also[0])})`}
+              {also && ` (and ${also[1]} ${low(t.attrName[also[0]] ?? also[0])})`}.
             </>
-          ) : v >= max ? (
-            "As high as his size lets it"
-          ) : (
-            "Nothing more to open here"
-          )}
-        </span>
-        {v < max && (
-          <span>
-            1 point adds <b data-cheap={buys.now > buys.usual ? "1" : undefined}>{buys.now}</b>
-            {buys.now !== buys.usual && <i>(usually {buys.usual})</i>}
-          </span>
-        )}
-      </p>
+          ) : v >= max ? null : (
+            "Nothing more to open here."
+          )}{" "}
+          {price === "cheap" ? "Cheap for him: it's in a big slice of his pie." : price === "dear" ? "Costs him extra: it's in a small slice of his pie." : null}
+          {max < 99 && ` His size stops it at ${max}.`}
+        </p>
+      ) : null}
     </li>
   );
 });
 
 export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, foot, said }: StepProps & { foot: ReactNode; /** What the last change did, from played games. */ said?: ReactNode }) {
-  const [pick, setPick] = useState(false);
-  const list = useRef<HTMLUListElement>(null);
   const groups = useMemo(() => [...t.pies.skill.map((s, i) => ({ k: s.k, name: s.name, attrs: s.attrs.filter((k) => !isIdle(t, k)), tint: color(i) })), { k: "legs", name: "Body", attrs: t.pies.body.flatMap((s) => s.attrs), tint: "var(--primary)" }], [t]);
+  /** One group is open at a time; the others show their numbers on one line. (Dec 28, 2026: the page was seven screens long.) */
+  const [open, setOpen] = useState(groups[0]!.k);
+  /** The rating he is on: only that one spells out what it does. */
+  const [active, setActive] = useState("");
   const left = pointsLeft(t, b);
   const now = useRef(b);
   now.current = b;
-  // (One function for every row, so moving one doesn't draw the other twenty again.)
+  // (One function for every row, so moving one doesn't draw the others again.)
   const set = useRef((k: string, v: number) => {
     const next = openSet(t, now.current, k, v);
     if (next.ceil[k] !== now.current.ceil[k]) onBuildRef.current(next);
   }).current;
   const onBuildRef = useRef(onBuild);
   onBuildRef.current = onBuild;
-  const jump = (k: string) => {
-    setPick(false);
-    haptic("light");
-    list.current?.querySelector(`[data-group="${k}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
   return (
     <Step
       at="ratings"
-      why={left > 0 && !canSpend(t, b) ? "That's the most anyone starts out with. The rest he earns in games." : "Spend points anywhere. The gems are badges, extras he can use in games. Tap one to read it."}
+      why={left > 0 ? "Spend every point. All of them spent makes him a 95, so where they go decides what kind of 95." : "Every point is spent: he grows into a 95. Take points back and move them until he's the player you want."}
       him={<Him table={t} build={b} who={who} colors={colors} />}
       foot={foot}
       wide={
@@ -351,43 +350,37 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
           <p className="cr-op-left">
             <b>{left}</b> {left === 1 ? "point" : "points"} left
             {left > 0 && canSpend(t, b) && (
-              <button type="button" onClick={() => (haptic("medium"), onBuild(fillRest(t, b)))}>
+              <button type="button" onClick={() => (haptic("medium"), onBuild(openFinish(t, fillRest(t, b))))}>
                 Spend for me
               </button>
             )}
-            <button type="button" aria-haspopup="dialog" onClick={() => setPick(true)}>
-              Jump to <ChevronDown aria-hidden />
-            </button>
           </p>
           {said}
         </>
       }
     >
-      <ul className="cr-op-rows" ref={list}>
+      <ul className="cr-op-rows">
         {groups.map((g) => (
           <Fragment key={g.k}>
             <li className="cr-op-group" data-group={g.k} style={{ "--c": g.tint } as CSSProperties}>
-              {g.name}
+              <button type="button" aria-expanded={open === g.k} onClick={() => (haptic("light"), setActive(""), setOpen(open === g.k ? "" : g.k))}>
+                <b>{g.name}</b>
+                {open !== g.k && (
+                  <span>
+                    {g.attrs.map((k) => (
+                      <i key={k} data-hi={(b.ceil[k] ?? BOTTOM) >= 88 ? "1" : undefined} data-lo={(b.ceil[k] ?? BOTTOM) <= 62 ? "1" : undefined}>
+                        {SHORT[t.attrName[k] ?? k] ?? t.attrName[k] ?? k} <em>{b.ceil[k] ?? BOTTOM}</em>
+                      </i>
+                    ))}
+                  </span>
+                )}
+                <ChevronDown aria-hidden />
+              </button>
             </li>
-            {g.attrs.map((k) => (
-              <Row key={k} table={t} engine={engine} build={b} k={k} tint={g.tint} left={left} onSet={set} />
-            ))}
+            {open === g.k && g.attrs.map((k) => <Row key={k} table={t} engine={engine} build={b} k={k} tint={g.tint} left={left} onSet={set} on={active === k} onActive={setActive} />)}
           </Fragment>
         ))}
       </ul>
-      {pick && (
-        <Sheet title="Jump to" onClose={() => setPick(false)}>
-          <div className="cr-op-jump">
-            {groups.map((g) => (
-              <button key={g.k} type="button" onClick={() => jump(g.k)} style={{ "--c": g.tint } as CSSProperties}>
-                <i aria-hidden />
-                {g.name}
-                <small>{g.attrs.map((k) => low(t.attrName[k] ?? k)).join(", ")}</small>
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
     </Step>
   );
 }
@@ -500,7 +493,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
     <div className="cr-op-card" data-me={me ? "1" : undefined}>
       <small>{label}</small>
       <p>
-        <b>{openOverall(t, x.ceil)}</b>
+        <b>{openShown(t, x)}</b>
         <PieChart slices={t.pies.skill} cut={pieShown(t, x).skill} label="His skills" />
       </p>
       <Figure player={{ ...who, body: x.body }} colors={colors} className="cr-op-card-man" />
@@ -702,7 +695,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
   // What he became, not only what he set out to be: his pies made things cheap, his points decided.
   const became = useMemo(() => pieShown(t, b), [t, b]);
   const [main, second] = skillsOf(t, b.ceil, b.pie);
-  const { name } = openName(t, b);
+  const { name, rare, note } = openName(t, b);
   /** The best badges his ratings and size allow: what he is built for, not what he has yet. */
   const badges = useMemo(
     () =>
@@ -727,10 +720,10 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
         <Figure player={who} colors={colors} className="cr-mk-man" />
         <div className="cr-mk-who">
           <p>
-            <b>{openOverall(t, b.ceil)}</b>
+            <b>{openShown(t, b)}</b>
           </p>
           <small>
-            Starts at {openOverall(t, t.start(b, 17))}, can become {openOverall(t, b.ceil)}
+            Starts at {openYoung(t, b, t.start(b, 17))}, grows into {openShown(t, b)}
           </small>
           <h2 data-long={long(name)}>
             {name.split(" ").map((w, i) => (
@@ -743,6 +736,8 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
           <small>
             {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" ? `, ${feet(b.body.arm)} wingspan` : `, ${b.body.arm}" arms`}
           </small>
+          {rare && <em className="cr-mk-rare">Rare build</em>}
+          <p className="cr-mk-note">{note}</p>
         </div>
       </div>
       <div className="cr-mk-side">
