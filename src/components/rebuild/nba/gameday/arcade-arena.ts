@@ -1591,7 +1591,8 @@ export class ArcadeArena {
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
     const rm = this.o.room;
-    rm.uHouse.value = 1 - u.dark.value * 0.86;
+    // (The stands sit in the dusk, so the floor is the bright thing in the room.)
+    rm.uHouse.value = (1 - u.dark.value * 0.86) * 0.27;
     rm.uCourt.value = 1 - md.show * 0.74;
     rm.uCall.value = ease(rm.uCall.value, this.call ? 1 : 0, 8);
     rm.uBoard.value
@@ -1639,8 +1640,8 @@ export class ArcadeArena {
         0,
         this.ball.y,
       );
-    this.beamU.k.value = 0.24 + L * 0.05 + s * 0.12 + u.dark.value * 0.16;
-    this.beamU.back.value = 0.5 + L * 0.12 + s * 0.2 + u.dark.value * 0.18;
+    this.beamU.k.value = 0.08 + L * 0.05 + s * 0.12 + u.dark.value * 0.16;
+    this.beamU.back.value = 0.16 + L * 0.12 + s * 0.2 + u.dark.value * 0.18;
     const zb = this.end ? 2 * MID + 13.2 : -13.2;
     for (let i = 0; i < 4; i++) {
       const x = [-30, -13, 13, 30][i]!;

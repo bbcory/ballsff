@@ -101,14 +101,14 @@ export class ArcadeSet {
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
     this.key = key;
     key.color.set("#fff1d6");
-    key.intensity = 3.1;
+    key.intensity = 3.5;
     const sky = new THREE.HemisphereLight(0x9aa6ff, 0xffb27a, 1.6);
     sky.layers.enableAll();
     this.sky = sky;
     scene.add(sky);
     for (const [c, i] of [
-      ["#bcd0ff", 2.6],
-      ["#ffd2f0", 1.9],
+      ["#bcd0ff", 4.3],
+      ["#ffd2f0", 3.2],
     ] as const) {
       const l = new THREE.DirectionalLight(mixed(new THREE.Color(c), k.glow, 0.12), i);
       l.layers.enableAll();
@@ -129,7 +129,7 @@ export class ArcadeSet {
     c.fillRect(0, 0, 64, 64);
     o.shadow.map = this.keep(new THREE.CanvasTexture(cv));
     o.shadow.color.set("#1c0c33");
-    o.shadow.opacity = 0.62;
+    o.shadow.opacity = 0.82;
     o.shadow.needsUpdate = true;
   }
 
@@ -155,7 +155,7 @@ export class ArcadeSet {
     this.arena.tick(dt, clock);
     // The show before the tip: the players are shapes with bright edges until the lights come up.
     const on = this.light.uCourt.value;
-    this.key.intensity = 3.1 * on;
+    this.key.intensity = 3.5 * on;
     this.sky.intensity = 1.6 * (0.25 + 0.75 * on);
     this.light.uPlay.value.set(s.x * 0.5, s.z);
     this.light.uLoud.value = this.arena.noise;
