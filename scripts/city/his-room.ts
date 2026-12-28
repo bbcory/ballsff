@@ -351,6 +351,162 @@ export async function hisRoom(host: HTMLElement, out: () => void, night: boolean
   };
 }
 
-/** For walking about in it (his-walk.ts): the three pieces with where their things are, and the career played last. */
-export const roomPieces = pieces;
+// ── the room to walk about in ───────────────────────────────────────────
+// How it looks, and where its things stand. Walking, the camera, the door and the taps are elsewhere (your-place.ts). Feet; the
+// middle of the floor is (0, 0), the door is in the +z wall.
+export interface Place {
+  group: THREE.Group;
+  /** What a tap can ask about: `x`, `z` where one stands to look at it, `y` how high it is. */
+  spots: { x: number; y: number; z: number; says: [string, string] }[];
+  /** Where his middle may be. */
+  bounds: { x0: number; x1: number; z0: number; z1: number };
+  /** What is in the way. */
+  boxes: { x0: number; x1: number; z0: number; z1: number }[];
+  /** Two places of five feet by five with nothing in them: career scenes play there. */
+  stands: [{ x: number; z: number }, { x: number; z: number }];
+  dispose(): void;
+}
+/** The town out of his window. */
+function view(night: boolean): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  [cv.width, cv.height] = [512, 384];
+  const c = cv.getContext("2d")!;
+  const sky = c.createLinearGradient(0, 0, 0, 250);
+  sky.addColorStop(0, night ? "#131c3d" : "#5aa9e0");
+  sky.addColorStop(1, night ? "#3b3a6a" : "#f6dcb4");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 512, 384);
+  c.fillStyle = night ? "#f3f0dc" : "#fff6d8";
+  c.beginPath();
+  c.arc(410, 70, 26, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = night ? "#2a3f66" : "#3fa7bd";
+  c.fillRect(0, 210, 512, 60);
+  // (The arena across the bay.)
+  c.fillStyle = night ? "#6d6a86" : "#d9a08a";
+  c.beginPath();
+  c.ellipse(350, 214, 92, 30, 0, Math.PI, 0);
+  c.fill();
+  c.fillStyle = night ? "#8fe0d8" : "#f6efe2";
+  c.fillRect(262, 208, 176, 6);
+  const roofs = night ? ["#2b2540", "#352a44", "#242a45"] : ["#e8735a", "#f3d9a8", "#c9785a"];
+  for (let i = 0; i < 11; i++) {
+    const x = i * 50 - 10, y = 246 + ((i * 37) % 60), w = 54;
+    c.fillStyle = roofs[i % 3]!;
+    c.fillRect(x, y, w, 384 - y);
+    c.fillStyle = night ? "#1b1a2c" : "#8a4a3a";
+    c.fillRect(x - 3, y - 7, w + 6, 9);
+    for (let row = 0; row < 3; row++)
+      for (let k = 0; k < 2; k++) {
+        c.fillStyle = night ? ((i + row * 2 + k) % 3 ? "#1a1830" : "#ffd27a") : "#3d6c86";
+        c.fillRect(x + 9 + k * 22, y + 14 + row * 32, 13, 19);
+      }
+  }
+  return cv;
+}
+export function buildPlace(p: HisPlace, night: boolean): Place {
+  const trash: { dispose(): void }[] = [], keep: Keep = (o) => (trash.push(o), o);
+  const group = new THREE.Group(), k = maker(false);
+  const [W, D, H] = [11, 9, 10];
+  const wall = night ? "#7a5d5a" : "#4f869d", side = night ? "#6b5050" : "#467a90", trim = night ? "#cbb394" : "#efe2c8";
+  const lit = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => k.box(x0, x1, y0, y1, z0, z1, c, true);
+  // Floor of boards, ceiling, four walls with a skirting and a cornice, a rug in the middle.
+  lit(-W, W, -0.4, 0, -D, D, night ? "#96693f" : "#c99e66");
+  for (let x = -W + 1.4; x < W; x += 1.4) lit(x, x + 0.04, 0, 0.008, -D, D, night ? "#76502f" : "#a97f4b");
+  lit(-W, W, H, H + 0.4, -D, D, night ? "#8d7462" : "#efe6d4");
+  lit(-W, W, 0, H, -D - 0.4, -D, wall);
+  lit(-W, W, 0, H, D, D + 0.4, wall);
+  lit(-W - 0.4, -W, 0, H, -D, D, side);
+  lit(W, W + 0.4, 0, H, -D, D, side);
+  for (const [y0, y1] of [[0, 0.42], [H - 0.3, H]] as const) {
+    lit(-W, W, y0, y1, -D, -D + 0.1, trim);
+    lit(-W, W, y0, y1, D - 0.1, D, trim);
+    lit(-W, -W + 0.1, y0, y1, -D, D, trim);
+    lit(W - 0.1, W, y0, y1, -D, D, trim);
+  }
+  lit(-6, 6, 0.008, 0.03, -2.6, 5.4, "#c8423a");
+  lit(-5.4, 5.4, 0.03, 0.04, -2.0, 4.8, "#e9d9b4");
+  lit(-4.9, 4.9, 0.04, 0.05, -1.5, 4.3, "#2c7f86");
+  // The lamp overhead and the one in the corner.
+  lit(-1.3, 1.3, H - 0.35, H, -0.3, 2.3, night ? "#ffe7b0" : "#fbf4e0");
+  lit(-10.2, -10, 0, 5.4, -7.9, -7.7, "#2b2f36");
+  lit(-10.8, -9.4, 5.2, 6.6, -8.5, -7.1, night ? "#ffd98a" : "#f0b84a");
+  // The door, its frame and its knob; coat hooks beside it.
+  lit(-2, 2, 0, 7.9, D - 0.14, D, trim);
+  lit(-1.7, 1.7, 0, 7.6, D - 0.22, D - 0.14, "#1f6f74");
+  for (const [y0, y1] of [[0.8, 3.4], [4.2, 6.9]] as const) lit(-1.2, 1.2, y0, y1, D - 0.25, D - 0.22, "#2a8a8c");
+  lit(1.1, 1.4, 3.6, 3.9, D - 0.45, D - 0.22, GOLD);
+  lit(3, 6.4, 5.6, 5.9, D - 0.2, D, WOOD);
+  for (const [x, c] of [[3.5, "#c8423a"], [4.7, "#27324f"], [5.9, "#f0b84a"]] as const) lit(x - 0.4, x + 0.4, 3.4, 5.6, D - 0.5, D - 0.2, c);
+  // Posters where nothing else hangs.
+  for (const [x, c, d] of [[-7.6, "#e8735a", "#f6efe2"], [-4.4, "#27324f", "#f0b84a"]] as const) {
+    lit(x - 1.1, x + 1.1, 4.2, 7.4, D - 0.08, D, d);
+    lit(x - 0.9, x + 0.9, 4.4, 7.2, D - 0.12, D - 0.08, c);
+    lit(x - 0.5, x + 0.5, 5.2, 6.2, D - 0.14, D - 0.12, d);
+  }
+  // The window's frame (what is seen through it is painted, below).
+  lit(3.3, 10.1, 2.7, 8.1, -D, -D + 0.12, trim);
+  // The bed, along the left wall by the door.
+  lit(-11, -6.8, 0, 1.1, 3.2, 8.9, WOOD);
+  lit(-10.9, -6.9, 1.1, 1.9, 3.3, 8.8, "#f6efe2");
+  lit(-10.95, -6.85, 1.2, 2.0, 3.25, 7.1, "#c8423a");
+  lit(-10.6, -7.2, 1.9, 2.4, 7.4, 8.5, "#fbf7ee");
+  lit(-11, -6.8, 0, 3.4, 8.8, 8.98, PALE);
+  // The television on its low cupboard, the right wall by the door.
+  lit(9.4, 11, 0, 1.8, 3.6, 8.2, WOOD);
+  for (const z of [4.6, 7.2]) lit(9.34, 9.4, 0.7, 1.1, z - 0.3, z + 0.3, GOLD);
+  lit(10.2, 10.5, 1.8, 2.5, 5.6, 6.2, "#1b1e26");
+  lit(10.15, 10.45, 2.4, 5.2, 3.8, 8.0, "#14161d");
+  lit(10.1, 10.15, 2.6, 5.0, 4.0, 7.8, night ? "#6fb6e0" : "#31506e");
+  lit(10.08, 10.1, 2.6, 3.3, 4.0, 7.8, "#c99e66");
+  lit(10.07, 10.08, 3.6, 4.2, 5.4, 5.8, "#e8735a");
+  // Under the shoe shelves, and a ball of his game.
+  lit(9.85, 11, 0, 0.6, -4.4, 2.4, PALE);
+  if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-8, 0.32, -6.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
+  else k.add(new THREE.SphereGeometry(0.45, 18, 13), "#d9702e", M(-8, 0.45, -6.6));
+  group.add(k.mesh(keep));
+
+  const map = keep(new THREE.CanvasTexture(view(night)));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(6.4, 5)), keep(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+  glass.position.set(6.7, 5.4, -D + 0.14);
+  const bars = maker(false);
+  bars.box(6.62, 6.78, 2.9, 7.9, -D + 0.14, -D + 0.2, trim, true);
+  bars.box(3.5, 9.9, 5.32, 5.48, -D + 0.14, -D + 0.2, trim, true);
+  bars.box(3.1, 10.3, 2.55, 2.8, -D, -D + 0.6, trim, true);
+  for (const x of [2.9, 9.9]) bars.box(x, x + 0.7, 2.9, 8.4, -D + 0.14, -D + 0.34, "#c8423a", true);
+  group.add(glass, bars.mesh(keep));
+
+  // His three pieces of furniture: shirts on the back wall, the cabinet on the left, shoes on the right.
+  const [shirts, cab, shoes] = pieces(p, false, keep) as [Piece, Piece, Piece];
+  shirts.group.position.set(-2.4, 2, -D + 0.12);
+  cab.group.position.set(-W + 0.12, 0.02, -1);
+  cab.group.rotation.y = Math.PI / 2;
+  shoes.group.position.set(W - 0.12, 0.6, -1);
+  shoes.group.rotation.y = -Math.PI / 2;
+  const spots: Place["spots"] = [];
+  for (const piece of [shirts, cab, shoes]) {
+    group.add(piece.group);
+    piece.group.updateMatrixWorld(true);
+    for (const t of piece.things) {
+      const at = piece.group.localToWorld(new THREE.Vector3(t.x, t.y, 0)), front = piece.group.localToWorld(new THREE.Vector3(t.x, 0, 2.6));
+      spots.push({ x: front.x, y: at.y, z: front.z, says: t.says });
+    }
+  }
+  spots.push(
+    { x: 6.7, y: 5.4, z: -6.4, says: ["Your window", night ? "Coral Street's lamps, and the arena across the bay." : "Roofs, the bay, and the arena."] },
+    { x: -5.6, y: 2, z: 6, says: ["Your bed", "Sleep is where the next game starts."] },
+    { x: 8, y: 3.8, z: 5.9, says: ["The television", "Somebody is always talking about last night."] },
+  );
+  return {
+    group,
+    spots,
+    bounds: { x0: -W + 0.6, x1: W - 0.6, z0: -D + 0.6, z1: D - 0.6 },
+    boxes: [{ x0: -W, x1: -9.6, z0: -4.6, z1: 2.6 }, { x0: 9.6, x1: W, z0: -4.5, z1: 2.5 }, { x0: -W, x1: -6.7, z0: 3.1, z1: D }, { x0: 9.3, x1: W, z0: 3.5, z1: 8.3 }, { x0: -10.9, x1: -9.3, z0: -8.6, z1: -7 }],
+    stands: [{ x: -4, z: 1.5 }, { x: 4, z: 1.5 }],
+    dispose: () => trash.forEach((o) => o.dispose()),
+  };
+}
+
+/** The career played last, for walking about in it (his-walk.ts). */
 export const latestPlace = async (): Promise<HisPlace> => (await (await allPlaces())[0]?.read().catch(() => null)) ?? NOBODY;

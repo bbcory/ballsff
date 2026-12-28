@@ -5,9 +5,12 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
-import { at, chunk, col, roll, sky, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
+import { coralSky } from "./coral-sky";
+import { bay as water } from "./coral-water";
+import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
-import { ground, sea } from "./corner-ground";
+import { ground } from "./corner-ground";
 import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
@@ -62,9 +65,6 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     { at: [0, 13, 2], c: c3(1.5, 1.1, 0.6), r: 13 },
     { at: [RING.x, 12, RING.z], c: c3(2.2, 1.6, 0.8), r: 12 },
   ];
-  const DAY = { sunC: c3(2.7, 2.0, 1.25), shade: c3(0.22, 0.28, 0.44), top: c3(0.17, 0.22, 0.35), haze: c3(1.02, 0.9, 0.78) };
-  const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.035, 0.05, 0.1) };
-  const FAR = { thick: 0.0004, clear: 220 };
   const H = new Hours({ sun: F_SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: F_MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
   await rest();
   const S = streetKit(H, night, rnd, had ?? undefined);
@@ -484,8 +484,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const lit = (i: number): PeopleLight => {
     const l = lamps[i]!;
     return night
-      ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.055, 0.07, 0.125), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(...F_SUN, 0), keyC: c3(2.0, 1.55, 1.05), reach: 1, shade: c3(0.46, 0.5, 0.64), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
+      ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
+      : { key: new THREE.Vector4(...F_SUN, 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   // (strollers.ts: they step round him and each other.)
   let stands: Body2[] = [];
@@ -547,24 +547,19 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         spills: [...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
         sun: H.sun,
       },
-      { n: u.n, sunC: DAY.sunC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
       keep,
       o.aniso,
       rest,
       { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 } },
     ),
-    sky(
-      night
-        ? { low: c3(0.055, 0.08, 0.16), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: F_MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
-        : { low: c3(1.12, 0.92, 0.72), mid: c3(0.42, 0.64, 1.0), high: c3(0.1, 0.32, 0.88), orb: F_SUN, orbC: c3(3.0, 2.2, 1.3), orbSize: 0.0011, stars: 0, band: 0.12 },
-      keep,
-    ),
+    coralSky(skyOf(night, F_SUN, F_MOON), u.t, keep),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts),
     G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
-  bay.add(sea({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), moon: new THREE.Vector3(...F_MOON).normalize(), moonC: c3(0.75, 0.85, 1.05), dayNear: c3(0.1, 0.38, 0.44), dayFar: c3(0.5, 0.66, 0.78), nightNear: c3(0.012, 0.03, 0.06), nightFar: c3(0.03, 0.05, 0.1) }, keep));
+  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
   bay.rotation.y = -Math.PI / 2;
   bay.position.set(RAMP.shore - 214, 0, -236);
   group.add(bay);
@@ -590,7 +585,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   /** The two who throw; the kicker and where his ball comes down. */
   const [A1, B1]: [V3, V3] = [[-57, 6.4, -44], [-31, 6.4, -84]];
 
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe8c4", night ? 2.4 : 3.3);
+  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe8c4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? ([-9, 12, -24] as V3) : ([F_SUN[0] * 40, F_SUN[1] * 40, F_SUN[2] * 40] as V3)));
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.3);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
