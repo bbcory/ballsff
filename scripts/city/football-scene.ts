@@ -26,6 +26,7 @@ import { HOME } from "./catch-plays";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldThings } from "./street-things";
 import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
+import { fieldFine, shelves } from "./hoops-fine";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -135,6 +136,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       S.F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 12, plain, { cell: 6 });
       flats(a, b, 12.5, floors, 10.5, 3, bays, 0.4);
     }
+    fieldFine(S.U, z0, z1, look, side);
     roofline(-24.4, top, z0, z1, trim);
     box(-24.2, -23.5, 12.1, 12.7, z1, z0, col(trim));
     block({ x0: -60, x1: -24, y0: 0, y1: top, z0: z1, z1: z0 });
@@ -157,6 +159,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   house(-164, -214, 1, "brick");
   house(-214, -262, 2, "coral");
   doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
+  for (const d of FIELD_DOORS) shelves(S.U, d);
   // Behind the cars: a low wall, trees over it, the backs of far houses.
   S.F.wall([CARS_AT.x0 - 2, 0, CARS_AT.z0], [CARS_AT.x0 - 2, 0, CARS_AT.z1], 7, L.brickPlain, { cell: 5 });
   block({ x0: CARS_AT.x0 - 4, x1: CARS_AT.x0 - 2, y0: 0, y1: 7, z0: CARS_AT.z0, z1: CARS_AT.z1 });

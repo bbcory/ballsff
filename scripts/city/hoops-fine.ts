@@ -45,6 +45,14 @@ export function gymFine(U: Surfaces): void {
   for (const d of GYM_DOORS) shelves(U, d);
 }
 
+/** A house on Field Street's ground floor, from z0 down to z1, and the side seen from its gap. */
+export function fieldFine(U: Surfaces, z0: number, z1: number, look: "brick" | "cream" | "coral", side?: number): void {
+  const { brick, coral, sand, skin } = kit(U);
+  const [s, c] = look === "brick" ? (["brick", brick] as const) : look === "coral" ? (["plaster", coral] as const) : (["stone", sand] as const);
+  skin(-23.94, z0, -23.94, z1, 0.5, 12, s, c);
+  if (side !== undefined) skin(...((side === z1 ? [-24, side - 0.06, -60, side - 0.06] : [-60, side + 0.06, -24, side + 0.06]) as [number, number, number, number]), 0.5, 12, s, c);
+}
+
 const TONES = ["#e8735a", "#1f8f95", "#f4f4f0", "#f0b84a", "#27324f"];
 /** The window of a shop front (its place in the picture: 4.5 feet wide from just right of the door), with what is in it standing out. */
 export function shelves(U: Surfaces, d: Door) {
