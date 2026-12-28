@@ -150,6 +150,11 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
         const q = s.story.queue[0]!;
         if (!isTale(q)) break;
         const m = pack.moments.find((x) => x.id === q.id)!;
+        // (A season he skipped, told short: season.ts. Nobody wrote it, and it asks nothing.)
+        if (!m) {
+          s = answerTale([spied], k, s, q.id);
+          continue;
+        }
         if (!played.has(q.id)) played.add(q.id);
         if (m.end && s.tale!.threads[m.thread]?.end === m.end) ended.add(`${m.thread}:${m.end}`);
         if (m.kind === "phone") for (const w of q.tale.with) {
