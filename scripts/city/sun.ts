@@ -332,7 +332,7 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
 export const selfOf = (m: THREE.Material): { value: number } => (m.userData["sunSelf"] ??= { value: 0 }) as { value: number };
 
 /**
- * His sunny side, brighter: nothing is ever made darker, and every channel by the same amount, so skin and clothes keep the
+ * His sunny side, brighter, with a warm line down that outline: nothing is ever made darker, and the face of him keeps the
  * colour he picked. Less on what is already light, or a cream shirt burns out. Gone in a house's shadow and after dark.
  */
 const SUN_SIDE = `if (sunSelf > 0.5 && sunOn > 0.5) {
