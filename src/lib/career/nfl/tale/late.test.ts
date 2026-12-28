@@ -9,7 +9,7 @@ type Fake = { stage: "pro" | "retired"; season: number; wk: number; hist: { stag
 const GIVEN = ["name.girl", "name.asked-back", "name.drafted-yes", "name.drafted-coach", "name.drafted-not", "turn.scared", "turn.stool-by", "turn.stool-there", "turn.stool-mine", "turn.lot-gone", "turn.sit-in", "again.stool-mine", "tape.card", "tape.copied"];
 const make = (seed: number) => {
   const s = fakeCareer(seed, "nfl");
-  const world: Fake = { stage: "pro", season: 2030, wk: 0, hist: [{ stage: "pro" }], cast: [], tale: { arcade: true }, pro: { league: { week: 1, players: [{ id: "me-t", st: "act", t: 4 }, { id: "guy-tull", st: "act", t: 9 }] } } };
+  const world: Fake = { stage: "pro", season: 2030, wk: 0, hist: [{ stage: "pro" }], cast: [], tale: { arcade: true }, pro: { league: { week: 1, players: [{ id: "me-t", st: "act", t: 4 }, { id: "guy-tull", st: "act", t: 9 }, { id: "g-story-vickery", st: "act", t: 4 }] } } };
   return { ...s, player: { ...s.player, age: 30, pos: ["QB", "RB", "WR", "CB", "EDGE"][seed % 5]! }, world } as never;
 };
 const person = (id: string) => ({ id, name: id, close: 3, respect: 3, where: "home" as const, memory: [] });

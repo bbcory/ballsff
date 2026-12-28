@@ -2,8 +2,8 @@
  * Career · Football, chapter 7, "The Last One" (BB Players/STORY-CHAPTER-7-FOOTBALL.md): knowing, the people, the last home game, and after. The
  * game has no "this is my last season", so what he says in scene 1 is what opens the last home game. The hall vote waits for a game that has one. Pure.
  */
-import type { Moment, TaleNow, Test , TalePack } from "../../tale/types";
-import { a, agent, barber, chair, chapter, coach, mulgrew, crandall, friendName, friendTalks, gm, harold, iff, junie, lou, painter, parent, sut, tullPlays, unsigned, vick } from "./late";
+import type { Moment, TaleNow, Test  } from "../../tale/types";
+import { a, agent, barber, chair, chapter, coach, mulgrew, crandall, friendName, friendTalks, gm, harold, iff, junie, lou, painter, parent, sut, tullPlays, unsigned, vick, fit, vickeryHere } from "./late";
 import { all, emory, has, him, not, saw, see, W } from "./read";
 
 const scene = chapter("last");
@@ -140,7 +140,7 @@ export const LAST: Moment[] = [
     ],
   }),
   scene("tape", {
-    tag: end, when: "before-game", place: "tunnel", title: "The tunnel", if: told,
+    tag: end, when: "before-game", place: "tunnel", title: "The tunnel", if: all(told, fit),
     lines: [
       harold("Printed."),
       iff(has("again.chip"), see("It still has its chip. He touches it with his thumb.")),
@@ -149,11 +149,11 @@ export const LAST: Moment[] = [
     ],
     choices: [
       a("on", "Put it on.", [see("He lays it over the printed name, level."), harold("That's two things.")], "end.tape-on"),
-      a("keep", "You keep it.", [see("A long time."), harold("I only do the tape.")]),
+      a("keep", "You keep it.", [see("A long time."), harold("Then it stays in the apron.")]),
     ],
   }),
   scene("youorme", {
-    tag: end, when: "before-game", place: "tunnel", title: "You or me", if: told,
+    tag: end, when: "before-game", place: "tunnel", title: "You or me", if: all(told, fit, vickeryHere),
     lines: [vick("If it's close at the end. Is it you or me?")],
     choices: [
       a("me", "Me.", [vick("Good. I wouldn't have given it up either.")], "end.me"),
@@ -162,11 +162,11 @@ export const LAST: Moment[] = [
     ],
   }),
   scene("secondthing", {
-    tag: end, when: "after-game", place: "locker", title: "After", if: all(told, saw("nfl.youorme.a")),
+    tag: end, when: "after-game", place: "locker", title: "After", must: true, if: all(told, vickeryHere, saw("nfl.youorme.a")),
     lines: [
       see("Nobody leaves the field for a while. Then the lockers."),
       iff(tullPlays, emory("I've had a wonderful view.")),
-      vick("Can I ask one thing. And then a second thing."),
+      vick("One thing. Then there's a second one."),
     ],
     choices: [
       a("stool", "Give him the stool.", [vick("It's not a present, is it. I know that one.")]),
@@ -179,7 +179,7 @@ export const LAST: Moment[] = [
     tag: { for: "town", town: "barber", at: "end" }, place: "home", title: "Fresh Cuts", if: told,
     lines: [barber("Sit. You know the drill."), chair("That's him. Nobody else has it wrong."), see("A long while."), chair("Who am I going to say isn't him?")],
     choices: [
-      a("kid", "Try the kid.", [see("He looks at the screen and narrows his eyes."), chair("That's not him."), see("He is so happy.")]),
+      a("kid", "Try the kid.", [see("He looks at the screen and narrows his eyes."), chair("Nope. Not him either."), see("He is so happy.")]),
       a("me", "Say it to me, once more.", [chair("That's not you.")]),
     ],
   }),
@@ -198,7 +198,7 @@ export const LAST: Moment[] = [
     choices: [
       a("tape", "The tape.", [painter("People like the tape.")]),
       a("else", "Somebody else.", [painter("On your wall? All right. Who?")]),
-      a("choose", "You choose.", [painter("I only paint what happened."), see("She paints a helmet on a shelf.")]),
+      a("choose", "You choose.", [painter("Then I pick what happened."), see("A helmet on a shelf.")]),
     ],
   }),
   // ---- after
@@ -226,7 +226,7 @@ export const LAST: Moment[] = [
     choices: [
       a("ate", "I ate.", [parent("What.")]),
       a("notyet", "Not yet.", [parent("Then come on. Where does your mail go now?")]),
-      a("you", "Did you?", [see("A long silence."), parent("Don't you do mine."), see("A longer one."), parent("Yes.")]),
+      a("you", "Did you?", [see("Nothing on the line for a while."), parent("Don't you do mine."), see("A longer one."), parent("Yes.")]),
     ],
   }),
 ];
@@ -234,5 +234,3 @@ export const LAST: Moment[] = [
 export const LAST_LATER: Record<string, string> = Object.fromEntries(
   ["end.final", "end.even", "end.yard", "end.tape-on", "end.me", "end.him"].map((m) => [m, "the last panel's own offers, once the wall reads them"]),
 );
-/** Its own pack, loaded only in the arcade game (tale/packs.ts). Its speakers go by plain names or are people other packs hand over. */
-export const LAST_PACK: TalePack = { people: () => [], moments: LAST, quiet: [], later: LAST_LATER };

@@ -2,9 +2,9 @@
  * Career · Football, chapter 6, "The Chair Again" (BB Players/STORY-CHAPTER-6-FOOTBALL.md): chapter 2 from the other stool. Vickery, the man drafted
  * at his position, has the job coming. Left out until the game keeps a roster line for Vickery: his being cut and his being hurt. Pure.
  */
-import type { Moment , TalePack } from "../../tale/types";
-import { a, agent, barber, byJob, chair, chapter, mulgrew, crandall, first, friendName, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick } from "./late";
-import { emory, has, him, not, saw, see } from "./read";
+import type { Moment  } from "../../tale/types";
+import { a, agent, barber, byJob, chair, chapter, mulgrew, crandall, first, friendName, friendTalks, harold, iff, junie, lou, mari, painter, parent, played, signed, sut, tullPlays, vick, vickeryHere, fit } from "./late";
+import { all, emory, has, him, not, saw, see } from "./read";
 
 const scene = chapter("again");
 const summer = { for: "chapter", at: "summer" } as const;
@@ -13,7 +13,7 @@ const turn = { for: "chapter", at: "turn" } as const;
 const end = { for: "chapter", at: "end" } as const;
 const stool = has("turn.stool-by", "turn.stool-there", "turn.stool-mine");
 
-export const AGAIN: Moment[] = [
+const SCENES: Moment[] = [
   scene("fivethirty", {
     tag: summer, place: "locker", title: "The first sentence", if: has("name.drafted-yes", "name.drafted-coach", "name.drafted-not"),
     lines: [
@@ -110,7 +110,7 @@ export const AGAIN: Moment[] = [
     ],
   }),
   scene("opener", {
-    tag: { for: "chapter", at: ["open", "any"] }, place: "tunnel", title: "Say something",
+    tag: { for: "chapter", at: ["open", "any"] }, place: "tunnel", title: "Say something", if: fit,
     lines: [see("The tunnel. Harold checks Vickery's face mask and not yours."), vick("Say something.")],
     choices: [
       a("one", "Find one man and do one thing to him.", [vick("Which man?"), see("You pick one. He looks at him the whole anthem.")], "again.one-thing"),
@@ -211,7 +211,7 @@ export const AGAIN: Moment[] = [
     ],
   }),
   scene("lastfive", {
-    tag: { for: "chapter", at: ["turn", "end"] }, place: "tunnel", title: "If it gets late",
+    tag: { for: "chapter", at: ["turn", "end"] }, place: "tunnel", title: "If it gets late", if: fit,
     lines: [
       see("Before a late game your side has to win. Vickery is retying a shoe."),
       vick("If I'm bad today. Do you want it?"),
@@ -223,7 +223,7 @@ export const AGAIN: Moment[] = [
     ],
   }),
   scene("benches", {
-    tag: { for: "person", who: "tull", at: "turn" }, when: "before-game", place: "tunnel", title: "Both of us", if: tullPlays,
+    tag: { for: "person", who: "tull", at: "turn" }, when: "before-game", place: "tunnel", title: "Both of us", if: all(tullPlays, fit),
     lines: [emory("We're both near the end of a bench. I've saved you a spot on mine, in case.")],
     choices: [
       a("shake", "Shake his hand.", [see("He holds it."), emory("I'm going to stop counting."), see("He doesn't.")]),
@@ -243,7 +243,7 @@ export const AGAIN: Moment[] = [
     ],
   }),
   scene("waiting", {
-    tag: end, place: "locker", title: "Exit meetings",
+    tag: { ...end, day: true }, place: "locker", title: "Exit meetings",
     lines: [
       see("Black bags. Vickery has been waiting by your locker with nothing to say for twenty minutes."),
       vick("Are you coming back? Don't say you don't know."),
@@ -264,9 +264,9 @@ export const AGAIN: Moment[] = [
     ],
   }),
 ];
+/** Everything but Tull's two is about the man drafted after him: it waits for him to be on the roster. */
+export const AGAIN: Moment[] = SCENES.map((m) => (/\.(twoboxes|benches)\./.test(m.id) ? m : { ...m, if: all(vickeryHere, m.if) }));
 /** Marks chapter 7 doesn't ask about yet. */
 export const AGAIN_LATER: Record<string, string> = Object.fromEntries(
   ["again.drawer", "again.one-more", "again.maybe", "again.stool-his", "again.back", "again.gave-stool", "again.taught", "again.crandalls-line", "again.took-it", "again.his-fault", "again.card-new", "again.one-thing", "again.asked-him", "again.his-game", "again.wanted-it", "again.june-again"].map((m) => [m, "chapter 7's answers, or a later pass"]),
 );
-/** Its own pack, loaded only in the arcade game (tale/packs.ts). Its speakers go by plain names or are people other packs hand over. */
-export const AGAIN_PACK: TalePack = { people: () => [], moments: AGAIN, quiet: [], later: AGAIN_LATER };
