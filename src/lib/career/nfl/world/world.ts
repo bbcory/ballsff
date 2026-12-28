@@ -741,7 +741,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       const before = starsShown(hs.stars);
       if (w.origin === OPEN) {
         const night = nightOf("nfl", p.pos, r, growth.hand);
-        (w.prospect ??= { nights: [] }).nights.push(night);
+        (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length - (hs.camps?.length ?? 0) } : night);
         hs.stars = clamp(hs.stars + starsFrom(night), 1.5, 5);
       } else hs.stars = starsAfter(hs.stars, r.grade);
       hs.starsLine.push(Math.round(hs.stars * 10) / 10);
@@ -758,7 +758,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
         player.fans = fansFor(after);
         w.followers = Math.round(w.followers * player.fans);
         facts.push({ k: "prospect", v: id, t: PROSPECT[id] });
-        notes.push(nameLine(id, after));
+        notes.push(nameLine(id, after, w.prospect.nights, before));
       }
       hs.coach.trust = clamp(Math.round(hs.coach.trust + (r.grade - 60) / 8), 0, 100);
       facts.push({ k: r.won ? "game.win" : "game.loss", v: g.vs.ab, t: `${r.won ? "Beat" : "Lost to"} ${g.vs.name} ${r.score[0]}-${r.score[1]}` });
