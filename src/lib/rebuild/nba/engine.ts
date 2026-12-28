@@ -289,6 +289,10 @@ export interface GameResult {
 }
 
 export class NGameSim {
+  /** Only kept, never read by the game. Shots a pass set up, "side:passer>shooter": [went in, missed]. */
+  fed: Record<string, [number, number]> = {};
+  /** The last shot from the floor in the fourth quarter or later (p2 = who set it up). */
+  lastShot?: { s: 0 | 1; p: number; p2?: number };
   readonly rng: Rng;
   readonly sides: [Side, Side];
   /** Period (0-based), seconds left in it, possessions played, who has the ball, whether it's over. */
@@ -732,6 +736,8 @@ export class NGameSim {
     const made = rng.next() < p;
     const st = o.st[who]!;
     st[S_FGA]!++;
+    if (assisted) (this.fed[`${os}:${helper}>${who}`] ??= [0, 0])[made ? 0 : 1]++;
+    if (this.per >= 3) this.lastShot = { s: os, p: who, ...(assisted ? { p2: helper } : {}) };
     if (isThree) st[S_TPA]!++;
     if (made) {
       st[S_FGM]!++;

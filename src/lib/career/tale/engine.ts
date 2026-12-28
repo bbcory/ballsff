@@ -115,7 +115,7 @@ export function show(m: Moment, n: TaleNow, when: string): TaleShow {
   const from = beats.find((b) => b.who === "anon")?.name ?? (who[0] ? (n.tale.people[who[0]]?.name ?? who[0]) : "");
   const title = called((typeof m.title === "function" ? m.title(n) : m.title) ?? "", n);
   const choices = m.choices?.filter((c) => !c.if || c.if(n)).map((c) => ({ id: c.id, t: called(c.t, n), ...(c.lines ? { then: speak(c.lines, n) } : {}), ...(c.away ? { away: true as const } : {}) }));
-  return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
+  return { id: m.id, kind: KIND[m.kind], from: "anon", name: from, ...(m.place ? { place: m.place } : {}), ...(title ? { title } : {}), at: n.step, when: m.date ?? when, beats, ...(choices?.length ? { choices } : {}), tale: { kind: m.kind, thread: m.thread, with: who.filter((w) => beats.some((b) => b.id === w) || !beats.length).concat(who.filter((w) => !beats.some((b) => b.id === w) && beats.length)) } };
 }
 
 // ---------------------------------------------------------------- what it does
@@ -155,11 +155,13 @@ type When = Moment["when"];
  * The first moment of each thread that can play now, in the packs' order. Nothing from a thread that still waits for him: an answer he put off holds back its own thread and no
  * other. A moment that `must` comes first of all, and though its thread waits: what a stretch of the story ends on is never lost behind a call he hasn't answered.
  */
-function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>): { pack: TalePack; m: Moment; n: TaleNow } | null {
+function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>, not?: (m: Moment) => boolean): { pack: TalePack; m: Moment; n: TaleNow } | null {
+  // (A paced story is the main thread: its own moments are asked for first.)
+  const order = [...packs].sort((a, b) => Number(!!b.pace) - Number(!!a.pace));
   for (const must of [true, false])
-    for (const pack of packs) {
+    for (const pack of order) {
       const n = taleNow(k, pack, s, step);
-      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && taleCan(m, n)) return { pack, m, n };
+      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
     }
   return null;
 }
@@ -172,6 +174,14 @@ function count(k: TaleKit, s: CareerSave, o: TaleStep): CareerSave {
   const games = same || t.notes["base.stage"] === undefined ? Number(t.notes["base.games"] ?? 0) + (o.games ?? 0) : 0;
   const coach = k.world.people?.(s.world).find((p) => p.role === "coach")?.name;
   return { ...s, tale: { ...t, notes: { ...t.notes, ...(coach ? { "base.coach": coach } : {}), "base.stage": stage, "base.games": games, ...(o.last ? { "base.last": JSON.stringify(o.last) } : {}) } } };
+}
+
+/** What has come since the last game (or since the summer, camp or season began): a paced story counts it. */
+function window(k: TaleKit, s: CareerSave, games: number) {
+  const n = s.tale!.notes, now = k.world.now(s.world, s.player);
+  const key = `${now.stage}:${now.season}:${/^[A-Z][a-z]{2} \d/.test(now.when) ? "season" : now.when}`;
+  const same = !games && n["base.window"] === key;
+  return { key, came: same ? Number(n["base.came"] ?? 0) : 0, asked: same ? Number(n["base.asked"] ?? 0) : 0 };
 }
 
 /** After a step of the career: the moments that belong here now, put in the queue. How many came is what today's scenes leave room for. */
@@ -195,9 +205,11 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   /** What went by in each thread while he skipped ahead, said in a line each. */
   const missed = new Map<string, { said: Said[]; q: TaleShow }>();
   let came = 0;
+  const pace = packs.some((p) => p.pace) ? window(k, s, o.games ?? 0) : null;
   // (The count is only a stop for a pack that would never end.)
   for (let i = 0; i < 60; i++) {
-    const x = next(packs, k, s, step, when, busy);
+    // Paced: what doesn't fit between these two games waits, or falls away. A story night's own halves always come.
+    const x = next(packs, k, s, step, when, busy, pace && !ahead ? (m) => !(m.must && m.when !== "between") && (pace.came >= (m.turn ? 3 : 2) || (pace.asked > 0 && !m.turn && !!m.choices)) : undefined);
     // (Two after one game, the sport's own first. What must come isn't counted out.)
     if (!x || (!x.m.must && came >= (ahead ? 60 : MOST))) break;
     const { pack, m, n } = x;
@@ -229,8 +241,10 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
     }
     busy.add(m.thread);
     came++;
+    if (pace) pace.came++, (pace.asked += asks ? 1 : 0);
     add(q);
   }
+  if (pace) s = { ...s, tale: { ...s.tale!, notes: { ...s.tale!.notes, "base.window": pace.key, "base.came": pace.came, "base.asked": pace.asked } } };
   // Threads that went on without asking anything: a line or two each. (On light they are only in his phone.)
   if (!light) for (const { said, q } of missed.values()) if (said.length) add({ ...q, beats: said, tale: { ...q.tale, brief: true } });
   return { save: s, came };
@@ -290,12 +304,30 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
 /** The feeling today's scenes should see where the new story knows better. */
 export const feelings = (packs: TalePack[], t: TaleState): Partial<Record<Role, number>> => Object.assign({}, ...packs.map((k) => k.feeling?.(t) ?? {})) as Partial<Record<Role, number>>;
 
+const SPARE = ["Okonkwo", "Villanueva", "Marchetti", "Sato", "Dlamini", "Kowalczyk"];
+/** Nobody today's story brought along shares a surname with a person of the new one: two Reyes read as one family. */
+export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave["story"]["cast"] {
+  const cast = save.story.cast;
+  const last = (n: string) => n.slice(n.lastIndexOf(" ") + 1);
+  const taken = new Set(packs.flatMap((p) => p.people(save).map((x) => last(x.name))));
+  const spare = SPARE.filter((x) => !Object.values(cast).some((n) => last(n) === x));
+  return Object.fromEntries(Object.entries(cast).map(([r, n]) => [r, n.includes(" ") && taken.has(last(n)) ? `${n.slice(0, n.lastIndexOf(" "))} ${spare.shift() ?? last(n)}` : n])) as typeof cast;
+}
+
 /** One step told whole: the new story first, today's scenes in the room it leaves, the quiet ones not at all. */
 export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: CareerSave, now: StoryNow, one: boolean, o: TaleStep): CareerSave {
-  const { save: s, came } = taleStep(packs, k, save, o);
+  const { save: told, came } = taleStep(packs, k, save, o);
+  const s = { ...told, story: { ...told.story, cast: apart(packs, told) } };
   const quiet = new Set(packs.flatMap((x) => x.quiet));
   const own = s.story.queue.filter((q) => !isTale(q));
-  const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, MOST - came);
-  return { ...s, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...story.queue.slice(own.length)] } };
+  const paced = !!s.tale && packs.some((x) => x.pace);
+  const room = !paced ? MOST - came : packs.some((x) => x.hush?.(s)) ? 0 : Math.max(0, 2 - Number(s.tale!.notes["base.came"] ?? 0));
+  const story = advance(k.scenes.filter((x) => !quiet.has(x.id)), { ...s, story: { ...s.story, queue: own, rel: { ...s.story.rel, ...feelings(packs, s.tale!) } } }, now, one, room);
+  let more = story.queue.slice(own.length);
+  if (!paced) return { ...s, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...more] } };
+  let asked = Number(s.tale!.notes["base.asked"] ?? 0);
+  more = more.filter((q) => !q.choices || asked++ === 0);
+  const notes = { ...s.tale!.notes, "base.came": Number(s.tale!.notes["base.came"] ?? 0) + more.length, "base.asked": asked };
+  return { ...s, tale: { ...s.tale!, notes }, story: { ...story, rel: s.story.rel, queue: [...s.story.queue, ...more] } };
 }
 

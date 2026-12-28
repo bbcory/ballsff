@@ -86,6 +86,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 const _p = new THREE.Vector3();
 const _x = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+const _w = new THREE.Vector3();
+const _i = new THREE.Quaternion();
+/** Turns a joint about an axis of the world. (three's own `rotateOnWorldAxis` takes the axis as its parent's: on somebody who sits bent forward, or
+ *  just faces another way, a turned head tipped over and a nod went sideways.) */
+export function turnIn(bone: THREE.Object3D, axis: THREE.Vector3, by: number) {
+  bone.quaternion.premultiply(_i.setFromAxisAngle(_w.copy(axis).applyQuaternion(bone.parent!.getWorldQuaternion(_i).invert()), by));
+}
 const LEGS = [[BI.thighp, BI.footp], [BI.thighn, BI.footn]] as const;
 
 export class Notice {
@@ -161,11 +168,11 @@ export class Notice {
       const parts = o.loose ? ([[BI.chest, 0.14], [BI.neck, 0.34], [BI.head, 0.52]] as const) : ([[BI.neck, 0.4], [BI.head, 0.6]] as const);
       for (const [b, w2] of parts) {
         const bone = ath.bones[b]!;
-        bone.rotateOnWorldAxis(UP, turn * w2);
+        turnIn(bone, UP, turn * w2);
         bone.updateWorldMatrix(false, true);
         if (b === BI.chest) continue;
         const a = face + o.look + turn;
-        bone.rotateOnWorldAxis(_x.set(Math.cos(a), 0, -Math.sin(a)), nod * 0.5);
+        turnIn(bone, _x.set(Math.cos(a), 0, -Math.sin(a)), nod * 0.5);
         bone.updateWorldMatrix(false, true);
       }
     }
@@ -188,9 +195,9 @@ export class Notice {
     ath.bones[a]!.updateWorldMatrix(false, true);
     const across = _x.set(Math.cos(face), 0, -Math.sin(face));
     const say = k * (0.75 + 0.25 * Math.sin(this.clock * 1.3 + this.own));
-    ath.bones[a]!.rotateOnWorldAxis(across, -(0.38 + 0.1 * beat) * say);
+    turnIn(ath.bones[a]!, across, -(0.38 + 0.1 * beat) * say);
     ath.bones[a]!.updateWorldMatrix(false, true);
-    ath.bones[a + 1]!.rotateOnWorldAxis(across, -(1.15 + 0.24 * beat) * say);
+    turnIn(ath.bones[a + 1]!, across, -(1.15 + 0.24 * beat) * say);
     ath.bones[a + 1]!.updateWorldMatrix(false, true);
   }
 

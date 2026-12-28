@@ -625,19 +625,23 @@ export interface Cuts {
 /** The sheet of things with holes in them. */
 export function cuts(a: Atlas): Cuts {
   const frond = a.slot(384, 144, (c, _g, w, h) => {
-    // A palm leaf: a spine with a row of blades either side, shorter toward the tip.
+    // A palm leaf: a spine with a row of thin blades either side, shorter toward the tip, gaps between; dark at the
+    // spine and yellow-green toward the thin ends, where the light comes through.
     c.lineCap = "round";
-    for (let i = 0; i < 46; i++) {
-      const u = i / 45;
+    for (let i = 0; i < 40; i++) {
+      const u = i / 39;
       const x = 8 + u * (w - 20);
-      const len = h * 0.47 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) * (1 - u * 0.35);
+      const len = h * 0.49 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) * (1 - u * 0.35) * (0.86 + 0.14 * ((i * 7) % 5) / 4);
       for (const s of [-1, 1]) {
-        // (Each blade a wedge: wide where it leaves the spine, so the leaf is whole there, and a point at its end.)
-        c.fillStyle = ["#3f7a3a", "#4f9444", "#2f6634", "#5fa24c"][(i + (s > 0 ? 1 : 0)) % 4]!;
+        const lit = c.createLinearGradient(x, h / 2, x + 26, h / 2 + s * len);
+        lit.addColorStop(0, ["#2c5f30", "#35702f", "#275628", "#3c7a32"][(i + (s > 0 ? 1 : 0)) % 4]!);
+        lit.addColorStop(0.6, ["#4f9440", "#5ea644", "#438539", "#6cae46"][(i + (s > 0 ? 1 : 0)) % 4]!);
+        lit.addColorStop(1, (i + s) % 7 === 0 ? "#c9a84a" : "#b6d85a");
+        c.fillStyle = lit;
         c.beginPath();
-        c.moveTo(x - 6.5, h / 2);
-        c.quadraticCurveTo(x + 6, h / 2 + s * len * 0.55, x + 22 + u * 10, h / 2 + s * len);
-        c.quadraticCurveTo(x + 14, h / 2 + s * len * 0.5, x + 6.5, h / 2);
+        c.moveTo(x - 4.5, h / 2);
+        c.quadraticCurveTo(x + 7, h / 2 + s * len * 0.55, x + 24 + u * 10, h / 2 + s * len);
+        c.quadraticCurveTo(x + 12, h / 2 + s * len * 0.5, x + 5.5, h / 2);
         c.fill();
       }
     }

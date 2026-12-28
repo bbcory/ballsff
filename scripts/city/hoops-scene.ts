@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
-import { takeSolids } from "./solids";
+import { takeSolids, takeSolidsSoft } from "./solids";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
@@ -286,7 +286,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   hill(100, -3300, 900, 180, 300, "#3a625c");
 
   // ── the street's own things ──
-  hoopsThings({ slab, bar, ball });
+  await hoopsThings({ slab, bar, ball }, rest);
   post(-15, 6, 1);
   await rest();
   post(15, -34, -1);
@@ -414,7 +414,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
-  takeSolids(made.group, HOOPS_ST);
+  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined));
   return made;
 }
 

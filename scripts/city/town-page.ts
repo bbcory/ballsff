@@ -79,7 +79,7 @@ const getHoops = () =>
 // (Hoops Street first: it says when the football side stands.)
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
-// (Waited for under the cover. A download that hangs must not shut the town for good: 12 s in it opens with what it has.)
+// (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
 await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
 over.lift();
 times["coral"] = Math.round(performance.now() - t0);
@@ -98,6 +98,6 @@ if (field) {
   dark.style.opacity = "0";
 }
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
-// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). One second first, for the thumb to get going.
-else setTimeout(() => void getFoot().catch(() => undefined), 1000);
+// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
+else void getFoot().catch(() => undefined);
 document.title = "done";

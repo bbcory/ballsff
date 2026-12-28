@@ -16,6 +16,9 @@ const CATCHER = wear(["tee", TEAL, SEA], ["shorts", SLATE, TEAL], ["hightop", TE
 const LEANER = wear(["hoodie", OLIVE, CREAM], ["joggers", SAND, OLIVE], ["court", CREAM, OLIVE, SAND], ["phones", CREAM, OLIVE]);
 const BARBER = wear(["polo", WHITE, NAVY], ["longs", SLATE, INK], ["court", INK, WHITE, WHITE], ["none", NAVY, WHITE], { glasses: "square", glassC: INK });
 const CLIENT = wear(["tee", SAND, BROWN], ["jeans", DENIM, SAND], ["runner", WHITE, DENIM, WHITE], ["none", SAND, BROWN]);
+// The two who are always in the other chairs: one for you (the town's coral and teal, on their sleeve), one never (grey, buttoned up).
+const CHEERS = wear(["ltee", CORAL, TEAL], ["track", TEAL, CORAL], ["runner", WHITE, CORAL, TEAL], ["cap", TEAL, CORAL], { wrist: "both", wristC: CORAL });
+const NEVER = wear(["zipped", SLATE, INK], ["longs", INK, SLATE], ["court", BROWN, INK, SAND], ["none", SLATE, INK], { glasses: "square", glassC: INK });
 const TURNED = wear(["tank", CREAM, BRICK], ["longs", BRICK, CREAM], ["hightop", BRICK, CREAM, SAND], ["wrap", TEAL, CREAM], { chain: "gold" });
 const BUSKER = wear(["ltee", CREAM, OLIVE], ["jeans", SLATE, SAND], ["boots", BROWN, INK, SAND], ["bandana", BRICK, CREAM], { glasses: "round", glassC: BROWN });
 const HOOPER = wear(["tank", NAVY, SUN], ["shorts", SUN, NAVY], ["hightop", SUN, NAVY, WHITE], ["none", SUN, NAVY], { number: true, wrist: "right", wristC: SUN });
@@ -64,6 +67,12 @@ export const MORE: readonly FullPerson[] = [
   who("city-client", "In the chair", "Holds very still", 31, 0.96, { skin: "#c48a62", build: { shoulders: 0.94, chest: 0.94, waist: 0.96, arms: 0.92, legs: 0.98, neck: 0.95 },
     hero: { head: "n", face: { brow: -0.3 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "stubble", color: "#35231a" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: {} } },
     CLIENT, CLIENT, { pose: "b_sit", pack: "nba-offball", apron: WHITE }),
+  who("city-chair1", "First chair", "Was at every game", 63, 0.97, { skin: "#a9714c", build: { shoulders: 1, chest: 1.04, waist: 1.14, arms: 0.98, legs: 0.96, neck: 1.04 },
+    hero: { head: "r", face: { age: 0.8, smile: 0.8, cheeks: 0.4, brow: -0.3 }, frame: "soft", flesh: { belly: 0.4 }, hair: { style: "curly", color: "#c9c6c0" }, beard: { style: "mustache", color: "#d9d6d0" }, brow: { style: 6, color: "#c9c6c0" }, eye: "#4a2a16", marks: {} } },
+    CHEERS, CHEERS, { pose: "b_sit", pack: "nba-offball", laughs: true }),
+  who("city-chair3", "Third chair", "Has seen better", 58, 1, { skin: "#dca880", build: { shoulders: 0.94, chest: 0.9, waist: 0.92, arms: 0.9, legs: 1.02, neck: 0.94 },
+    hero: { head: "p", face: { age: 0.7, smile: -0.8, brow: 0.7, fold: 0.5 }, frame: "lean", flesh: { belly: -0.2 }, hair: { style: "straight", color: "#77726c" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 8, color: "#55504a" }, eye: "#4a7a8c", marks: {} } },
+    NEVER, NEVER, { pose: "b_sit", pack: "nba-offball", tilt: [0.08, -0.12, 0.06] }),
 ];
 
 /** Where each stands: x, y, z and which way they face (0 = toward +z). */
@@ -84,4 +93,6 @@ export const MORE_AT: Record<string, [number, number, number, number]> = {
   // (The client's height is the chair's seat.)
   "city-barber": [-28.5, 0.5, -51.4, Math.PI / 2 - 0.3],
   "city-client": [-27.1, 2.75, -50.65, Math.PI / 2],
+  "city-chair1": [-27.1, 2.75, -45.9, Math.PI / 2 + 0.25],
+  "city-chair3": [-27.1, 2.75, -55.4, Math.PI / 2 - 0.25],
 };
