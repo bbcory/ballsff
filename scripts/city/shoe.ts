@@ -296,7 +296,20 @@ return () => {
   off.abort();
   r.setAnimationLoop(null);
   shell.remove();
+  // (What holds the room after he has left goes first: the test handle, and the full-size pictures, kept alive by it.)
+  delete (window as { SHOE?: unknown }).SHOE;
   // (Not before the mirror's shaders are in: thrown away under them, the asking breaks.)
-  void mirroring.finally(() => (r.dispose(), r.forceContextLoss(), forget()));
+  void mirroring.finally(() => {
+    for (const t of things) t.dispose();
+    things = [];
+    man.dispose();
+    keeper.gone();
+    env.dispose();
+    r.dispose();
+    r.forceContextLoss();
+    forget();
+    // (A lost picture's canvas and the pairs' pictures keep their full size for as long as anything points at them.)
+    for (const c of [r.domElement, art]) c.width = c.height = 1;
+  });
 };
 }
