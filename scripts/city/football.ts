@@ -10,7 +10,9 @@ import { atRing, FIELD_GROUND, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { across, bent, leaves, MEET, saysWay, town, within } from "./town";
-import { BODY, CAM, free, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
+import { CAM, goes, paceOf, turnTo, walk, type Post } from "./walk-map";
+import { him } from "./notice";
+import { touching } from "./strollers";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 
 const q = new URLSearchParams(location.search);
@@ -80,7 +82,8 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
 let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await stand(q.get("hour") === "night");
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
-const me = { x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
+/** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false };
 const round = { side: 0 };
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
@@ -114,19 +117,13 @@ function stride(dt: number, t: number) {
   if (held.bend) [p.x, p.y] = [p.x * Math.cos(held.bend) - p.y * Math.sin(held.bend), p.x * Math.sin(held.bend) + p.y * Math.cos(held.bend)];
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
-  const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
+  const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers];
-  // (Somebody who walks has come into him: out of their way, as far as the street lets him.)
-  for (const w of walkers) {
-    const [dx, dz] = [me.x - w.x, me.z - w.z], d = Math.hypot(dx, dz), need = w.r + BODY;
-    if (d >= need) continue;
-    const [tx, tz] = [w.x + (d > 0.01 ? dx / d : 1) * (need + 0.02), w.z + (d > 0.01 ? dz / d : 0) * (need + 0.02)];
-    if (free(tx, tz, [], FIELD_GROUND)) [me.x, me.z] = [tx, tz];
-  }
+  // (They go round him: strollers.ts.)
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
   let went = 0;
   if (want > 0.05 && dt > 0) {
-    const way = p.much > 0 ? goes(p, me.yaw) : me.heading;
+    const way = p.much > 0 ? goes(p, me.eye) : me.heading;
     me.heading = turned(me.heading, way, want, dt);
     const [x, z] = walk(me.x, me.z, Math.sin(me.heading) * want * dt, Math.cos(me.heading) * want * dt, all, round, FIELD_GROUND);
     went = Math.hypot(x - me.x, z - me.z) / dt;
@@ -136,9 +133,11 @@ function stride(dt: number, t: number) {
   const y = groundAt(me.x, me.z);
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
+  him(me.x, y, me.z);
   const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
   me.back = dt ? me.back + (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6)) : wants;
   const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, SEAT);
+  me.eye = c.seen;
   if (Ht > W) c.to[1] -= 9.4;
   now.cam.position.set(...c.from);
   now.cam.lookAt(...c.to);

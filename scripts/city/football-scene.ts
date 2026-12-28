@@ -15,7 +15,9 @@ import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
-import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { type Body2, Strollers, WIDE } from "./strollers";
+import { free } from "./walk-map";
+import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -485,7 +487,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       ? { key: new THREE.Vector4(...l.at, 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
       : { key: new THREE.Vector4(...F_SUN, 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
-  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  // (strollers.ts: they step round him and each other.)
+  let stands: Body2[] = [];
+  const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
+  const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
   for (const sp of spots) {
     const i = night ? near(sp.x, sp.z) : 0;
@@ -498,14 +503,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
-      goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
+      goerSpot.push(spots.indexOf(sp));
+      goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * 0.95, stride, off: rnd() * far });
     });
   }
-  const placeOf = (w: (typeof goers)[number], t: number): [number, number, boolean, number] => {
-    const m = (w.off + w.pace * t) % (2 * w.far);
-    const along = m < w.far ? m : 2 * w.far - m;
-    return [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along, m >= w.far, along];
-  };
   // A soft dark spot under everybody, one draw.
   let under: THREE.BufferAttribute;
   {
@@ -589,20 +590,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.3);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
+  stands = spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
   return {
     group,
     lights: [key, fill, back],
     you: [1.5, 0, 33, Math.PI],
     stood: spots.filter((q) => q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
-    walkers: (t) => goers.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => placeOf(w, t)).map(([x, z]) => [x, z]),
+    walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
-      for (const w of goers) {
-        const [x, z, home, along] = placeOf(w, t);
-        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
-        w.figs.walker(w.i, x, z, w.turn + (home ? Math.PI : 0), (w.off + w.pace * t) / w.stride, how);
-        const [r, y] = [1.7 * spots[w.spot]!.look.size, (spots[w.spot]!.y ?? 0) + 0.05];
-        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(w.spot * 4 + k, x + dx!, y, z + dz!));
+      goers.step(t);
+      for (const [j, [x, z]] of goers.at().entries()) {
+        const spot = goerSpot[j]!;
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(spot * 4 + k, x + dx!, y, z + dz!));
         under.needsUpdate = true;
       }
       ringM.opacity = 0.55 + 0.35 * Math.sin(t * 2.6);

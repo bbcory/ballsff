@@ -105,6 +105,15 @@ const kerb = (x: number) => {
   const k = Math.min(1, Math.max(0, Math.abs(x) - 13.5));
   return 0.5 * k * k * (3 - 2 * k);
 };
+/** The painter's ladder and his tins: there by day, gone at night, and so is its wall. */
+const LADDER = { name: "the painter's ladder", x0: -24, x1: -17.6, z0: -89.8, z1: -84.4 };
+export function ladderStands(yes: boolean): void {
+  const boxes = HOOPS_ST.boxes as (typeof LADDER)[];
+  const i = boxes.indexOf(LADDER);
+  if (yes && i < 0) boxes.push(LADDER);
+  else if (!yes && i >= 0) boxes.splice(i, 1);
+}
+
 /** From behind the gate to just past the Cage. (hoops-scene.ts builds it.) */
 export const HOOPS_ST: StreetMap = {
   bounds: { x0: -32, x1: 26.8, z0: -132, z1: 34 },
