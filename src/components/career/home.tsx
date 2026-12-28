@@ -1,5 +1,5 @@
 /** Career home, the arcade look: him on his team's colors, and one cream card under him with the next step as its one gold button. */
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { ArrowUp, Award, Building2, CalendarDays, ChevronRight, FastForward } from "lucide-react";
 import type { CareerSave, Todo } from "@/lib/career/contract";
 import { ovrOf, type Kit } from "@/lib/career/core";
@@ -47,8 +47,13 @@ export function ArcadeHome(p: {
   onSkills: () => void;
   onLegacy: () => void;
 }) {
-  const { kit, save, colors, todos } = p;
+  const { kit, save, colors } = p;
   const me = save.player;
+  // A choice before a game never stands in the way. Skipped, it stays on the card and costs nothing (an untaken one never did).
+  const [passed, setPassed] = useState<string | null>(null);
+  const asked = p.todos[0]?.kind === "choice" || p.todos[0]?.kind === "decision" ? p.todos[0] : undefined;
+  const ahead = asked && p.todos.find((t) => t.kind === "game");
+  const todos = ahead && passed === asked.id ? [ahead, ...p.todos.filter((t) => t !== ahead)] : p.todos;
   const next = todos[0];
   const game = next?.kind === "game" ? undefined : todos.slice(1, 3).find((t) => t.kind === "game");
   const also = todos.slice(1, 3).filter((t) => t !== game);
@@ -99,6 +104,7 @@ export function ArcadeHome(p: {
             {!done && p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
             {game && tile("Game", <CalendarDays aria-hidden />, () => p.onAlso(game), undefined, game.title)}
             {p.city && tile(p.city.back ? "Back to City" : "City", <Building2 aria-hidden />, p.city.open)}
+            {ahead && next === asked && !p.goOn && tile("Skip", <FastForward aria-hidden />, () => setPassed(asked!.id), undefined, "Skip this. The game is next, and nothing is lost.")}
             {p.onSkip && next && tile("Skip", <FastForward aria-hidden />, () => p.onSkip!(next), undefined, "Skip practice. It counts as an ordinary day.")}
           </div>
         </section>
