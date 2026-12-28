@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { FINE } from "./pace";
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
@@ -1344,7 +1345,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const life = await streetLife({ rest, group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
   await surfacesReady(rest);
-  group.add(T.mesh(keep, u.n), S.mesh(keep, u, o.aniso));
+  group.add(T.mesh(keep, u.n, true), S.mesh(keep, u, o.aniso, true));
   await rest();
   group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
@@ -1416,7 +1417,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     sweep.add(cones([{ from: [0, 0, 0], to: [900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }, { from: [0, 0, 0], to: [-900, -6, 0], r0: 3, r1: 70, c: c3(0.5, 0.42, 0.24) }], keep, u.t, 0.2));
     group.add(sweep);
   }
-  if (beams.length && !o.lite) group.add(cones(beams, keep, u.t, 0.2));
+  const shafts = beams.length && !o.lite ? cones(beams, keep, u.t, 0.2) : null;
+  if (shafts) group.add(shafts);
 
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
@@ -1440,6 +1442,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
+      if (shafts) shafts.visible = FINE.beams;
       u.t.value = t;
       goers.step(t);
       for (const [k, [x, z]] of goers.at().entries()) {

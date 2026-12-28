@@ -1,12 +1,13 @@
 // A ball to play with in the street, without a menu or a wait: where it lies, which rim he shoots at, the bar, the gold in it and the
 // ball's way through the air. Pure: no drawing. Feet, the ground at 0 unless the street says otherwise.
 export type V = [number, number, number];
-/** Hoops Street's rims a ball can reach from the street: the one hung in the arch. (The Cage's are behind its fence.) */
+/** Hoops Street's rims a ball can reach from the street: the one hung in the arch. (The Cage's stand edge-on behind its fence: from
+ *  out here nobody could see what the shot did.) */
 export const RIMS: readonly V[] = [[0, 10, -14]];
 /** Where the ball lies to be picked up, and how near he must be to take it (feet). */
 export const RACK: V = [8, 0.4, -9];
 export const REACH = 9;
-export const BALL = 0.39;
+export const BALL = 0.46;
 
 /** The rim he shoots at from here: near enough and in front of him, the nearest of those. */
 export function aim(x: number, z: number, heading: number, rims: readonly V[] = RIMS): V | null {

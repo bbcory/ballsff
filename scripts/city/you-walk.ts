@@ -69,7 +69,7 @@ export function camOf(x: number, y: number, z: number, yaw: number, pitch: numbe
   const { cx, cz, moved } = standAt(x, z, yaw, back, seat);
   const drop = Math.tan(pitch);
   const h = Math.hypot(x - cx, z - cz);
-  // (Never steeper than 50 degrees down to his chest.)
+  // (Never steeper than 35 degrees down to his chest.)
   const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0));
   // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
   const down = Math.min(0.8, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
@@ -91,9 +91,9 @@ const off = (x: number, z: number, ax: number, az: number, bx: number, bz: numbe
 export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6] as const;
 /** All of him is in the picture from no nearer than this; a wall that will not have the camera so far off sends it up instead. */
 export const FIT = 11;
-/** Never nearer him along the ground than this, and never looking down more steeply than this (the tangent of 50 degrees). */
-export const NEAR = 7;
-export const STEEP = 1.19;
+/** Never nearer him along the ground than this, and never looking down more steeply than this (the tangent of 35 degrees). */
+export const NEAR = 8;
+export const STEEP = 0.7;
 /** Nobody and nothing nearer the lens than this (feet), or a head fills the picture. */
 export const LENS = 3;
 /** From here on it is a camera behind him; nearer is only for walls and a crowd at the lens. */

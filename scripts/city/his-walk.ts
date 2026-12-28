@@ -4,7 +4,8 @@ import * as THREE from "three";
 import type { Place } from "./his-room";
 import { BODY, type Ground } from "./walk-map";
 
-export const DEEP = 9;
+/** Half the room across and half of it deep (his-room.ts). */
+export const WIDE = 8.25, DEEP = 7;
 export const HOME_IN: [number, number, number] = [0, -1.4, Math.PI];
 
 /** The room's walls and furniture as a ground to walk on, from the doorway. */
@@ -29,7 +30,7 @@ export function tappedSpot<S extends { x: number; y: number; z: number }>(ray: T
   for (const s of spots) {
     a.set(s.x, s.y, s.z);
     // (Out toward whichever wall is nearer.)
-    if (11 - Math.abs(s.x) < DEEP - Math.abs(s.z)) b.set(s.x + Math.sign(s.x) * 2.6, s.y, s.z);
+    if (WIDE - Math.abs(s.x) < DEEP - Math.abs(s.z)) b.set(s.x + Math.sign(s.x) * 2.6, s.y, s.z);
     else b.set(s.x, s.y, s.z + Math.sign(s.z) * 2.6);
     const far = Math.sqrt(ray.distanceSqToSegment(a, b));
     if (far < near) [best, near] = [s, far];
@@ -59,7 +60,7 @@ export async function buildHome(night: boolean, at: readonly [number, number, nu
     cut(swing) {
       const s = Math.abs(swing) < 0.2 ? 0 : Math.sign(swing);
       side.normal.set(s ? -s : 1, 0, 0);
-      side.constant = s ? s * at[0] + 10.9 : 1e6;
+      side.constant = s ? s * at[0] + WIDE - 0.1 : 1e6;
     },
     tap: (ray) => tappedSpot(ray.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(-group.position.x, -group.position.y, -group.position.z)), place.spots),
   };

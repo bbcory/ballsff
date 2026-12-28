@@ -10,6 +10,7 @@
  * A tint multiplies the colour: plaster, painted metal and cloth are near white (the tint is their colour); brick, stone, asphalt and wood
  * have their own (tint white, or shift it). Feet everywhere.
  */
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Keep } from "@/components/park/courts/kit";
@@ -259,7 +260,13 @@ export function surfaceArrays(aniso = 4, size = SIZE) {
 
 const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+#endif
 void main() {
+#ifdef THIN
+  vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;
+#endif
   vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay, aNight, n);
   vLit = clamp(dot(aDay, vec3(0.4)), 0.0, 1.0);
   vec4 w = modelMatrix * vec4(position, 1.0);
@@ -269,7 +276,14 @@ void main() {
 const FRAGMENT = `precision highp sampler2DArray;
 uniform sampler2DArray colour; uniform sampler2DArray relief; uniform float n; uniform vec3 sunDir; uniform vec3 moonDir;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
+#ifdef THIN
+varying vec3 vQ;
+${GHOST_HEAD}
+#endif
 void main() {
+#ifdef THIN
+  ${ghostBody("vQ")}
+#endif
   vec4 c = texture(colour, vec3(vUv, float(vLayer)));
   vec4 r = texture(relief, vec3(vUv, float(vLayer)));
   // (So that no picture is seen to come round again: a second, far larger and turned, leans on its tone.)
@@ -291,13 +305,15 @@ void main() {
   vec3 shine = mix(vec3(1.3, 1.0, 0.72) * vLit, vec3(0.12, 0.15, 0.24), n) * spec * 1.6;
   gl_FragColor = vec4(base * vL * shade + shine, 1.0);
 }`;
-const materials = new WeakMap<object, THREE.ShaderMaterial>();
+const materials = new WeakMap<object, THREE.ShaderMaterial>(), thinned = new WeakMap<object, THREE.ShaderMaterial>();
 /** THE material: one for each hour-dial `n` (and one shader for all of them). */
-export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88]): THREE.ShaderMaterial {
-  let m = materials.get(n);
+export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso = 4, moon: V3 = [0.36, 0.3, -0.88], thin = false): THREE.ShaderMaterial {
+  // (`thin`: the street's own, with its poles in it: what stands between him and the camera thins away, ghost.ts.)
+  const cache = thin ? thinned : materials;
+  let m = cache.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    materials.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...(thin ? { uGhost: GHOST } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }
@@ -376,7 +392,7 @@ export class Surfaces {
   get triangles() {
     return this.pos.length / 9;
   }
-  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4): THREE.Mesh {
+  mesh(keep: Keep, u: { n: { value: number } }, aniso = 4, thin = false): THREE.Mesh {
     const g = keep(new THREE.BufferGeometry());
     const put = (name: string, a: number[], k: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, k));
     put("position", this.pos, 3);
@@ -385,7 +401,7 @@ export class Surfaces {
     put("aLayer", this.layer, 1);
     put("aDay", this.day, 3);
     put("aNight", this.night, 3);
-    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso));
+    const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso, undefined, thin));
     mesh.frustumCulled = false;
     return mesh;
   }
