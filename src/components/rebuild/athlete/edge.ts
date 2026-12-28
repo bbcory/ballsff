@@ -4,6 +4,10 @@
  */
 import { Color } from "three";
 
-export const EDGE = { uEdge: { value: new Color(0, 0, 0) } };
+export const EDGE = {
+  uEdge: { value: new Color(0, 0, 0) },
+  /** How much of the edge dark cloth and hair take (1 = all): on them a strong one reads as a white outline. */
+  uEdgeDark: { value: 1 },
+};
 /** The line both players' paints run just before the light is handed on. */
-export const EDGE_GLSL = "outgoingLight += uEdge * smoothstep( 0.42, 0.86, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * saturate( normal.y * 0.5 + 0.65 );\n";
+export const EDGE_GLSL = "outgoingLight += uEdge * mix( uEdgeDark, 1.0, smoothstep( 0.04, 0.22, dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ) ) * smoothstep( 0.42, 0.86, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * saturate( normal.y * 0.5 + 0.65 );\n";

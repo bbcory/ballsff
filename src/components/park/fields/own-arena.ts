@@ -342,10 +342,11 @@ export function ownArena(
         l.sun.color.set("#ffe0b0");
         l.sun.intensity = key.k * 0.98;
         l.rim.color.set("#cfe0ff");
-        l.rim.intensity = rim.k * 1.8;
+        l.rim.intensity = rim.k * 1.35;
         l.hemi.intensity *= 1.2;
         // (A quarter weaker than the Cage's, athlete/edge.ts.)
         EDGE.uEdge.value.setRGB(0.45, 0.55, 0.75);
+        EDGE.uEdgeDark.value = 0.67;
       }
       scene.environmentIntensity = 0.36;
       this.shared.uFlash.value.copy(color).multiplyScalar(flash * flash * 0.55);
@@ -367,6 +368,7 @@ export function ownArena(
 
     private dispose() {
       EDGE.uEdge.value.setRGB(0, 0, 0);
+      EDGE.uEdgeDark.value = 1;
       for (const root of [this.over])
         root.traverse((o) => {
           const m = o as THREE.Mesh;

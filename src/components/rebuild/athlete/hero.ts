@@ -254,7 +254,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
         "#include <common>",
         `#include <common>
         varying vec4 vK; varying vec4 vR; flat varying int vKind; flat varying int vPlace; float isSkin = 0.0;
-        uniform vec3 uEdge; uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK, padded; uniform vec3 pantsC, stripeC;
+        uniform vec3 uEdge; uniform float uEdgeDark; uniform sampler2D kitT, weaveT, browT, inkT; uniform vec4 inkOn[6]; uniform vec3 toneC, hairC, beardC, browC, irisC, edgeC, bodyC, browK; uniform vec4 browW, markK; uniform vec2 rootK; uniform float rootFull; uniform int sideK, padded; uniform vec3 pantsC, stripeC;
         ${NOISE}${HAIR_GLSL}
         float under( float x, float e, float w ) { return 1.0 - smoothstep( e - w, e + w, x ); }`,
       )
