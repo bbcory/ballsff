@@ -8,6 +8,7 @@
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
 import * as THREE from "three";
+import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
 import type { Keep } from "@/components/park/courts/kit";
@@ -212,7 +213,7 @@ function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
  */
 export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, night: boolean) {
   feetOf(scene);
-  const ground = on && !night ? groundIn(scene) : undefined;
+  const ground = on && FINE.sun && !night ? groundIn(scene) : undefined;
   if (!ground) return void (SUNU.sunOn.value = 0);
   const of = ground.userData["sunStill"] as THREE.BufferGeometry;
   maps ??= { still: make(1536), live: make(512) };
@@ -240,7 +241,8 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   }
   aim(maps.live, x, z, 9, 8, SUNU.sunLiveM.value);
   if (him) him.updateMatrixWorld(true);
-  shoot(r, maps.live, him ? [him] : []);
+  // (A slow phone, the ladder's first step: what moves casts nothing; what stands still keeps its shadow.)
+  shoot(r, maps.live, him && FINE.sunLive ? [him] : []);
   r.setRenderTarget(target);
   SUNU.sunStill.value = maps.still.target.depthTexture;
   SUNU.sunLive.value = maps.live.target.depthTexture;

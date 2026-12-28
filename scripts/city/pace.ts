@@ -2,8 +2,8 @@
  * City · what a slow phone gives up, by how far apart the pictures come: a ladder, one step at a time, the dearest and least seen first,
  * and back up again when there is room. Nothing waits for a phone to be idle: whoever walks never lets go, and in Low Power Mode every
  * picture takes 33 ms, which is not the drawing and never counts (Cory's phone, Dec 27).
- * The steps: 1 the cones of light under the lamps and floods; 2 the road's sparkle; 3 to 6 sharpness, 2 down to 1.6. The glow stays,
- * and so do the shadows (they are painted into the ground, and cost nothing to keep).
+ * The steps: 1 the moving part of the sun's shadow (his own); 2 all of the sun's shadow (the painted ones come back); 3 the cones of
+ * light under the lamps and floods; 4 the road's sparkle; 5 to 8 sharpness, 2 down to 1.6. The glow stays.
  * Pure, tested in pace.test.ts; town-page.ts feeds it.
  */
 export const PACE = {
@@ -23,7 +23,7 @@ export const PACE = {
 } as const;
 
 /** What is left out, shared with what draws it: the street's cones of light (a flag) and the road's sparkle (a number the chip reads). */
-export const FINE = { beams: true, glitter: { value: 1 } };
+export const FINE = { sunLive: true, sun: true, beams: true, glitter: { value: 1 } };
 
 export interface Sharp {
   /** Dots drawn for a point of the screen. */
@@ -39,9 +39,9 @@ export interface Sharp {
   rose: boolean;
 }
 export const fresh = (ratio: number): Sharp => ({ ratio, glow: true, level: 0, from: ratio, good: 0, need: PACE.up, rose: false });
-const BEFORE = 2;
+const BEFORE = 4;
 /** What a level means. */
-export const at = (level: number, from: number) => ({ beams: level < 1, glitter: level < 2, ratio: level <= BEFORE ? from : Math.max(Math.min(from, PACE.least), Math.round((from - PACE.step * (level - BEFORE)) * 10) / 10) });
+export const at = (level: number, from: number) => ({ sunLive: level < 1, sun: level < 2, beams: level < 3, glitter: level < 4, ratio: level <= BEFORE ? from : Math.max(Math.min(from, PACE.least), Math.round((from - PACE.step * (level - BEFORE)) * 10) / 10) });
 const last = (from: number) => BEFORE + Math.max(0, Math.round((from - PACE.least) / PACE.step));
 
 export const startRatio = (phone: boolean, dpr: number): number => Math.min(phone ? PACE.start : 2, dpr || 1);
