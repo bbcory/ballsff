@@ -184,7 +184,7 @@ void main() {
   if ( uHit6.z + uHit6.w > 0.0 ) {
     float hr = length( ( p - uHit6.xy ) * vec2( 1.0, 0.9 ) );
     c *= 1.0 - 0.62 * uHit6.w * smoothstep( 3.0, 7.5, hr );
-    c += ( c * 2.2 + 0.16 ) * vec3( 1.0, 0.93, 0.76 ) * uHit6.z * ( 1.0 - smoothstep( 2.0, 6.5, hr ) );
+    c += ( c * 1.3 + 0.08 ) * vec3( 1.0, 0.93, 0.76 ) * uHit6.z * ( 1.0 - smoothstep( 2.0, 6.5, hr ) );
   }
   #endif
   c += c * uFlash * 0.4;

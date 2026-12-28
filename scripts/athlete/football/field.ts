@@ -19,6 +19,8 @@ const [W, H, D] = [Number(q.get("w") ?? 844), Number(q.get("h") ?? 390), Number(
 const tall = H > W;
 const tag = q.get("tag") ?? "x";
 (globalThis as any).__KEEP = true;
+// (&rnd=1: the same chance every time, so that two runs can be laid on each other point by point.)
+if (q.has("rnd")) { const r = makeRng(77); Math.random = () => r.next(); }
 (globalThis as any).__HOUR = q.get("hour") ?? undefined;
 (globalThis as any).__LOOK = Number(q.get("tier") ?? 0);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();

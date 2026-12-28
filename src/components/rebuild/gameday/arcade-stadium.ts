@@ -1529,7 +1529,7 @@ export class Arena {
       const on = sim.byId.get(ev.split(":")[3] ?? "");
       const [kx, kz] = on ? [on.x - HALF, -on.y] : [x, z];
       this.party.dust(this.now, kx, kz, 20, 2.1, 26);
-      if (this.six) (this.hit = { at: this.now, sim }), this.hit6.set(kx, -kz, 0, this.hit6.w);
+      if (this.six) (this.hit = { at: this.now, sim }), this.hit6.set(kx, sim.o.los - kz, 0, this.hit6.w); // (The play counts from its own line, the grass from the goal line.)
       if (this.crowd) this.crowd.snap.value = 1;
     } else if (ev === "juke" || ev === "spin" || ev === "ankles" || ev.startsWith("cut"))
       this.party.dust(this.now, x, z, 6, 1.05, 5, [-way[0] * 2, -way[1] * 2]);
