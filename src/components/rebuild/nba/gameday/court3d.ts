@@ -2423,6 +2423,7 @@ export class Court3D {
       else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);
       if (big) a?.shout(ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
+      if (home(ev.e) && (ev.kind === "dunk" || (sim.game && sim.gclock < 60)) && a && "surge" in a) a.surge();
     } else if (ev.k === "block") {
       this.punch = 0.7;
       if (this.rigs[ev.by]?.wild && ev.how !== "pin") {
@@ -2431,6 +2432,7 @@ export class Court3D {
       }
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
+      if (home(ev.by) && a && "surge" in a) a.surge();
       // (Told what it was, and to a man who was told he was going up for it: his own jump has the rest of it, and so has the man he did it to.)
       const how = (ev as { how?: string }).how ?? (this.rigs[ev.by]?.knocking ? "swat" : undefined);
       if (how && this.rigs[ev.by]?.risen(how, ev.n)) this.rigs[ev.e]?.act("blocked", this.ball.position, how, ev.n);
