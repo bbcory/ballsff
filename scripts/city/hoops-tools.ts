@@ -14,7 +14,8 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { CityFigures, facedSpot, strideOf, type Spot } from "./figures";
+import type { Swap } from "./near-far";
 import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
@@ -237,6 +238,8 @@ export interface Place {
   spots: Record<string, [number, number, number, number]>;
   looks: Record<string, number>;
   counts: Record<string, number>;
+  /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
+  swaps: Swap[];
   /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
   stood: [number, number][];
   walkers(t: number): [number, number][];
@@ -289,13 +292,19 @@ export async function finishPlace(k: Tools, o: {
     }
     return m;
   };
+  // The painted crowd has no faces: whoever of them stands where he can walk up is one of the plain ones instead (who is in full, near).
+  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && Math.abs(p.x) < 50;
+  const faced = o.folk.filter(close).map(facedSpot);
+  const folk = o.folk.filter((p) => !close(p));
+  const swaps: Swap[] = [];
   const spots: Spot[] = o.figures.map(([id, x, z, turn, y, pose]) => {
     const look = FIGURES.find((q) => q.id === id)!;
     const goes = o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !look.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
-  for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
+  spots.push(...faced);
+  for (const p of folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
   // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
   const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
   let stands: Body2[] = [];
@@ -307,6 +316,7 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
     const figs = new CityFigures(list, lit(i), keep, night, o.live);
     group.add(figs.group);
+    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose }));
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -317,11 +327,11 @@ export async function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(o.folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
-  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...o.folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
+  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
   feet.forEach(([x, y, z, r], i) => {
     pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -359,7 +369,7 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
+  for (const make of [() => k.U.mesh(keep, u, o.aniso), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
     await o.rest();
   }
@@ -370,12 +380,13 @@ export async function finishPlace(k: Tools, o: {
   const lights = pass.lights(o.key as [number, number, number]);
   pass.done();
   const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
-  const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
     lights,
+    swaps,
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
@@ -384,9 +395,9 @@ export async function finishPlace(k: Tools, o: {
     walkers: () => goers.at(),
     /** The street's light on people, for whoever is added to it (street-ball-play.ts). */
     light: lit(0),
-    counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
+    counts: { people: spots.length + folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
-      if (shafts) shafts.visible = FINE.beams;
+      if (shafts) shafts.visible = FINE.beams && daylight.lamps.value > 0.002;
       u.t.value = t;
       goers.step(t);
       rains?.(t);

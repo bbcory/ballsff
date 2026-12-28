@@ -324,7 +324,7 @@ export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso 
 export const rounded = (w: number, h: number, d: number, r = 0.08, turns = 1) => new RoundedBoxGeometry(w, h, d, turns, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
 
 /** Lays a surface's pictures on a geometry by its size in feet: each face is seen straight on (from x, y or z, whichever it looks to). */
-export function feetUV(g: THREE.BufferGeometry, s: Surf, name = "uv", shift: [number, number] = [0, 0]): THREE.BufferGeometry {
+export function feetUV(g: THREE.BufferGeometry, s: Surf, name = "uv", shift: [number, number] = [0, 0], turn = false): THREE.BufferGeometry {
   const p = g.getAttribute("position"), no = g.getAttribute("normal"), uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i += 3) {
     // (A whole triangle looks one way, or a rounded edge would smear.)
@@ -333,7 +333,8 @@ export function feetUV(g: THREE.BufferGeometry, s: Surf, name = "uv", shift: [nu
     for (let k = 0; k < 3 && i + k < p.count; k++) {
       const j = i + k, ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
       const [u, v] = ax >= ay && ax >= az ? [x > 0 ? -p.getZ(j) : p.getZ(j), p.getY(j)] : ay >= az ? [p.getX(j), -p.getZ(j)] : [z > 0 ? p.getX(j) : -p.getX(j), p.getY(j)];
-      (uv[j * 2] = u / TILE[s] + shift[0]), (uv[j * 2 + 1] = v / TILE[s] + shift[1]);
+      const [a, b] = turn ? [v, -u] : [u, v];
+      (uv[j * 2] = a / TILE[s] + shift[0]), (uv[j * 2 + 1] = b / TILE[s] + shift[1]);
     }
   }
   g.setAttribute(name, new THREE.BufferAttribute(uv, 2));
@@ -347,6 +348,8 @@ export interface Laid {
   foot?: number;
   /** Slides the pictures, so two walls of one kind do not match. */
   shift?: [number, number];
+  /** A quarter turn of the picture: boards that stand become boards that lie, and the other way. */
+  turn?: boolean;
 }
 /** The town's baked light, with the kit's pictures: everything added is glued into ONE mesh, one draw. */
 export class Surfaces {
@@ -361,7 +364,7 @@ export class Surfaces {
     const one = g.index ? g.toNonIndexed() : g.clone();
     if (at) one.applyMatrix4(at);
     if (!one.getAttribute("normal")) one.computeVertexNormals();
-    feetUV(one, s, "uv", o.shift);
+    feetUV(one, s, "uv", o.shift, o.turn);
     const p = one.getAttribute("position"), no = one.getAttribute("normal"), uv = one.getAttribute("uv");
     const [day, night] = this.h.paints(tint, o.k ?? 1);
     const [v, n, c, layer] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Color(), SURFACES.indexOf(s)];

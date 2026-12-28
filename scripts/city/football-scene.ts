@@ -18,6 +18,7 @@ import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { ofWalkers } from "./rain";
+import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
@@ -43,6 +44,8 @@ export interface Part {
   /** The kid who runs the chalk plays (street-catch.ts). */
   catching: Catch;
   counts: Record<string, number>;
+  /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
+  swaps: Swap[];
 }
 
 /** `rest`: built a piece at a time, and waited for between the pieces. `town`: the pictures every street shares are taken from there (hoops-sheets.ts). */
@@ -515,6 +518,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
+  const swaps: Swap[] = [];
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -524,6 +528,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     shown.set(i, figs);
     group.add(figs.group);
+    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -620,7 +625,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, FIELD_GROUND, rest);
+  await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
@@ -666,6 +671,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
     catching,
+    swaps,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

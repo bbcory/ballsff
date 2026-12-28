@@ -4,7 +4,7 @@ import { comesOut, town, type Part } from "./town";
 import { beginsAt, lastLeft } from "./town-clock";
 import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
-import { at as ladder, FINE, fresh, pacer, sharpen, startRatio, type Sharp } from "./pace";
+import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
 import { weather } from "./rain";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
@@ -77,8 +77,8 @@ const tick = (at: number) => {
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
-  // (Twice less sharp already: this phone has enough to do without a shower.)
-  if (next.ratio < startRatio(true, window.devicePixelRatio) - 0.15) weather.weak = true;
+  // (Two steps down the ladder: this phone has enough to do without a shower.)
+  weather.weak = next.level >= 2;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);

@@ -415,7 +415,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined));
+  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   return made;
 }
 

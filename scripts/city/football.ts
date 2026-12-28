@@ -18,6 +18,7 @@ import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { nearFar } from "./near-far";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -69,8 +70,16 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
     if (!town.on) picture?.resize(r);
   };
   frame();
+  // Whoever is near is in full (near-far.ts).
+  let rig: ((t: number, dt: number) => void) | null = null;
+  if (q.get("four") !== "0")
+    try {
+      rig = await nearFar(part.swaps, night, keep, scene, () => cam, rest);
+    } catch (e) {
+      said.push("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
   return {
-    night, part, man, cam, frame, built, scene,
+    night, part, man, cam, frame, built, scene, rig,
     draw() {
       r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
       scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
@@ -146,6 +155,7 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
+  now.rig?.(t, dt);
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";

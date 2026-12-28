@@ -27,7 +27,7 @@ import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
 import type { Swap } from "./near-far";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { facedSpot, CityFigures, strideOf, type Spot } from "./figures";
 import { Comings } from "./comings";
 import { ofWalkers, weather, type Under } from "./rain";
 import { shower } from "./day-parts";
@@ -738,7 +738,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   halos.push({ at: [20, 8, 1], size: 4, kind: 0, c: c3(0.6, 0.36, 0.14) });
   await rest();
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
-  F.quad([11.6, 0.5, 9.8], [13.9, 0.5, 9.8], [13.9, 3.7, 9.0], [11.6, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
+  F.quad([8, 0.5, 9.8], [10.3, 0.5, 9.8], [10.3, 3.7, 9.0], [8, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
   await rest();
   // Tonight's game, on a board at the kerb across the street; somebody at a window over the barber's; a ball somebody let roll.
   F.quad([-19.4, 0.5, 3.4], [-16.4, 0.5, 3.4], [-16.4, 4.7, 2.5], [-19.4, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
@@ -751,6 +751,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(25.3, 27, 0.5, 1.9, 2.4, 4, col("#b98a55"));
   box(25.5, 26.9, 1.9, 3.2, 2.6, 3.9, col("#9a6a48"));
   box(25.4, 27.2, 0.5, 2.3, 4.4, 6.2, col("#2c9aa0"));
+  // Crates stacked in the corner by the fence, so nobody gets wedged in there.
+  box(23.2, 25.9, 0.5, 2.6, 6.2, 9.4, col("#b98a55"));
+  box(23.6, 25.7, 2.6, 4.2, 6.4, 8.6, col("#9a6a48"));
+  box(20.8, 23.2, 0.5, 2.2, 6.2, 8.2, col("#9a6a48"));
 
   await rest();
   // The court behind its fence: posts, wire, two baskets, the lamps that make it an island at night.
@@ -931,7 +935,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const gulls = (() => {
     // (Two pieces: the bodies, which never change shape, and the wings, folded small on the ground and beating in the air.)
     const made = [{ v: [] as number[], c: [] as number[] }, { v: [] as number[], c: [] as number[] }] as const;
-    const r2 = roll(77), dim = night ? 0.5 : 1;
+    const r2 = roll(77), dim = 1;
     for (let i = 0; i < 7; i++) {
       const [ox, oz, turn, s] = [(r2() - 0.5) * 7, (r2() - 0.5) * 6, (r2() - 0.5) * 0.8, 0.8 + r2() * 0.4];
       const place = (x: number, y: number, z: number): V3 => [ox + (x * Math.cos(turn) + z * Math.sin(turn)) * s, y * s, oz + (z * Math.cos(turn) - x * Math.sin(turn)) * s];
@@ -969,6 +973,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
       mesh.frustumCulled = false;
       flock.add(mesh);
     }
+    const pale = new THREE.Color(1, 1, 1), dark = new THREE.Color(0.5, 0.5, 0.5);
+    tells.push((l) => void mat.color.copy(pale).multiply(new THREE.Color(...l.tint)).lerp(dark, l.n));
     flock.position.set(...FLOCK);
     flock.children[1]!.scale.x = 0.3;
     flock.rotation.y = Math.PI / 2;
@@ -1222,6 +1228,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
     return { ...light, reach: l.r * NIGHT.reach, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
   await rest();
+  // Nobody he can walk up to is painted with no face: each is one of the plain ones instead, on the street, at a window or on a balcony.
+  for (let i = cast.length - 1, n = 0; i >= 0; i--) {
+    const p = cast[i]!;
+    if (Math.abs(p.x) >= 60) continue;
+    const sp = facedSpot(p, n++);
+    spots.push(sp);
+    if (o.live) swaps.push({ look: sp.look, figs: null, i: 0, box: false, pose: sp.pose });
+    cast.splice(i, 1);
+  }
   // The sixteen, in groups by the lamp nearest to them: after dark each group stands in the light of its own.
   const sets = new Map<number, Spot[]>();
   for (const sp of spots) {
@@ -1412,7 +1427,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u, daylight), X.mesh(cutTex, "blend", keep, u, daylight));
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, STREET, rest);
+  await takeSolidsSoft(group, STREET, rest, true);
   // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
   group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();
@@ -1552,7 +1567,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     life.kids?.(kids), life.porter?.here(!night);
   }
   restand();
-  const dry: Corner["dry"] = { more: () => [] }, open = cast.filter((c) => c.pose === 0 && c.y < 2 && OPEN.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 1)).map((c): Under => ({ x: c.x, y: c.y, z: c.z, turn: c.turn, size: c.size }));
+  const dry: Corner["dry"] = { more: () => [] }, open = spots.filter((c) => (c.y ?? 0) < 2 && OPEN.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 1)).map((c): Under => ({ x: c.x, y: c.y ?? 0, z: c.z, turn: c.turn, size: c.look.size }));
   const rains = o.live ? shower(group, keep, 32, () => [...open, ...ofWalkers(goers.all, (k) => spots[goerSpot[k]!]?.y ?? 0), ...dry.more()]) : null;
   back.position.set(8, 6, 12);
   const HOURS_AT: Corner["hours"] = {
@@ -1583,7 +1598,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       ...(riders?.movers(t) ?? []),
     ],
     tick(t) {
-      if (shafts) shafts.visible = FINE.beams;
+      if (shafts) shafts.visible = FINE.beams && daylight.lamps.value > 0.002;
       u.t.value = t;
       goers.step(t);
       rains?.(t);

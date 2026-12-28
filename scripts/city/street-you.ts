@@ -10,6 +10,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { shadowOf } from "./corner-scene";
 import { finish } from "./people-finish";
 import { Body } from "./you-body";
+import { cityYou } from "./city-you";
 
 export interface You {
   root: THREE.Object3D;
@@ -24,8 +25,9 @@ const WEAR = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low:
 
 export async function you(night: boolean, keep: Keep): Promise<You> {
   await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(WEAR)).then(loadPrints)]);
+  const { num } = await cityYou();
   const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
-  const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+  const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
   const a = new Athlete(6.5, ap.build, "arcade", true);
   const man = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(WEAR), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
   keep({ dispose: () => man.dispose() });
