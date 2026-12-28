@@ -749,8 +749,9 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   const through = (inn: boolean) => {
     const [x, z, heading] = inn ? IN_AT : OUT_AT;
     sound.life("door", 0, 0.1);
-    Object.assign(me, { shop: inn, x, z, heading, yaw: heading, back: CAM.back, door: null, rack: "", wait: true });
-    hand!.look(heading);
+    Object.assign(me, { shop: inn, x, z, heading, knock: 0, yaw: inn ? heading : Math.PI + 1.2, back: CAM.back, door: null, rack: "", wait: true });
+    // (Coming out the camera looks from the road, a little up the street: behind him is the wall, beside him the window shoppers.)
+    hand!.look(inn ? heading : Math.PI + 1.2);
     now.inside(inn);
       (inn ? town.aside : town.back)?.();
     hush();
@@ -798,7 +799,11 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
   /** A step inside the room: its own walls, its own camera (fixed, from the door's side), the racks, and the way out. */
   const within = (u: NonNullable<Stand["you"]>, p: { x: number; y: number; much: number }, want: number, dt: number) => {
     let went = 0;
-    const way = p.much > 0 ? goes(p, Math.PI) : me.heading;
+    // (The right thumb turns this camera too, a third of a turn: further and it would look through the walls.)
+    const round_ = Math.atan2(Math.sin(me.yaw - Math.PI), Math.cos(me.yaw - Math.PI));
+    const swing = Math.max(-0.6, Math.min(0.6, round_));
+    if (swing !== round_) hand!.look(Math.PI + swing);
+    const way = p.much > 0 ? goes(p, Math.PI + swing) : me.heading;
     if (want > 0.05 && dt > 0) {
       me.heading = turned(me.heading, way, want, dt);
       const pace = Math.min(want, 6.5);
@@ -811,14 +816,18 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
     u.step(dt, went);
     const c = roomCam(Ht > W);
-    now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
+    const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
+    const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
+    now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
       cards(rack);
       if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
-    if (p.much > 0 && goesOut(me.x, me.z, way, true)) through(false);
+    // (Out as in: walking AT the door a quarter second.)
+    me.knock = p.much > 0 && goesOut(me.x, me.z, way, true) ? me.knock + dt : 0;
+    if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
     sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
