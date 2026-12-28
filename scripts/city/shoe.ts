@@ -14,7 +14,9 @@ import { roomCover, roomShaders } from "./room-ready";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
-import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
+import { BENCH, lampsAt, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./shoe-room";
+import { roomLamps, shadowed, under } from "./room-lit";
+import { softFor, softStreet, softly } from "./soft";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 import { cityYou } from "./city-you";
@@ -130,7 +132,13 @@ async function picture(url: string): Promise<HTMLCanvasElement> {
 const scene = new THREE.Scene();
 // (Only the foot mirror ever sees past the room: the shop's front, warm and out of focus.)
 scene.background = new THREE.Color(night ? "#3a2a22" : "#a88f6c");
-lights(scene, night);
+scene.environment = env;
+scene.environmentIntensity = night ? 0.12 : 0.24;
+// (Its light hangs where the shape of the screen puts the bench: made with the place, in `build`.)
+let lamps = new THREE.Group();
+const shape = () => (innerWidth > innerHeight ? "shoe-wide" : "shoe-up");
+void softFor(shape());
+softStreet(scene, shape, 1);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);
 const TURN = 0.62;
 let stand: Stand, wall: Wall, things: { dispose(): void }[] = [], place = new THREE.Group();
@@ -138,6 +146,7 @@ let on: number | null = null, was: number | null = null;
 let [ath, man] = make(own);
 const shade = shadowOf(0, 0, night, (o) => o);
 scene.add(ath.root, shade);
+shadowed(ath.root);
 await loadFull([1], FULL.filter((p) => p.id === "city-lou").flatMap((p) => piecesOf(p.day)));
 const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
 // The keeper: an older man in an apron, on the step by his wall. He never sits.
@@ -146,10 +155,12 @@ const fit: Outfit = { ...lou.day, top: "ltee", topA: "#f3e6cc", topB: "#27324f",
 await loadStreet(1, piecesOf(fit)).then(loadPrints);
 const keeper = alive({ ...plain, id: "city-wall", name: "", size: 0.92, look: { ...amos.look, skin: "#c58f63" }, day: fit, night: fit, pose: "i_tall", holds: null, apron: "#e8735a", bow: 0.06, tilt: [-0.2, 0, 0] } as typeof lou, night, 1, -42);
 scene.add(keeper.ath.root);
+shadowed(keeper.ath.root);
+softly(scene);
 
 function build() {
   for (const t of things) t.dispose();
-  scene.remove(place);
+  scene.remove(place, lamps);
   things = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (things.push(o), o);
   place = new THREE.Group();
@@ -162,13 +173,21 @@ function build() {
   cam.position.set(...stand.from);
   cam.lookAt(...stand.to);
   cam.updateProjectionMatrix();
-  wall = shoeWall(night, stand, art, keep);
+  wall = shoeWall(stand, art, keep);
   wall.light(on, 1);
-  const bench = shoeBench(night, keep);
+  const bench = shoeBench(keep);
   // (His seat is 0.23 of his height behind his feet: how the sitting moves are made.)
   bench.position.set(stand.youX - Math.sin(TURN) * 0.25 * ath.H, 0, -Math.cos(TURN) * 0.25 * ath.H);
   bench.rotation.y = TURN;
-  place.add(shoeRoom(night, stand, keep), wall.group, bench);
+  place.add(shoeRoom(night, stand, keep), wall.group, bench, under(wall.group));
+  lamps = new THREE.Group();
+  roomLamps(lamps, r, lampsAt(stand).map((x, i) => ({ at: [x, 8.9, -3.2] as const, to: [i ? x : stand.youX + 0.6, 0, i ? -5 : -1.6] as const, much: (night ? 420 : 330) * (i ? 0.5 : 1) })), night);
+  // (What comes in from the street behind whoever looks: soft, and no shadow of its own.)
+  const door = new THREE.DirectionalLight(night ? "#9fb0e8" : "#fff3df", night ? 0.5 : 0.95);
+  door.position.set(-3, 5, 12);
+  lamps.add(door);
+  scene.add(lamps);
+  void softFor(shape());
   // The sign: over the boxes upright, over the keeper sideways.
   const over = stand.wallY + ROWS * BOX.stepY;
   place.add(w > h ? shoeSign([stand.keeperX + 1.6, 8.1, WALL_Z - 0.8], 3.7, keep) : shoeSign([0, over + 1.0, WALL_Z - 0.8], 5.2, keep));
@@ -182,6 +201,7 @@ function build() {
   foot.rotation.set(-0.3, -0.5, 0, "YXZ");
   place.add(foot);
   scene.add(place);
+  softly(place);
   keeper.ath.root.position.set(stand.keeperX, 0, WALL_Z + 1.4);
   keeper.ath.root.rotation.y = -0.35;
   ath.root.position.set(stand.youX, 0, 0);
@@ -236,6 +256,8 @@ function putOn(next: number | null) {
   man.dispose();
   [ath, man] = [a, m];
   scene.add(a.root);
+  shadowed(a.root);
+  softly(a.root);
   [since, standing] = [0, up];
   last = "";
   step(0, true);
@@ -274,7 +296,7 @@ const draw = () => {
   r.render(scene, cam);
   said = `${r.info.render.calls} draws ${r.info.render.triangles}`;
 };
-Object.assign(window, { SHOE: { tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
+Object.assign(window, { SHOE: { scene, tap: putOn, on: () => on, does: () => last, draws: () => said, go: (secs: number) => { for (let i = 0; i < secs * 60; i++) step(1 / 60); draw(); } } });
 stats["ready"] = Math.round(performance.now() - started);
 if (!q.has("keep")) r.setAnimationLoop(() => {
   const now = performance.now();

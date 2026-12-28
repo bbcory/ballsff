@@ -64,7 +64,9 @@ vec3 softly(vec3 c, vec3 N) {
 // (Which way the face looks is worked out first, before anything is thrown away or branches.)
 const FRAG_START = `void main() {\n  vec3 softN = normalize(cross(dFdx(vSoft), dFdy(vSoft)));`;
 const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb, softN);\n`;
-let shown = "", hidden = false;
+/** The streets and rooms whose pictures are here: which one is read is said before each picture (`softStreet`). */
+const here = new Map<string, () => void>();
+let hidden = false;
 const eye = { value: new THREE.Vector3() };
 const atEnd = (code: string, line: string) => {
   const i = code.lastIndexOf("}");
@@ -98,11 +100,13 @@ export function softly(root: THREE.Object3D): void {
   });
 }
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
-export function softStreet(scene: THREE.Scene, street: string, night: number): void {
+export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number): void {
   scene.onBeforeRender = (_r, _s, cam) => {
     const c = cam as THREE.PerspectiveCamera;
-    u.uSoftOn.value = c.isPerspectiveCamera && shown === street && !hidden ? 1 : 0;
+    const its = here.get(typeof street === "string" ? street : street());
+    u.uSoftOn.value = c.isPerspectiveCamera && its && !hidden ? 1 : 0;
     if (!u.uSoftOn.value) return;
+    its!();
     u.uSoftCam.value.copy(c.matrixWorld);
     u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
     eye.value.setFromMatrixPosition(c.matrixWorld);
@@ -138,23 +142,20 @@ export const softFile = (street: string): Promise<ReturnType<typeof unpack> | nu
     })().catch(() => null)));
   return p;
 };
-/** From now on this street's pictures are the ones that are read (null: none). */
-export async function softFor(street: string | null): Promise<void> {
-  const s = street && !NONE ? await softFile(street) : null;
-  if (s && shown === street) return;
-  u.uSoft.value?.dispose();
-  u.uGlow.value?.dispose();
-  [u.uSoft.value, u.uGlow.value, shown] = [null, null, ""];
+/** This street's (or room's) pictures are asked for, and read as soon as they are there. */
+export async function softFor(street: string): Promise<void> {
+  if (here.has(street)) return;
+  const s = !NONE ? await softFile(street) : null;
   if (!s) return;
-  const { head: h } = s;
-  u.uSoft.value = picture(s.fine, h.n, false);
-  u.uGlow.value = picture(s.coarse, h.m, true);
-  // (Read a cell away from the face: nearer, half of what is read lies inside it.)
-  u.uSoftAt.value.set(...h.at, h.cell);
-  u.uSoftBy.value.set(1 / (h.n[0] * h.cell), 1 / (h.n[1] * h.cell), 1 / (h.n[2] * h.cell));
-  u.uGlowBy.value.set(1 / (h.m[0] * h.wide), 1 / (h.m[1] * h.wide), 1 / (h.m[2] * h.wide));
-  shown = street!;
+  const { head: h } = s, soft = picture(s.fine, h.n, false), glow = picture(s.coarse, h.m, true);
+  here.set(street, () => {
+    [u.uSoft.value, u.uGlow.value] = [soft, glow];
+    // (Read a cell away from the face: nearer, half of what is read lies inside it.)
+    u.uSoftAt.value.set(...h.at, h.cell);
+    u.uSoftBy.value.set(1 / (h.n[0] * h.cell), 1 / (h.n[1] * h.cell), 1 / (h.n[2] * h.cell));
+    u.uGlowBy.value.set(1 / (h.m[0] * h.wide), 1 / (h.m[1] * h.wide), 1 / (h.m[2] * h.wide));
+  });
 }
 /** For looking: off and on, and other strengths. */
-(globalThis as { SOFTLY?: unknown }).SOFTLY = (on: boolean) => ((hidden = !on), shown);
+(globalThis as { SOFTLY?: unknown }).SOFTLY = (on: boolean) => ((hidden = !on), [...here.keys()].join(" "));
 (globalThis as { SOFTSET?: unknown }).SOFTSET = u;

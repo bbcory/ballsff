@@ -8,9 +8,9 @@ import type { SoftHead } from "./soft";
 
 /** The part of a street that is worked out, in feet. */
 export interface Area { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
-const [CELL, WIDE] = [0.75, 1.5];
-/** How far something still darkens; how far sunny ground still gives light; how far a window reaches. */
-const [NEAR, BACK, REACH] = [8, 11, 13];
+const WIDE = 1.5;
+/** How far sunny ground still gives light; how far a window reaches. */
+const [BACK, REACH] = [11, 13];
 
 const solid = (m: THREE.Material): boolean => m.visible && !/Shadow/.test(m.type) && m.blending !== THREE.AdditiveBlending && !(m.transparent && !m.alphaTest && m.opacity < 0.6) && !(!m.depthWrite && !m.alphaTest);
 
@@ -107,7 +107,7 @@ const round = (n: number): [number, number, number][] => Array.from({ length: n 
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 });
 
-export async function bake(root: THREE.Object3D, area: Area, sun: readonly [number, number, number]): Promise<{ bytes: Uint8Array; says: Record<string, unknown> }> {
+export async function bake(root: THREE.Object3D, area: Area, sun: readonly [number, number, number] | null, /** How fine, in feet, and how far something still darkens: a room is smaller than a street. */ [CELL, NEAR]: readonly [number, number] = [0.75, 8]): Promise<{ bytes: Uint8Array; says: Record<string, unknown> }> {
   root.updateMatrixWorld(true);
   const tris: number[] = [], shines: { p: [number, number, number]; c: [number, number, number]; n: [number, number, number] }[] = [];
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], one = new THREE.Matrix4(), all = new THREE.Matrix4();
@@ -156,7 +156,7 @@ export async function bake(root: THREE.Object3D, area: Area, sun: readonly [numb
   const m = n.map((k) => Math.ceil((k * CELL) / WIDE)) as [number, number, number];
   const open = new Float32Array(n[0] * n[1] * n[2]).fill(-1), back = new Float32Array(open.length);
   const DIRS = round(72), at = (x: number, y: number, z: number) => (z * n[1] + y) * n[0] + x;
-  const L = Math.hypot(...sun), s = sun.map((k) => k / L) as [number, number, number];
+  const L = sun ? Math.hypot(...sun) : 1, s = (sun ?? [0, 1, 0]).map((k) => k / L) as [number, number, number];
   let [t0, worked] = [performance.now(), 0];
   const breathe = async () => { if (performance.now() - t0 > 200) (await new Promise((ok) => setTimeout(ok, 0)), (t0 = performance.now())); };
   // (Only air that has a face within two cells is ever read.)
@@ -188,7 +188,7 @@ export async function bake(root: THREE.Object3D, area: Area, sun: readonly [numb
         if (h >= 0) (hits++, F.behind && inside++);
         free += Math.min(1, l / NEAR);
         // Ground (or anything flat) that the sun is on.
-        if (h >= 0 && dy < -0.15 && Math.abs(F.up[h]!) > 0.7) {
+        if (sun && h >= 0 && dy < -0.15 && Math.abs(F.up[h]!) > 0.7) {
           const [gx, gy, gz] = [px + dx * l, py + dy * l + 0.05, pz + dz * l];
           if (F.cast(gx, gy, gz, s[0], s[1], s[2], 90, true) >= 90) warm += -dy * (1 - l / BACK);
         }
