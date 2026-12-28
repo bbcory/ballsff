@@ -119,16 +119,16 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
-  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z));
+  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 10, 7).scale(...s).translate(x, y, z));
   // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
   for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.03, 8).translate(s * 0.23 + 0.025, hy + 0.065, hz + 0.6), 6);
   // Hems: a clean edge where cloth ends on skin, and round the waist.
   const hem = (a: THREE.Vector3, b: THREE.Vector3, at: number, r: number, long: number, part: number, limb: number) => {
     const d = b.clone().sub(a);
-    add(new THREE.CylinderGeometry(r, r, long, 16).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
+    add(new THREE.CylinderGeometry(r, r, long, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
   };
   const hip = 3.05 - pose.drop;
-  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 20).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
+  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 14).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
   for (const s of [-1, 1]) {
     if (l.shorts) hem(new THREE.Vector3(s * 0.36, hip, 0), new THREE.Vector3(s * pose.knee[0], pose.knee[1] - pose.drop, pose.knee[2]), 1.08, 0.37, 0.42, 3, s);
     if (!bare) continue;

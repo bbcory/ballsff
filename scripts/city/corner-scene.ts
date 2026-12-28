@@ -125,7 +125,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     // (A wire is a hair on the screen: three sides are all of it anybody sees.)
     T.add(new THREE.CylinderGeometry(r2, r, d.length(), Math.max(r, r2) < 0.07 ? 3 : sides, 1, Math.max(r, r2) < 0.07), c, m, glow ? { glow } : {});
   };
-  const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, at(x, y, z), more);
+  const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, y > 12 && r < 0.75 ? 0 : fine), c, at(x, y, z), more);
   // Painted metal and wood out of the one kit (surface.ts): all of it one more draw.
   const S = new Surfaces(H);
   const mbox = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, s: Surf = "metal") => {

@@ -82,7 +82,8 @@ if (profile === "what") {
     }
   }
   console.log("kind: draws, triangles", JSON.stringify(kinds));
-  for (const r of got.rows.filter((q) => q.kind === "MeshStandardMaterial")) console.log(r.geo, r.tris, r.kind, r.col ?? "", r.map ?? "", r.box, "off", r.off, "tiny", r.tiny);
+  for (const r of got.rows.filter((q) => q.kind !== "person (skinned)").slice(0, 24)) console.log(r.tris, r.kind, r.col ?? "", r.map ?? "", r.box, "off", r.off, "tiny", r.tiny);
+  for (const n of ["TW", "TP"]) console.log(n, await js(`JSON.stringify(Object.entries(window.${n}||{}).sort((a,b)=>b[1][1]-a[1][1]).slice(0,28))`));
   console.log("place: triangles, unseen");
   for (const [p, [n, lost]] of Object.entries(places).sort((a, b) => b[1][0]! - a[1][0]!)) console.log(n, lost, p);
   ws.close(); chrome.kill(); stop(); process.exit(0);
