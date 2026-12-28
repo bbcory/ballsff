@@ -274,6 +274,8 @@ export function ownArena(
       this.shared.uTime.value = clock;
       this.shared.uHype.value = hype;
       this.parkT.value = clock;
+      // (The stage keeps these at the camera's focus: yards along the field, and across at 0.6 of the way.)
+      this.place.play?.((this.across / 0.6) * 3, -(this.focus - (size.from ?? 0)) * 3);
       this.place.tick?.(clock, hype);
       if (this.rain > 0) {
         this.rain -= dt;
@@ -333,6 +335,13 @@ export function ownArena(
       l.hemi.intensity = fill.k + flash * 0.9;
       l.rim.color.set(rim.color);
       l.rim.intensity = rim.k;
+      // The Lot at night: a hard cool edge on the men from past the play, and a little more in their shadows, so they
+      // stand out of the dark ground and the crowd. (Only they take these lights: the place is lit by its own paint.)
+      if (id === "lot") {
+        l.rim.color.set("#cfe0ff");
+        l.rim.intensity = rim.k * 2.4;
+        l.hemi.intensity *= 1.2;
+      }
       scene.environmentIntensity = 0.36;
       this.shared.uFlash.value.copy(color).multiplyScalar(flash * flash * 0.55);
       scene.fog = this.fog;
