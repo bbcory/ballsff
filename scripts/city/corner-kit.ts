@@ -124,7 +124,6 @@ export class Twin {
     );
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
-    mesh.userData["sunCast"] = "solid";
     return mesh;
   }
 }
@@ -235,7 +234,6 @@ export class Faces {
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     if (mode === "blend") mesh.renderOrder = 3;
-    else mesh.userData["sunCast"] = mode;
     // (See-through, but a wire fence holds a body: solids.ts.)
     if (mode === "blend") mesh.userData['stands'] = true;
     return mesh;

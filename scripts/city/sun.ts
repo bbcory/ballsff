@@ -1,8 +1,8 @@
 /**
  * City · the sun's real shadow, soft, round him (some 80 feet): on the ground, the walls, the people and himself.
  *
- *  - What stands still (houses with their balconies, signs and sills, poles, palms) casts with its own shapes, the people
- *    who only stand with simple stand-ins; drawn once and kept until he has walked far enough.
+ *  - What stands still (houses, poles, palms, the people who only stand) goes in as simple stand-in shapes, made from the
+ *    same list the ground's painted shadows come from, ONE draw, and is drawn again only when he has walked far enough.
  *  - What moves (he) is drawn every picture.
  *  - Its edges are held on whole shadow pixels, so nothing shimmers.
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
@@ -92,11 +92,30 @@ export function standIns(casters: readonly Caster[], keep: Keep): THREE.BufferGe
     if (one !== g) one.dispose();
     g.dispose();
   };
-  // (Only who stands: houses, poles and palms cast with their own shapes.)
   for (const k of casters) {
-    if (!("pole" in k) || k.h >= 7) continue;
-    put(new THREE.CylinderGeometry(k.r * 0.85, k.r * 0.5, k.h * 0.82, 7), k.pole[0], k.h * 0.41, k.pole[1]);
-    put(new THREE.IcosahedronGeometry(k.h * 0.12, 0), k.pole[0], k.h * 0.9, k.pole[1]);
+    if ("sheet" in k) {
+      for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...k.sheet[i]!);
+    } else if ("box" in k) {
+      const y0 = k.y0 ?? 0;
+      const [w, h, d] = [k.box.x1 - k.box.x0, k.h - y0, k.box.z1 - k.box.z0];
+      if (w > 0 && h > 0 && d > 0) put(new THREE.BoxGeometry(w, h, d), (k.box.x0 + k.box.x1) / 2, y0 + h / 2, (k.box.z0 + k.box.z1) / 2);
+    } else if ("pole" in k) {
+      // (A short fat one is a person: a body and a head.)
+      if (k.h < 7) {
+        put(new THREE.CylinderGeometry(k.r * 0.85, k.r * 0.5, k.h * 0.82, 7), k.pole[0], k.h * 0.41, k.pole[1]);
+        put(new THREE.IcosahedronGeometry(k.h * 0.12, 0), k.pole[0], k.h * 0.9, k.pole[1]);
+      } else put(new THREE.CylinderGeometry(k.r * 0.7, k.r, k.h, 6), k.pole[0], k.h / 2, k.pole[1]);
+    } else if ("crown" in k && k.r > 2) {
+      // (A palm's head: long leaves of uneven length that arch out and droop, each widest half way, so its shadow reads as leaves.)
+      const [x, z] = k.crown;
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 13) * Math.PI * 2 + 0.23 * Math.sin(i * 7.3);
+        const len = k.r * (0.7 + 0.35 * Math.abs(Math.sin(i * 3.1)));
+        const at = (far: number, side: number, y: number) => [x + Math.cos(a) * len * far - Math.sin(a) * side, y, z + Math.sin(a) * len * far + Math.cos(a) * side] as const;
+        const [root, l, r, tip] = [at(0, 0, k.h), at(0.5, 1.1, k.h - 0.4), at(0.5, -1.1, k.h - 0.4), at(1, 0.6, k.h - 2.6)];
+        pos.push(...root, ...l, ...r, ...l, ...tip, ...r);
+      }
+    }
   }
   const g = keep(new THREE.BufferGeometry());
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -124,10 +143,7 @@ probe.overrideMaterial = blind;
 const still = new THREE.Mesh(new THREE.BufferGeometry(), blind);
 still.frustumCulled = false;
 /** Where the still picture was taken from, and of what. */
-let had: { x: number; z: number; of: THREE.BufferGeometry; count: number } | null = null;
-const solid: THREE.Object3D[] = [];
-const cut: THREE.Object3D[] = [];
-let since = 0;
+let had: { x: number; z: number; of: THREE.BufferGeometry } | null = null;
 
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const [right, up, mid] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -157,14 +173,11 @@ function aim(m: Map, x: number, z: number, reach: number, tall: number, out: THR
   out.copy(BIAS).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
 }
 
-function shoot(r: THREE.WebGLRenderer, m: Map, what: THREE.Object3D[], fresh = true) {
+function shoot(r: THREE.WebGLRenderer, m: Map, what: THREE.Object3D[]) {
   r.setRenderTarget(m.target);
-  if (fresh) r.clear();
-  const auto = r.autoClear;
-  r.autoClear = false;
+  r.clear();
   probe.children = what;
   r.render(probe, m.cam);
-  r.autoClear = auto;
   probe.children = [];
 }
 
@@ -242,27 +255,12 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   else cam.getWorldDirection(mid).setY(0).normalize().multiplyScalar(24).add(cam.position);
   const [x, z] = [mid.x, mid.z];
   const target = r.getRenderTarget();
-  // (Things are still being made when a street is first seen: looked through now and then, and drawn again if there is more.)
-  if (!had || had.of !== of || ++since > 20) {
-    since = 0;
-    solid.length = cut.length = 0;
-    solid.push(still);
-    scene.traverseVisible((o) => void (o.userData["sunCast"] === "solid" ? solid.push(o) : o.userData["sunCast"] === "cut" && cut.push(o)));
-  }
-  const count = solid.length * 1000 + cut.length;
-  if (!had || had.of !== of || had.count !== count || Math.hypot(x - had.x, z - had.z) > AGAIN) {
-    had = { x, z, of, count };
+  if (!had || had.of !== of || Math.hypot(x - had.x, z - had.z) > AGAIN) {
+    had = { x, z, of };
     still.geometry = of;
     takesSun(scene);
-    scene.updateMatrixWorld();
-    // (Nothing may read the maps while they are being drawn.)
-    SUNU.sunStill.value = SUNU.sunLive.value = null;
     aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);
-    shoot(r, maps.still, solid);
-    // (What has holes in it casts them too: those are drawn as they are.)
-    probe.overrideMaterial = null;
-    shoot(r, maps.still, cut, false);
-    probe.overrideMaterial = blind;
+    shoot(r, maps.still, [still]);
   }
   aim(maps.live, x, z, 9, 8, SUNU.sunLiveM.value);
   if (him) him.updateMatrixWorld(true);

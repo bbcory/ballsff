@@ -408,7 +408,6 @@ export class Surfaces {
     put("aNight", this.night, 3);
     const mesh = new THREE.Mesh(g, surfaceMaterial(this.h.sun, u.n, aniso, undefined, thin));
     mesh.frustumCulled = false;
-    mesh.userData["sunCast"] = "solid";
     return mesh;
   }
 }
