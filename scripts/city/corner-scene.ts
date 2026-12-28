@@ -17,7 +17,7 @@ import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
-import { daylight, peopleNow, plain, skyNow, whenDark, type DayLook } from "./town-day";
+import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
@@ -39,6 +39,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
 import { louStand } from "./lou-stand";
+import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
@@ -249,6 +250,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
         for (let v = 0; v < 3; v++) {
           const [d0, d1] = [v / 3, (v + 1) / 3];
           ROOF.quad(at3(s0, d1), at3(s1, d1), at3(s1, d0), at3(s0, d0), sub(strip, 0, 1, 1 - d1, 1 - d0), { cell: 9, k: 1.2 - 0.09 * v });
+          if (WALLS) {
+            // (Its underside: the same cloth in its own shade, seen from the pavement.)
+            const low = (s: number, d: number): V3 => { const p = at3(s, d); return [p[0], p[1] - 0.06, p[2]]; };
+            F.quad(low(s1, d1), low(s0, d1), low(s0, d0), low(s1, d0), sub(strip, 0, 1, 1 - d1, 1 - d0), { cell: 9, tint: col("#6f6572") });
+          }
         }
         const [p, q] = [at3(s0, 1), at3(s1, 1)];
         const hang = (k: number) => 0.55 + 0.4 * Math.sin((Math.PI * k) / 4);
@@ -388,7 +394,29 @@ export async function corner(o: CornerOf): Promise<Corner> {
   block({ x0: -64, x1: -24, y0: 0, y1: 34, z0: -18, z1: 40 }, false);
   awning([-24, 14, 22], [-24, 14, -18], [5.5, 0, 0], 2, L.awnCoral);
   for (const z of [21.6, 8, -5, -17.6]) bar([-24, 15.2, z], [-18.6, 12.1, z], 0.06, col("#2b2f36"));
-  [0, 3, 1].forEach((k, i) => F.wall([-23.9, 3.2 + (i % 2) * 0.3, 37 - i * 3.6], [-23.9, 3.2 + (i % 2) * 0.3, 34.6 - i * 3.6], 3.4, L.posters[k]!, { cell: 5 }));
+  [0, 3, 1].forEach((k, i) => {
+    const [y, z0, z1] = [3.2 + (i % 2) * 0.3, 37 - i * 3.6, 34.6 - i * 3.6];
+    // (A corner of each has come unstuck and curls off the brick.)
+    const low = WALLS && i !== 1 ? 0.75 : 0, high = WALLS && i === 1 ? 0.7 : 0;
+    F.quad([-23.9, y, z0], [-23.9 + low, y + low * 0.8, z1 + low * 0.3], [-23.9 + high, y + 3.4 - high * 0.8, z1 + high * 0.3], [-23.9, y + 3.4, z0], L.posters[k]!, { cell: 5 });
+  });
+  if (WALLS) {
+    // Depth on the first house: jambs round the top windows and a shadowed head, pipes, the meters, bricked-up second brick.
+    for (let i = 0; i < 5; i++) {
+      const z0 = 40 - i * 11.6, [w0, w1] = [z0 - 11.6 * 0.26, z0 - 11.6 * 0.74];
+      for (const z of [w0, w1]) slab(-24, -23.55, 25.6, 32.1, z - 0.22, z + 0.22, STONE);
+      slab(-24, -23.3, 32.1, 32.45, w1 - 0.5, w0 + 0.5, col("#b9a58c"));
+    }
+    F.wall([-23.93, 8.2, 33.5], [-23.93, 8.2, 24.5], 4.4, L.brickPlain, { cell: 2.5, tint: col("#b0968a") });
+    ledge([-24, 0, 33.8], [-24, 0, 24.2], 12.6, 12.95, 0, 0.35, STONE);
+    tube(-23.6, 22.6, 0.5, 33.4, 0.24, 0.24, col("#8b8f8a"));
+    for (const y of [4, 13.6, 23]) slab(-24, -23.3, y, y + 0.3, 22.2, 23, col("#4a4540"));
+    for (const [z, h] of [[25.4, 2.1], [27.3, 1.5]] as const) {
+      slab(-24, -23.4, 0.9, 0.9 + h, z, z + 1.5, col("#8a9096"));
+      slab(-23.4, -23.34, 0.9 + h * 0.55, 0.9 + h * 0.82, z + 0.35, z + 1.15, col("#d7dde2"));
+      tube(-23.7, z + 0.75, 0.9 + h, 6.6, 0.07, 0.07, col("#50565c"));
+    }
+  }
   await rest();
   // Its sign over the pavement: a shoebox with the lid off, on an iron arm.
   bar([-24, 27.6, -9], [-18.2, 27.6, -9], 0.11, col("#23302f"));
@@ -424,7 +452,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // The coral house, Number 14: the way in to the flats, DRIP SHOP, and FRESH CUTS on the corner.
   pushed([-24, 0.5, -18], [-24, 0.5, -42], 12.5, L.door, [pane(DRIP, 0, 3.4, c3(1.5, 1.8, 2.0)), pane(DRIP, 1, 1.2, c3(0.95, 1.2, 1.4))], { cell: 3, glow: c3(1.8, 2.0, 2.2) });
-  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 5, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
+  pushed([-24, 0.5, -42], [-24, 0.5, -66], 12.5, L.barber, [pane(CUTS_AT, 0, 4.96, c3(2.3, 1.75, 1.15)), pane(CUTS_AT, 1, 3, c3(2.4, 1.9, 1.3))], { cell: 3, glow: c3(1.45, 1.4, 1.35), cheek: col("#c47f50") });
   await rest();
   // Where a foot of the street's z lies in each of the two pictures (20 dots a foot).
   const dz = (px: number) => -18 - px / 20;
@@ -707,6 +735,24 @@ export async function corner(o: CornerOf): Promise<Corner> {
   awning([-24, 11.9, -137], [-24, 11.9, -154], [2.6, 0, 0], 1.0, L.awnCoral);
 
   await rest();
+  if (WALLS) {
+    // Where one house ends and the next begins: a rain pipe in its collars. A stone band over the shops, coolers on
+    // brackets, a lamp by each door.
+    for (const z of [-42.2, -65.8, -99.6, -135.4]) {
+      tube(-23.55, z, 0.5, 31, 0.24, 0.24, col("#6f7a80"));
+      for (const y of [3.2, 12.4, 21.6]) slab(-24, -23.25, y, y + 0.3, z - 0.34, z + 0.34, col("#2b2f36"));
+    }
+    ledge([-24, 0, -18.4], [-24, 0, -65.6], 12.5, 12.95, 0, 0.5, STONE);
+    for (const [z, y] of [[-25, 14.2], [-49, 23.6], [-106, 14.4], [-128, 24.4]] as const) {
+      slab(-24, -22.9, y, y + 1.2, z - 2, z, col("#c9cdd2"));
+      slab(-22.9, -22.82, y + 0.18, y + 1.02, z - 1.8, z - 0.2, col("#565a62"));
+      for (const dz2 of [-1.8, -0.3]) slab(-24, -23, y - 0.14, y, z + dz2, z + dz2 + 0.14, col("#2b2f36"));
+    }
+    for (const z of [-19.6, -43.4, -101.4]) {
+      slab(-24, -23.3, 9.4, 9.55, z - 0.1, z + 0.1, col("#23302f"));
+      slab(-23.5, -23.05, 8.7, 9.4, z - 0.25, z + 0.25, col("#f6e2b0"), { glow: c3(6, 4.2, 2) });
+    }
+  }
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];
@@ -1365,8 +1411,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.3 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
-    groundLight.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.22 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
+    groundLight.dayAmb.copy(amb).multiply(new THREE.Color(...shadeTint(l))).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
   group.add(
@@ -1577,6 +1623,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // Light for the full players: the low sun and the sky, or the nearest lamp and the night.
   const key = new THREE.DirectionalLight("#ffe2b4", DAY.key), fill = new THREE.HemisphereLight("#cfe0ff", "#b08a6a", 1.25), back = new THREE.DirectionalLight("#ffd6a0", 0.8);
+  key.userData["key"] = true;
   {
     const [sunC, lampC, skyD, skyN, lowD, lowN, backD, backN] = ["#ffe2b4", "#ffc58a", "#cfe0ff", "#5f7fc0", "#b08a6a", "#3a2a30", "#ffd6a0", "#7fa0e0"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
     // (The sun moves over to the lamp while neither shines.)
@@ -1585,7 +1632,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       if (sun) key.position.set(SUN[0] * 40, SUN[1] * 40, SUN[2] * 40), key.color.copy(sunC).multiply(tint);
       else key.position.set(-9, 12, -24), key.color.copy(lampC);
       key.intensity = sun ? DAY.key * Math.min(1, (0.5 - l.n) / 0.35) : 2.4 * Math.min(1, (l.n - 0.5) / 0.4);
-      fill.color.copy(skyD).multiply(tint).lerp(skyN, l.n);
+      fill.color.copy(skyD).multiply(new THREE.Color(...shadeTint(l))).lerp(skyN, l.n);
       fill.groundColor.copy(lowD).multiply(tint).lerp(lowN, l.n);
       fill.intensity = 1.25 - 0.5 * l.n;
       back.color.copy(backD).multiply(tint).lerp(backN, l.n);

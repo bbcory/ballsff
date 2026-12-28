@@ -83,6 +83,16 @@ export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean 
   }
   return lo <= hi && lo * long < long - 2.6 + more;
 }
+/**
+ * A trunk or a pole close before the lens that isn't quite in front of him, but in front of the street he looks at: nearer than he is, and in the middle part of the picture.
+ * (Things as slim as that only: a bench or a stall beside him is what he came to see. It goes altogether: a third of it left was a wire screen before the street.)
+ */
+export function bars(b: Box, eye: V, him: V | null, was: boolean): boolean {
+  if (!him || b[2] > 1.5 || b[3] - b[2] < 8 || Math.max(b[1] - b[0], b[5] - b[4]) > 6) return false;
+  const [x, z] = [(b[0] + b[1]) / 2 - eye.x, (b[4] + b[5]) / 2 - eye.z], [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, more = was ? 1 : 0;
+  const along = (x * dx + z * dz) / long, off = Math.abs(x * dz - z * dx) / long;
+  return along > 0.5 && along < Math.min(12, long) + 2.5 * more && off < along * (0.4 + 0.25 * more) + 0.4 + 0.6 * more;
+}
 /** One step of the number toward where it belongs. */
 export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
 
@@ -91,7 +101,9 @@ interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boole
 export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
 const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
 const known = new WeakMap<THREE.Object3D, One>();
-const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [];
+const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [], calm: number[] = [], back: number[] = [];
+/** A trunk or a pole that has gone comes back only when it has been out of the way this long (seconds): a thumb that swings the camera to and fro would make it come and go. */
+const STAYS = 1.6;
 export const crowd = (m: Many): void => void crowds.add({ of: new WeakRef(m), gone: [] });
 /** Numbers for pieces of a street; the answer gives them back. */
 export function pieces(list: readonly Box[]): { first: number[]; free(): void } {
@@ -100,7 +112,7 @@ export function pieces(list: readonly Box[]): { first: number[]; free(): void } 
   for (const b of list) {
     while (i < PIECES && boxes[i]) i++;
     if (i >= PIECES) (mine.push(0));
-    else (boxes[i] = b), (goneThing[i] = false), (there[i * 4] = 255), mine.push(i);
+    else (boxes[i] = b), (goneThing[i] = false), (barThing[i] = false), (calm[i] = back[i] = 9), (there[i * 4] = 255), mine.push(i);
   }
   THINGS.value.needsUpdate = true;
   return { first: mine, free: () => void mine.forEach((n) => n && ((boxes[n] = undefined), (there[n * 4] = 255))) };
@@ -132,6 +144,7 @@ export function ghostStep(eye: V, dt: number): void {
       m.whole[i] = fades(m.whole[i]!, gone, dt);
     });
   }
+  stand();
   let told = false;
   for (let i = 1; i < boxes.length; i++) {
     const b = boxes[i];
@@ -145,26 +158,40 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
-    if (gone ? !was : was === 255) continue;
-    there[i * 4] = Math.round(fades(was / 255, gone, dt) * 255);
+    // (Just back: it stands a moment before it goes again, unless it is right between.)
+    back[i] = was === 255 ? (back[i] ?? 9) + dt : 0;
+    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i]) && (was < 255 || back[i]! > 0.7)), slim = b[2] <= 1.5 && b[3] - b[2] >= 8 && Math.max(b[1] - b[0], b[5] - b[4]) <= 6;
+    calm[i] = gone || bar ? 0 : (calm[i] ?? 9) + dt;
+    const away = gone || bar || (slim && was < 255 && calm[i]! < STAYS && dt < 0.9);
+    if (was === (away ? 0 : 255)) continue;
+    there[i * 4] = Math.round(fades(was / 255, away, dt) * 255);
     told = true;
   }
   if (told) THINGS.value.needsUpdate = true;
 }
-/** How much of the nearest who stands here is there; null: nobody does. */
-function ownerAt(x: number, z: number, near = 1.1): number | null {
-  let [k, best] = [null as number | null, near];
+/**
+ * Where everybody stands and how much of each is there, taken once a picture (three numbers each). Asked afresh for every chair, shadow and
+ * bubble it cost 0.6 ms of every picture: each asking placed every person in the world again.
+ */
+const at: number[] = [];
+function stand(): void {
+  at.length = 0;
   for (const o of people) {
     const root = o.root.deref();
-    if (!root?.visible) continue;
-    const d = Math.hypot(root.getWorldPosition(spot).x - x, spot.z - z);
-    if (d < best) (best = d), (k = o.k.value);
+    if (root?.visible) at.push(root.getWorldPosition(spot).x, spot.z, o.k.value);
   }
-  for (const c of crowds)
-    c.of.deref()?.at.forEach((a, i, _all) => {
-      const m = c.of.deref()!, d = Math.hypot(a.x - x, a.y - z);
-      if (d < best && m.body[i]!.x > 0) (best = d), (k = m.whole[i]!);
-    });
+  for (const c of crowds) {
+    const m = c.of.deref();
+    if (m) for (let i = 0; i < m.at.length; i++) if (m.body[i]!.x > 0) at.push(m.at[i]!.x, m.at[i]!.y, m.whole[i]!);
+  }
+}
+/** How much of the nearest who stands here is there; null: nobody does. */
+function ownerAt(x: number, z: number, near = 1.1): number | null {
+  let [k, best] = [null as number | null, near * near];
+  for (let i = 0; i < at.length; i += 3) {
+    const dx = at[i]! - x, dz = at[i + 1]! - z, d = dx * dx + dz * dz;
+    if (d < best) (best = d), (k = at[i + 2]!);
+  }
   return k;
 }
 /** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */

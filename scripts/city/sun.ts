@@ -8,6 +8,7 @@
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
 import * as THREE from "three";
+import { DUSK } from "./dusk";
 import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
@@ -17,6 +18,8 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 /** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
 export const SUNU = {
   sunOn: { value: 0 },
+  duskShade: DUSK.shade,
+  duskWalls: DUSK.walls,
   sunStill: { value: null as THREE.DepthTexture | null },
   sunLive: { value: null as THREE.DepthTexture | null },
   sunStillM: { value: new THREE.Matrix4() },
@@ -40,7 +43,7 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
 float underFeet(vec3 w) {
   float k = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -56,10 +59,18 @@ float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
   return (texture(map, vec3(p.xy, z)) * 2.0 + texture(map, vec3(p.xy + vec2(s, s * 0.4), z)) + texture(map, vec3(p.xy - vec2(s, s * 0.4), z))
     + texture(map, vec3(p.xy + vec2(-s * 0.4, s), z)) + texture(map, vec3(p.xy - vec2(-s * 0.4, s), z))) / 6.0;
 }
+// (What stands still: nine looks two dots apart, so its edge runs smoothly; five further apart left steps in it, like teeth on the road.)
+float sunSoft(highp sampler2DShadow map, mat4 m, vec3 w) {
+  vec3 p = (m * vec4(w, 1.0)).xyz;
+  if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
+  float z = p.z - 0.0006, k = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) k += texture(map, vec3(p.xy + vec2(float(i), float(j)) * 0.0014, z)) * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
+  return k / 16.0;
+}
 float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
 float sunAt(vec3 w) {
   if (sunOn < 0.5) return 0.0;
-  float k = sunLook(sunStill, sunStillM, w);
+  float k = sunSoft(sunStill, sunStillM, w);
   return 1.0 - (k > 0.0 ? min(k, sunLook(sunLive, sunLiveM, w)) : 0.0);
 }
 // (How much real shadow lies on w, looked up at the spot at. Out of its reach nothing is looked up: that was half the cost of every dot far off.)
@@ -85,7 +96,7 @@ vec3 sunLit(vec3 c, vec3 w) {
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
   float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
   float dim = max(thrown, 1.0 - face);
-  return sunEdge(mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
+  return sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
 }
 `;
 

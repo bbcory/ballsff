@@ -9,6 +9,7 @@ import { SUN_HEAD, SUNU } from "./sun";
 import { STAGGER } from "./town-day";
 import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS, wholeBody } from "./ghost";
 import { Baker, Mass, type Keep, type Lamp, type Paint } from "@/components/park/courts/kit";
+import { type Glass, glassOf, paintingAt, ROOM_BODY, ROOM_HEAD } from "./rooms";
 
 export type V3 = [number, number, number];
 /** A part of a sheet of pictures: left, bottom, right, top. */
@@ -98,7 +99,7 @@ export class Twin {
   private b = new Mass();
   constructor(private h: Hours) {}
   /** `glow` = what it gives off at night (brighter than white glows), in place of what the night's light makes of it. */
-  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color; dayGlow?: THREE.Color | Paint } = {}): this {
+  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color | Paint; dayGlow?: THREE.Color | Paint } = {}): this {
     const [day, night] = this.h.paints(base, o.k ?? 1);
     this.a.add(g.clone(), o.dayGlow ?? day, at);
     this.b.add(g, o.glow ?? night, at);
@@ -208,12 +209,13 @@ export class Faces {
     put("aNight", this.night, 3);
     put("aGlow", this.glow, 3);
     put("aSway", this.sway, 1);
+    const glass = mode === "solid" ? (map.userData["glass"] as Glass | undefined) : undefined;
     const m = keep(
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
         transparent: mode === "blend",
         depthWrite: mode !== "blend",
-        uniforms: { n: u.n, t: u.t, map: { value: map }, lamps: now.lamps, tint: now.tint, ...SUNU, ...(thin ? { uThings: THINGS } : {}), ...(thin === true ? { uGhost: GHOST } : {}) },
+        uniforms: { n: u.n, t: u.t, map: { value: map }, ...(glass ? { rMask: { value: glass.mask }, rRect: { value: glass.rects } } : {}), lamps: now.lamps, tint: now.tint, ...SUNU, ...(thin ? { uThings: THINGS } : {}), ...(thin === true ? { uGhost: GHOST } : {}) },
         vertexShader: `${STAGGER} uniform float lamps; uniform vec3 tint; attribute vec3 aDay; attribute vec3 aNight; attribute vec3 aGlow; attribute float aSway; uniform float n; uniform float t;
         varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${thin === true ? "varying vec3 vQ;" : ""} ${thin ? THING_HEAD : ""}
         void main() {
@@ -229,11 +231,13 @@ export class Faces {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           ${thin === true ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz;" : ""} ${thin ? THING_BODY : ""}
         }`,
-        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${SUN_HEAD} ${thin === true ? "varying vec3 vQ; " + GHOST_HEAD : thin ? "varying float vGo;" : ""}
+        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${SUN_HEAD} ${thin === true ? "varying vec3 vQ; " + GHOST_HEAD : thin ? "varying float vGo;" : ""} ${glass ? ROOM_HEAD : ""}
         void main() {
           ${thin === true ? ghostBody("vQ") : thin ? wholeBody("vGo") : ""}
           vec4 c = texture2D(map, vUv);
+          ${glass ? ROOM_BODY : ""}
           ${mode === "cut" ? "if (c.a < 0.45) discard; gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * vG, 1.0);" : mode === "blend" ? "gl_FragColor = vec4(c.rgb * vL, c.a);" : "gl_FragColor = vec4(sunLit(c.rgb * vL, vSw) + c.rgb * c.a * vG, 1.0);"}
+          ${glass ? "gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.62, 0.76, 0.95) * clamp(dot(vL, vec3(0.4)), 0.0, 1.0), rSky);" : ""}
         }`,
       }),
     );
@@ -255,6 +259,8 @@ export class Atlas {
   private x = 0;
   private y = 0;
   private row = 0;
+  /** Where on the sheet there is window glass (rooms.ts). */
+  private readonly panes: [number, number, number, number, number][] = [];
   constructor(
     readonly w: number,
     readonly h: number,
@@ -288,7 +294,9 @@ export class Atlas {
       c.rect(0, 0, w, h);
       c.clip();
     }
+    paintingAt({ panes: this.panes, x, y });
     draw(this.c, this.g, w, h);
+    paintingAt(null);
     this.c.restore();
     this.g.restore();
     this.x += w + pad;
@@ -307,6 +315,9 @@ export class Atlas {
     const [to, from] = [new Uint32Array(a.data.buffer), new Uint32Array(this.g.getImageData(0, 0, this.w, this.h).data.buffer)];
     for (let i = 0; i < to.length; i++) to[i] = (to[i]! & 0xffffff) | (from[i]! << 24);
     const t = keep(new THREE.DataTexture(new Uint8Array(a.data.buffer), this.w, this.h, THREE.RGBAFormat, THREE.UnsignedByteType));
+    // (A sheet with windows on it carries where they are, by day or night: rooms.ts.)
+    const glass = glassOf(this.panes, this.w, this.h);
+    if (glass) t.userData["glass"] = { mask: keep(glass.mask), rects: glass.rects };
     return dress(t, aniso);
   }
   /** The sheet with its holes (what was never painted is not there). */

@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
@@ -12,7 +13,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt, roadPatches, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, roadArt, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -109,7 +110,10 @@ function painting(p: GroundPlan): Atlas {
     c.fillStyle = "rgba(240,232,210,0.85)";
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
-    roadPatches(c, roll(31), 12, 17);
+    behind(c, 17);
+    // A crossing just behind where one arrives, worn where the wheels go: bars as wide as a man.
+    c.fillStyle = "rgba(243,230,204,0.85)";
+    for (let x = -11; x < 11; x += 3) c.fillRect(x, 21, 1.7, 7.5);
     // The crossings: wide bars, worn where everybody walks.
     c.fillStyle = "rgba(244,238,220,0.86)";
     for (let x = -10.5; x < 11; x += 3.6) c.fillRect(x, -73, 1.9, 8);
@@ -459,7 +463,7 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
         fill([[x - k.r, z], [x + k.r, z], [x + dx * k.h + k.r, z + dz * k.h], [x + dx * k.h - k.r, z + dz * k.h], [x, z - k.r], [x, z + k.r]], 0.8);
       } else if ("crown" in k) {
         const [x, z] = [k.crown[0] + dx * k.h, k.crown[1] + dz * k.h];
-        // A palm's head: a star of leaves, not a ball.
+        // A palm's head: a star of not a ball.
         g.fillStyle = "rgba(255,255,255,0.72)";
         for (let i = 0; i < 9; i++) {
           const an = (i / 9) * Math.PI * 2 + 0.3;
@@ -729,8 +733,10 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         // The two tracks the wheels have polished: they throw the low sun back.
-        float track = road * (1.0 - smoothstep(0.7, 1.5, abs(abs(vW.x) - 3.4)));
-        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.2 * (1.0 - sh);
+        // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
+        float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
+        float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
@@ -793,7 +799,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
         day *= mix(vec3(1.0), SUN_SHADE, real);
-        day = sunEdge(day, clamp(sh, 0.0, 1.0));
+        day = mix(day, sunEdge(day, clamp(sh, 0.0, 1.0)), 0.4);
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;
         night *= 1.0 - 0.4 * under;
@@ -858,6 +864,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["shines"] = shines(p);
   mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }

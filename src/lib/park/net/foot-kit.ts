@@ -216,6 +216,9 @@ class FootCore<D extends FootDoor> {
   ) {
     this.n = n;
   }
+  stickOf(k: number): [number, number] {
+    return this.sticks[k]!;
+  }
   /** Who is seated and where the sticks are, as a top tells it. */
   set(on: number, sticks: readonly number[]) {
     for (const k of [0, 1]) {
@@ -414,6 +417,10 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   get door(): D | null {
     return this.core?.door ?? null;
   }
+  /** The stick this phone's game has for a seat (0, 1), as it has played it so far. */
+  stickOf(k: number): [number, number] | null {
+    return this.core?.stickOf(k) ?? null;
+  }
   /** Steps this phone's game is behind the one it was last told about. */
   get behind() {
     return this.core && this.told ? Math.max(0, this.told.n - this.core.n) : 0;
@@ -465,7 +472,11 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     this.owed = Math.min(this.owed + Math.max(0, dt) * 60, 30);
     let steps = Math.floor(this.owed);
     this.owed -= steps;
-    if (told.n - core.n > steps + 12) steps += FOOT.hurry;
+    // A picture is told every 7 steps: that much in hand keeps it even. More than that is only lag, so it is made up,
+    // a step at a time (too little to see), or faster when this phone has fallen well behind.
+    const spare = told.n - core.n - steps;
+    if (spare > 12) steps += FOOT.hurry;
+    else if (spare > 6) steps += 1;
     for (let s = 0; s < steps && this.core!.n < told.n; s++) {
       if (!this.calls()) return;
       this.core!.step();

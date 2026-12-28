@@ -393,6 +393,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // What his way of standing does now and then: a sip, a gesture, a look down the track. The arms start from how they stand, each time.
   const armsOf = way?.then?.arms ? [BI.armp, BI.forep, BI.twistp, BI.handp, BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => [ath.bones[i]!, ath.bones[i]!.quaternion.clone()] as const) : [];
   let did = 0;
+  const STEPS = 8, swings: (THREE.Quaternion[][] | undefined)[] = [];
   const groove = way?.beat === "dance" ? new Groove(ath, own) : null;
   const does = (t: number) => {
     if (!way?.then || !way.beat) return;
@@ -402,8 +403,14 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     did = k;
     way.then.arms!.forEach((to, s) => {
       if (!to) return;
-      for (const [b, was] of armsOf.slice(s * 4, s * 4 + 4)) b.quaternion.copy(was);
-      if (k > 0.003) ath.bones[s ? BI.armn : BI.armp]!.updateWorldMatrix(true, true), setArm(ath, s as 0 | 1, blend(way.arms[s]!, to, k));
+      const four = armsOf.slice(s * 4, s * 4 + 4), at = Math.max(0, Math.min(STEPS, k * STEPS)), i = Math.min(STEPS - 1, Math.floor(at));
+      // (Worked out once, the first time, in a few steps from rest to all of it; after that a picture only blends two of them. It was the dearest thing about the people.)
+      const on = (swings[s] ??= Array.from({ length: STEPS + 1 }, (_, j) => {
+        for (const [b, was] of four) b.quaternion.copy(was);
+        if (j) ath.bones[s ? BI.armn : BI.armp]!.updateWorldMatrix(true, true), setArm(ath, s as 0 | 1, blend(way.arms[s]!, to, j / STEPS));
+        return four.map(([b]) => b.quaternion.clone());
+      }));
+      four.forEach(([b], n) => b.quaternion.slerpQuaternions(on[i]![n]!, on[i + 1]![n]!, at - i));
     });
   };
   const breathe = (t: number) => {
@@ -462,6 +469,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.add(game);
   }
   const bounced = new THREE.Vector3();
+  let stood: THREE.Quaternion[] | null = null;
   const step = (dt: number, speed: number, side = 0) => {
     if (!live) return;
     if (!goes) {
@@ -493,7 +501,18 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     } else tall(dt);
     adjust();
     // (One who walks but stands just now holds their arms their own way, not ready for a pass.)
-    if (!dribbles && pace < 1.5) stand(ath, ownWay, idleArms, 1 - pace / 1.5);
+    if (!dribbles && pace < 1.5) {
+      // (Where the arms end up is worked out once; from then on they only go there from wherever the walk has them.)
+      const arms = [BI.armp, BI.forep, BI.twistp, BI.handp, BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => ath.bones[i]!), k = 1 - pace / 1.5;
+      if (!stood) {
+        const was = arms.map((b) => b.quaternion.clone());
+        stand(ath, ownWay, idleArms, 1);
+        stood = arms.map((b) => b.quaternion.clone());
+        arms.forEach((b, i) => b.quaternion.copy(was[i]!));
+      }
+      arms.forEach((b, i) => b.quaternion.slerp(stood![i]!, k));
+      ath.root.updateMatrixWorld(true);
+    }
     notice?.step(dt);
     follow?.(far, Math.min(1, pace / 2.5));
     hang?.(far, Math.min(1, pace / 2.5));

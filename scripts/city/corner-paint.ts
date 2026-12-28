@@ -6,6 +6,7 @@
 import { roll, word } from "@/components/park/courts/kit";
 import { Atlas, type UV } from "./corner-kit";
 import { dripPlate, fourteenDrip, freshCuts, newsFront, packFront, packSign, shoeWall, stopBoard, tramNose, tramSide } from "./corner-shops";
+import { pane } from "./rooms";
 
 type C2 = CanvasRenderingContext2D;
 export const INK = "#20242c";
@@ -140,6 +141,7 @@ function window2(c: C2, g: C2, x: number, y: number, w: number, h: number, frame
   const back = room === 3 ? "#6f8fd0" : ["#caa77a", "#e2b98a", "#d9a56e"][Math.floor(r() * 3)]!;
   c.fillStyle = room ? back : "#2a3340";
   c.fillRect(x, y, w, h);
+  pane(x, y, w, h);
   if (room === 1 || room === 2) {
     // A curtain to one side, a lamp shade, a shelf.
     c.fillStyle = "rgba(255,240,215,0.75)";

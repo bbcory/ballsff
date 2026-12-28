@@ -10,7 +10,7 @@ import { chalkFront } from "./street-front";
 
 type C2 = CanvasRenderingContext2D;
 /** What the ground's painting covers. */
-export const FIELD_AREA: Area = { x0: -92, z0: -266, w: 372, d: 302 };
+export const FIELD_AREA: Area = { x0: -92, z0: -266, w: 372, d: 318 };
 const [ROAD, WALK, PAINT] = ["#fff", "#a8a8a8", "#545454"];
 
 /** The ground: second sheet as on Coral Street (white road, two thirds pavement, one third smooth paint). */
@@ -59,6 +59,16 @@ export function fieldGround(): Atlas {
     pigskin(c, 0, -52, 8.4);
     chalkPlays(c);
     chalkFront(c, "field");
+    // Behind where one arrives (he stands at z 33), the lower half of an upright picture: the end of a playing field painted
+    // on the tar, big enough for a phone. A yard line, its number, hash marks; an iron drain and leaves. Worn.
+    c.fillStyle = "rgba(239,232,214,0.55)";
+    c.fillRect(-11.4, 35, 22.8, 0.9);
+    for (let z = 36.6; z <= 48; z += 1.8) for (const x of [-4.4, 4.8]) c.fillRect(x, z, 2.2, 0.55);
+    big("40", 1.5, 39.8, 6, "rgba(239,232,214,0.5)");
+    c.fillStyle = "#121014";
+    c.fillRect(7.4, 29, 2.6, 3.6);
+    c.fillStyle = "#6a635a";
+    for (let i = 0; i < 6; i++) c.fillRect(7.7, 29.35 + i * 0.55, 2, 0.24);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
     // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
@@ -190,7 +200,7 @@ export function fieldSigns(a: Atlas): FieldLooks {
   return {
     gate: a.slot(1000, 190, (c, g, w, h) => {
       plate(c, w, h, NAVY, SUN);
-      text(c, "FIELD STREET", w * 0.5, h * 0.7, SIGN(118), CREAM);
+      text(c, "FIELD STREET", w * 0.5, h * 0.52, SIGN(118), CREAM);
       ball(c, w * 0.09, h * 0.5, 44);
       ball(c, w * 0.91, h * 0.5, 44, 0.35);
       worn(c, w, h, 5, 0.4);
@@ -238,6 +248,10 @@ export function fieldSigns(a: Atlas): FieldLooks {
         c.scale(s, s);
         c.rotate(0.2);
         c.fillStyle = ink;
+        // (Two tones: its own shadow painted behind it, so it reads from across the street.)
+        c.shadowColor = "#101830";
+        c.shadowOffsetX = 14;
+        c.shadowOffsetY = 6;
         // (Wide at the thigh, narrow at the ankle, as a man is: each piece a wedge between two round ends.)
         const part = (ax: number, ay: number, ra: number, bx: number, by: number, rb: number) => {
           const [dx, dy] = [bx - ax, by - ay], l = Math.hypot(dx, dy) || 1, [nx, ny] = [-dy / l, dx / l];
@@ -272,7 +286,33 @@ export function fieldSigns(a: Atlas): FieldLooks {
       runner(1130, 1.24, "#f6efe2", 1.1);
       ball(c, 1204, 118, 27, -0.5);
       text(c, "ROOM TO RUN", 200, 118, HAND(82), "#16203a", "left");
-      joints(c, w, h, 33);
+      // Built of big blocks, and the paint lies on them: every block a shade of its own, the joints deep with a lit lip under.
+      const r3 = roll(67), [bw, bh] = [78, 50];
+      for (let y = 0, row = 0; y < h; y += bh, row++)
+        for (let x = row % 2 ? -bw / 2 : 0; x < w; x += bw) {
+          const k = r3() - 0.5;
+          c.fillStyle = k > 0 ? `rgba(255,244,222,${k * 0.3})` : `rgba(10,12,22,${-k * 0.34})`;
+          c.fillRect(x, y, bw, bh);
+          c.fillStyle = "rgba(14,14,24,0.6)";
+          c.fillRect(x, y, bw, 5);
+          c.fillRect(x, y, 5, bh);
+          c.fillStyle = "rgba(255,240,215,0.22)";
+          c.fillRect(x + 5, y + 5, bw - 5, 3);
+        }
+      // Bills pasted up and coming off: a corner of each has fallen forward and shows its pale back.
+      for (const [x, y, ink, word] of [[330, 70, "#e8735a", "TRYOUTS"], [442, 96, "#f3e6cc", "FISH FRY"], [1330, 62, "#f0b84a", "SUNDAY"], [1442, 92, "#1f8f95", "GAME DAY"]] as const) {
+        c.fillStyle = "rgba(10,10,18,0.35)";
+        c.fillRect(x + 7, y + 9, 100, 140);
+        c.fillStyle = ink;
+        c.beginPath();
+        (c.moveTo(x, y), c.lineTo(x + 100, y), c.lineTo(x + 100, y + 104), c.lineTo(x + 64, y + 140), c.lineTo(x, y + 140), c.fill());
+        c.fillStyle = "#efe6d2";
+        c.beginPath();
+        (c.moveTo(x + 100, y + 104), c.lineTo(x + 64, y + 140), c.lineTo(x + 58, y + 96), c.fill());
+        text(c, word, x + 50, y + 40, SIGN(30), "#16203a", "center", 88);
+        c.fillStyle = "#16203a";
+        for (let i = 0; i < 3; i++) c.fillRect(x + 14, y + 66 + i * 14, i === 2 ? 40 : 62, 5);
+      }
       streaks(c, 30, 24, w - 60, 90, 9, 0.08);
       worn(c, w, h, 12, 0.7);
     }),

@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { shines } from "./lamp-light";
 import * as THREE from "three";
 import { standIns } from "./sun";
 import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
@@ -10,7 +11,7 @@ import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadPatches, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers. */
@@ -117,7 +118,7 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       for (let i = 0; i < 7; i++) c.lineTo((x += r() * 3 - 1.5), (z += 2 + r() * 4));
       c.stroke();
     }
-    roadPatches(c, roll(31), 14);
+    behind(c, 14);
     p.paint.road(c, r, kind);
     roadWear(c, roll(37), 14);
     for (const s of p.walks) {
@@ -314,6 +315,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["shines"] = shines(p);
   mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }

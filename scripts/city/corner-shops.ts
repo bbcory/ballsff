@@ -8,6 +8,7 @@
 import { roll } from "@/components/park/courts/kit";
 import { brick, CORAL, CREAM, HAND, INK, NAVY, plaster, rr, SEA, sheen, shirt, SIGN, streaks, SUN, TEAL, TEXT, text, worn } from "./corner-paint";
 import { glassed } from "./window-glass";
+import { pane, SHOP } from "./rooms";
 
 type C2 = CanvasRenderingContext2D;
 export type Pane = [number, number, number, number];
@@ -228,6 +229,7 @@ export function fourteenDrip(c: C2, g: C2, w: number, h: number) {
   }
   g.fillStyle = "#444";
   g.fillRect(x, y, ww, hh);
+  pane(x, y, ww, hh, SHOP.drip);
   sheen(c, x, y, ww, hh, 0.2);
   glassed(c, x, y, ww, hh, "#eef4f4");
   text(c, "NEW TODAY", x + ww / 2, y + hh - 12, TEXT(11), "#0e2236");
@@ -404,6 +406,7 @@ export function freshCuts(c: C2, g: C2, w: number, h: number) {
     g.ellipse(lx, y + 27, 8, 4, 0, 0, 7);
     g.fill();
   }
+  pane(x, y, ww, hh, SHOP.cuts);
   sheen(c, x, y, ww, hh, 0.1);
   glassed(c, x, y, ww, hh);
   // The door stands open: warm wall inside, a clock, a coat on a hook, the floor going on.
@@ -480,6 +483,7 @@ export function packFront(c: C2, g: C2, w: number, h: number) {
     }
     g.fillStyle = "#fff";
     g.fillRect(x, 62, 94, 100);
+    pane(x, 62, 94, 100, SHOP.pack);
     sheen(c, x, 62, 94, 100, 0.16);
     glassed(c, x, 62, 94, 100);
   }

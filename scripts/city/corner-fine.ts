@@ -15,6 +15,7 @@ import { louFine } from "./lou-fine";
 import { laneFronts } from "./lane-fronts";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
+import { roomsOff } from "./rooms";
 
 const X = -24;
 /** A piece of the wall: from z `a` to z `b` (a > b: left to right as you face it), from `y0` up to `y1`. */
@@ -280,6 +281,10 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
         float band = smoothstep(0.08, 0.0, abs(fract((vW.z + vW.y * 0.8) / 7.0) - 0.5) - 0.03);
         float flat_ = pow(1.0 - clamp(abs(V.x), 0.0, 1.0), 2.0);
         float a = 0.13 + 0.5 * flat_;
+        ${roomsOff ? "" : `// (With rooms behind it the glass by day is dark, not pale, with one hard streak of sky: what lay over the windows hid the rooms.)
+        c = mix(c, mix(vec3(0.02, 0.05, 0.14), c, 0.2), 1.0 - n);
+        a = mix(0.1 + 0.25 * flat_, a, n);
+        band = mix(step(abs(fract((vW.z + vW.y * 0.9) / 9.0) - 0.5), 0.05) * 0.6, band, n);`}
         gl_FragColor = vec4(c + band * mix(0.3, 0.04, n), a + band * mix(0.1, 0.03, n));
       }`,
     }),
