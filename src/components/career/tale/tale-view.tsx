@@ -11,6 +11,7 @@ import { FAR, type Said, type TaleShow } from "@/lib/career/tale/engine";
 import { haptic } from "@/lib/haptics";
 import { ArcadePlace, useArcade } from "../arcade-place";
 import { StoryView } from "../story-view";
+import { tabOf } from "../tab-color";
 import { Extra } from "./extra";
 import { useLive } from "./live";
 import { awayFromTheGame, mine, modelOf, someone, useStills, type Colors, type Someone } from "./people";
@@ -164,7 +165,7 @@ function Talk(p: TaleProps) {
     setAt(scene.beats.length - 1);
   };
   return (
-    <div className="ct" data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} data-set={set?.key} data-light={set?.light} data-time={set?.time} onClick={next}>
+    <div className="ct" data-bubbles={arcade} data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} data-set={set?.key} data-light={set?.light} data-time={set?.time} onClick={next}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>
@@ -182,8 +183,12 @@ function Talk(p: TaleProps) {
         </div>
       </div>
       <div className="ct-say" data-who={l?.who} aria-live="polite">
-        {l && l.who !== "narrator" && <b>{l.who === "me" ? save.player.first : l.name}</b>}
-        {l && <p>{l.t}</p>}
+        {l && (
+          <div className="ct-bubble" style={tabOf(l)}>
+            {l.who !== "narrator" && <b>{l.who === "me" ? save.player.first : l.name}</b>}
+            <p>{l.t}</p>
+          </div>
+        )}
         {asking ? (
           <Answers scene={scene} onPick={choose} />
         ) : (
@@ -219,8 +224,9 @@ function FaceOff(p: TaleProps) {
     // (Once: everything else about it stands still.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
+  const arcade = useArcade();
   const side = (me: boolean, body: ReactNode, name: string, t: string | undefined, fc: string) => (
-    <section className="ct-face" data-me={me ? "1" : undefined} style={{ "--fc": fc } as React.CSSProperties}>
+    <section className="ct-face" data-me={me ? "1" : undefined} style={{ "--fc": fc, ...tabOf(me ? { who: "me" } : { who: "anon", id: w?.id, name }) } as React.CSSProperties}>
       {body}
       <div>
         <b>{name}</b>
@@ -230,7 +236,7 @@ function FaceOff(p: TaleProps) {
   );
   const them = w?.mate || w?.flat ? colors.c2 : "#4a5262";
   return (
-    <div className="ct" data-kind="faceoff" ref={live} onClick={() => over && onDone(pick ?? undefined)}>
+    <div className="ct" data-bubbles={arcade} data-kind="faceoff" ref={live} onClick={() => over && onDone(pick ?? undefined)}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), over ? onDone(pick ?? undefined) : onLater())}>
