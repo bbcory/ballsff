@@ -54,7 +54,8 @@ export function legacyCard(sport: CareerSport, facts: FiledFact[], lines: Season
       const per = have / pro.length, left = Math.max(0, r.v - have);
       return { label: r.label, have: Math.round(have), record: r.v, left: Math.round(left), ...(left && per > 0 && left / per <= 30 ? { seasons: Math.ceil(left / per) } : {}) };
     })
-    .filter((c) => c.have >= c.record * 0.06)
+    // (The ones he is really on: a quarterback's few rushing yards are no chase. Measured against his best, so a rookie has some too.)
+    .filter((c, _, all) => c.have > 0 && c.have / c.record >= 0.35 * Math.max(...all.map((x) => x.have / x.record)))
     .sort((a, b) => b.have / b.record - a.have / a.record)
     .slice(0, 3);
   return {
