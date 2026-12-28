@@ -12,11 +12,11 @@ const { scene, ch, who, town, then } = L.chapter("name");
 export const NAME: Moment[] = [
   scene("sidewalk.wall", town("wall", "summer"), () => true, {
     place: "home", title: "From the sidewalk", end: "done",
-    lines: [{ who: "Junie", t: "Why are you bigger up there?" }, L.painter("That's how paint works."), L.junie("He's not bigger. I've stood next to him.")],
+    lines: [{ who: "Junie", t: "How come you're way bigger up there? Is that on purpose?" }, L.painter("That's just how paint works, kid."), L.junie("He's not that big. I've stood next to him, like, a lot.")],
     choices: [
-      a("right", "Junie's right.", [L.painter("Then stand on something.")]),
-      a("big", "Leave me big.", [L.junie("Okay. I'll just know.")]),
-      a("her", "Paint Junie in.", [L.painter("Has Junie happened?"), see("Junie thinks about this for a long time.")], { do: [mark("name.girl")] }),
+      a("right", "Yeah, Junie's right.", [L.painter("Then go stand on a box or something.")]),
+      a("big", "Nah, leave me big.", [L.junie("Okay, but I'll know.")]),
+      a("her", "Put Junie up there too.", [L.painter("Has Junie done anything yet?"), see("Junie thinks about that one for a long time.")], { do: [mark("name.girl")] }),
     ],
   }),
   scene("jersey.window", ch("open"), () => true, {
@@ -177,19 +177,19 @@ export const NAME: Moment[] = [
   }),
   scene("kept.board", town("stand", "summer"), L.chose("nfl.number.big", "home"), {
     place: "home", title: "Coming home", end: "home",
-    lines: [L.lou("I kept the board."), see("Your sandwich, from the first year, the chalk gone brown."), L.lou("Fish is up. You pay the old price. Once.")],
+    lines: [L.lou("I kept the board, you know. Don't make that face."), see("Your sandwich from that first year, the chalk gone brown."), L.lou("Fish is up. You get the old price one time, and then we're done.")],
     choices: [
-      a("bread", "Still just bread?", [L.lou("It's earned a filling.")]),
-      a("new", "I'll pay the new one.", [see("He nods for a long time."), L.lou("Good.")]),
+      a("bread", "Is it still just bread?", [L.lou("All right, all right, it's earned a filling.")]),
+      a("new", "I'll pay what it costs now.", [see("He nods for a long time."), L.lou("Good. That's good, kid.")]),
     ],
   }),
   scene("chairtwo.found", town("barber", "turn"), L.ever("allstar", "allpro"), {
     place: "home", title: "That's him", end: "found",
-    lines: [see("Chair Two, to a stranger:"), L.two("I knew him when he was nobody. I'm the one found him."), L.barber("You said it wasn't him for a year and a half.")],
+    lines: [see("Chair Two, telling some stranger:"), L.two("I knew him back when he was nobody! I'm the guy that found him."), L.barber("You spent a year and a half saying it wasn't even him.")],
     choices: [
-      a("did", "He did find me.", [see("Chair Two is so moved he has to look at the floor.")]),
-      a("never", "Never seen this man.", [L.two("That's not him.")]),
-      a("shut", "Sit down and shut your eyes.", [L.barber("That's the only one of you with sense.")]),
+      a("did", "He did find me, for real.", [see("Chair Two gets so choked up he has to look at the floor.")]),
+      a("never", "I never saw this man before.", [L.two("See, that's not him. I told y'all.")]),
+      a("shut", "Sit down and close your eyes, man.", [L.barber("Finally, somebody in here with sense.")]),
     ],
   }),
   scene("goodbye.dooley", ch("summer"), all(L.seen("nfl.jersey.window"), L.chose("nfl.upstairs.asks", "help")), {
@@ -212,19 +212,19 @@ export const NAME: Moment[] = [
   }),
   scene("free.lou", town("stand", "end", { is: ["title"] }), L.thisYear("title"), {
     place: "home", title: "Before it is light", end: "done",
-    lines: [L.lou("I don't do free."), see("He puts your sandwich in front of you and turns his back to scrape the grill, for a very long time.")],
+    lines: [L.lou("I don't do free, you know that."), see("He sets your sandwich down, turns around, and scrapes the grill for a really long time.")],
     choices: [
-      a("money", "Leave the money.", [see("It is in your pocket again by noon. You don't know how.")]),
-      a("eat", "Just eat.", [see("He keeps scraping. The grill is clean."), you("It's good.")]),
+      a("money", "I'll just leave it here.", [see("By noon it's back in your pocket, and you've got no idea how.")]),
+      a("eat", "Just eat it.", [see("He keeps on scraping. The grill is already clean."), you("Man, that's good.")]),
     ],
   }),
   scene("ladder.wall", town("wall", "end"), () => true, {
     place: "home", title: "A longer ladder", end: "done",
-    lines: [L.painter("I'm going to need a longer ladder or a smaller you.")],
+    lines: [L.painter("Okay, I'm gonna need a taller ladder or a smaller you.")],
     choices: [
-      a("dooley", "Put Dooley up.", [L.painter("Whole?")]),
-      a("me", "Put me up.", [L.painter("Again.")]),
-      a("title", "The title.", [L.painter("Gold. I'll have to buy gold.")], { if: L.ever("title") }),
+      a("dooley", "Put Dooley up there.", [L.painter("All of him? Okay.")]),
+      a("me", "Put me up there again.", [L.painter("You again? All right, hold still.")]),
+      a("title", "Do the title.", [L.painter("Gold, huh? Now I gotta go buy gold.")], { if: L.ever("title") }),
     ],
   }),
 ];

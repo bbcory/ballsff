@@ -173,11 +173,11 @@ export const CHAIR_MOMENTS: Moment[] = [
   }),
   scene("eat", "asked", "phone", "between", all(newcomer, (n) => dressed(n) === 0), {
     end: "asked",
-    lines: [narr("The night before your first game as a pro."), par("Did you eat."), me("Yeah."), par("What.")],
+    lines: [narr("The night before your first game as a pro."), par("Hey. You eat yet?"), me("Yeah, I ate."), par("...Wait. You did?")],
     choices: [
-      pick("they", "\"They feed us.\"", [par("\"They.\""), narr("A pot lid."), par("All right. They."), par("Lou put a sandwich on his board with your name. It's two dollars more than it should be.")], [near(-1, PARENT)]),
-      pick("cereal", "\"Cereal.\"", [par("Cereal. I'm going to sit down."), par("Your sandwich is on Lou's board. He's charging extra for your name.")], [near(1, PARENT)]),
-      pick("coming", "\"Are you coming tomorrow?\"", [par("I asked about food."), narr("A long pause."), par("The bus gets in at five. If it's on time. It never is."), par("Don't, tomorrow. Never mind. Wear socks.")], [near(2, PARENT), note("asked-come")]),
+      pick("they", "\"They feed us here.\"", [par("\"They.\" Listen to you, \"they.\""), narr("A pot lid clanks."), par("No, that's good. That's good, they should be feeding you."), par("Oh, Lou put a sandwich up on his board with your name on it. It's two dollars more than it should be.")], [near(-1, PARENT)]),
+      pick("cereal", "\"Had some cereal.\"", [par("Cereal. Okay, hold on, I need to sit down."), par("So your sandwich is up on Lou's board. He's charging extra for your name, if you can believe that.")], [near(1, PARENT)]),
+      pick("coming", "\"You coming tomorrow?\"", [par("Hang on, I was asking about food."), narr("A long pause."), par("The bus gets in at five, if it's on time, and it's never on time."), par("Don't go looking for me, okay? Never mind. Just wear socks.")], [near(2, PARENT), note("asked-come")]),
     ],
   }),
   scene("night", "opening", "faceoff", "before-game", all(opener, not(star), seen("chair.first-day")), {
@@ -216,16 +216,16 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("town", "two-chairs", "talk", "between", all(rookie, g(2)), {
     place: "home",
     lines: [
-      narr("Fresh Cuts. The shop is arguing about whether you'll last."), say(BARBER, "Sit. Don't talk. They're talking."),
+      narr("Fresh Cuts. The whole shop is arguing about whether you'll last."), say(BARBER, "Sit down and don't talk. They're talking."),
       // (Chair two is always for him, chair three never is.)
-      ...first("two", say(CHAIR2, (n) => `That's my boy. ${pts(n)}, first month.`, (n) => pts(n) >= 15), say(CHAIR2, "He's feeling it out. That's sense.", (n) => pts(n) > 0), say(CHAIR2, "They're saving him.")),
-      ...first("three", say(CHAIR3, "Anybody scores before they know him.", (n) => pts(n) >= 15), say(CHAIR3, "He stood around. He stood around here too.", (n) => pts(n) > 0), say(CHAIR3, "They've seen him.")),
-      say(CHAIR2, "Ask him. Go on, son, tell him."),
+      ...first("two", say(CHAIR2, (n) => `That's my boy! ${pts(n)} points, and it's only his first month.`, (n) => pts(n) >= 15), say(CHAIR2, "Nah, he's feeling it out. That's smart, he's supposed to.", (n) => pts(n) > 0), say(CHAIR2, "They're saving him, that's all. You don't show everything in month one.")),
+      ...first("three", say(CHAIR3, "Man, anybody can score before the other team knows him.", (n) => pts(n) >= 15), say(CHAIR3, "He stood around out there. He stood around in here too.", (n) => pts(n) > 0), say(CHAIR3, "Oh, they've seen him. That's why he's sitting.")),
+      say(CHAIR2, "Ask him, go ahead. Tell 'em, son."),
     ],
     choices: [
-      pick("alright", "\"I played all right.\"", [say(CHAIR2, "You did."), say(CHAIR3, "All right. Write down all right."), narr("The barber writes it on the mirror in soap.")], [note("soap")]),
-      pick("hard", "\"It's harder than I thought.\"", [narr("The clippers stop."), say(BARBER, "It would be."), narr("Nobody argues for a while."), say(CHAIR3, "Well. He said it.")], [near(2, LOU)]),
-      pick("cut", "\"Who's cutting who here?\"", [say(BARBER, "Thank you."), narr("He turns your head with one finger.")], [near(1, LOU)]),
+      pick("alright", "\"I did all right, I think.\"", [say(CHAIR2, "See? He did all right."), say(CHAIR3, "All right, he says. Write that down, somebody."), narr("The barber writes it on the mirror in soap.")], [note("soap")]),
+      pick("hard", "\"It's way harder than I thought.\"", [narr("The clippers stop."), say(BARBER, "Yeah, man. Of course it is."), narr("Nobody argues for a while."), say(CHAIR3, "Well, at least he said it. Most of 'em won't.")], [near(2, LOU)]),
+      pick("cut", "\"Is anybody gonna cut my hair?\"", [say(BARBER, "Thank you! Somebody noticed I work here."), narr("He turns your head with one finger.")], [near(1, LOU)]),
     ],
   }),
   scene("chair", "knee", "talk", "between", all(rookie, g(3), metDez), {
@@ -386,33 +386,33 @@ export const CHAIR_MOMENTS: Moment[] = [
     place: "home",
     lines: [
       narr("The big screen at Lou's."),
-      say(QUADE, "I said it in June and I'll say it on a Tuesday: a house built on jump shots is a house with no kitchen. This young man has a beautiful front door.", (n) => pts(n) < 15),
-      say(QUADE, "People forget, and I do not forget, that I was the FIRST to say this young man had a beautiful front door.", (n) => pts(n) >= 15),
-      lou("My counter believes him. Till you show them, they believe him. And he owes me for two sandwiches."),
+      say(QUADE, "Look, I said it in June: you build a house out of jump shots, where's your kitchen? But this young man has a beautiful front door.", (n) => pts(n) < 15),
+      say(QUADE, "Now people forget, and I do not forget, that I was the FIRST one to say this young man had a beautiful front door!", (n) => pts(n) >= 15),
+      lou("Don't listen to him. My counter believes in you till you give 'em a reason not to. Also, he owes me for two sandwiches."),
     ],
   }),
   scene("town", "board", "talk", "after-game", all(rookie, lostRow(4), g(10), seen("town.two-chairs")), {
     place: "home",
-    lines: [narr("Your sandwich has been wiped off Lou's board. In its place, fresh chalk: THE SUNNY."), lou("It's the same fish."), lou("Fish doesn't care whose name. People order by the name. This week they're ordering the Sunny.")],
+    lines: [narr("Your sandwich has been wiped off Lou's board. In its place, fresh chalk: THE SUNNY."), lou("Okay, don't look at me like that. It's the same sandwich, I swear."), lou("You lose four in a row, people stop asking for it. Everybody's ordering the Sunny this week. I gotta sell fish, man.")],
     choices: [
-      pick("back", "\"I'll get it back.\"", [lou("Get it hot. It's no good cold.")], [near(1, LOU), note("off-board")]),
-      pick("now", "\"Put it back now.\"", [lou("Exact change.")], [near(-1, LOU), note("off-board")]),
-      pick("earned", "\"He earned it.\"", [lou("He cried on my counter. That's not earning, but I gave it to him.")], [rate(1, LOU), note("off-board")]),
+      pick("back", "\"I'll get it back.\"", [lou("I hope so. Honestly? I like yours better.")], [near(1, LOU), note("off-board")]),
+      pick("now", "\"Put it back now.\"", [lou("Ha! Win one first, then we'll talk.")], [near(-1, LOU), note("off-board")]),
+      pick("earned", "\"He earned it.\"", [lou("He's been playing good, yeah. That's big of you to say.")], [rate(1, LOU), note("off-board")]),
     ],
   }),
   scene("town", "earned-back", "moment", "after-game", all(rookie, mark("off-board"), (n) => !!n.last?.won && pts(n) >= 12), {
     place: "home",
-    lines: [narr("Your name is back on the board, a size bigger."), narr("Lou hands you the sandwich and doesn't take the money, once.")],
+    lines: [narr("Your name's back up on the board, one size bigger."), narr("Lou hands you the sandwich and, just this once, won't take your money.")],
     do: [near(2, LOU)],
   }),
   scene("junie", "left", "talk", "between", all(rookie, g(10)), {
     place: "gym",
     end: "seen-it",
-    lines: [say("junie", "Can you go left when you're tired?"), say("junie", "Because the man on the TV says people can't.")],
+    lines: [say("junie", "Hey, can you still go left when you're really tired?"), say("junie", "'Cause the guy on TV said you can't, and I told him he's wrong.")],
     choices: [
-      pick("show", "\"Show me.\"", [narr("She shows you, with your own shoulder dip, slightly better.")], [near(2, "junie"), note("junie-1")]),
-      pick("both", "\"I go both ways.\"", [say("junie", "Okay."), narr("She waits for you to do it.")], [rate(1, "junie")]),
-      pick("not", "\"Not now, June.\"", [say("junie", "Okay."), narr("She is still there when you leave, going left by herself.")], [near(-2, "junie")]),
+      pick("show", "\"Okay, show me.\"", [say("junie", "Watch. You drop your shoulder first, like this. See? You do it too late."), narr("It's your own shoulder dip, slightly better.")], [near(2, "junie"), note("junie-1")]),
+      pick("both", "\"I can go either way, June.\"", [say("junie", "Really? Do it. Like right now, while you're tired."), narr("She waits for you to do it.")], [rate(1, "junie")]),
+      pick("not", "\"Not now, June.\"", [say("junie", "Oh. Okay. Later, though, right?"), narr("She's still there when you leave, going left by herself.")], [near(-2, "junie")]),
     ],
   }),
   scene("town", "tape", "moment", "between", all(rookie, g(14)), {
@@ -508,12 +508,12 @@ export const CHAIR_MOMENTS: Moment[] = [
   }),
   scene("town", "wall", "talk", "between", all(over), {
     place: "home", must: true, 
-    lines: [narr("June, Coral Street. A painter on a ladder with one big square chalked out."), say(PAINTER, "First one's your call. I only paint what happened.")],
+    lines: [narr("June on Coral Street. A painter up a ladder, with one big square chalked out."), say(PAINTER, "You get to pick the first one. I only paint stuff that really happened.")],
     choices: [
-      pick("draft", "Draft night.", [say(PAINTER, "Good. The suit too.")], [note("panel")]),
-      pick("start", "Your first start.", [say(PAINTER, "Chair and all.")], [note("panel")], mark("took-it")),
-      pick("ball", "Dez's ball.", [say(PAINTER, "Him with it. You behind.")], [note("panel")], seen("night.number-after")),
-      pick("grey", "\"Leave it grey this year.\"", [say(PAINTER, "Grey's honest. You can come back.")], [note("panel")]),
+      pick("draft", "\"Draft night.\"", [say(PAINTER, "Good one. I'll get the suit in there too.")], [note("panel")]),
+      pick("start", "\"My first start.\"", [say(PAINTER, "Chair and all, then. I like it.")], [note("panel")], mark("took-it")),
+      pick("ball", "\"Dez's ball.\"", [say(PAINTER, "Him holding it, and you right there behind him.")], [note("panel")], seen("night.number-after")),
+      pick("grey", "\"Let's leave it grey this year.\"", [say(PAINTER, "That's fine, no rush. You come find me when you know.")], [note("panel")]),
     ],
   }),
   scene("town", "chair-three", "talk", "between", all(over, mark("panel")), {

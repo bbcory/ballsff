@@ -14,11 +14,11 @@ export const SOMEBODY: Moment[] = [
   // ---- A. summers and openings
   scene("street.somebody", town("stand", "summer"), () => true, {
     place: "home", title: "Coral Street", end: "told",
-    lines: [see("A woman with a stroller stops outside Fresh Cuts."), { who: "Woman", t: "You're one of the football ones." }, L.lou((n) => `He's ${n.save.player.last}. Say it, it's free.`), { who: "Woman", t: "Are you the one my husband yells at?" }],
+    lines: [see("A woman with a stroller stops outside Fresh Cuts."), { who: "Woman", t: "Hey, you're one of the football guys, right?" }, L.lou((n) => `He's ${n.save.player.last}! Go on, say it, it's free.`), { who: "Woman", t: "Wait, are you the one my husband keeps yelling at?" }],
     choices: [
-      a("probably", "Probably.", [{ who: "Woman", t: "Well, stop it. Whatever it is. It's loud." }]),
-      a("number", "What number does he yell?", [{ who: "Woman", t: "A big one. Or a small one." }]),
-      a("cousin", "No, that's my cousin.", [{ who: "Woman", t: "Oh. Tell your cousin to stop it." }]),
+      a("probably", "Yeah, that's probably me.", [{ who: "Woman", t: "Well, can you fix it? Whatever it is, he's real loud." }]),
+      a("number", "Depends. What number is he yelling?", [{ who: "Woman", t: "Honestly? A big one. Or a small one." }]),
+      a("cousin", "Nah, that's my cousin.", [{ who: "Woman", t: "Oh! Then tell your cousin to quit it." }]),
     ],
   }),
   scene("caller.first", ch("open"), () => true, {
@@ -284,10 +284,10 @@ export const SOMEBODY: Moment[] = [
   }),
   scene("board.resting", town("stand", "any", { is: ["benched"] }), L.ever("benched"), {
     place: "home", title: "Lou, twice", end: "chalked",
-    lines: [L.lou("I can't sell you. People point at it and get the soup.")],
+    lines: [L.lou("I can't sell you right now. People point at it and then they order the soup.")],
     choices: [
-      a("down", "Take it down.", [L.lou("I don't take down. I put a line under."), see("He chalks: resting.")]),
-      a("sut", "Put Sut on.", [L.lou("What's he done twice?"), see("You think."), L.lou("Turned up. Fine. Turned Up, on rye.")]),
+      a("down", "Just take it down.", [L.lou("I don't take things down. I'll put a line under it."), see("He chalks: resting.")]),
+      a("sut", "Put Sut up there.", [L.lou("What's Sut ever done twice?"), see("You think."), L.lou("He turns up, I'll give him that. Fine, the Turned Up, on rye.")]),
     ],
   }),
   scene("money.call", ch("summer"), (n) => !L.cut(n), {
@@ -318,10 +318,10 @@ export const SOMEBODY: Moment[] = [
   }),
   scene("cuts.signature", town("barber", "any"), L.justNow(3, "game.win", "game.big"), {
     place: "home", title: "Fresh Cuts", end: "signed",
-    lines: [L.barber("Sit. Hold that."), ...firstOf("him", L.two("I always said it. From the first.", { if: has("tape.shop-sheet", "tape.shop-three") }), L.two("That's still not him. He's put weight on somewhere else.")), L.barber("My nephew wants a signature. He's not picky whose. He asked for Tull.")],
+    lines: [L.barber("Sit down and hold this for me."), ...firstOf("him", L.two("I always said it, from day one!", { if: has("tape.shop-sheet", "tape.shop-three") }), L.two("Nah, that's still not him. He's put weight on someplace else.")), L.barber("My nephew wants a signature. He doesn't care whose, but he asked for Tull.")],
     choices: [
-      a("tull", "Sign it \"Tull\".", [L.barber("Now that's kind.")]),
-      a("own", "Sign your own.", [L.barber("He'll manage.")]),
+      a("tull", "Sign it \"Tull.\"", [L.barber("Aw, see, that's nice of you.")]),
+      a("own", "Sign your own name.", [L.barber("Eh, he'll live.")]),
     ],
   }),
   // ---- F. the end of a season
@@ -331,12 +331,12 @@ export const SOMEBODY: Moment[] = [
   }),
   scene("painted.year", town("wall", "summer"), () => true, {
     place: "home", title: "Another panel", end: "done",
-    lines: [L.painter("I only paint what happened.")],
+    lines: [L.painter("I only paint what happened, so tell me what happened.")],
     choices: [
-      a("win", "Paint January.", [L.painter("One January. I can do one.")], { if: L.ever("title") }),
-      a("tull", "Paint me and Tull.", [L.painter("Two of you. He'll want to be neater.")], { if: L.seen("nfl.across.after") }),
-      a("tires", "Paint the tire place.", [L.painter("Tires are all circles. That's extra.")], { if: L.seen("nfl.tires.job") }),
-      a("leave", "Leave it blank.", [L.painter("Blank is honest. Blank is also a wall.")]),
+      a("win", "Paint January.", [L.painter("One January, yeah. I can do one.")], { if: L.ever("title") }),
+      a("tull", "Paint me and Tull.", [L.painter("Two of you up there? He's gonna want to look neater.")], { if: L.seen("nfl.across.after") }),
+      a("tires", "Paint the tire place.", [L.painter("Tires are all circles, man. That's extra work.")], { if: L.seen("nfl.tires.job") }),
+      a("leave", "Leave it blank.", [L.painter("Blank's fine. Just know it's still gonna be a wall.")]),
     ],
   }),
   scene("stool.trunk", ch("end"), L.seen("nfl.drafted.camp"), {

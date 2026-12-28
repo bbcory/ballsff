@@ -236,20 +236,20 @@ export const TURN: Moment[] = [
   }),
   scene("shop.nothim", town("barber", "turn"), L.seen("nfl.back.after"), {
     place: "home", title: "That's not him", end: "sat",
-    lines: [L.two("That's not him. He doesn't run like that."), L.barber("He does now.")],
+    lines: [L.two("Nah, that's not him. He don't run like that."), L.barber("Well, he does now.")],
     choices: [
-      a("now", "I do now.", [see("A long look at your leg."), L.two("Well. Sit, then."), see("He gets out of the chair. Nobody has seen it.")]),
-      a("month", "Give it a month.", [L.two("I'll give it two.")]),
+      a("now", "Yeah, I run like that now.", [see("A long look at your leg."), L.two("Huh. Okay, sit down, then."), see("He gets out of the chair. Nobody in here has ever seen that.")]),
+      a("month", "Give it a month, man.", [L.two("I'll give it two, how about that.")]),
     ],
   }),
   scene("square.last", town("wall", "end", { day: true }), any(L.seen("nfl.noise.cart"), L.seen("nfl.court.sign"), L.seen("nfl.back.after"), L.seen("nfl.porch.tie")), {
     place: "home", title: "The panel", end: "painted",
-    lines: [L.painter("I left one. I don't paint what's still happening.")],
+    lines: [L.painter("I saved you one. I don't paint stuff that's still going on.")],
     choices: [
-      a("porch", "The porch.", [L.painter("Whose?"), see("She draws two dinners.")], { if: L.seen("nfl.porch.tie") }),
-      a("cart", "The cart.", [L.painter("People won't like it."), see("She starts anyway.")], { if: L.seen("nfl.noise.cart") }),
-      a("lot", "The Lot.", [L.painter("I'll do the post. The post is the good part.")], { if: L.seen("nfl.court.sign") }),
-      a("grey", "Grey.", [L.painter("Grey's honest.")]),
+      a("porch", "Paint the porch.", [L.painter("Whose porch are we talking about?"), see("She draws two dinners.")], { if: L.seen("nfl.porch.tie") }),
+      a("cart", "Paint the cart.", [L.painter("People aren't gonna like that one."), see("She starts on it anyway.")], { if: L.seen("nfl.noise.cart") }),
+      a("lot", "Paint the Lot.", [L.painter("I get to do the post. The post's the fun part.")], { if: L.seen("nfl.court.sign") }),
+      a("grey", "Leave it grey.", [L.painter("Grey's honest, I'll give you that.")]),
     ],
   }),
 ];

@@ -292,11 +292,11 @@ export const LAST: Moment[] = [
   }),
   after("didyoueat", {
     kind: "phone", title: "Did you eat", closes: true,
-    lines: [see("Sunday, one o'clock. You have the game on with the sound off."), parent("Who's this?"), see("It knows who it is."), parent("Did you eat?")],
+    lines: [see("Sunday, one o'clock. You have the game on with the sound off."), parent("Hello? Who's this?"), see("It knows who it is."), parent("So. Did you eat?")],
     choices: [
-      a("ate", "I ate.", [parent("What.")]),
-      a("notyet", "Not yet.", [parent("Then come on. Where does your mail go now?")]),
-      a("you", "Did you?", [see("Nothing on the line for a while."), parent("Don't you do mine."), see("A longer one."), parent("Yes.")]),
+      a("ate", "Yeah, I ate.", [parent("...You did?")]),
+      a("notyet", "Not yet, actually.", [parent("Well, come on over, then. And where does your mail even go now?")]),
+      a("you", "Did YOU eat?", [see("Nothing on the line for a while."), parent("Hey, don't you go doing my lines."), see("A longer one."), parent("...Yeah. I did.")]),
     ],
   }),
 ];
