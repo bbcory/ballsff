@@ -38,7 +38,9 @@ import { shower } from "./day-parts";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { LID } from "./life";
+import { louCounter } from "./lou-counter";
 import { louStand } from "./lou-stand";
+import { Shine, shines } from "./shine";
 import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
@@ -756,8 +758,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];
-  F.wall([sx0, 0.5, sz0], [sx0, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
-  F.wall([sx0, 0.5, sz1], [sx1, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
+  const glossy = shines() ? new Shine(H) : undefined;
+  const louSmoke = louCounter({ T, S: glossy, group, night, sx0, sx1, sz0, sz1 });
+  if (glossy) group.add(glossy.mesh(keep));
   mbox(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, c3(0.9, 0.88, 0.86), "wood");
   box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#b9a27c"));
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
@@ -1535,6 +1538,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const smoke: Parameters<typeof dots>[0] = [];
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: c3(1.3, 1.2, 1.1), rise: 4 });
+  for (const at of louSmoke) for (let i = 0; i < 4; i++) smoke.push({ at, size: 1.1, kind: 1, c: c3(1.35, 1.25, 1.15), rise: 3.5 });
   await rest();
   // (Out of the lid in the road, after dark.)
   const steam: typeof smoke = [];
