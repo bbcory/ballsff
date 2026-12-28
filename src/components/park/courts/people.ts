@@ -129,6 +129,32 @@ export const POSES: Record<string, Pose> = {
     lean: 0.3,
     right: { elbow: [1.05, 3.9, 0.55], hand: [0.8, 3.5, 1.1], raise: 0.9 },
   },
+  // Both hands together in front: claps when it gets loud (raise 2 is the mark of it, see the shader).
+  clap: {
+    drop: 0,
+    knee: [0.44, 1.62, 0.05],
+    foot: [0.55, 0.2, 0.02],
+    lean: 0.08,
+    right: { elbow: [1.08, 3.75, 0.45], hand: [0.2, 4.3, 1.05], raise: 2 },
+  },
+  // A hand on one hip, the other arm hanging.
+  hip: {
+    drop: 0,
+    knee: [0.5, 1.62, 0.05],
+    foot: [0.72, 0.2, 0.05],
+    lean: -0.05,
+    right: { elbow: [1.6, 3.85, -0.1], hand: [0.66, 3.05, 0.1], raise: 1 },
+    left: { elbow: [1.12, 3.6, 0], hand: [1.05, 2.6, 0.2], raise: 1 },
+  },
+  // Right over the rail on his forearms.
+  lean: {
+    drop: 0.25,
+    knee: [0.46, 1.55, 0.35],
+    foot: [0.5, 0.2, -0.3],
+    lean: 1.05,
+    right: { elbow: [1.05, 3.55, 1.45], hand: [-0.15, 3.7, 1.75], raise: 0.3 },
+    left: { elbow: [1.0, 3.5, 1.4], hand: [0.2, 3.55, 1.8], raise: 0.3 },
+  },
   // On the ground, knees up, arms round them.
   sitG: {
     drop: 2.75,
@@ -413,6 +439,10 @@ const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 
 const BEACH: typeof STREET = [
   { pose: "rail", head: "sun", fine: true, for: 2 },
   { pose: "rail", head: "big", fine: true, for: 2 },
+  { pose: "lean", head: "cap", fine: true, for: 2 },
+  { pose: "clap", head: "short", fine: true, for: 0 },
+  { pose: "hip", head: "big", fine: true, for: 0 },
+  { pose: "clap", head: "sun", fine: false, for: 0 },
   { pose: "fold", head: "cap", fine: true, for: 0 },
   { pose: "film", head: "short", fine: true, for: 0 },
   { pose: "pocket", head: "sun", fine: true, for: 0 },
@@ -542,7 +572,10 @@ export class People {
         float grip = step(1.5, aMood.z) * step(aMood.z, 2.5);
         float up = clamp(aMood.x * loud * 1.4, 0.0, 1.0) * (1.0 - hush);
         float beat = abs(sin(t * (2.4 + loud * 3.8) + ph));
-        if (aArm.x != 0.0) {
+        if (abs(aArm.x) > 1.5) {
+          // His hands beat together for as long as it is loud.
+          p.x -= sign(aArm.x) * 0.22 * (0.5 + 0.5 * sin(t * 13.0 + ph)) * smoothstep(0.35, 1.0, position.z) * clamp(loud * 3.0, 0.0, 1.0) * (1.0 - hush);
+        } else if (aArm.x != 0.0) {
           // Arms go up over the head when it is good; one in four keeps a hand down.
           float a = up * 2.5 * abs(aArm.x) * (aMood.w > 0.75 && aArm.x < 0.0 ? 0.25 : 1.0) * (0.85 + 0.15 * sin(t * 9.0 + ph));
           vec3 pv = vec3(sign(aArm.x) * 0.94, aArm.y, 0.0);
