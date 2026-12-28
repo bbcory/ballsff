@@ -338,7 +338,7 @@ export const GROUND_SIX = GROUND_BODY.replace(LAST, `
   if (sea < 0.5) {
     float side = smoothstep(-30.0, 30.0, vFl.x);
     outgoingLight *= mix(vec3(0.9, 0.95, 1.07), vec3(1.17, 1.03, 0.8), side * (1.0 - shadeP));
-    outgoingLight *= mix(vec3(1.0), vec3(0.5, 0.6, 0.93), shadeP * 0.92);
+    outgoingLight *= mix(vec3(1.0), vec3(0.6, 0.71, 0.96), shadeP * (inPaint && e < 0.0 ? 0.74 : 0.92));
     if (inPaint) outgoingLight *= 0.88 + 0.24 * sn(vFl.xz * 0.085 + 7.0);
   }
   float cloud = smoothstep(0.5, 0.74, sn(vFl.xz * 0.028 + uT * vec2(0.07, 0.03)));
