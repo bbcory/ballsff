@@ -1227,7 +1227,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   group.add(C.mesh(cutTex, "cut", keep, u), X.mesh(cutTex, "blend", keep, u));
   // (What stands blocks, and only that: solids.ts.)
-  takeSolids(group, STREET);
+  takeSolids(group, STREET, true);
   await rest();
   // Smoke off the grill by day and night; the lamps' glow and the light in the air after dark.
   const smoke: Parameters<typeof dots>[0] = [];
