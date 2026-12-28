@@ -10,7 +10,9 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../../contract";
 import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { LOU, TAY, act, all, any, first, mark, near, not, note, pick, rate, say, W } from "./read";
+import { CALL_MOMENTS, CALL_PEOPLE } from "./call";
 import { game, world, worldOf } from "./world";
+import { suitors } from "../world/draft";
 
 const DEZ = "dez", SUNNY = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell";
 const BARBER = "The barber", CHAIR2 = "Man in chair two", CHAIR3 = "Man in chair three", MAN = "Man with a tape", PAINTER = "The painter", WRITER = "A writer";
@@ -24,7 +26,9 @@ const rookie: Test = (n) => ours(n) && proSeasons(n) === 0 && W(n).pro?.ph === "
 /** The season is over and nothing new has started. */
 const over: Test = (n) => ours(n) && proSeasons(n) <= 1 && W(n).pro?.ph !== undefined && W(n).pro!.ph !== "season" && n.games >= 12;
 /** From the draft to the end of the first season: the chair is there before the first game is. */
-const newcomer: Test = (n) => ours(n) && proSeasons(n) === 0 && ["summer", "camp", "season"].includes(W(n).pro?.ph ?? "");
+/** A career that played the road here waits for the door of camp. */
+const inside: Test = (n) => !n.tale.seen["nba.call.car"] || !!n.tale.seen["nba.call.door"];
+const newcomer: Test = (n) => ours(n) && inside(n) && proSeasons(n) === 0 && ["summer", "camp", "season"].includes(W(n).pro?.ph ?? "");
 /** His regular-season games so far (summer league isn't one). */
 const dressed = (n: TaleNow) => W(n).lg?.players.find((p) => p.id === W(n).id)?.s.gp ?? n.games;
 const opener: Test = (n) => rookie(n) && dressed(n) === 0;
@@ -533,8 +537,24 @@ function door(save: CareerSave, name: string): CareerSave {
   const chair = w.tale.chair;
   if (!chair) return s;
   if (name === "dez-knee") return { ...s, world: { ...w, tale: { ...w.tale, chair: { ...chair, back: w.lg.day + KNEE } } } };
+  if (name.startsWith("room:")) return interviewed(s, Number(name.split(":")[1]), Number(name.split(":")[2]));
   if (name === "nickel-tenth" && !kept(s.seed)) return { ...s, world: { ...w, tale: { ...w.tale, chair: { ...chair, cut: true } } } };
   return s;
+}
+
+/** A scene that was an interview: the draft's own counts it (the team's board, what is said of him), and doesn't ask it again. */
+function interviewed(save: CareerSave, i: number, worth: number): CareerSave {
+  const w = structuredClone(worldOf(save)) as HoopsWorld, e = w.pre, chair = w.tale!.chair!;
+  if (!e || e.step !== "interview" && e.step !== "pick") return save;
+  const t = suitors(w, save.player, 8).find((x) => !e.met?.includes(x.t))?.t;
+  if (t === undefined) return save;
+  (chair.rooms ??= [])[i] = t;
+  e.tv[t] = Math.round(((e.tv[t] ?? 0) + worth * 1.1) * 100) / 100;
+  e.says += worth / 3;
+  (e.met ??= []).push(t);
+  e.asked.shift();
+  if (e.step === "interview" && !e.asked.length) e.step = "pick";
+  return { ...save, world: w };
 }
 
 const person = (id: string, name: string, close = 0, where: "team" | "other" | "home" = "team") => ({ id, name, close, respect: 0, where, memory: [] });
@@ -557,10 +577,17 @@ export const CHAIR: TalePack = {
     person(DEZ, "Dez Hollis"), person(SUNNY, "Sunny Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
     person(PIKE, "Mr. Pike"), person(QUADE, "Quade", 0, "other"), person(PARENT, save.story.cast.parent ?? "Mom", 2, "home"),
     person(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!, 2), person(LOU, "Lou", 0, "home"), person("junie", "Junie", 0, "home"), person(BELL, "", 0, "other"),
+    ...CALL_PEOPLE.map(([id, name]) => person(id, name, 0, "other")),
   ],
-  moments: CHAIR_MOMENTS.map(paced),
+  moments: [...CALL_MOMENTS, ...CHAIR_MOMENTS.map(paced)],
   /** Today's scenes that tell what this chapter tells, or bring a second mentor beside Dez. Trades, cuts, injuries and titles stay. */
   quiet: [
+    "predraft.agent-first-call",
+    "predraft.hotel-ironing",
+    "predraft.interview-table",
+    "predraft.mock-up",
+    "predraft.mock-down",
+    "predraft.green-room-parent",
     "all.pro.mentor-meets",
     "all.pro.first-check",
     "all.pro.trash-bag",
@@ -582,6 +609,8 @@ export const CHAIR: TalePack = {
   world: door,
   game,
   later: {
+    "have-a-guy": "the man on the show, year two", "oduya-pass": "the first close game", "oduya-shoot": "the first close game", "oduya-depends": "the first close game", "farrell-tay": "the car on the first home night",
+    "asked-dunn": "the first night against them", "ray-no": "the show in year two", "promised-seat": "chapter 4: who is in the seat", "promised-sunday": "chapter 3: whether he rang",
     "can": "chapter 5: the can on the train", "unsigned": "chapter 4: she is who you call", "corner": "chapter 3: how Sunny remembers it", 
     "plain": "chapter 6: the chair again", "one-more": "chapter 3: where Dez is", "letter": "chapter 3: what Dez heard", "spoke-up": "chapter 4: what it cost",
   },

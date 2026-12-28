@@ -345,6 +345,7 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo.startsWith("workout:")) {
     const t = e.work[e.worked]!;
     const s = clamp(input.score ?? 58, 0, 100);
+    e.lastWork = s;
     e.tv[t] = Math.round(((e.tv[t] ?? 0) + (s - 54) * 0.06) * 100) / 100;
     const n = `The ${w.lg.teams[t]!.n}`;
     log.note((s >= 78 ? [`${n} asked if you could stay another hour.`, `${n} sent somebody running for the owner halfway through.`, `${n} rebounded for you themselves by the end.`] : s >= 52 ? [`${n} thanked you and gave nothing away.`, `${n} shook your hand, wrote for a while, and shook it again.`, `${n} asked for one more trip. You couldn't tell if that was good.`] : [`${n} cut it short.`, `${n} said they'd seen what they needed. It had been twenty minutes.`, `${n} were very polite about it.`])[e.worked % 3]!);

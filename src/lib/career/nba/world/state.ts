@@ -122,6 +122,8 @@ export interface PreState {
   met?: number[];
   says: number;
   work: number[];
+  /** The score of his last private workout. */
+  lastWork?: number;
   worked: number;
   tv: Record<number, number>;
   show?: number;

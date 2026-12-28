@@ -179,7 +179,7 @@ function count(k: TaleKit, s: CareerSave, o: TaleStep): CareerSave {
 /** What has come since the last game (or since the summer, camp or season began): a paced story counts it. */
 function window(k: TaleKit, s: CareerSave, games: number) {
   const n = s.tale!.notes, now = k.world.now(s.world, s.player);
-  const key = `${now.stage}:${now.season}:${/^(Summer League|Training camp|Playoffs|After the season)$/.test(now.when) ? now.when : "season"}`;
+  const key = `${now.stage}:${now.season}:${/^[A-Z][a-z]{2} \d/.test(now.when) ? "season" : now.when}`;
   const same = !games && n["base.window"] === key;
   return { key, came: same ? Number(n["base.came"] ?? 0) : 0, asked: same ? Number(n["base.asked"] ?? 0) : 0 };
 }
