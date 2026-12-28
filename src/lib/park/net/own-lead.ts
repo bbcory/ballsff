@@ -13,6 +13,9 @@ const ON = true;
 export const ownLeadOn = (): boolean => ON && arcadeOn();
 
 export const LEAD = {
+  /** How much faster than he runs the drawn man may move to get where he should be (yards a second), and from how far off it is a new place (yards). */
+  catchUp: 5,
+  moved: 8,
   /** The most he is ever ahead by (seconds), and what is assumed before the line has been timed. */
   most: 0.7,
   first: 0.2,
@@ -47,6 +50,9 @@ export class OwnLead {
   private was: Body | null = null;
   private err: [number, number] = [0, 0];
   private much = 0;
+  /** The thumb has steered him in this down. */
+  touched = false;
+  private down: object | null = null;
   /** Where he was drawn the picture before. */
   private drawn: [number, number] | null = null;
 
@@ -59,6 +65,7 @@ export class OwnLead {
   }
   /** The thumb, every time it is read (field way). `t` in seconds. */
   thumb(t: number, x: number, y: number) {
+    if (Math.hypot(x, y) > 0.08) this.touched = true;
     const last = this.said.at(-1);
     if (last && last.x === x && last.y === y) return;
     this.said.push({ t, x, y });
@@ -90,8 +97,8 @@ export class OwnLead {
    */
   draw(t: number, dt: number, truth: Body, legs: Legs, free: boolean): Body {
     const step = Math.min(0.05, Math.max(0, dt));
-    // (A down's first picture has him nowhere but where the game has him: there is nothing to go over from.)
-    this.much = !this.was ? (free ? 1 : 0) : Math.max(0, Math.min(1, this.much + (free ? step : -step) / this.over));
+    // (A down's first picture is where the game has him, and he goes ahead from there: all of it at once was a jump of 19 feet.)
+    this.much = !this.was ? 0 : Math.max(0, Math.min(1, this.much + (free ? step : -step) / this.over));
     const to: Body = { ...truth };
     const span = Math.min(LEAD.most, this.lag);
     // (From where the game has him, what his thumb has said since.)
@@ -116,6 +123,11 @@ export class OwnLead {
       const back = ((x - this.drawn[0]) * vx + (y - this.drawn[1]) * vy) / v;
       if (back < 0 && back > -LEAD.snap) (x -= (vx / v) * back), (y -= (vy / v) * back);
     }
+    // (Never more in one picture than a man can run: whatever moved the guess, he gets there on his legs. A new place is taken.)
+    if (this.drawn) {
+      const far = Math.hypot(x - this.drawn[0], y - this.drawn[1]), most = (Math.max(v, Math.hypot(truth.vx, truth.vy)) + LEAD.catchUp) * step;
+      if (far > most && far < LEAD.moved) (x = this.drawn[0] + ((x - this.drawn[0]) * most) / far), (y = this.drawn[1] + ((y - this.drawn[1]) * most) / far);
+    }
     this.drawn = [x, y];
     return {
       x,
@@ -125,11 +137,18 @@ export class OwnLead {
       dir: truth.dir + Math.atan2(Math.sin(to.dir - truth.dir), Math.cos(to.dir - truth.dir)) * w,
     };
   }
+  /** Which down he is being drawn in: another one starts from nothing. */
+  of(down: object) {
+    if (down === this.down) return;
+    this.reset();
+    this.down = down;
+  }
   /** A new down: nothing carries over but how slow the line is. */
   reset() {
     this.was = this.drawn = null;
     this.err = [0, 0];
     this.much = 0;
+    this.touched = false;
   }
 }
 

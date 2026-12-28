@@ -30,7 +30,7 @@ describe("the joined phone's own man, drawn ahead", () => {
     let t = 0.5, at = still();
     for (let i = 0; i < 30; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, true);
     expect(at.x).toBeGreaterThan(21);
-    for (let i = 0; i < 34; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, false);
+    for (let i = 0; i < 60; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, false);
     expect(at.x).toBeCloseTo(20, 9);
   });
 
@@ -70,5 +70,25 @@ describe("five on five's buttons on the joined phone", () => {
     expect(earlyMove(sim("him", "x"), "me", "swat")).toBeNull();
     expect(earlyMove(sim("me", "x", { stun: 0.3 }), "me", "spin")).toBeNull();
     expect(earlyMove(sim("me", "x"), "me", "throwTo")).toBeNull();
+  });
+});
+
+describe("his own man is never drawn jumping", () => {
+  const run = (b: { x: number; y: number; vx: number; vy: number }, x: number, y: number, h: number) => {
+    (b.vx = x * 8), (b.vy = y * 8), (b.x += b.vx * h), (b.y += b.vy * h);
+  };
+  const at = (v: number) => ({ x: 20, y: 0, vx: v, vy: 0, dir: 0 });
+  it("a down's first picture is where the game has him, however long his thumb has been over, and he goes ahead from there", () => {
+    const lead = new OwnLead();
+    lead.lag = 0.5;
+    lead.thumb(0, 1, 0);
+    let was = lead.draw(1, 1 / 60, at(0), run, true).x;
+    expect(was).toBe(20);
+    for (let i = 1; i < 90; i++) {
+      const x = lead.draw(1 + i / 60, 1 / 60, at(0), run, true).x;
+      expect(x - was).toBeLessThan(0.25);
+      was = x;
+    }
+    expect(was).toBeGreaterThan(22);
   });
 });

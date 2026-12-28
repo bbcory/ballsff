@@ -6,6 +6,8 @@ import { makeRng } from "@/lib/games/rng";
 import { setParkField } from "@/lib/park/field";
 import { crew } from "@/lib/park/football/people";
 import { LotDoor } from "@/lib/park/football/lot/door";
+import { OwnLead } from "@/lib/park/net/own-lead";
+import { aheadPlay } from "@/lib/park/net/own-lead-games";
 import { FootCopy, FootGame, footCall, footKit, footSnap, footTry } from "@/lib/park/net/foot-kit";
 import { PretendLine } from "@/lib/park/net/line";
 import { TwoBall, TwoDuel } from "@/lib/park/net/one-two";
@@ -168,6 +170,9 @@ function five(seed: number, ms: number, lost: number, t: Trouble): Out {
   const phones: (ParkPhone | null)[] = [make(0), t.late ? null : make(3)];
   const doorOf = (p: ParkPhone) => (p.role === "host" && p.game ? (p.game as FootGame<LotDoor>).door : (p.copy as FootCopy<LotDoor>).door);
   const last = [-1e9, -1e9], gone = [false, false], was = [false, false];
+  // The friend's own man as his phone draws him (own-lead.ts), picture by picture: how often he moves more in one than his legs carry him.
+  const lead = new OwnLead();
+  let thumb: [number, number] = [0, 0], drawn: { x: number; y: number; down: unknown } | null = null, pictures = 0, jumps = 0, biggest = 0;
   let now = 0, hosts = "", mended = 0, frozen = 0, apart = 0, checked = 0;
   for (let f = 0; f < 60 * 200; f++) {
     const s = f / 60;
@@ -200,6 +205,7 @@ function five(seed: number, ms: number, lost: number, t: Trouble): Out {
         const k = Math.floor(f / 30) + i * 3;
         const [x, y] = [((k % 5) - 2) / 2, (((k * 3) % 7) - 3) / 3];
         p.stick(x, y);
+        if (i === 1) thumb = [x, y];
         if (i === 1 && p.role !== "host") clock.say(now, `${Math.round(x * 16) / 16},${Math.round(y * 16) / 16}`);
       }
       p.tick(now);
@@ -216,6 +222,20 @@ function five(seed: number, ms: number, lost: number, t: Trouble): Out {
         frozen = Math.max(frozen, c.behind);
       }
       mended = c.mended;
+      const down = c.core?.door.game.now?.down, sim = down?.sim, id = c.core?.door.game.other?.id;
+      if (sim && id && sim.byId.get(id)) {
+        const put = aheadPlay(lead, sim, id, thumb, c.core.sticks[1] as [number, number], now / 1000, F / 1000);
+        const me = sim.byId.get(id)!, at = { x: me.x, y: me.y, down: down as unknown };
+        const v = Math.hypot(me.vx, me.vy) * (F / 1000);
+        put?.();
+        if (drawn && drawn.down === at.down) {
+          const off = Math.hypot(at.x - drawn.x, at.y - drawn.y) - v;
+          pictures++;
+          if (off > 1 / 3) jumps++;
+          biggest = Math.max(biggest, off);
+        }
+        drawn = at;
+      } else drawn = null;
     }
     hosts = `${phones.map((p, i) => (p && !gone[i] ? p.role : "-")).join("/")}`;
     if (a && b && !gone[0] && !gone[1] && f % 120 === 0) {
@@ -230,7 +250,7 @@ function five(seed: number, ms: number, lost: number, t: Trouble): Out {
   out.end = left.every((p) => doorOf(p)?.picture().stage === "over") ? "over" : `at ${left.map((p) => doorOf(p)?.picture().score.join("-") ?? "no game").join(" | ")}`;
   const scores = left.map((p) => doorOf(p)?.picture().score.join("-") ?? "none");
   out.same = left.length < 2 ? "-" : scores[0] === scores[1] ? "same" : `APART ${scores.join(" vs ")}`;
-  out.note = `roles ${hosts}, mended ${mended}, scores differed ${apart} of ${checked} looks, most behind ${Math.round(frozen * F)} ms`;
+  out.note = `drawn jumps over 1 ft ${jumps} of ${pictures} (biggest ${(biggest * 3).toFixed(1)} ft), roles ${hosts}, mended ${mended}, scores differed ${apart} of ${checked} looks, most behind ${Math.round(frozen * F)} ms`;
   return out;
 }
 
