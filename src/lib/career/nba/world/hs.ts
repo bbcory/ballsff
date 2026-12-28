@@ -124,7 +124,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     }
   }
   // Nobody's career ends before it starts: by the last game somebody close to home has called.
-  if (played >= hs.games.length - 1 && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, poor ? 1 : 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
+  if (played >= hs.games.length - (poor ? 0 : 1) && !hs.offers.length && !fresh.length) for (const s of [...SCHOOLS].filter((x) => x.pr < 46).sort((a, b) => near(w.home, b.st) - near(w.home, a.st)).slice(0, poor ? 1 : 3)) fresh.push({ s: s.i, hot: 0.5, need: 0.5, role: roleAt(w, p, s.i) });
   for (const o of fresh) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
