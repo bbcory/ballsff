@@ -35,39 +35,35 @@ const u = {
   uSoftDark: { value: new THREE.Vector3(...SOFT.dark) },
   uSoftBack: { value: new THREE.Vector3(...SOFT.back) },
   uSoftGlow: { value: SOFT.glow },
-  /** 1: only the light itself is shown (for looking). */
-  uSoftSee: { value: 0 },
   uSoftEye: { value: new THREE.Vector2(1, 1) },
 };
 const VERT = `uniform mat4 uSoftCam; uniform vec2 uSoftEye; varying vec3 vSoft;\n`;
 // (Where it is in the world, from where it is on the screen: so it is right for whatever moved the point, bones and wind too.)
 const VERT_END = `\nvSoft = (uSoftCam * vec4(gl_Position.x * uSoftEye.x, gl_Position.y * uSoftEye.y, -gl_Position.w, 1.0)).xyz;\n`;
 const FRAG = `precision highp sampler3D;
-uniform sampler3D uSoft; uniform sampler3D uGlow; uniform vec4 uSoftAt; uniform vec3 uSoftBy; uniform vec3 uGlowBy; uniform vec2 uSoftCut; uniform float uSoftOn; uniform float uSoftNight; uniform vec3 uSoftFrom; uniform vec3 uSoftDark; uniform vec3 uSoftBack; uniform float uSoftGlow; uniform float uSoftSee;
+uniform sampler3D uSoft; uniform sampler3D uGlow; uniform vec4 uSoftAt; uniform vec3 uSoftBy; uniform vec3 uGlowBy; uniform vec2 uSoftCut; uniform float uSoftOn; uniform float uSoftNight; uniform vec3 uSoftFrom; uniform vec3 uSoftDark; uniform vec3 uSoftBack; uniform float uSoftGlow;
 varying vec3 vSoft;
-vec3 softly(vec3 c) {
-  if (uSoftOn < 0.5) return c;
-  vec3 N = normalize(cross(dFdx(vSoft), dFdy(vSoft)));
-  if (dot(N, uSoftFrom - vSoft) < 0.0) N = -N;
+// (No way out early and no picture asked for "as big as it is here": either made some drivers work on this shader for half a minute.)
+vec3 softly(vec3 c, vec3 N) {
+  N *= dot(N, uSoftFrom - vSoft) < 0.0 ? -1.0 : 1.0;
   vec3 p = vSoft + N * uSoftAt.w - uSoftAt.xyz;
   vec3 q = p * uSoftBy;
   vec3 e = min(q, 1.0 - q);
   // (At the edge of what was worked out it fades to nothing done.)
-  float in_ = clamp(min(e.x, min(e.y, e.z)) * 40.0, 0.0, 1.0);
-  if (in_ <= 0.0) return c;
-  vec2 s = texture(uSoft, q).rg;
-  float open = smoothstep(uSoftCut.x, uSoftCut.y, s.r);
-  vec3 dark = mix(uSoftDark, vec3(1.0), open);
+  float in_ = clamp(min(e.x, min(e.y, e.z)) * 40.0, 0.0, 1.0) * uSoftOn;
+  vec2 s = textureLod(uSoft, q, 0.0).rg;
+  vec3 dark = mix(uSoftDark, vec3(1.0), smoothstep(uSoftCut.x, uSoftCut.y, s.r));
   // (What shines by itself is not dark in a corner.)
   float bright = max(c.r, max(c.g, c.b));
   dark = mix(dark, vec3(1.0), smoothstep(0.95, 1.7, bright));
   vec3 day = vec3(1.0) + uSoftBack * s.g;
-  vec3 night = vec3(1.0) + texture(uGlow, p * uGlowBy).rgb * uSoftGlow * (1.0 - smoothstep(0.6, 1.4, bright));
-  if (uSoftSee > 0.5) return dark * mix(day, night, uSoftNight) * 0.6;
-  return mix(c, c * dark * mix(day, night, uSoftNight), in_);
+  vec3 night = vec3(1.0) + textureLod(uGlow, p * uGlowBy, 0.0).rgb * uSoftGlow * (1.0 - smoothstep(0.6, 1.4, bright));
+  return c * mix(vec3(1.0), dark * mix(day, night, uSoftNight), in_);
 }
 `;
-const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb);\n`;
+// (Which way the face looks is worked out first, before anything is thrown away or branches.)
+const FRAG_START = `void main() {\n  vec3 softN = normalize(cross(dFdx(vSoft), dFdy(vSoft)));`;
+const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb, softN);\n`;
 let shown = "", hidden = false;
 const eye = { value: new THREE.Vector3() };
 const atEnd = (code: string, line: string) => {
@@ -75,7 +71,7 @@ const atEnd = (code: string, line: string) => {
   return code.slice(0, i) + line + code.slice(i);
 };
 /** One shader with the last line in it. */
-export const softened = (vertex: string, fragment: string): [string, string] => [VERT + atEnd(vertex, VERT_END), FRAG + atEnd(fragment, FRAG_END)];
+export const softened = (vertex: string, fragment: string): [string, string] => [VERT + atEnd(vertex, VERT_END), FRAG + atEnd(fragment.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, FRAG_START), FRAG_END)];
 
 /** ?soft=0: a street without it, for measuring. */
 const NONE = typeof location !== "undefined" && new URLSearchParams(location.search).get("soft") === "0";

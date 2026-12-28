@@ -1,4 +1,6 @@
+// @ts-expect-error (only the test reads files: the town's own check knows no node)
 import { readFileSync } from "node:fs";
+// @ts-expect-error (the same)
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -22,6 +24,8 @@ describe("dark in the corners", () => {
   it("the street's file opens, and is small enough to come beside everything else", () => {
     const b = readFileSync(new URL("../../public/rebuild-data/city/soft-coral.bin", import.meta.url));
     expect(b.length).toBeLessThan(600_000);
+    // (A street half built, or walls taken for wire, made a file half as big.)
+    expect(b.length).toBeGreaterThan(250_000);
     const { head, fine, coarse } = open(b);
     expect(fine.length).toBe(head.n[0] * head.n[1] * head.n[2] * 2);
     expect(coarse.length).toBe(head.m[0] * head.m[1] * head.m[2] * 4);

@@ -118,7 +118,8 @@ export async function bake(root: THREE.Object3D, area: Area, sun: readonly [numb
     const m = [mesh.material].flat()[0]! as THREE.ShaderMaterial, pos = mesh.geometry.attributes["position"] as THREE.BufferAttribute | undefined;
     if (!pos || !(mesh.userData["stands"] || solid(m))) return;
     // (A fence of wire and leaves with holes let most of the light through: they darken nothing here.)
-    const holes = mesh.userData["stands"] || /discard/.test(m.fragmentShader ?? "");
+    // (Not every `discard`: walls thin away before the camera, ghost.ts, and are walls all the same.)
+    const holes = mesh.userData["stands"] || /\bc\.a\s*<[^;]*discard/.test(m.fragmentShader ?? "");
     meshes++;
     const ix = mesh.geometry.index, n = ix ? ix.count : pos.count;
     const glow = mesh.geometry.attributes["aGlow"] as THREE.BufferAttribute | undefined, uv = mesh.geometry.attributes["uv"] as THREE.BufferAttribute | undefined;
