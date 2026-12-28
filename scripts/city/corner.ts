@@ -518,7 +518,8 @@ if (q.get("save")) {
   await fetch(`/shot?name=${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => r.domElement.toBlob((b2) => ok(b2!))) }).catch(() => undefined);
 }
 if (!town.on) document.title = "done";
-waiting?.remove();
+// (In one town the cover stays until the people are there too: town-page.ts takes it away.)
+if (!town.on) waiting?.remove();
 town.mark("first picture drawn");
 
 // ── moving, and measured ─────────────────────────────────────────────────
@@ -819,7 +820,7 @@ if (LIVE) {
     const show = (on: boolean) => (ring.style.display = knob.style.display = on && (!town.on || town.at === "coral") ? "block" : "none");
     Object.assign(town, {
       // (One picture drawn between two of them, whatever the thumb does.)
-      later: () => now.later(() => new Promise<void>((ok) => void requestAnimationFrame(() => ok()))),
+      later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
     town.coral = {
