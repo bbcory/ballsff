@@ -8,6 +8,7 @@ import type { CareerSave, Stage, WorldKit } from "../contract";
 import { advance } from "../story/engine";
 import type { Played, Role, Scene, StoryNow } from "../story/types";
 import { ROLES } from "../story/types";
+import { gate, inShort, LED, stepSeason, tookPlace } from "./season";
 import type { Moment, TaleEffect, TaleGame, TaleLine, TaleNow, TalePack, TalePerson, TaleState } from "./types";
 
 /** A line as it was said: `id` is who (a person's id, "you", "narrator" or a plain name). */
@@ -30,7 +31,7 @@ export function readsOn<T extends Played>(q: T, save: Pick<CareerSave, "tale">):
   const from = GOES_ON[q.id];
   return from && !isTale(q) && save.tale?.seen[from] && q.beats.length > 1 ? { ...q, beats: q.beats.slice(-1) } : q;
 }
-export type TaleKit = { tale?: TalePack[] | undefined; world: Pick<WorldKit, "now"> & Partial<Pick<WorldKit, "nudge" | "people">> };
+export type TaleKit = { tale?: TalePack[] | undefined; world: Pick<WorldKit, "now"> & Partial<Pick<WorldKit, "nudge" | "people" | "history">> };
 
 /** What just happened, in the core's words. */
 export interface TaleStep {
@@ -39,6 +40,8 @@ export interface TaleStep {
   last?: TaleGame | undefined;
   /** What the week was called when the step began ("Rivalry night"): what comes of it is headed with that, not with the week after. */
   when?: string | undefined;
+  /** His overall now. */
+  ovr?: number | undefined;
 }
 
 const MOST = 2;
@@ -49,7 +52,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export function startTale(packs: TalePack[], save: CareerSave): CareerSave {
   const people: Record<string, TalePerson> = {};
   for (const k of packs) for (const p of k.people(save)) people[p.id] ??= p;
-  const tale: TaleState = { v: 1, people, marks: {}, seen: {}, open: [], threads: {}, notes: {} };
+  const tale: TaleState = { v: 1, people, marks: {}, seen: {}, open: [], threads: {}, notes: { [LED]: true } };
   // Somebody named after a part in today's story is that part: one rival, one friend, one name.
   const cast = { ...save.story.cast };
   for (const r of ROLES) if (people[r]) cast[r] = people[r]!.name;
@@ -142,7 +145,7 @@ export function effects(k: TaleKit, pack: TalePack | undefined, save: CareerSave
 function played(k: TaleKit, pack: TalePack, save: CareerSave, m: Moment, step: number): CareerSave {
   const t = save.tale!;
   const thread = { at: t.threads[m.thread]?.at ?? step, ...(m.end ? { end: m.end } : {}) };
-  return effects(k, pack, { ...save, tale: { ...t, seen: { ...t.seen, [m.id]: { at: step } }, threads: { ...t.threads, [m.thread]: thread } } }, m.do, step);
+  return effects(k, pack, tookPlace({ ...save, tale: { ...t, seen: { ...t.seen, [m.id]: { at: step } }, threads: { ...t.threads, [m.thread]: thread } } }, m), m.do, step);
 }
 const log = (s: CareerSave, p: Played): CareerSave => ({ ...s, story: { ...s.story, log: [...s.story.log, { ...p, read: true }].slice(-160) } });
 /** What stays on his phone afterwards. A look across the floor doesn't. */
@@ -158,10 +161,11 @@ type When = Moment["when"];
 function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: When[], skip: Set<string>, not?: (m: Moment) => boolean): { pack: TalePack; m: Moment; n: TaleNow } | null {
   // (A paced story is the main thread: its own moments are asked for first.)
   const order = [...packs].sort((a, b) => Number(!!b.pace) - Number(!!a.pace));
+  const lets = gate(packs, s);
   for (const must of [true, false])
     for (const pack of order) {
       const n = taleNow(k, pack, s, step);
-      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
+      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && lets(m) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
     }
   return null;
 }
@@ -197,6 +201,13 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   }
   const step = s.story.step + 1, light = s.storyMode === "light", ahead = (o.games ?? 0) > 1;
   const label = o.when ?? k.world.now(s.world, s.player).when;
+  // The league: what this season is about, and one he skipped told short.
+  const led = stepSeason(packs, s, k.world.now(s.world, s.player), { games: o.games, won: o.last?.won, started: o.last?.started, ovr: o.ovr });
+  s = led.save;
+  if (led.over) {
+    const line = k.world.history?.(s.world).find((l) => l.stage === "pro" && l.season === led.over!.y), says = inShort(line, led.over);
+    s = { ...s, story: { ...s.story, queue: [...s.story.queue, { id: `season.${led.over.y}`, kind: "headline", from: "anon", name: "", title: `Season ${led.over.n}`, at: step, when: label, beats: says.map((t) => ({ who: "narrator", name: "", t, id: "narrator" })), tale: { kind: "headline", thread: "season", with: [], brief: true } } as unknown as TaleShow] } };
+  }
   const when: When[] = o.games ? ["after-game", "event"] : ["event", "between"];
   // Skipping ahead: what would have been said between games is caught up on too.
   if (ahead) when.push("between");
@@ -316,7 +327,7 @@ export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave[
 
 /** One step told whole: the new story first, today's scenes in the room it leaves, the quiet ones not at all. */
 export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: CareerSave, now: StoryNow, one: boolean, o: TaleStep): CareerSave {
-  const { save: told, came } = taleStep(packs, k, save, o);
+  const { save: told, came } = taleStep(packs, k, save, { ...o, ovr: now.ovr });
   const s = { ...told, story: { ...told.story, cast: apart(packs, told) } };
   const quiet = new Set(packs.flatMap((x) => x.quiet));
   const own = s.story.queue.filter((q) => !isTale(q));

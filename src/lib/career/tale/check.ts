@@ -146,12 +146,19 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
       const t = (o.turn ?? fakeTurn)(s, rng);
       const told = taleStep([spied], k, t.save, { games: t.ahead ?? (t.game ? 1 : 0), last: t.game });
       s = { ...told.save, story: { ...told.save.story, step: told.save.story.step + 1 } };
+      // (Some stories end without a word.)
+      for (const [id, x] of Object.entries(s.tale!.threads)) if (x.end) ended.add(`${id}:${x.end}`);
       if (told.came > 2 && (t.ahead ?? 0) <= 1) out.add("more than two after one game");
       if (s.story.queue.length > before + 12) out.add("a pile of moments at once");
       for (let guard = 0; s.story.queue.length && guard < 30; guard++) {
         const q = s.story.queue[0]!;
         if (!isTale(q)) break;
         const m = pack.moments.find((x) => x.id === q.id)!;
+        // (A season he skipped, told short: season.ts. Nobody wrote it, and it asks nothing.)
+        if (!m) {
+          s = answerTale([spied], k, s, q.id);
+          continue;
+        }
         if (!played.has(q.id)) played.add(q.id);
         if (m.end && s.tale!.threads[m.thread]?.end === m.end) ended.add(`${m.thread}:${m.end}`);
         if (m.kind === "phone") for (const w of q.tale.with) {
