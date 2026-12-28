@@ -659,7 +659,9 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       shut();
       shut = null;
       host.remove();
-      if (got) {
+      // (Dressed anew only if something changed: it holds the game for over a second.)
+      const had = got && ("top" in got ? wear : barber) as unknown as Record<string, unknown> | null | undefined;
+      if (got && !(had && Object.entries(got).every(([k, v]) => had[k] === v))) {
         if ("top" in got) wear = got;
         else barber = got;
         await now.you?.dress();
