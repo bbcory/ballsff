@@ -2,6 +2,7 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
+import { sunPass } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -169,6 +170,7 @@ if (!town.on) picture?.resize(r);
 const draw = () => {
   r.toneMappingExposure = night ? 1.12 : 1.0;
   r.info.reset();
+  sunPass(r, now.scene, cam, night);
   if (picture) picture.render(r, now.scene, cam);
   else r.render(now.scene, cam);
 };

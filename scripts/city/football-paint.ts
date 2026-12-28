@@ -197,12 +197,12 @@ export function fieldSigns(a: Atlas): FieldLooks {
     lot: a.slot(760, 300, (c, g, w, h) => {
       plate(c, w, h, "#16203a", SUN);
       text(c, "THE LOT", w * 0.5, h * 0.56, SIGN(172), SUN);
-      text(c, "FIVE ON FIVE  ·  TARMAC", w * 0.5, h * 0.83, TEXT(44), CREAM);
+      text(c, "FIVE ON FIVE  ·  ASPHALT", w * 0.5, h * 0.83, TEXT(44), CREAM);
       worn(c, w, h, 6, 0.4);
       // (After dark the letters shine, the board only a little.)
       shine(g, w, h, 0.14);
       text(g, "THE LOT", w * 0.5, h * 0.56, SIGN(172), "#fff");
-      text(g, "FIVE ON FIVE  ·  TARMAC", w * 0.5, h * 0.83, TEXT(44), "#fff");
+      text(g, "FIVE ON FIVE  ·  ASPHALT", w * 0.5, h * 0.83, TEXT(44), "#fff");
     }),
     board: a.slot(300, 420, (c, g, w, h) => {
       c.fillStyle = "#1c2230";

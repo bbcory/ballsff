@@ -5,6 +5,7 @@
  * Scripts only: nothing in the app reads this.
  */
 import * as THREE from "three";
+import { SUN_HEAD, SUNU } from "./sun";
 import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 import { Baker, Mass, type Keep, type Lamp, type Paint } from "@/components/park/courts/kit";
 
@@ -104,11 +105,11 @@ export class Twin {
     const m = keep(
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        uniforms: { n, ...(thin ? { uGhost: GHOST } : {}) },
+        uniforms: { n, ...SUNU, ...(thin ? { uGhost: GHOST } : {}) },
         // (`thin`: what stands about, a pole or a rail, thins away between him and the camera, ghost.ts.)
-        vertexShader: `attribute vec3 aDay; attribute vec3 aNight; uniform float n; varying vec3 vC; ${thin ? "varying vec3 vQ;" : ""}
-        void main() { vC = mix(aDay, aNight, n); ${thin ? "vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;" : ""} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `varying vec3 vC; ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""} void main() { ${thin ? ghostBody("vQ") : ""} gl_FragColor = vec4(vC, 1.0); }`,
+        vertexShader: `attribute vec3 aDay; attribute vec3 aNight; uniform float n; varying vec3 vC; varying vec3 vSw; ${thin ? "varying vec3 vQ;" : ""}
+        void main() { vC = mix(aDay, aNight, n); vSw = (modelMatrix * vec4(position, 1.0)).xyz; ${thin ? "vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;" : ""} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `varying vec3 vC; varying vec3 vSw; ${SUN_HEAD} ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""} void main() { ${thin ? ghostBody("vQ") : ""} gl_FragColor = vec4(vC * sunTint(vSw), 1.0); }`,
       }),
     );
     const mesh = new THREE.Mesh(g, m);
@@ -198,12 +199,13 @@ export class Faces {
         side: THREE.DoubleSide,
         transparent: mode === "blend",
         depthWrite: mode !== "blend",
-        uniforms: { n: u.n, t: u.t, map: { value: map }, ...(thin ? { uGhost: GHOST } : {}) },
+        uniforms: { n: u.n, t: u.t, map: { value: map }, ...SUNU, ...(thin ? { uGhost: GHOST } : {}) },
         vertexShader: `attribute vec3 aDay; attribute vec3 aNight; attribute vec3 aGlow; attribute float aSway; uniform float n; uniform float t;
-        varying vec2 vUv; varying vec3 vL; varying vec3 vG; ${thin ? "varying vec3 vQ;" : ""}
+        varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${thin ? "varying vec3 vQ;" : ""}
         void main() {
           vUv = uv; vL = mix(aDay, aNight, n); vG = aGlow * n;
           vec3 p = position;
+          vSw = (modelMatrix * vec4(position, 1.0)).xyz;
           // (What the wind moves: more of it the further out along the piece.)
           p.x += sin(t * 1.9 + p.z * 0.31 + p.y * 0.7) * aSway;
           p.y += cos(t * 2.3 + p.x * 0.27 + p.z * 0.4) * aSway * 0.45;
@@ -211,7 +213,7 @@ export class Faces {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           ${thin ? "vQ = (modelViewMatrix * vec4(p, 1.0)).xyz;" : ""}
         }`,
-        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""}
+        fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vL; varying vec3 vG; varying vec3 vSw; ${SUN_HEAD} ${thin ? "varying vec3 vQ; " + GHOST_HEAD : ""}
         void main() {
           ${thin ? ghostBody("vQ") : ""}
           vec4 c = texture2D(map, vUv);
