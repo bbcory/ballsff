@@ -10,7 +10,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
-import { roomCover, roomShaders } from "./room-ready";
+import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull } from "./full";
 import { FULL } from "./people";
@@ -36,6 +36,7 @@ const started = performance.now(), stats: Record<string, number | string> = {};
 if (!(window as { STATS?: unknown }).STATS) Object.assign(window, { STATS: stats });
 const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true, alpha: true, preserveDrawingBuffer: q.has("keep") });
 r.debug.checkShaderErrors = false;
+const forget = forgetful(r);
 r.toneMapping = THREE.ACESFilmicToneMapping;
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 const lou = FULL.find((p) => p.id === "city-lou")!, amos = FULL.find((p) => p.id === "city-amos")!;
@@ -296,6 +297,6 @@ return () => {
   r.setAnimationLoop(null);
   shell.remove();
   // (Not before the mirror's shaders are in: thrown away under them, the asking breaks.)
-  void mirroring.finally(() => (r.dispose(), r.forceContextLoss()));
+  void mirroring.finally(() => (r.dispose(), r.forceContextLoss(), forget()));
 };
 }

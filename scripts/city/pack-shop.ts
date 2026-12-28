@@ -11,7 +11,7 @@ import { loadPrints, loadStreet, piecesOf, type Outfit } from "@/components/park
 import { faces } from "./corner-paint";
 import { alive, loadFull } from "./full";
 import { nightAt } from "./hour";
-import { roomCover, roomShaders } from "./room-ready";
+import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { FULL } from "./people";
 import { maker } from "./shoe-room";
 
@@ -50,6 +50,7 @@ export function packShop(host: HTMLElement): () => void {
     return () => {};
   }
   r.debug.checkShaderErrors = false;
+  const forget = forgetful(r);
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => (trash.push(o), o);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);
@@ -161,6 +162,7 @@ export function packShop(host: HTMLElement): () => void {
     r.dispose();
     // (Handed back at once: a phone runs out after a few, and the street wants its own back.)
     r.forceContextLoss();
+    forget();
     canvas.remove();
   };
 }

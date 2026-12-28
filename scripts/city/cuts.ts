@@ -12,7 +12,7 @@ import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { dressRoom, leatherSeat } from "./cuts-room";
 import { alive, loadFull, person } from "./full";
-import { roomCover, roomShaders } from "./room-ready";
+import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 import { MORE } from "./crowd-full";
@@ -163,6 +163,7 @@ function room() {
 }
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
 r.debug.checkShaderErrors = false;
+const forget = forgetful(r);
 r.shadowMap.enabled = true;
 r.toneMapping = THREE.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -445,6 +446,7 @@ return () => {
   (globalThis as { ARCADE_STILL?: boolean | undefined }).ARCADE_STILL = stillWas;
   r.dispose();
   r.forceContextLoss();
+  forget();
   shell.remove();
 };
 }

@@ -31,3 +31,34 @@ export async function roomShaders(r: THREE.WebGLRenderer, scene: THREE.Scene, ca
   await built;
   t.dispose();
 }
+
+/**
+ * A room has a renderer of its own, and everything it draws that outlives the room (shared pictures and shapes) is asked to tell that renderer
+ * when it is thrown away: so each one held on to the whole dead room, some 65 MB a visit. Call this when the renderer is made; what it
+ * answers, when the room is closed, takes all that asking back. (Asked for only while the renderer itself is at work, so nobody else's.)
+ */
+export function forgetful(r: THREE.WebGLRenderer): () => void {
+  const held: [THREE.EventDispatcher<Record<string, object>>, (e: unknown) => void][] = [];
+  const proto = THREE.EventDispatcher.prototype as unknown as { addEventListener(type: string, fn: (e: unknown) => void): void };
+  for (const name of ["render", "compile", "setRenderTarget", "initTexture"] as const) {
+    const was = r[name] as (...a: unknown[]) => unknown;
+    (r as unknown as Record<string, unknown>)[name] = (...a: unknown[]) => {
+      const add = proto.addEventListener;
+      proto.addEventListener = function (this: THREE.EventDispatcher<Record<string, object>>, type, fn) {
+        if (type === "dispose") held.push([this, fn]);
+        add.call(this, type, fn);
+      };
+      try {
+        return was.apply(r, a);
+      } finally {
+        proto.addEventListener = add;
+      }
+    };
+  }
+  return () => {
+    for (const [t, fn] of held) t.removeEventListener("dispose" as never, fn as never);
+    held.length = 0;
+    // (A picture still waiting its turn would ask it all again: from here on it draws nothing.)
+    Object.assign(r, { render: () => undefined, compile: () => new Set(), setRenderTarget: () => undefined, initTexture: () => undefined });
+  };
+}
