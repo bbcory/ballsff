@@ -455,6 +455,16 @@ export function chalkFront(c: C2, street: Street): void {
     c.beginPath();
     c.arc(-3.5, 28.5, 12.6, Math.PI, Math.PI * 2);
     c.stroke();
+    // The sky lying low on the road along the Old Gym's side, where it stands in its own shade.
+    for (const [z, r] of [[-10, 9], [-30, 13], [-55, 11]] as const) {
+      const g = c.createRadialGradient(10.5, z, 0, 10.5, z, r);
+      g.addColorStop(0, "rgba(150,196,244,0.3)");
+      g.addColorStop(1, "rgba(150,196,244,0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(10.5, z, 3.6, r, 0, 0, Math.PI * 2);
+      c.fill();
+    }
     c.lineWidth = 0.3;
     // A ladder for quick feet.
     ink(1);
