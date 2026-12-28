@@ -4,8 +4,10 @@
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
 import * as THREE from "three";
+import { standIns } from "./sun";
 import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
 import { surfaceArrays, surfacesReady } from "./surface";
+import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT } from "./corner-road";
@@ -308,6 +310,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
+  mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }
 

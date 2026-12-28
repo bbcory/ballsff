@@ -400,7 +400,17 @@ export function walls(a: Atlas): Looks {
   const cafe = a.slot(420, 180, packFront);
   const creamBay = [0, 1].map((k) =>
     a.slot(168, 140, (c, g, w, h) => {
-      plaster(c, w, h, 75 + k, "#f1e2c2");
+      plaster(c, w, h, 75 + k, "#eacca3");
+      // Sandstone in courses, no two blocks quite one colour.
+      const r = roll(175 + k);
+      for (let y = 0, row = 0; y < h; y += 17.5, row++)
+        for (let x = row % 2 ? -21 : 0; x < w; x += 42) {
+          c.fillStyle = r() < 0.5 ? `rgba(150,92,52,${r() * 0.2})` : `rgba(255,236,200,${r() * 0.28})`;
+          c.fillRect(x, y, 42, 17.5);
+          c.fillStyle = "rgba(126,82,50,0.42)";
+          c.fillRect(x, y, 1.2, 17.5);
+          c.fillRect(x, y, 42, 1.2);
+        }
       window2(c, g, 52, 30, 64, 78, "#fbf6ea", k ? 0 : 1, 80 + k);
       shutters(c, 52, 30, 64, 78, "#3f7fa8");
       c.fillStyle = "#d8c39a";

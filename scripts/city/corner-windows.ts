@@ -6,6 +6,12 @@ import * as THREE from "three";
 import { rounded } from "./surface";
 
 export interface Piece {
+  /** Brighter than its paint after dark: how many times. */
+  lit?: number;
+  /** Let what is under it show: 1 hides it all. */
+  a?: number;
+  /** Its light by day, when it does not face the street as the windows do. */
+  k?: number;
   g: THREE.BufferGeometry;
   color: string;
   /** It shines after dark. */

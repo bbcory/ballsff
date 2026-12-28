@@ -7,14 +7,16 @@ import { FINE } from "./pace";
 import * as THREE from "three";
 import { type Surf, Surfaces } from "./surface";
 import { growPalm } from "./palm";
-import { coralSky } from "./coral-sky";
-import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
-import { at, chunk, col, cones, dots, People, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
+import { DAY, FAR, LAMP, NIGHT } from "./town-light";
+import { Passing } from "./day-parts";
+import { daylight } from "./town-day";
+import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, facedSpot, strideOf, type Spot } from "./figures";
 import type { Swap } from "./near-far";
+import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
@@ -148,7 +150,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
         C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], [K.pennant[0], K.pennant[1], K.pennant[2], K.pennant[3]], { tint: cloth[i % 4]!, cell: 9, sway: [0.09, 0.09], k: 1.2 });
       } else {
         ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: bulb, dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
+        halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -171,7 +173,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
-    if (night) {
+    {
       halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
@@ -218,7 +220,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     box(x + ux * 1.2 - 1.9, x + ux * 1.2 + 1.9, h - 1.4, h + 0.8, z + uz * 1.2 - 1.9, z + uz * 1.2 + 1.9, col("#3a3f48"));
     box(x + ux * 1.6 - 1.5, x + ux * 1.6 + 1.5, h - 1.7, h - 1.4, z + uz * 1.6 - 1.5, z + uz * 1.6 + 1.5, paleBulb, { glow: c3(9, 10, 12), dayGlow: c3(0.8, 0.82, 0.86) });
     casters.push({ pole: [x, z], h, r: 0.45 });
-    if (night) {
+    {
       halos.push({ at: [x + ux * 1.6, h - 1.7, z + uz * 1.6], size: 13, kind: 0, c: c3(0.62, 0.72, 0.95) });
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
@@ -276,21 +278,16 @@ export async function finishPlace(k: Tools, o: {
   cam: Place["cam"];
   rest: () => Promise<void> | void;
 }): Promise<Place & { u: { n: { value: number }; t: { value: number } } }> {
-  const { night, lamps, casters, halos, beams } = k;
+  const { night, lamps, casters, halos, beams } = k, pass = new Passing(o.keep, SUN, MOON);
   const { keep } = o;
   const group = new THREE.Group();
-  const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
+  const u = { n: pass.n, t: { value: 0 } };
   const nearest = (x: number, z: number) => lamps.reduce((best, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) / l.r < Math.hypot(lamps[best]!.at[0] - x, lamps[best]!.at[2] - z) / lamps[best]!.r ? i : best), 0);
-  const lit = (i: number): PeopleLight => {
-    const l = lamps[i]!;
-    return night
-      ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(NIGHT.lamp), reach: l.r * NIGHT.reach, ...NIGHT.people, haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
-      : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: DAY.keyC, reach: 1, ...DAY.people, haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
-  };
+  const lit = (i: number): PeopleLight => pass.people(lamps[i]!);
   const by = <A,>(list: readonly A[], where: (a: A) => [number, number]) => {
     const m = new Map<number, A[]>();
     for (const a of list) {
-      const i = night ? nearest(...where(a)) : 0;
+      const i = nearest(...where(a));
       (m.get(i) ?? m.set(i, []).get(i)!).push(a);
     }
     return m;
@@ -346,7 +343,8 @@ export async function finishPlace(k: Tools, o: {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(ix);
   const under = g.getAttribute("position") as THREE.BufferAttribute;
-  const dark = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.42, depthWrite: false })));
+  const dark = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: 0x04060f, transparent: true, opacity: 0.42, depthWrite: false })));
+  pass.under(dark);
   dark.renderOrder = -1;
   dark.frustumCulled = false;
   group.add(dark);
@@ -356,16 +354,14 @@ export async function finishPlace(k: Tools, o: {
   group.add(
     await ground(
       { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
-      { n: u.n, t: u.t, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR },
+      pass.ground(),
       keep,
       o.aniso,
       o.rest,
     ),
-    coralSky(skyOf(night, SUN, MOON), u.t, keep),
+    pass.sky(u.t),
   );
-  if (night) {
-    k.ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 105, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
-    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 420, kind: 0, c: c3(0.07, 0.09, 0.14) });
+  {
     for (let i = 0; i < 140; i++) {
       const [a, e] = [k.rnd() * TAU, 0.12 + k.rnd() * 1.2];
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + k.rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
@@ -373,25 +369,23 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.U.mesh(keep, u, o.aniso), () => k.T.mesh(keep, u.n, true), () => k.F.mesh(wallTex, "solid", keep, u), () => k.G.mesh(ownTex, "solid", keep, u), () => k.C.mesh(cutTex, "cut", keep, u), () => k.X.mesh(cutTex, "blend", keep, u), () => k.XT.mesh(cutTex, "blend", keep, u, true)]) {
+  for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
     await o.rest();
   }
-  if (halos.length) group.add(dots(halos, keep, u.t));
-  const shafts = beams.length ? cones(beams, keep, u.t, 0.2) : null;
+  if (halos.length) group.add(pass.glows(halos, u.t));
+  const shafts = beams.length ? pass.air(beams, u.t) : null;
   if (shafts) group.add(shafts);
   for (const m of o.more ?? []) group.add(m);
-  const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : DAY.key);
-  key.position.set(...(night ? o.key : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
-  const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
-  const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
-  back.position.set(8, 6, 12);
+  const lights = pass.lights(o.key as [number, number, number]);
+  pass.done();
+  const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
   const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
-    lights: [key, fill, back],
+    lights,
     swaps,
     spots: o.spots,
     looks: o.looks,
@@ -403,9 +397,10 @@ export async function finishPlace(k: Tools, o: {
     light: lit(0),
     counts: { people: spots.length + folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
-      if (shafts) shafts.visible = FINE.beams;
+      if (shafts) shafts.visible = FINE.beams && daylight.lamps.value > 0.002;
       u.t.value = t;
       goers.step(t);
+      rains?.(t);
       for (const [k, [x, z]] of goers.at().entries()) {
         const [spot, at] = [goerSpot[k]!, spots[goerSpot[k]!]!];
         const r = 1.7 * at.look.size;

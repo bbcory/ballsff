@@ -32,7 +32,7 @@ export interface Body2 {
   vx?: number;
   vz?: number;
 }
-type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; look: number; side: number; seen: number };
+type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; look: number; side: number; seen: number; away?: boolean };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -63,12 +63,16 @@ export class Strollers {
     const [fx, fz] = [Math.sin(w.turn), Math.cos(w.turn)];
     this.all.push({ ...w, px: w.x + fx * along, pz: w.z + fz * along, vx: 0, vz: 0, back, h: w.turn + (back ? Math.PI : 0), went: w.off, wait: 0, rest: 0, how: 1, look: 0, side: 0, seen: 0 });
   }
+  /** He is out, or not at this hour: then nobody has to go round him. */
+  here(figs: Figs, i: number, on: boolean) {
+    for (const w of this.all) if (w.figs === figs && w.i === i) w.away = !on;
+  }
   /** Who is where, for whoever has to go round them. */
   at(): [number, number][] {
-    return this.all.map((w) => [w.px, w.pz]);
+    return this.all.filter((w) => !w.away).map((w) => [w.px, w.pz]);
   }
   bodies(): Body2[] {
-    return this.all.map((w) => ({ x: w.px, z: w.pz, r: WIDE, vx: w.vx, vz: w.vz }));
+    return this.all.filter((w) => !w.away).map((w) => ({ x: w.px, z: w.pz, r: WIDE, vx: w.vx, vz: w.vz }));
   }
 
   step(t: number) {
@@ -76,7 +80,7 @@ export class Strollers {
     this.last = t;
     const him: Body2 | null = he.on ? { x: he.x, z: he.z, r: HIM, vx: he.vx, vz: he.vz } : null;
     const rest = this.more();
-    for (const w of this.all) if (dt > 0) this.go(w, dt, him, rest);
+    for (const w of this.all) if (dt > 0 && !w.away) this.go(w, dt, him, rest);
     for (const w of this.all) {
       w.figs.walker(w.i, w.px, w.pz, w.h, w.went / w.stride, w.how);
       w.figs.glance?.(w.i, w.look);
@@ -128,7 +132,7 @@ export class Strollers {
       }
     };
     if (him) sees(him, true);
-    for (const o of this.all) if (o !== w) sees({ x: o.px, z: o.pz, r: WIDE, vx: o.vx, vz: o.vz }, false);
+    for (const o of this.all) if (o !== w && !o.away) sees({ x: o.px, z: o.pz, r: WIDE, vx: o.vx, vz: o.vz }, false);
     for (const o of rest) sees(o, false);
     if (!push) w.side = 0;
     w.wait = blocked ? w.wait + dt : Math.max(0, w.wait - dt * 2);
@@ -159,7 +163,7 @@ export class Strollers {
       const m = Math.min(need - d, 9 * dt);
       [nx, nz] = [nx + ax * m, nz + az * m];
     };
-    for (const o of this.all) if (o !== w) parts({ x: o.px, z: o.pz, r: WIDE }, -0.35);
+    for (const o of this.all) if (o !== w && !o.away) parts({ x: o.px, z: o.pz, r: WIDE }, -0.35);
     for (const o of rest) parts(o, -0.35);
     if (him) parts(him, 0);
     // (Where the line itself goes over ground that isn't for walking, he may as well.)
@@ -216,10 +220,12 @@ export class Loop {
     private readonly place: (s: number) => readonly [x: number, z: number, turn: number],
     private readonly more: () => readonly Body2[],
     private readonly wide = 1.1,
+    /** Where on the round they begin (feet along it). Not said: where the clock would have them. */
+    private readonly begin?: number,
   ) {}
   /** Where they are now, which way they go, and how fast. */
   step(t: number, dt: number): { x: number; z: number; turn: number; speed: number } {
-    if (Number.isNaN(this.s)) [this.s, this.speed] = [this.pace * t, this.pace];
+    if (Number.isNaN(this.s)) [this.s, this.speed] = [this.begin ?? this.pace * t, this.pace];
     const [x0, z0, h] = this.place(this.s);
     const [fx, fz] = [Math.sin(h), Math.cos(h)];
     const [rx, rz] = [-fz, fx];

@@ -5,9 +5,14 @@
  * The wall is at x = -24 and faces the street; a place on it is z (running toward the sea as it goes down) and y. Feet.
  */
 import * as THREE from "three";
+import { daylight } from "./town-day";
 import { col, type Keep } from "@/components/park/courts/kit";
 import { SIGN } from "./corner-paint";
 import { type Piece, windowThings } from "./corner-windows";
+import { recordThings, shoeThings } from "./corner-shoes";
+import { COURT_WORDS, COURT_X, courtMural } from "./court-mural";
+import { louFine } from "./lou-fine";
+import { laneFronts } from "./lane-fronts";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -39,7 +44,8 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   const M = new THREE.Matrix4();
   /** A rounded block: `out` feet off the wall, at (y, z), `tall` by `wide`, `deep` thick. */
   const block = (out: number, y: number, z: number, deep: number, tall: number, wide: number, s: Surf, tint: THREE.Color, r = 0.08, turn = 0, foot?: number) => {
-    const g = rounded(deep, tall, wide, r);
+    // (Above 25 feet, and on the thinnest pieces, nobody sees a cut edge: a plain box, a quarter of the triangles.)
+    const g = y > 25 || r <= 0.04 ? new THREE.BoxGeometry(deep, tall, wide) : rounded(deep, tall, wide, r);
     M.makeRotationX(turn).setPosition(X + out, y, z);
     S.add(g, s, tint, M, { shift: [(z * 0.37) % 1, (y * 0.23) % 1], ...(foot === undefined ? {} : { foot }) });
     g.dispose();
@@ -129,12 +135,26 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   broken(-33.2, 24.2, 1.3, 0.7, 3);
   broken(-19.6, 39.5, 1.1, 1.3, 4);
 
+  // ── the sandstone block across Gull Lane: its ground floor in cut stone (the floors above are painted so: corner-paint.ts) ──
+  const sand = col("#e9c49a").multiply(new THREE.Color(1.08, 1.09, 1.1));
+  skin([-135, -190, 0.5, 11.55], [], "stone", sand, 0.5);
+  S.wall([-64, 0.5, -99.94], [X, 0.5, -99.94], 11.05, "stone", sand, { cell: 3, foot: 0.5 });
+
+  // ── the wall behind the court: real brick up its whole face, the paint over it (court-mural.ts) ──
+  S.wall([COURT_X, 0.5, -80], [COURT_X, 0.5, 0], 36.9, "brick", col("#fff2ee").multiplyScalar(1.35), { cell: 6, foot: 0.5 });
+
+  const lou = louFine(S);
+  const lane = laneFronts(S);
+
   // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
   const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
   const brickT = col("#fff2ee");
   skin([40, 22, 0.5, 13], [], "brick", brickT, 0.5);
   skin([22, -18, 0.5, 13], [shoe(0, 26, 1040, 66), shoe(34, 106, 392, 208), shoe(446, 104, 148, 234), shoe(614, 106, 392, 208)], "brick", brickT, 0.5);
   frame(shoe(0, 26, 1040, 66), 0.14, 0.34, "metal", col("#f0b84a"));
+  frame(shoe(446, 104, 148, 234), 0.2, 0.3, "metal", col("#1f8f95"), false);
+  // (The walls of boxes upstairs: a lip along each row of boxes.)
+  for (const x of [8.4, -8.8]) for (const y of [14.3, 16.3, 18.35, 20.4]) block(-0.9, y, x, 0.45, 0.12, 15.6, "wood", col("#d9a877"), 0.04);
   for (const [a, b] of [[40, 380], [620, 380]] as const) {
     frame(shoe(a, 112, b, 196), 0.18, 0.3, "metal", navy);
     sill(22 - (a - 8) / 26, 22 - (a + b + 8) / 26, shoe(a, 112, b, 196)[2] - 0.18, 0.6, "stone", stoneT);
@@ -209,7 +229,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, windowThings(X))];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou, ...lane])];
 }
 
 /**
@@ -234,10 +254,10 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { n: u.n },
+      uniforms: { n: u.n, tint: daylight.tint },
       vertexShader: `attribute float aKind; varying float vK; varying vec2 vUv; varying vec3 vW;
       void main() { vK = aKind; vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float n; varying float vK; varying vec2 vUv; varying vec3 vW;
+      fragmentShader: `uniform float n; uniform vec3 tint; varying float vK; varying vec2 vUv; varying vec3 vW;
       void main() {
         if (vK < 1.5) {
           float v = vK > 0.0 ? vUv.y : 1.0 - vUv.y;
@@ -251,9 +271,9 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
         float along = vW.z + R.z / max(R.x, 0.15) * 46.0;
         float high = vW.y + R.y / max(R.x, 0.15) * 46.0;
         float house = 15.0 + 9.0 * step(0.5, fract(along / 31.0)) + 6.0 * step(0.6, fract(along / 17.0 + 0.3));
-        vec3 sky = mix(mix(vec3(0.62, 0.78, 0.9), vec3(0.12, 0.3, 0.62), clamp(high / 90.0, 0.0, 1.0)), mix(vec3(0.05, 0.07, 0.16), vec3(0.008, 0.012, 0.04), clamp(high / 90.0, 0.0, 1.0)), n);
+        vec3 sky = mix(tint * mix(vec3(0.62, 0.78, 0.9), vec3(0.12, 0.3, 0.62), clamp(high / 90.0, 0.0, 1.0)), mix(vec3(0.05, 0.07, 0.16), vec3(0.008, 0.012, 0.04), clamp(high / 90.0, 0.0, 1.0)), n);
         float lit = step(0.72, fract(along / 4.3)) * step(0.55, fract(high / 5.1));
-        vec3 wall = mix(vec3(0.2, 0.12, 0.1), vec3(0.012, 0.012, 0.022) + lit * vec3(0.5, 0.34, 0.12), n);
+        vec3 wall = mix(tint * vec3(0.2, 0.12, 0.1), vec3(0.012, 0.012, 0.022) + lit * vec3(0.5, 0.34, 0.12), n);
         vec3 c = mix(wall, sky, smoothstep(-0.6, 0.6, high - house));
         c = mix(mix(vec3(0.1, 0.09, 0.1), vec3(0.01), n), c, smoothstep(0.5, 3.0, high));
         // A band of light lying across the pane, as on any clean glass.
@@ -274,21 +294,21 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
  * The signs' names, standing off their boards: the same words in the same places as painted (corner-shops.ts), cut out and laid a finger's
  * breadth forward, with their sides behind them and their shadow under them. One draw.
  */
-function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (px: number, py: number, w: number, h: number) => Rect, cuts: (px: number, py: number, w: number, h: number) => Rect, things: Piece[]): THREE.Mesh {
+function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (px: number, py: number, w: number, h: number) => Rect, cuts: (px: number, py: number, w: number, h: number) => Rect, shoe: (px: number, py: number, w: number, h: number) => Rect, things: Piece[]): THREE.Mesh {
   const K = 4; // canvas dots to one dot of the painting
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [1088, 544];
+  [canvas.width, canvas.height] = [1088, 944];
   const c = canvas.getContext("2d")!;
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = "#fff";
   const pos: number[] = [], uv: number[] = [], day: number[] = [], night: number[] = [];
   let row = 0;
-  const word = (s: string, size: number, cx: number, cy: number, w: number, h: number, at: typeof drip, face: string, glow: number) => {
-    c.font = SIGN(size * K);
-    c.fillText(s, (w * K) / 2, row + (h * K) / 2);
-    const [u0, u1, v0, v1] = [0, (w * K) / canvas.width, 1 - (row + h * K) / canvas.height, 1 - row / canvas.height];
-    row += h * K;
+  const word = (s: string, size: number, cx: number, cy: number, w: number, h: number, at: typeof drip, face: string, glow: number, k = K) => {
+    c.font = SIGN(size * k);
+    c.fillText(s, (w * k) / 2, row + (h * k) / 2);
+    const [u0, u1, v0, v1] = [0, (w * k) / canvas.width, 1 - (row + h * k) / canvas.height, 1 - row / canvas.height];
+    row += h * k;
     const r = at(cx - w / 2, cy - h / 2, w, h);
     const lit = col(face);
     // (Back to front: the shadow, two slices of the letters' sides, the face.)
@@ -305,20 +325,42 @@ function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (
   word("DRIP SHOP", 40, 340, 34, 260, 48, drip, "#eaf8ff", 1.9);
   word("FRESH CUTS", 42, 480 * 0.44, 42, 270, 48, cuts, "#c8423a", 0.9);
   word("BARBER", 26, 480 * 0.83, 42, 100, 16 + 16, cuts, "#27324f", 0.8);
+  word("THE SHOE WALL", 60, 520, 60, 440, 64, shoe, "#f6efe2", 1.5, 2);
+  // BAY BALL: flat paint on the court's wall, edged in navy, the joints showing through.
+  for (const [s, z, y, face] of COURT_WORDS) {
+    const [wide, tall, k] = [24, 10, 12];
+    c.font = SIGN(10.6 * k);
+    c.fillText(s, (wide * k) / 2, row + (tall * k) / 2);
+    const [u1, v0, v1] = [(wide * k) / canvas.width, 1 - (row + tall * k) / canvas.height, 1 - row / canvas.height];
+    row += tall * k;
+    const layers = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.45, -0.5], [0, 0]] as const;
+    layers.forEach(([dz, dy], i) => {
+      const top = i === layers.length - 1;
+      const tint = col(top ? face : "#1c2230");
+      const [z0, z1, y0, y1] = [z - wide / 2 + dz, z + wide / 2 + dz, y - tall / 2 + dy, y + tall / 2 + dy];
+      for (const [pz, py, s0, t0] of [[z0, y0, 0, v0], [z1, y0, u1, v0], [z1, y1, u1, v1], [z0, y0, 0, v0], [z1, y1, u1, v1], [z0, y1, 0, v1]] as const) {
+        pos.push(COURT_X - (top ? 0.07 : 0.05), py, pz);
+        uv.push(s0, t0);
+        day.push(tint.r * 0.92, tint.g * 0.92, tint.b * 0.92, 0.74);
+        night.push(tint.r, tint.g * 0.88, tint.b * 0.74, 0.74);
+      }
+    });
+  }
   // What stands in the two windows rides in the same draw: its picture is a white patch of this one, its light laid on here (from above).
-  c.fillRect(0, 512, 32, 32);
-  const [white, up] = [[16 / canvas.width, 1 - 528 / canvas.height] as const, new THREE.Vector3()];
+  c.fillRect(0, 912, 32, 32);
+  const [white, up] = [[16 / canvas.width, 1 - 928 / canvas.height] as const, new THREE.Vector3()];
   for (const t of things) {
     const g = t.g.index ? t.g.toNonIndexed() : t.g;
     g.computeVertexNormals();
     const p = g.getAttribute("position"), no = g.getAttribute("normal"), tint = col(t.color);
     for (let i = 0; i < p.count; i++) {
       up.fromBufferAttribute(no, i);
-      const k = (0.56 + 0.5 * Math.max(0, up.y) + 0.3 * Math.max(0, up.x) - 0.12 * Math.max(0, -up.y)) * (0.82 + 0.18 * Math.min(1, Math.max(0, (p.getY(i) - 1.7) / 7)));
+      const k = t.k ?? (0.56 + 0.5 * Math.max(0, up.y) + 0.3 * Math.max(0, up.x) - 0.12 * Math.max(0, -up.y)) * (0.82 + 0.18 * Math.min(1, Math.max(0, (p.getY(i) - 1.7) / 7)));
       pos.push(p.getX(i), p.getY(i), p.getZ(i));
       uv.push(...white);
-      day.push(tint.r * k * 1.05, tint.g * k * 1.05, tint.b * k * 1.05, 1);
-      night.push(tint.r * k * (t.lamp ? 4 : 1.15), tint.g * k * (t.lamp ? 3.4 : 0.98), tint.b * k * (t.lamp ? 2.4 : 0.8), 1);
+      day.push(tint.r * k * 1.05, tint.g * k * 1.05, tint.b * k * 1.05, t.a ?? 1);
+      const lit = t.lit ?? 1;
+      night.push(tint.r * k * lit * (t.lamp ? 4 : 1.15), tint.g * k * lit * (t.lamp ? 3.4 : 0.98), tint.b * k * lit * (t.lamp ? 2.4 : 0.8), t.a ?? 1);
     }
     g.dispose();
     t.g.dispose();
@@ -334,9 +376,9 @@ function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (
     new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
-      uniforms: { n: u.n, map: { value: map } },
-      vertexShader: `attribute vec4 aDay; attribute vec4 aNight; uniform float n; varying vec4 vC; varying vec2 vUv;
-      void main() { vC = mix(aDay, aNight, n); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      uniforms: { n: u.n, tint: daylight.tint, map: { value: map } },
+      vertexShader: `attribute vec4 aDay; attribute vec4 aNight; uniform float n; uniform vec3 tint; varying vec4 vC; varying vec2 vUv;
+      void main() { vC = mix(vec4(aDay.rgb * tint, aDay.a), aNight, n); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform sampler2D map; varying vec4 vC; varying vec2 vUv;
       void main() { float a = texture2D(map, vUv).a; if (a < 0.35) discard; gl_FragColor = vec4(vC.rgb, vC.a * a); }`,
     }),

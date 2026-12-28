@@ -2,8 +2,10 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
+import { sunPass } from "./sun";
+import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -17,9 +19,9 @@ import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
-import { CAGE_VIEW, GYM_ST, HOOPS_ST, walksOn } from "./hoops-walk";
+import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, press, pressing, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
@@ -37,6 +39,7 @@ const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 /** (In one town it is the hour of Coral Street, which is there first.) */
 let night = town.on && town.night !== undefined ? town.night : q.get("hour") === "night";
+if (!town.on) setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(night));
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
 const stats: Record<string, unknown> = {};
@@ -67,7 +70,6 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   // (Dark in its corners: soft.ts. Asked for beside the rest, and there when it is there.)
   void softFor(`hoops-${id}`);
   softStreet(scene, `hoops-${id}`, night ? 1 : 0);
@@ -75,7 +77,9 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.
   const rings = (WALK ? street.doors : []).map((door) => {
-    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false })));
+    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false })));
+    const shine = () => void gold.material.color.setRGB(1.5, 0.95, 0.2).lerp(new THREE.Color(3.6, 2.3, 0.6), daylight.n.value);
+    shine(), daylight.told.add(shine), own({ dispose: () => void daylight.told.delete(shine) });
     gold.position.set(door.x, street.y(door.x, door.z) + 0.12, door.z);
     scene.add(gold);
     return { door, gold };
@@ -178,12 +182,13 @@ else if (q.get("man") !== "0")
 const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000);
 cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
-const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? new Picture(4, finish(grade)) : null;
+const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? graded(new Picture(4, FINISH)) : null;
 if (!town.on) picture?.resize(r);
 const draw = () => {
-  r.toneMappingExposure = night ? 1.12 : 1.0;
+  r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+  now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
   r.info.reset();
+  sunPass(r, now.scene, cam, night);
   if (picture) picture.render(r, now.scene, cam);
   else r.render(now.scene, cam);
 };
@@ -283,38 +288,8 @@ if (town.on) {
   };
 }
 if (town.on)
-  town.turned = async () => {
-    while (building) await new Promise((ok) => setTimeout(ok, 30));
-    if (night === town.night || town.at !== "coral") return;
-    night = !!town.night;
-    // (What stands there is of the old hour: gone, and the same part again. Nobody can cross over meanwhile.)
-    const part = beside;
-    if (part === "hoops") {
-      building = "street";
-      const old = now;
-      let since = performance.now();
-      const s = await stand("street", async () => {
-        if (performance.now() - since < 5) return;
-        await new Promise((ok) => requestAnimationFrame(ok));
-        since = performance.now();
-      });
-      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
-      await new Promise((ok) => requestAnimationFrame(ok));
-      s.place.tick(num("t", 40));
-      seen(s);
-      now = s;
-      old.gone();
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    } else {
-      // (The football side: let go here, built again when he walks toward it.)
-      building = "street";
-      town.field?.gone();
-      await town.field?.build(async () => void (await new Promise((ok) => requestAnimationFrame(ok))));
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    }
-  };
+  // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
+  town.turned = async () => void (night = !!town.night);
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
@@ -507,7 +482,8 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          Object.assign(me, { x: across(x), z: MEET.hoops.into, heading: Math.PI, yaw: Math.PI, back: CAM.back });
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;
@@ -539,10 +515,9 @@ if (LIVE) {
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
-        Object.assign(me, { heading: at.id === "shore" ? 0 : -Math.PI / 2 });
-        // (The Cage: from the street, so its fence is not between the camera and him.)
-        hand.look(at.id === "cage" ? CAGE_VIEW : me.heading);
-        me.yaw = at.id === "cage" ? CAGE_VIEW : me.heading;
+        Object.assign(me, outOf(at.id));
+        // (The Cage: along the street, so its fence is neither between the camera and him nor where the thumb leads.)
+        hand.look(me.yaw);
         [here, inside] = [null, false];
         within(false);
       });
@@ -551,7 +526,7 @@ if (LIVE) {
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));
-    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, heading: -Math.PI / 2, yaw: -Math.PI / 2 }), hand.look(-Math.PI / 2));
+    if (from) (Object.assign(me, { x: from.x - 1, z: from.z, ...outOf(from.id) }), hand.look(me.yaw));
     (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
       const p = hand.push();
