@@ -3,11 +3,11 @@
  * and glued into a few draws (corner-kit.ts). The corner of Coral Street has its own inside corner-scene.ts; every later part takes these.
  */
 import * as THREE from "three";
+import { type Surf, Surfaces } from "./surface";
+import { growPalm } from "./palm";
 import type { Passing } from "./day-parts";
 import { daylight } from "./town-day";
 import { LAMP } from "./town-light";
-import { type Surf, Surfaces } from "./surface";
-import { growPalm } from "./palm";
 import { at, chunk, col, cones, dots, TAU, type Keep } from "@/components/park/courts/kit";
 import { Atlas, Faces, Twin, type Box, type Hours, type UV, type V3 } from "./corner-kit";
 import type { Caster } from "./corner-ground";

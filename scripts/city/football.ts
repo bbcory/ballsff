@@ -2,6 +2,7 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
+import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -83,6 +84,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
       r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
       scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
       r.info.reset();
+      sunPass(r, scene, cam, night);
       if (picture) picture.render(r, scene, cam);
       else r.render(scene, cam);
     },

@@ -400,7 +400,7 @@ export function walls(a: Atlas): Looks {
   const cafe = a.slot(420, 180, packFront);
   const creamBay = [0, 1].map((k) =>
     a.slot(168, 140, (c, g, w, h) => {
-      plaster(c, w, h, 75 + k, "#f1e2c2");
+      plaster(c, w, h, 75 + k, "#eac08a");
       window2(c, g, 52, 30, 64, 78, "#fbf6ea", k ? 0 : 1, 80 + k);
       shutters(c, 52, 30, 64, 78, "#3f7fa8");
       c.fillStyle = "#d8c39a";

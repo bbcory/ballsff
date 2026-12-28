@@ -6,9 +6,10 @@
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
+import { standIns, SUN_HEAD, SUNU } from "./sun";
+import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
-import { surfaceArrays, surfacesReady } from "./surface";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
 import { ASPHALT, roadArt } from "./corner-road";
@@ -29,7 +30,9 @@ export type Caster =
   | { box: Slab; h: number; y0?: number; a?: number }
   | { pole: [number, number]; h: number; r: number }
   | { crown: [number, number]; h: number; r: number }
-  | { line: [number, number, number, number]; h: number; a: number };
+  | { line: [number, number, number, number]; h: number; a: number }
+  /** A slanted sheet (an awning): only the real sun shadow takes it. */
+  | { sheet: [V3, V3, V3, V3] };
 
 /** Another piece of town: what its painting covers, and who paints it (corner-ground.ts lights and draws it all the same). */
 export type Area = { readonly x0: number; readonly z0: number; readonly w: number; readonly d: number };
@@ -205,10 +208,10 @@ function painting(p: GroundPlan): Atlas {
     kind(85, p.sand);
     // The pavements: warm concrete with a pale kerb stone along the road.
     for (const s of p.walks) {
-      c.fillStyle = "#b9ad9c";
+      c.fillStyle = "#d6bd98";
       c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
       kind(170, s);
-      c.strokeStyle = "#d6cfc2";
+      c.strokeStyle = "#ecdfc6";
       c.lineWidth = 0.9;
       c.strokeRect(s.x0 + 0.45, s.z0 + 0.45, s.x1 - s.x0 - 0.9, s.z1 - s.z0 - 0.9);
     }
@@ -294,14 +297,14 @@ function painting(p: GroundPlan): Atlas {
     c.stroke();
     // The court: sea-green with a clay lane and white lines, worn pale where the game is played.
     const k = p.court;
-    c.fillStyle = "#2e8f8a";
+    c.fillStyle = "#3c7a7b";
     c.fillRect(k.x0, k.z0, k.x1 - k.x0, k.z1 - k.z0);
     kind(85, k);
     const mx = (k.x0 + k.x1) / 2;
-    c.fillStyle = "#e07a4a";
+    c.fillStyle = "#bd7559";
     c.fillRect(mx - 6, k.z0 + 2, 12, 17);
     c.fillRect(mx - 6, k.z1 - 19, 12, 17);
-    c.strokeStyle = "#f4f0e4";
+    c.strokeStyle = "#dcd7ca";
     c.lineWidth = 0.32;
     c.strokeRect(k.x0 + 2, k.z0 + 2, k.x1 - k.x0 - 4, k.z1 - k.z0 - 4);
     c.strokeRect(mx - 6, k.z0 + 2, 12, 17);
@@ -396,6 +399,7 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
       g.fill();
     };
     for (const k of p.casters) {
+      if ("sheet" in k) continue;
       if ("box" in k) {
         const b = k.box;
         const pts: [number, number][] = [];
@@ -517,9 +521,10 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         kitC: { value: kit.colour },
         kitR: { value: kit.relief },
         n: l.n,
+        uPainted: PAINTED_SHADOWS,
+        ...SUNU,
         ...WET,
         uTint: daylight.tint,
-        uPainted: PAINTED_SHADOWS,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
@@ -545,6 +550,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: wetted(`uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
+      ${SUN_HEAD}
       uniform float uPainted; uniform float uT; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float glitter;
       varying vec3 vW; varying float vSide; varying float vKerb;
@@ -664,10 +670,12 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
-        float sh = lt.a * uPainted;
+        // (Near him the real sun shadow stands in the painted one's place: never both.)
+        float sh = mix(lt.a * uPainted, sunAt(vW + vec3(0.0, 0.08, 0.0)), sunIn(vW));
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
-        vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
+        // (By day the road a step up, so that he and his shadow stand on something.)
+        vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         vec3 pools = lt.rgb * lt.rgb * 1.9;
@@ -726,6 +734,11 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
+        // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
+        day *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
+        float under = underFeet(vW);
+        day *= 1.0 - 0.5 * under;
+        night *= 1.0 - 0.4 * under;
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
@@ -786,6 +799,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
+  mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }
 
