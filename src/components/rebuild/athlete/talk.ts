@@ -77,12 +77,18 @@ export class Talker {
   }
 
   /** `side`: which way he looks away or points with his chin, 1 his left, -1 his right. */
-  does(w: Does, side: 1 | -1 = this.seed < 0.5 ? 1 : -1) {
+  does(w: Does, side: 1 | -1 = this.open ?? (this.seed < 0.5 ? 1 : -1)) {
     if ((HOLDS as readonly string[]).includes(w)) return this.holds(w as Hold);
     const id = w as Once, move = MOVE[id];
     this.once = { id, t: 0, side };
     // (Sitting, or with something in his hands, his arms stay where they are: his head says it.)
     if (move && !SEATED(this.hold) && this.hold !== "phone" && this.moving <= 0 && has(move, "nba")) this.ath.play(move as AnyMove, undefined, { in: 0.2, out: 0.3 });
+  }
+  /** The side on which whoever watches stands, where one is known: looking away he turns there, so his face stays in the picture. */
+  open: 1 | -1 | undefined;
+  /** He is saying something just now. */
+  get speaking() {
+    return this.loud;
   }
   /** He is the one speaking: his head goes with the words, and now and then a hand. */
   speaks(on: boolean) {

@@ -1,6 +1,7 @@
 // City · the football part: you walk in through the goal posts, down Field Street, in among the cars and up to the Lot; its gate opens the real
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
+import { nextAt } from "./next-mark";
 import * as THREE from "three";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
@@ -171,6 +172,7 @@ function stride(dt: number, t: number) {
   if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
+  nextAt("lot", now.scene, me.x, me.z, t);
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";

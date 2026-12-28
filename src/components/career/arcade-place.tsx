@@ -333,9 +333,10 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <rect x={26} y={70} width={222} height={158} rx={12} className="n" />
       <rect x={35} y={79} width={204} height={140} rx={6} className="paper" />
       <path
-        d="M62 112l16 16m0-16l-16 16M112 168l16 16m0-16l-16 16M196 110l16 16m0-16l-16 16"
+        d="M62 112l16 16m0-16l-16 16M196 110l16 16m0-16l-16 16"
         className="ink1"
       />
+      <path d="M112 168l16 16m0-16l-16 16" className="ink1 by-a-head" />
       <circle cx={96} cy={176} r={10} className="ink2" />
       <circle cx={150} cy={122} r={10} className="ink2" />
       <path d="M96 164q8-42 42-40M160 122q40 6 34 62l-9-10m9 10l9-10" className="ink2" />

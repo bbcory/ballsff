@@ -2,6 +2,7 @@
  * Who walks the city: the player one made, in the clothes they wear in Park. The one Park plays with (its "who is you", basketball first, then
  * football), read from the career's saves on this phone; nobody made yet: the plain man. Clothes: the closet's. Reads only, keeps nothing.
  */
+import { asked } from "./from-career";
 import { myOutfit } from "@/components/park/clothes/mine";
 import type { Outfit } from "@/components/park/clothes/wear";
 import type { CareerPlayer } from "@/lib/career/contract";
@@ -24,12 +25,13 @@ const spots = (said: number | null | undefined): number[] => (said === null ? []
 
 export async function cityYou(load: Load = loadCareer, store = phone()): Promise<CityYou> {
   const wear = myOutfit();
-  for (const sport of ["nba", "nfl"] as const)
-    for (const slot of spots(whoIsYou(store, sport))) {
+  const from = asked();
+  const look: (readonly ["nba" | "nfl", number])[] = [...(from ? [[from.sport, from.slot] as const] : []), ...(["nba", "nfl"] as const).flatMap((s) => spots(whoIsYou(store, s)).map((n) => [s, n] as const))];
+  for (const [sport, slot] of look) {
       const p = (await load(sport, slot).catch(() => null))?.player;
       if (!p) continue;
-      const look = p.look ? ({ skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as LookPatch) : undefined;
-      return { ht: p.body.ht, wt: p.body.wt, num: p.num, ...(look ? { look } : {}), wear };
+      const worn = p.look ? ({ skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as LookPatch) : undefined;
+      return { ht: p.body.ht, wt: p.body.wt, num: p.num, ...(worn ? { look: worn } : {}), wear };
     }
   return { ht: 78, wt: 212, num: "7", wear };
 }

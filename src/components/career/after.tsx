@@ -9,10 +9,11 @@ import { towardLine } from "@/lib/career/practice";
 import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
+import { headerRoom } from "./home-colors";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
-export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; onDone: () => void }) {
+export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onDone, onCity, onNextGame }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; onDone: () => void; /** He came from the City: the way back there, beside Done. */ onCity?: () => void; /** A game is already waiting (arcade): straight to it. */ onNextGame?: () => void }) {
   const line = gameLine(sport, ask.player.pos, result.stats);
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
@@ -32,7 +33,18 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
   const arcade = useArcade();
   const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
   return (
-    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
+    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={onCity || onNextGame ? (
+      <div className="grid w-full gap-1">
+        <div className={onCity && onNextGame ? "grid grid-cols-2 gap-2" : "grid"}>
+          {onCity && <button type="button" onClick={onCity} className={onNextGame ? "rx-alt" : "rx-cta"}>Back to the City</button>}
+          {onNextGame && <button type="button" onClick={onNextGame} className="rx-cta">Next game</button>}
+        </div>
+        <button type="button" onClick={onDone} className="h-11 w-full text-[15px] font-semibold text-muted-foreground">Done</button>
+      </div>
+    ) : (
+      <button type="button" onClick={onDone} className="rx-cta">Done</button>
+    )}>
+      {arcade && <i className="ag" hidden />}
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
         <span data-won={result.won ? "1" : undefined}>
           <small>{ask.us.ab}</small>
