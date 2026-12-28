@@ -191,13 +191,14 @@ describe("a bench is one thing", () => {
         const yaw = Math.PI + swing * Math.sin(t * beat), eye = { x: x - Math.sin(yaw) * 13, y: 7, z: z - Math.cos(yaw) * 13 };
         ghostAt(x, 0, z);
         ghostStep(eye, dt);
-        posts.forEach((_, i) => {
+        posts.forEach(([px, pz, r], i) => {
           const k = here(i);
           // (Never from all to nothing in one picture.)
           expect(Math.abs(k - was[i]!)).toBeLessThan(40);
           if (was[i] === 255 && k < 255) {
             went++;
-            if (t - last[i]! < 0.5) quick++;
+            // (Right between the lens and him it must go at any time, or it covers him.)
+            if (t - last[i]! < 0.5 && !thingGoes([px - r, px + r, 0, 26, pz - r, pz + r], eye, { x, y: 3.2, z }, true)) quick++;
           }
           if (k === 255 && was[i]! < 255) last[i] = t;
           was[i] = k;
