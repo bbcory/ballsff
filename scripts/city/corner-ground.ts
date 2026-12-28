@@ -13,7 +13,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt, leaves, behind, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, roadArt, behind, roadWear, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -151,7 +151,6 @@ function painting(p: GroundPlan): Atlas {
     c.fillRect(-12, -11.7, 24, 0.22);
     // Where the wheels run, what lies along the kerbs; and the curve of whoever turned into Gull Lane too fast.
     roadWear(c, roll(37), 12, all.z0, all.z0 + AREA.d);
-    leaves(c, roll(59), 17);
     c.strokeStyle = "rgba(14,14,16,0.42)";
     c.lineWidth = 0.55;
     for (const k of [0, 5.2]) {
@@ -464,7 +463,7 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
         fill([[x - k.r, z], [x + k.r, z], [x + dx * k.h + k.r, z + dz * k.h], [x + dx * k.h - k.r, z + dz * k.h], [x, z - k.r], [x, z + k.r]], 0.8);
       } else if ("crown" in k) {
         const [x, z] = [k.crown[0] + dx * k.h, k.crown[1] + dz * k.h];
-        // A palm's head: a star of leaves, not a ball.
+        // A palm's head: a star of not a ball.
         g.fillStyle = "rgba(255,255,255,0.72)";
         for (let i = 0; i < 9; i++) {
           const an = (i / 9) * Math.PI * 2 + 0.3;

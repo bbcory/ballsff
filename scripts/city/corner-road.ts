@@ -177,16 +177,6 @@ export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 
     }
   }
 }
-/** Leaves blown into drifts behind where one arrives (`z`): the lower half of an upright picture, kept quiet. */
-export function leaves(c: C2, roll: () => number, z: number) {
-  for (const [x, at, n] of [[-7.5, z + 4, 26], [6.5, z + 9, 22], [-2, z + 13, 16], [8, z - 3, 14]] as const)
-    for (let i = 0; i < n; i++) {
-      c.fillStyle = ["rgba(196,142,52,0.85)", "rgba(148,96,44,0.85)", "rgba(112,126,64,0.8)"][i % 3]!;
-      c.beginPath();
-      c.ellipse(x + (roll() - 0.5) * 4.5 * roll(), at + (roll() - 0.5) * 6 * roll(), 0.2 + roll() * 0.16, 0.42 + roll() * 0.3, roll() * 3, 0, 7);
-      c.fill();
-    }
-}
 /** A pavement's dirt: a dark line where the walls meet it (the side away from the road). */
 export function walkWear(c: C2, s: { x0: number; x1: number; z0: number; z1: number }) {
   if (s.x1 - s.x0 < 5) return;
