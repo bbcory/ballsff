@@ -40,7 +40,7 @@ import { byDay, six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
 /** By day: the low sun (the players' shadows fall the same way), what far things fade into. */
-const SUN: [number, number, number] = [-48, 30, 17];
+const SUN: [number, number, number] = [-46, 35, 17];
 const DAY_HAZE = col("#b4c6dc");
 const EZ = 30;
 /** How far past the sidelines and the end lines the painted blacktop goes. */
@@ -453,7 +453,7 @@ export function make(
     mid: [0, -L / 2],
   });
   const air0 = { shade: col("#66789f"), top: col("#5f7090"), haze, thick: 0.0016, clear: 240, mid: [0, -L / 2] as [number, number] };
-  const [shady, sunny] = [new Baker(air0), new Baker({ ...air0, sun: { from: SUN, c: col("#ffd9a0").multiplyScalar(1.9) } })];
+  const [shady, sunny] = [new Baker(air0), new Baker({ ...air0, sun: { from: SUN, c: col("#ffd9a0").multiplyScalar(2.3) } })];
   const bk: Pick<Baker, "lit" | "at"> = !D
     ? night
     : {
@@ -595,7 +595,7 @@ export function make(
           float away = vFl.x + ${SHOP.toFixed(1)}, hs = floor((${(NEAR + 40).toFixed(1)} - vFl.z - away * ${(SUN[2] / -SUN[0]).toFixed(4)}) / 60.0 + 0.5);
           float over = 44.0 + mod(hs * 7.0, 4.0) * 15.0 - away * ${(SUN[1] / -SUN[0]).toFixed(4)};
           float shut = away > 0.0 ? clamp(over * 0.6 + 0.5, 0.0, 1.0) : 0.0;
-          vec3 warm = vec3(1.95, 1.62, 1.12) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.4, 0.55, 0.92) * (0.6 + 0.4 * sun);
+          vec3 warm = vec3(3.1, 2.5, 1.62) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.46, 0.62, 1.02) * (0.6 + 0.4 * sun);
           // (Wear: tires and feet have rubbed the field's paint thin in long patches.)
           float rub = smoothstep(0.52, 0.72, texture2D(uGrain, vFl.xz * vec2(0.006, 0.0022) + 0.2).r + stone * 0.12);
           vec3 tar = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.04, 0.95) + 0.02, 0.18 + rub * 0.3 * (1.0 - chalk));
@@ -808,7 +808,7 @@ export function make(
       16.4,
       wallUv,
       // (Paint on brick under a few lamps, not a lit sign: held well under the players.)
-      col("#ffffff").multiplyScalar(D ? 0.8 : 0.56),
+      D ? col("#ffe9c8").multiplyScalar(1.5) : col("#ffffff").multiplyScalar(0.56),
     );
     for (let x = -W / 2 - 60; x <= W / 2 + 60; x += 30)
       box(lamp, 3, 0.5, 1.4, col("#ffe2b0"), x, 17.4, wz - out * 1.4, { glow: true });
