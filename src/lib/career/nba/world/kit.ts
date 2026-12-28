@@ -1,3 +1,4 @@
+import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
  * back a new one: the world handed in is never changed, and the same step always leads to the same place.
@@ -340,7 +341,7 @@ function people(w: HoopsWorld): Person[] {
     if (m) out.push({ role: "teammate", name: m.n, note: `Teammate, ${m.p}` });
   }
   const agent = AGENTS.find((a) => a.id === w.pre?.agent);
-  if (agent) out.push({ role: "agent", name: agent.name, note: agent.label });
+  if (agent) out.push({ role: "agent", name: w.tale?.chair ? CHAPTER_AGENT : agent.name, note: w.tale?.chair ? "Your agent" : agent.label });
   if (w.stage === "pro") {
     const me = byId(w.lg, w.id)!;
     if (me.t >= 0) {

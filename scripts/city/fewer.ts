@@ -46,6 +46,16 @@ export function looking(cam: THREE.PerspectiveCamera) {
   cam.updateMatrixWorld();
   look.setFromProjectionMatrix(both.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
 }
+/** A walker's steps, spared when he is far off: past 50 feet his limbs move every second picture, past 100 every third. (Where he is moves every picture.) */
+export function spared(step: (dt: number, speed: number) => void) {
+  let [owed, n] = [0, 0];
+  return (dt: number, speed: number, far: number) => {
+    owed += dt;
+    if (++n < (far > 100 ? 3 : far > 50 ? 2 : 1)) return;
+    step(owed, speed);
+    [owed, n] = [0, 0];
+  };
+}
 /** Could any of somebody who stands there be seen? `wide`: how far whatever belongs to him reaches (feet). With room to spare: the camera turns before the next look. */
 export const inSight = (at: THREE.Vector3, cam: THREE.PerspectiveCamera, wide = 5): boolean => {
   ball.center.set(at.x, at.y + 3, at.z);

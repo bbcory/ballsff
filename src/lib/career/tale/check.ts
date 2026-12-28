@@ -123,7 +123,9 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
   const reads = new Set<string>(), played = new Set<string>(), ended = new Set<string>(), picked = new Set<string>();
   const watch = (t: TaleState): TaleState => ({ ...t, marks: new Proxy(t.marks, { get: (x, k) => (typeof k === "string" && reads.add(k), Reflect.get(x, k)), has: (x, k) => (typeof k === "string" && reads.add(k), Reflect.has(x, k)) }) });
   // (Only its own reading is watched: the engine copies marks when it writes one, and a copy isn't a reader.)
-  const spied: TalePack = { ...pack, moments: pack.moments.map((m) => ({ ...m, if: (n) => m.if({ ...n, tale: watch(n.tale) }), lines: m.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(typeof l.t === "function" ? { t: (n) => (l.t as (x: typeof n) => string)({ ...n, tale: watch(n.tale) }) } : {}) })), ...(m.choices ? { choices: m.choices.map((c) => ({ ...c, ...(c.if ? { if: (n) => c.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(c.lines ? { lines: c.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}) })) } : {}) })) } : {}) })) };
+  // (Read unpaced: what a paced story holds back for another day isn't a moment that can never come.)
+  const { pace: _, ...all } = pack;
+  const spied: TalePack = { ...all, moments: pack.moments.map((m) => ({ ...m, if: (n) => m.if({ ...n, tale: watch(n.tale) }), lines: m.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(typeof l.t === "function" ? { t: (n) => (l.t as (x: typeof n) => string)({ ...n, tale: watch(n.tale) }) } : {}) })), ...(m.choices ? { choices: m.choices.map((c) => ({ ...c, ...(c.if ? { if: (n) => c.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(c.lines ? { lines: c.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}) })) } : {}) })) } : {}) })) };
   const k: TaleKit = { world: fakeWorld, tale: [spied] };
   for (let i = 0; i < (o.careers ?? 2000); i++) {
     const rng = makeRng(mixSeed(i, "tale-check"));
