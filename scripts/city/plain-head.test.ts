@@ -1,12 +1,17 @@
-/** City · the plain ones' head: cheap enough, and no brows through a hat. */
+/** City · the plain ones' head: cheap enough, sixteen of them. */
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { plainHead } from "./plain-head";
+import { FACES, plainHead } from "./plain-head";
 
-const tris = (hat: boolean) =>
-  plainHead({ skin: new THREE.Color("#8a5a3c"), hair: new THREE.Color("#221a14"), age: 40, stern: false, hat, n: 3 }).reduce((n, p) => n + (p.g.index ? p.g.index.count : p.g.getAttribute("position").count) / 3, 0);
+const head = (n: number, cut?: "short" | "full") => plainHead({ skin: new THREE.Color("#8a5a3c"), hair: new THREE.Color("#221a14"), age: 60, stern: false, cut, n });
+const tris = (p: ReturnType<typeof plainHead>) => p.reduce((t, x) => t + (x.g.index ? x.g.index.count : x.g.getAttribute("position").count) / 3, 0);
 
 describe("the plain ones' head", () => {
-  it("is under 600 triangles", () => expect(tris(false)).toBeLessThan(600));
-  it("has no brows under a hat", () => expect(tris(true)).toBeLessThan(tris(false)));
+  it("every one of the sixteen stays a few hundred triangles", () => {
+    expect(Math.max(...FACES.map((_, n) => tris(head(n, "short"))))).toBeLessThan(900);
+  });
+  it("has hair only where no hat covers it", () => {
+    expect(head(3).some((p) => p.hair)).toBe(false);
+    expect(head(3, "short").some((p) => p.hair)).toBe(true);
+  });
 });

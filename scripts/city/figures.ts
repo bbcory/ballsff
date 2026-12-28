@@ -60,6 +60,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
+  // (Heads with their own hair on show: ours has a hairline and sideburns, in place of the courts' cap of hair.)
+  const cutOf = (h: string) => (h === "big" ? "full" : h === "short" || h === "bun" || h === "tail" || h === "long" ? "short" : undefined);
   const bare = !!l.bare && !night;
   const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
@@ -72,7 +74,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
   const ST = 0.24;
   /** Pieces of the head with a color of their own that are skin. */
-  const skinned = new Set<number>();
+  const skinned = new Set<number>(), hairy = new Set<number>();
   const v = new THREE.Vector3();
   const nm = new THREE.Matrix3().getNormalMatrix(m);
   // (Which pattern the triangles being made now have on: the shirt's, on his front and back.)
@@ -99,7 +101,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const c = paint[part]!;
     out.c.push(c.r, c.g, c.b);
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
-    out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
+    out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
@@ -111,6 +113,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // (Nobody here wears dark glasses: the bar across both eyes stays off. Its short ends are the only narrow ones that far out.)
     if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
     if (head === "bald" && part === 2) continue;
+    if (cutOf(head) && part === 2 && A.getX(t) === 0 && P.getY(t) > hy - 0.9) continue;
     // (The strip of a shirt under an open top looks like a tie this near.)
     if (part === 7 && y < sh + 0.3) continue;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
@@ -139,10 +142,13 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 6, 4).scale(...s).translate(x, y, z));
-  const who = [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
-  for (const piece of plainHead({ skin: paint[1]!, hair: paint[2]!, age: l.age, stern: !!l.stern, hat: ["cap", "back", "sun", "beanie"].includes(head), n: who })) {
+  // (The sixteen each have their own face; anybody else one of theirs, by their name.)
+  const known_ = FIGURES.findIndex((f) => f.id === l.id);
+  const who = known_ >= 0 ? known_ : [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
+  for (const piece of plainHead({ skin: paint[1]!, hair: paint[2]!, age: l.age, stern: !!l.stern, hat: ["cap", "back", "sun", "beanie"].includes(head), cut: cutOf(head), n: who })) {
     const i = paint.push(piece.c) - 1;
     if (piece.skin) skinned.add(i);
+    if (piece.hair) hairy.add(i);
     add(piece.g.translate(0, hy, hz), i);
   }
   // Fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
@@ -184,14 +190,14 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
-  if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
+  if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.5, 0, hy + 0.02, hz - 0.26));
   else if (head === "tail") {
-    ball(0.64, 0, hy + 0.05, hz - 0.12);
+    ball(0.5, 0, hy + 0.02, hz - 0.26);
     ball(0.2, 0, hy + 0.32, hz - 0.74);
     ball(0.24, 0, hy - 0.08, hz - 0.9, [0.9, 1.7, 0.8]);
     ball(0.15, 0, hy - 0.5, hz - 0.88, [0.9, 1.7, 0.8]);
   } else if (head === "long") {
-    ball(0.66, 0, hy + 0.04, hz - 0.12);
+    ball(0.55, 0, hy, hz - 0.26);
     ball(0.6, 0, hy - 0.45, hz - 0.3, [1.08, 1.35, 0.62]);
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
