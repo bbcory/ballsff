@@ -310,11 +310,10 @@ export async function finishPlace(k: Tools, o: {
   let stands: Body2[] = [];
   const goers = new Strollers((x, z) => about.may(x, z), () => [...stands, ...about.more()]);
   const goerSpot: number[] = [];
-  // (One at a time: built all at once they were a stutter for whoever walks meanwhile.)
-  const few = <A,>(m: Map<number, A[]>, n: number) => [...m].flatMap(([i, list]) => Array.from({ length: Math.ceil(list.length / n) }, (_, j) => [i, list.slice(j * n, j * n + n)] as const));
-  for (const [i, list] of few(by(spots, (q) => [q.x, q.z]), o.live ? 1 : 99)) {
+  // (All by one lamp are one draw. Made one figure at a time with a rest between: built all at once they were a stutter for whoever walks meanwhile.)
+  for (const [i, list] of by(spots, (q) => [q.x, q.z])) {
     await o.rest();
-    const figs = new CityFigures(list, lit(i), keep, night, o.live);
+    const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, o.rest);
     group.add(figs.group);
     if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) }));
     if (o.live)

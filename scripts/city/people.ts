@@ -33,6 +33,8 @@ export interface FullPerson {
   holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | "cup" | "phone" | "bag" | null;
   /** Where a hand with nothing to do is (left, right), for somebody standing: by the side (left out), in the pocket, on the hip, behind the back. */
   arms?: readonly [Arm, Arm];
+  /** Walking, one hand stays in its pocket. */
+  pocketed?: boolean;
   /** Lipstick. */
   lips?: string;
   /** Who of FIGURES this is, near the camera: that one stays away then. */

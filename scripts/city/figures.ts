@@ -10,7 +10,12 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
+import { plainHead } from "./plain-head";
+import { headSwap, type Side } from "./head-swap";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
+import { handShape, settle, waysOn } from "./figure-ways";
+import { clothes, shoulderBall } from "./figure-clothes";
+import { carried } from "./carried";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -52,15 +57,23 @@ const [SWING, LEG] = [0.45, 2.63];
 /** How far somebody gets on one whole stride (left and right), in feet: move them so far for each 1 of `phase` and no foot slides. */
 export const strideOf = (l: FigureLook): number => 4 * SWING * LEG * l.size * l.wide;
 const DARK = "#17131c";
-function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[] }, live = false) {
+function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[]; side: Side[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
+  // (Every third walker has a hand in the pocket, and that arm doesn't swing.)
+  const whose = [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
+  const has = carried(l.id);
+  const pocketed = waysOn && goes && as === "walk" && has.pocket;
+  const cut = pocketed ? { ...pose, right: POSES["pocket"]!.right } : pose;
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
+  // (Heads with their own hair on show: ours has a hairline and sideburns, in place of the courts' cap of hair.)
+  const cutOf = (h: string) => (h === "big" ? "full" : h === "short" || h === "bun" || h === "tail" || h === "long" ? "short" : undefined);
   const bare = !!l.bare && !night;
-  const g = shape(pose, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
+  const from = out.p.length;
+  const g = shape(cut, (known ? head : "short") as Parameters<typeof shape>[1], true, bare || !!l.shorts);
   const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
   const sh = 4.72 - pose.drop;
   const [hy, hz] = [sh + 1.02, pose.lean + 0.06];
@@ -70,8 +83,12 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   // A child's head is big for the rest.
   const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
   const ST = 0.24;
+  /** Pieces of the head with a color of their own that are skin. */
+  const skinned = new Set<number>(), hairy = new Set<number>();
   const v = new THREE.Vector3();
   const nm = new THREE.Matrix3().getNormalMatrix(m);
+  /** Which head what is being made belongs to: both (0), the near one (1), the far one (2). */
+  let at_: Side = 0;
   // (Which pattern the triangles being made now have on: the shirt's, on his front and back.)
   let printed = 0;
   const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, part: number, limb = 0) => {
@@ -96,24 +113,29 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const c = paint[part]!;
     out.c.push(c.r, c.g, c.b);
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
-    out.kind.push(part === 1 ? 1 : part === 2 ? 2 : part === 5 || part === 6 ? 3 : printed / 10);
-    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) ? limb : 0);
+    out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
+    out.side.push(at_);
+    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
     const xs = [0, 1, 2].map((i) => P.getX(t + i));
     const y = P.getY(t);
+    // (The courts' head, its face and ears, and their cap of hair where ours has a hairline: the far one. The neck stays.)
+    const old = ((part === 1 || part === 5) && A.getX(t) === 0 && [0, 1, 2].every((i) => P.getY(t + i) > hy - 0.66 && Math.hypot(P.getX(t + i), P.getY(t + i) - hy, P.getZ(t + i) - hz) < 0.78)) || (!!cutOf(head) && part === 2 && A.getX(t) === 0 && y > hy - 0.9);
+    at_ = old ? 2 : 0;
     // (Nobody here wears dark glasses: the bar across both eyes stays off. Its short ends are the only narrow ones that far out.)
     if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
     if (head === "bald" && part === 2) continue;
+    if (waysOn && part === 0 && A.getX(t) === 0 && shoulderBall(xs, [0, 1, 2].map((i) => P.getY(t + i)), [0, 1, 2].map((i) => P.getZ(t + i)), sh, pose.lean)) continue;
     // (The strip of a shirt under an open top looks like a tie this near.)
     if (part === 7 && y < sh + 0.3) continue;
     // A straight mouth and brows drawn together: only on whoever isn't in the mood. The others' brows lean the other way, their mouth curves.
-    const kind = !l.stern && part === 5 && A.getX(t) === 0;
+    const kind = old && !l.stern && part === 5;
     if (kind && y < hy - 0.2) continue;
     const brow = kind && y > hy + 0.14;
     // (Under a hat they would come through it.)
-    if (part === 5 && A.getX(t) === 0 && y > hy + 0.14 && ["cap", "back", "sun", "beanie"].includes(head)) continue;
+    if (old && part === 5 && y > hy + 0.14 && ["cap", "back", "sun", "beanie"].includes(head)) continue;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
       // A long sleeve, down to his hand.
       const s = Math.sign(A.getX(t));
@@ -126,7 +148,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // Which leg (1) or arm (2) this is, - = the one on the side of -x.
     const side = xs[0]! + xs[1]! + xs[2]! < 0 ? -1 : 1;
     const limb = A.getX(t) !== 0 ? 2 * Math.sign(A.getX(t)) : y < 3.6 && part !== 0 ? side : 0;
-    printed = part === 0 && A.getX(t) === 0 && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
+    // (The pattern goes on into the sleeves.)
+    printed = part === 0 && (waysOn || A.getX(t) === 0) && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
     for (let i = 0; i < 3; i++) {
       const j = brow ? t + 2 - i : t + i;
       put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
@@ -140,15 +163,40 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 6, 4).scale(...s).translate(x, y, z));
-  // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
+  // (The sixteen each have their own face; anybody else one of theirs, by their name.)
+  const known_ = FIGURES.findIndex((f) => f.id === l.id);
+  const who = known_ >= 0 ? known_ : [...l.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 7);
+  at_ = 1;
+  for (const piece of plainHead({ skin: paint[1]!, hair: paint[2]!, age: l.age, stern: !!l.stern, hat: ["cap", "back", "sun", "beanie"].includes(head), cut: cutOf(head), n: who })) {
+    const i = paint.push(piece.c) - 1;
+    if (piece.skin) skinned.add(i);
+    if (piece.hair) hairy.add(i);
+    add(piece.g.translate(0, hy, hz), i);
+  }
+  at_ = 0;
+  if (waysOn)
+    for (const piece of clothes(cut, whose, bare, !!l.shorts, as === "walk" ? has : null)) {
+      const i = piece.c === "top" ? 0 : piece.c === "legs" ? 3 : paint.push(piece.c) - 1;
+      printed = piece.c === "top" ? dress.paint : 0;
+      add(piece.g, i, piece.limb);
+    }
+  printed = 0;
+  at_ = 2;
+  // A glint in each eye; no whites of the eyes, no white mouths.
   for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.03, 8).translate(s * 0.23 + 0.025, hy + 0.065, hz + 0.6), 6);
-  // Ears, and fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
+  for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.13, 4, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
+  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 3, 7, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
+  at_ = 0;
+  // Fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
   for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.13, 4, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
-    const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
+    const arm = s > 0 ? cut.right : (cut.left ?? cut.right);
     const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
     const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
     const out_ = new THREE.Vector3(0, 0, 1).addScaledVector(on, -on.z).normalize();
+    if (waysOn) {
+      for (const b of handShape(hand, on, out_)) add(b, 1, 2 * s);
+      continue;
+    }
     const finger = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
       const d = to.clone().sub(from);
       add(new THREE.CylinderGeometry(r * 0.75, r, d.length() + r, 3, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), 1, 2 * s);
@@ -180,20 +228,24 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     add(new THREE.BoxGeometry(0.1, 2.1, 0.08).rotateZ(0.62).translate(0.15, hip + 1.05, 0.56 + pose.lean * 0.5), 7);
   }
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
-  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 3, 7, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
-  if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
+  if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ((at_ = 1), ball(0.5, 0, hy + 0.02, hz - 0.26), (at_ = 2), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]), (at_ = 0)));
   else if (head === "tail") {
-    ball(0.64, 0, hy + 0.05, hz - 0.12);
+    (at_ = 1), ball(0.5, 0, hy + 0.02, hz - 0.26);
+    (at_ = 2), ball(0.64, 0, hy + 0.05, hz - 0.12);
+    at_ = 0;
     ball(0.2, 0, hy + 0.32, hz - 0.74);
     ball(0.24, 0, hy - 0.08, hz - 0.9, [0.9, 1.7, 0.8]);
     ball(0.15, 0, hy - 0.5, hz - 0.88, [0.9, 1.7, 0.8]);
   } else if (head === "long") {
-    ball(0.66, 0, hy + 0.04, hz - 0.12);
+    (at_ = 1), ball(0.55, 0, hy, hz - 0.26);
+    (at_ = 2), ball(0.66, 0, hy + 0.04, hz - 0.12);
+    at_ = 0;
     ball(0.6, 0, hy - 0.45, hz - 0.3, [1.08, 1.35, 0.62]);
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
+  if (waysOn) settle(out, from, m, way ? asBuilt(way, l.age, l.wide) : null, head, sh, pose.lean + 0.06);
 }
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
 /** Seconds, for those who stand: told by whichever of them is drawn first in a picture. */
@@ -366,7 +418,11 @@ export class CityFigures {
     }
     const g = keep(made ?? CityFigures.shape(list, night, moves));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    if (moves) mesh.onBeforeRender = () => void (STANDT.value = (performance.now() / 1000) % 3600);
+    const swap = headSwap(mesh, this.at, this.body);
+    mesh.onBeforeRender = (_r, _s, camera) => {
+      if (moves) STANDT.value = (performance.now() / 1000) % 3600;
+      swap(camera, moves);
+    };
     mesh.castShadow = mesh.receiveShadow = !moves;
     // (They are wherever the numbers put them.)
     mesh.frustumCulled = !moves;
@@ -380,13 +436,14 @@ export class CityFigures {
     for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.shape([s], night, true, i)));
     await rest();
     const all = mergeGeometries(parts);
+    all.userData["heads"] = parts.flatMap((g) => g.userData["heads"] as number[]);
     for (const g of parts) g.dispose();
     await rest();
     return new CityFigures(list, light, keep, night, live, all);
   }
   /** What they are made of, in one. `from`: the number of the first. */
   private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
-    const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[], kind: [] as number[] };
+    const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[], kind: [] as number[], side: [] as Side[] };
     const who: number[] = [];
     const up = new THREE.Vector3(0, 1, 0);
     list.forEach((s, i) => {
@@ -404,6 +461,9 @@ export class CityFigures {
     g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
     if (moves) (g = mergeVertices(loose, 1e-3)), loose.dispose();
+    // (Corner by corner, in the order they are drawn: whose, and of which head.)
+    g.userData["heads"] = out.side.map((s, k) => who[k]! * 4 + s);
+    if (!g.index) g.setIndex([...Array(out.side.length).keys()]);
     return g;
   }
   walker(i: number, x: number, z: number, turn: number, phase: number, how = 1) {
@@ -426,6 +486,10 @@ export class CityFigures {
     if (b) b.z = y;
   }
   /** Where he is now (the walking shape only), and putting him out of the picture while somebody in full stands there (near-far.ts). */
+  /** How far the head is turned just now (glance). */
+  gaze(i: number): number {
+    return this.look[i] ?? 0;
+  }
   where(i: number): { x: number; y: number; z: number; turn: number } {
     const [a, b] = [this.at[i]!, this.body[i]!];
     return { x: a.x, y: b.z, z: a.y, turn: a.z };

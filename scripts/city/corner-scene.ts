@@ -310,12 +310,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
   };
   const pits: [number, number][] = [];
   /** A palm: a trunk ringed and scaled with old leaf stumps, and a head of folded leaves the wind moves, the light coming through them. */
-  const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
+  const palm = (x: number, z: number, h: number, lean: [number, number], pit = true, skirt = false) => {
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
     // (One you never come near is drawn with a third of it.)
     const near = z > -100 && Math.abs(x) < 30;
-    palmTrunk(T, rnd, at2, h, near);
+    palmTrunk(T, rnd, at2, h, near, true);
     bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56, undefined, near ? 6 : 4);
     ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
     for (let j = 0; near && j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
@@ -333,7 +333,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const parts = near ? 4 : 2;
       for (let k = 0; k < parts; k++) {
         const [p, q] = [sp(k / parts), sp((k + 1) / parts)];
-        const sway: [number, number] = [0.11 * k, 0.11 * (k + 1)];
+        const sway: [number, number] = [0.26 * k, 0.26 * (k + 1)];
         // (Folded along its spine like a roof: one half takes the light, the other shines through.)
         for (const s of [-1, 1]) {
           const wing = side.clone().multiplyScalar(s * 2.35).add(new THREE.Vector3(0, -1.0, 0));
@@ -345,6 +345,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
           else C.quad(spine[0], spine[1], edge[1], edge[0], half, { tint: t, cell: 99, sway });
         }
       }
+    }
+    // (A skirt of dry leaves under the crown, on the two one walks by: straw, ragged at the hem.)
+    for (let i = 0; near && skirt && i < 2; i++) {
+      const g = new THREE.CylinderGeometry(0.34 + i * 0.05, 1.5 - i * 0.45, 4.4 - i * 1.6, 9 - i * 2, 1, true);
+      const p = g.getAttribute("position");
+      for (let v = 0; v < p.count; v++) if (p.getY(v) < 0) p.setY(v, p.getY(v) + [0.9, -0.3, 0.4, -0.7, 0.6, -0.1][v % 6]!);
+      T.add(g, col(i ? "#c9a25c" : "#a5803f"), new THREE.Matrix4().makeTranslation(top[0] - lean[0] * 0.1, h - 1.2 - (4.4 - i * 1.6) / 2, top[2] - lean[1] * 0.1));
     }
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
     if (pit) pits.push([x, z]);
@@ -878,9 +885,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (On its post: that had been moved, and the bush hung in the air.)
   C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   // (Short and upright beside tall and leaning: no two alike.)
-  palm(14.6, -22, 24, [0.6, -1]);
-  palm(14.6, -58, 33, [-2.6, 2.8]);
-  palm(-14.6, -49, 34, [3.2, 1.2]);
+  palm(14.6, -22, 22, [2.2, -1]);
+  palm(14.6, -58, 34, [-2.6, 2.8], true, true);
+  palm(-14.6, -49, 29, [3.2, 1.2], true, true);
   palm(14.6, -120, 25, [0.5, 1]);
   palm(-14.6, -150, 34, [-3, -2.5]);
   palm(14.6, -182, 25, [2.6, 0]);
@@ -1159,7 +1166,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const day: Seen[] = [
     SKATER,
     ["twin-a", 6, -70, -R, 0, "walk"],
-    ["twin-b", 8.6, -70.8, -R, 0, "walk"],
+    ["twin-b", 6, -72, -R, 0, "walk"],
     ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
     ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
@@ -1195,7 +1202,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const f = FIGURES.find((q) => q.id === id)!;
     const way = pose ? undefined : LATE_WAY[id];
     spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}), ...(when === undefined ? {} : { night: when }) });
-    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry", ...(pose === "walk" ? { pose } : {}), way: standsAs(spots.at(-1)!), ...(when === undefined ? {} : { away: when !== night }) });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
@@ -1348,7 +1355,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
         const far = (sp.y ?? 0) === 0 && Math.abs(fx) > 0.7 ? Math.max(6, (fx > 0 ? 9.5 - sp.x : sp.x + 9.5) / Math.abs(fx)) : 24;
         const stride = strideOf(sp.look);
         goerSpot.push(spots.indexOf(sp));
-        goers.add({ figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
+        const way = { figs, i: k, x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far };
+        // (The twins go side by side, at one pace and in one step, and talk.)
+        const friend = sp.look.id === "twin-b" ? goers.all.find((w) => w.figs === figs && spots[goerSpot[goers.all.indexOf(w)]!]?.look.id === "twin-a") : undefined;
+        goers.add(friend ? { ...way, pace: way.pace, off: friend.went, pal: friend.i } : way);
+        if (friend) {
+          friend.pal = k;
+          for (const q of [spots.indexOf(sp), goerSpot[goers.all.indexOf(friend)]!]) if (swaps[q]) swaps[q]!.pal = true;
+        }
       });
     for (const sp of list) hourly.get(sp)?.(out(sp));
   }

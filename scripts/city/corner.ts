@@ -50,6 +50,7 @@ import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
 import { type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
+import { roomFor, roomsAhead } from "./room-ahead";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
 import { packReady } from "./pack-shop";
@@ -345,8 +346,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
       // (Those on the court, who are never near, and all of crowd-full.ts in the lightest build: a quarter of the triangles, and the same face and clothes.)
       const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2, ...Object.fromEntries(MORE.map((m) => [m.id, 2 as const])) };
-      // (By night the street has most to draw: Dee, Lou and Mrs. Pell, the furthest of those still made finer, take the light build too.)
-      if (night) Object.assign(far, { "city-dee": 2, "city-lou": 2, "city-pell": 2 });
+      // (Dee, Lou and Mrs. Pell, the furthest of those still made finer, take the light build too, by night and by day: the street stands at its
+      // limit of triangles by day as well, and these three were 40,000 of it.)
+      Object.assign(far, { "city-dee": 2, "city-lou": 2, "city-pell": 2 });
       // (The nearest to where he starts first: whoever the cover does not wait for is far off.)
       const away = (id: string) => Math.hypot((where[id]?.[0] ?? 999) + 3, (where[id]?.[2] ?? 999) - 17);
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
@@ -834,7 +836,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
-    if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
+    // (FRESH CUTS and THE SHOE WALL are made out of sight while he walks up. Not when a scene of his career is told in the chair: it would begin unseen.)
+    const near = roomFor(me.x, me.z, AHEAD_DOORS, rooms.room);
+    const storied = near === "FRESH CUTS" && tale.scenes.some((s) => s.room === "FRESH CUTS");
+    if (storied && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
+    rooms.ahead(storied ? null : near);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
     const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
@@ -845,7 +851,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       // (Over only once that street stands: until then he is still on this one, with the sign's "one moment", and nothing is black.)
       const over = wayTo("coral", me.x);
       if (town.there[over]?.() === false) void town.beside?.(over);
-      else town.cross(over, me.x, pushed);
+      else (rooms.drop(), town.cross(over, me.x, pushed));
     }
     // (A scene that waits here comes before a hint of which way a door lies.)
     if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
@@ -919,6 +925,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     return true;
   };
   let cutsAsked = false;
+  const AHEAD_DOORS = (["FRESH CUTS", "THE SHOE WALL"] as const).map((room) => [room, ROOMS[room][0], ROOMS[room][1]] as const);
+  /** Where a room hangs: everything of it goes with this one element. */
+  const roomHost = () => document.body.appendChild(document.createElement("div"));
+  const rooms = roomsAhead<"FRESH CUTS" | "THE SHOE WALL", Outfit | { hair: string; beard: string }>((room, host, out, seen) =>
+    room === "THE SHOE WALL" ? shoeWallRoom(host, out as (w: Outfit) => void, { night: now.night, own: wear, seen }) : freshCuts(host, out as (me?: { hair: string; beard: string }) => void, barber ?? {}, { soap: tale.soap, own: { look: own?.look, wear }, seen }), roomHost);
   let ended = () => {}, dressHim: ((ath: Athlete, dt: number) => void) | undefined;
   /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
   let home: Home | null = null, homing = false, shopAsked: Stand | null = null;
@@ -985,9 +996,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     dim.style.transition = "none";
     dim.style.opacity = "1";
     town.aside?.();
+    const ready = room === "PACK DAY" ? (rooms.drop(), null) : rooms.take(room as "FRESH CUTS" | "THE SHOE WALL", (got) => void back(got));
     let shut: (() => void) | null = null;
     // (Everything of a room hangs in here and goes with it: one that broke off while it opened left its empty wall standing, and nobody got out.)
-    const host = document.body.appendChild(document.createElement("div"));
+    const host = ready?.host ?? roomHost();
     /** (What he changed in there is on him when the street is seen again.) */
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
@@ -1019,7 +1031,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     };
     try {
       const opened = (s: () => void) => (away ? (shut = s) : s());
-      if (room === "PACK DAY") shut = packDay(host, () => void back());
+      if (ready) void ready.made.then(opened, failed);
+      else if (room === "PACK DAY") shut = packDay(host, () => void back());
       else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
       else {
         const waits = tale.scenes.find((s) => s.room === room) ?? null;
@@ -1136,6 +1149,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
     Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw, back: CAM.back, door: null, rack: "", wait: true });
     hand!.look(yaw);
+    rooms.drop();
     now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();
@@ -1230,7 +1244,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         now = await stand(now.night, rest);
         await now.ready();
       },
-      gone: () => (hush(), now.gone()),
+      gone: () => (rooms.drop(), hush(), now.gone()),
     };
     town.come.coral = (x, pushed) => {
       now.you?.into(now.scene);
