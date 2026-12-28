@@ -10,7 +10,7 @@ import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
-import { overallFor, takeovers } from "./open";
+import { openNorm, overallFor, takeovers } from "./open";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -90,7 +90,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: n.build.pie.open ? (n.build.pie.main ?? takeovers(t, n.build.ceil)[0]!.ability.id) : abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     // Made with a top: the builder gives 95, and the rest is earned.
     marks: [],
-    ...(n.build.open ? { open: true as const } : {}),
+    ...(n.build.open ? { open: true as const, norm: openNorm(t, { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil }) } : {}),
     now: t.start(n.build, age),
     part: {},
     points: 0,
@@ -107,6 +107,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   // A rating no builder point buys (basketball's feel for the game) has no limit but the scale: experience raises it.
   for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
+  if (player.open) player.base = Math.min(openNorm(t, player.now), (player.norm ?? 95) - 1);
   const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
