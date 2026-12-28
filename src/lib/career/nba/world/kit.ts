@@ -16,7 +16,8 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { goingTo, hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, rankOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
+import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
@@ -43,6 +44,8 @@ function finish(w: HoopsWorld, log: Log): HStep {
   if (log.wear !== undefined) player.wear = log.wear;
   if (log.age !== undefined) player.age = log.age;
   if (log.num !== undefined) player.num = log.num;
+  if (log.origin !== undefined) player.origin = log.origin;
+  if (log.fans !== undefined) player.fans = log.fans;
   return { world: w, facts: log.facts, ...(Object.keys(player).length ? { player } : {}), ...(log.notes.length ? { notes: log.notes } : {}), ...(log.results.length ? { results: log.results } : {}) };
 }
 
@@ -76,7 +79,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}) };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}) };
     startHs(w, player);
     return w;
   },
@@ -133,6 +136,13 @@ export const kit: WorldKit<HoopsWorld> = {
       } else if (r !== "ok") nextYear(w, p, r.s, w.col!.yr + 1, log, r);
       else {
         if (todo === "skip" || todo.startsWith("sit:")) track(w, p, log);
+        // (What the boards say at the end of a season can give him another name: prospect.ts.)
+        const next = todo === "review" && w.prospect?.id ? nameAfterCollege(w.prospect.id, w.mock.at(-1)?.pick ?? null, "nba") : null;
+        if (next) {
+          w.prospect!.id = log.origin = next.id;
+          log.fact("prospect", next.id, next.line);
+          log.note(next.line);
+        }
         behind(w);
       }
     } else if (w.stage === "predraft") {
@@ -234,7 +244,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const n = this.now(w, p);
     const t = n.team;
     const last = w.hist[w.hist.length - 1];
-    const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : `${w.hist.filter((h) => h.stage === "pro").length} pro seasons`) : w.stage === "hs" ? `${starsOf(w.hs!.rs)} stars, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
+    const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : `${w.hist.filter((h) => h.stage === "pro").length} pro seasons`) : w.stage === "hs" ? `${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${starsOf(w.hs!.rs)} stars`}, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
     return { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
   },
 };
@@ -260,7 +270,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
     return {
       schedule: hs.games.map((g, i) => ({ when: `Game ${i + 1}`, vs: g.opp, ab: g.ab, home: g.home, ...(g.res ? { result: `${g.res[0]}-${g.res[1]}`, won: g.res[0] > g.res[1] } : {}), ...(i === next ? { next: true } : {}) })),
       stats: hs.stats ?? {},
-      standing: `${starsOf(hs.rs)}-star recruit, about No. ${rankOf(hs.rs)} in the country`,
+      standing: standingOf(w),
       depth: [{ name: fullNameOf(p), ovr: Math.round(overall(p)), year: "Sr.", me: true }, ...hs.mates.filter((m) => m.p === p.pos).map((m) => ({ name: m.n, ovr: m.ovr, year: YEAR[m.yr]! }))],
       trust: [{ who: hs.coach, v: Math.round(hs.trust) }],
       awards: [],

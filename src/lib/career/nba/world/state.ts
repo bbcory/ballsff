@@ -2,6 +2,7 @@
  * Career · Basketball world — the world a career carries: plain JSON inside the career save. Everything that can be
  * rebuilt from a seed (other schools' rosters, a made-up player's skills) is left out so it stays small.
  */
+import type { Prospect } from "../../prospect";
 import type { Minutes } from "./minutes";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import type { DraftPick, Fact, FiledFact, GameResult, SeasonLine, Stage, Step } from "../../contract";
@@ -31,6 +32,8 @@ export interface HsState {
   trust: number;
   /** Scouting score 0…100 behind the star rating, and the most stars he has had. */
   rs: number;
+  /** His overall after his last game (careers where nobody picked an origin). */
+  o?: number;
   step: "games" | "visits" | "top3" | "sign" | "signed" | "done";
   /** The school he signed with. */
   going?: number;
@@ -181,6 +184,8 @@ export interface HoopsWorld {
   lg: NbaSave;
   home: string | null;
   origin: string;
+  /** Careers where nobody picked an origin (`origin` is "open"): his nights and the name they gave him. */
+  prospect?: Prospect;
   hs?: HsState;
   col?: CollegeState;
   pre?: PreState;
@@ -225,6 +230,8 @@ export class Log {
   wear: number | undefined;
   age: number | undefined;
   num: string | undefined;
+  origin: string | undefined;
+  fans: number | undefined;
   fact(k: string, v?: number | string, t?: string) {
     this.facts.push({ k, ...(v === undefined ? {} : { v }), ...(t ? { t } : {}) });
   }

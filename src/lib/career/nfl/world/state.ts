@@ -6,6 +6,7 @@ import type { Player } from "@/lib/rebuild/types";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { MateBook } from "../../box";
 import type { BoxScore, DraftPick, Person, SeasonLine, Squad, Stage, Guy } from "../../contract";
+import type { Prospect } from "../../prospect";
 import type { TaleWorld } from "../tale/friend";
 import type { Rec } from "./league";
 
@@ -72,6 +73,8 @@ export interface HsState {
   str: number;
   /** 2.0…5.0, moves with play. */
   stars: number;
+  /** His overall after his last game (careers where nobody picked an origin). */
+  o?: number;
   starsLine: number[];
   /** School ab → interest 0…100. */
   interest: Record<string, number>;
@@ -208,6 +211,8 @@ export interface NflWorld {
   year: number;
   stage: Stage;
   origin: string;
+  /** Careers where nobody picked an origin (`origin` is "open"): his nights and the name they gave him. */
+  prospect?: Prospect;
   /** Counts every action, so seeds never repeat. */
   n: number;
   /** How many people follow him. */
