@@ -59,6 +59,7 @@ export function settle(out: { p: number[]; n: number[] }, from: number, m: THREE
       const r = Math.hypot(p.x, p.z - hz);
       if (head === "sun" && r > 0.7) p.y += -0.34 * (r - 0.66) ** 2 * (p.z > hz ? 0.15 : 1) + 0.07 * Math.sin(3 * Math.atan2(p.x, p.z - hz) + 6 * dice(4)) * (r - 0.7);
       if (head === "beanie" && p.y > hy + 0.55) p.z -= (p.y - hy - 0.55) * 0.55;
+      if (head === "sun") p.y += 0.12;
       // Worn pushed to one side, or back.
       spin(crown, -Math.abs(tip) * 0.6, 0, tip);
     }
