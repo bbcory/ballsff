@@ -919,6 +919,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (asked > 0.6) begin();
     return true;
   };
+  let cutsAsked = false;
   const AHEAD_DOORS = (["FRESH CUTS", "THE SHOE WALL"] as const).map((room) => [room, ROOMS[room][0], ROOMS[room][1]] as const);
   /** Where a room hangs: everything of it goes with this one element. */
   const roomHost = () => document.body.appendChild(document.createElement("div"));
