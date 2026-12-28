@@ -66,3 +66,21 @@ export function forgetful(r: THREE.WebGLRenderer): () => void {
     Object.assign(r, { render: () => undefined, compile: () => new Set(), setRenderTarget: () => undefined, initTexture: () => undefined });
   };
 }
+
+/** On while a street is only put aside: what it is made of leaves the graphics chip and stays here, to go back there (`spent` in corner-kit.ts). */
+export const resting = { on: false };
+/**
+ * A street that is put aside while he is in a room, and comes back: its shapes and pictures leave the graphics chip, and only that. Who stands
+ * in it, what its day tells it and the numbers of its things stay. (Cleared away as if for good, Hoops Street came back with a black road and
+ * without its people.) The next picture of it brings all of it up again.
+ */
+export function offChip(trash: readonly { dispose(): void }[], scene: THREE.Object3D): void {
+  resting.on = true;
+  try {
+    const all = new Set<{ dispose(): void }>(trash.filter((o) => (o as { isBufferGeometry?: boolean }).isBufferGeometry || (o as { isTexture?: boolean }).isTexture));
+    scene.traverse((o) => void ((o as THREE.Mesh).isMesh && all.add((o as THREE.Mesh).geometry)));
+    for (const o of all) o.dispose();
+  } finally {
+    resting.on = false;
+  }
+}

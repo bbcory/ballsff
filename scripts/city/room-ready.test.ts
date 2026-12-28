@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { forgetful, roomShaders } from "./room-ready";
+import { forgetful, roomShaders, offChip } from "./room-ready";
+import { spent } from "./corner-kit";
 
 describe("a room that has been left", () => {
   const shared = new THREE.Texture();
@@ -38,5 +39,33 @@ describe("a mirror's shaders", () => {
     linked = true;
     await all;
     expect(done).toBe(true);
+  });
+});
+
+describe("a street put aside while he is in a room", () => {
+  const street = () => {
+    const sheet = new THREE.DataTexture(new Uint8Array([1, 2, 3, 4]), 1, 1);
+    spent(sheet);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: sheet })), scene = new THREE.Scene();
+    const her = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    scene.add(road, her);
+    let there = true;
+    return { sheet, scene, her, trash: [sheet, road.geometry, road.material, { dispose: () => void ((there = false), her.removeFromParent()) }], people: () => there };
+  };
+  it("leaves the graphics chip and comes back whole: with its painted ground and its people", () => {
+    const s = street();
+    let off = 0;
+    for (const o of [s.sheet, s.her.geometry]) (o as THREE.EventDispatcher<{ dispose: object }>).addEventListener("dispose", () => off++);
+    offChip(s.trash, s.scene);
+    expect(off).toBe(2);
+    expect((s.sheet.image as { data: Uint8Array | null }).data).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(s.people()).toBe(true);
+    expect(s.her.parent).toBe(s.scene);
+  });
+  it("thrown away for good its sheets give their points back", () => {
+    const s = street();
+    for (const o of s.trash) o.dispose();
+    expect((s.sheet.image as { data: Uint8Array | null }).data).toBeNull();
+    expect(s.people()).toBe(false);
   });
 });

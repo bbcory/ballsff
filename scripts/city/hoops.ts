@@ -2,6 +2,7 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
+import { offChip } from "./room-ready";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -118,7 +119,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
+    gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())),
+    aside: () => offChip(trash, scene) };
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
@@ -454,7 +456,7 @@ if (LIVE) {
         if (gone || town.at !== "coral" || building || nextId !== "coral") return;
         gone = beside;
         if (gone === "field") town.field?.gone();
-        else now.gone();
+        else now.aside();
       };
       town.back = () => {
         const was = gone;

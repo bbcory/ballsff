@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
 import { STAGGER } from "./town-day";
+import { resting } from "./room-ready";
 import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS, wholeBody } from "./ghost";
 import { Baker, Mass, type Keep, type Lamp, type Paint } from "@/components/park/courts/kit";
 
@@ -311,10 +312,10 @@ export class Atlas {
 }
 /**
  * A sheet that is thrown away gives its points back at once. Its street's paints are kept when the street goes (their programs take long to make),
- * and each went on holding its sheets: 34 MB more at every room he came out of. Only for sheets that are never drawn again once thrown away.
+ * and each went on holding its sheets: 34 MB more at every room he came out of. A street that is only put aside keeps them: it comes back.
  */
 export function spent(t: THREE.DataTexture): void {
-  t.addEventListener("dispose", () => void (t.image = { data: null, width: 1, height: 1 } as never));
+  t.addEventListener("dispose", () => void (resting.on || (t.image = { data: null, width: 1, height: 1 } as never)));
 }
 function dress<T extends THREE.Texture>(t: T, aniso: number): T {
   t.flipY = false;
