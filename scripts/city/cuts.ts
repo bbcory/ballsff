@@ -449,16 +449,19 @@ if (more.soap) {
 await roomShaders(r, scene, camera, false);
 // (Everything goes up to the graphics chip under the cover, one of them after the other: all in the first picture, it stood still half a second.)
 {
-  const roots = [real, glass].flatMap((room) => room.g.children.filter((o) => o.children.some((c) => (c as THREE.SkinnedMesh).isSkinnedMesh)));
-  for (const o of roots) o.visible = false;
+  // (Somebody is one step; of the room's own things a handful is.)
+  const all = [...front.children, ...real.g.children, ...glass.g.children].filter((o) => o.visible), steps: THREE.Object3D[][] = [[]];
+  for (const o of all) (o.children.length > 3 || steps.at(-1)!.length > 9 ? steps.push([o]) : steps.at(-1)!.push(o));
+  for (const o of all) o.visible = false;
   r.setScissorTest(true);
   r.setScissor(0, 0, 2, 2);
-  for (const o of [null, ...roots]) {
-    if (o) o.visible = true;
+  for (const some of steps) {
+    for (const o of some) o.visible = true;
     r.render(scene, camera);
     await breathe();
     if (left) break;
   }
+  for (const o of all) o.visible = true;
   r.setScissorTest(false);
 }
 // A scene of his career first: the room's own buttons come when it is over.
