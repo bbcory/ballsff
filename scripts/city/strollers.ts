@@ -232,6 +232,8 @@ export class Loop {
       const lat = dx * rx + dz * rz;
       const need = o.r + this.wide;
       if (front < -need || front > need + 5) return;
+      // (Side by side already: whoever is behind lets the other go first.)
+      if (front > 0.02 && Math.hypot(dx, dz) < need + 0.5) want = 0;
       if (Math.abs(lat) < need) {
         close = true;
         if (front > 0) want = Math.min(want, this.pace * clamp((front - need - 0.3) / 2.5, 0, 1));
@@ -251,5 +253,43 @@ export class Loop {
       this.s += Math.max(0, this.speed) * dt;
     }
     return { x, z, turn: h, speed: Math.max(0, this.speed) };
+  }
+}
+
+/**
+ * Somebody whose whole round is written by the clock (the porter with his hand truck, who gets on and off the tram): with him in their
+ * way their clock stands still, and afterwards it hurries until it is right again. `time` once a picture; `now` between.
+ */
+export class Patience {
+  private late = 0;
+  private last = NaN;
+  private rate = 1;
+  private waited = 0;
+  constructor(
+    private readonly at: (t: number) => { x: number; z: number; turn: number } | null,
+    /** How far ahead of them what they push reaches, and how late they may be at the most (seconds: the tram doesn't wait). */
+    private readonly reach = 0,
+    private readonly most = 25,
+  ) {}
+  get now() {
+    return Number.isNaN(this.last) ? 0 : this.last - this.late;
+  }
+  time(t: number): number {
+    const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
+    this.last = t;
+    const p = this.at(t - this.late);
+    let stop = false;
+    if (p && he.on) {
+      const [dx, dz] = [he.x - p.x, he.z - p.z];
+      const front = dx * Math.sin(p.turn) + dz * Math.cos(p.turn);
+      const lat = Math.abs(dx * Math.cos(p.turn) - dz * Math.sin(p.turn));
+      stop = front > -0.2 && front < HIM + WIDE + this.reach + 0.9 && lat < HIM + WIDE - 0.1;
+    }
+    // (Not for ever: he who stands there on purpose is walked past at last.)
+    this.waited = stop ? this.waited + dt : Math.max(0, this.waited - dt);
+    const want = stop && this.late < this.most && this.waited < 20 ? 0 : this.late > 0 ? 1.4 : 1;
+    this.rate += clamp(want - this.rate, -6 * dt, 3 * dt);
+    this.late = Math.max(0, this.late + (1 - this.rate) * dt);
+    return t - this.late;
   }
 }

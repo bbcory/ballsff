@@ -637,7 +637,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       sign.style.opacity = door || on ? "1" : "0";
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
-    const at = p.much > 0 ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
+    const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
     me.knock = at ? me.knock + dt : 0;
     if (at && me.knock >= 0.25) enter(at);
   };
@@ -840,7 +840,7 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
       if (rack) sound.life("hanger", Math.max(-0.6, Math.min(0.6, rack.x / 12)), 0.15);
     }
     // (Out as in: walking AT the door a quarter second.)
-    me.knock = p.much > 0 && goesOut(me.x, me.z, way, true) ? me.knock + dt : 0;
+    me.knock = p.much > 0 && !me.wait && goesOut(me.x, me.z, way, true) ? me.knock + dt : 0;
     if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
