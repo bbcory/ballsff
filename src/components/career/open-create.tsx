@@ -260,7 +260,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
             more={[
               { label: "His skills and size", note: "Start from a style, or place every point yourself: ratings, moves, takeovers", go: toBuilder },
               { label: "His look and gear", note: "Face, hair, beard, tattoos, body, what he wears", go: () => go("look") },
-              { label: "His number and background", note: `Number ${who.num || "?"}, from ${who.town || "nowhere yet"}, and his story so far`, go: () => go("name") },
+              { label: "His number and hometown", note: `Number ${who.num || "?"}, from ${who.town || "nowhere yet"}`, go: () => go("name") },
             ]}
           />
         ) : undefined
