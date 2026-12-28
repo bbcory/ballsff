@@ -57,3 +57,16 @@ export function aheadPlay(lead: OwnLead, sim: PlaySim, id: string, stick: readon
   };
   return wear(me, lead.draw(t, dt, BODY(me), run, free));
 }
+
+/**
+ * Five on five's buttons on the joined phone: the picture of the move starts with the press. The game is told as before and says
+ * what came of it; a move it turns down just runs out. Only for his own man, and only the moves the game itself would start now.
+ */
+export function earlyMove(sim: PlaySim, id: string, what: string): string | null {
+  if (sim.phase !== "live" && sim.phase !== "air" && sim.phase !== "run") return null;
+  const me = sim.byId.get(id);
+  if (!me || me.stun > 0 || me.pose === "down") return null;
+  if (what === "juke" || what === "spin" || what === "truck" || what === "hurdle" || what === "plunge") return sim.carrier()?.id !== id ? null : what === "plunge" ? "dive" : what;
+  if (what === "swat" || what === "strip" || what === "lunge" || what === "wrap" || what === "shed") return sim.userDef === id && sim.carrier()?.id !== id ? what : null;
+  return null;
+}

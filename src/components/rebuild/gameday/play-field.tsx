@@ -272,6 +272,7 @@ export function PlayField({
   pair = false,
   onFrame,
   ahead,
+  early,
   locked = false,
   bug,
   top,
@@ -333,6 +334,8 @@ export function PlayField({
   /** Called every frame after the down has been stepped (online: the host sends the field from here). */
   onFrame?: ((sim: PlaySim, events: string[]) => void) | undefined;
   /** For one drawing only (a friend's game on a second phone: its own man ahead of the game). The answer puts the game back. */
+  /** Two phones: the moves this phone pressed since the last picture, to be shown now (the game has not said so yet). */
+  early?: ((sim: PlaySim) => string[]) | undefined;
   ahead?: ((sim: PlaySim, dt: number) => (() => void) | null) | undefined;
   /** Look, don't touch: the field is a picture (online, while both players are still choosing). */
   locked?: boolean | undefined;
@@ -435,8 +438,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ ahead, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
-  cb.current = { ahead, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
+  const cb = useRef({ ahead, early, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
+  cb.current = { ahead, early, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -834,6 +837,7 @@ export function PlayField({
         if (ears) ears.event(e, s, onD, myMan(s, onD));
         react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
+      for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);

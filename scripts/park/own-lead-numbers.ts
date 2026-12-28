@@ -38,8 +38,8 @@ for (const [ms, lost] of [[30, 0.02], [80, 0.02], [150, 0.02], [250, 0.05]] as c
       ahead.push(off);
       lag.push(lead.lag);
       // (Running, and drawn moving the other way: more than two inches in one picture.)
-      const speed = Math.hypot(sim.me.vx, sim.me.vy);
-      if (last && speed > 3) running++, (backs += ((d.x - last.x) * sim.me.vx + (d.y - last.y) * sim.me.vy) / speed < -0.056 ? 1 : 0);
+      const speed = Math.hypot(d.vx, d.vy);
+      if (last && speed > 3) running++, (backs += ((d.x - last.x) * d.vx + (d.y - last.y) * d.vy) / speed < -0.056 ? 1 : 0);
       if (last) jump.push(Math.hypot(d.x - last.x - d.vx / 60, d.y - last.y - d.vy / 60));
       if (was) plain.push(Math.hypot(truth.x - was.x - sim.me.vx / 60, truth.y - was.y - sim.me.vy / 60));
       while (due.length && due[0]!.at <= t) {

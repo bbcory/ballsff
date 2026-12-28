@@ -47,6 +47,8 @@ export class OwnLead {
   private was: Body | null = null;
   private err: [number, number] = [0, 0];
   private much = 0;
+  /** Where he was drawn the picture before. */
+  private drawn: [number, number] | null = null;
 
   /**
    * How long going over takes on this line, and so how long before a catch or a tackle it has to start: longer than he is
@@ -106,17 +108,26 @@ export class OwnLead {
     if (Math.hypot(...this.err) > LEAD.snap) this.err = [0, 0];
     this.was = to;
     const w = this.much;
+    let x = truth.x + (to.x + this.err[0] - truth.x) * w, y = truth.y + (to.y + this.err[1] - truth.y) * w;
+    const vx = truth.vx + (to.vx - truth.vx) * w, vy = truth.vy + (to.vy - truth.vy) * w;
+    // (Never slid backwards under his own running legs: he waits there for the game's man to come up to him.)
+    const v = Math.hypot(vx, vy);
+    if (this.drawn && v > 1) {
+      const back = ((x - this.drawn[0]) * vx + (y - this.drawn[1]) * vy) / v;
+      if (back < 0 && back > -LEAD.snap) (x -= (vx / v) * back), (y -= (vy / v) * back);
+    }
+    this.drawn = [x, y];
     return {
-      x: truth.x + (to.x + this.err[0] - truth.x) * w,
-      y: truth.y + (to.y + this.err[1] - truth.y) * w,
-      vx: truth.vx + (to.vx - truth.vx) * w,
-      vy: truth.vy + (to.vy - truth.vy) * w,
+      x,
+      y,
+      vx,
+      vy,
       dir: truth.dir + Math.atan2(Math.sin(to.dir - truth.dir), Math.cos(to.dir - truth.dir)) * w,
     };
   }
   /** A new down: nothing carries over but how slow the line is. */
   reset() {
-    this.was = null;
+    this.was = this.drawn = null;
     this.err = [0, 0];
     this.much = 0;
   }

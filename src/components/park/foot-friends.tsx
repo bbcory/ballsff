@@ -33,7 +33,7 @@ import {
 import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { OwnLead, ownLeadOn } from "@/lib/park/net/own-lead";
-import { aheadPlay } from "@/lib/park/net/own-lead-games";
+import { aheadPlay, earlyMove } from "@/lib/park/net/own-lead-games";
 import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
 import { BothFields } from "@/lib/park/net/dark";
@@ -287,7 +287,7 @@ function FootGameOn({
   const [lit] = useState(() => new BothFields(performance.now()));
   // What the field is handed: always this one object; only its door changes (football/game.tsx, LotDrive).
   // (The thumb as last said, and how far ahead of the game it may draw him: net/own-lead.ts.)
-  const [own] = useState(() => ({ lead: new OwnLead(), thumb: [0, 0] as [number, number] }));
+  const [own] = useState(() => ({ pressed: [] as string[], lead: new OwnLead(), thumb: [0, 0] as [number, number] }));
   const drive: LotDrive = useMemo<LotDrive>(
     () => ({
       door: null,
@@ -301,11 +301,17 @@ function FootGameOn({
       dark: () => lit.gone(performance.now()),
       tryFor: (n) => phone.press(footTry(n)),
       press: (what, ...args) => {
+        if (ownLeadOn() && phone.role !== "host") own.pressed.push(what);
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
       },
       stick: (x, y) => {
         own.thumb = [x, y];
         phone.stick(x, y);
+      },
+      early: (sim): string[] => {
+        const id: string | undefined = (drive.seat ? drive.door?.game.other : drive.door?.game.me)?.id;
+        const pressed = own.pressed.splice(0);
+        return id ? pressed.flatMap((what) => earlyMove(sim, id, what) ?? []) : [];
       },
       ahead: (sim, dt): (() => void) | null => {
         const id: string | undefined = (drive.seat ? drive.door?.game.other : drive.door?.game.me)?.id;

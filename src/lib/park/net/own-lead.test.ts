@@ -1,8 +1,9 @@
+import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { describe, expect, it } from "vitest";
 import { playTwo } from "../../../../scripts/park/one-two";
 import { playMates } from "../../../../scripts/park/two-mates";
 import { OwnLead, type Body } from "./own-lead";
-import { aheadAir, type AirCopy } from "./own-lead-games";
+import { aheadAir, type AirCopy, earlyMove } from "./own-lead-games";
 
 const still = (): Body => ({ x: 20, y: 0, vx: 0, vy: 0, dir: 0 });
 const run = (b: Body, x: number, y: number, dt: number) => {
@@ -56,5 +57,18 @@ describe("the joined phone's own man, drawn ahead", () => {
     expect(on.trail).toBe(off.trail);
     expect(on.over && on.same).toBe(true);
     expect(on.drawn).toBeGreaterThan(0.3);
+  });
+});
+
+describe("five on five's buttons on the joined phone", () => {
+  const sim = (carrier: string, userDef: string, over: object = {}) => ({ phase: "run", userDef, carrier: () => ({ id: carrier }), byId: new Map([["me", { stun: 0, pose: "run", ...over }]]) }) as unknown as PlaySim;
+  it("shows his own moves with the press, and nobody else's", () => {
+    expect(earlyMove(sim("me", "x"), "me", "juke")).toBe("juke");
+    expect(earlyMove(sim("me", "x"), "me", "plunge")).toBe("dive");
+    expect(earlyMove(sim("him", "me"), "me", "swat")).toBe("swat");
+    expect(earlyMove(sim("him", "me"), "me", "juke")).toBeNull();
+    expect(earlyMove(sim("him", "x"), "me", "swat")).toBeNull();
+    expect(earlyMove(sim("me", "x", { stun: 0.3 }), "me", "spin")).toBeNull();
+    expect(earlyMove(sim("me", "x"), "me", "throwTo")).toBeNull();
   });
 });
