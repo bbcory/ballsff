@@ -66,3 +66,17 @@ export function forgetful(r: THREE.WebGLRenderer): () => void {
     Object.assign(r, { render: () => undefined, compile: () => new Set(), setRenderTarget: () => undefined, initTexture: () => undefined });
   };
 }
+
+/**
+ * A street is thrown away. `stay`: its materials are kept (with the last of a kind its shader would go, to be worked out
+ * again for the next street), but they let go of its pictures. The renderer remembers every one of them, and each held
+ * what was painted for its whole street, about 45 MB, one more for every street ever thrown away.
+ */
+export function throwOut(trash: { dispose(): void }[], stay: boolean): void {
+  const dead = new Set<unknown>(trash.filter((o) => (o as { isTexture?: boolean }).isTexture));
+  for (const o of trash) {
+    const m = o as { isMaterial?: boolean; uniforms?: Record<string, { value: unknown }>; dispose(): void };
+    if (!stay || !m.isMaterial) o.dispose();
+    else for (const u of Object.values(m.uniforms ?? {})) if (dead.has(u.value)) u.value = null;
+  }
+}
