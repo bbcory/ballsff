@@ -21,6 +21,8 @@ export const SUNU = {
   sunLiveM: { value: new THREE.Matrix4() },
   sunMid: { value: new THREE.Vector2() },
   sunWay: { value: new THREE.Vector3(0, 1, 0) },
+  /** His two feet (world), for the dark spot under each. */
+  sunFeet: { value: [new THREE.Vector3(0, -99, 0), new THREE.Vector3(0, -99, 0)] },
 };
 
 /** How far round him real shadow reaches (feet); it fades out over the last ten. */
@@ -34,7 +36,15 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunTint(world)` what to multiply a colour by.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay;
+export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+float underFeet(vec3 w) {
+  float k = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 d = w - sunFeet[i];
+    k = max(k, (1.0 - smoothstep(0.2, 0.75, length(d.xz))) * (1.0 - smoothstep(0.3, 1.1, abs(d.y))));
+  }
+  return k;
+}
 float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
   vec3 p = (m * vec4(w, 1.0)).xyz;
   if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
@@ -73,7 +83,9 @@ export function standIns(casters: readonly Caster[], keep: Keep): THREE.BufferGe
     g.dispose();
   };
   for (const k of casters) {
-    if ("box" in k) {
+    if ("sheet" in k) {
+      for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...k.sheet[i]!);
+    } else if ("box" in k) {
       const y0 = k.y0 ?? 0;
       const [w, h, d] = [k.box.x1 - k.box.x0, k.h - y0, k.box.z1 - k.box.z0];
       if (w > 0 && h > 0 && d > 0) put(new THREE.BoxGeometry(w, h, d), (k.box.x0 + k.box.x1) / 2, y0 + h / 2, (k.box.z0 + k.box.z1) / 2);
@@ -158,6 +170,27 @@ function shoot(r: THREE.WebGLRenderer, m: Map, what: THREE.Object3D[]) {
 const moving = new Set<THREE.Object3D>();
 export const sunHim = (root: THREE.Object3D) => void moving.add(root);
 
+const toes = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
+/** Where his feet are now, if he is in this scene. */
+function feetOf(scene: THREE.Scene) {
+  const at = SUNU.sunFeet.value;
+  at.forEach((v) => v.set(0, -99, 0));
+  for (const o of moving) {
+    let top: THREE.Object3D = o;
+    while (top.parent) top = top.parent;
+    if (top !== scene) continue;
+    let two = toes.get(o);
+    if (!two) {
+      const found: THREE.Object3D[] = [];
+      o.traverse((b) => void ((b as THREE.Bone).isBone && /foot|ankle/i.test(b.name) && found.push(b)));
+      toes.set(o, (two = [found.find((b) => /l/i.test(b.name.slice(-2))) ?? found[0], found.at(-1)].filter((b): b is THREE.Object3D => !!b)));
+    }
+    two.forEach((b, i) => at[i]!.setFromMatrixPosition(b.matrixWorld).setY(o.position.y));
+    // (A body whose feet have other names: a spot each side of where he stands.)
+    if (two.length < 2) at.forEach((v, i) => v.set(o.position.x + Math.cos(o.rotation.y) * (i ? 0.4 : -0.4), o.position.y, o.position.z - Math.sin(o.rotation.y) * (i ? 0.4 : -0.4)));
+  }
+}
+
 /** A street's ground carries what casts on it and the way to its sun. */
 const casterOf = new WeakMap<THREE.Scene, THREE.Object3D>();
 function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
@@ -175,6 +208,7 @@ function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
  * to the sun comes with the ground; by night there is none.
  */
 export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, night: boolean) {
+  feetOf(scene);
   const ground = on && !night ? groundIn(scene) : undefined;
   if (!ground) return void (SUNU.sunOn.value = 0);
   const of = ground.userData["sunStill"] as THREE.BufferGeometry;
@@ -197,6 +231,7 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   if (!had || had.of !== of || Math.hypot(x - had.x, z - had.z) > AGAIN) {
     had = { x, z, of };
     still.geometry = of;
+    takesSun(scene);
     aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);
     shoot(r, maps.still, [still]);
   }

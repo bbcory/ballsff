@@ -237,6 +237,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
+    casters.push({ sheet: [at3(0, 0), at3(n, 0), at3(n, 1), at3(0, 1)] });
     H.blocks.push({ x0: Math.min(a[0], a[0] + out[0], b[0]), x1: Math.max(a[0], a[0] + out[0], b[0]), y0: a[1] - drop, y1: a[1], z0: Math.min(a[2], b[2], a[2] + out[2]), z1: Math.max(a[2], b[2], a[2] + out[2]) });
   };
   /** A line of small lamps slung from a to b; `flags` hangs pennants on it instead. */

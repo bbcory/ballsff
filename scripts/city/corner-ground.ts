@@ -27,7 +27,9 @@ export type Caster =
   | { box: Slab; h: number; y0?: number; a?: number }
   | { pole: [number, number]; h: number; r: number }
   | { crown: [number, number]; h: number; r: number }
-  | { line: [number, number, number, number]; h: number; a: number };
+  | { line: [number, number, number, number]; h: number; a: number }
+  /** A slanted sheet (an awning): only the real sun shadow takes it. */
+  | { sheet: [V3, V3, V3, V3] };
 
 /** Another piece of town: what its painting covers, and who paints it (corner-ground.ts lights and draws it all the same). */
 export type Area = { readonly x0: number; readonly z0: number; readonly w: number; readonly d: number };
@@ -394,6 +396,7 @@ function lighting(p: Pick<GroundPlan, "lamps" | "spills" | "casters" | "sun">, A
       g.fill();
     };
     for (const k of p.casters) {
+      if ("sheet" in k) continue;
       if ("box" in k) {
         const b = k.box;
         const pts: [number, number][] = [];
@@ -723,10 +726,14 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
+        // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
+        day *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
+        float under = underFeet(vW);
+        day *= 1.0 - 0.5 * under;
+        night *= 1.0 - 0.4 * under;
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
-        day = day * mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
         gl_FragColor = vec4(col, 1.0);
       }`,
     }),
