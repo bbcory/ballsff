@@ -148,7 +148,8 @@ export const HOOPS_ST: StreetMap = {
   hold: { x0: -19, x1: 23, z1: 46 },
   // (Where Gym Street comes in there is no pavement on the left.)
   y: (x, z) => (x < 0 && z < -101 && z > -128 ? 0 : kerb(x)),
-  doors: [{ id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 5.5 }],
+  // (Wide enough for the side its open gate holds him off: from straight down the street he stops 7 ft from it. doors.test.ts.)
+  doors: [{ id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 7.5 }],
   exits: [{ from: { x0: -33, x1: -26.5, z0: -132, z1: -98 }, to: "gym", at: [0, 27, Math.PI], on: [0, 1] }],
 };
 /** From the corner down to the Shore's court. */
