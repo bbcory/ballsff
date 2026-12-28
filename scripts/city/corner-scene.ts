@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
+import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
@@ -113,13 +114,26 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const tube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
     T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), c, at(x, (y0 + y1) / 2, z), more);
   const up = new THREE.Vector3(0, 1, 0);
-  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color) => {
+  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color, sides = 6) => {
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1));
-    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m, glow ? { glow } : {});
+    T.add(new THREE.CylinderGeometry(r2, r, d.length(), sides), c, m, glow ? { glow } : {});
   };
   const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, at(x, y, z), more);
+  // Painted metal and wood out of the one kit (surface.ts): all of it one more draw.
+  const S = new Surfaces(H);
+  const mbox = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, s: Surf = "metal") => {
+    S.add(rounded(x1 - x0, y1 - y0, z1 - z0, 0.07), s, c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  };
+  const mtube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color) => {
+    S.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), "metal", c, at(x, (y0 + y1) / 2, z));
+  };
+  const mbar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r) => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = vb.clone().sub(va);
+    S.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), "metal", c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+  };
   /** Something solid that stands in the sun's way, and throws a shadow on the ground. */
   const block = (b: Box, onGround = true) => {
     H.blocks.push(b);
@@ -215,7 +229,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }
     // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
     for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
-    for (let i = 0; i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
@@ -243,13 +257,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
-    box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
-    bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
-    bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
+    mbox(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
+    mtube(x, z, 1.5, 13.2, 0.21, 0.13, iron);
+    mbar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
+    mbar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
     box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
-    box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
+    mbox(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
     if (night) {
       halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
@@ -263,22 +277,24 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const barks = [col("#a9885f"), col("#8d6e4d"), col("#bd9c73"), col("#7c6042")];
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    const rings = Math.round(h / 1.5);
+    // (One you never come near is drawn with a third of it.)
+    const near = z > -100 && Math.abs(x) < 30;
+    const rings = Math.round(h / (near ? 1.5 : 3.5));
     for (let i = 0; i < rings; i++) {
       const r = 0.58 - (i / rings) * 0.28;
       const [a, b] = [at2(i / rings), at2((i + 1) / rings)];
-      bar(a, b, r * 0.82, barks[(i * 3 + 1) % 4]!, r * 1.06);
+      bar(a, b, r * 0.82, barks[(i * 3 + 1) % 4]!, r * 1.06, undefined, near ? 6 : 4);
       // (The stumps: little tongues standing off the ring's lip, turned a bit from the ring below.)
-      for (let j = 0; j < 6; j++) {
-        const an = (j / 6) * TAU + i * 0.55 + rnd() * 0.3;
+      for (let j = 0; near && j < 5; j++) {
+        const an = (j / 5) * TAU + i * 0.55 + rnd() * 0.3;
         const [ox, oz] = [Math.cos(an), Math.sin(an)];
-        bar([b[0] + ox * r * 0.9, b[1] - 0.45, b[2] + oz * r * 0.9], [b[0] + ox * r * 1.3, b[1] + 0.12 + rnd() * 0.2, b[2] + oz * r * 1.3], 0.13, barks[(i + j) % 4]!, 0.02);
+        bar([b[0] + ox * r * 0.9, b[1] - 0.45, b[2] + oz * r * 0.9], [b[0] + ox * r * 1.3, b[1] + 0.12 + rnd() * 0.2, b[2] + oz * r * 1.3], 0.14, barks[(i + j) % 4]!, 0.02, undefined, 3);
       }
     }
-    bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56);
+    bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56, undefined, near ? 6 : 4);
     ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
-    for (let j = 0; j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
-    const n = 15;
+    for (let j = 0; near && j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
+    const n = near ? 15 : 10;
     for (let i = 0; i < n; i++) {
       const an = (i / n) * TAU + rnd() * 0.4;
       // (Young ones stand up and are pale; old ones hang, and the oldest are straw.)
@@ -289,7 +305,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const rise = age === 0 ? 1.05 + rnd() * 0.3 : age === 1 ? 0.55 + rnd() * 0.45 : 0.05;
       const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.45) * len * 0.62, 0));
       const tint = age === 2 ? c3(2.1, 1.25, 0.55) : age === 0 ? c3(1.9 + rnd() * 0.4, 1.75 + rnd() * 0.3, 0.75) : c3(0.95 + rnd() * 0.45, 1.05 + rnd() * 0.35, 0.65 + rnd() * 0.3);
-      const parts = 4;
+      const parts = near ? 4 : 2;
       for (let k = 0; k < parts; k++) {
         const [p, q] = [sp(k / parts), sp((k + 1) / parts)];
         const sway: [number, number] = [0.11 * k, 0.11 * (k + 1)];
@@ -582,12 +598,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const lean = backX < (x0 + x1) / 2 ? -1 : 1;
     for (let i = 0; i < 3; i++) box(backX + lean * i * 0.07 - 0.08, backX + lean * i * 0.07 + 0.08, 2.05 + i * 0.47, 2.42 + i * 0.47, z0, z1, woods[(i + 2) % 4]!);
     for (const z of [z0 + 0.45, z1 - 0.45]) {
-      for (const [lx, to] of [[x0 + 0.2, x0 + 0.05], [x1 - 0.2, x1 - 0.05]] as const) bar([to, 0.5, z], [lx, 1.55, z], 0.09, iron, 0.07);
-      bar([x0 + 0.1, 1.45, z], [x1 - 0.1, 1.45, z], 0.07, iron);
-      bar([backX - lean * 0.06, 1.5, z], [backX + lean * 0.22, 3.4, z], 0.07, iron);
+      for (const [lx, to] of [[x0 + 0.2, x0 + 0.05], [x1 - 0.2, x1 - 0.05]] as const) mbar([to, 0.5, z], [lx, 1.55, z], 0.09, iron, 0.07);
+      mbar([x0 + 0.1, 1.45, z], [x1 - 0.1, 1.45, z], 0.07, iron);
+      mbar([backX - lean * 0.06, 1.5, z], [backX + lean * 0.22, 3.4, z], 0.07, iron);
       const front = lean < 0 ? x1 - 0.15 : x0 + 0.15;
-      bar([front, 1.7, z], [front, 2.35, z], 0.06, iron);
-      bar([front, 2.35, z], [backX, 2.45, z], 0.075, woods[1]!);
+      mbar([front, 1.7, z], [front, 2.35, z], 0.06, iron);
+      bar([front, 2.35, z], [backX, 2.45, z], 0.075, col("#9a6a48"));
     }
   };
   seat(-23.3, -21.7, -53, -47, -23.3);
@@ -596,11 +612,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [green, deep] = [col("#2f5a4a"), col("#23302f")];
     box(-13.65, -12.35, 0.5, 0.72, -12.45, -11.15, col("#8d8a84"));
-    T.add(chunk(1.2, 2.55, 1.2, 0.16), green, at(-13, 2.0, -11.8));
-    T.add(chunk(0.08, 2.1, 0.92, 0.03), col("#386b59"), at(-12.39, 1.98, -11.8));
+    S.add(rounded(1.2, 2.55, 1.2, 0.16), "metal", green, at(-13, 2.0, -11.8));
+    S.add(rounded(0.08, 2.1, 0.92, 0.03), "metal", col("#386b59"), at(-12.39, 1.98, -11.8));
     for (let i = 0; i < 4; i++) box(-12.37, -12.33, 2.55 + i * 0.13, 2.61 + i * 0.13, -12.12, -11.48, deep);
     box(-12.37, -12.28, 1.7, 2.05, -11.52, -11.44, col("#c9cdd2"));
-    T.add(chunk(1.42, 0.22, 1.42, 0.1), deep, at(-13, 3.38, -11.8));
+    S.add(rounded(1.42, 0.22, 1.42, 0.1), "metal", deep, at(-13, 3.38, -11.8));
   }
   await rest();
   // A hydrant, and the busker's crate at the corner.
@@ -677,11 +693,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];
   F.wall([sx0, 0.5, sz0], [sx0, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
   F.wall([sx0, 0.5, sz1], [sx1, 0.5, sz1], 3.5, L.standBody, { cell: 3 });
-  box(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, col("#9a6a48"));
+  mbox(sx0 - 0.5, sx1 + 0.3, 4, 4.3, sz0 - 0.3, sz1 + 0.5, c3(0.9, 0.88, 0.86), "wood");
   box(sx1 - 0.4, sx1, 4.3, 8.5, sz0, sz1, col("#b9a27c"));
   box(sx0, sx1, 4.3, 8.5, sz0, sz0 + 0.4, col("#b9a27c"));
   louStand({ slab, group, night, sx0, sx1, sz0, sz1 });
-  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) tube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
+  for (const [x, z] of [[sx0 + 0.2, sz0 + 0.2], [sx0 + 0.2, sz1 - 0.2], [sx1 - 0.2, sz1 - 0.2]] as const) mtube(x, z, 4.3, 8.5, 0.16, 0.16, col("#2b2f36"));
   ROOF.wall([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
@@ -696,7 +712,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(21, 24, 4.3, 5.1, -3, 0, col("#23262c"));
   for (let i = 0; i < 7; i++) tube(16.2 + i * 0.5, 5.5, 4.3, 5.2, 0.14, 0.1, col(["#e8735a", "#f0b84a", "#58a85a", "#c8423a"][i % 4]!));
   ball(20, 8, 1, 0.45, paleBulb, { glow: c3(9, 6, 2.6), dayGlow: paleBulb }, 1);
-  tube(23.5, -2.5, 11, 13.4, 0.35, 0.35, col("#6a6c72"));
+  mtube(23.5, -2.5, 11, 13.4, 0.35, 0.35, col("#6a6c72"));
   T.add(new THREE.ConeGeometry(0.7, 0.5, 8), col("#55585e"), at(23.5, 13.9, -2.5));
   if (night) halos.push({ at: [20, 8, 1], size: 4, kind: 0, c: c3(0.6, 0.36, 0.14) });
   await rest();
@@ -724,7 +740,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
     for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
-    for (let i = 0; i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
     }
@@ -742,8 +758,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   closedEnds({ slab, bar, col, fence, group, keep, night });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
-    tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
-    bar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
+    mtube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
+    mbar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
     const [l, r]: [V3, V3] = face > 0 ? [[mx - 3, 9.6, z], [mx + 3, 9.6, z]] : [[mx + 3, 9.6, z], [mx - 3, 9.6, z]];
     F.wall(l, r, 3.5, L.board, { cell: 9 });
     T.add(new THREE.TorusGeometry(0.76, 0.06, 5, 14).rotateX(Math.PI / 2), col("#e8532a"), at(mx, 10, z + face * 0.95));
@@ -923,13 +939,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // The wire over the rails, hung from arms on posts; and the stop on the corner: its sign, its timetable, a bench.
   bar([-700, 17, -83], [700, 17, -83], 0.04, col("#2b2f36"));
   for (const x of [-15, 15.5]) {
-    tube(x, -75.4, 0.5, 19.5, 0.22, 0.16, col("#2f5a4a"));
-    bar([x, 18.6, -75.4], [x, 18.6, -84.4], 0.08, col("#2f5a4a"));
-    bar([x, 19.4, -75.4], [x, 18.65, -81], 0.035, col("#2b2f36"));
-    bar([x, 18.6, -83], [x, 17, -83], 0.03, col("#2b2f36"));
+    mtube(x, -75.4, 0.5, 19.5, 0.22, 0.16, col("#2f5a4a"));
+    mbar([x, 18.6, -75.4], [x, 18.6, -84.4], 0.08, col("#2f5a4a"));
+    mbar([x, 19.4, -75.4], [x, 18.65, -81], 0.035, col("#2b2f36"));
+    mbar([x, 18.6, -83], [x, 17, -83], 0.03, col("#2b2f36"));
     ball(x, 19.7, -75.4, 0.26, col("#2f5a4a"), {}, 0);
   }
-  tube(-17.6, -74.6, 0.5, 9.6, 0.1, 0.1, col("#8a9096"));
+  mtube(-17.6, -74.6, 0.5, 9.6, 0.1, 0.1, col("#8a9096"));
   F.wall([-19.2, 5.6, -74.5], [-16, 5.6, -74.5], 4, L.stop, { cell: 9, glow: c3(1.2, 1.2, 1.1) });
   T.add(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 14).rotateX(Math.PI / 2), col("#1f8f95"), at(-17.6, 10.4, -74.6));
   T.add(new THREE.CylinderGeometry(0.8, 0.8, 0.14, 14).rotateX(Math.PI / 2), col("#f3e6cc"), at(-17.6, 10.4, -74.58));
@@ -938,12 +954,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [kx0, kx1, kz0, kz1] = [21.5, 28.5, -73, -68.6];
     const green = col("#2f5a4a");
-    box(kx0, kx1, 0.5, 3.4, kz0, kz1, green);
+    mbox(kx0, kx1, 0.5, 3.4, kz0, kz1, green);
     F.wall([kx0, 3.4, kz1], [kx1, 3.4, kz1], 4.4, L.news, { cell: 9, glow: c3(1.5, 1.4, 1.1) });
-    slab(kx0, kx1, 3.4, 7.8, kz0, kz1 - 0.05, green);
-    slab(kx0 - 0.5, kx1 + 0.5, 7.8, 8.3, kz0 - 0.3, kz1 + 2.2, col("#23302f"));
-    slab(kx0 - 0.5, kx1 + 0.5, 7.2, 7.8, kz1 + 2.1, kz1 + 2.2, col("#f3e6cc"));
-    slab(kx0 + 0.3, kx1 - 0.3, 3.3, 3.5, kz1, kz1 + 1.1, col("#8a6a44"));
+    mbox(kx0, kx1, 3.4, 7.8, kz0, kz1 - 0.05, green);
+    mbox(kx0 - 0.5, kx1 + 0.5, 7.8, 8.3, kz0 - 0.3, kz1 + 2.2, col("#23302f"));
+    mbox(kx0 - 0.5, kx1 + 0.5, 7.2, 7.8, kz1 + 2.1, kz1 + 2.2, col("#f3e6cc"));
+    mbox(kx0 + 0.3, kx1 - 0.3, 3.3, 3.5, kz1, kz1 + 1.1, c3(0.95, 0.95, 0.95), "wood");
     if (night) halos.push({ at: [(kx0 + kx1) / 2, 6, kz1 + 0.8], size: 9, kind: 0, c: c3(0.8, 0.66, 0.4) });
   }
   await rest();
@@ -1086,20 +1102,20 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [bx, bz] = [-10.6, -37];
     const [tyre, frame] = [col("#20242c"), col("#c8423a")];
     for (const z of [bz - 1.9, bz + 1.9]) {
-      T.add(new THREE.TorusGeometry(1.05, 0.11, 7, 28).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
-      T.add(new THREE.TorusGeometry(0.93, 0.035, 5, 28).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
-      for (let i = 0; i < 8; i++) {
-        const an = (i / 8) * Math.PI;
-        bar([bx, 1.1 - Math.sin(an) * 0.92, z - Math.cos(an) * 0.92], [bx, 1.1 + Math.sin(an) * 0.92, z + Math.cos(an) * 0.92], 0.012, col("#aeb4bc"));
+      T.add(new THREE.TorusGeometry(1.05, 0.11, 4, 16).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(0.93, 0.035, 3, 14).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      for (let i = 0; i < 4; i++) {
+        const an = (i / 4) * Math.PI + 0.3;
+        bar([bx, 1.1 - Math.sin(an) * 0.92, z - Math.cos(an) * 0.92], [bx, 1.1 + Math.sin(an) * 0.92, z + Math.cos(an) * 0.92], 0.018, col("#aeb4bc"), 0.018, undefined, 3);
       }
-      T.add(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 10).rotateZ(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      T.add(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 6).rotateZ(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
       // (A mudguard over it.)
-      for (let i = 0; i < 7; i++) {
-        const [a0, a1] = [0.35 + (i / 7) * 2.4, 0.35 + ((i + 1) / 7) * 2.4];
-        bar([bx, 1.1 + Math.sin(a0) * 1.25, z + Math.cos(a0) * 1.25], [bx, 1.1 + Math.sin(a1) * 1.25, z + Math.cos(a1) * 1.25], 0.1, frame);
+      for (let i = 0; i < 4; i++) {
+        const [a0, a1] = [0.35 + (i / 4) * 2.4, 0.35 + ((i + 1) / 4) * 2.4];
+        bar([bx, 1.1 + Math.sin(a0) * 1.25, z + Math.cos(a0) * 1.25], [bx, 1.1 + Math.sin(a1) * 1.25, z + Math.cos(a1) * 1.25], 0.1, frame, 0.1, undefined, 4);
       }
     }
-    T.add(new THREE.TorusGeometry(0.34, 0.05, 5, 16).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx + 0.14, 1.2, bz + 0.2));
+    T.add(new THREE.TorusGeometry(0.34, 0.05, 3, 10).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx + 0.14, 1.2, bz + 0.2));
     bar([bx + 0.18, 1.2, bz + 0.2], [bx + 0.3, 0.8, bz + 0.45], 0.05, tyre);
     bar([bx, 1.1, bz + 1.9], [bx, 2.6, bz + 0.5], 0.07, frame);
     bar([bx, 2.6, bz + 0.5], [bx, 2.5, bz - 1.1], 0.07, frame);
@@ -1120,7 +1136,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     casters.push({ pole: [bx, bz + 2], h: 4.3, r: 1.2 });
     const [sx, sz] = [-10.9, -9];
     for (const z of [sz - 1.5, sz + 1.5]) {
-      T.add(new THREE.TorusGeometry(0.55, 0.19, 8, 20).rotateY(Math.PI / 2), tyre, at(sx, 0.74, z));
+      T.add(new THREE.TorusGeometry(0.55, 0.19, 5, 14).rotateY(Math.PI / 2), tyre, at(sx, 0.74, z));
       T.add(new THREE.CylinderGeometry(0.28, 0.28, 0.36, 12).rotateZ(Math.PI / 2), col("#c9cdd2"), at(sx, 0.74, z));
     }
     T.add(chunk(0.82, 0.3, 2.2, 0.12), col("#8fd0cc"), at(sx, 0.96, sz + 0.1));
@@ -1297,7 +1313,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
   const life = await streetLife({ rest, group, hours: H, keep, night, n: u.n, light: lit(0), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
-  group.add(T.mesh(keep, u.n));
+  await surfacesReady(rest);
+  group.add(T.mesh(keep, u.n), S.mesh(keep, u, o.aniso));
   await rest();
   group.add(F.mesh(wallTex, "solid", keep, u), ROOF.mesh(wallTex, "solid", keep, u, true));
   await rest();
