@@ -588,7 +588,7 @@ export const COLLEGE_SCENES: Scene[] = [
       { who: "friend", t: "he went to the other school. he just sent me a picture of a cake. he baked a cake about it" },
     ],
     choices: [
-      { id: "cake", t: "What kind of cake?", then: [{ who: "friend", t: "lemon, with their logo on it. it's so ugly. i went over there to be mad and i ate two pieces" }], do: [{ rel: "friend", by: 7 }] },
+      { id: "cake", t: "Is it at least a good cake?", then: [{ who: "friend", t: "lemon, with their logo on it. it's so ugly. i went over there to be mad and i ate two pieces" }], do: [{ rel: "friend", by: 7 }] },
       { id: "year", t: "Tell him to save the recipe for next year", then: [{ who: "friend", t: "i sent him that and now he's printing it out. thanksgiving is going to be terrible" }], do: [{ persona: "loud", by: 5 }, { rel: "friend", by: 4 }] },
     ],
   },
