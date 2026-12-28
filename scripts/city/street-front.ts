@@ -28,7 +28,7 @@ export interface Thing {
 }
 /** How much ground each takes (wide along x, long along z), before it is turned. */
 export const FOOT: Record<Kind, [number, number]> = {
-  car: [6.2, 14], cart: [3.6, 6.6], table: [3, 7], hoop: [6, 4], tyres: [3.6, 3.6], plyo: [3.4, 7], weights: [6.6, 8],
+  car: [6.4, 13.4], cart: [3.6, 6.6], table: [3, 7], hoop: [6, 4], tyres: [3.6, 3.6], plyo: [3.4, 7], weights: [6.6, 8],
   crates: [3.4, 6], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6], line: [0, 0],
 };
 
@@ -36,7 +36,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
   hoops: [
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
     { kind: "cart", x: 10.8, z: 6, color: "#e8735a" },
-    { kind: "car", x: 10.2, z: -30, color: "#1f8f95", turn: Math.PI },
+    { kind: "car", x: 10.2, z: -30, color: "#35b0a8", turn: Math.PI },
     { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
     { kind: "table", x: 19.6, z: 14, color: "#f0b84a" },
     { kind: "table", x: 19.6, z: -2, color: "#1f8f95" },
@@ -44,7 +44,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "bikes", x: -16.4, z: 24 },
   ],
   gym: [
-    { kind: "car", x: -10.2, z: 2, color: "#e8735a" },
+    { kind: "car", x: -10.2, z: 2, color: "#3b9ad6" },
     { kind: "weights", x: 10.1, z: 4 },
     { kind: "tyres", x: 11.2, z: -6 },
     { kind: "plyo", x: 11.2, z: -14 },
@@ -55,8 +55,8 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "line", x: 0, z: -4 },
   ],
   field: [
-    { kind: "car", x: 8.6, z: 9, color: "#3b9ad6", turn: Math.PI },
-    { kind: "car", x: -8.6, z: -7, color: "#e25a45" },
+    { kind: "car", x: 8.6, z: 9, color: "#35b0a8", turn: Math.PI },
+    { kind: "car", x: -8.6, z: -7, color: "#e8735a" },
     { kind: "cart", x: 8.8, z: -18, color: "#f0b84a" },
     { kind: "dummies", x: -21.4, z: 16 },
     { kind: "drinks", x: 19.8, z: 15 },
@@ -97,6 +97,80 @@ export const KERB: Record<Street, number> = { hoops: 13.5, gym: 13.5, field: 12 
 const IRON = "#2b3038", CREAM = "#f3e6cc", WOOD = "#b88a58", BLACK = "#1d1f26", STEEL = "#c9cdd2", ORANGE = "#e8803a";
 const Y = new THREE.Vector3(0, 1, 0);
 
+type Add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4) => void;
+/** A side view (z along the car, y up) given thickness across it, its edges rounded by `round`. */
+function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  draw(shape);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: wide - round * 2, curveSegments: 4, bevelEnabled: round > 0, bevelThickness: round, bevelSize: round, bevelOffset: -round, bevelSegments: 1 });
+  return g.translate(0, 0, -(wide - round * 2) / 2).rotateY(-Math.PI / 2);
+}
+/**
+ * One small city car, nobody's make: a rounded nose and roof, arches over the wheels, a darker lower half, glass with the sky in it,
+ * posts, bumpers, lamps and mirrors. Its nose is toward -z.
+ */
+function car(add: Add, color: string): void {
+  const paint = col(color), dark = paint.clone().multiplyScalar(0.55), GLASS = "#8fbbdc", SKY = "#e6f4ff";
+  // The body, the wheels' arches cut out of it.
+  add(side((s) => {
+    s.moveTo(-6, 1);
+    s.lineTo(-5.55, 1);
+    s.absarc(-3.9, 1.2, 1.65, Math.PI + 0.12, -0.12, true);
+    s.lineTo(2.25, 1);
+    s.absarc(3.9, 1.2, 1.65, Math.PI + 0.12, -0.12, true);
+    s.lineTo(5.9, 1);
+    s.quadraticCurveTo(6.4, 1.3, 6.3, 2.2);
+    s.quadraticCurveTo(6.25, 3.1, 5.3, 3.15);
+    s.lineTo(-2.9, 3.15);
+    s.quadraticCurveTo(-6.1, 3, -6.35, 2.1);
+    s.quadraticCurveTo(-6.45, 1.2, -6, 1);
+  }, 6, 0.35), paint, 0, 0, 0);
+  // The cabin.
+  add(side((s) => {
+    s.moveTo(-3, 3);
+    s.lineTo(-1.6, 4.65);
+    s.quadraticCurveTo(-1, 5.25, 0.6, 5.25);
+    s.lineTo(2.6, 5.2);
+    s.quadraticCurveTo(4.1, 5.1, 4.5, 4.3);
+    s.lineTo(5.1, 3);
+    s.lineTo(-3, 3);
+  }, 5.3, 0.3), paint, 0, 0, 0);
+  // Side glass, two panes a side with the post between.
+  for (const pane of [[[-2.3, 3.3], [-1.15, 4.65], [-0.6, 4.85], [0.7, 4.85], [0.7, 3.3]], [[1.15, 3.3], [1.15, 4.85], [2.8, 4.8], [3.65, 4.35], [4.25, 3.3]]] as [number, number][][])
+    add(side((s) => pane.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))), 5.38, 0), GLASS, 0, 0, 0);
+  const tilt = (a: number) => new THREE.Matrix4().makeRotationX(a);
+  // The windscreen and the back window lie on the cabin's two slopes, each with a streak of sky across it.
+  for (const [z, y, a, out] of [[-2.3, 3.85, 0.7, -1], [4.77, 3.82, -0.44, 1]] as const) {
+    const [nz, ny] = [out * Math.cos(a), Math.abs(Math.sin(a))];
+    add(new THREE.BoxGeometry(4.5, 1.65, 0.12), GLASS, 0, y + ny * 0.02, z + nz * 0.02, undefined, tilt(a));
+    add(new THREE.BoxGeometry(0.55, 1.6, 0.1), SKY, -0.9, y + ny * 0.07, z + nz * 0.07, undefined, tilt(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)));
+    add(new THREE.BoxGeometry(0.2, 1.5, 0.1), SKY, -0.1, y + ny * 0.07, z + nz * 0.07, undefined, tilt(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)));
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [-0.5, 2.3]) add(new THREE.BoxGeometry(0.04, 1.5, 0.28), SKY, s * 2.71, 4.05, z, undefined, tilt(0.6));
+    // The darker lower half, between and past the arches.
+    add(chunk(0.14, 0.85, 4.5, 0.06), dark, s * 3, 1.5, 0);
+    add(new THREE.BoxGeometry(0.06, 0.1, 0.55), STEEL, s * 3.02, 2.75, 0.9);
+    for (const z of [-3.9, 3.9]) {
+      add(new THREE.TorusGeometry(1.62, 0.17, 3, 8, Math.PI).rotateY(Math.PI / 2), dark, s * 2.98, 1.2, z);
+      for (const [r, w, c, n] of [[1.32, 0.8, BLACK, 14], [0.78, 0.86, STEEL, 8], [0.26, 0.94, IRON, 5]] as const) add(new THREE.CylinderGeometry(r, r, w, n).rotateZ(Math.PI / 2), c, s * 2.72, 1.32, z);
+    }
+    // Lamps with their glass, and a mirror on its stalk.
+    add(chunk(1.35, 0.72, 0.3, 0.14), STEEL, s * 1.95, 2.35, -6.18);
+    add(chunk(1.05, 0.48, 0.3, 0.14), "#fff6d6", s * 1.95, 2.35, -6.26, { glow: new THREE.Color(1.6, 1.4, 0.9) });
+    add(chunk(1.2, 0.75, 0.3, 0.14), "#e2483a", s * 2.1, 2.5, 6.22, { glow: new THREE.Color(1.3, 0.18, 0.1) });
+    add(new THREE.BoxGeometry(0.4, 0.2, 0.1), "#ffd9a0", s * 2.1, 2.35, 6.38);
+    add(new THREE.BoxGeometry(0.45, 0.14, 0.14), dark, s * 2.75, 3.3, -2.3);
+    // (No farther out than the arches: one sliding along the side caught on it.)
+    add(chunk(0.42, 0.62, 0.8, 0.18), paint, s * 2.94, 3.55, -2.3);
+  }
+  // The floor, the bumpers, the grille and the plate.
+  add(new THREE.BoxGeometry(4.4, 0.7, 11), "#23262e", 0, 1.4, 0);
+  for (const s of [-1, 1]) add(chunk(5.9, 0.75, 0.7, 0.3), "#59616e", 0, 1.35, s * 6.15);
+  add(chunk(2.1, 0.55, 0.2, 0.08), BLACK, 0, 2.15, -6.36);
+  add(new THREE.BoxGeometry(1.7, 0.5, 0.1), CREAM, 0, 2.15, 6.34);
+}
+
 /** Everything of one street, a piece between two rests. */
 export async function streetFront(k: Kit, street: Street, rest: () => Promise<void> | void = () => undefined): Promise<void> {
   for (const t of FRONT[street]) {
@@ -136,27 +210,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
   };
 
   if (t.kind === "car") {
-    const paint = col(t.color!), dark = paint.clone().multiplyScalar(0.7);
-    soft(6.2, 1.8, 14, paint, 0, 1.95, 0, 0.75);
-    soft(6, 0.75, 13.6, dark, 0, 1.1, 0, 0.3);
-    // The cabin: pale glass all round (it has to read as glass in the shade), the roof and three posts a side in the paint.
-    soft(5.3, 1.7, 6.8, "#9cc4e0", 0, 3.45, 0.7, 0.75);
-    soft(5.25, 0.45, 5, paint, 0, 4.4, 0.8, 0.22);
-    for (const s of [-1, 1]) for (const [z, d] of [[-1.7, 0.3], [0.9, 0.35], [3.5, 0.9]] as const) block(0.14, 1.45, d, `#${paint.getHexString()}`, s * 2.66, 3.5, z);
-    for (const s of [-1, 1]) {
-      for (const z of [-4.5, 4.5]) {
-        wheel(1.55, 0.3, `#${dark.getHexString()}`, s * 2.95, 1.25, z, 18);
-        wheel(1.25, 0.8, BLACK, s * 2.9, 1.25, z, 18);
-        wheel(0.68, 0.88, STEEL, s * 2.9, 1.25, z, 12);
-        wheel(0.22, 0.94, IRON, s * 2.9, 1.25, z, 8);
-      }
-      soft(1.3, 0.55, 0.2, "#fff6d6", s * 1.9, 2.35, -6.98, 0.08);
-      soft(1.4, 0.55, 0.2, "#e2483a", s * 2.0, 2.4, 6.98, 0.08);
-      soft(0.55, 0.45, 0.8, paint, s * 3.2, 3.05, -2.5, 0.18);
-    }
-    soft(6.3, 0.55, 0.6, STEEL, 0, 1.35, -6.9, 0.2);
-    soft(6.3, 0.55, 0.6, STEEL, 0, 1.35, 6.9, 0.2);
-    block(1.7, 0.5, 0.16, CREAM, 0, 2.2, 7.02);
+    car(add, t.color!);
     shade(4.4);
   } else if (t.kind === "cart") {
     const c = t.color!;
@@ -197,6 +251,10 @@ export function one(k: Kit, t: Thing, street: Street): void {
     block(5.9, 0.22, 0.3, "#c8503f", 0, 11.75, -1);
     block(5.9, 0.22, 0.3, "#c8503f", 0, 8.25, -1);
     for (const s of [-1, 1]) block(0.22, 3.6, 0.3, "#c8503f", s * 2.85, 10, -1);
+    block(2.3, 0.18, 0.06, "#e8532a", 0, 10.7, -1.14);
+    for (const s of [-1, 1]) block(0.18, 1.7, 0.06, "#e8532a", s * 1.06, 9.9, -1.14);
+    block(2.3, 0.18, 0.06, "#e8532a", 0, 9.1, -1.14);
+    soft(5.9, 0.5, 0.45, "#27324f", 0, 8.2, -1.02, 0.2);
     add(new THREE.TorusGeometry(0.9, 0.11, 5, 14).rotateX(Math.PI / 2), "#e8532a", 0, 9, -2.05);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -275,18 +333,31 @@ export function one(k: Kit, t: Thing, street: Street): void {
     for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.19, 0.14, 0.45, 7), "#f4f4f0", -0.4 + (i % 2) * 0.55, 3.03, 1.6 + Math.floor(i / 2) * 0.5);
     shade(2.8);
   } else if (t.kind === "line") {
-    // Washing strung from house to house, high over the road.
-    const [x0, x1, high] = [-24, 27, 18.8];
-    const y = (x: number) => high - 1.6 * (1 - ((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2);
+    // Washing strung from house to house, high over the road: shirts in folds, towels and socks.
+    const [x0, x1, high] = [-24, 27, 20];
+    const y = (x: number) => high - 1.3 * (1 - ((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2);
     for (let i = 0; i < 10; i++) {
       const a = x0 + ((x1 - x0) * i) / 10, b = x0 + ((x1 - x0) * (i + 1)) / 10;
-      rod([a, y(a), 0], [b, y(b), 0], 0.05, "#575b66", 4);
+      rod([a, y(a), 0], [b, y(b), 0], 0.035, "#575b66", 3);
     }
-    const wash = ["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#f4f4f0", "#2e8b57", "#c8503f", "#f3e6cc", "#3b6fb5"];
-    wash.forEach((c, i) => {
-      const x = x0 + 4 + i * 5.3, top = y(x);
-      block(1.15, 1.6, 0.1, c, x, top - 0.85, 0);
-      if (i % 3 !== 1) for (const s of [-1, 1]) block(0.5, 0.5, 0.1, c, x + s * 0.8, top - 0.35, 0);
+    /** Cloth in three folds: a strip forward, one back, each a shade of its own. */
+    const cloth = (x: number, top: number, w: number, h: number, c: string) => {
+      for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(w / 3 + 0.02, h - (i % 2) * 0.12, 0.06), col(c).multiplyScalar(i === 1 ? 0.78 : 1), x + ((i - 1) * w) / 3, top - h / 2, i === 1 ? -0.09 : 0.03);
+    };
+    const wash = [["shirt", "#e8735a"], ["sock", "#f4f4f0"], ["towel", "#35b0a8"], ["shirt", "#f3e6cc"], ["sock", "#f0b84a"], ["towel", "#e8735a"], ["shirt", "#3b9ad6"], ["sock", "#f4f4f0"], ["towel", "#f3e6cc"]] as const;
+    wash.forEach(([what, c], i) => {
+      const x = x0 + 6 + i * 4.7 + (i % 3) * 0.4, top = y(x);
+      if (what === "shirt") {
+        cloth(x, top, 0.95, 1.25, c);
+        for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.34, 0.62, 0.06), col(c).multiplyScalar(0.88), x + s * 0.6, top - 0.3, 0, undefined, new THREE.Matrix4().makeRotationZ(s * 0.6));
+      } else if (what === "towel") {
+        cloth(x, top, 0.8, 1.7, c);
+        block(0.82, 0.14, 0.2, "#f4f4f0", x, top - 1.35, 0);
+      } else
+        for (const d of [-0.22, 0.22]) {
+          block(0.2, 0.55, 0.08, c, x + d, top - 0.3, 0);
+          block(0.34, 0.2, 0.08, c, x + d + 0.07, top - 0.64, 0);
+        }
     });
   }
 }
