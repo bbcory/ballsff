@@ -72,6 +72,8 @@ export interface ParkRoomView {
   host: boolean;
   /** The name of whoever made it. */
   by: string;
+  /** Their name once they have left the room (room.ts). Empty: they haven't. */
+  makerLeft: string;
   /** The computer team's id. */
   team: string;
   /** A game to play now, or null. */
@@ -392,6 +394,7 @@ export function useParkRoom({
     side: mySide,
     host: st?.leader ?? false,
     by: st?.by ?? "",
+    makerLeft: st?.makerLeft ?? "",
     // (In the gym this stays the last team picked, so the room has a team to show when he goes back.)
     team: st && st.foe !== GYM_ROOM ? st.foe : lastTeam.current,
     game:

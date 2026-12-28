@@ -177,6 +177,11 @@ export function FootFriends({
           kept.done(result);
           room.again();
         }}
+        onQuit={(result) => {
+          kept.done(result);
+          room.leave();
+        }}
+        makerLeft={room.makerLeft}
         onScore={kept.tally}
       />
     );
@@ -189,8 +194,8 @@ export function FootFriends({
             : !foot
             ? "That code is for a basketball game. Open basketball Park, With friends, and join there."
             : together
-              ? "That code is for two on two together. Open football Park, With a friend under Two on two, and join there."
-              : "That code is for a game against each other. Open football Park, With a friend, and join there."}
+              ? "That code is for two on two together. Open football Park, Same team with a friend, and join there."
+              : "That code is for a game against each other. Open football Park, Against a friend, and join there."}
         </p>
         <button type="button" className={plain} onClick={room.leave}>
           Back
@@ -215,6 +220,8 @@ function FootGameOn({
   to,
   onDone,
   onAgain,
+  onQuit,
+  makerLeft,
   onScore,
 }: {
   code: string;
@@ -231,6 +238,9 @@ function FootGameOn({
   to?: number;
   onDone: ParkRoomView["done"];
   onAgain: (result: NonNullable<Parameters<ParkRoomView["done"]>[0]>) => void;
+  /** "Leave" on the end screen: the result is kept, and the room left. */
+  onQuit: (result: NonNullable<Parameters<ParkRoomView["done"]>[0]>) => void;
+  makerLeft: string;
   /** The score and whether it is over, as they change (kept-game.tsx). */
   onScore?: (score: readonly number[], over: boolean) => void;
 }) {
@@ -311,6 +321,7 @@ function FootGameOn({
         for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
       },
       again: () => again.current(),
+      leave: () => quit.current(),
       stick: (x, y) => {
         own.thumb = [x, y];
         phone.stick(x, y);
@@ -385,6 +396,7 @@ function FootGameOn({
   }, [phone, wire]);
   // (For the button the field draws: the result is read at the tap, and the newest hands are the ones used.)
   const again = useRef(() => {});
+  const quit = useRef(() => {});
   // The link is closed when the game leaves the screen, and only then.
   useEffect(() => () => phone.close(), [phone]);
   const result = () => {
@@ -397,6 +409,8 @@ function FootGameOn({
     };
   };
   again.current = () => onAgain(result());
+  quit.current = () => onQuit(result());
+  drive.makerLeft = makerLeft || undefined;
   return (
     <>
       <Suspense fallback={null}>

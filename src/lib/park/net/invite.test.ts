@@ -6,6 +6,7 @@ import {
   inviteLink,
   inviteText,
   invited,
+  KEPT_FOR,
   readInvite,
   resetInvite,
   takeInvite,
@@ -63,6 +64,39 @@ describe("the invitation", () => {
     dropInvite();
     expect(invited()).toBeNull();
     expect(takeInvite("hoops")).toBe("");
+  });
+  it("is still there when the page is loaded anew for signing in, until it is used or given up", () => {
+    const box = new Map<string, string>();
+    const sessionStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) };
+    const page = (search: string) => ({ location: { href: `https://bbsports.app/rebuild${search}`, search }, history: { state: null, replaceState: () => undefined }, sessionStorage });
+    const g = globalThis as { window?: unknown };
+    const before = g.window;
+    try {
+      for (const [game, pg] of [["foot", "foot"], ["foot", "two"], ["hoops", "one"]] as const) {
+        g.window = page(`?park=QWERT&pg=${pg}`);
+        resetInvite();
+        const first = invited();
+        g.window = page("?at=gameday");
+        resetInvite();
+        expect(invited()).toEqual(first);
+        expect(takeInvite(game)).toBe("QWERT");
+        resetInvite();
+        expect(invited()).toBeNull();
+      }
+      g.window = page("?park=QWERT&pg=foot");
+      resetInvite();
+      dropInvite();
+      g.window = page("");
+      resetInvite();
+      expect(invited()).toBeNull();
+      // Not for ever.
+      box.set("bb.park.invite", JSON.stringify({ q: "?park=QWERT&pg=foot", t: Date.now() - KEPT_FOR - 1 }));
+      resetInvite();
+      expect(invited()).toBeNull();
+    } finally {
+      g.window = before;
+      resetInvite("");
+    }
   });
   it("leaves the address the moment it is read, and nothing else of the address goes with it", () => {
     const went: string[] = [];

@@ -1,5 +1,5 @@
 // The screens a friend's game can end on, one at a time, for pictures (ends-shoot.ts). No app, no backend. Never shipped.
-//   /ends.html?s=left-hoops | left-foot | card-cage | card-foot | card-three | wait-two
+//   /ends.html?s=left-hoops | left-foot | card-cage | card-foot | card-left | card-three | wait-two
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { FriendWait, LeftGame } from "@/components/park/kept-game";
@@ -38,6 +38,7 @@ const SCREENS: Record<string, () => React.ReactNode> = {
   "left-foot": () => <LeftGame who={LONG} score={[6, 14]} back={no} />,
   "card-cage": () => <TwoRoom room={room} onClose={no} say={say} />,
   "card-foot": () => <TwoRoom room={{ ...room, after: { ...after, won: true, score: [26, 20], versus: true } }} onClose={no} say={say} />,
+  "card-left": () => <TwoRoom room={{ ...room, makerLeft: LONG, after: { ...after, versus: true } }} onClose={no} say={say} />,
   "card-three": () => (
     <RoomEnd
       room={three}
