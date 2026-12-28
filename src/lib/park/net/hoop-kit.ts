@@ -205,7 +205,7 @@ export class HoopCopy implements LinkCopy {
       human: [this.team === 0, this.team === 1],
       ...(o.arcade ? { arcade: o.arcade } : {}),
     });
-    this.link = new GuestLink(this.sim, this.team);
+    this.link = new GuestLink(this.sim, this.team, true);
   }
   apply(picture: unknown) {
     this.link.apply(picture as Snap);
@@ -217,7 +217,7 @@ export class HoopCopy implements LinkCopy {
     this.sim.events.push(event as Ev);
   }
   reset() {
-    this.link = new GuestLink(this.sim, this.team);
+    this.link = new GuestLink(this.sim, this.team, true);
   }
 }
 

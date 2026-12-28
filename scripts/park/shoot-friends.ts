@@ -418,6 +418,36 @@ async function gym() {
 }
 
 /** Two phones from the door into one room. */
+/** ?which=time: how long from a typed code to both in the room, and from Play to the court drawn on both. Seconds, by this PC's clock. */
+async function joinTime(query: string) {
+  await call("Emulation.setDeviceMetricsOverride", { width: 830, height: 880, deviceScaleFactor: 1, mobile: false });
+  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&${query}` });
+  await Bun.sleep(1500);
+  await js(HELP);
+  const soon = async (what: string, expression: string, secs: number) => {
+    for (const end = Date.now() + secs * 1000; Date.now() < end; await Bun.sleep(50)) if (await js(expression)) return true;
+    return until(what, expression, 1);
+  };
+  if (!(await soon("the first screen", "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))", 90))) return;
+  await js("tap(0, 'Make a game')");
+  await js("tap(1, 'Join with a code')");
+  await soon("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
+  const code = await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()");
+  await js(`type(1, ${JSON.stringify(String(code).toLowerCase())})`);
+  let t = Date.now();
+  await js("tap(1, 'Join')");
+  if (!(await soon("both in the room", "says(0).includes('Sam') && says(1).includes('Cory')", 20))) return;
+  const inRoom = (Date.now() - t) / 1000;
+  await shot(`time-room-${query || "basketball"}`.replace("=", ""));
+  await js('tap(1, "I\'m ready")');
+  await Bun.sleep(600);
+  t = Date.now();
+  await js("tap(0, 'Play')");
+  if (!(await soon("a picture of the game on both", "[0,1].every((k) => !!F(k).querySelector('canvas') && F(k).querySelector('canvas').width > 300)", 60))) return;
+  console.log(`JOIN ${query || "basketball"}: code entered to both in the room ${inRoom.toFixed(1)} s; Play to the game drawn on both ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  await Bun.sleep(2500);
+  await shot(`time-play-${query || "basketball"}`.replace("=", ""));
+}
 async function intoRoom(query: string) {
   await call("Emulation.setDeviceMetricsOverride", {
     width: 830,
@@ -928,7 +958,8 @@ async function play(tag: string, sideways: boolean) {
   console.log("10.7 s after:", await js("says(0)"));
 }
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
-if (WHICH === "gymtap") await gymTap();
+if (WHICH === "time") for (const q of ["", "foot=1"]) await joinTime(q);
+else if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
 else if (WHICH === "foot") await foot();
 else if (WHICH === "footleave") await footLeave();
