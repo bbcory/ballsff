@@ -80,7 +80,7 @@ const LAND = GUARD.contact;
 const POP = 4;
 const fieldKey = () => {
   const f = parkField();
-  return f ? `${f.id}:${f.lite}` : "";
+  return f ? `${f.id}:${f.lite}${f.day ? ":day" : ""}` : "";
 };
 /** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */

@@ -5,11 +5,13 @@ import { createRoot } from "react-dom/client";
 import { LotFootball } from "@/components/park/football/game";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
 import { footballNext } from "@/components/park/menu/football-side";
+import { setParkNight } from "@/lib/park/hour";
 import { standIn } from "@/lib/park/stand-in";
 import { cityYou } from "./city-you";
 
-/** Opens the game against whoever is next for him; `back` once he has left it. */
-export function openLot(back: () => void): void {
+/** Opens the game against whoever is next for him, at the street's hour; `back` once he has left it. */
+export function openLot(night: boolean, back: () => void): void {
+  setParkNight(night);
   void cityYou().then((y) => ((standIn.num = y.num), open(back)));
 }
 
@@ -21,6 +23,7 @@ function open(back: () => void): void {
   const leave = () => {
     root.unmount();
     host.remove();
+    setParkNight(null);
     standIn.num = "1";
     back();
   };

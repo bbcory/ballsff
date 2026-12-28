@@ -9,6 +9,7 @@
  * goalposts, the chain crew and the officials (their groups are still handed over, empty, for the stage to move about).
  */
 import * as THREE from "three";
+import { byDay } from "./six";
 import { EDGE } from "@/components/rebuild/athlete/edge";
 import { HOURS, type Hour, type HourId } from "@/components/rebuild/gameday/arcade-hours";
 import {
@@ -104,7 +105,8 @@ export function ownArena(
     private group = new THREE.Group();
     private park = new THREE.Group();
     private parkT = { value: 0 };
-    private fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]);
+    private day = id === "lot" && byDay();
+    private fog = new THREE.Fog(this.day ? "#b4c6dc" : look.fog[0], this.day ? 320 : look.fog[1], this.day ? 1500 : look.fog[2]);
     private place: FieldPlace;
     private trash: { dispose(): void }[] = [];
     private teams: Teams | null = null;
@@ -119,7 +121,7 @@ export function ownArena(
 
     constructor() {
       const set = (globalThis as { __HOUR?: HourId }).__HOUR;
-      const h = (this.hour = HOURS[set ?? (FIELDS[id].hour as HourId)] ?? HOURS.night);
+      const h = (this.hour = HOURS[set ?? ((id === "lot" && byDay() ? "golden" : FIELDS[id].hour) as HourId)] ?? HOURS.night);
       this.finish = finishOf(h);
       this.glow = h.glow;
       // (Where the sun stands, and the two directions its shadows are snapped along.)
@@ -338,7 +340,13 @@ export function ownArena(
       l.rim.intensity = rim.k;
       // The Lot at night: warm light on the men from the lamps overhead, a bright cool edge behind them and a little
       // more in their shadows. (Only they take these lights: the place is lit by its own paint.)
-      if (id === "lot") {
+      if (this.day) {
+        l.sun.color.set("#ffdca6");
+        l.sun.intensity = key.k * 0.95;
+        l.hemi.intensity *= 1.15;
+        EDGE.uEdge.value.setRGB(0.3, 0.26, 0.2);
+        EDGE.uEdgeDark.value = 0.8;
+      } else if (id === "lot") {
         l.sun.color.set("#ffe0b0");
         l.sun.intensity = key.k * 0.98;
         l.rim.color.set("#cfe0ff");

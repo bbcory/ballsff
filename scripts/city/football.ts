@@ -291,7 +291,7 @@ async function enter() {
     hand.release();
     const { openLot } = await import("./football-door");
     within(true);
-    openLot(() => {
+    openLot(now.night, () => {
       Object.assign(me, { ...LOT_OUT, away: false, ring: false, yaw: LOT_OUT.heading, eye: LOT_OUT.heading, back: CAM.back, speed: 0, barred: true });
       hand.look(LOT_OUT.heading);
       sign.textContent = "";

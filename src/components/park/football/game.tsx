@@ -155,7 +155,7 @@ function front(sim: PlaySim, drive: LotDrive): PlaySim {
 export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, practice, two, passer }: { /** TWO ON TWO: which of the four quarterbacks throws (lot-looks.ts PASSERS); only his looks. Left out: the calm one. */ passer?: PasserId | undefined; /** With `practice`: TWO ON TWO, one drive with a quarterback, in place of ONE ON ONE. */ two?: boolean | undefined; /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined; /** Catch practice instead of a game: him, a ball machine, then a corner. */ practice?: boolean | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
-  useMemo(() => setParkField("lot", !!lite), [lite]);
+  useMemo(() => setParkField("lot", !!lite, !!drive), [lite]); // eslint-disable-line react-hooks/exhaustive-deps -- a game on two phones stays one
   useEffect(() => () => setParkField(null), []);
   // The clothes come down while he picks a team (useParkClothes on that page). If they aren't there yet, wait for them a moment:
   // a game that starts without them is played in pads and helmets to its end.

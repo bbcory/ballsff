@@ -36,9 +36,12 @@ import {
   type Person,
 } from "../courts/kit";
 import type { FieldPieces, FieldPlace, FieldSize } from "./field-scene";
-import { six } from "./six";
+import { byDay, six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
+/** By day: the low sun (the players' shadows fall the same way), what far things fade into. */
+const SUN: [number, number, number] = [-48, 30, 17];
+const DAY_HAZE = col("#b4c6dc");
 const EZ = 30;
 /** How far past the sidelines and the end lines the painted blacktop goes. */
 const APRON = 66;
@@ -413,6 +416,8 @@ export function make(
   const H = W / 2;
   /** Round 6: pools of light with cool night between them, neon on the ground, faces at the fence. Off: every number as it was. */
   const S = six();
+  /** By day: the same shapes and pictures in the sun, with the left row of houses' shadow over part of the field. */
+  const D = byDay();
   const where = lotPieces(size);
   const [fenceOn, carsOn] = [pieces.fence !== false, !!pieces.cars];
   /** The fence stands right at the sideline; the people have their fingers in it; the cars are nosed in behind them. */
@@ -430,15 +435,36 @@ export function make(
   for (const s of [-1, 1])
     for (let z = 40; z > -L - 70; z -= 60)
       lamps.push({ at: [s * (SHOP - 6), 7, z], c: col("#ffb060").multiplyScalar(S ? 0.85 : 0.4), r: 22 });
-  const bk = new Baker({
+  const haze = D ? DAY_HAZE : NIGHT_HAZE.clone().multiplyScalar(0.5);
+  /** How tall the house is that stands between the sun and a spot, less how high the light comes over there: above 0 = in its shadow. */
+  const under = (p: { x: number; y: number; z: number }) => {
+    const far = p.x + SHOP;
+    if (far <= 0) return -1;
+    const i = Math.round((NEAR + 40 - (p.z + far * (SUN[2] / -SUN[0]))) / 60);
+    return 44 + ((((i * 7) % 4) + 4) % 4) * 15 - (p.y + far * (SUN[1] / -SUN[0]));
+  };
+  const night = new Baker({
     shade: col(S ? "#1b2042" : "#14121f"),
     top: col(S ? "#141a3a" : "#0d0c18"),
     lamps,
-    haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
+    haze,
     thick: 0.002,
     clear: 260,
     mid: [0, -L / 2],
   });
+  const air0 = { shade: col("#66789f"), top: col("#5f7090"), haze, thick: 0.0016, clear: 240, mid: [0, -L / 2] as [number, number] };
+  const [shady, sunny] = [new Baker(air0), new Baker({ ...air0, sun: { from: SUN, c: col("#ffd9a0").multiplyScalar(1.9) } })];
+  const bk: Pick<Baker, "lit" | "at"> = !D
+    ? night
+    : {
+        lit: (base, k = 1) => {
+          const [a, b] = [sunny.lit(base, k), shady.lit(base, k)];
+          return (p, n, out) => (under(p) > 0 ? b : a)(p, n, out);
+        },
+        at: (base, x, y, z, nx, ny, nz, k = 1) => (under({ x, y, z }) > 0 ? shady : sunny).at(base, x, y, z, nx, ny, nz, k),
+      };
+  /** A color that is another one by day (walls painted for the night are nearly black). */
+  const by = (dark: string, light: string) => col(D ? light : dark);
   const box = (
     m: Mass,
     w: number,
@@ -453,7 +479,7 @@ export function make(
     // (What only glows is a plain box: nobody sees its corners.)
     void m.add(
       o.glow ? new THREE.BoxGeometry(w, h, d) : chunk(w, h, d, o.r ?? 0.2),
-      o.glow ? c : bk.lit(c),
+      o.glow ? (D ? mixed(c, col("#38506a"), 0.8) : c) : bk.lit(c),
       at(x, y, z),
     );
   const hard = new Mass();
@@ -522,7 +548,7 @@ export function make(
           for (int i = 0; i < 2; i++) {
             vec2 mid = (vFl.xz - vec2(0.0, -uSize.y * (float(i) * 0.5 + 0.25))) * vec2(0.8, 1.0);
             float m2 = dot(mid, mid) / (uSize.x * uSize.x * 0.14);
-            pools = max(pools, 0.72 / (1.0 + m2 * m2 * m2));
+            pools = max(pools, 0.22 / (1.0 + m2 * m2 * m2));
           }` : ""}
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
@@ -530,7 +556,7 @@ export function make(
           float on = clamp(wash + spot * ${S ? "0.38" : "0.6"}, 0.0, 1.3) * (1.0 - uDip * 0.3);
           vec3 shade = ${S ? "vec3(0.1, 0.17, 0.52)" : "vec3(0.13, 0.17, 0.36)"};
           float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
-          vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
+          vec3 lit = shade + mix(${S ? "vec3(0.72, 0.92, 1.42)" : "vec3(1.3, 1.02, 0.7)"}, vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
           float under = min(pools, ${S ? "0.95" : "1.15"}) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
@@ -565,6 +591,16 @@ export function make(
           }
           float out2 = max(length(vFl.xz - vec2(0.0, -uSize.y * 0.5)) - uSize.y * 0.5 - 150.0, 0.0);
           outgoingLight = mix(outgoingLight, vec3(${(NIGHT_HAZE.r * 0.5).toFixed(3)}, ${(NIGHT_HAZE.g * 0.5).toFixed(3)}, ${(NIGHT_HAZE.b * 0.5).toFixed(3)}), 1.0 - exp(-out2 * 0.004));
+          ${D ? `// By day: the sun over the left row of houses, their shadow across part of the field, cool in it and warm beside it.
+          float away = vFl.x + ${SHOP.toFixed(1)}, hs = floor((${(NEAR + 40).toFixed(1)} - vFl.z - away * ${(SUN[2] / -SUN[0]).toFixed(4)}) / 60.0 + 0.5);
+          float over = 44.0 + mod(hs * 7.0, 4.0) * 15.0 - away * ${(SUN[1] / -SUN[0]).toFixed(4)};
+          float shut = away > 0.0 ? clamp(over * 0.6 + 0.5, 0.0, 1.0) : 0.0;
+          vec3 warm = vec3(1.95, 1.62, 1.12) * sun + vec3(0.36, 0.46, 0.72) * (1.0 - 0.25 * (1.0 - sun)), cool = vec3(0.4, 0.55, 0.92) * (0.6 + 0.4 * sun);
+          // (Wear: tires and feet have rubbed the field's paint thin in long patches.)
+          float rub = smoothstep(0.52, 0.72, texture2D(uGrain, vFl.xz * vec2(0.006, 0.0022) + 0.2).r + stone * 0.12);
+          vec3 tar = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.04, 0.95) + 0.02, 0.18 + rub * 0.3 * (1.0 - chalk));
+          outgoingLight = tar * mix(warm, cool, shut) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
+          outgoingLight = mix(outgoingLight, vec3(${DAY_HAZE.r.toFixed(3)}, ${DAY_HAZE.g.toFixed(3)}, ${DAY_HAZE.b.toFixed(3)}), 1.0 - exp(-out2 * 0.003));` : ""}
           // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
           // or on wet tar hardly showed).
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.7, 0.6, 0.26) + vec3(0.3, 0.085, 0.02), ember * 0.8);
@@ -575,7 +611,7 @@ export function make(
         #include <opaque_fragment>`,
       );
   };
-  gm.customProgramCacheKey = () => `park-lot-ground${lite ? "-lite" : ""}${S ? "-6" : ""}`;
+  gm.customProgramCacheKey = () => `park-lot-ground${lite ? "-lite" : ""}${S ? "-6" : ""}${D ? "-day" : ""}`;
   // The sheet: its middle is the paint; past the paint its edge color carries on to the shops and far beyond.
   const [x0, x1, z0, z1] = [-H - APRON, H + APRON, EZ + APRON, -L - EZ - APRON];
   const far = 900;
@@ -646,12 +682,12 @@ export function make(
       V(s * (SHOP + 1), 0.05, NEAR + 60),
       V(s * (SHOP + 1), 0.05, FAR - 60),
       V(s * WALK, 0.05, FAR - 60),
-      bk.at(col("#3a3a48"), s * WALK, 0, -L / 2, 0, 1, 0),
+      bk.at(by("#3a3a48", "#8d8a86"), s * WALK, 0, -L / 2, 0, 1, 0),
     );
     for (let i = 0, z = NEAR + 40; z > FAR - 70; z -= 60, i++) {
       const tall = 44 + ((i * 7 + (s > 0 ? 3 : 0)) % 4) * 15;
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
-      box(hard, 64, tall, 58, wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
+      box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
       // Its front: a lit window with what is inside, a door, its name in neon.
       pics.put(
@@ -703,15 +739,15 @@ export function make(
   // The far end: a road on legs across it and the town behind. The near end (the touchdown shot turns and looks at
   // it): a yard wall with the lot's name on it in bulbs, a food truck with its hatch lit, a few more fronts.
   for (let x = -H - 200; x <= H + 200; x += 62)
-    box(hard, 3, 34, 3, col("#2c3050"), x, 17, FAR - 46, { r: 0.5 });
-  box(hard, W + 520, 5, 34, col("#4a4f7c"), 0, 36, FAR - 46);
+    box(hard, 3, 34, 3, by("#2c3050", "#7d879c"), x, 17, FAR - 46, { r: 0.5 });
+  box(hard, W + 520, 5, 34, by("#4a4f7c", "#98a2b4"), 0, 36, FAR - 46);
   for (let x = -H - 200; x <= H + 200; x += 40)
     box(lamp, 1.2, 1.2, 1.2, col("#ffb060"), x, 44, FAR - 30, { glow: true });
   for (let i = 0; i < 22; i++) {
     const x = -560 + i * 52 + ((i * 37) % 21);
     const tall = 90 + ((i * 53) % 9) * 26;
     const z = FAR - 240 - ((i * 29) % 5) * 60;
-    box(hard, 44, tall, 44, col("#1d1a3a"), x, tall / 2, z, { r: 0.3 });
+    box(hard, 44, tall, 44, by("#1d1a3a", ["#8fa3bd", "#a9a6b0", "#7f95b2"][i % 3]!), x, tall / 2, z, { r: 0.3 });
     for (let k = 0; k < 9; k++)
       if (rnd() < 0.6)
         box(
@@ -726,7 +762,7 @@ export function make(
           { glow: true },
         );
   }
-  box(hard, W + 260, 9, 2, col("#4a3a40"), 0, 4.5, NEAR + 34);
+  box(hard, W + 260, 9, 2, by("#4a3a40", "#a87b62"), 0, 4.5, NEAR + 34);
   for (let x = -H; x <= H; x += 7)
     box(
       lamp,
@@ -743,7 +779,7 @@ export function make(
   box(lamp, 12, 3.4, 0.3, col("#ffe2a8"), -H * 0.5, 6.4, NEAR + 13.9, { glow: true });
   box(hard, 13, 0.3, 3.6, col("#b23a48"), -H * 0.5, 8.6, NEAR + 12.4);
   for (let i = 0; i < 5; i++) {
-    box(hard, 74, 44 + (i % 3) * 14, 50, col("#2d2f44"), -150 + i * 76, 27, NEAR + 96, { r: 0.4 });
+    box(hard, 74, 44 + (i % 3) * 14, 50, by("#2d2f44", "#9aa6b6"), -150 + i * 76, 27, NEAR + 96, { r: 0.4 });
     box(lamp, 42, 8, 0.3, col("#ffd28a").multiplyScalar(0.8), -150 + i * 76, 5.4, NEAR + 70.6, {
       glow: true,
     });
@@ -765,14 +801,14 @@ export function make(
     [EZ, 1, Math.PI],
   ] as const) {
     const wz = zl + out * 40;
-    box(hard, W + 150, 17, 2, col("#3a3040"), 0, 8.5, wz + out * 1.2);
+    box(hard, W + 150, 17, 2, by("#3a3040", "#94705f"), 0, 8.5, wz + out * 1.2);
     pics.put(
       [(out < 0 ? -1 : 1) * (W / 2 + 74), 0.4, wz],
       [(out < 0 ? 1 : -1) * (W / 2 + 74), 0.4, wz],
       16.4,
       wallUv,
       // (Paint on brick under a few lamps, not a lit sign: held well under the players.)
-      col("#ffffff").multiplyScalar(0.56),
+      col("#ffffff").multiplyScalar(D ? 0.8 : 0.56),
     );
     for (let x = -W / 2 - 60; x <= W / 2 + 60; x += 30)
       box(lamp, 3, 0.5, 1.4, col("#ffe2b0"), x, 17.4, wz - out * 1.4, { glow: true });
@@ -841,13 +877,15 @@ export function make(
       side: THREE.DoubleSide,
     }),
   );
-  picM.color.setScalar(1.25);
+  picM.color.setScalar(D ? 0.8 : 1.25);
   const picMesh = new THREE.Mesh(keep(pics.build()), picM);
   picMesh.frustumCulled = false;
   g.add(picMesh);
   const glow = solid(lamp, keep);
   const glowM = glow.material as THREE.MeshBasicMaterial;
-  glowM.color.setScalar(1.8);
+  /** How bright whatever glows is: by day it is only glass. */
+  const GLOW = D ? 1 : 1.8;
+  glowM.color.setScalar(GLOW);
   const headM = keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   const headMesh = new THREE.Mesh(keep(heads.build()), headM);
   headMesh.frustumCulled = false;
@@ -855,7 +893,7 @@ export function make(
   g.add(glow, headMesh);
   for (const m of [hardMesh, picMesh, glow, headMesh]) leaveOut(m.material as THREE.Material, leave);
   const air: THREE.Object3D[] = [];
-  if (!lite) {
+  if (!lite && !D) {
     air.push(
       cones(
         floods.map((f) => ({
@@ -1070,14 +1108,14 @@ export function make(
   const people = new People(
     lite ? all.filter((_, i) => i % 2 === 0) : all,
     {
-      key: new THREE.Vector4(0, 16, -6, 1),
+      key: D ? new THREE.Vector4(...SUN, 0) : new THREE.Vector4(0, 16, -6, 1),
       // (Round 6: the floods' warm light reaches the fence, so one sees faces there; the night between them is blue, not black.)
-      keyC: S ? col("#ffd9a8").multiplyScalar(1.5) : col("#cfd6ff").multiplyScalar(0.78),
+      keyC: D ? col("#ffd9a0").multiplyScalar(1.35) : S ? col("#ffd9a8").multiplyScalar(1.5) : col("#cfd6ff").multiplyScalar(0.78),
       reach: S ? 58 : 34,
-      shade: col(S ? "#2c376e" : "#171a38"),
-      rim: S ? col("#8fd8ff").multiplyScalar(0.5) : col("#7f9cff").multiplyScalar(0.34),
-      haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
-      thick: 0.012,
+      shade: col(D ? "#7486b4" : S ? "#2c376e" : "#171a38"),
+      rim: D ? col("#ffe6c0").multiplyScalar(0.25) : S ? col("#8fd8ff").multiplyScalar(0.5) : col("#7f9cff").multiplyScalar(0.34),
+      haze,
+      thick: D ? 0.003 : 0.012,
       fade: [3.5, 10],
       mid: [0, 0, 60],
     },
@@ -1089,13 +1127,13 @@ export function make(
   g.add(
     sky(
       {
-        low: col("#3a2452"),
-        mid: col("#1d1946"),
-        high: col("#090920"),
-        orb: [0.5, 0.42, -0.72],
-        orbC: col("#cfd6ff").multiplyScalar(0.9),
+        low: by("#3a2452", "#f3dcb4"),
+        mid: by("#1d1946", "#9cc3e8"),
+        high: by("#090920", "#3f7cc4"),
+        orb: D ? SUN : [0.5, 0.42, -0.72],
+        orbC: D ? col("#ffe2ac") : col("#cfd6ff").multiplyScalar(0.9),
         orbSize: 0.0016,
-        stars: lite ? 0 : 0.8,
+        stars: lite || D ? 0 : 0.8,
       },
       keep,
     ),
@@ -1109,7 +1147,7 @@ export function make(
     people,
     ownGround: true,
     // Lower than the hour's, so every man throws a shadow long enough to see.
-    sun: [-34, 42, 26],
+    sun: D ? SUN : [-34, 42, 26],
     dust: 0x8a8894,
     play(x, z) {
       u.uPlay.value.set(x, z);
@@ -1152,7 +1190,7 @@ export function make(
       const flash = td > 0 ? 0.5 + 0.5 * Math.sin(clock * 16) : 0;
       headM.color.setScalar(0.12 + flash * 2.4);
       const jolt = hit * hit * (0.5 + 0.5 * Math.sin(clock * 31));
-      glowM.color.setScalar(1.8 * (1 - jolt * 0.4) * (1 + flash * 1.1)).lerp(EMBER, heat * 0.75);
+      glowM.color.setScalar(GLOW * (1 - jolt * 0.4) * (1 + flash * 1.1)).lerp(EMBER, heat * 0.75);
       u.uTd.value = td > 0 ? Math.min(1, td * 2) * (0.55 + 0.45 * flash) : 0;
       u.uDip.value = jolt;
       rattle = Math.max(0, rattle - dt * 0.8);
