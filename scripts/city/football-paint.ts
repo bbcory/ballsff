@@ -4,7 +4,7 @@ import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
-import { pigskin, word } from "./corner-road";
+import { leaves, pigskin, word } from "./corner-road";
 import { chalkPlays } from "./street-catch";
 import { chalkFront } from "./street-front";
 
@@ -59,6 +59,17 @@ export function fieldGround(): Atlas {
     pigskin(c, 0, -52, 8.4);
     chalkPlays(c);
     chalkFront(c, "field");
+    // Behind where one arrives, the lower half of an upright picture: what is left of a playing field painted on the tar
+    // (the hash marks either side, one yard line), an iron drain and leaves. Worn, so he stays the clearest thing there.
+    c.fillStyle = "rgba(239,232,214,0.6)";
+    for (let z = 4; z <= 40; z += 2.4) for (const x of [-4.6, 3.4]) c.fillRect(x, z, 1.2, 0.34);
+    c.fillStyle = "rgba(239,232,214,0.45)";
+    c.fillRect(-11.4, 22.6, 22.8, 0.55);
+    c.fillStyle = "#121014";
+    c.fillRect(6.4, 17.5, 2.6, 3.6);
+    c.fillStyle = "#6a635a";
+    for (let i = 0; i < 6; i++) c.fillRect(6.7, 17.85 + i * 0.55, 2, 0.24);
+    leaves(c, roll(61), 14);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
     // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
@@ -190,7 +201,7 @@ export function fieldSigns(a: Atlas): FieldLooks {
   return {
     gate: a.slot(1000, 190, (c, g, w, h) => {
       plate(c, w, h, NAVY, SUN);
-      text(c, "FIELD STREET", w * 0.5, h * 0.7, SIGN(118), CREAM);
+      text(c, "FIELD STREET", w * 0.5, h * 0.52, SIGN(118), CREAM);
       ball(c, w * 0.09, h * 0.5, 44);
       ball(c, w * 0.91, h * 0.5, 44, 0.35);
       worn(c, w, h, 5, 0.4);
