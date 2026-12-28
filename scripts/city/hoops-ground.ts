@@ -306,7 +306,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
   await surfacesReady(rest);
   const lamps = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
-  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, wetFor(14), lamps);
+  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, dry(wetFor(14)), lamps);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
@@ -315,3 +315,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   return mesh;
 }
 
+/** Without the water at the far crossing: seen from behind him it read as a gray hole in the road. */
+function dry(w: ReturnType<typeof wetFor>): ReturnType<typeof wetFor> {
+  return { ...w, pud: w.pud.map((p) => (p[1] === -112 ? ([0, 9000, 1, 1] as const) : p)) };
+}

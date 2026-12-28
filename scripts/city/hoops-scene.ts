@@ -102,6 +102,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
   await rest();
   G.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
+  // (And a face of its own for whoever looks back: the one face read mirrored from behind.)
+  G.wall([10, 21, gz - 1.5], [-10, 21, gz - 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
   // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
   const [ry, rr2] = [10, 0.95];
@@ -303,7 +305,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
   for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
     const [x, , z] = rim(196, a, 0);
-    slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2));
+    slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2), { dayGlow: col(c), glow: col(c).multiplyScalar(0.75) });
     slab(x - 10, x + 10, 60, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
   }
   await rest();
