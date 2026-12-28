@@ -11,6 +11,7 @@ import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
+import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
@@ -238,6 +239,8 @@ export interface Place {
   spots: Record<string, [number, number, number, number]>;
   looks: Record<string, number>;
   counts: Record<string, number>;
+  /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
+  swaps: Swap[];
   /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
   stood: [number, number][];
   walkers(t: number): [number, number][];
@@ -295,13 +298,22 @@ export async function finishPlace(k: Tools, o: {
     }
     return m;
   };
+  // The painted crowd has no faces: whoever of them stands where he can walk up is one of the plain ones instead (who is in full, near).
+  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && p.y <= 1.5 && Math.abs(p.x) < 30;
+  const faced = o.folk.filter(close).map((p, n) => {
+    const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
+    return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, ...(p.pose === 1 ? { pose: "sitB" as FigurePose } : {}) };
+  });
+  const folk = o.folk.filter((p) => !close(p));
+  const swaps: Swap[] = [];
   const spots: Spot[] = o.figures.map(([id, x, z, turn, y, pose]) => {
     const look = FIGURES.find((q) => q.id === id)!;
     const goes = o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !look.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
-  for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
+  spots.push(...faced);
+  for (const p of folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
   // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
   const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
   let stands: Body2[] = [];
@@ -313,6 +325,7 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
     const figs = new CityFigures(list, lit(i), keep, night, o.live);
     group.add(figs.group);
+    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose }));
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -323,11 +336,11 @@ export async function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(o.folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
-  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...o.folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
+  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
   feet.forEach(([x, y, z, r], i) => {
     pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -378,19 +391,20 @@ export async function finishPlace(k: Tools, o: {
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
-  const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
     lights: [key, fill, back],
+    swaps,
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
     stood,
     about,
     walkers: () => goers.at(),
-    counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
+    counts: { people: spots.length + folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
       u.t.value = t;
       goers.step(t);

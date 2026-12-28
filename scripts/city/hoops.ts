@@ -13,6 +13,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull, person } from "./full";
+import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
@@ -93,6 +94,14 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       }
     } catch (e) {
       tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
+  // Everybody else who is near is in full too (near-far.ts).
+  if (LIVE && q.get("four") !== "0")
+    try {
+      const rig = await nearFar(place.swaps, night, own, scene, () => cam, rest);
+      movers.push((dt) => rig(0, dt));
+    } catch (e) {
+      tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
     gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };

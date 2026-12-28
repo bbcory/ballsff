@@ -4,21 +4,21 @@
  * off than 60 feet, or out of the picture. (At the first picture, under the cover, whoever is near is full from the start.)
  */
 import * as THREE from "three";
-import type { Outfit } from "@/components/park/clothes/wear";
+import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
 import { inSight } from "./fewer";
-import { walker } from "./full";
+import { loadFull, walker, wardrobe } from "./full";
 import { ghostly } from "./ghost";
-import { HERS, wear, type FigureLook, type FullPerson } from "./people";
+import { HERS, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
-export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean }
+export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined }
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
 const WOMEN = new Set(["sunhat", "student", "twin-b", "teen"]);
 
 /** The same person, in full. */
-export function fullOf(l: FigureLook, night: boolean, box: boolean): FullPerson {
+export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false): FullPerson {
   const her = WOMEN.has(l.id), small = l.size < 0.8;
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
@@ -33,7 +33,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean): FullPerson 
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
-    day: o, night: o, pose: "i_tall", holds: box ? "toolbox" : null, walks: 1,
+    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : null,
     ...(small ? { head: 1.2 } : her ? { head: 1.08, hands: 0.85, feet: 0.88, close: 0.06 } : { head: 1.04 }),
   };
 }
@@ -41,9 +41,15 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean): FullPerson 
 /** Builds them (a `rest` between), and returns what to do once a picture. */
 export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: { dispose(): void }) => void, street: THREE.Object3D, camOf: () => THREE.PerspectiveCamera, rest?: () => Promise<void>) {
   const all: { s: Swap; one: ReturnType<typeof walker>; on: boolean; last: THREE.Vector3 }[] = [];
-  for (const s of list) {
+  const all3 = list.map((s) => fullOf(s.look, night, s.box, !!s.pose?.startsWith("sit")));
+  if (list.length) await loadFull([2], [...new Set(all3.flatMap((p) => piecesOf(p.day)))]);
+  for (const [n, s] of list.entries()) {
     await rest?.();
-    const one = walker(fullOf(s.look, night, s.box), night, 2);
+    // (The town says beforehand which clothes its shaders paint; these say theirs for the one moment they are made.)
+    const was = wardrobe.who;
+    wardrobe.who = was && all3.map((p) => p.day);
+    const one = walker(all3[n]!, night, 2);
+    wardrobe.who = was;
     keep({ dispose: one.gone });
     one.ath.root.visible = false;
     ghostly(one.ath.root);
@@ -78,7 +84,8 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
       if (!a.on) continue;
       const root = a.one.ath.root, moved = Math.hypot(w.x - a.last.x, w.z - a.last.z);
       a.last.set(w.x, w.y, w.z);
-      root.position.set(w.x, w.y, w.z);
+      // (Whoever sits is put by the seat of their pants.)
+      root.position.set(w.x, a.one.seat ? w.y + 1.4 - a.one.seat : w.y, w.z);
       root.rotation.y = w.turn;
       // (A jump is them being put somewhere else, not a step.)
       if ((root.visible = inSight(root.position, cam, 9))) a.one.step(dt, dt > 0 && moved < 1 ? moved / dt : 0);
