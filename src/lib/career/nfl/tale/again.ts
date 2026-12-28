@@ -223,7 +223,7 @@ const SCENES: Moment[] = [
     ],
   }),
   scene("benches", {
-    tag: { for: "person", who: "tull", at: "turn" }, when: "before-game", place: "tunnel", title: "Both of us", if: all(tullPlays, fit),
+    tag: { for: "person", who: "tull", at: ["turn", "end"], day: true }, when: "before-game", place: "tunnel", title: "Both of us", if: all(tullPlays, fit),
     lines: [emory("We're both near the end of a bench. I've saved you a spot on mine, in case.")],
     choices: [
       a("shake", "Shake his hand.", [see("He holds it."), emory("I'm going to stop counting."), see("He doesn't.")]),
@@ -251,7 +251,7 @@ const SCENES: Moment[] = [
     choices: [
       a("yes", "Yes.", [vick("Then I'm not starting you out easy.")], "again.back"),
       a("call", "I'll call you.", [vick("You won't call."), see("A second."), vick("Call.")]),
-      a("stool", "Give him the stool.", [vick("It's not a present, is it."), see("He knows.")], "again.gave-stool", { if: has("again.stool-mine") }),
+      a("stool", "Give him the stool.", [vick("It's not a present, is it."), see("He knows.")], "again.gave-stool", { if: has("again.stool-mine", "turn.stool-mine") }),
     ],
   }),
   scene("hispanel", {

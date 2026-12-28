@@ -225,7 +225,7 @@ export const TURN: Moment[] = [
       a("teach", "Teach Vickery the rest, then.", [see("A long time."), L.mulgrew("Would you sit in?")], { if: L.vickeryHere, do: [mark("turn.sit-in")] }),
     ],
   }),
-  scene("october.sut", who("sut", "turn"), all(down, L.sutCut), {
+  scene("october.sut", who("sut", "turn", { day: true }), all(down, L.sutCut), {
     kind: "phone", title: "Sut, at a bad time", end: "rang",
     lines: [L.sut("You've got your thing. I'll be quick."), L.sut("Nobody called. It's October.")],
     choices: [
