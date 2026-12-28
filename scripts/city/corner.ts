@@ -136,6 +136,8 @@ interface Stand {
   home(): (FromHome & { told?: Told | null }) | null;
   /** Somebody of the street isn't drawn: they are somewhere else for once (`on` false: they are back). */
   hide(id: string, on?: boolean): void;
+  /** For this picture: who strolls about between the camera and what it shows isn't drawn. */
+  clear(from: readonly number[], to: readonly number[]): void;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
   inside(on: boolean, theirs?: THREE.Object3D): void;
@@ -547,6 +549,17 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       return v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 ? null : [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * Ht];
     },
     home: () => home,
+    clear(from, to) {
+      const [dx, dz] = [to[0]! - from[0]!, to[2]! - from[2]!], long = Math.hypot(dx, dz) || 1;
+      for (const [id, o] of Object.entries(roverOf)) {
+        const [x, z] = [o.position.x - from[0]!, o.position.z - from[2]!], along = (x * dx + z * dz) / long;
+        // (As wide as the picture is there, and her dog's length more.)
+        if (along < -5 || along > long + 1 || Math.abs(x * dz - z * dx) / long > 5 + Math.max(0, along) * 0.6) continue;
+        o.visible = false;
+        const dark = bodies[id]?.dark;
+        if (dark) dark.visible = false;
+      }
+    },
     hide: (id, on = true) => {
       const b = bodies[id];
       if (b?.dark) b.dark.visible = !on;
@@ -626,7 +639,7 @@ setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
 let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
-const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.n.value > 0.3;
+const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
@@ -827,7 +840,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (town.there[over]?.() === false) void town.beside?.(over);
       else town.cross(over, me.x, pushed);
     }
-    if (!door && !on && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
+    // (A scene that waits here comes before a hint of which way a door lies.)
+    if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
     else if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
       sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scenes.some((s) => s.room === door && !PLACES[s.room]) ? `${door} · ${tale.scenes.find((s) => s.room === door)!.line}` : `${door} · walk in, or tap`) : on;
@@ -873,7 +887,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       telling = new StreetTale(place, at.show, {
         over: document.body, me, wide: () => W > Ht,
         // (Whoever walks between the picture and what it shows thins away, or stands beside the camera: ghost.ts.)
-        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.view(v.from, v.to, v.deg, 0.5)),
+        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.clear(v.from, v.to), now.view(v.from, v.to, v.deg, 0.5)),
         behind: () => {
           const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
           me.back = back;
