@@ -25,6 +25,7 @@ import { Face, isMood } from "@/components/rebuild/athlete/mood";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import type { Held } from "./holds";
+import { Alive } from "./alive";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
 export type Shot = "full" | "head" | "body" | "feet" | "face" | "bust";
@@ -235,6 +236,7 @@ export class PlayerView {
     this.retire();
     this.rig = rig;
     this.ent = ent;
+    this.sport = v.sport;
     const holder = new THREE.Group();
     holder.add(rig.root);
     if (v.sport === "nfl") {
@@ -341,6 +343,8 @@ export class PlayerView {
     this.old = null;
     const { rig, pads } = this;
     this.faced = null;
+    this.alive?.dispose();
+    this.alive = null;
     if (!rig) return;
     pads?.undress?.();
     rig.root.parent?.removeFromParent();
@@ -353,6 +357,8 @@ export class PlayerView {
   }
   private drop() {
     this.faced = null;
+    this.alive?.dispose();
+    this.alive = null;
     this.held?.dispose();
     this.held = null;
     this.old?.();
@@ -420,6 +426,18 @@ export class PlayerView {
   private pose = new Drive();
   /** His chin down by this much, for somebody who looks at another and not over his head. */
   private nod = 0;
+  /** Your own player where he only stands: he lives there (alive.ts). "home": all of him, with a ball now and then; "page": from the waist up; "scene": all of him, without a ball. */
+  lives: "home" | "page" | "scene" | null = null;
+  private alive: Alive | null = null;
+  live(how: PlayerView["lives"]) {
+    if (how === this.lives) return;
+    this.lives = how;
+    this.alive?.dispose();
+    this.alive = null;
+  }
+  /** (Less movement, set on the phone: he only breathes.) */
+  private readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private sport: CareerSport = "nba";
   /** At ease: the recorded stand, breathing, looking about a little. */
   private stand(dt: number) {
     const ath = this.rig?.body;
@@ -441,7 +459,12 @@ export class PlayerView {
     }
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
-    standTall(ath);
+    if (this.lives && this.arcade && !this.held) {
+      const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page" }));
+      a.still = this.calm;
+      standTall(ath, a.tall);
+      a.frame(dt);
+    } else standTall(ath);
     this.faced?.frame(dt);
     this.held?.step();
     this.fresh = false;

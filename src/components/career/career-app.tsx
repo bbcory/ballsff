@@ -376,7 +376,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <span className="cr-stall-num" aria-hidden>
                 {p.num}
               </span>
-              <Figure player={p} colors={colors} className="cr-stall-fig" />
+              <Figure player={p} colors={colors} lives="home" className="cr-stall-fig" />
               <span className="cr-stall-ovr">
                 <b>{ovrOf(kit, p)}</b>
                 overall

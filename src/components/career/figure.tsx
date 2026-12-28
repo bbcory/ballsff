@@ -42,7 +42,7 @@ export function Figure(p: FigureProps) {
   return off ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, lives = null, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; /** He lives there and does not only stand (arcade look; alive.ts). */ lives?: PlayerView["lives"]; className?: string }) {
   /** The canvas is put in by hand, so that it can move to the next screen with him on it. */
   const box = useRef<HTMLDivElement>(null);
   const view = useRef<PlayerView | null>(null);
@@ -110,6 +110,9 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   useEffect(() => {
     if (view.current) view.current.stageHt = stage;
   }, [state, stage]);
+  useEffect(() => {
+    view.current?.live(lives);
+  }, [state, lives]);
   useEffect(() => {
     if (state !== "on") return;
     let gone = false;
