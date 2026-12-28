@@ -1,5 +1,6 @@
 // Serves the basketball part of town here, with the app's own look for the game behind the Cage's door:
 //   bun scripts/city/hoops-serve.ts [port=5396]   then http://127.0.0.1:5396/hoops.html?hour=day&fit=1&walk=1
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
@@ -15,6 +16,12 @@ export async function serveHoops(port: number) {
     server: { host: "127.0.0.1", port, strictPort: true, hmr: false, fs: { strict: false } }, logLevel: "error",
   });
   await v.listen();
+  // (Its cache is a folder per port, some 14 MB: it goes when the server is closed.)
+  const close = v.close.bind(v);
+  v.close = async () => {
+    await close();
+    rmSync(`${tmpdir()}/bb-city-hoops-${port}`, { recursive: true, force: true, maxRetries: 10 });
+  };
   return v;
 }
 if (import.meta.main) {

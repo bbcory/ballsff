@@ -162,6 +162,7 @@ function room() {
   return { g, pole, seats };
 }
 const r = new THREE.WebGLRenderer({ canvas: sh.querySelector("canvas") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: still });
+r.debug.checkShaderErrors = false;
 r.shadowMap.enabled = true;
 r.toneMapping = THREE.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1));

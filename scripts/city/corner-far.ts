@@ -134,7 +134,8 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
     box(-3200, 3200, deck - 9, deck + 5, z - 22, z + 22, red);
     box(-3200, 3200, deck + 5, deck + 9, z + 20, z + 22, col("#f3e6cc"));
     for (const tx of [t0, t1]) {
-      for (const s of [-1, 1]) box(tx - 13, tx + 13, y - 4, top, z + s * 26 - 9, z + s * 26 + 9, red);
+      // (Seen alone, from Gym Street, the towers are floodlit after dark: else the bridge is gone into the sky.)
+      for (const s of [-1, 1]) box(tx - 13, tx + 13, y - 4, top, z + s * 26 - 9, z + s * 26 + 9, red, look === "b" ? { glow: c3(0.42, 0.11, 0.05) } : {});
       for (const yy of [deck + 80, top - 60, top - 8]) if (yy > deck + 30) box(tx - 10, tx + 10, yy - 12, yy + 12, z - 26, z + 26, red);
       box(tx - 30, tx + 30, y - 6, y + 30, z - 44, z + 44, col("#8a8378"));
       if (night) halos.push({ at: [tx, top + 6, z + 30], size: 26, kind: 2, c: c3(1.0, 0.14, 0.1) });
@@ -145,6 +146,8 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
       for (let i = 0; i < n; i++) {
         const [p, q] = [pt(i / n), pt((i + 1) / n)];
         k.bar(p, q, 2.6, red);
+        // (And a lamp at every joint of the long cables: faces that light themselves, so the hour may move.)
+        if (look === "b" && i) box(p[0] - 5, p[0] + 5, p[1] - 3, p[1] + 7, p[2] + 2, p[2] + 6, red, { glow: c3(9, 6.4, 2.8) });
         if (i) k.bar(p, [p[0], deck, p[2]], 0.9, red);
       }
     };

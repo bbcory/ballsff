@@ -220,9 +220,9 @@ export async function hoopsThings(s: Shapes, rest: () => Promise<void> | void = 
   await rest();
   t.bench(22.4, -40, -1);
   await rest();
-  t.basketball(19.8, 0.42, -37);
+  t.basketball(22.6, 0.42, -36.2); // (Against the bench: out on the pavement one got caught between the two.)
   await rest();
-  t.bush(22.8, -47, 1.2);
+  t.bush(22.8, -49.2, 1.2); // (A body's room and more to the bench.)
   await rest();
   t.chair(21.6, -120, -1);
   await rest();

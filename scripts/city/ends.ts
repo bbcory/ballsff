@@ -4,6 +4,7 @@
 // (The red in walk-map.ts is where these stand: move one, move the other.)
 import * as THREE from "three";
 import type { V3 } from "./corner-kit";
+import { NEWS } from "./walk-map";
 
 /** The corner's own tools (corner-scene.ts), so these are lit and shaded like everything else on it. */
 export interface EndTools {
@@ -54,8 +55,8 @@ export function closedEnds(t: EndTools): void {
   slab(26, 31.6, 0.2, 0.5, -10, HOARDING, col("#8d8578"));
   // The court's fence, carried on.
   t.fence([26, 0.5, -10], [26, 0.5, HOARDING], 6);
-  // The sea end: a low rail between him and the tram's rails.
-  for (const y of [1.6, 3.2]) bar([-7, y, -72.8], [21, y, -72.8], 0.12, steel);
+  // The sea end: a low rail between him and the tram's rails, as far as the newsstand.
+  for (const y of [1.6, 3.2]) bar([-7, y, -72.8], [NEWS.x0, y, -72.8], 0.12, steel);
   for (let x = -7; x <= 21; x += 4) bar([x, 0, -72.8], [x, 3.3, -72.8], 0.16, steel);
   // What the arch says. (Walking up, x below nothing is on the right: that way football, the other the courts.)
   if (typeof document === "undefined") return;
