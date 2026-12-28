@@ -45,7 +45,7 @@ const bookLost: Moment = {
     act((n) => `You're packing your bag at the scorer's table when ${B(n)} comes back out of the tunnel for a warm-up top somebody left there.`),
     bell("That's mine."),
     act("He grabs it, and then he doesn't leave."),
-    bell((n) => `It's ${his(n, 1)}, by the way. In case the book's wrong.`),
+    bell((n) => `I had ${his(n, 1)}, by the way. In case the book's wrong.`),
     say(AMOS, "The book's not wrong."),
     ...first("aside",
       bell((n) => `${full(n)}. Since you asked.`, mark("didnt-know-him")),
