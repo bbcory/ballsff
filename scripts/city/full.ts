@@ -11,6 +11,7 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
 import { Notice } from "./notice";
+import { faced } from "./faces";
 import { mouth } from "./talk-mouth";
 import type { FullPerson } from "./people";
 import { finish } from "./people-finish";
@@ -94,7 +95,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // (Alive and standing: they breathe and glance about. Alive and walking: they go.)
   const dribbles = live && p.holds === "dribble", goes = live && (!!p.walks || dribbles);
   const o = night ? p.night : p.day;
-  const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
+  const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: faced(p) });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
   const man = withPaint(wardrobe.who ?? "all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
     kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },

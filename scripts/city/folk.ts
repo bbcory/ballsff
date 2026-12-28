@@ -1,6 +1,7 @@
 // Ten of Coral Street in one row, as close as a neighbour: /folk.html?arcade=1 (&night=1). For before-and-after pictures.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { BI } from "@/components/rebuild/athlete/athlete";
 import { MORE } from "./crowd-full";
 import { loadFull, person } from "./full";
 import { fullOf } from "./near-far";
@@ -36,11 +37,29 @@ WHO.forEach((p, i) => {
   const m = person({ ...p, pose: p.pack ? "i_tall" : p.pose, pack: undefined }, night, false, 0);
   m.ath.root.position.set((i - 4.5) * 2.75, 0, 0);
   m.ath.root.rotation.y = 0.3;
+  m.ath.root.userData["who"] = i;
   s.add(m.ath.root);
+  m.ath.root.userData["head"] = m.ath.bones[BI.head];
 });
 const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 200);
 cam.position.set(0, 5.4, 23);
 cam.lookAt(0, 3.55, 0);
-r.render(s, cam);
+if (new URLSearchParams(location.search).has("faces")) {
+  // Each head close, in two rows of five.
+  r.setSize(2200, 1000);
+  r.setScissorTest(true);
+  const near = new THREE.PerspectiveCamera(16, 440 / 500, 0.1, 200);
+  WHO.forEach((_, i) => {
+    const o = s.children.filter((c) => c.userData["who"] !== undefined).find((c) => c.userData["who"] === i)!;
+    o.updateMatrixWorld(true);
+    const at = (o.userData["head"] as THREE.Object3D).getWorldPosition(new THREE.Vector3());
+    near.position.set(at.x + 0.9, at.y + 0.2, at.z + 6.2);
+    near.lookAt(at.x, at.y + 0.18, at.z);
+    const [col, row] = [i % 5, i < 5 ? 1 : 0];
+    r.setViewport(col * 440, row * 500, 440, 500);
+    r.setScissor(col * 440, row * 500, 440, 500);
+    r.render(s, near);
+  });
+} else r.render(s, cam);
 (window as { folkDraws?: number[] }).folkDraws = [r.info.render.calls, r.info.render.triangles];
 document.title = "done";
