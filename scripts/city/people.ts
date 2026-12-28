@@ -3,6 +3,7 @@
  * people drawn as arcade players, and sixteen looks for the simple standing figures of the courts' crowds. All of them are made up.
  * Colors go with the corner: coral, cream, brick, teal water. `night` is the same person after sundown, with something light over it.
  */
+import type { WayName } from "./stances";
 import type { Outfit } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 
@@ -26,6 +27,8 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
+  /** How they stand, over `pose` (stances.ts): weight on one leg, arms with something to do. Not for those who walk or sit. */
+  way?: WayName;
   holds: "dribble" | "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;

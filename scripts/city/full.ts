@@ -12,6 +12,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
 import { Notice } from "./notice";
 import { mouth } from "./talk-mouth";
+import { beatAt, blend, idleArm, setArm, takeStance, turnHead, WAYS, type Way } from "./stances";
 import type { FullPerson } from "./people";
 import { finish } from "./people-finish";
 
@@ -152,6 +153,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   ath.root.updateMatrixWorld(true);
   // What makes this body theirs, on top of the game's own pose: every picture anew if they move.
   const side = new THREE.Vector3();
+  /** How they stand (stances.ts), if they do. */
+  const way: Way | null = p.way && !goes && !p.pack && !p.walks ? WAYS[p.way] : null;
   const adjust = () => {
   const Z = side.set(0, 0, 1).applyQuaternion(ath.root.quaternion);
   if (p.close && !goes) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
@@ -159,6 +162,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     for (const f of [BI.footp, BI.footn]) ath.bones[f]!.scale.setScalar(p.feet);
     if (!goes) ath.bones[BI.hips]!.position.y -= 0.042 * ath.H * (1 - p.feet);
   }
+  if (way) takeStance(ath, way);
   const turn = (Math.max(-75, Math.min(75, look)) * Math.PI) / 180;
   if (turn) for (const [b, k] of [[BI.chest, 0.2], [BI.neck, 0.3], [BI.head, 0.5]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), turn * k), ath.root.updateMatrixWorld(true));
   if (p.bow) for (const [b, k] of [[BI.spine, 0.45], [BI.chest, 0.55]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0).applyQuaternion(ath.root.quaternion), p.bow * k), ath.root.updateMatrixWorld(true));
@@ -200,6 +204,29 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
     const b = thing(new THREE.SphereGeometry(r, 18, 12), "#c8622b", at);
     for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 3, 24), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
+  }
+  // (What a way of standing has in the hand hangs from that hand: it goes along when the arm moves.)
+  if (way?.holds) {
+    const [s, phone] = [way.holds.hand, way.holds.what === "phone"], [mid, out] = [new THREE.Vector3(), new THREE.Vector3()];
+    ath.palm(s, mid, out);
+    const along = ath.bones[s ? BI.fingn : BI.fingp]!.getWorldPosition(new THREE.Vector3()).sub(ath.bones[s ? BI.handn : BI.handp]!.getWorldPosition(new THREE.Vector3())).normalize();
+    const m = new THREE.Mesh(phone ? new THREE.BoxGeometry(0.36, 0.7, 0.05) : new THREE.CylinderGeometry(0.17, 0.13, 0.5, 12), new THREE.MeshStandardMaterial({ color: phone ? "#1b2027" : "#f3ead8", roughness: 0.5 }));
+    if (phone) {
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.62), new THREE.MeshStandardMaterial({ color: "#9fd8e8", roughness: 0.3 }));
+      glass.position.z = 0.027;
+      m.add(glass);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along.clone().cross(out), along, out));
+    } else {
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 12), new THREE.MeshStandardMaterial({ color: "#5b3a2a" })), band = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.145, 0.2, 12), new THREE.MeshStandardMaterial({ color: "#1f8f95" }));
+      lid.position.y = 0.26;
+      m.add(lid, band);
+    }
+    m.position.copy(mid).addScaledVector(out, phone ? 0.05 : 0.17).addScaledVector(along, phone ? 0.12 : 0.02);
+    m.castShadow = true;
+    ath.root.parent?.add(m);
+    ath.root.updateMatrixWorld(true);
+    m.updateMatrixWorld(true);
+    ath.bones[s ? BI.handn : BI.handp]!.attach(m);
   }
   if (p.holds === "spatula" || p.holds === "toolbox") {
     const low = p.holds === "toolbox";
@@ -291,7 +318,9 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     for (const b of [BI.handp, BI.handn, BI.head, BI.hips, BI.spine]) bits.push(joined(ath.bones[b]!, (o) => ath.bones.some((x, i) => i !== b && x === o.parent) || alone.has(o), pieces));
   } else if (live) {
     // What is on the head goes with the head; the rest stays where it is, a breath is less than one sees.
-    bits.push(joined(ath.bones[BI.head]!, undefined, pieces), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head]) return true; return false; }, pieces));
+    const hand = way?.holds ? ath.bones[way.holds.hand ? BI.handn : BI.handp]! : null;
+    if (hand) bits.push(joined(hand, (o) => ath.bones.some((x) => x !== hand && x === o.parent), pieces));
+    bits.push(joined(ath.bones[BI.head]!, undefined, pieces), joined(ath.root, (o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === ath.bones[BI.head] || q === hand) return true; return false; }, pieces));
   } else bits.push(joined(ath.root));
   bits.push(asOne(ath.root, ath.H, pieces));
   ath.root.updateMatrixWorld(true);
@@ -299,6 +328,21 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const still = [BI.spine, BI.chest, BI.neck, BI.head].map((b) => ath.bones[b]!.quaternion.clone());
   const [own, little] = [p.id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7), new THREE.Quaternion()];
   let [glance, nod] = [0, 0];
+  // What his way of standing does now and then: a sip, a gesture, a look down the track. The arms start from how they stand, each time.
+  const armsOf = way?.then?.arms ? [BI.armp, BI.forep, BI.twistp, BI.handp, BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => [ath.bones[i]!, ath.bones[i]!.quaternion.clone()] as const) : [];
+  let did = 0;
+  const does = (t: number) => {
+    if (!way?.then || !way.beat) return;
+    const k = beatAt(way.beat, way.beat === "clap" || way.beat === "dance" ? performance.now() / 1000 : t, own);
+    if (way.then.head && k > 0.003) turnHead(ath, way, k);
+    if (!armsOf.length || Math.abs(k - did) < 0.004) return;
+    did = k;
+    way.then.arms!.forEach((to, s) => {
+      if (!to) return;
+      for (const [b, was] of armsOf.slice(s * 4, s * 4 + 4)) b.quaternion.copy(was);
+      if (k > 0.003) ath.bones[s ? BI.armn : BI.armp]!.updateWorldMatrix(true, true), setArm(ath, s as 0 | 1, blend(way.arms[s]!, to, k));
+    });
+  };
   const breathe = (t: number) => {
     const b = Math.sin(t * 1.55 + own) * 0.011;
     // Every few seconds the head goes somewhere else, a little.
@@ -344,7 +388,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.updateMatrixWorld(true);
   };
   // (He comes by: they look, and who talks to him talks with a hand too. notice.ts)
-  const idle = ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
+  const idle = way ? idleArm(way) : ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
   const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
   const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
   // (A ball that is played with: up and down from the hand, not held.)
@@ -360,6 +404,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     if (!goes) {
       clock += dt;
       breathe(clock);
+      does(clock);
       notice?.step(dt);
       return;
     }

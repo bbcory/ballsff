@@ -9,6 +9,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
+import { farPose, WAYS, type WayName } from "./stances";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -20,6 +21,8 @@ export interface Spot {
   turn: number;
   /** Another pose than the look's own. */
   pose?: FigurePose;
+  /** How he stands, in place of any pose (stances.ts): the full one who takes his place stands the same way. */
+  way?: WayName;
   /** Only by day (false) or only after dark (true), and dressed for it, whatever the hour the street is built at. */
   night?: boolean;
 }
@@ -34,6 +37,7 @@ STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 
 const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
+  ...(Object.fromEntries((Object.keys(WAYS) as WayName[]).map((n) => [`way-${n}`, farPose(WAYS[n])])) as typeof STEPS),
   walk: { ...STEPS["walk"]!, right: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 }, left: { elbow: [1.08, 3.74, -0.04], hand: [0.98, 2.98, 0.34], raise: 1 } },
   carry: STEPS["carry"]!,
   push: STEPS["push"]!,
@@ -342,7 +346,7 @@ export class CityFigures {
     list.forEach((s, i) => {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       const m = moves ? new THREE.Matrix4() : new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w));
-      one(s.look, s.pose ?? s.look.pose, s.night ?? night, m, out, moves);
+      one(s.look, (s.way ? `way-${s.way}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
       while (who.length < out.p.length / 3) who.push(from + i);
     });
     const loose = new THREE.BufferGeometry();

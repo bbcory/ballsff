@@ -1,0 +1,56 @@
+// Every way to stand (stances.ts), the full body over the small one: /stand-sheet.html?arcade=1&turn=0.5 (`t`: seconds of standing before the picture; `old=1`: as they stood before).
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { MORE } from "./crowd-full";
+import { CityFigures } from "./figures";
+import { alive, loadFull } from "./full";
+import { FIGURES, FULL, NEAR } from "./people";
+import { WAYS, type WayName } from "./stances";
+
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
+await loadFull([1]);
+const names = Object.keys(WAYS) as WayName[], COLS = 9, [W, H, F] = [200, 330, 170], rows = Math.ceil(names.length / COLS);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true });
+r.setSize(COLS * W, rows * (H + F));
+r.setScissorTest(true);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.shadowMap.enabled = true;
+const c3 = (a: number, b: number, c: number) => new THREE.Color(a, b, c);
+const s = new THREE.Scene();
+s.background = new THREE.Color("#bfe0de");
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+s.environmentIntensity = 0.3;
+const key = new THREE.DirectionalLight("#fff0d6", 2.6);
+key.position.set(4, 9, 7);
+key.castShadow = true;
+Object.assign(key.shadow.camera, { left: -5, right: 5, top: 8, bottom: -3 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#e6cdb0", roughness: 1 }));
+floor.receiveShadow = true;
+s.add(new THREE.HemisphereLight("#eaf6ff", "#c98f6e", 0.8), key, floor);
+const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80), light = { key: new THREE.Vector4(0.4, 0.7, 0.6, 0), keyC: c3(1.7, 1.4, 1.1), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.5, 0.35, 0.2), haze: c3(1, 1, 1), thick: 0, fade: [1, 2] as [number, number], mid: [0, 0, 1e6] as [number, number, number] };
+const who = [...MORE, ...FULL, ...NEAR].filter((p) => !p.pack && !p.walks && !p.serves && !p.apron && p.holds === null);
+names.forEach((n, i) => {
+  const [col, row] = [i % COLS, Math.floor(i / COLS)], p = { ...who[i % who.length]!, reach: undefined, tilt: undefined, bow: undefined } as (typeof who)[number];
+  const m = alive({ ...p, ...(q.get("old") ? {} : { way: n }) }, false, 1);
+  m.ath.root.rotation.y = num("turn", 0.45);
+  s.add(m.ath.root);
+  for (let k = 0; k < num("t", 1) * 30; k++) m.step(1 / 30, 0);
+  const shot = (y0: number, h: number, look: number, far: number) => {
+    const y = rows * (H + F) - row * (H + F) - y0 - h;
+    r.setViewport(col * W, y, W, h), r.setScissor(col * W, y, W, h);
+    cam.aspect = W / h, cam.updateProjectionMatrix();
+    cam.position.set(0, look + far * 0.08, far), cam.lookAt(0, look, 0);
+    r.render(s, cam);
+  };
+  shot(0, H, 3.2, 18.5);
+  s.remove(m.ath.root);
+  const f = new CityFigures([{ look: FIGURES[(i * 3 + 1) % FIGURES.length]!, x: 0, y: 0, z: 0, turn: num("turn", 0.45), way: n }], light as never, (o) => o, false, true);
+  f.walker(0, 0, 0, num("turn", 0.45), -1);
+  s.add(f.group);
+  shot(H, F, 3, 18);
+  s.remove(f.group);
+  const tag = document.createElement("div");
+  tag.textContent = n, (tag.style.left = `${col * W + 6}px`), (tag.style.top = `${row * (H + F) + 4}px`);
+  document.body.append(tag);
+});
+document.title = "done";
