@@ -31,6 +31,6 @@ describe("the sunny side of his own player", () => {
   it("only adds light", () => {
     const him = one();
     takesSun(him);
-    expect(shader(him.material).fragmentShader).toContain("gl_FragColor.rgb *= 1.0 + 0.45 * lit");
+    expect(shader(him.material).fragmentShader).toContain("gl_FragColor.rgb *= 1.0 + 0.8 * lit");
   });
 });
