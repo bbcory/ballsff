@@ -180,7 +180,7 @@ export const TURN_MOMENTS: Moment[] = [
     lines: [brochure((n) => `We love it. The ${NAME5(n)} Garage. Court on the roof. A very good rectangle, up high.`)],
     choices: [
       pick("stays", "\"The court stays on the ground.\"", [narr("He looks at his tape."), brochure("That's twelve fewer cars.")], [near(2, JUNIE), note("on-the-ground")]),
-      pick("roof", "\"A roof is fine.\"", [narr("Junie, later:"), junie("There's a lift. You need a card for the lift.")], [near(-2, JUNIE)]),
+      pick("roof", "\"A roof is fine.\"", [narr("Junie, later:"), junie("There's an elevator. You need a card for the elevator.")], [near(-2, JUNIE)]),
       pick("off", "\"Take my name off.\"", [brochure("It's printed."), narr("A moment."), brochure("It's on the napkins.")], [near(1, LOU)]),
     ],
   }),
@@ -288,7 +288,7 @@ export const TURN_MOMENTS: Moment[] = [
     lines: [narr("It stands. The fence gets new mesh and the lines are repainted."), head("His report says, \"The court is in use.\" He has underlined it.", mark("tape-shot"))],
   }),
   scene("hall", "falls", "moment", "between", THEN, all(since("hall.town", 1), not(stands)), {
-    place: "gym", do: [note("cage-gone")], lines: [narr("A chain goes on the gate. By autumn there is a ramp. Lou moves the stand two blocks.")],
+    place: "gym", do: [note("cage-gone")], lines: [narr("A chain goes on the gate. By fall there is a ramp. Lou moves the stand two blocks.")],
   }),
   scene("hall", "summer", "talk", "between", THEN, all(summer, any(seen("hall.stands"), seen("hall.falls"))), {
     place: "gym", end: "settled",
@@ -318,7 +318,7 @@ export const TURN_MOMENTS: Moment[] = [
     choices: [
       pick("back", "\"The night back.\"", [narr("The painter mixes for a long time.")], [note("wall-back")], seen("dash.after")),
       pick("over", "\"Who came over.\"", [narr("The painter asks their shoe size, and writes it on a hand.")], [note("wall-over")], any(seen("ceiling.nearby"), mark("good-to-him"), seen("eighthours.stove"))),
-      pick("grey", "\"Grey.\"", [painter("All of it grey?"), narr("A look."), painter("All right. Good grey.")], [note("wall-grey")]),
+      pick("grey", "\"Gray.\"", [painter("All of it gray?"), narr("A look."), painter("All right. Good gray.")], [note("wall-grey")]),
       pick("gate", "\"The gate.\"", [narr("The gate goes up first, then whatever was behind it.")], [note("wall-gate")]),
     ],
   }),

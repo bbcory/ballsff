@@ -39,7 +39,7 @@ export const NAME_MOMENTS: Moment[] = [
     place: "home", end: "counted",
     lines: [
       narr("Coral Street. The wall has what it has. A boy is standing in front of it eating cereal out of the box."),
-      ...first("q", boy("Why's there a grey one?", chose("wall.panel", "grey")), boy("Why's there all that space?")),
+      ...first("q", boy("Why's there a gray one?", chose("wall.panel", "grey")), boy("Why's there all that space?")),
     ],
     choices: [
       pick("bad", "\"I had a bad year.\"", [boy("Like how bad.")], [near(1, LOU)]),

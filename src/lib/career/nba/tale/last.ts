@@ -143,7 +143,7 @@ export const LAST_MOMENTS: Moment[] = [
     choices: [
       pick("corner", "\"Corner.\"", [junie(echo("Okay."))], [near(2, JUNIE)], junieHere),
       pick("open", "\"Wherever you're open.\"", [junie("That's not how you play.")], [near(2, JUNIE)], junieHere),
-      pick("go", "Go.", [narr("Left. You don't need anybody to turn you round.")]),
+      pick("go", "Go.", [narr("Left. You don't need anybody to turn you around.")]),
       pick("look", "Look.", [narr("Section twelve. Both arms up. Tay said don't.")], [near(2, TAY)]),
     ],
   }),
@@ -217,7 +217,7 @@ export const LAST_MOMENTS: Moment[] = [
     place: "home", end: "finished",
     lines: [narr("Coral Street. The painter is down off the ladder. Under the last square Reuben, grown, is counting the others out loud."), painter("That's all of it. Anything I got wrong, you did.")],
     choices: [
-      pick("read", "Read it left to right.", [narr("The greys are in it. So is the count with Bell, small, in one corner.")], [near(1, LOU)]),
+      pick("read", "Read it left to right.", [narr("The grays are in it. So is the count with Bell, small, in one corner.")], [near(1, LOU)]),
       pick("who", "\"Who's that beside me?\"", [painter("Who you said.")], [near(1, LOU)], any(mark("beside-sunny"), mark("beside-bell"), mark("beside-dez"), mark("beside-him"))),
       pick("not", "Don't look yet.", [painter("It'll be here.")], [near(1, LOU)]),
     ],

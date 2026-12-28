@@ -83,7 +83,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
       renner("I can give you all of it. Every. Or they learn. If they learn we lose more first. Me, I don't have more first."),
     ],
     choices: [
-      pick("ball", "\"Give me the ball.\"", [renner("Yeah."), narr("He writes your name and draws a box round it."), renner("God help me, yeah.")], [rate(1, RENNER), note("the-box")]),
+      pick("ball", "\"Give me the ball.\"", [renner("Yeah."), narr("He writes your name and draws a box around it."), renner("God help me, yeah.")], [rate(1, RENNER), note("the-box")]),
       pick("learn", "\"Let them learn.\"", [narr("He takes a long look at the realtor's card on his desk."), renner("Okay. Okay, we'll, okay.")], [near(2, RENNER)]),
       pick("need", "\"What do you need, coach?\"", [renner("June."), narr("He hears himself."), renner("Go.")], [near(1, RENNER)]),
     ],
@@ -505,7 +505,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
       pick("shot", "The last shot.", [narr("The ladder creaks. A hand, and a ball that has just left it.")], [note("panel-shot")], any(mark("his-shot"), mark("my-shot"))),
       pick("star", "The all-star year.", [narr("Chalk first. Then gold, thin, so it lasts.")], [note("panel-star")], lastYear("allstar")),
       pick("new", "The new colors.", [narr("The old ones stay under them. You can see it in the right light.")], [note("panel-new")], lastYear("trade")),
-      pick("grey", "\"Leave it grey.\"", [...first("a", say(PAINTER, "Grey again? Two greys start to look like a choice.", chose("town.wall", "grey")), narr("Grey goes up quickly."))], [near(1, LOU)]),
+      pick("grey", "\"Leave it gray.\"", [...first("a", say(PAINTER, "Gray again? Two grays start to look like a choice.", chose("town.wall", "grey")), narr("Gray goes up quickly."))], [near(1, LOU)]),
     ],
   }),
   scene("wall", "bigger", "talk", "between", THEN, all(over, years(5), seen("wall.panel"), bellBetter), {
