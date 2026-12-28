@@ -66,6 +66,8 @@ const hurt: Test = (n) => { const me = W(n).lg?.players.find((p) => p.id === W(n
 const byDay = (day: number): Test => (n) => (W(n).lg?.day ?? day) >= day;
 const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 8 + Math.floor(luck(n, `bell:${n.games}`) * 18);
 
+/** The last night they were both on the floor. */
+const lastMet = (n: TaleNow) => [...(W(n).tale?.nights ?? []), ...(W(n).tale?.met ?? [])].filter((x) => x.his).at(-1);
 const narr = act;
 const dez = (t: Parameters<typeof say>[1], m?: Test) => say(DEZ, t, m ?? {});
 const nick = (t: Parameters<typeof say>[1], m?: Test) => say(SUNNY, t, m ?? {});
@@ -283,7 +285,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("bell", "count", "phone", "between", all(rookie, g(8), (n) => !n.tale.people[BELL]?.silent), {
-    lines: [say(BELL, "20 and 6. that's what you had on me the last time it counted"), say(BELL, "i have it written down. i have all of them written down"), say(BELL, "everybody home is watching this one. they want to know which of us made it")],
+    lines: [say(BELL, (n) => `${lastMet(n)!.pts}. that's what you had on me the last time it counted. i had ${lastMet(n)!.his?.["pts"] ?? 0}`, (n) => !!lastMet(n)), say(BELL, "last time it counted was a long time ago", (n) => !lastMet(n)), say(BELL, "i have it written down. i have all of them written down"), say(BELL, "everybody home is watching this one. they want to know which of us made it")],
     choices: [
       pick("strange", "\"You're a strange man.\"", [say(BELL, "yes")], [near(1, BELL)]),
       pick("thirty", "\"Get ready for 30.\"", [say(BELL, "ok. 30. writing it")], [rate(1, BELL)]),

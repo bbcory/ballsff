@@ -22,6 +22,8 @@ const close10 = (n: TaleNow) => Math.abs(n.last?.margin ?? 99) < 10;
 /** After it: no season leads these any more. */
 const after = (thread: string, name: string, kind: Moment["kind"], cond: Test, rest: Omit<Moment, "id" | "thread" | "kind" | "when" | "stage" | "if" | "tag">): Moment =>
   ({ id: `nba.${thread}.${name}`, thread: `nba.${thread}`, kind, when: "between", stage: ["retired"], must: true, if: (n) => !!n.tale.people[DEZ] && !!W(n).tale?.chair && proYears(n) >= 3 && cond(n), ...rest });
+/** He never said it was the last one, and there was no goodbye. */
+const unsaid: Test = (n) => !!n.tale.people[DEZ] && !!W(n).tale?.chair && !n.tale.seen["nba.lastone.speech"];
 const stars = (n: TaleNow) => n.save.facts.filter((f) => f.k === "allstar").length, rings: Test = (n) => n.save.facts.some((f) => f.k === "title" && f.v === "pro");
 const big: Test = (n) => rings(n) || stars(n) >= 2;
 const court: Test = any(mark("tay-key"), mark("cage-stands"));
@@ -155,7 +157,7 @@ export const LAST_MOMENTS: Moment[] = [
         bell("i'm not writing that one", (n) => talks(n) && close10(n) && stat(n, "lastMine") === 1 && n.last?.stats["lastIn"] === 0),
         junie("You could've.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1),
         junie("I'm sorry.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 0),
-        sunny("Twenty points! In the last one! Where's the drama.", (n) => won(n) && (n.last?.margin ?? 0) >= 20),
+        sunny((n) => `${pts(n)} points! In the last one! Where's the drama.`, (n) => won(n) && pts(n) >= 20),
         narr("Then it is over, and nobody goes home.")),
       me("I know.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 1), me("Don't be. Go left next time.", (n) => close10(n) && stat(n, "jnLast") === 1 && n.last?.stats["lastIn"] === 0),
     ],
@@ -203,6 +205,26 @@ export const LAST_MOMENTS: Moment[] = [
   }),
 
   // ================================================================ after it
+  // (He stopped without having said it to anybody: the short goodbye.)
+  { ...after("walkout", "call", "phone", unsaid, {
+    lines: [par("You're home early this year."), narr("The pot lid."), par("Are you home, or are you home home.")],
+    choices: [
+      pick("home", "\"Home home.\"", [par("All right. I'll make the big one.")], [near(3, PARENT)]),
+      pick("think", "\"I think so.\"", [par("Think at the table.")], [near(2, PARENT)]),
+    ],
+  }), if: unsaid },
+  { ...after("walkout", "card", "talk", unsaid, {
+    place: "locker",
+    lines: [narr("Your stall. A card from the club leans on the shelf. It says \"So proud\", printed. Somebody has put the folding chair in front of it, with its back to you.")],
+    choices: [
+      pick("tape", "Put your tape back on the chair.", [narr("Over everybody else's. It holds.")], [near(1, LOU)]),
+      pick("leave", "Leave it.", [narr("Yours is in there somewhere. Somebody will peel down to it.")], [near(1, LOU)]),
+    ],
+  }), if: unsaid },
+  { ...after("walkout", "tunnel", "moment", unsaid, {
+    place: "tunnel", end: "walked",
+    lines: [narr("The tunnel, half the lights off. You turn left without thinking about it. The floor is covered for a concert, and you walk across it anyway, all the way to the other basket.")],
+  }), if: unsaid },
   after("vote", "call", "phone", (n) => !!W(n).hof, {
     end: "read",
     lines: first("how",
@@ -211,6 +233,20 @@ export const LAST_MOMENTS: Moment[] = [
       pick("parent", "Call home.", [par("A man with teeth already told me.")], [near(1, PARENT)]),
       pick("saw", "\"I saw.\"", [narr("Then the phone is down, and the kettle is on.")], [], seen("rice.saw")),
       pick("lou", "Call Lou.", [lou("Fish still costs.")], [near(1, LOU)]),
+    ],
+  }),
+  // (What she had for after, and wouldn't say.)
+  after("vance", "three", "phone", seen("knewit.spring"), {
+    end: "asked",
+    lines: [
+      vance("It's today."), narr("You had forgotten. She hadn't."), vance("One. A desk on TV. You'd be good at it. You'd hate the shoes."), vance("Two. A chair upstairs. Nobody up there has ever been tired."),
+      vance("Three is mine. A kid, nineteen. Talks over me. I need somebody in the room who has been nineteen."),
+    ],
+    choices: [
+      pick("desk", "\"The desk.\"", [vance("I'll tell them no shoes.")], [note("after-desk")]),
+      pick("chair", "\"The chair.\"", [vance("Bring a tie. They like it when you own one.")], [note("after-chair")]),
+      pick("kid", "\"What do I tell the kid?\"", [vance("Nothing. That's why it has to be you.")], [near(2, VANCE), note("after-kid")]),
+      pick("not", "\"Not today.\"", [vance("That's what I said. It's a good answer.")], [near(1, VANCE)]),
     ],
   }),
   after("lastsquare", "ladder", "talk", () => true, {
@@ -262,5 +298,5 @@ export const LAST_MOMENTS: Moment[] = [
   }),
 ];
 
-export const LAST: TalePack = { people: () => [], moments: LAST_MOMENTS, quiet: [], world: (s: CareerSave, d: string) => againDoors(s, d), game, later: { "then-see": "only that he was asked", "sunny-there": "only that he will be there", "last-page": "only that it was written" } };
+export const LAST: TalePack = { people: () => [], moments: LAST_MOMENTS, quiet: [], world: (s: CareerSave, d: string) => againDoors(s, d), game, later: { "after-desk": "only what he does now", "after-chair": "only what he does now", "after-kid": "only what he does now", "then-see": "only that he was asked", "sunny-there": "only that he will be there", "last-page": "only that it was written" } };
 void [town, summer, known, homeClub, phase, youIn, pts, chose, TAY];
