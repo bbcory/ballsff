@@ -7,13 +7,17 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
+import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { myOutfit } from "@/components/park/clothes/mine";
-import { piecesOf } from "@/components/park/clothes/wear";
-import { loadFull, person } from "./full";
 import { dressRoom, leatherSeat } from "./cuts-room";
+import { alive, loadFull, person } from "./full";
 import { roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
+import { MORE } from "./crowd-full";
+import { CutsTale, soap } from "./cuts-tale";
+import type { TaleShow } from "@/lib/career/tale/engine";
 
 const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
   canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -29,9 +33,11 @@ const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;
   @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button img{width:48px;height:48px}button{min-width:48px}}`;
 /**
  * The room, opened inside `host` (a page of its own: cuts-page.ts; from the street: corner.ts). It lives in a sealed box, so its looks touch
- * nothing outside. `out(me)`: he tapped Out, with what is on his head now. The answer closes the room again.
+ * nothing outside. `out(me)`: he tapped Out, with what is on his head now, if that was changed. The answer closes the room again.
+ * `tale`: a scene of his career that is told first (cuts-tale.ts), and what he answers; `soap`: the word is on the mirror from another day.
+ * `own`: his own player, face and clothes; without it a plain one.
  */
-export async function freshCuts(host: HTMLElement, out: (me: { hair: string; beard: string }) => void, has: { hair?: string; beard?: string } = {}): Promise<() => void> {
+export async function freshCuts(host: HTMLElement, out: (me?: { hair: string; beard: string }) => void, has: { hair?: string; beard?: string } = {}, more: { tale?: { show: TaleShow; said(pick: string): void } | null; soap?: boolean; own?: { look?: LookPatch | undefined; wear: Outfit } | undefined } = {}): Promise<() => void> {
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none";
 const sh = shell.attachShadow({ mode: "open" });
@@ -47,7 +53,16 @@ const stillWas = (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL;
 
 const [CORAL, CREAM, TEAL, INK, WHITE, WOOD, NAVY] = ["#e8735a", "#f3e6cc", "#1f8f95", "#20242c", "#f4f4f0", "#8a5a3c", "#27324f"];
 const me = { hair: "curls", beard: "none", ...has };
-const you = (): FullPerson => ({
+/** Something was cut in here: until then he has the head he came with. */
+let cut = !!has.hair;
+const his = more.own?.look?.hero;
+const you = (): FullPerson => {
+  const plain = plainYou(), hero = plain.look.hero!;
+  if (!more.own || !his) return plain;
+  const bare = { ...more.own.wear, hat: "none" as const };
+  return { ...plain, look: { ...more.own.look, hero: { ...his, hair: cut ? { ...hero.hair, color: his.hair?.color ?? "#1d1512" } : his.hair, beard: cut ? { ...hero.beard, color: his.hair?.color ?? "#1d1512" } : his.beard } } as FullPerson["look"], day: bare, night: bare };
+};
+const plainYou = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
   // (What you walk the street in, not a shirt of the room's own.)
@@ -58,12 +73,18 @@ const others = (id: string, size: number, skin: string, head: string, hair: [str
   const day = wear(["polo", top, CREAM], ["track", low, CREAM], ["runner", WHITE, TEAL, WHITE], ["none", top, CREAM]);
   return { id, name: id, age: 40, doing: "", story: "", size, look: { skin, hero: { head, face, frame: "soft", hair: { style: hair[0], color: hair[1] }, beard: { style: beard[0], color: beard[1] } } }, day, night: day, pose, ...(pose === "b_sit" ? { pack: "nba-offball" as const } : {}), holds: null, head: big };
 };
-// The barber; the old man in the far chair who is never getting a cut; the kid who waits.
-const BARBER = others("barber", 0.95, "#c78d63", "j", ["slick", "#15110f"], ["mustache", "#15110f"], { smile: 0.4 }, WHITE, INK, "i_tall");
-const OLD = others("old", 0.93, "#603a26", "r", ["shaved", "#c9c6c0"], ["beard", "#d9d6d0"], { age: 1, lids: 0.6 }, "#69704a", "#5d6673", "b_sit");
+// The barber, and the two regulars: the same men one sees from the street through the window (crowd-full.ts). Chair two is always
+// for him, chair three never is.
+const seen = (id: string, as: string): FullPerson => {
+  // (Not the way they are posed for the window: in here they move.)
+  const { reach: _r, tilt: _t, ...p } = MORE.find((m) => m.id === id)!;
+  return { ...p, id: as };
+};
+const [BARBER, TWO, OLD] = [seen("city-barber", "barber"), seen("city-chair1", "two"), seen("city-chair3", "three")];
+const tale = more.tale ?? null;
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
 // (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
-await loadFull([1], [...new Set([you(), BARBER, OLD, KID].flatMap((p) => piecesOf(p.day)))]);
+await loadFull([1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -158,19 +179,21 @@ const real = room(), glass = room();
 glass.g.scale.z = -1;
 scene.add(real.g, glass.g);
 // The mirrors' counter, the jar of blue water and its combs. In the room only; the wall round them and what hangs on it: cuts-room.ts.
-box(scene, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
-rod(scene, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
-for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(scene, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
-rod(scene, 0.14, 0.5, [1.7, 2.68, 0.5], WHITE);
-rod(scene, 0.12, 0.42, [2.05, 2.64, 0.45], CORAL);
+const front = new THREE.Group();
+scene.add(front);
+box(front, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
+rod(front, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
+for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(front, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
+rod(front, 0.14, 0.5, [1.7, 2.68, 0.5], WHITE);
+rod(front, 0.12, 0.42, [2.05, 2.64, 0.45], CORAL);
 const pane = new THREE.Mesh(new THREE.PlaneGeometry(20, 6), new THREE.MeshBasicMaterial({ color: "#cfe8ea", transparent: true, opacity: 0.07, depthWrite: false }));
 pane.position.set(0, 5.55, 0.01);
-scene.add(pane);
+front.add(pane);
 
 /** Somebody in the room and in the glass at once. */
-function both(p: FullPerson, x: number, z: number, turn: number, y = 0) {
+function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = false) {
   const two = [real, glass].map((room) => {
-    const o = person(p, false, false, 1);
+    const o = lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, 1) : person(p, false, false, 1);
     o.ath.root.position.set(x, y, z);
     o.ath.root.rotation.y = turn;
     room.g.add(o.ath.root);
@@ -179,21 +202,36 @@ function both(p: FullPerson, x: number, z: number, turn: number, y = 0) {
   return { two, seat: two[0]!.seat, gone: () => two.forEach((o) => (o.ath.root.removeFromParent(), o.gone())), at: (nx: number, nz: number, t: number) => two.forEach((o) => (o.ath.root.position.set(nx, y, nz), (o.ath.root.rotation.y = t))) };
 }
 let spin = 0, want = 0;
-let self = both(you(), 0, Z, Math.PI);
+let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
-for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY));
-// (One at a time, a picture between two: all four in one go held the game 0.25 s at the door.)
+for (const room of [real, glass]) (leatherSeat(room.seats[0]!, seatY), leatherSeat(room.seats[1]!, seatY), leatherSeat(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
+// (One at a time, a picture between two: all of them in one go held the game 0.25 s at the door.)
 const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 await breathe();
-const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75);
+const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75, 0, !!tale);
 await breathe();
-both(OLD, -5.2, Z, Math.PI);
+const old = both(OLD, -5.2, Z, Math.PI, 0, !!tale);
+await breathe();
+const two = both(TWO, 5.2, Z, Math.PI, 0, !!tale);
 await breathe();
 both(KID, 8.4, 9.6, Math.PI * 1.15, -0.1);
 // The cape, his clippers, and what falls on the floor.
+const cloth = () => {
+  // Close at the neck, over the shoulders, and out over his knees.
+  const g = new THREE.LatheGeometry(([[0.4, 1.42], [0.62, 1.3], [1.14, 0.96], [1.42, 0.4], [1.56, -0.3], [1.7, -1.2]] as const).map(([x, y]) => new THREE.Vector2(x, y)), 36);
+  const p = g.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const [y, a] = [p.getY(i), Math.atan2(p.getX(i), p.getZ(i))], low = Math.min(1, Math.max(0, (1.2 - y) / 1.4));
+    p.setZ(i, p.getZ(i) * (1.1 + 0.5 * low) - 0.05 - 0.6 * low + Math.cos(a * 9) * 0.05 * low);
+    p.setX(i, p.getX(i) * (1 + 0.03 * low * Math.sin(a * 9)));
+  }
+  g.computeVertexNormals();
+  return g;
+};
+const CAPE = seatY + 0.68;
 const capes = [real, glass].map((room) => {
-  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.55, 2.3, 28, 1, true), mat(CREAM, { side: THREE.DoubleSide, roughness: 0.55 }));
-  c.position.set(0, seatY + 0.85, Z - 0.1);
+  const c = new THREE.Mesh(cloth(), mat(CREAM, { side: THREE.DoubleSide, roughness: 0.55 }));
+  c.position.set(0, CAPE, Z);
   c.visible = false;
   room.g.add(c);
   return c;
@@ -214,9 +252,8 @@ const sweep = () => {
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
 const head = new THREE.Vector3();
-const size = () => {
+const framed = () => {
   const [w, h] = [innerWidth, innerHeight];
-  r.setSize(w, h, false);
   camera.aspect = w / h;
   self.two[0]!.ath.root.updateMatrixWorld(true);
   self.two[0]!.ath.headAnchor.getWorldPosition(head);
@@ -226,10 +263,11 @@ const size = () => {
   camera.lookAt(wide ? 0.1 : 0.2, head.y - (wide ? 0.55 : 1.5), -Z);
   camera.updateProjectionMatrix();
 };
+const size = () => (r.setSize(innerWidth, innerHeight, false), framed());
 
 const say = sh.getElementById("say")!;
 const speak = (t: string) => { say.textContent = t; say.style.opacity = t ? "1" : "0"; };
-speak(SAYS.sit[Math.floor(Math.random() * SAYS.sit.length)]!);
+if (!tale) speak(SAYS.sit[Math.floor(Math.random() * SAYS.sit.length)]!);
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, still ? 0 : ms));
 let busy = false, said = 0, cutting = -1;
 const walked = { x: -2.3 };
@@ -247,6 +285,7 @@ async function put(kind: "hair" | "beard", id: string) {
   if (busy || me[kind] === id) return;
   busy = true;
   me[kind] = id;
+  cut = true;
   press();
   speak("");
   await stand(-1.3);
@@ -284,7 +323,8 @@ const faces = await (async () => {
   shot.remove(first.ath.root);
   first.gone();
   const was = me.hair;
-  const out: string[] = [];
+  const out: string[] = [], before = cut;
+  cut = true;
   for (const c of CUTS) {
     // (A picture between two heads, so the game never stands still.)
     await new Promise((ok) => setTimeout(ok, 0));
@@ -303,10 +343,11 @@ const faces = await (async () => {
     out.push(url);
   }
   me.hair = was;
+  cut = before;
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   return out;
 })();
-await dressRoom(scene, [real.g, glass.g], faces);
+await dressRoom(front, [real.g, glass.g], faces);
 const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readonly string[]) => {
   const el = sh.getElementById(id)!;
   for (const [i, c] of list.entries()) {
@@ -319,11 +360,11 @@ const row = (id: string, list: typeof CUTS, kind: "hair" | "beard", art?: readon
     el.append(b);
   }
 };
-const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String(me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
+const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEach((b) => b.setAttribute("aria-pressed", String((cut || !his) && me[b.dataset["kind"] as "hair" | "beard"] === b.dataset["id"])));
 row("cuts", CUTS, "hair", faces);
 row("beards", CHIN, "beard");
 press();
-sh.getElementById("out")!.addEventListener("click", () => out(me));
+sh.getElementById("out")!.addEventListener("click", () => out(cut || !his ? me : undefined));
 
 let drag: number | null = null;
 r.domElement.addEventListener("pointerdown", (e) => (drag = e.clientX));
@@ -331,13 +372,37 @@ addEventListener("pointerup", () => (drag = null), { signal: off.signal });
 addEventListener("pointermove", (e) => { if (drag !== null) (want += ((e.clientX - drag) / innerWidth) * 6), (drag = e.clientX); }, { signal: off.signal });
 addEventListener("resize", size, { signal: off.signal });
 size();
+if (more.soap) {
+  const w = soap();
+  w.to(1);
+  front.add(w.mesh);
+}
 await roomShaders(r, scene, camera, false);
+// A scene of his career first: the room's own buttons come when it is over.
+const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
+const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.transition = "opacity .4s")));
+if (tale) show(false);
+const told = tale ? new CutsTale({
+  over: sh.getElementById("room")!, scene, camera, front: [front, glass.g], people: { you: self.two[0]!, barber: barber.two[0]!, two: two.two[0]!, three: old.two[0]! },
+  barber: (x, z, turn) => (barber.at(x, z, turn), (walked.x = x)), clippers: tools[0]!, cape: (up) => capes.forEach((c) => ((c.visible = up > 0.02), c.scale.set(1, Math.max(0.02, up), 1), (c.position.y = 0.1 + (CAPE - 0.1) * up))), waits: () => void stand(-2.3), sound: roomSound, home: framed,
+}, tale.show, tale.said) : null;
+// (In the glass they do what they do in the room.)
+const inGlass = told ? [self, barber, old, two].map((p) => () => p.two[0]!.ath.bones.forEach((b, i) => { const g = p.two[1]!.ath.bones[i]!; g.quaternion.copy(b.quaternion); g.position.copy(b.position); })) : [];
+let mine = !told;
 cover.gone();
 let last = performance.now();
 const frame = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   spin += (want - spin) * Math.min(1, dt * 10);
+  if (told && !mine) {
+    told.step(dt);
+    if (glass.g.visible) inGlass.forEach((f) => f());
+    if (!told.on) ((mine = true), (want = spin = 0), show(true));
+    r.render(scene, camera);
+    if (!still && !left) requestAnimationFrame(frame);
+    return;
+  }
   self.at(0, Z, Math.PI + spin);
   for (const room of [real, glass]) (room.pole.rotation.y += dt * 1.6, (room.seats[1]!.rotation.y = Math.PI + spin));
   for (const c of capes) c.rotation.y = spin;

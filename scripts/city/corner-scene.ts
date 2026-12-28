@@ -23,6 +23,7 @@ import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
 import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
+import type { Swap } from "./near-far";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
@@ -54,6 +55,7 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
   /** Where the street's plain people stand still (x, z): walking, one goes round them. */
   stood: [number, number][];
+  swaps: Swap[];
   /** Where those who walk are at a moment (x, z). */
   walkers(t: number): [number, number][];
   /** Those who walk, and who else they have to go round. */
@@ -187,18 +189,38 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }
     piece(u, 1, 0, 1);
   };
-  /** Cloth out over a shopfront from the wall line a to b, `out` feet into the street, with a hanging edge. */
+  /** Cloth out over a shopfront from the wall line a to b, `out` feet into the street: full over its frame, sagging between the ribs, a scalloped edge. */
   const awning = (a: V3, b: V3, out: V3, drop: number, uv: UV) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    const n = Math.max(1, Math.round(len / 10));
+    const n = Math.max(1, Math.round(len / 4.6));
+    const far = Math.hypot(out[0], out[2]);
+    const rod = col("#2b3038");
+    /** A point of the cloth: `s` along the front (0 to n), `d` from the wall (0) to the edge (1). */
+    const at3 = (s: number, d: number): V3 => {
+      const p = mid(a, b, s / n);
+      const belly = Math.sin(Math.PI * d) * 0.2 * far * 0.22;
+      const sag = Math.sin(Math.PI * (s - Math.floor(Math.min(s, n - 1e-6)))) * (0.2 + 0.07 * (Math.floor(s) % 3)) * d;
+      return [p[0] + out[0] * d, p[1] - drop * d + belly - sag, p[2] + out[2] * d];
+    };
     for (let i = 0; i < n; i++) {
-      const [p, q] = [mid(a, b, i / n), mid(a, b, (i + 1) / n)];
-      const [p2, q2]: [V3, V3] = [
-        [p[0] + out[0], p[1] - drop, p[2] + out[2]],
-        [q[0] + out[0], q[1] - drop, q[2] + out[2]],
-      ];
-      ROOF.quad(p2, q2, q, p, uv, { cell: 5, k: 1.15 });
-      ROOF.wall([p2[0], p2[1] - 0.8, p2[2]], [q2[0], q2[1] - 0.8, q2[2]], 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
+      const whole = sub(uv, (i % 2) * 0.5, (i % 2) * 0.5 + 0.5, 0, 1);
+      for (let u = 0; u < 4; u++) {
+        const [s0, s1] = [i + u / 4, i + (u + 1) / 4];
+        const strip = sub(whole, u / 4, (u + 1) / 4, 0, 1);
+        for (let v = 0; v < 3; v++) {
+          const [d0, d1] = [v / 3, (v + 1) / 3];
+          ROOF.quad(at3(s0, d1), at3(s1, d1), at3(s1, d0), at3(s0, d0), sub(strip, 0, 1, 1 - d1, 1 - d0), { cell: 9, k: 1.2 - 0.09 * v });
+        }
+        const [p, q] = [at3(s0, 1), at3(s1, 1)];
+        const hang = (k: number) => 0.55 + 0.4 * Math.sin((Math.PI * k) / 4);
+        ROOF.quad([p[0], p[1] - hang(u), p[2]], [q[0], q[1] - hang(u + 1), q[2]], q, p, sub(strip, 0, 1, 0.55, 1), { cell: 9, sway: [0.03, 0.03] });
+      }
+    }
+    // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
+    for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
+    for (let i = 0; i <= n; i += 2) {
+      const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
+      bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
     H.blocks.push({ x0: Math.min(a[0], a[0] + out[0], b[0]), x1: Math.max(a[0], a[0] + out[0], b[0]), y0: a[1] - drop, y1: a[1], z0: Math.min(a[2], b[2], a[2] + out[2]), z1: Math.max(a[2], b[2], a[2] + out[2]) });
   };
@@ -239,31 +261,51 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }
   };
   const pits: [number, number][] = [];
-  /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
+  /** A palm: a trunk ringed and scaled with old leaf stumps, and a head of folded leaves the wind moves, the light coming through them. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const bark = col("#b0906c");
+    const barks = [col("#a9885f"), col("#8d6e4d"), col("#bd9c73"), col("#7c6042")];
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 11; i++) {
-      // (Ring over ring, each a little wider at its top, as old leaf stumps lie.)
-      const r = 0.56 - i * 0.025;
-      bar(at2(i / 11), at2((i + 1) / 11), r * 0.86, i % 2 ? bark : col("#9a7b5c"), r * 1.08);
+    const rings = Math.round(h / 1.5);
+    for (let i = 0; i < rings; i++) {
+      const r = 0.58 - (i / rings) * 0.28;
+      const [a, b] = [at2(i / rings), at2((i + 1) / rings)];
+      bar(a, b, r * 0.82, barks[(i * 3 + 1) % 4]!, r * 1.06);
+      // (The stumps: little tongues standing off the ring's lip, turned a bit from the ring below.)
+      for (let j = 0; j < 6; j++) {
+        const an = (j / 6) * TAU + i * 0.55 + rnd() * 0.3;
+        const [ox, oz] = [Math.cos(an), Math.sin(an)];
+        bar([b[0] + ox * r * 0.9, b[1] - 0.45, b[2] + oz * r * 0.9], [b[0] + ox * r * 1.3, b[1] + 0.12 + rnd() * 0.2, b[2] + oz * r * 1.3], 0.13, barks[(i + j) % 4]!, 0.02);
+      }
     }
-    bar([x, 0.3, z], at2(0.045), 0.85, col("#8d7054"), 0.56);
-    ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
-    const n = 11;
+    bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56);
+    ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
+    for (let j = 0; j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
+    const n = 15;
     for (let i = 0; i < n; i++) {
       const an = (i / n) * TAU + rnd() * 0.4;
-      const len = 10 + rnd() * 4;
+      // (Young ones stand up and are pale; old ones hang, and the oldest are straw.)
+      const age = i % 5 === 4 ? 2 : i % 3 === 0 ? 0 : 1;
+      const len = (age === 0 ? 8.5 : 10.5) + rnd() * 3.5;
       const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
-      const w = new THREE.Vector3().crossVectors(dir, up).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
-      const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.5) * len * 0.62, 0));
-      const young = i % 3 === 0;
-      const tint = c3((young ? 1.45 : 0.85) + rnd() * 0.3, (young ? 1.35 : 0.95) + rnd() * 0.25, 0.7 + rnd() * 0.3);
-      for (let k = 0; k < 3; k++) {
-        const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
-        C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
+      const side = new THREE.Vector3().crossVectors(dir, up).normalize();
+      const rise = age === 0 ? 1.05 + rnd() * 0.3 : age === 1 ? 0.55 + rnd() * 0.45 : 0.05;
+      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.45) * len * 0.62, 0));
+      const tint = age === 2 ? c3(2.1, 1.25, 0.55) : age === 0 ? c3(1.9 + rnd() * 0.4, 1.75 + rnd() * 0.3, 0.75) : c3(0.95 + rnd() * 0.45, 1.05 + rnd() * 0.35, 0.65 + rnd() * 0.3);
+      const parts = 4;
+      for (let k = 0; k < parts; k++) {
+        const [p, q] = [sp(k / parts), sp((k + 1) / parts)];
+        const sway: [number, number] = [0.11 * k, 0.11 * (k + 1)];
+        // (Folded along its spine like a roof: one half takes the light, the other shines through.)
+        for (const s of [-1, 1]) {
+          const wing = side.clone().multiplyScalar(s * 2.35).add(new THREE.Vector3(0, -1.0, 0));
+          const half = sub(K.frond, k / parts, (k + 1) / parts, s < 0 ? 0 : 0.5, s < 0 ? 0.5 : 1);
+          const spine: [V3, V3] = [[p.x, p.y, p.z], [q.x, q.y, q.z]];
+          const edge: [V3, V3] = [[p.x + wing.x, p.y + wing.y, p.z + wing.z], [q.x + wing.x, q.y + wing.y, q.z + wing.z]];
+          const t = s < 0 ? tint : tint.clone().multiply(c3(1.35, 1.3, 0.8));
+          if (s < 0) C.quad(edge[0], edge[1], spine[1], spine[0], half, { tint: t, cell: 99, sway });
+          else C.quad(spine[0], spine[1], edge[1], edge[0], half, { tint: t, cell: 99, sway });
+        }
       }
     }
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
@@ -535,14 +577,34 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // A bench outside it, a balcony slab or two above.
   const seat = (x0: number, x1: number, z0: number, z1: number, backX: number) => {
-    box(x0, x1, 1.5, 1.7, z0, z1, col("#9a6a48"));
-    box(backX - 0.1, backX + 0.1, 1.7, 3.3, z0, z1, col("#9a6a48"));
-    for (const z of [z0 + 0.4, z1 - 0.4]) box(x0 + 0.1, x1 - 0.1, 0.5, 1.5, z - 0.12, z + 0.12, col("#2b2f36"));
+    const woods = [col("#b07c52"), col("#9a6a48"), col("#a87450"), col("#8d5f40")];
+    const iron = col("#2b2f36");
+    // (Slats with their edges rounded off, no two the same brown.)
+    const w = (x1 - x0) / 4;
+    for (let i = 0; i < 4; i++) box(x0 + i * w + 0.03, x0 + (i + 1) * w - 0.03, 1.55, 1.72, z0, z1, woods[(i + Math.abs(Math.round(z0))) % 4]!);
+    const lean = backX < (x0 + x1) / 2 ? -1 : 1;
+    for (let i = 0; i < 3; i++) box(backX + lean * i * 0.07 - 0.08, backX + lean * i * 0.07 + 0.08, 2.05 + i * 0.47, 2.42 + i * 0.47, z0, z1, woods[(i + 2) % 4]!);
+    for (const z of [z0 + 0.45, z1 - 0.45]) {
+      for (const [lx, to] of [[x0 + 0.2, x0 + 0.05], [x1 - 0.2, x1 - 0.05]] as const) bar([to, 0.5, z], [lx, 1.55, z], 0.09, iron, 0.07);
+      bar([x0 + 0.1, 1.45, z], [x1 - 0.1, 1.45, z], 0.07, iron);
+      bar([backX - lean * 0.06, 1.5, z], [backX + lean * 0.22, 3.4, z], 0.07, iron);
+      const front = lean < 0 ? x1 - 0.15 : x0 + 0.15;
+      bar([front, 1.7, z], [front, 2.35, z], 0.06, iron);
+      bar([front, 2.35, z], [backX, 2.45, z], 0.075, woods[1]!);
+    }
   };
   seat(-23.3, -21.7, -53, -47, -23.3);
   seat(-14.4, -12.8, -25, -19, -12.8);
-  box(-13.6, -12.4, 0.5, 3.3, -12.4, -11.2, col("#2f5a4a"));
-  box(-13.7, -12.3, 3.3, 3.5, -12.5, -11.1, col("#23302f"));
+  // The green cabinet: a plinth, a body with its corners eased, a door let into it with a handle and slots, a capped lid.
+  {
+    const [green, deep] = [col("#2f5a4a"), col("#23302f")];
+    box(-13.65, -12.35, 0.5, 0.72, -12.45, -11.15, col("#8d8a84"));
+    T.add(chunk(1.2, 2.55, 1.2, 0.16), green, at(-13, 2.0, -11.8));
+    T.add(chunk(0.08, 2.1, 0.92, 0.03), col("#386b59"), at(-12.39, 1.98, -11.8));
+    for (let i = 0; i < 4; i++) box(-12.37, -12.33, 2.55 + i * 0.13, 2.61 + i * 0.13, -12.12, -11.48, deep);
+    box(-12.37, -12.28, 1.7, 2.05, -11.52, -11.44, col("#c9cdd2"));
+    T.add(chunk(1.42, 0.22, 1.42, 0.1), deep, at(-13, 3.38, -11.8));
+  }
   await rest();
   // A hydrant, and the busker's crate at the corner.
   tube(-12.9, 14, 0.5, 2.4, 0.36, 0.3, col("#e8735a"));
@@ -995,9 +1057,12 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (pose !== 1) casters.push({ pole: [x, z], h: 5.6 * size, r: 0.75 });
   };
   const spots: Spot[] = [];
+  /** The same ones, for whoever comes near to be made in full (near-far.ts). */
+  const swaps: Swap[] = [];
   for (const [id, x, z, turn, y, pose] of seen) {
     const f = FIGURES.find((q) => q.id === id)!;
     spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}) });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: pose === "carry" });
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
@@ -1026,7 +1091,22 @@ export async function corner(o: CornerOf): Promise<Corner> {
   {
     const [bx, bz] = [-10.6, -37];
     const [tyre, frame] = [col("#20242c"), col("#c8423a")];
-    for (const z of [bz - 1.9, bz + 1.9]) T.add(new THREE.TorusGeometry(1.05, 0.09, 4, 14).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+    for (const z of [bz - 1.9, bz + 1.9]) {
+      T.add(new THREE.TorusGeometry(1.05, 0.11, 7, 28).rotateY(Math.PI / 2), tyre, at(bx, 1.1, z));
+      T.add(new THREE.TorusGeometry(0.93, 0.035, 5, 28).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      for (let i = 0; i < 8; i++) {
+        const an = (i / 8) * Math.PI;
+        bar([bx, 1.1 - Math.sin(an) * 0.92, z - Math.cos(an) * 0.92], [bx, 1.1 + Math.sin(an) * 0.92, z + Math.cos(an) * 0.92], 0.012, col("#aeb4bc"));
+      }
+      T.add(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 10).rotateZ(Math.PI / 2), col("#c9cdd2"), at(bx, 1.1, z));
+      // (A mudguard over it.)
+      for (let i = 0; i < 7; i++) {
+        const [a0, a1] = [0.35 + (i / 7) * 2.4, 0.35 + ((i + 1) / 7) * 2.4];
+        bar([bx, 1.1 + Math.sin(a0) * 1.25, z + Math.cos(a0) * 1.25], [bx, 1.1 + Math.sin(a1) * 1.25, z + Math.cos(a1) * 1.25], 0.1, frame);
+      }
+    }
+    T.add(new THREE.TorusGeometry(0.34, 0.05, 5, 16).rotateY(Math.PI / 2), col("#c9cdd2"), at(bx + 0.14, 1.2, bz + 0.2));
+    bar([bx + 0.18, 1.2, bz + 0.2], [bx + 0.3, 0.8, bz + 0.45], 0.05, tyre);
     bar([bx, 1.1, bz + 1.9], [bx, 2.6, bz + 0.5], 0.07, frame);
     bar([bx, 2.6, bz + 0.5], [bx, 2.5, bz - 1.1], 0.07, frame);
     bar([bx, 2.5, bz - 1.1], [bx, 1.1, bz - 1.9], 0.07, frame);
@@ -1036,7 +1116,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     bar([bx, 2.5, bz - 1.1], [bx, 3.5, bz - 1.0], 0.05, tyre);
     bar([bx - 0.8, 3.5, bz - 1.0], [bx + 0.8, 3.5, bz - 1.0], 0.05, tyre);
     slab(bx - 0.3, bx + 0.3, 2.8, 3.0, bz + 0.3, bz + 1.1, tyre);
-    slab(bx - 0.85, bx + 0.85, 2.6, 4.3, bz + 1.3, bz + 3.0, col("#c8423a"));
+    T.add(chunk(1.7, 1.7, 1.7, 0.2), col("#c8423a"), at(bx, 3.45, bz + 2.15));
     slab(bx - 0.88, bx + 0.88, 3.3, 3.6, bz + 1.27, bz + 3.03, col("#f0b84a"));
     // (A lid, two straps over it, and the stand's mark: a ball.)
     box(bx - 0.94, bx + 0.94, 4.3, 4.62, bz + 1.22, bz + 3.08, col("#8e2f2a"));
@@ -1045,10 +1125,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
     T.add(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12).rotateX(Math.PI / 2), col("#d9722e"), at(bx, 3.95, bz + 3.08));
     casters.push({ pole: [bx, bz + 2], h: 4.3, r: 1.2 });
     const [sx, sz] = [-10.9, -9];
-    for (const z of [sz - 1.5, sz + 1.5]) T.add(new THREE.TorusGeometry(0.55, 0.14, 4, 12).rotateY(Math.PI / 2), tyre, at(sx, 0.7, z));
-    slab(sx - 0.4, sx + 0.4, 0.8, 1.1, sz - 1.0, sz + 1.2, col("#8fd0cc"));
-    slab(sx - 0.5, sx + 0.5, 1.1, 2.2, sz + 0.5, sz + 1.9, col("#8fd0cc"));
-    slab(sx - 0.45, sx + 0.45, 2.2, 2.5, sz + 0.2, sz + 1.9, tyre);
+    for (const z of [sz - 1.5, sz + 1.5]) {
+      T.add(new THREE.TorusGeometry(0.55, 0.19, 8, 20).rotateY(Math.PI / 2), tyre, at(sx, 0.74, z));
+      T.add(new THREE.CylinderGeometry(0.28, 0.28, 0.36, 12).rotateZ(Math.PI / 2), col("#c9cdd2"), at(sx, 0.74, z));
+    }
+    T.add(chunk(0.82, 0.3, 2.2, 0.12), col("#8fd0cc"), at(sx, 0.96, sz + 0.1));
+    T.add(chunk(1.05, 1.25, 1.55, 0.45), col("#8fd0cc"), at(sx, 1.68, sz + 1.2));
+    T.add(chunk(0.82, 0.32, 1.65, 0.14), tyre, at(sx, 2.38, sz + 1.05));
+    T.add(chunk(0.8, 1.3, 0.34, 0.15), col("#8fd0cc"), at(sx, 1.6, sz - 1.02));
     bar([sx, 0.8, sz - 1.4], [sx, 3.4, sz - 1.0], 0.1, col("#8fd0cc"));
     bar([sx - 0.8, 3.4, sz - 1.0], [sx + 0.8, 3.4, sz - 1.0], 0.05, tyre);
     ball(sx, 2.9, sz - 1.25, 0.24, paleBulb, { glow: c3(5, 4.4, 3), dayGlow: paleBulb }, 0);
@@ -1090,6 +1174,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
   for (const [i, list] of sets) {
     const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, rest);
     group.add(figs.group);
+    list.forEach((sp, k) => {
+      const s = swaps[spots.indexOf(sp)];
+      if (s) (s.figs = figs), (s.i = k);
+    });
     if (o.live)
       list.forEach((sp, k) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -1144,7 +1232,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const groundLight = { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
+  const groundLight = { n: u.n, t: u.t, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
   group.add(
     await ground(
       {
@@ -1376,6 +1464,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + Object.keys(MORE_AT).length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
+    swaps,
     stood,
   };
 }

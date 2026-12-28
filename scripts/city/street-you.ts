@@ -7,6 +7,7 @@ import { Athlete, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { shadowOf } from "./corner-scene";
+import { finish } from "./people-finish";
 import { Body } from "./you-body";
 
 export interface You {
@@ -27,6 +28,7 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
   const a = new Athlete(6.5, ap.build, "arcade", true);
   const man = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(WEAR), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
   keep({ dispose: () => man.dispose() });
+  finish(a.root);
   const body = new Body(a);
   const dark = shadowOf(0, 0, night, keep);
   return {

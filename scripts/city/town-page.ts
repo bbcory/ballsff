@@ -79,7 +79,7 @@ const getHoops = () =>
 // (Hoops Street first: it says when the football side stands.)
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
-// (Waited for under the cover. A download that hangs must not shut the town for good: 12 s in it opens with what it has.)
+// (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
 await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
 over.lift();
 times["coral"] = Math.round(performance.now() - t0);
