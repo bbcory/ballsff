@@ -135,7 +135,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     choices: [
       pick("why", "\"Then why's he point at the wing?\"", [dez("Man, six years. I quit arguing with him.")], [near(1, DEZ)]),
       pick("show", "\"All right, show me.\"", [narr("He gets up real slow. You're watching his knees, and he's already in the corner."), dez("It's the knees. Everybody watches the knees.")], [near(2, DEZ), note("dez-showed")]),
-      pick("fine", "\"I got it, thanks.\"", [dez("Oh, you got it."), narr("He sits back down."), dez("I'll let 'em know it went great.")], [rate(1, DEZ)]),
+      pick("fine", "\"I got it, thanks.\"", [dez("Oh, there you go."), narr("He drops back into his seat."), dez("I'll let 'em know it went great.")], [rate(1, DEZ)]),
     ],
   }),
   scene("night", "opening-star", "faceoff", "before-game", all(opener, star, seen("chair.good-stall")), {
@@ -224,7 +224,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
     choices: [
       pick("alright", "\"I think I did all right.\"", [say(CHAIR2, "See? He did all right!"), say(CHAIR3, "\"All right,\" he says. Somebody write that down."), narr("And the barber writes it on the mirror in soap.")], [note("soap")]),
-      pick("hard", "\"It's way harder than I thought.\"", [narr("The clippers shut off."), say(BARBER, "Yeah, man. Course it is."), narr("Nobody argues for a good while."), say(CHAIR3, "Well, at least he said it. Most of 'em won't.")], [near(2, LOU)]),
+      pick("hard", "\"It's way harder than I thought.\"", [narr("The clippers stop."), say(BARBER, "Yeah, man. Course it is."), narr("Nobody argues for a while."), say(CHAIR3, "Well, at least he said it. Most of 'em won't.")], [near(2, LOU)]),
       pick("cut", "\"Is anybody gonna cut my hair?\"", [say(BARBER, "Thank you! Somebody finally remembers I work here."), narr("He turns your head with one finger.")], [near(1, LOU)]),
     ],
   }),
@@ -484,7 +484,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     lines: [...first("how",
       dez("Good shot. I'd have liked to take that one.", (n) => !!n.last?.won && stat(n, "lastMine") === 1),
       dez("Now that was foolish.", (n) => !!n.last?.won && stat(n, "dzLast") === 1),
-      dez("Good. That's a good one to finish a year on.", (n) => !!n.last?.won),
+      dez("Good. That's a nice one to end a year on.", (n) => !!n.last?.won),
       narr("He sits in the chair by the door, still in his uniform, till they turn the lights halfway down."))],
   }),
   scene("office", "exit", "talk", "between", all(over), {

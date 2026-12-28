@@ -129,8 +129,8 @@ const quickOne: Moment = {
   id: "nba.bell.quick-one", thread: T, kind: "phone", when: "after-game", stage: HS, title: "The Ledger is calling",
   if: inWeek(2),
   lines: first("ask",
-    say(PRUITT, (n) => `Real quick. ${B(n)} had ${his(n, 2)} and you had ${pts(n, 2)}. People are asking if that first game was the real you.`, (n) => pts(n, 2) < 10),
-    say(PRUITT, (n) => `Real quick, for tomorrow's paper. ${B(n)} had ${his(n, 2)} and you had ${pts(n, 2)}. Would you say you two are the same kind of player?`)),
+    say(PRUITT, (n) => `Real quick. ${B(n)} had ${his(n, 2)}. You had ${pts(n, 2)}. People are asking if that first game was the real you.`, (n) => pts(n, 2) < 10),
+    say(PRUITT, (n) => `Real quick, for tomorrow's paper. ${B(n)} had ${his(n, 2)}. You had ${pts(n, 2)}. Would you say you two are the same kind of player?`)),
   choices: [
     pick("after", "\"Ask me after we play 'em again.\"", [
       say(PRUITT, "Come on, that's not a quote."), act((n) => `The next day's paper has a big picture of ${B(n)}. You're not in it.`), tays("youre not even in it. cant tell if that was smart or sad"),
