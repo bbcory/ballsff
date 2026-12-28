@@ -57,7 +57,8 @@ export class ParkWords {
       if (s.k >= 0) this.everPlayed = true;
     }
     if (was && !s.over) {
-      if (s.round !== was.round && s.round > 1) {
+      // (A later round on the same phone is that phone keeping the game: nobody dropped and nothing moved.)
+      if (s.round !== was.round && s.round > 1 && s.host !== was.host) {
         // (Somebody who put the app away, paused or left said so himself: he "stepped away", his phone didn't drop.)
         const old = s.away[was.host]
           ? `${this.name(was.host)} stepped away.`
