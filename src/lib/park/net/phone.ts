@@ -582,6 +582,8 @@ export class ParkPhone {
     const leading = this.role === "host" || this.claimAt !== null;
     if (!leading && this.now - this.heardHost > PARK_NET.alive) return rank;
     const mine = leading ? this.following() : this.hostHas;
+    // Equally many on both sides: a phone that is with the maker stays there.
+    if (!leading && has === mine && this.host === this.line[0]) return false;
     if (!(has !== mine ? has > mine : rank)) return false;
     if (t >= this.round) return true;
     if (this.rival && this.rival.t === t && this.rival.h === h)
@@ -622,9 +624,9 @@ export class ParkPhone {
     if (m["y"] !== "P" && m["y"] !== "C") return;
     if (this.isOver) return;
     const has = int(m["f"]) ? m["f"] : 1;
-    // Each on its own (the line of one of the two went): the maker's game counts (tick). Where others already follow the
-    // one who took over, they keep it.
-    if (this.steady && this.role === "host" && t > this.round && has === 1 && this.following() === 1) {
+    // Somebody took the game for himself while a line was gone. Equally many on both sides: the maker's game counts
+    // (tick). Fewer than the maker's side lose by the rule below, and more keep theirs and the maker joins them.
+    if (this.steady && this.role === "host" && t > this.round && has === this.following()) {
       this.claimedBy = t;
       return;
     }

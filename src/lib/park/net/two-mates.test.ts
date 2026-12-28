@@ -132,3 +132,17 @@ describe("the maker's game counts: fifteen seconds gone", () => {
     expect([alone, dropped, r.over, r.same, r.wrong]).toEqual([false, 0, true, true, 0]);
   }, 120_000);
 });
+
+describe("a maker really gone joins the friend's game", () => {
+  it("put away for twenty-five seconds: the friend goes on, and when the maker is back the two play the friend's drive, he running it", () => {
+    for (const seed of [4, 5]) {
+      let alone = false, shared: number[] | null = null;
+      const r = playMates({ seed, ms: 100, lost: 0.03, who: 0, away: [200, 1700], each: (phones) => {
+        const [m, f] = [phones[0]!.game, phones[1]!.game];
+        alone ||= f.view().alone;
+        if (!f.view().alone && alone && !m.view().alone) shared = [m.seat, f.seat];
+      } });
+      expect([alone, shared, r.over, r.same, r.wrong], `seed ${seed}`).toEqual([true, [1, 0], true, true, 0]);
+    }
+  }, 120_000);
+});

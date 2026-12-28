@@ -355,6 +355,54 @@ describe("the link, on a game that only counts", () => {
     });
   });
 
+  describe("four phones: who keeps the game when lines go for fifteen seconds", () => {
+    // Seat 0 made the game. A line that goes, goes for that phone alone: two that are cut can't hear each other either.
+    const cases: { gone: number[]; keeps: "maker" | "others" }[] = [
+      { gone: [1], keeps: "maker" },
+      { gone: [3], keeps: "maker" },
+      { gone: [1, 2], keeps: "maker" },
+      { gone: [2, 3], keeps: "maker" },
+      { gone: [0], keeps: "others" },
+      { gone: [0, 1], keeps: "others" },
+      { gone: [0, 3], keeps: "others" },
+      { gone: [0, 1, 2], keeps: "maker" },
+      // (All four lines gone at once is not here: the three that come back join up first and outvote the maker.)
+    ];
+    for (const { gone, keeps } of cases)
+      it(`${gone.join(" and ")} gone: ${keeps === "maker" ? "the maker's game" : "the larger group's game"}, and its score never goes down`, () => {
+        for (const seed of [5, 6, 7]) {
+          const r = room([0, 1, 2, 3], 75, 0.03, seed);
+          const points = (s: number) => {
+            const p = r.phones.get(s)!;
+            return p.role === "host" ? (p.game as Counter).points : (p.copy as CounterCopy).points;
+          };
+          r.run(12);
+          // Somebody who keeps the game: the maker, or else the first whose line stayed.
+          const kept = keeps === "maker" ? 0 : [1, 2, 3].find((s) => !gone.includes(s))!;
+          let most = 0;
+          let fell = 0;
+          const watch = (seconds: number) => {
+            for (let i = 0; i < seconds * 2; i++) {
+              r.run(0.5);
+              // (A screen that has just changed hands may be a picture behind.)
+              fell = Math.max(fell, most - points(kept));
+              most = Math.max(most, points(kept));
+            }
+          };
+          for (const s of gone) r.line.cut(s, true);
+          watch(15);
+          for (const s of gone) r.line.cut(s, false);
+          watch(5);
+          const hosts = [0, 1, 2, 3].filter((s) => r.phones.get(s)!.role === "host");
+          expect(hosts.length).toBe(1);
+          expect(hosts[0] === 0).toBe(keeps === "maker");
+          for (const s of [0, 1, 2, 3]) expect(r.phones.get(s)!.state().host).toBe(hosts[0]);
+          for (const s of [0, 1, 2, 3]) expect(Math.abs(points(s) - points(hosts[0]!))).toBeLessThanOrEqual(1);
+          expect(fell).toBeLessThanOrEqual(1);
+        }
+      });
+  });
+
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {
     const r = room([0, 1, 2], 75, 0.05);
     r.run(12); // (past the first seconds, where a silent host is given longer)
