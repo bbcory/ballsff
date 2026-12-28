@@ -70,11 +70,11 @@ export const kit: WorldKit<HoopsWorld> = {
   sport: "nba",
   origins: ORIGINS,
 
-  create({ player, seed, year }) {
+  create({ player, seed, year, short }) {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [] };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(short ? { short: true as const } : {}) };
     startHs(w, player);
     return w;
   },
@@ -84,7 +84,7 @@ export const kit: WorldKit<HoopsWorld> = {
     if (w.stage === "hs") {
       const hs = w.hs!;
       const k = hs.games.filter((g) => g.res).length;
-      const when = hs.step === "games" ? `Game ${k + 1} of 5` : hs.step === "visits" ? "Visits" : hs.step === "top3" ? "Top three" : hs.step === "signed" ? "Summer" : "Signing day";
+      const when = hs.step === "games" ? `Game ${k + 1} of ${hs.games.length}` : hs.step === "visits" ? "Visits" : hs.step === "top3" ? "Top three" : hs.step === "signed" ? "Summer" : "Signing day";
       return { ...base, when, team: { name: hs.school, ab: hs.school.slice(0, 4).toUpperCase(), c: hs.c, c2: hs.c2 }, todos: hsTodos(w, p) };
     }
     if (w.stage === "college") {
@@ -118,7 +118,7 @@ export const kit: WorldKit<HoopsWorld> = {
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
         const s = o.s;
-        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games[4]!.res![0] > w.hs!.games[4]!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
+        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
         nextYear(w, p, s, 1, log, o.say ? { promise: o.say } : {});
         log.fact("stage", "college", `First day at ${SCHOOLS[s]!.name}`);
       } else if (ok) behind(w);

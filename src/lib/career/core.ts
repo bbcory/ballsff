@@ -107,7 +107,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   // A rating no builder point buys (basketball's feel for the game) has no limit but the scale: experience raises it.
   for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
-  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
+  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year, ...(one ? { short: true } : {}) }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
   const begun = (k.tale ?? []).reduce<CareerSave>((s, p) => p.world?.(s, "begin") ?? s, { ...save, storyMode: "light" });

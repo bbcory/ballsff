@@ -83,7 +83,7 @@ function open(w: NflWorld, s: CareerSave, name: string, value: Say, facts: Fact[
     case "friend.sit": {
       const g = hs?.run.games.find((x) => !x.res);
       // (Only the fourth game: an answer that comes later than that comes too late.)
-      if (!g || hs!.run.games.indexOf(g) !== 3) return false;
+      if (!g || hs!.run.games.indexOf(g) !== (w.short ? 1 : 3)) return false;
       t.sit = { g: g.id, series: Number(value ?? 0) };
       return true;
     }

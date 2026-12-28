@@ -638,7 +638,8 @@ export interface WorldKit<W = unknown> {
   /** Backgrounds to pick at creation. */
   origins: { id: string; name: string; note: string }[];
   /** `year` = the fall his senior year of high school starts (`startYear`). The real league's year is never shifted or relabeled to fit him. */
-  create(input: { player: CareerPlayer; seed: number; year: number }): W;
+  /** `short` (arcade): the short school, two high school games and one college season before the draft is open. */
+  create(input: { player: CareerPlayer; seed: number; year: number; short?: boolean }): W;
   now(w: W, p: CareerPlayer): Now;
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
   act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number; /** The week's answers do what they say, in what he is shown (week.ts). */ show?: boolean }): Step<W>;

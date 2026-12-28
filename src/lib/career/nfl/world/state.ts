@@ -191,6 +191,8 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
+  short?: true;
   /** Where each rotating line is up to (run.ts turn). */
   said?: Record<string, number>;
   v: number;

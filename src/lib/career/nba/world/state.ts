@@ -162,6 +162,8 @@ export interface ProState {
 }
 
 export interface HoopsWorld {
+  /** Made with the short school (arcade): two high school games, and the story goes on at the draft. */
+  short?: true;
   v: 1;
   seed: number;
   /** The season's year (it ends in it), the same year the league is in. */

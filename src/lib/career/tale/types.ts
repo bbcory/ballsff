@@ -81,6 +81,8 @@ export interface Moment {
   thread: string;
   kind: "talk" | "phone" | "headline" | "faceoff" | "moment";
   when: "before-game" | "after-game" | "between" | "event";
+  /** When it plays in the short school instead, where two games leave no room for it at `when`. */
+  short?: "between";
   stage: Stage[];
   place?: Place;
   title?: string | ((n: TaleNow) => string);

@@ -17,6 +17,7 @@ import { STARTERS_AT, promisedAt, spotAt } from "./college";
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 export const HS_GAMES = 5;
+export const SHORT_HS_GAMES = 2;
 export const MAX_VISITS = 2;
 
 export interface Origin {
@@ -77,11 +78,12 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const team = hsTeam(rng, p.town || "Central");
   const str = o.team;
   const games: SchedGame[] = [];
-  for (let i = 0; i < HS_GAMES; i++) {
-    // (Nobody twice in five games.)
+  const count = w.short ? SHORT_HS_GAMES : HS_GAMES;
+  for (let i = 0; i < count; i++) {
+    // (Nobody twice in a season.)
     let vs = otherHs(rng, p.town);
     for (let k = 0; k < 8 && (vs.name === team.name || games.some((g) => g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town);
-    const last = i === HS_GAMES - 1;
+    const last = i === count - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }
   // Stars start from how good he is now (most seniors sit 57 to 63): a five-star has to be earned on the field.
@@ -130,8 +132,9 @@ export function campSeen(w: NflWorld, hs: HsState, p: CareerPlayer, facts: Fact[
 }
 
 /** Stars after a game: a big night moves the needle, a bad one pulls it back. */
-export function starsAfter(stars: number, grade: number): number {
-  return clamp(stars + clamp((grade - 60) / 110, -0.14, 0.24), 2, 5);
+export function starsAfter(stars: number, grade: number, short = false): number {
+  // (Two games say what five did: each counts for more.)
+  return clamp(stars + clamp((grade - 60) / 110, -0.14, 0.24) * (short ? 2.5 : 1), 2, 5);
 }
 
 export const starsShown = (stars: number) => clamp(Math.round(stars), 2, 5);
@@ -144,8 +147,9 @@ export function hsTodos(w: NflWorld): Todo[] {
   if (i >= 0) {
     const g = run.games[i] as SchedGame;
     const out: Todo[] = [];
-    // Official visits sit between games 3 and 5.
-    if (i >= 3 && hs.visits.length < Math.min(MAX_VISITS, i - 2) && hs.offers.length) out.push(visitTodo(hs));
+    // Official visits sit between games 3 and 5 (the short school: between its two).
+    const open = w.short ? i : i - 2;
+    if (hs.visits.length < Math.min(MAX_VISITS, open) && (w.short || i >= 3) && hs.offers.length) out.push(visitTodo(hs));
     if (!run.chose.includes(i)) out.push({ id: `hs:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("hs", w.followers) });
     out.push({ id: g.id, kind: "game", title: `${g.when}: ${g.home ? "vs" : "at"} ${g.vs.name}`, note: scoutsLine(hs) });
     return out;

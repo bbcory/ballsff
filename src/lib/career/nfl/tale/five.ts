@@ -10,7 +10,9 @@ import { all, close, dad, friendAt, has, him, lineWords, mark, mom, names, near,
 
 const coach = says("coach.hs");
 const dunn = says("dunn");
-const hs = (games: number, ...t: Test[]): Test => all((n) => n.games === games && !!W(n).hs, ...t);
+// (The short school plays two of the five: what was written after the first four happens between them, and the fifth is the second.)
+const reached = (n: TaleNow, games: number) => (!W(n).short ? n.games === games : games === 0 ? n.games === 0 : games >= 5 ? n.games === 2 : n.games === 1);
+const hs = (games: number, ...t: Test[]): Test => all((n) => !!W(n).hs && reached(n, games), ...t);
 const promised = has("friend.promised");
 const together = (n: TaleNow) => n.last?.together ?? W(n).tale?.night?.how ?? "middling";
 const badNight: Test = (n) => together(n) === "bad";
@@ -64,7 +66,7 @@ export const FIVE: Moment[] = [
     id: "nfl.friend.anybody-else", thread: "friend.five", kind: "phone", when: "after-game", stage: ["hs"], place: "field", title: (n) => names(n).dunn,
     if: hs(1),
     lines: [
-      dunn((n) => { const l = lineWords(n.last?.stats); return `${names(n).dunn}. Third row. ${l ? `${l} tonight.` : "I saw you tonight."} I'll be back for game three.`; }),
+      dunn((n) => { const l = lineWords(n.last?.stats); return `${names(n).dunn}. Third row. ${l ? `${l} tonight.` : "I saw you tonight."} I'll be back ${W(n).short ? "for rivalry night" : "for game three"}.`; }),
       dunn("Anybody else on that field I ought to be watching?"),
       see((n) => `${names(n).first}, two yards away, has stopped to untie a shoe. It is taking him a very long time.`),
       see((n) => `Without looking up, ${names(n).first} shakes his head once. Not tonight.`, { if: badNight }),
@@ -136,7 +138,7 @@ export const FIVE: Moment[] = [
   },
   {
     // 5. Saturday
-    id: "nfl.friend.saturday", thread: "friend.five", kind: "talk", when: "before-game", stage: ["hs"], place: "field", title: "Saturday",
+    id: "nfl.friend.saturday", thread: "friend.five", kind: "talk", when: "before-game", short: "between", stage: ["hs"], place: "field", title: "Saturday",
     if: hs(2),
     do: [{ world: "saturday" }],
     lines: [

@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
@@ -401,6 +402,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </span>
               </button>
             )}
+            {arcade && (save.world as { short?: true }).short && <Story at={mainStory(save, kit.world.history(save.world), now.stage)} of={`bb-main-story:${save.sport}:${save.slot}:${save.seed}`} />}
             {did && <Practised did={did} />}
             {next ? (
               <section className="cr-next">
@@ -624,6 +626,29 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** The main story: how far he is, and the chapter. Said as new when it has just moved. */
+function Story({ at, of }: { at: MainStory; of: string }) {
+  // (What it said last time, so a chapter that has just closed is said as one.)
+  const [was] = useState(() => Number(localStorage.getItem(of) ?? at.pct));
+  useEffect(() => localStorage.setItem(of, String(at.pct)), [of, at.pct]);
+  return (
+    <section className="rx-panel relative z-[2] mt-3 p-4" aria-label="Main story">
+      <p className="flex items-baseline justify-between gap-3">
+        <b className="font-display text-[1.5rem] leading-none">Main story</b>
+        <b className="font-display text-[1.5rem] leading-none tabular-nums text-primary">{at.pct}%</b>
+      </p>
+      <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={at.pct}>
+        <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${at.pct}%` }} />
+      </span>
+      <p className="mt-2 text-[15px] leading-snug">
+        {at.pct > was ? "Chapter done. Now: " : ""}
+        {at.chapter}
+        {at.waits ? `. ${at.waits}` : ""}
+      </p>
+    </section>
   );
 }
 
