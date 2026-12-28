@@ -442,6 +442,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     picture?.resize(r);
     for (const f of places) f(!wide);
   };
+  // (For the measurements: how many are still as they were before the hour turned.)
+  Object.assign(window, { LATE: () => place.comings.late(daylight.n.value > 0.5), HOUR: () => clock.hour });
   const shades = new Shades(street), spot = new THREE.Vector3();
   keep({ dispose: () => shades.gone() });
   const draw = () => {

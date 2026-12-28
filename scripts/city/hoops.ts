@@ -68,7 +68,9 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.
   const rings = (WALK ? street.doors : []).map((door) => {
-    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(3.6, 2.3, 0.6) : new THREE.Color(1.5, 0.95, 0.2), transparent: true, opacity: 0.7, depthWrite: false })));
+    const gold = new THREE.Mesh(own(new THREE.RingGeometry(2.4, 3.2, 40).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false })));
+    const shine = () => void gold.material.color.setRGB(1.5, 0.95, 0.2).lerp(new THREE.Color(3.6, 2.3, 0.6), daylight.n.value);
+    shine(), daylight.told.add(shine), own({ dispose: () => void daylight.told.delete(shine) });
     gold.position.set(door.x, street.y(door.x, door.z) + 0.12, door.z);
     scene.add(gold);
     return { door, gold };
@@ -263,38 +265,8 @@ if (town.on) {
   };
 }
 if (town.on)
-  town.turned = async () => {
-    while (building) await new Promise((ok) => setTimeout(ok, 30));
-    if (night === town.night || town.at !== "coral") return;
-    night = !!town.night;
-    // (What stands there is of the old hour: gone, and the same part again. Nobody can cross over meanwhile.)
-    const part = beside;
-    if (part === "hoops") {
-      building = "street";
-      const old = now;
-      let since = performance.now();
-      const s = await stand("street", async () => {
-        if (performance.now() - since < 5) return;
-        await new Promise((ok) => requestAnimationFrame(ok));
-        since = performance.now();
-      });
-      await r.compileAsync(s.scene, cam);
-      await new Promise((ok) => requestAnimationFrame(ok));
-      s.place.tick(num("t", 40));
-      seen(s);
-      now = s;
-      old.gone();
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    } else {
-      // (The football side: let go here, built again when he walks toward it.)
-      building = "street";
-      town.field?.gone();
-      await town.field?.build(async () => void (await new Promise((ok) => requestAnimationFrame(ok))));
-      if (town.at === "coral") town.draw?.();
-      building = null;
-    }
-  };
+  // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
+  town.turned = async () => void (night = !!town.night);
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
