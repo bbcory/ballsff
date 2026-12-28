@@ -1,23 +1,21 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { goesOut } from "./drip-shop";
-import { AT, HOME_GROUND, HOME_IN, STANDS, tappedThing } from "./his-walk";
+import { DEEP, HOME_IN, groundOf, tappedSpot } from "./his-walk";
 import { free, walk } from "./walk-map";
 
 describe("YOUR PLACE walked in", () => {
-  it("lets him come in, stand by each piece and leave by the door", () => {
-    expect(free(HOME_IN[0], HOME_IN[1], [], HOME_GROUND)).toBe(true);
-    for (const [x] of AT) expect(free(x, -11, [], HOME_GROUND)).toBe(true);
-    const [x, z] = walk(0, -1.4, 0, 1.6, [], { side: 0 }, HOME_GROUND);
+  const ground = groundOf({ bounds: { x0: -10.4, x1: 10.4, z0: -8.4, z1: 8.4 }, boxes: [{ x0: 9.6, x1: 11, z0: -4.5, z1: 2.5 }] });
+  it("lets him come in, is stopped by its furniture, and is left by the door", () => {
+    expect(free(HOME_IN[0], HOME_IN[1], [], ground)).toBe(true);
+    expect(free(10, -10, [], ground)).toBe(false);
+    const [x, z] = walk(0, -1.4, 0, 1.6, [], { side: 0 }, ground);
     expect(goesOut(x, z, 0, true)).toBe(true);
   });
-  it("has two places for a second person, clear of everything", () => {
-    for (const [x, z] of STANDS) expect(free(x, z, [], HOME_GROUND)).toBe(true);
-  });
   it("finds the thing a tap points at, and nothing beside it", () => {
-    const piece = { things: [{ x: 0, y: 2, w: 2, h: 2, says: ["Cup", "1"] as [string, string] }] };
-    const from = new THREE.Vector3(0, 8, 10), ray = (to: [number, number, number]) => new THREE.Ray(from, new THREE.Vector3(...to).sub(from).normalize());
-    expect(tappedThing(ray([0, 2, -13]), [piece], [{ x: 0, y: 0, z: -13.8 }])?.says[0]).toBe("Cup");
-    expect(tappedThing(ray([4, 2, -13]), [piece], [{ x: 0, y: 0, z: -13.8 }])).toBeNull();
+    const window_ = { x: 6.7, y: 5.4, z: -6.4 }, from = new THREE.Vector3(0, 9.4, DEEP + 12.6);
+    const ray = (to: [number, number, number]) => new THREE.Ray(from, new THREE.Vector3(...to).sub(from).normalize());
+    expect(tappedSpot(ray([6.7, 5.4, -9]), [window_])).toBe(window_);
+    expect(tappedSpot(ray([0, 5.4, -9]), [window_])).toBeNull();
   });
 });

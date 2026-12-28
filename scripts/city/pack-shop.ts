@@ -112,7 +112,7 @@ export function packShop(host: HTMLElement): () => void {
     cam.position.set(0, 7.4, 13.5);
     cam.lookAt(0, 5.2, 0);
     // (The eye's level sits near the top of the screen: the shop above, the counter under the cards.)
-    cam.setViewOffset(w, h, 0, h * (h > w ? 0.24 : 0.27), w, h);
+    cam.setViewOffset(w, h, 0, h * (h > w ? 0.16 : 0.11), w, h);
     if (man) man.ath.root.position.x = -Math.min(7.2, (w / h) * 3.4);
     draw();
   };

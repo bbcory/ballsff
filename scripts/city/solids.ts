@@ -59,8 +59,10 @@ export class Ground2 {
     // ... and its middle, for a flat lid at bench height.
     const xs = f.map((p) => p[0]),
       zs = f.map((p) => p[2]);
-    for (let z = Math.floor(Math.min(...zs) / CELL) * CELL + CELL / 2; z <= Math.max(...zs); z += CELL)
-      for (let x = Math.floor(Math.min(...xs) / CELL) * CELL + CELL / 2; x <= Math.max(...xs); x += CELL) {
+    // (Only the squares of this ground: a far hill's face is hundreds of feet wide, and going over all of it held one picture 0.2 s.)
+    const A = this.area;
+    for (let z = Math.floor(Math.max(A.z0, Math.min(...zs)) / CELL) * CELL + CELL / 2; z <= Math.min(A.z1 + CELL, Math.max(...zs)); z += CELL)
+      for (let x = Math.floor(Math.max(A.x0, Math.min(...xs)) / CELL) * CELL + CELL / 2; x <= Math.min(A.x1 + CELL, Math.max(...xs)); x += CELL) {
         let inside = false;
         for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
           const p = f[i]!,
@@ -100,16 +102,23 @@ const solid = (m: THREE.Material): boolean =>
 
 /** Everything standing under `root`, onto the ground. */
 export function standing(root: THREE.Object3D, ground: Ground2): void {
+  const steps = standingSteps(root, ground);
+  while (!steps.next().done);
+}
+/** The same a few thousand faces at a time. */
+function* standingSteps(root: THREE.Object3D, ground: Ground2): Generator<void, void> {
+  const meshes: (THREE.InstancedMesh & THREE.SkinnedMesh)[] = [];
+  let since = 0;
   root.updateMatrixWorld(true);
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
     one = new THREE.Matrix4(),
     all = new THREE.Matrix4();
-  root.traverseVisible((o) => {
-    const mesh = o as THREE.InstancedMesh & THREE.SkinnedMesh;
-    if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes['aWho']) return;
+  root.traverseVisible((o) => void meshes.push(o as THREE.InstancedMesh & THREE.SkinnedMesh));
+  for (const mesh of meshes) {
+    if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes['aWho']) continue;
     const m = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
     const pos = mesh.geometry.attributes['position'];
-    if (!pos || !(mesh.userData['stands'] || solid(m))) return;
+    if (!pos || !(mesh.userData['stands'] || solid(m))) continue;
     const ix = mesh.geometry.index;
     const n = ix ? ix.count : pos.count;
     for (let k = 0; k < (mesh.isInstancedMesh ? mesh.count : 1); k++) {
@@ -121,16 +130,26 @@ export function standing(root: THREE.Object3D, ground: Ground2): void {
       for (let i = 0; i + 2 < n; i += 3) {
         for (let c = 0; c < 3; c++) v[c]!.fromBufferAttribute(pos as THREE.BufferAttribute, ix ? ix.getX(i + c) : i + c).applyMatrix4(all);
         ground.face([v[0]!.x, v[0]!.y, v[0]!.z], [v[1]!.x, v[1]!.y, v[1]!.z], [v[2]!.x, v[2]!.y, v[2]!.z]);
+        if (++since >= 16) (since = 0), yield;
       }
     }
-  });
+  }
 }
 
 /** A street's barriers become what stands under `root`, in place of whatever was written down. */
 export function takeSolids(root: THREE.Object3D, ground: Ground): void {
+  const steps = solidsSteps(root, ground);
+  while (!steps.next().done);
+}
+/** The same with a `rest` between its pieces: for a street that is built while another is walked in. */
+export async function takeSolidsSoft(root: THREE.Object3D, ground: Ground, rest: () => Promise<void> | void): Promise<void> {
+  const steps = solidsSteps(root, ground);
+  while (!steps.next().done) await rest();
+}
+function* solidsSteps(root: THREE.Object3D, ground: Ground): Generator<void, void> {
   const b = ground.bounds;
   const g = new Ground2({ x0: b.x0 - 2, x1: b.x1 + 2, z0: b.z0 - 2, z1: b.z1 + 2 });
-  standing(root, g);
+  yield* standingSteps(root, g);
   const boxes = ground.boxes as Box2[];
   boxes.splice(0, boxes.length, ...g.boxes());
   // (For the check that walks them: BB Players/webkit-test/reach.ts.)

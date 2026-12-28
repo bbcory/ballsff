@@ -133,57 +133,98 @@ export function things({ slab, bar, ball }: Shapes) {
 }
 
 /** Field Street: a tailgate by the cars, the team's gear along the long wall, green along the Lot's fence. */
-export function fieldThings(s: Shapes) {
+export async function fieldThings(s: Shapes, rest: () => Promise<void> | void = () => undefined) {
   const t = things(s);
   // The tailgate, at the mouth of the cars' lot.
+  await rest();
   t.chair(-21.6, -35, 1, "#c8503f");
+  await rest();
   t.chair(-21.2, -40.5, 1);
+  await rest();
   t.cooler(-18.6, -38);
+  await rest();
   t.grill(-21, -46);
+  await rest();
   t.cooler(-20.4, -50, TEAL);
+  await rest();
   t.football(-18.6, 1.95, -38);
   // By the houses: their green, a bike, the wash of the whole team.
+  await rest();
   t.planter(-22.6, 6, 6);
+  await rest();
   t.bike(-22.8, -8);
+  await rest();
   t.jerseys(-22.8, 9.5, -12, -27, ["#c8503f", "#27324f", "#f3e6cc", "#c8503f", "#1f8f95"]);
+  await rest();
   t.planter(-22.6, -26, 4, "#1f6f6b");
+  await rest();
   t.bench(-22.4, -116, 1);
   // The long wall: a sled, cones, somebody's bags, a ball left out.
+  await rest();
   t.planter(22.4, 4, 5);
+  await rest();
   t.sled(21, -10);
+  await rest();
   for (let z = -18; z >= -30; z -= 3) t.cone(19.2 + (z % 2 ? 0.8 : 0), z);
+  await rest();
   t.duffel(22.6, -20);
+  await rest();
   t.duffel(22.4, -24.5, "#c8503f");
+  await rest();
   t.bench(22.6, -34, -1, "#c9cdd2");
+  await rest();
   t.football(19.4, 0.3, -35.5);
+  await rest();
   t.cooler(22.6, -40, "#f0b84a");
+  await rest();
   t.bike(22.8, -48, "#1f8f95");
   // Along the Lot's fence.
+  await rest();
   for (const z of [-62, -86, -96, -144, -156]) t.bush(23.2, z, 1.25);
+  await rest();
   t.planter(22.8, -68, 5);
+  await rest();
   t.bench(22.4, -90, -1);
+  await rest();
   for (const z of [-30, -96]) t.bush(-23, z, 1.2);
 }
 
 /** Hoops Street: balls racked, the wash, seats along the wall, green. */
-export function hoopsThings(s: Shapes) {
+export async function hoopsThings(s: Shapes, rest: () => Promise<void> | void = () => undefined) {
   const t = things(s);
+  await rest();
   t.planter(-22.6, 8, 6);
+  await rest();
   t.bike(-22.8, -2);
+  await rest();
   t.jerseys(-22.8, 9.5, -20, -34, ["#e8803a", "#27324f", "#e8803a", "#f3e6cc", "#e8803a"]);
+  await rest();
   t.bench(-22.4, -28, 1);
+  await rest();
   t.duffel(-21.6, -33.5, "#e8803a");
+  await rest();
   t.rack(-22.4, -44);
+  await rest();
   t.planter(-22.6, -88, 5, "#1f6f6b");
+  await rest();
   t.chair(-21.6, -94, 1, "#c8503f");
+  await rest();
   t.cooler(-19.8, -97);
+  await rest();
   t.planter(22.4, 4, 5);
+  await rest();
   t.rack(22.4, -28);
+  await rest();
   t.bench(22.4, -40, -1);
+  await rest();
   t.basketball(19.8, 0.42, -37);
+  await rest();
   t.bush(22.8, -47, 1.2);
+  await rest();
   t.chair(21.6, -120, -1);
+  await rest();
   t.cooler(21.8, -124, "#f0b84a");
+  await rest();
   t.bike(-22.8, -130, "#f0b84a");
 }
 
