@@ -1165,6 +1165,17 @@ if ( kind == 0 ) {
   // Warm cheeks, nose and ears: one soft tint each.
   float warm = exp( - dot( ( vec3( ax, q.yz ) - vec3( 0.043, 0.921, 0.050 ) ) * vec3( 48.0, 62.0, 30.0 ), ( vec3( ax, q.yz ) - vec3( 0.043, 0.921, 0.050 ) ) * vec3( 48.0, 62.0, 30.0 ) ) ) + 0.7 * exp( - dot( ( q - vec3( 0.0, 0.922, 0.095 ) ) * 75.0, ( q - vec3( 0.0, 0.922, 0.095 ) ) * 75.0 ) ) + 0.6 * ear;
   col *= mix( vec3( 1.0 ), vec3( 1.10, 0.82, 0.76 ), clamp( warm, 0.0, 1.0 ) * ( 0.42 + 0.58 * markK.z ) );
+  // The face's own form, painted so it reads in any light: eye sockets, the bridge and sides of the nose, forehead, cheekbones, chin and jaw.
+  { float x1 = ax - 0.032, y1 = q.y - 0.957, x2 = ax - 0.0115, y2 = q.y - 0.931, x3 = ax - 0.048, y3 = q.y - 0.930;
+    float dark = 0.20 * exp( - x1 * x1 * 3300.0 - y1 * y1 * 30000.0 ) + 0.15 * exp( - x2 * x2 * 60000.0 - y2 * y2 * 5200.0 ) + 0.12 * exp( - pow( ( q.y - 0.878 ) / 0.008, 2.0 ) );
+    float lit_ = 0.17 * exp( - ax * ax * 42000.0 - pow( ( q.y - 0.933 ) / 0.015, 2.0 ) ) + 0.10 * exp( - ax * ax * 900.0 - pow( ( q.y - 0.990 ) / 0.012, 2.0 ) )
+      + 0.11 * exp( - x3 * x3 * 6000.0 - y3 * y3 * 25000.0 ) + 0.10 * exp( - ax * ax * 4000.0 - pow( ( q.y - 0.884 ) / 0.005, 2.0 ) );
+    col *= 1.0 + front * step( 0.866, q.y ) * 1.4 * ( lit_ - dark ); }
+  // Hands: blood at the knuckles and tips, and the fold in each finger.
+  if ( ax > 0.2 && vR.y < 0.66 ) { float g = downArm( vR.xyz );
+    float warm2 = exp( - pow( ( g - 0.040 ) / 0.007, 2.0 ) ) + exp( - pow( ( g - 0.088 ) / 0.012, 2.0 ) );
+    col *= mix( vec3( 1.0 ), vec3( 1.12, 0.88, 0.82 ), clamp( warm2, 0.0, 1.0 ) );
+    col *= 1.0 - 0.22 * exp( - pow( ( g - 0.064 ) / 0.0024, 2.0 ) ); }
   if ( face > 0.0 && markK.x + markK.y > 0.0 ) {
     vec2 c = vec2( q.x, q.y ) * 170.0; vec2 h = vec2( h1( floor( c ) ), h1( floor( c ) + 7.0 ) ); float band = exp( - pow( ( q.y - 0.927 ) / 0.013, 2.0 ) );
     col *= mix( 1.0, 0.66, aa( length( fract( c ) - 0.5 - ( h - 0.5 ) * 0.5 ) - 0.20 ) * step( h.x, markK.x * 0.75 * band ) );
