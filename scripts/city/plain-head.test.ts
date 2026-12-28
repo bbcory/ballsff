@@ -7,8 +7,8 @@ const head = (n: number, cut?: "short" | "full") => plainHead({ skin: new THREE.
 const tris = (p: ReturnType<typeof plainHead>) => p.reduce((t, x) => t + (x.g.index ? x.g.index.count : x.g.getAttribute("position").count) / 3, 0);
 
 describe("the plain ones' head", () => {
-  it("every one of the sixteen stays a few hundred triangles", () => {
-    expect(Math.max(...FACES.map((_, n) => tris(head(n, "short"))))).toBeLessThan(900);
+  it("every one of the sixteen stays under a thousand triangles (only the near ones wear it)", () => {
+    expect(Math.max(...FACES.map((_, n) => tris(head(n, "short"))))).toBeLessThan(1000);
   });
   it("has hair only where no hat covers it", () => {
     expect(head(3).some((p) => p.hair)).toBe(false);

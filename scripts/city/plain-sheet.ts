@@ -34,6 +34,7 @@ who.forEach((look, i) => {
     r.setScissor(x, y, w, h);
     sunPass(r, s, cam, true); // (Without it their paint has no sun maps to read and nothing is drawn.)
     r.render(s, cam);
+    r.render(s, cam); // (Twice: the near head is listed by the first and drawn by the second.)
   };
   const [col, y0] = [i % PER, (rows - 1 - Math.floor(i / PER)) * (H + LOW)];
   shoot(col * W, y0 + LOW, W, H, 5.45 * look.size, 2.5 * look.size);
