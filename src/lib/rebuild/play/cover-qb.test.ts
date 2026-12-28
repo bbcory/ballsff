@@ -68,4 +68,18 @@ describe("ONE ON ONE, he covers, against the quarterback who looks first", () =>
       expect(lost, f).toBeGreaterThan(0.8);
     }
   });
+  it("only staying near his man, without the button, stops some; in somebody's first three balls most", () => {
+    const first = ((o, b, side, l, f) => coverQb(o, b, side, l, f, true)) as typeof coverQb;
+    for (const f of ["B", "C"] as const) {
+      const near = share(cover(f, 0.2, "follows", 100, undefined, 0, make), caught), kind = share(cover(f, 0.2, "follows", 100, undefined, 0, first as unknown as typeof coverOne), caught);
+      expect(near, f).toBeLessThan(0.8);
+      expect(near, f).toBeGreaterThan(share(cover(f, 0.2, "good", 100, undefined, 0, make), caught) + 0.1);
+      expect(kind, f).toBeLessThan(0.45);
+    }
+  });
+  it("thrown away is thrown away: nobody by the side line picks it out of the air", () => {
+    const o = (["B", "C"] as const).flatMap((f) => (["follows", "good"] as const).flatMap((w) => cover(f, 0.9, w, 100, undefined, 0, make) as CoverQb[])).filter((s) => s.thrownAway);
+    expect(o.length).toBeGreaterThan(10);
+    expect(o.filter((s) => caught(s) || s.end?.kind === "picked")).toEqual([]);
+  });
 });

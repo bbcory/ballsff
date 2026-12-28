@@ -11,6 +11,8 @@ export const DEFENDERS = {
   good: { sees: 0.26, bites: 0.2, sd: 0.055, off: 0.3 },
   average: { sees: 0.36, bites: 0.6, sd: 0.1, off: 0.7 },
   random: { sees: 0, bites: 0, sd: 0.3, off: 3 },
+  /** Only the stick toward his man, as he saw him a moment ago: no reading, no button. */
+  follows: { sees: 0.25, bites: 1, sd: 0.3, off: 0 },
 } as const;
 export type Who = keyof typeof DEFENDERS;
 export function cover(f: Feel, level: number, who: Who, balls: number, each?: (s: CoverOne) => void, seed0 = 0, /** Who makes a ball (cover-qb.ts has another quarterback). */ make: typeof coverOne = coverOne): CoverOne[] {
@@ -25,7 +27,10 @@ export function cover(f: Feel, level: number, who: Who, balls: number, each?: (s
       const m = s.me, w = s.wr, b = s.free.ball, W = s.way;
       seen.push({ t: s.t, x: w.x, y: w.y, vx: w.vx, vy: w.vy });
       const to = (x: number, y: number) => { const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy); d < 0.25 ? s.run(0, 0) : s.run(dx / d, dy / d); };
-      if (who === "random") {
+      if (who === "follows") {
+        const o = [...seen].reverse().find((q) => q.t <= s.t - T.sees) ?? seen[0]!;
+        if (s.end && !s.carry) s.run(0, 0); else if (s.free.held === m.id) s.run(0, -W); else to(o.x, o.y);
+      } else if (who === "random") {
         if (s.t > till) (till = s.t + 0.25 + r.next() * 0.5), (wild = [r.next() * 2 - 1, r.next() * 2 - 1]);
         s.run(...wild);
         if (!up && s.flying && b && b.aim.t - s.free.t < 0.1 + r.next() * 0.9) (up = true), s.press(r.next() < 0.75 ? "jump" : "dive");
