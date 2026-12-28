@@ -35,7 +35,7 @@ import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
 import { takeSolidsSoft } from "./solids";
-import { STREET } from "./walk-map";
+import { HOOP, NEWS, STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
@@ -767,20 +767,20 @@ export async function corner(o: CornerOf): Promise<Corner> {
   closedEnds({ slab, bar, col, fence, group, keep, night });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (mx: number, z: number, face: number) => {
-    mtube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
-    mbar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
+    mtube(mx, z - face * HOOP.pole, 0, 11.6, HOOP.r, 0.24, steel);
+    mbar([mx, 11.4, z - face * HOOP.pole], [mx, 11.4, z - face * 0.2], 0.16, steel);
     const [l, r]: [V3, V3] = face > 0 ? [[mx - 3, 9.6, z], [mx + 3, 9.6, z]] : [[mx + 3, 9.6, z], [mx - 3, 9.6, z]];
     F.wall(l, r, 3.5, L.board, { cell: 9 });
     T.add(new THREE.TorusGeometry(0.76, 0.06, 5, 14).rotateX(Math.PI / 2), col("#e8532a"), at(mx, 10, z + face * 0.95));
     C.wall([mx - 0.76, 8.5, z + face * 0.95], [mx + 0.76, 8.5, z + face * 0.95], 1.5, K.net, { cell: 9 });
     C.wall([mx, 8.5, z + face * 0.19], [mx, 8.5, z + face * 1.71], 1.5, K.net, { cell: 9 });
-    casters.push({ pole: [mx, z - face * 3.2], h: 11.6, r: 0.35 });
+    casters.push({ pole: [mx, z - face * HOOP.pole], h: 11.6, r: 0.35 });
   };
   hoop(53, cz0 + 5, 1);
   hoop(53, cz1 - 5, -1);
   await rest();
   // The street's own hoop, on the wide pavement by the court: the game the street can see, a ball on its way up.
-  hoop(20, -63, 1);
+  hoop(HOOP.x, HOOP.z, 1);
   ball(20.4, 12.4, -60.4, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
@@ -977,16 +977,16 @@ export async function corner(o: CornerOf): Promise<Corner> {
   T.add(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 14).rotateX(Math.PI / 2), col("#1f8f95"), at(-17.6, 10.4, -74.6));
   T.add(new THREE.CylinderGeometry(0.8, 0.8, 0.14, 14).rotateX(Math.PI / 2), col("#f3e6cc"), at(-17.6, 10.4, -74.58));
   await rest();
-  // The paper stand on the other corner: its one big page faces up the street.
+  // The paper stand on the other corner: its one big page faces up the street. (Clear of the hoop's pole: walk-map.ts.)
   {
-    const [kx0, kx1, kz0, kz1] = [21.5, 28.5, -73, -68.6];
+    const { x0: kx0, x1: kx1, z0: kz0, z1: kz1 } = NEWS;
     const green = col("#2f5a4a");
     mbox(kx0, kx1, 0.5, 3.4, kz0, kz1, green);
     F.wall([kx0, 3.4, kz1], [kx1, 3.4, kz1], 4.4, L.news, { cell: 9, glow: c3(1.5, 1.4, 1.1) });
     mbox(kx0, kx1, 3.4, 7.8, kz0, kz1 - 0.05, green);
     mbox(kx0 - 0.5, kx1 + 0.5, 7.8, 8.3, kz0 - 0.3, kz1 + 2.2, col("#23302f"));
     mbox(kx0 - 0.5, kx1 + 0.5, 7.2, 7.8, kz1 + 2.1, kz1 + 2.2, col("#f3e6cc"));
-    mbox(kx0 + 0.3, kx1 - 0.3, 3.3, 3.5, kz1, kz1 + 1.1, c3(0.95, 0.95, 0.95), "wood");
+    mbox(kx0 + 0.3, kx1 - 0.3, 3.3, 3.5, kz1, kz1 + NEWS.shelf, c3(0.95, 0.95, 0.95), "wood");
     if (night) halos.push({ at: [(kx0 + kx1) / 2, 6, kz1 + 0.8], size: 9, kind: 0, c: c3(0.8, 0.66, 0.4) });
   }
   await rest();
