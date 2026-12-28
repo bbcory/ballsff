@@ -1,14 +1,16 @@
 /**
- * In the games the two or three curly heads nearest the camera wear small round curls; everybody else keeps the bigger ones, which from
+ * In the games the two curly heads nearest the camera wear small round curls; everybody else keeps the bigger ones, which from
  * across the floor look the same and cost a sixth. Both sets are built into the one man; only which stretch of his triangles is drawn
  * changes, so nothing that reshapes him afterwards can leave one set behind.
  */
 import * as THREE from "three";
 
 /** At most this many at once. */
-export const NEAR_CURLS = 3;
+export const NEAR_CURLS = 2;
 /** And only while he stands at least this tall in the picture (a share of its height): smaller, nobody could tell. */
 export const TALL = 0.2;
+/** Who has them lets go only once he is this much smaller, so it doesn't flip back and forth at the edge. */
+export const SLACK = 0.85;
 
 export interface Head {
   tall: number;
@@ -19,7 +21,7 @@ export interface Head {
 /** Who gets the small ones in the next picture: the biggest in the last one. Who has them now keeps them until another is clearly bigger. */
 export function choose(heads: Head[]): void {
   const rank = (h: Head) => h.tall * (h.close ? 1.15 : 1);
-  [...heads].sort((a, b) => rank(b) - rank(a)).forEach((h, i) => (h.close = i < NEAR_CURLS && h.tall >= TALL));
+  [...heads].sort((a, b) => rank(b) - rank(a)).forEach((h, i) => (h.close = i < NEAR_CURLS && h.tall >= (h.close ? TALL * SLACK : TALL)));
 }
 
 const floors = new WeakMap<THREE.WebGLRenderer, { frame: number; last: number; heads: Head[] }>();
