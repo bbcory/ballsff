@@ -24,7 +24,7 @@ export const TUNNEL = { left: -186, right: 122, z: -83 } as const;
 /** What the houses are built with, standing in a frame of their own: x along the row, z away from who looks at it. */
 function kitOf(k: BehindKit, frame: THREE.Matrix4, dice: number) {
   // (Dice of its own: nobody else's street changes by it.)
-  const rnd = roll(dice), add = (g: THREE.BufferGeometry, c: THREE.Color, m: THREE.Matrix4, how: { dayGlow: THREE.Color; glow: THREE.Color }) => k.T.add(g, c, frame.clone().multiply(m), how), pickOf = <A>(a: readonly A[]): A => a[Math.floor(rnd() * a.length)]!;
+  const rnd = roll(dice), room = roll(dice + 5), add = (g: THREE.BufferGeometry, c: THREE.Color, m: THREE.Matrix4, how: { dayGlow: THREE.Color; glow: THREE.Color }) => k.T.add(g, c, frame.clone().multiply(m), how), pickOf = <A>(a: readonly A[]): A => a[Math.floor(rnd() * a.length)]!;
   /** A color as it is seen through so much air by day, and what is left of it at night. */
   const seen = (c: THREE.Color, air: number, shade = 1) => ({ dayGlow: c.clone().multiplyScalar(0.72 * shade).lerp(AIR, air), glow: c.clone().multiplyScalar(0.05 * shade).lerp(DARK, 0.45 + air * 0.5) });
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, air: number, shade = 1) => add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), seen(c, air, shade));
@@ -33,13 +33,36 @@ function kitOf(k: BehindKit, frame: THREE.Matrix4, dice: number) {
   const WALLS = ["#e8c9ac", "#d9b7a6", "#e9ddc6", "#b9c6c4", "#d3a28c", "#c8cfd6", "#e2d2a8", "#a9bcc6"].map((c) => col(c)), ROOFS = ["#b9826a", "#8d8f96", "#a3745e", "#7f98a0"].map((c) => col(c)), WARM = new THREE.Color(1.15, 0.7, 0.3);
   const front = (x0: number, x1: number, h: number, z: number, c: THREE.Color, air: number, how: number) => {
     const pane = seen(c, air + 0.06, 0.72), w = x1 - x0;
-    // (One in five has a light on, some hardly.)
     const lit = () => (rnd() < 0.2 ? { dayGlow: pane.dayGlow, glow: WARM.clone().multiplyScalar(0.12 + 0.36 * rnd() ** 2) } : pane);
-    if (how === 0) for (let y = 7; y < h - 6; y += 10) for (let n = Math.max(3, Math.round(w / 9)), i = 0; i < n; i++) flat(x0 + (w * (i + 0.3)) / n, x0 + (w * (i + 0.7)) / n, y, y + 5.4, z, c, lit());
+    // After dark about a third of the windows are somebody's room: warm, some with curtains drawn partly across, here and there a TV's blue, and a little of it
+    // falls on the wall below. By day none of this shows (each piece is then the color of what is behind it). Its own dice, so the houses stand as they did.
+    const wall = seen(c, air), far = 1 - air * 0.55;
+    const home = (a: number, b: number, y0: number, y1: number) => {
+      if (room() > 0.34) return;
+      const tv = room() < 0.09, warmth = 0.75 + 0.25 * room();
+      const glow = (tv ? new THREE.Color(0.22, 0.46, 0.98) : new THREE.Color(0.98, 0.66, 0.3)).multiplyScalar(warmth * far);
+      flat(a, b, y0, y1, z - 0.15, c, { dayGlow: pane.dayGlow, glow });
+      if (!tv && room() < 0.35) {
+        const drape = { dayGlow: pane.dayGlow, glow: new THREE.Color(0.55, 0.17, 0.11).multiplyScalar(warmth * far) };
+        flat(a, a + (b - a) * 0.3, y0, y1, z - 0.3, c, drape);
+        flat(b - (b - a) * 0.22, b, y0, y1, z - 0.3, c, drape);
+      }
+      for (const [down, out, much] of [[1.1, 0.7, 0.26], [2.6, 1.5, 0.1]] as const) flat(a - out, b + out, y0 - down, y0 - down + (down < 2 ? 1.1 : 1.5), z - 0.2, c, { dayGlow: wall.dayGlow, glow: wall.glow.clone().add(glow.clone().multiplyScalar(much)) });
+    };
+    if (how === 0) for (let y = 7; y < h - 6; y += 10) for (let n = Math.max(3, Math.round(w / 9)), i = 0; i < n; i++) flat(x0 + (w * (i + 0.3)) / n, x0 + (w * (i + 0.7)) / n, y, y + 5.4, z, c, lit()), home(x0 + (w * (i + 0.3)) / n, x0 + (w * (i + 0.7)) / n, y, y + 5.4);
     // (Tall ones, two or three to a house. Long bands. A bare wall with one row under the roof.)
-    else if (how === 1) for (let n = Math.max(3, Math.round(w / 11)), i = 0; i < n; i++) flat(x0 + (w * (i + 0.34)) / n, x0 + (w * (i + 0.66)) / n, 8, h - 5, z, c, pane);
-    else if (how === 2) for (let y = 10; y < h - 8; y += 11) flat(x0 + w * 0.08, x1 - w * 0.08, y, y + 4, z, c, pane);
-    else for (let n = Math.max(3, Math.round(w / 10)), i = 0; i < n; i++) flat(x0 + (w * (i + 0.25)) / n, x0 + (w * (i + 0.75)) / n, h - 11, h - 5, z, c, lit());
+    else if (how === 1) for (let n = Math.max(3, Math.round(w / 11)), i = 0; i < n; i++) {
+      const [a, b] = [x0 + (w * (i + 0.34)) / n, x0 + (w * (i + 0.66)) / n];
+      flat(a, b, 8, h - 5, z, c, pane);
+      // (A tall one is several rooms: one over another.)
+      for (let y = 9; y + 5 < h - 5; y += 8) home(a, b, y, y + 5);
+    }
+    else if (how === 2) for (let y = 10; y < h - 8; y += 11) {
+      flat(x0 + w * 0.08, x1 - w * 0.08, y, y + 4, z, c, pane);
+      // (A long band is windows side by side.)
+      for (let n = Math.max(3, Math.round(w / 9)), i = 0; i < n; i++) home(x0 + w * (0.1 + (0.8 * (i + 0.12)) / n), x0 + w * (0.1 + (0.8 * (i + 0.88)) / n), y + 0.3, y + 3.7);
+    }
+    else for (let n = Math.max(3, Math.round(w / 10)), i = 0; i < n; i++) flat(x0 + (w * (i + 0.25)) / n, x0 + (w * (i + 0.75)) / n, h - 11, h - 5, z, c, lit()), home(x0 + (w * (i + 0.25)) / n, x0 + (w * (i + 0.75)) / n, h - 11, h - 5);
   };
   /** One row of houses: where it stands (z), from where to where, how wide and how high they are about, how much air lies before it. */
   const row = ([z, x0, x1, wide, low, high, air]: readonly [number, number, number, number, number, number, number]) => {

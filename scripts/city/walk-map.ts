@@ -3,7 +3,8 @@
  * picture is taken from and the tram stop, what holds one back, how a thumb becomes a step, and where the camera stands behind.
  * Pure: no drawing, no page. Feet; x across the street, the sea toward -z; a heading of 0 looks toward +z, PI toward the sea.
  */
-export type Box2 = { x0: number; x1: number; z0: number; z1: number; name: string };
+/** `out`: it stands against one of the street's walls; pushed into its side he is carried this way along z, and out of the corner. */
+export type Box2 = { x0: number; x1: number; z0: number; z1: number; name: string; out?: 1 | -1 };
 export type Post = { x: number; z: number; r: number; name: string };
 /** A place to walk in: how far it goes, and what stands in it. */
 export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number }; boxes: readonly Box2[]; posts: readonly Post[] };
@@ -15,6 +16,8 @@ export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
 /** The newsstand's block and the pole of the street's own hoop beside it (corner-scene.ts builds both from these): a body gets between them with a foot to spare. */
 export const NEWS = { x0: 23.5, x1: 30.5, z0: -73, z1: -68.6, /** The shelf of papers sticks out this far. */ shelf: 1.1 };
 export const HOOP = { x: 20, z: -63, /** The pole stands this far behind the board. */ pole: 3.2, r: 0.3 };
+/** By day the skater comes and goes along the pavement from here up the street, well clear of the newsstand: its side is the way past (he walked it, and held him there). */
+export const SKATER: ["skater", number, number, number, number, "walk"] = ["skater", 17, -61, 0.12, 0.5, "walk"];
 /**
  * Who waits at Lou's counter [x, z] (corner-scene.ts): Dee right at it, Renata and Moe behind her after dark, a body's room between each two. (Dee stood
  * two feet off the counter and Renata close behind: coming back from Hoops Street one ran straight into the nook between them and stayed there.)
@@ -35,7 +38,7 @@ export const BOXES: readonly Box2[] = [
   { name: "the scooter", x0: -11.5, x1: -10.3, z0: -10.7, z1: -7 },
   // (Taken from what stands, seen from above: CITY-WALLS.md.)
   { name: "the front at the drip shop", x0: -24, x1: -23, z0: -46, z1: -37.5 },
-  { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf },
+  { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf, out: 1 },
 ];
 export const POSTS: readonly Post[] = [
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
@@ -89,6 +92,12 @@ function blocker(x: number, z: number, more: readonly Post[], g: Ground = STREET
   for (const p of [...g.posts, ...more]) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2) return [p.x, p.z];
   return null;
 }
+/** Is this step into the side of something that carries him out (`Box2.out`)? Which way. */
+const carried = (x: number, z: number, sx: number, sz: number, g: Ground): number => {
+  if (Math.abs(sx) < 0.3 * Math.abs(sz)) return 0;
+  for (const b of g.boxes) if (b.out && z >= b.z0 && z <= b.z1 + BODY && Math.max(b.x0 - x - sx, 0, x + sx - b.x1) < BODY && (sx > 0 ? x < b.x0 : x > b.x1)) return b.out;
+  return 0;
+};
 /** May the middle of a body be here? `more` are others who stand about (people), as posts. */
 export function free(x: number, z: number, more: readonly Post[] = [], g: Ground = STREET): boolean {
   if (!inside(x, z, g)) return false;
@@ -108,7 +117,9 @@ export function walk(x: number, z: number, dx: number, dz: number, more: readonl
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.3));
   const [sx, sz] = [dx / n, dz / n];
   for (let i = 0; i < n; i++) {
-    if (free(x + sx, z + sz, more, g)) {
+    const along = carried(x, z, sx, sz, g);
+    if (along && free(x, z + along * Math.abs(sx), more, g)) z += along * Math.abs(sx);
+    else if (free(x + sx, z + sz, more, g)) {
       [x, z] = [x + sx, z + sz];
       // (Forgotten only once he has been clear of it for a few steps.)
       if ((keep.clear = (keep.clear ?? 0) + 1) > 12) keep.side = 0;

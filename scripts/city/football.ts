@@ -12,6 +12,7 @@ import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
 import { fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
+import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
@@ -51,6 +52,10 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
   const built = Math.round(performance.now() - t0);
   scene.add(part.group, ...part.lights);
   scene.environment = env;
+  // (Dark in its corners: soft.ts.)
+  void softFor("field");
+  softStreet(scene, "field", () => daylight.n.value);
+  softly(part.group);
   let man: Pick<You, "put" | "step"> | null = null;
   if (town.on) man = { put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
   else try {

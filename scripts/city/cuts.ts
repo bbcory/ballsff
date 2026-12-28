@@ -85,7 +85,7 @@ const [BARBER, TWO, OLD] = [seen("city-barber", "barber"), seen("city-chair1", "
 const tale = more.tale ?? null;
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
 // (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
-await loadFull([1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
+await loadFull([0, 1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -195,8 +195,10 @@ front.add(pane);
 
 /** Somebody in the room and in the glass at once. */
 function both(p: FullPerson, x: number, z: number, turn: number, y = 0, lives = false) {
+  // (The one in the chair is looked at from arm's length: built the finest, curls and all.)
+  const level = p.name === you().name ? 0 : 1;
   const two = [real, glass].map((room) => {
-    const o = lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, 1) : person(p, false, false, 1);
+    const o = lives && room === real ? alive({ ...p, id: `cuts-${p.id}` }, false, level) : person(p, false, false, level);
     o.ath.root.position.set(x, y, z);
     o.ath.root.rotation.y = turn;
     room.g.add(o.ath.root);
@@ -323,7 +325,7 @@ const faces = await (async () => {
   r.setPixelRatio(1);
   r.setSize(side, side, false);
   // (The head's shaders, waited for in the background: room-ready.ts.)
-  const first = person(you(), false, false, 1);
+  const first = person(you(), false, false, 0);
   shot.add(first.ath.root);
   await r.compileAsync(shot, cam);
   shot.remove(first.ath.root);
@@ -335,7 +337,7 @@ const faces = await (async () => {
     // (A picture between two heads, so the game never stands still.)
     await new Promise((ok) => setTimeout(ok, 0));
     me.hair = c.id;
-    const o = person(you(), false, false, 1);
+    const o = person(you(), false, false, 0);
     shot.add(o.ath.root);
     o.ath.root.updateMatrixWorld(true);
     const at = o.ath.headAnchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.75, 0));
