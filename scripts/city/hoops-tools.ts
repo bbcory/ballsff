@@ -47,11 +47,11 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const tube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
     T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), c, at(x, (y0 + y1) / 2, z), more);
   const up = new THREE.Vector3(0, 1, 0);
-  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r) => {
+  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color) => {
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1));
-    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m);
+    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m, glow ? { glow } : {});
   };
   const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, at(x, y, z), more);
   /** Something solid that stands in the sun's way, and throws a shadow on the ground. */

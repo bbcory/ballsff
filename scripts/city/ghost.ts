@@ -8,10 +8,13 @@ export const ghostAt = (x: number, y: number, z: number): void => void GHOST.val
 export const ghostOff = (): void => void (GHOST.value.w = 0);
 
 export const GHOST_HEAD = "uniform vec4 uGhost;";
-/** `q`: the point being painted, as the camera sees it. Two feet or more nearer than him, and over him in the picture: thinned. */
+/** Nearer the camera than this (feet) is gone altogether, wherever it is in the picture: somebody right beside it filled a quarter of the screen. */
+export const BESIDE = 5.5;
+/** `q`: the point being painted, as the camera sees it. Right beside the camera: gone. Two feet or more nearer than him, and over him in the picture: thinned. */
 export const ghostBody = (q: string): string => `
     if (uGhost.w > 0.5) {
       vec3 gq = ${q}; vec3 gh = (viewMatrix * vec4(uGhost.xyz, 1.0)).xyz;
+      if (length(gq) < ${BESIDE.toFixed(1)}) discard;
       if (-gq.z < -gh.z - 2.0) {
         vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
         float over = (1.0 - smoothstep(1.7, 2.8, off.x)) * (1.0 - smoothstep(3.6, 4.8, off.y)) * smoothstep(2.0, 3.0, -gh.z + gq.z);

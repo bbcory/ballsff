@@ -295,8 +295,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   slab(-30, 30, -0.35, 0.02, -440, -190, pale("#b9ae9c", 0.15));
   for (let i = 0; i < 7; i++) {
     const [x, y, z] = rim(190, -1.2 + i * 0.4, 90);
-    bar([x, y, z], [x, y + 26, z], 0.6, pale("#e8e4da", 0.2));
-    slab(x, x + 15, y + 17, y + 26, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2));
+    bar([x, y, z], [x, y + 13, z], 1.6, pale("#e8e4da", 0.2), 1.1, c3(0.8, 0.66, 0.42));
+    slab(x, x + 15, y + 2.4, y + 12.5, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2), { glow: i % 2 ? c3(0.05, 0.3, 0.32) : c3(0.42, 0.14, 0.09) });
   }
   for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
     const [x, , z] = rim(196, a, 0);
@@ -316,7 +316,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     slab(x0 + 2, x0 + (x1 - x0) * 0.45, h + 2.2, h + 6, z - deep * 0.7, z - 4, pale(cool, step));
     if (nth % 3 === 0) {
       const [tx, tz] = [x1 - 9, z - 10];
-      for (const dx of [-3, 3]) bar([tx + dx, h + 2, tz], [tx + dx, h + 9, tz], 0.4, pale("#6a6c72", step));
+      for (const dx of [-3, 3]) bar([tx + dx, h + 2, tz], [tx + dx, h + 9, tz], 1.2, pale("#6a6c72", step));
       k.T.add(new THREE.CylinderGeometry(5, 5, 9, 10), pale("#8a5a44", step), new THREE.Matrix4().makeTranslation(tx, h + 13.5, tz));
       k.T.add(new THREE.ConeGeometry(5.6, 3.4, 10), pale("#6d4a35", step), new THREE.Matrix4().makeTranslation(tx, h + 19.7, tz));
     }
