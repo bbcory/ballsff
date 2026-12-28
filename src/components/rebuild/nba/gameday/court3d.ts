@@ -3302,10 +3302,11 @@ export class Court3D {
     });
 
     if (this.arena) {
-      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.staged ? { show: this.staged.down, late: false, hush: false, run: false } : this.moodOf(sim, me) });
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, tick: this.staged ? dt : 2 * dt, mood: this.staged ? { show: this.staged.down, late: false, hush: false, run: false } : this.moodOf(sim, me) });
       // (The one light on the men stays up while the building's go down.)
       if (this.staged) this.sun.intensity = Math.max(this.sun.intensity, 3.1 * this.staged.men);
-      else this.arena.tick(dt, this.clock);
+      // (In arcade play the building is ticked once, above, twice as far: it has always moved at that pace, having been ticked twice.)
+      else if (!this.arc) this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
         this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
