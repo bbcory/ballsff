@@ -12,12 +12,13 @@ import { daylight } from "./town-day";
 import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { Atlas, Faces, Hours, type UV, type V3 } from "./corner-kit";
-import { ground } from "./corner-ground";
+import { ground, wetFor } from "./corner-ground";
 import { sheetOf } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { ofWalkers } from "./rain";
+import type { Swap } from "./near-far";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
@@ -43,6 +44,8 @@ export interface Part {
   /** The kid who runs the chalk plays (street-catch.ts). */
   catching: Catch;
   counts: Record<string, number>;
+  /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
+  swaps: Swap[];
 }
 
 /** `rest`: built a piece at a time, and waited for between the pieces. `town`: the pictures every street shares are taken from there (hoops-sheets.ts). */
@@ -263,10 +266,15 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const s = px < 60 ? 1 : -1;
       tube(px, pz, 0, 46, 0.62, 0.34, col("#6d7684"), {}, 8);
       bar([px, 45, pz], [px + s * 5, 46, pz], 0.2, col("#6d7684"));
-      for (const dz of [-2.6, 0, 2.6]) box(px + s * 4.2, px + s * 6.4, 44.6, 46.2, pz + dz - 1, pz + dz + 1, c3(0.86, 0.9, 0.95), { glow: c3(9, 9.6, 11), dayGlow: c3(0.9, 0.93, 0.97) });
+      for (const dz of [-2.6, 0, 2.6]) box(px + s * 4.2, px + s * 6.4, 44.6, 46.2, pz + dz - 1, pz + dz + 1, c3(0.86, 0.9, 0.95), { glow: c3(2.6, 2.8, 3.2), dayGlow: c3(0.9, 0.93, 0.97) });
+      // (The head: a dark housing behind the three lamps, so it reads as a lamp and not as a patch of light.)
+      box(px + s * 3.9, px + s * 4.2, 44.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
+      box(px + s * 4.2, px + s * 6.6, 46.2, 46.6, pz - 3.9, pz + 3.9, col("#2a303a"));
       S.casters.push({ pole: [px, pz], h: 46, r: 0.5 });
       {
-        S.halos.push({ at: [px + s * 5.3, 45, pz], size: 26, kind: 0, c: c3(0.55, 0.66, 0.85) });
+        // (A small bright core at each lamp, and one soft glow round the head.)
+        for (const dz of [-2.6, 0, 2.6]) S.halos.push({ at: [px + s * 5.3, 45, pz + dz], size: 2.2, kind: 0, c: c3(0.75, 0.82, 0.95) });
+        S.halos.push({ at: [px + s * 5.3, 45, pz], size: 13, kind: 0, c: c3(0.1, 0.13, 0.19) });
         S.beams.push({ from: [px + s * 5.3, 44, pz], to: [px + s * 26, 0.5, pz], r0: 1.4, r1: 26, c: c3(0.5, 0.6, 0.8) });
       }
     }
@@ -338,7 +346,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       S.T.add(chunk(2, 3, 1.3, 0.3), c, at(x, y + 3.6, g1 - 4), { glow: c.clone().multiplyScalar(0.8) });
       ball(x, y + 6, g1 - 4, 0.8, col(["#8d5a3c", "#ddae8d", "#6f442d"][i % 3]!), {}, 1);
     }
-    for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 34, kind: 0, c: c3(0.4, 0.46, 0.6) });
+    for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 12, kind: 0, c: c3(0.34, 0.4, 0.52) });
     // The stadium: a bowl, its lamps on stalks, a band of light round it.
     const [sx, sz, r] = [-150, -620, 130];
     S.T.add(new THREE.CylinderGeometry(r, r * 0.78, 66, 40, 1, true), col("#d6cbb6"), at(sx, 33, sz));
@@ -351,7 +359,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const a = (i / 6) * TAU + 0.4, [x, zz] = [sx + Math.sin(a) * r, sz + Math.cos(a) * r];
       bar([x, 50, zz], [x, 128, zz], 1.6, col("#8a93a0"));
       S.T.add(new THREE.BoxGeometry(26, 14, 3), c3(0.9, 0.93, 0.97), at(x, 132, zz), { glow: c3(6, 6.6, 7.4) });
-      S.halos.push({ at: [x, 132, zz + 3], size: 90, kind: 0, c: c3(0.4, 0.46, 0.6) });
+      S.halos.push({ at: [x, 132, zz + 3], size: 36, kind: 0, c: c3(0.3, 0.35, 0.46) });
     }
     // Hills behind everything.
     for (let i = 0; i < 6; i++) S.T.add(new THREE.SphereGeometry(1, 14, 7).scale(260 + rnd() * 140, 70 + rnd() * 70, 60), col("#7f9a86"), at(-1200 + i * 250, -8, -1250 - rnd() * 120));
@@ -510,6 +518,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const goerSpot: number[] = [];
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
+  const swaps: Swap[] = [];
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
@@ -519,6 +528,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const figs = await CityFigures.of(list, lit(i), keep, night, true, rest);
     shown.set(i, figs);
     group.add(figs.group);
+    list.forEach((sp, k) => swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -586,7 +596,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       keep,
       o.aniso,
       rest,
-      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 } },
+      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road) },
     ),
     pass.sky(u.t),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
@@ -615,7 +625,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, FIELD_GROUND, rest);
+  await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
@@ -661,6 +671,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
     catching,
+    swaps,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

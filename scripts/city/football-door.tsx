@@ -5,9 +5,15 @@ import { createRoot } from "react-dom/client";
 import { LotFootball } from "@/components/park/football/game";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
 import { footballNext } from "@/components/park/menu/football-side";
+import { standIn } from "@/lib/park/stand-in";
+import { cityYou } from "./city-you";
 
 /** Opens the game against whoever is next for him; `back` once he has left it. */
 export function openLot(back: () => void): void {
+  void cityYou().then((y) => ((standIn.num = y.num), open(back)));
+}
+
+function open(back: () => void): void {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;inset:0;z-index:20;background:#0d1320";
   document.body.append(host);
@@ -15,6 +21,7 @@ export function openLot(back: () => void): void {
   const leave = () => {
     root.unmount();
     host.remove();
+    standIn.num = "1";
     back();
   };
   const next = footballNext(lastLotTeam(phone()) ?? "", lotRecord(phone()));

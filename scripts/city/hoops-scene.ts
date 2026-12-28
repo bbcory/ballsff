@@ -64,7 +64,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     { at: [24, 12, -46], c: c3(2.2, 0.75, 0.45), r: 11 },
   ];
   const k = tools({ night, rnd: roll(411), lamps });
-  const { F, C, G, L, K, M, box, tube, bar, ball, block, mid, flats, ledge, slab, post, palm, fence, hoop, flood, slung, halos, casters } = k;
+  const { F, C, G, L, K, M, box, tube, bar, ball, block, mid, flats, ledge, slab, post, palm, fence, leaf, hoop, flood, slung, halos, casters } = k;
   const STONE = col("#e6dccb");
   const iron = col("#24506a");
 
@@ -204,7 +204,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
   bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
   await rest();
-  fence([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
+  leaf([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
   await rest();
   G.wall([cx0 + 1, 12.6, cz1 + 0.5], [cx0 + 21, 12.6, cz1 + 0.5], 5.4, M.cage, { cell: 6, tint: c3(1.8, 1.7, 1.6), glow: c3(5.4, 1.7, 0.9) });
   box(cx0 + 0.8, cx0 + 21.2, 12.4, 18.2, cz1 - 0.1, cz1 + 0.4, col("#14161f"));
@@ -415,7 +415,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined));
+  await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   return made;
 }
 

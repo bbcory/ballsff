@@ -4,12 +4,12 @@ import { comesOut, town, type Part } from "./town";
 import { beginsAt, lastLeft } from "./town-clock";
 import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
-import { pacer, sharpen, startRatio, type Sharp } from "./pace";
+import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
 import { weather } from "./rain";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
 // (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
-const report = watchScreen("The City", () => ({ level: town.picture && !town.picture.glow ? 1 : 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
+const report = watchScreen("The City", () => ({ level: (window as unknown as { SHARP?: { level: number } }).SHARP?.level ?? 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
 // (Back takes the whole frame away: that is leaving, not falling over.)
 window.addEventListener("pagehide", () => report.close());
 
@@ -61,7 +61,7 @@ const pace = pacer(), held = new Set<number>();
 window.addEventListener("pointerdown", (e) => void held.add(e.pointerId), true);
 for (const k of ["pointerup", "pointercancel"] as const) window.addEventListener(k, (e) => void held.delete(e.pointerId), true);
 window.addEventListener("blur", () => held.clear());
-let sharp: Sharp = { ratio: town.r!.getPixelRatio(), glow: true }, last = 0;
+let sharp: Sharp = fresh(town.r!.getPixelRatio()), last = 0;
 const tick = (at: number) => {
   requestAnimationFrame(tick);
   report.frame(at);
@@ -69,17 +69,26 @@ const tick = (at: number) => {
   last = at;
   if (ms === null || q.has("pr")) return;
   const next = sharpen(sharp, ms);
+  const what = ladder(next.level, next.from);
+  [FINE.beams, FINE.glitter.value] = [what.beams, what.glitter ? 1 : 0];
   if (next.ratio !== sharp.ratio) {
     town.r!.setPixelRatio(next.ratio);
     town.picture?.resize(town.r!);
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
-  // (Twice less sharp already: this phone has enough to do without a shower.)
-  if (next.ratio < startRatio(true, window.devicePixelRatio) - 0.15) weather.weak = true;
+  // (Two steps down the ladder: this phone has enough to do without a shower.)
+  weather.weak = next.level >= 2;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);
+// (level=N: every step of the ladder down to N taken at once, to look at it.)
+if (q.has("level")) {
+  const what = ladder(Number(q.get("level")), sharp.from);
+  [FINE.beams, FINE.glitter.value] = [what.beams, what.glitter ? 1 : 0];
+  town.r!.setPixelRatio(what.ratio);
+  town.picture?.resize(town.r!);
+}
 let hoops: Promise<unknown> | null = null, foot: Promise<unknown> | null = null;
 const getHoops = () =>
   (hoops ??= import("./hoops").then(

@@ -3,7 +3,10 @@
  * fences and hoops as on the first corner (corner-scene.ts, whose makers these are), and what every place ends with: its people, the dark under
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
+import { FINE } from "./pace";
 import * as THREE from "three";
+import { type Surf, Surfaces } from "./surface";
+import { growPalm } from "./palm";
 import { DAY, FAR, LAMP, NIGHT } from "./town-light";
 import { Passing } from "./day-parts";
 import { daylight } from "./town-day";
@@ -11,7 +14,8 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
-import { CityFigures, strideOf, type Spot } from "./figures";
+import { CityFigures, facedSpot, strideOf, type Spot } from "./figures";
+import type { Swap } from "./near-far";
 import { ofWalkers } from "./rain";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
@@ -29,6 +33,8 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const F = new Faces(H);
   const C = new Faces(H);
   const X = new Faces(H);
+  // (A gate that stands open into the street: its wire thins away when it is between him and the camera, ghost.ts.)
+  const XT = new Faces(H);
   const { sheet, L, holes, K, own, M } = sheets();
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
@@ -149,12 +155,20 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     }
   };
   /** A lamp post with its arm over the road (`side` 1: the arm points toward +x). */
+  /** What is made of real stuff (surface.ts): a round piece from a to b. */
+  const U = new Surfaces(H);
+  const skin = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, s: Surf = "metal") => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = vb.clone().sub(va);
+    U.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), s, c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)));
+  };
   const post = (x: number, z: number, side: number) => {
     const iron = col("#23302f");
     box(x - 0.55, x + 0.55, 0.5, 1.5, z - 0.55, z + 0.55, iron);
-    tube(x, z, 1.5, 13.2, 0.26, 0.16, iron);
-    bar([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
-    bar([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
+    const ends = [0.26, 0.16] as const;
+    skin([x, 1.5, z], [x, 13.2, z], ends[0], iron, ends[1]);
+    skin([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
+    skin([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
     box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
@@ -168,34 +182,16 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const pits: [number, number][] = [];
   /** A palm: a trunk that leans a little, a head of leaves the wind moves. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const bark = col("#8a6f55");
-    const top: V3 = [x + lean[0], h, z + lean[1]];
-    const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
-    for (let i = 0; i < 6; i++) bar(at2(i / 6), at2((i + 1) / 6), 0.72 - i * 0.05, i % 2 ? bark : col("#7a614b"), 0.67 - i * 0.05);
-    ball(top[0], top[1] - 0.4, top[2], 1.0, col("#5a4a32"), {}, 0);
-    const n = 11;
-    for (let i = 0; i < n; i++) {
-      const an = (i / n) * TAU + rnd() * 0.4;
-      const len = 10 + rnd() * 4;
-      const dir = new THREE.Vector3(Math.cos(an), 0, Math.sin(an));
-      const w = new THREE.Vector3().crossVectors(dir, up).multiplyScalar(0.8).add(new THREE.Vector3(0, 0.6, 0)).multiplyScalar(2.3);
-      const rise = 0.5 + rnd() * 0.5;
-      const sp = (s: number) => new THREE.Vector3(top[0], top[1], top[2]).addScaledVector(dir, len * s * 0.9).add(new THREE.Vector3(0, (s * rise - s * s * 1.25) * len * 0.62, 0));
-      const tint = c3(0.8 + rnd() * 0.4, 0.9 + rnd() * 0.3, 0.7 + rnd() * 0.3);
-      for (let k = 0; k < 3; k++) {
-        const [p, q] = [sp(k / 3), sp((k + 1) / 3)];
-        C.quad([p.x - w.x, p.y - w.y, p.z - w.z], [q.x - w.x, q.y - w.y, q.z - w.z], [q.x + w.x, q.y + w.y, q.z + w.z], [p.x + w.x, p.y + w.y, p.z + w.z], sub(K.frond, k / 3, (k + 1) / 3), { tint, cell: 99, sway: [0.14 * k, 0.14 * (k + 1)], k: 1.25 });
-      }
-    }
+    growPalm(T, C, K.frond, rnd, x, z, h, lean);
     casters.push({ pole: [x, z], h, r: 0.6 }, { crown: [x + lean[0], z + lean[1]], h, r: 9 });
     if (pit) pits.push([x, z]);
   };
   const steel = col("#8a9096");
   const wire = c3(0.75, 0.78, 0.82);
-  const fence = (a: V3, b: V3, tall = 12) => {
+  const fence = (a: V3, b: V3, tall = 12, on = X) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
-    for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
+    for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) on.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
     for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
@@ -229,17 +225,21 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, hoop, flood };
+  return { U, skin, H, T, F, C, X, G, L, K, M, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
 }
 export type Tools = ReturnType<typeof tools>;
 
 export interface Place {
+  /** The street's light on people. */
+  light: PeopleLight;
   group: THREE.Group;
   lights: THREE.Object3D[];
   tick(t: number): void;
   spots: Record<string, [number, number, number, number]>;
   looks: Record<string, number>;
   counts: Record<string, number>;
+  /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
+  swaps: Swap[];
   /** Where people stand, and where those who walk are at a moment (x, z): walking, one goes round them. */
   stood: [number, number][];
   walkers(t: number): [number, number][];
@@ -292,13 +292,19 @@ export async function finishPlace(k: Tools, o: {
     }
     return m;
   };
+  // The painted crowd has no faces: whoever of them stands where he can walk up is one of the plain ones instead (who is in full, near).
+  const close = (p: (typeof o.folk)[number]) => !!o.live && !p.play && Math.abs(p.x) < 50;
+  const faced = o.folk.filter(close).map(facedSpot);
+  const folk = o.folk.filter((p) => !close(p));
+  const swaps: Swap[] = [];
   const spots: Spot[] = o.figures.map(([id, x, z, turn, y, pose]) => {
     const look = FIGURES.find((q) => q.id === id)!;
     const goes = o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !look.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
-  for (const p of o.folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
+  spots.push(...faced);
+  for (const p of folk) if (p.pose !== 1) casters.push({ pole: [p.x, p.z], h: 5.6 * p.size, r: 0.75 });
   // (strollers.ts: they step round him and each other. `about`: who else is there and where one can stand, hoops.ts knows.)
   const about: { more: () => readonly Body2[]; may: (x: number, z: number) => boolean } = { more: () => [], may: () => true };
   let stands: Body2[] = [];
@@ -310,6 +316,7 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
     const figs = new CityFigures(list, lit(i), keep, night, o.live);
     group.add(figs.group);
+    if (o.live) list.forEach((sp, j) => swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose }));
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -320,11 +327,11 @@ export async function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(o.folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
-  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...o.folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
+  const feet = [...spots.map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
   feet.forEach(([x, y, z, r], i) => {
     pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -362,30 +369,35 @@ export async function finishPlace(k: Tools, o: {
   }
   await o.rest();
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
-  for (const make of [() => k.T.mesh(keep, u.n, daylight), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight)]) {
+  for (const make of [() => k.U.mesh(keep, u, o.aniso), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight), () => k.G.mesh(ownTex, "solid", keep, u, daylight), () => k.C.mesh(cutTex, "cut", keep, u, daylight), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
     await o.rest();
   }
   if (halos.length) group.add(pass.glows(halos, u.t));
-  if (beams.length) group.add(pass.air(beams, u.t));
+  const shafts = beams.length ? pass.air(beams, u.t) : null;
+  if (shafts) group.add(shafts);
   for (const m of o.more ?? []) group.add(m);
   const lights = pass.lights(o.key as [number, number, number]);
   pass.done();
   const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
-  const stood: [number, number][] = [...o.folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   return {
     group,
     u,
     lights,
+    swaps,
     spots: o.spots,
     looks: o.looks,
     cam: o.cam,
     stood,
     about,
     walkers: () => goers.at(),
-    counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
+    /** The street's light on people, for whoever is added to it (street-ball-play.ts). */
+    light: lit(0),
+    counts: { people: spots.length + folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
+      if (shafts) shafts.visible = FINE.beams && daylight.lamps.value > 0.002;
       u.t.value = t;
       goers.step(t);
       rains?.(t);

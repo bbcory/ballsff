@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { daylight } from "./town-day";
 import { col, type Keep } from "@/components/park/courts/kit";
 import { SIGN } from "./corner-paint";
+import { type Piece, windowThings } from "./corner-windows";
 import type { Hours } from "./corner-kit";
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 
@@ -63,8 +64,14 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   const drip = at(-18), cuts = at(-42);
 
   // Number 14 and DRIP SHOP. (The tiles of the shop stay as painted; the coral house round the arch is real plaster.)
-  const arch: Rect = drip(20, 50, 148, 210);
-  skin(drip(0, 0, 168, 260), [arch], "plaster", coral, 0.5);
+  // (The hole for the way in follows the arch, in narrow steps the stones hide: a square hole left the painted coral showing beside them.
+  //  The bells keep their own small one.)
+  const [mid, spring, span] = [-18 - 86 / 20, fy(111), 52 / 20];
+  const arch: Rect[] = Array.from({ length: 24 }, (_, i) => {
+    const [a, b] = [mid + span - (i * span) / 12, mid + span - ((i + 1) * span) / 12];
+    return [a, b, 0.5, spring + Math.sqrt(Math.max(0, span * span - ((a + b) / 2 - mid) ** 2))] as Rect;
+  });
+  skin(drip(0, 0, 168, 260), [...arch, drip(148, 148, 16, 48)], "plaster", coral, 0.5);
   {
     // The arch in stone: thirteen cut stones over two jambs, a keystone that stands out more.
     const [cz, cy, R] = [-18 - 86 / 20, fy(111), 52 / 20];
@@ -119,7 +126,6 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
     }
     shade.push({ r: [z + rx * 0.7, z - rx * 0.7, y + ry * 0.35, y + ry], x: 0.095, up: true, k: 0.3 });
   };
-  broken(-64.4, 3.1, 1.0, 1.7, 1);
   broken(-64.2, 20.4, 0.7, 1.5, 2);
   broken(-33.2, 24.2, 1.3, 0.7, 3);
   broken(-19.6, 39.5, 1.1, 1.3, 4);
@@ -204,7 +210,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   );
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts)];
+  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, windowThings(X))];
 }
 
 /**
@@ -269,10 +275,10 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
  * The signs' names, standing off their boards: the same words in the same places as painted (corner-shops.ts), cut out and laid a finger's
  * breadth forward, with their sides behind them and their shadow under them. One draw.
  */
-function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (px: number, py: number, w: number, h: number) => Rect, cuts: (px: number, py: number, w: number, h: number) => Rect): THREE.Mesh {
+function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (px: number, py: number, w: number, h: number) => Rect, cuts: (px: number, py: number, w: number, h: number) => Rect, things: Piece[]): THREE.Mesh {
   const K = 4; // canvas dots to one dot of the painting
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [1088, 512];
+  [canvas.width, canvas.height] = [1088, 544];
   const c = canvas.getContext("2d")!;
   c.textAlign = "center";
   c.textBaseline = "middle";
@@ -300,6 +306,24 @@ function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (
   word("DRIP SHOP", 40, 340, 34, 260, 48, drip, "#eaf8ff", 1.9);
   word("FRESH CUTS", 42, 480 * 0.44, 42, 270, 48, cuts, "#c8423a", 0.9);
   word("BARBER", 26, 480 * 0.83, 42, 100, 16 + 16, cuts, "#27324f", 0.8);
+  // What stands in the two windows rides in the same draw: its picture is a white patch of this one, its light laid on here (from above).
+  c.fillRect(0, 512, 32, 32);
+  const [white, up] = [[16 / canvas.width, 1 - 528 / canvas.height] as const, new THREE.Vector3()];
+  for (const t of things) {
+    const g = t.g.index ? t.g.toNonIndexed() : t.g;
+    g.computeVertexNormals();
+    const p = g.getAttribute("position"), no = g.getAttribute("normal"), tint = col(t.color);
+    for (let i = 0; i < p.count; i++) {
+      up.fromBufferAttribute(no, i);
+      const k = (0.56 + 0.5 * Math.max(0, up.y) + 0.3 * Math.max(0, up.x) - 0.12 * Math.max(0, -up.y)) * (0.82 + 0.18 * Math.min(1, Math.max(0, (p.getY(i) - 1.7) / 7)));
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      uv.push(...white);
+      day.push(tint.r * k * 1.05, tint.g * k * 1.05, tint.b * k * 1.05, 1);
+      night.push(tint.r * k * (t.lamp ? 4 : 1.15), tint.g * k * (t.lamp ? 3.4 : 0.98), tint.b * k * (t.lamp ? 2.4 : 0.8), 1);
+    }
+    g.dispose();
+    t.g.dispose();
+  }
   const map = keep(new THREE.CanvasTexture(canvas));
   map.anisotropy = aniso;
   const g = keep(new THREE.BufferGeometry());

@@ -165,7 +165,8 @@ export const OUT_VIEW = Math.PI + 1.2;
 export const SEAT = {
   hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 + 1, cz))],
   tall: (cx: number, cz: number): boolean => inStand(cx, cz),
-  posts: POSTS,
+  // (Poles, palms and lamps never move the camera: they thin away, ghost.ts.)
+  posts: [] as readonly Post[],
 };
 /**
  * Somebody who walks has come into him: he is moved out of their way, as far as the street lets him. (They keep to their own round.)

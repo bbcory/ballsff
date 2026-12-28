@@ -12,6 +12,8 @@ export interface Walker {
   put(x: number, y: number, z: number, heading: number): void;
   step(dt: number, speed: number): void;
   into(s: THREE.Scene): void;
+  /** Who moves him, for what his arms do besides walking (street-ball-play.ts). */
+  hands?(): import("./you-body").Body;
 }
 export interface Town {
   /** All parts are in this page (else each is a page of its own, as before). */
