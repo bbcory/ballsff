@@ -10,7 +10,7 @@ import * as R from "@/components/rebuild/gameday/audio/room-makers";
 import { RoomPlan, seaFrom, till, type RoomName, type RoomThing } from "./city-rooms";
 import { footfall, TAKES_OF_A_STEP, type Floor } from "./city-steps";
 import * as M from "./corner-makers";
-import { beatAt, hearing } from "./corner-speaker";
+import { beatAt, GONE, hearing } from "./corner-speaker";
 import { CornerPlan, PLACE, type Cue, type Thing } from "./corner-plan";
 
 /** Milliseconds of making between two breaths, and seconds that are planned ahead. */
@@ -600,7 +600,7 @@ export class CornerSound {
     const e = this.ear;
     const h = e && e.dark && this.part === "coral" && !this.indoors ? hearing(e.x, e.z, e.yaw) : null;
     const t = d.ctx.currentTime;
-    if (h && h.far < 30 && !this.blocked) (this.blocked = true), this.prepare();
+    if (h && h.far < GONE + 30 && !this.blocked) (this.blocked = true), this.prepare();
     if (!h || h.gain <= 0) {
       if (!d.box) return;
       d.box.g.gain.setTargetAtTime(0, t, 0.2);

@@ -7,8 +7,9 @@ export const SPEAKER = { x: 16.9, z: -32.6 };
 export const BEATS = 1.9;
 /** Eight bars of four. */
 export const LOOP = 32 / BEATS;
-/** Full within two steps of it, a good half at 25 feet, nothing from 60 feet on (metres). */
-const CLOSE = 2, NEAR = 7.6, GONE = 18.3;
+/** Full within two steps of it, a good half at 25 feet, nothing from 60 feet on. (The City's own numbers are feet.) */
+const CLOSE = 6, NEAR = 25;
+export const GONE = 60;
 
 export function hearing(x: number, z: number, yaw: number): { gain: number; pan: number; far: number } {
   const [dx, dz] = [SPEAKER.x - x, SPEAKER.z - z], far = Math.hypot(dx, dz);

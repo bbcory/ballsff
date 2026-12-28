@@ -19,17 +19,18 @@ const from = (dx: number, dz: number, yaw = 0) => hearing(SPEAKER.x - dx, SPEAKE
 describe("the loudspeaker on Coral Street", () => {
   it("is louder near, a good half at 25 feet and gone at 60", () => {
     const at = (m: number) => from(0, m).gain;
-    expect(at(1)).toBe(1);
-    expect(at(7.6)).toBeCloseTo(0.55, 2);
-    expect(at(12)).toBeLessThan(0.25);
-    expect(at(18.3)).toBe(0);
-    for (let m = 0; m < 20; m += 0.2) expect(at(m + 0.2)).toBeLessThanOrEqual(at(m) + 1e-9);
+    expect(at(3)).toBe(1);
+    expect(at(25)).toBeCloseTo(0.55, 2);
+    expect(at(40)).toBeLessThan(0.25);
+    expect(at(59)).toBeGreaterThan(0);
+    expect(at(60.001)).toBe(0);
+    for (let ft = 0; ft < 65; ft += 0.5) expect(at(ft + 0.5)).toBeLessThanOrEqual(at(ft) + 1e-9);
   });
   it("comes from the side it stands on", () => {
-    expect(from(-5, 0).pan).toBeGreaterThan(0.6);
-    expect(from(5, 0).pan).toBeLessThan(-0.6);
-    expect(from(-5, 0, Math.PI).pan).toBeLessThan(-0.6);
-    expect(Math.abs(from(0, 5).pan)).toBeLessThan(0.01);
+    expect(from(-15, 0).pan).toBeGreaterThan(0.6);
+    expect(from(15, 0).pan).toBeLessThan(-0.6);
+    expect(from(-15, 0, Math.PI).pan).toBeLessThan(-0.6);
+    expect(Math.abs(from(0, 15).pan)).toBeLessThan(0.01);
   });
   it("plays eight bars on the dancers' beat", () => {
     expect(all(M.block(dice(5))).length / M.BOX_RATE).toBeCloseTo(LOOP, 3);
@@ -62,5 +63,39 @@ describe("the loudspeaker on Coral Street", () => {
     k.want();
     k.tap();
     expect([made, woken]).toEqual([1, 1]);
+  });
+  /** An engine built ahead that never wakes, and whatever is built after it. */
+  const phone = (first: () => Promise<void>) => {
+    let [made, t] = [0, 10];
+    const k = new Keeper({
+      make: () => {
+        const mine = ++made;
+        const c = { state: "suspended", currentTime: 0, resume: () => (mine === 1 ? first() : ((c.state = "running"), Promise.resolve())), suspend: () => Promise.resolve(), close: () => Promise.resolve() };
+        return c as unknown as AudioContext;
+      },
+      now: () => t,
+      shown: () => true,
+    });
+    return { k, made: () => made, at: (s: number) => (t = 10 + s), tap: () => (k.want(), k.tap()) };
+  };
+  it("if it stays asleep, the next tap builds a new one, the old way", () => {
+    const p = phone(() => new Promise<void>(() => undefined));
+    p.k.ready();
+    p.tap();
+    p.at(0.05);
+    p.tap(); // (the same finger: touchend, click)
+    expect(p.made()).toBe(1);
+    p.at(0.4);
+    p.tap();
+    expect(p.made()).toBe(2);
+  });
+  it("if it says no, the next event of the finger builds a new one", async () => {
+    const p = phone(() => Promise.reject(new Error("not allowed")));
+    p.k.ready();
+    p.tap();
+    await new Promise((ok) => setTimeout(ok, 0));
+    p.at(0.01);
+    p.tap();
+    expect(p.made()).toBe(2);
   });
 });

@@ -17,6 +17,8 @@ export interface World {
 }
 /** Seconds: a "running" clock may stand still; between sleep and waking; between two askings; between two new engines; how long a game's asking counts. */
 const STILL = 0.8;
+/** Seconds within which events are one and the same finger (touchend, pointerup, click). */
+const SAME_FINGER = 0.3;
 const NAP = 0.25;
 const AGAIN = 1;
 const RENEW = 4;
@@ -35,6 +37,8 @@ export class Keeper {
   /** It was woken from a nap and its clock hasn't moved since: only a new one helps. */
   private napped = false;
   private lost = false;
+  /** It was built ahead of any tap and has not run yet: it gets little patience. */
+  private early = false;
   /** Since when taps have found it asleep (−1 = they haven't). */
   private deafAt = -1;
   constructor(private readonly w: World) {}
@@ -52,6 +56,7 @@ export class Keeper {
     if (this.ctx) return;
     try {
       this.ctx = this.w.make();
+      this.early = true;
       this.rest();
     } catch {
       this.ctx = null;
@@ -65,12 +70,14 @@ export class Keeper {
     const c = this.ctx;
     if (!c || c.state === "closed" || this.lost) return void this.renew(t);
     if (c.state === "running" || this.napAt >= 0) {
+      this.early = false;
       this.deafAt = -1;
       return;
     }
     if (this.deafAt < 0) this.deafAt = t;
     // (Asked at an earlier tap and still asleep: it isn't coming back.)
-    else if (t - this.deafAt > STILL) return void this.renew(t);
+    // (One built ahead that a tap has not woken: a new one, built inside this tap as it always was. Not the same finger's next event.)
+    else if (t - this.deafAt > (this.early ? SAME_FINGER : STILL)) return void this.renew(t);
     this.wake(t, true);
   }
 
@@ -128,7 +135,13 @@ export class Keeper {
     const c = this.ctx;
     if (!c || (!now && t - this.askedAt < AGAIN)) return;
     this.askedAt = t;
-    this.quietly(() => c.resume());
+    this.quietly(() =>
+      c.resume().catch((why: unknown) => {
+        // (Built ahead and it says no: the next tap builds another.)
+        if (this.early && this.ctx === c) this.lost = true;
+        throw why;
+      }),
+    );
   }
   private quietly(f: () => Promise<void>) {
     try {
@@ -142,7 +155,7 @@ export class Keeper {
     this.newAt = t;
     const old = this.ctx;
     this.ctx = null;
-    this.lost = this.napped = false;
+    this.lost = this.napped = this.early = false;
     this.napAt = this.deafAt = -1;
     this.rest();
     // (The old one goes first: a phone may not like many.)
