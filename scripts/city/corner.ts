@@ -339,7 +339,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           });
       }
       // Whoever plain comes near is made in full (near-far.ts).
-      if (LIVE) movers.push(await nearFar(place.swaps, night, (o) => void keep(o), street, cam, rest));
+      if (LIVE) movers.push(await nearFar(place.swaps, night, (o) => void keep(o), street, () => cam, rest));
       stats["four"] = "there";
     } catch (e) {
       tell("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));

@@ -38,7 +38,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean): FullPerson 
 }
 
 /** Builds them (a `rest` between), and returns what to do once a picture. */
-export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: { dispose(): void }) => void, street: THREE.Object3D, cam: THREE.PerspectiveCamera, rest?: () => Promise<void>) {
+export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: { dispose(): void }) => void, street: THREE.Object3D, camOf: () => THREE.PerspectiveCamera, rest?: () => Promise<void>) {
   const all: { s: Swap; one: ReturnType<typeof walker>; on: boolean; last: THREE.Vector3 }[] = [];
   for (const s of list) {
     await rest?.();
@@ -51,6 +51,8 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
   const at = new THREE.Vector3();
   let first = true;
   return (_t: number, dt: number) => {
+    // (Asked for now: the camera is made after the people.)
+    const cam = camOf();
     const here = all.filter((a) => a.s.figs).map((a) => {
       const w = a.s.figs!.where(a.s.i);
       at.set(w.x, w.y, w.z);
