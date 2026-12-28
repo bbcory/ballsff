@@ -1,0 +1,164 @@
+/**
+ * City · dark in the corners, and light that comes back (CITY-GRAPHICS.md, round 2): under awnings, sills, benches and Lou's counter, in door
+ * openings and where a wall meets the pavement it is darker; low on a wall by sunny ground it is a little warmer; by night the shop windows
+ * colour what is near them.
+ *
+ * Worked out once for a street, ahead of time (soft-bake.ts), as two small 3D pictures of the air: how open each spot is and how much sun
+ * comes back from the ground there; and what the windows give it. Here they are only read: every material of the street gets one last line,
+ * the finished colour times what its place says. It costs one look into each picture and nothing else, and it knows nothing of how a
+ * material came by its colour, so whoever changes one needn't think of this. No file: the street is as it was.
+ */
+import * as THREE from "three";
+
+/** What a street's file says of itself, before the bytes. */
+export interface SoftHead {
+  /** The corner of the first cell, and how big a cell is (feet), for the fine picture and the coarse one. */
+  at: [number, number, number];
+  cell: number;
+  n: [number, number, number];
+  wide: number;
+  m: [number, number, number];
+}
+/** The darkest corner (cooler than it is dark: what light gets there is the sky's), what sunny ground gives back, how strong the windows are. */
+export const SOFT = { dark: [0.27, 0.29, 0.37], back: [0.26, 0.16, 0.07], glow: 4.2, /** How open a corner is that is all dark, and a wall with nothing by it. */ cut: [0.42, 0.62] };
+const u = {
+  uSoft: { value: null as THREE.Data3DTexture | null },
+  uGlow: { value: null as THREE.Data3DTexture | null },
+  uSoftAt: { value: new THREE.Vector4() },
+  uSoftBy: { value: new THREE.Vector3(1, 1, 1) },
+  uGlowBy: { value: new THREE.Vector3(1, 1, 1) },
+  uSoftCut: { value: new THREE.Vector2(...SOFT.cut) },
+  /** 0: off. */
+  uSoftOn: { value: 0 },
+  uSoftNight: { value: 0 },
+  uSoftCam: { value: new THREE.Matrix4() },
+  uSoftDark: { value: new THREE.Vector3(...SOFT.dark) },
+  uSoftBack: { value: new THREE.Vector3(...SOFT.back) },
+  uSoftGlow: { value: SOFT.glow },
+  /** 1: only the light itself is shown (for looking). */
+  uSoftSee: { value: 0 },
+  uSoftEye: { value: new THREE.Vector2(1, 1) },
+};
+const VERT = `uniform mat4 uSoftCam; uniform vec2 uSoftEye; varying vec3 vSoft;\n`;
+// (Where it is in the world, from where it is on the screen: so it is right for whatever moved the point, bones and wind too.)
+const VERT_END = `\nvSoft = (uSoftCam * vec4(gl_Position.x * uSoftEye.x, gl_Position.y * uSoftEye.y, -gl_Position.w, 1.0)).xyz;\n`;
+const FRAG = `precision highp sampler3D;
+uniform sampler3D uSoft; uniform sampler3D uGlow; uniform vec4 uSoftAt; uniform vec3 uSoftBy; uniform vec3 uGlowBy; uniform vec2 uSoftCut; uniform float uSoftOn; uniform float uSoftNight; uniform vec3 uSoftFrom; uniform vec3 uSoftDark; uniform vec3 uSoftBack; uniform float uSoftGlow; uniform float uSoftSee;
+varying vec3 vSoft;
+vec3 softly(vec3 c) {
+  if (uSoftOn < 0.5) return c;
+  vec3 N = normalize(cross(dFdx(vSoft), dFdy(vSoft)));
+  if (dot(N, uSoftFrom - vSoft) < 0.0) N = -N;
+  vec3 p = vSoft + N * uSoftAt.w - uSoftAt.xyz;
+  vec3 q = p * uSoftBy;
+  vec3 e = min(q, 1.0 - q);
+  // (At the edge of what was worked out it fades to nothing done.)
+  float in_ = clamp(min(e.x, min(e.y, e.z)) * 40.0, 0.0, 1.0);
+  if (in_ <= 0.0) return c;
+  vec2 s = texture(uSoft, q).rg;
+  float open = smoothstep(uSoftCut.x, uSoftCut.y, s.r);
+  vec3 dark = mix(uSoftDark, vec3(1.0), open);
+  // (What shines by itself is not dark in a corner.)
+  float bright = max(c.r, max(c.g, c.b));
+  dark = mix(dark, vec3(1.0), smoothstep(0.95, 1.7, bright));
+  vec3 day = vec3(1.0) + uSoftBack * s.g;
+  vec3 night = vec3(1.0) + texture(uGlow, p * uGlowBy).rgb * uSoftGlow * (1.0 - smoothstep(0.6, 1.4, bright));
+  if (uSoftSee > 0.5) return dark * mix(day, night, uSoftNight) * 0.6;
+  return mix(c, c * dark * mix(day, night, uSoftNight), in_);
+}
+`;
+const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb);\n`;
+let shown = "", hidden = false;
+const eye = { value: new THREE.Vector3() };
+const atEnd = (code: string, line: string) => {
+  const i = code.lastIndexOf("}");
+  return code.slice(0, i) + line + code.slice(i);
+};
+/** One shader with the last line in it. */
+export const softened = (vertex: string, fragment: string): [string, string] => [VERT + atEnd(vertex, VERT_END), FRAG + atEnd(fragment, FRAG_END)];
+
+/** ?soft=0: a street without it, for measuring. */
+const NONE = typeof location !== "undefined" && new URLSearchParams(location.search).get("soft") === "0";
+const done = new WeakSet<THREE.Material>();
+/** Shine laid over a picture, dark spots under feet, the sky: not things the light falls on. */
+const lit = (m: THREE.Material) => m.blending === THREE.NormalBlending && !(m.transparent && !m.depthWrite && !(m as { alphaTest?: number }).alphaTest) && m.side !== THREE.BackSide;
+/** Every material under `root` that isn't yet. Before their shaders are made: after, they would be made twice. */
+export function softly(root: THREE.Object3D): void {
+  if (NONE) return;
+  root.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh || o.userData["far"]) return;
+    for (const m of [(o as THREE.Mesh).material].flat()) {
+      if (done.has(m) || !lit(m)) continue;
+      done.add(m);
+      const [was, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
+      m.onBeforeCompile = function (sh, r) {
+        was.call(this, sh, r);
+        [sh.vertexShader, sh.fragmentShader] = softened(sh.vertexShader, sh.fragmentShader);
+        Object.assign(sh.uniforms, u, { uSoftFrom: eye });
+      };
+      m.customProgramCacheKey = () => key + "soft";
+      m.needsUpdate = true;
+    }
+  });
+}
+/** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
+export function softStreet(scene: THREE.Scene, street: string, night: number): void {
+  scene.onBeforeRender = (_r, _s, cam) => {
+    const c = cam as THREE.PerspectiveCamera;
+    u.uSoftOn.value = c.isPerspectiveCamera && shown === street && !hidden ? 1 : 0;
+    if (!u.uSoftOn.value) return;
+    u.uSoftCam.value.copy(c.matrixWorld);
+    u.uSoftEye.value.set(1 / c.projectionMatrix.elements[0]!, 1 / c.projectionMatrix.elements[5]!);
+    eye.value.setFromMatrixPosition(c.matrixWorld);
+    u.uSoftNight.value = night;
+  };
+  scene.onAfterRender = () => void (u.uSoftOn.value = 0);
+}
+const picture = (data: Uint8Array<ArrayBuffer>, n: readonly [number, number, number], four: boolean) => {
+  const t = new THREE.Data3DTexture(data, ...n);
+  t.format = four ? THREE.RGBAFormat : THREE.RGFormat;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+};
+/** The two pictures out of a file: four bytes for how long the head is, the head, the fine one (2 bytes a cell), the coarse one (4). */
+export function unpack(b: ArrayBuffer): { head: SoftHead; fine: Uint8Array<ArrayBuffer>; coarse: Uint8Array<ArrayBuffer> } {
+  const long = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, long))) as SoftHead;
+  const a = head.n[0] * head.n[1] * head.n[2] * 2, c = head.m[0] * head.m[1] * head.m[2] * 4;
+  if (b.byteLength !== 4 + long + a + c) throw new Error("soft light: the file is cut short");
+  return { head, fine: new Uint8Array(b, 4 + long, a), coarse: new Uint8Array(b, 4 + long + a, c) };
+}
+const files = new Map<string, Promise<ReturnType<typeof unpack> | null>>();
+/** Asked for early, beside everything else: nobody waits for it, and without it nothing is different. */
+export const softFile = (street: string): Promise<ReturnType<typeof unpack> | null> => {
+  let p = files.get(street);
+  if (!p)
+    files.set(street, (p = (async () => {
+      const r = await fetch(`/rebuild-data/city/soft-${street}.bin`);
+      if (!r.ok || !r.body || typeof DecompressionStream === "undefined") return null;
+      return unpack(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    })().catch(() => null)));
+  return p;
+};
+/** From now on this street's pictures are the ones that are read (null: none). */
+export async function softFor(street: string | null): Promise<void> {
+  const s = street && !NONE ? await softFile(street) : null;
+  if (s && shown === street) return;
+  u.uSoft.value?.dispose();
+  u.uGlow.value?.dispose();
+  [u.uSoft.value, u.uGlow.value, shown] = [null, null, ""];
+  if (!s) return;
+  const { head: h } = s;
+  u.uSoft.value = picture(s.fine, h.n, false);
+  u.uGlow.value = picture(s.coarse, h.m, true);
+  // (Read a cell away from the face: nearer, half of what is read lies inside it.)
+  u.uSoftAt.value.set(...h.at, h.cell);
+  u.uSoftBy.value.set(1 / (h.n[0] * h.cell), 1 / (h.n[1] * h.cell), 1 / (h.n[2] * h.cell));
+  u.uGlowBy.value.set(1 / (h.m[0] * h.wide), 1 / (h.m[1] * h.wide), 1 / (h.m[2] * h.wide));
+  shown = street!;
+}
+/** For looking: off and on, and other strengths. */
+(globalThis as { SOFTLY?: unknown }).SOFTLY = (on: boolean) => ((hidden = !on), shown);
+(globalThis as { SOFTSET?: unknown }).SOFTSET = u;

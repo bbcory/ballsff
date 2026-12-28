@@ -29,6 +29,7 @@ import { TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { nightAt } from "./hour";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
+import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
@@ -93,6 +94,8 @@ Object.assign(town, { r, env });
 // (Everybody's clothes are asked for now, beside the building: asked for after it, the street stood built and empty for 3.6 s.)
 if (q.get("four") !== "0") void loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]).catch(() => undefined);
 
+// (Dark in its corners: asked for beside everything else, and there when it is there.)
+void softFor("coral");
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
@@ -443,6 +446,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     else r.render(scene, cam);
   };
   frame();
+  softly(scene);
+  softStreet(scene, "coral", night ? 1 : 0);
   return {
     night,
     scene,
