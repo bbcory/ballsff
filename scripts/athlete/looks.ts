@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Athlete, Drive, loadAthletes, PLAIN_BUILD } from "@/components/rebuild/athlete/athlete";
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { MOUTHS, type MouthPose, setMouth } from "@/components/rebuild/athlete/mouth";
+import { faceOfShow, FEELS } from "@/lib/career/tale/feel";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { inkFor, WORN } from "@/components/rebuild/athlete/arcade-ink";
 import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, FRAMES, LINES, HAIRS, HEADS, INKS, SKINS, type HeroLook } from "@/components/rebuild/athlete/hero-look";
@@ -26,7 +28,10 @@ const level = Number(q.get("level") ?? 0) as Level;
 const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "crowd" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
 await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb")), AR ? loadInk(true) : null, what.startsWith("cloth") ? loadStreet(level).then(loadPrints) : null]);
-type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string; back?: boolean };
+type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string; back?: boolean; mouth?: MouthPose; feel?: string };
+// what=feel: the faces the Career stills set (PlayerView.face), the same five faces down.
+// what=mouth: every mouth (mouth.ts) across, five faces down.
+const SPEAKERS: [string, string][] = [["f0c8a0", "none"], ["c78d63", "beard"], ["8d5a3c", "none"], ["5a3825", "goatee"], ["e8b68c", "mustache"]];
 const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
 const [w0, slot] = what.split(":");
 const k = q.get("k");
@@ -39,6 +44,8 @@ const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { 
   : w0 === "brow" ? BROWS.map((b) => ({ label: b.label, hero: { ...base, brow: { style: b.v } } }))
   : w0 === "eye" ? EYES.map((e) => ({ label: e.label, skin: "#c78d63", hero: { ...base, eye: e.v } }))
   : w0 === "skin" ? SKINS.map((s) => ({ label: s, skin: s, hero: base }))
+  : w0 === "mouth" ? SPEAKERS.flatMap(([skin, beard]) => Object.entries(MOUTHS).map(([label, mouth]) => ({ label, mouth, skin: "#" + skin, hero: { ...base, beard: { style: beard, color: "#15110f" } } })))
+  : w0 === "feel" ? SPEAKERS.flatMap(([skin, beard]) => ["plain", ...FEELS].map((feel) => ({ label: feel, feel, skin: "#" + skin, hero: { ...base, beard: { style: beard, color: "#15110f" } } })))
   : w0 === "crowd" ? Array.from({ length: Number(q.get("n") ?? 15) }, (_, i) => { const s = Number(q.get("seed") ?? 1) * 1000 + i * 7919; return { label: `player ${i + 1}`, skin: SKINS[(i * 5 + 3) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 7) % HEADS.length]!.v, hair: { style: HAIRS[(i * 11 + 2) % HAIRS.length]!.v, color: "#15110f" }, ink: inkFor(["both", "both", "left", "both", "right"][i % 5] as "both", s) } }; })
   : w0 === "ink" ? (q.get("arcade") ? (q.get("ids") ? q.get("ids")!.split(",").map((v) => ({ v, label: v })) : WORN) : INKS).flatMap((s) => (q.get("skins")?.split(",").map((x) => `#${x}`) ?? ["#a87450"]).map((skin) => ({ ...s, skin }))).map((s) => ({ label: s.label, skin: s.skin, hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
   : w0 === "cloth" ? LISTS[slot ?? "first"]!.map((x, i) => ({ label: x.label, skin: SKINS[(i * 5 + 4) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 3) % HEADS.length]!.v }, gear: gearOfOutfit(x.o) as Record<string, string>, ...(x.back ? { back: true } : {}) }))
@@ -97,6 +104,9 @@ list.forEach((o, i) => {
   const man = WEAR.withPaint("all", () => makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot && w0 !== "cloth" ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: o.gear?.["shoeC"] ?? "#f4f4f2", accent: o.gear?.["trimC"] ?? "#15171c", sole: o.gear?.["soleC"] ?? "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) }));
   ms += performance.now() - t0;
   scene.add(ath.root);
+  if (o.mouth) setMouth(ath.root, o.mouth);
+  // (As player3d-view.ts's face() sets it.)
+  if (o.feel) ath.root.traverse((m) => { const on = (m as THREE.Mesh & { material?: THREE.Material }).material?.userData?.["face"] as { mouth: THREE.Vector4; eyes: THREE.Vector2 } | undefined; const f = faceOfShow(`${o.feel}:10`); on?.mouth.set(f.mouth, f.open, f.inner, f.lift); on?.eyes.set(f.over, f.under); });
   const d = new Drive();
   ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3 });
   ath.finish(d, 1 / 60, true);
