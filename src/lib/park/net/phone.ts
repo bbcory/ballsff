@@ -228,6 +228,13 @@ export class ParkPhone {
   private woke = -99;
   /** The app is in the background: this phone says nothing until it is back. */
   private hidden = false;
+  /**
+   * The phone that made the game, while its own game is the one that counts: it runs it and has not stopped since somebody
+   * could last have taken it. Put away or frozen it stops being that, until another phone is heard following it again.
+   */
+  private steady = false;
+  /** A later round another phone claimed while this one is steady: answered at the next tick, after the clock has been looked at. */
+  private claimedBy = 0;
   /** The host said it was leaving, and when. */
   private leftAt: number | null = null;
 
@@ -309,6 +316,7 @@ export class ParkPhone {
       this.pend = [];
     }
     this.hidden = true;
+    this.steady = false;
   }
   /** The app is in front again. */
   back() {
@@ -390,14 +398,24 @@ export class ParkPhone {
       if (this.begin) {
         this.round = 1;
         this.host = this.seat;
+        this.steady = true;
         this.becomeHost();
       }
     }
     // The page stood still (a phone freezes an app that was put away, and its clock with it): what it last heard is
     // old only because it wasn't listening. The host gets a fresh wait before this phone thinks of taking the game.
-    if (now - this.last > PARK_NET.slept) this.heardHost = now;
+    if (now - this.last > PARK_NET.slept) (this.heardHost = now), (this.steady = false);
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    // Another phone took the game for itself while this one, which made it, never stopped: it stays this one's. A later
+    // round, which the other follows. (Decided here: a phone that was frozen hears before it knows it was.)
+    if (this.claimedBy) {
+      if (this.steady && this.role === "host" && this.claimedBy >= this.round) {
+        this.round = this.claimedBy + 1;
+        this.picDue = true;
+      }
+      this.claimedBy = 0;
+    }
     if (this.role === "host") {
       this.hostTick(dt);
       this.show(dt);
@@ -573,6 +591,7 @@ export class ParkPhone {
   }
 
   private follow(t: number, h: number) {
+    this.steady = false;
     if (this.role === "host") {
       // Somebody with a better claim is hosting: hand over and draw the copy again.
       this.role = "guest";
@@ -603,6 +622,12 @@ export class ParkPhone {
     if (m["y"] !== "P" && m["y"] !== "C") return;
     if (this.isOver) return;
     const has = int(m["f"]) ? m["f"] : 1;
+    // Each on its own (the line of one of the two went): the maker's game counts (tick). Where others already follow the
+    // one who took over, they keep it.
+    if (this.steady && this.role === "host" && t > this.round && has === 1 && this.following() === 1) {
+      this.claimedBy = t;
+      return;
+    }
     if (this.claimAt !== null && h === this.wasHost && t === this.round - 1) {
       // The host this phone was about to replace is talking after all.
       this.claimAt = null;
@@ -780,7 +805,12 @@ export class ParkPhone {
       game.step();
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
       this.slowPic = slow;
-      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
+      // Something urgent goes at once only while there is room under the limit for the ones that follow. Sent past that,
+      // it fills the second, and then nothing at all goes for up to half of it: a freeze on every other phone.
+      const calmly =
+        now - this.picAt >= 1000 / PARK_NET.perSecond ||
+        this.sends.filter((t) => now - t < 1000).length < PARK_NET.perSecond - 3;
+      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || (calmly && game.urgent?.()))
         this.picDue = true;
     }
     if (this.acc > STEP) this.acc = 0;
@@ -906,6 +936,8 @@ export class ParkPhone {
     if (m["t"] !== this.round || m["k"] === -1 || m["q"] === 1) this.picDue = true;
     // Still following an earlier host: not this game's player until it has seen this one.
     if (m["t"] !== this.round) return;
+    // Somebody follows this phone's game: the maker's counts again.
+    if (this.seat === this.line[0] && !this.hidden) this.steady = true;
     const no = int(m["n"]) ? m["n"] : null;
     if (m["bye"] === 1) {
       // His app went to the background: the computer has his man from now, not two seconds from now.

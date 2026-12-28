@@ -270,6 +270,8 @@ export class MateDown extends TwoOnTwo {
     this.going = true;
     this.playsRow(dt);
     if (this.rows.length - this.done > NET.most) this.playsRow(dt);
+    // (Far behind, after a break: faster still, so it is back with the other phone in a second or two.)
+    for (let i = 0; i < 6 && this.rows.length - this.done > NET.rows; i++) this.playsRow(dt);
   }
   /** The next step, exactly as it was played: the first one's presses, then the friend's, then the thumbs. */
   private playsRow(dt: number) {
@@ -470,7 +472,11 @@ export class MateDrive {
     if (this.away || this.heard >= 0) this.asking = null;
     else this.asking ??= t;
     if (this.met || this.heard < 0 || this.away || this.passed) this.since = null;
-    else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) this.left();
+    else if (t - (this.since ??= t) >= MATES.gone - NET.quiet) {
+      // (They may only have locked the phone: told when they turn up, or each would finish a drive of their own without a word.)
+      this.carried = true;
+      this.left();
+    }
     if (t - this.last >= NET.every) this.send();
   }
   send() {
@@ -478,7 +484,9 @@ export class MateDrive {
     const cur = this.ball, w: MateWord = { seat: this.seat, d: this.drive, dv: this.dv };
     this.last = this.now();
     if (cur?.part === "host") {
-      const a = Math.min(cur.rows.length, Math.max(this.farHave, cur.rows.length - NET.rows));
+      // (From the first step the other phone lacks, a message's worth at a time: a window of only the newest ones left a hole
+      // after a break of a second and a half, and its picture stood still until the next one.)
+      const a = Math.min(cur.rows.length, this.farHave);
       Object.assign(w, { s: cur.spec, a, r: cur.rows.slice(a, a + NET.rows), pp: cur.cp, wn: ++this.wn });
       if (cur.check) w.c = cur.check;
     } else if (cur?.part === "copy") {
