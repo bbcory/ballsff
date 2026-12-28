@@ -100,7 +100,7 @@ export const PARKED = new WeakSet<Box>();
 export function parkedGoes(b: Box, eye: V, him: V, was: boolean): boolean {
   const [nx, nz] = [Math.max(b[0], Math.min(b[1], eye.x)) - eye.x, Math.max(b[4], Math.min(b[5], eye.z)) - eye.z];
   const [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, along = (nx * dx + nz * dz) / long;
-  return Math.hypot(nx, nz) < (was ? 11 : 9.5) && along > -2 && along < long - (was ? 0 : 1);
+  return Math.hypot(nx, nz) < (was ? 14.5 : 13) && along > -2 && along < long - (was ? 0 : 1);
 }
 /** One step of the number toward where it belongs. */
 export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
