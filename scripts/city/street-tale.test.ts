@@ -4,6 +4,7 @@ import { IN_TOWN } from "@/lib/career/tale/in-town";
 import type { TaleLine, TaleNow } from "@/lib/career/tale/types";
 import { between, shotOf } from "./street-tale";
 import { PLACES } from "./street-tales";
+import { BESIDE } from "./ghost";
 import { doorAt, walk } from "./walk-map";
 
 const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, facts: [], story: { cast: {} } }, tale: { people: {} } } as unknown as TaleNow;
@@ -32,6 +33,14 @@ describe("the scenes on the street", () => {
         if (!["narrator", "you", "quade"].includes(l.who)) expect(p.body[l.who], `${id}: ${l.who}`).toBeTruthy();
       }
     }
+  });
+  it("look at people from far enough that they don't thin away as somebody beside the camera", () => {
+    for (const [room, p] of Object.entries(PLACES))
+      for (const shot of new Set(Object.values(p.who))) {
+        const v = p.shots[shot]!;
+        // (It goes six hundredths nearer, and a hand is held out a foot and a half.)
+        expect(0.94 * Math.hypot(v.to[0] - v.from[0], v.to[1] - v.from[1], v.to[2] - v.from[2]) - 1.5, `${room} ${shot}`).toBeGreaterThan(BESIDE);
+      }
   });
   it("the camera turns the short way round", () => {
     const a = { from: [0, 6, 0] as [number, number, number], to: [1, 6, -10] as [number, number, number], deg: 38 }, b = { ...a, to: [-1, 6, -10] as [number, number, number] };

@@ -136,8 +136,6 @@ interface Stand {
   home(): (FromHome & { told?: Told | null }) | null;
   /** Somebody of the street isn't drawn: they are somewhere else for once (`on` false: they are back). */
   hide(id: string, on?: boolean): void;
-  /** Nobody stands at the lens for this picture. */
-  lens(from: readonly [number, number, number]): void;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
   inside(on: boolean, theirs?: THREE.Object3D): void;
@@ -556,9 +554,6 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       if (b) b.root.visible = false;
       nowhere.add(id);
     },
-    lens(from) {
-      for (const { root } of Object.values(bodies)) if (Math.hypot(root.position.x - from[0], root.position.z - from[2]) < 5) root.visible = false;
-    },
     voices: () => [
       ...Object.entries(place.spots)
         .filter(([id]) => id !== "you")
@@ -877,8 +872,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       dressHim = does.him;
       telling = new StreetTale(place, at.show, {
         over: document.body, me, wide: () => W > Ht,
-        // (Whoever walks between the picture and what it shows thins away, and nobody stands at the lens.)
-        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.lens(v.from), now.view(v.from, v.to, v.deg, 0.5)),
+        // (Whoever walks between the picture and what it shows thins away, or stands beside the camera: ghost.ts.)
+        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.view(v.from, v.to, v.deg, 0.5)),
         behind: () => {
           const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
           me.back = back;

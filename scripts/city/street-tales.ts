@@ -35,7 +35,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
-      lou: { from: [11.1, 6.7, -0.9], to: [16.4, 5.9, 1.9], deg: 34 },
+      lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
       board: { from: [15.6, 4.3, 12.4], to: [18, 2.2, 6.2], deg: 34, up: { deg: 52 } },
     },
@@ -52,7 +52,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     seen: [{ says: /^She shows you|^She is still there|^She waits/, shot: "play" }],
     shots: {
       all: { from: [6, 5.4, -29.5], to: [10.4, 3.6, -17.5], deg: 34, up: { deg: 58 } },
-      junie: { from: [7.6, 5.3, -19.6], to: [13.2, 4.3, -17.5], deg: 32 },
+      junie: { from: [6, 5.5, -20.3], to: [13.2, 4.3, -17.5], deg: 26 },
       you: { from: [12.4, 4.6, -15.6], to: [7.2, 5.2, -17.2], deg: 36, up: { deg: 54 } },
       play: { from: [7.2, 4.9, -24.4], to: [13, 2.5, -17.3], deg: 36, up: { deg: 56 } },
     },
