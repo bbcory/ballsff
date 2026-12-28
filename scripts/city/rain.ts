@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
+import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
 
 export interface Weather {
   /** How much falls, how wet the ground is, how gray the sky: each 0 to 1. */
@@ -149,8 +150,9 @@ export class Umbrellas {
     const m = keep(
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        uniforms: { n, tint },
-        vertexShader: `attribute float aK; uniform float n; uniform vec3 tint; varying vec3 vC;
+        // (Between him and the eye it thins out like its owner: ghost.ts.)
+        uniforms: { n, tint, uGhost: GHOST },
+        vertexShader: `attribute float aK; uniform float n; uniform vec3 tint; varying vec3 vC; varying vec3 vQ;
         void main() { vec4 q = vec4(position, 1.0); vec3 c = vec3(0.6);
           #ifdef USE_INSTANCING
           q = instanceMatrix * q;
@@ -158,8 +160,8 @@ export class Umbrellas {
           #ifdef USE_INSTANCING_COLOR
           c = instanceColor;
           #endif
-          vC = (aK < 0.0 ? vec3(0.05) : c * aK) * mix(tint * 1.05, vec3(0.3, 0.3, 0.38), n); gl_Position = projectionMatrix * modelViewMatrix * q; }`,
-        fragmentShader: "varying vec3 vC; void main() { gl_FragColor = vec4(gl_FrontFacing ? vC : vC * 0.6, 1.0); }",
+          vC = (aK < 0.0 ? vec3(0.05) : c * aK) * mix(tint * 1.05, vec3(0.3, 0.3, 0.38), n); vQ = (modelViewMatrix * q).xyz; gl_Position = projectionMatrix * modelViewMatrix * q; }`,
+        fragmentShader: `varying vec3 vC; varying vec3 vQ; ${GHOST_HEAD} void main() { ${ghostBody("vQ")} gl_FragColor = vec4(gl_FrontFacing ? vC : vC * 0.6, 1.0); }`,
       }),
     );
     this.mesh = new THREE.InstancedMesh(g, m, max);
