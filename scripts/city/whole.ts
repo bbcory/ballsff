@@ -4,7 +4,7 @@
  * it stands between the camera and him. Houses, rails along the street and whatever else is longer than a few steps have none.
  */
 import * as THREE from "three";
-import { type Box, pieces } from "./ghost";
+import { type Box, GHOSTS, pieces } from "./ghost";
 
 /** Longer or wider than this (feet) it isn't one thing one could walk round. */
 export const LONGEST = 9;
@@ -60,11 +60,13 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   group.traverse((o) => void ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && ((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms?.["uThings"] && meshes.push(o as THREE.Mesh)));
   for (const m of meshes) {
     await rest();
-    const s = shapes(m.geometry);
+    const t = performance.now(), s = shapes(m.geometry);
+    GHOSTS.ms += performance.now() - t;
     all.push({ g: m.geometry, of: s.of, from: box.length });
     for (const b of s.box) box.push(b);
   }
   await rest();
+  const t = performance.now();
   // Those that touch are one thing, as long as together they stay one: a bench's boards, legs and back.
   const up = Int32Array.from(box, (_, i) => i), whole = box.map((b) => [...b] as B6), cells = new Map<string, number[]>(), CELL = 4;
   const order = box.map((_, i) => i).filter((i) => small(box[i]!)).sort((i, j) => size(box[j]!) - size(box[i]!));
@@ -95,6 +97,8 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
     for (let i = 0; i < a.length; i++) a[i] = small(box[from + of[i]!]!) ? (num.get(root(up, from + of[i]!)) ?? 0) : 0;
     g.setAttribute("aThing", new THREE.BufferAttribute(a, 1));
   }
+  GHOSTS.ms += performance.now() - t;
+  GHOSTS.things += heads.length;
   return heads.length;
 }
 const size = (b: B6) => (b[1] - b[0] + 0.1) * (b[3] - b[2] + 0.1) * (b[5] - b[4] + 0.1);

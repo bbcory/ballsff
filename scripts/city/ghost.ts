@@ -162,6 +162,9 @@ eachPicture.add((cam) => {
 });
 
 const done = new WeakMap<THREE.Material, One>();
+/** For looking: what came of it. */
+export const GHOSTS = { shared: 0, things: 0, ms: 0 };
+(globalThis as { GHOSTS?: unknown }).GHOSTS = GHOSTS;
 /** Somebody made in full: everything of theirs, whatever it is painted with, goes by their one number. Never his own body. */
 export function ghostly(root: THREE.Object3D, reach = 0): void {
   // (Whoever is made for a street stands in its light too, dark corners and all: soft.ts.)
@@ -171,7 +174,12 @@ export function ghostly(root: THREE.Object3D, reach = 0): void {
   const who = one;
   root.traverse((o) => {
     for (const mat of [(o as THREE.Mesh).material].flat()) {
-      if (!mat || done.has(mat)) continue;
+      if (!mat) continue;
+      // (Paint shared with somebody else would go by the other's number: there should be none.)
+      if (done.has(mat)) {
+        if (done.get(mat) !== who) GHOSTS.shared++;
+        continue;
+      }
       done.set(mat, who);
       const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
       mat.onBeforeCompile = function (sh, r) {
