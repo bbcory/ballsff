@@ -350,3 +350,7 @@ export async function hisRoom(host: HTMLElement, out: () => void, night: boolean
     shell.remove();
   };
 }
+
+/** For walking about in it (his-walk.ts): the three pieces with where their things are, and the career played last. */
+export const roomPieces = pieces;
+export const latestPlace = async (): Promise<HisPlace> => (await (await allPlaces())[0]?.read().catch(() => null)) ?? NOBODY;
