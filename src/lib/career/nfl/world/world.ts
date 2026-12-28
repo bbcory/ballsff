@@ -22,6 +22,7 @@ import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refres
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn } from "./pro";
+import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
 import { seatRoom } from "../tale/room";
@@ -73,7 +74,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(p.climb ? { short: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -458,9 +459,19 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   }
   const me = leagueMe(save, p);
   const done = (pro.decided ??= []);
+  /** A deal run out, no word from his club and none from anybody: nothing to choose, so it is said on the screen he is on. */
+  const quiet = () => {
+    if (!w.sight || !me || me.t < 0 || done.includes("contract") || yearsLeft(me.k, save.season + 1) > 0 || lastOne(w, resignOffer(save, me)) || faOffers(save, me, w.seed).length) return;
+    done.push("contract");
+    me.t = -1;
+    me.st = "fa";
+    facts.push({ k: "freeagent", t: "Became a free agent" });
+    notes.push("Nobody offered a deal. You wait for a call.");
+  };
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
+    quiet();
     if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
   }
@@ -473,6 +484,13 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
         facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}` });
         return;
       }
+    }
+    if (w.sight && !faOffers(save, me, w.seed).length) {
+      done.splice(done.indexOf("contract"), 1);
+      quiet();
+      // (Already heard today: he is not asked a second time whether he goes on.)
+      if (!done.includes("retire")) done.push("retire");
+      return;
     }
     pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
     facts.push({ k: "freeagent", t: "Became a free agent" });

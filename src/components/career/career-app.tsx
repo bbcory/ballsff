@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
-import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, opensAtOnce, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
@@ -218,6 +218,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const was = new Set(save.story.queue.map((q) => `${q.id}${q.at}`));
     const fresh = out.save.storyMode === "off" ? undefined : out.save.story.queue.find((q) => !was.has(`${q.id}${q.at}`));
     if (!fresh) return tellNotes(out.notes, now.when);
+    // Draft night and the way into camp open by themselves: the news of them waits until they have been read.
+    if (arcade && out.save.player.sight && out.save.story.queue.some((q) => !was.has(`${q.id}${q.at}`) && opensAtOnce(q.id))) setReading(true);
     // Arcade, after a pick: the talk it brought opens at once, and what the card would have said is its first line (job 46).
     if (arcade && picked) {
       setReading(true);

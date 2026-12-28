@@ -25,10 +25,14 @@ export async function roomShaders(r: THREE.WebGLRenderer, scene: THREE.Scene, ca
   await r.compileAsync(scene, cam);
   if (!mirrored) return;
   const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  // (Waited for by the programs themselves. compileAsync asks each material for the one it uses now, and a room that is being drawn meanwhile
+  // puts the screen's back: the mirror was taken for ready at once, and its first picture stood still 1.7 s making them.)
+  const had = new Set(r.info.programs);
   r.setRenderTarget(t);
-  const built = r.compileAsync(scene, cam);
+  r.compile(scene, cam);
   r.setRenderTarget(null);
-  await built;
+  const made = (r.info.programs ?? []).filter((p) => !had.has(p)) as unknown as { isReady(): boolean }[];
+  while (!made.every((p) => p.isReady())) await new Promise((done) => setTimeout(done, 30));
   t.dispose();
 }
 
