@@ -593,7 +593,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float b = vW.z / 0.5;
         float gap = smoothstep(0.42, 0.5, abs(fract(b) - 0.5)) * (1.0 - smoothstep(0.05, 0.5, fwidth(b)));
         c *= mix(1.0, (0.86 + h2(vec2(floor(b), 3.0)) * 0.28) * (1.0 - gap * 0.55) * (0.94 + 0.12 * vn(vec2(vW.x * 0.6, floor(b) * 7.0))), wood);
-        float iron = 0.0, lip = 0.0, water = 0.0, soak = 0.0, edge = 0.0;
+        float iron = 0.0, lip = 0.0, water = 0.0, soak = 0.0;
         if (hi > 0.5) {
           float flat0 = 1.0 - step(0.25, vW.y);
           float top = road * flat0;
@@ -662,14 +662,12 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           // Where water lies (none seen from further than forty feet: far off it reads as a pale spot): a soaked dark edge round it.
           for (int i = 0; i < ${PUDDLES.length}; i++) {
             float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.4 + (vn(vW.xz * 3.1) - 0.5) * 0.07;
-            // (The sun has dried them smaller by day; which way of it is the far side, seen from here.)
-            dd *= mix(1.28, 1.0, n);
-            if (dd < 1.2) edge = dot((vW.xz - pud[i].xy) / pud[i].zw, normalize(pud[i].xy - cameraPosition.xz));
-            float nigh = 1.0 - smoothstep(28.0, 40.0, d);
+            // (Only after dark: by day a puddle seen from above is a gray hole in the road or a white spot on it, and it's sunny.)
+            float nigh = (1.0 - smoothstep(28.0, 40.0, d)) * smoothstep(0.35, 0.9, n);
             water = max(water, (1.0 - smoothstep(0.86, 1.02, dd)) * flat0 * nigh);
             soak = max(soak, smoothstep(0.82, 0.96, dd) * (1.0 - smoothstep(1.04, 1.14, dd)) * flat0 * nigh);
           }
-          c *= 1.0 - soak * mix(0.2, 0.5, n);
+          c *= 1.0 - soak * 0.5;
         }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
@@ -733,10 +731,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             seenN = mix(seenN, max(seenN, skyN), low * 0.6);
             // (Dark wet road looking down into it; the sky lies in it only seen at a flat angle.)
             float mirror = 0.1 + 0.75 * low;
-            // By day the sky lies in it whichever way one looks: light blue, brighter toward its far edge, a cloud in it.
-            vec3 lies = mix(vec3(0.2, 0.44, 0.74), vec3(0.62, 0.84, 1.0), smoothstep(-0.8, 0.75, edge + low * 0.5));
-            lies = mix(lies, vec3(0.95, 0.96, 0.97), cloud * 0.55) * uTint;
-            day = mix(day, mix(lies, seenD, 0.12), water * water * (0.72 + 0.2 * low));
+            day = mix(day, mix(day * 0.42, seenD * 0.74, mirror), water);
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
