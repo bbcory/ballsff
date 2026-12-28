@@ -42,7 +42,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
-      you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
+      // (Sideways he stands to the left: his answers are on the right.)
+      you: { from: [16.6, 6.6, -0.4], to: [12.4, 5.7, -2.9], deg: 44, up: { to: [12.2, 5.7, -1.6], deg: 60 } },
       guest: { from: [7, 6.2, -3.6], to: [12.9, 5.5, 2.3], deg: 28, up: { from: [6.4, 6.2, -2.6], deg: 46 } },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
       tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
@@ -119,7 +120,7 @@ PLACES["YOUR PHONE"] = {
   body: {},
   shots: {
     all: { from: [-3.4, 6.6, -11.4], to: [-17.8, 5.6, -19.6], deg: 36, up: { deg: 60 } },
-    you: { from: [-10.4, 6.1, -16.2], to: [-17.3, 5.6, -19.2], deg: 36, up: { deg: 54 } },
+    you: { from: [-10.4, 6.1, -16.2], to: [-16.9, 5.6, -20.1], deg: 36, up: { to: [-17.3, 5.6, -19.2], deg: 54 } },
   },
 };
 

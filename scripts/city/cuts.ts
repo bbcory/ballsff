@@ -22,7 +22,7 @@ import type { TaleShow } from "@/lib/career/tale/engine";
 
 const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
   canvas{position:absolute;inset:0;width:100%;height:100%}
-  #say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(90vw,520px);background:#fff8ec;color:#20242c;border-radius:16px;padding:8px 14px;text-align:center;transition:opacity .15s}
+  #say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(90vw,520px);background:#fff8ec;color:#20242c;border-radius:16px;padding:8px 14px;text-align:center;transition:opacity .15s}#say:empty{display:none}
   #bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:rgba(20,12,10,.72)}
   .row{display:flex;gap:6px;max-width:100%;overflow-x:auto}
   button{font:inherit;color:#20242c;background:#f3e6cc;border:3px solid transparent;border-radius:12px;padding:0;min-width:56px;min-height:48px;cursor:pointer}
