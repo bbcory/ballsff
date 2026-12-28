@@ -30,7 +30,7 @@ import { namesFor } from "./names";
 
 const worldOf = (s: CareerSave) => s.world as NflWorld;
 /** Old scenes that would tell again what the rookie season tells, or tell it weeks late: marked as already had. */
-const HAD = ["nfl.pro.draft-slide", "nfl.pro.the-call", "nfl.pro.playoff-exit", "nfl.pro.draft-day-three", "all.pro.drafted-first", "all.pro.drafted-late", "all.pro.undrafted", "all.predraft.agent-first", "all.predraft.interview-worst", "all.predraft.night-before", "nfl.predraft.agent-pick", "nfl.predraft.interview-room", "nfl.predraft.interview-odd", "nfl.predraft.workout", "nfl.predraft.combine-bad"];
+const HAD = ["nfl.pro.draft-slide", "nfl.pro.the-call", "nfl.pro.playoff-exit", "nfl.pro.draft-day-three", "all.pro.drafted-first", "all.pro.drafted-late", "all.pro.undrafted", "nfl.pro.undrafted", "all.predraft.agent-first", "all.predraft.interview-worst", "all.predraft.night-before", "nfl.predraft.agent-pick", "nfl.predraft.interview-room", "nfl.predraft.interview-odd", "nfl.predraft.workout", "nfl.predraft.combine-bad"];
 type Say = string | number | boolean | undefined;
 
 export function door(s: CareerSave, name: string, value?: Say): CareerSave {
