@@ -41,6 +41,18 @@ describe("the camera on Coral Street", () => {
     expect(lost.slice(0, 12), `${lost.length} lost`).toEqual([]);
   });
 });
+describe("never a wall's inside, never straight down", () => {
+  it("keeps off the shop fronts, at arm's length or more, at no more than 50 degrees", () => {
+    const bad: string[] = [];
+    for (const [x, z] of spots())
+      for (let i = 0; i < 8; i++) {
+        const yaw = (i * Math.PI) / 4, c = camOf(x, 0, z, yaw, 0, backOf(x, z, yaw, SEAT), SEAT);
+        const h = Math.hypot(x - c.from[0], z - c.from[2]), steep = (Math.atan2(c.from[1] - 3.3, h) * 180) / Math.PI;
+        if (c.from[0] < BOUNDS.x0 + 3.9 || h < 5 || steep > 51) bad.push(`${x.toFixed(1)},${z.toFixed(1)} turned ${i * 45}: h ${h.toFixed(1)} steep ${steep.toFixed(0)} from ${c.from.map((n) => n.toFixed(0))}`);
+      }
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([]);
+  });
+});
 describe("what stands between", () => {
   it("never has a palm or a lamp near the lens, over all of him", () => {
     const hidden: string[] = [];

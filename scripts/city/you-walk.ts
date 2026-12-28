@@ -61,9 +61,18 @@ export function standAt(x: number, z: number, yaw: number, back: number, seat: S
   }
   // (Not if that puts a palm or a lamp in front of him: then it stays, and goes up.)
   if (moved > 0.05 && seat.posts.some((p) => Math.hypot(p.x - x, p.z - z) > 1.5 && off(p.x, p.z, cx, cz, x, z) < p.r + 0.1 && Math.hypot(p.x - cx, p.z - cz) > 0.1)) [cx, cz] = seat.hold(wx, wz, x);
-  for (let i = 0; i < 40 && seat.tall(cx, cz); i++) {
+  for (let i = 0; i < 40 && seat.tall(cx, cz) && Math.hypot(x - cx, z - cz) > NEAR; i++) {
     const d = Math.hypot(x - cx, z - cz) || 1;
     [cx, cz] = [cx + ((x - cx) / d) * 0.5, cz + ((z - cz) / d) * 0.5];
+  }
+  // (A corner with no room behind: never straight down on him. The nearest place to the wanted one that has the room.)
+  if (Math.hypot(x - cx, z - cz) < NEAR - 0.05) {
+    let best = Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8, [px, pz] = seat.hold(x + Math.sin(a) * (NEAR + 1.5), z + Math.cos(a) * (NEAR + 1.5), x);
+      const d = Math.hypot(px - wx, pz - wz);
+      if (Math.hypot(x - px, z - pz) >= NEAR && d < best && !seat.tall(px, pz)) [cx, cz, best] = [px, pz, d];
+    }
   }
   return { cx, cz, moved };
 }
@@ -74,7 +83,8 @@ export function camOf(x: number, y: number, z: number, yaw: number, pitch: numbe
   const { cx, cz, moved } = standAt(x, z, yaw, back, seat);
   const drop = Math.tan(pitch);
   const h = Math.hypot(x - cx, z - cz);
-  const high = Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0);
+  // (Never steeper than 50 degrees down to his chest.)
+  const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0));
   // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
   const down = Math.min(0.55, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
   const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2];
@@ -93,6 +103,9 @@ const off = (x: number, z: number, ax: number, az: number, bx: number, bz: numbe
 export const BACKS = [CAM.back, 15, 12.5, 10, 8, 6] as const;
 /** All of him is in the picture from no nearer than this; a wall that will not have the camera so far off sends it up instead. */
 export const FIT = 11;
+/** Never nearer him along the ground than this, and never looking down more steeply than this (the tangent of 50 degrees). */
+export const NEAR = 7;
+export const STEEP = 1.19;
 /** Nobody and nothing nearer the lens than this (feet), or a head fills the picture. */
 export const LENS = 3;
 /** From here on it is a camera behind him; nearer is only for walls and a crowd at the lens. */
