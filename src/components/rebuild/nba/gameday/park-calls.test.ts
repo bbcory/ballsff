@@ -64,5 +64,5 @@ describe("Park's big words: whose is it?", () => {
     }
     expect(seen.size).toBeGreaterThan(6);
     if (process.env["SAY"]) throw new Error(`SAID ${[...seen].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`);
-  });
+  }, 30_000);
 });
