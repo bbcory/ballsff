@@ -5,6 +5,7 @@ import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TE
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
 import { pigskin, word } from "./corner-road";
+import { WALLS } from "./walls";
 import { chalkPlays } from "./street-catch";
 import { chalkFront } from "./street-front";
 
@@ -71,6 +72,22 @@ export function fieldGround(): Atlas {
     for (let i = 0; i < 6; i++) c.fillRect(7.7, 29.35 + i * 0.55, 2, 0.24);
     // The pavements.
     for (const [x0, x1] of [[-FIELD_ST.walk, -FIELD_ST.road], [FIELD_ST.road, FIELD_ST.walk + 1]] as const) area(x0, A.z0, x1, A.z0 + A.d, "#b9b1a2", WALK);
+    // The pavements have been walked: the kerb painted in the club's colors by turns, slabs laid again darker,
+    // iron covers, a ball stenciled where the crowd comes by.
+    for (const s of WALLS ? [-1, 1] : []) {
+      const kerb = s * FIELD_ST.road;
+      for (let z = 38, i = 0; z > -110; z -= 3, i++) area(kerb, z, kerb + s * 0.8, z - 3, i % 2 ? "#d9a23c" : "#27466f", PAINT);
+      for (let z = 30, i = 0; z > -110; z -= 17, i++) {
+        const x = kerb + s * (2 + (i % 3));
+        area(x, z, x + s * 4, z - 4.5, "rgba(84,76,66,0.6)", WALK);
+        c.fillStyle = "#3a3634";
+        (c.beginPath(), c.arc(kerb + s * 5.5, z - 9, 1.5, 0, 7), c.fill());
+        c.strokeStyle = "#7d766a";
+        c.lineWidth = 0.3;
+        (c.beginPath(), c.arc(kerb + s * 5.5, z - 9, 1.0, 0, 7), c.stroke());
+      }
+    }
+    for (const [x, z] of WALLS ? ([[-15.5, 14], [15.5, -4], [-15.5, -40]] as const) : []) pigskin(c, x, z, 2.4);
     // Grass behind the side's low fences (x0, z0, x1, z1), tufted, so it does not end in bare ground.
     for (const [x0, z0, x1, z1] of [[-92, -30, -58, -12], [-92, -118, -58, -98], [41, -58, 142, 24], [142.5, -214, 262, -58]] as const) {
       area(x0, z0, x1, z1, "#5d7a42", WALK);

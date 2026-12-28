@@ -88,10 +88,19 @@ export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean 
  * (Things as slim as that only: a bench or a stall beside him is what he came to see. It goes altogether: a third of it left was a wire screen before the street.)
  */
 export function bars(b: Box, eye: V, him: V | null, was: boolean): boolean {
+  if (him && PARKED.has(b)) return parkedGoes(b, eye, him, was);
   if (!him || b[2] > 1.5 || b[3] - b[2] < 8 || Math.max(b[1] - b[0], b[5] - b[4]) > 6) return false;
   const [x, z] = [(b[0] + b[1]) / 2 - eye.x, (b[4] + b[5]) / 2 - eye.z], [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, more = was ? 1 : 0;
   const along = (x * dx + z * dz) / long, off = Math.abs(x * dz - z * dx) / long;
   return along > 0.5 && along < Math.min(12, long) + 2.5 * more && off < along * (0.4 + 0.25 * more) + 0.4 + 0.6 * more;
+}
+/** Parked cars and carts, each as the one box it stands in (whole.ts): too long or broad to count as a trunk, and they filled a third of the picture. */
+export const PARKED = new WeakSet<Box>();
+/** Close before the lens and nearer than he is: it lets the street through, as a trunk does. */
+export function parkedGoes(b: Box, eye: V, him: V, was: boolean): boolean {
+  const [nx, nz] = [Math.max(b[0], Math.min(b[1], eye.x)) - eye.x, Math.max(b[4], Math.min(b[5], eye.z)) - eye.z];
+  const [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, along = (nx * dx + nz * dz) / long;
+  return Math.hypot(nx, nz) < (was ? 11 : 9.5) && along > -2 && along < long - (was ? 0 : 1);
 }
 /** One step of the number toward where it belongs. */
 export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));

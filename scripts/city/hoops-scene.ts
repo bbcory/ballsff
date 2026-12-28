@@ -25,13 +25,17 @@ import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
-import { chalkFront, FRONT_WHO, streetFront } from "./street-front";
+import { WALLS } from "./walls";
+import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { Shine, shines } from "./shine";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
 const R = Math.PI / 2;
 const WARM = c3(2.6, 1.7, 0.85);
 const COOL = c3(1.6, 1.85, 2.3);
+/** Somebody by the street's furniture (street-front.ts: across, up, along, facing) in the order the street's own people are listed. */
+const listed = ([id, x, y, z, turn, pose]: (typeof FRONT_WHO)["hoops"][number]) => [id, x, z, turn, y, pose] as Parameters<typeof finishPlace>[1]["figures"][number];
+
 export interface PlaceOptions {
   night: boolean;
   keep: Keep;
@@ -135,6 +139,21 @@ export async function street(o: PlaceOptions): Promise<Place> {
   G.wall([-23.8, 0.5, 10], [-23.8, 0.5, -3], 9, M.shutter, { cell: 4 });
   await rest();
   for (const [i, z] of [-7, -10.2, -13.4, -16.6].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.7], 4, L.posters[i % 6]!, { cell: 9 });
+  if (WALLS) {
+    // What makes the blank stretch somebody's: a side door under its lamp, two big bills higher up, a bike left there.
+    slab(-23.95, -23.6, 0.5, 8.6, 12.2, 16.4, col("#d9cdb8"));
+    slab(-23.95, -23.5, 0.5, 8.1, 12.7, 15.9, col("#1f6f74"));
+    for (const [y0, y1] of [[1.2, 3.6], [4.4, 7.4]] as const) slab(-23.5, -23.44, y0, y1, 13.2, 15.4, col("#2a8a8c"));
+    slab(-23.5, -23.3, 4, 4.3, 13, 13.35, col("#f0b84a"));
+    slab(-23.95, -23.2, 9.6, 9.75, 14.1, 14.5, col("#23302f"));
+    slab(-23.5, -23.05, 8.95, 9.6, 13.95, 14.65, col("#f6e2b0"), { glow: c3(7, 5, 2.4), dayGlow: c3(0.5, 0.45, 0.3) });
+    for (const [i, z] of [-5.5, -12.5].entries()) F.wall([-23.72, 8, z], [-23.72, 8, z - 5.6], 4.8, L.posters[(i + 3) % 6]!, { cell: 9 });
+    const [bx, bz] = [-23, 5.5];
+    for (const z of [bz - 1.5, bz + 1.5]) k.T.add(new THREE.TorusGeometry(1.15, 0.11, 5, 16).rotateY(R), col("#1b1e24"), new THREE.Matrix4().makeTranslation(bx, 1.65, z));
+    for (const [a, b] of [[[1.65, -1.5], [2.7, -0.5]], [[2.7, -0.5], [1.5, 0.1]], [[1.5, 0.1], [1.65, -1.5]], [[2.7, -0.5], [2.8, 0.9]], [[2.8, 0.9], [1.5, 0.1]], [[3.2, 1.05], [1.65, 1.5]], [[2.7, -0.5], [3.15, -0.7]]] as const)
+      bar([bx, a[0], bz + a[1]], [bx, b[0], bz + b[1]], 0.09, col("#e8532a"));
+    slab(bx - 0.18, bx + 0.18, 3.1, 3.3, bz - 1.05, bz - 0.35, col("#1b1e24"));
+  }
   await rest();
   for (let i = 0; i < 6; i++) if (i % 2) ledge([-24, 0, 40 - i * 10.6], [-24, 0, 40 - i * 10.6 - 7.4], 24, 24.4, 0, 2.4, col("#5a4a42"));
   // Today's boss team, as big as a house. A lamp on a short arm over each of them would be too much: three in the ground do it.
@@ -301,9 +320,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
   // The bowl over the glass folded like a fan, a lit side and a shady side to each fold; its foot in teal; over it the roof's edge, tilted up into the sun.
   const bowl = { x: 0, z: -560, flat: 0.62 };
-  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#ead6b2", 0.22), pale("#6f8db8", 0.3), 0.76, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
+  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#e2c79a", 0.16), pale("#a3a5ae", 0.24), 0.76, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
   round(200, 192, 48.5, 53, pale("#1f8f95", 0.1), { glow: c3(0.3, 1.5, 1.5) }, -1.3, 2.6);
-  round(196, 206, 83, 93, pale("#fff0d0", 0.03), { dayGlow: c3(1.25, 1.08, 0.8), glow: c3(1.5, 1.05, 0.55) }, -1.6, 3.2);
+  round(196, 206, 83, 93, pale("#fff0d0", 0.03), { dayGlow: c3(1.5, 1.28, 0.92), glow: c3(1.5, 1.05, 0.55) }, -1.6, 3.2);
   round(206, 204, 80, 83.2, pale("#27324f", 0.2), { glow: c3(0.03, 0.05, 0.08) }, -1.6, 3.2);
   // (Three lights turned to the sky: something is on tonight.)
   for (const [x, lean, c] of [[-120, -90, c3(0.05, 0.13, 0.14)], [0, 24, c3(0.12, 0.1, 0.06)], [120, 100, c3(0.05, 0.13, 0.14)]] as const) k.beams.push({ from: [x, 96, -520], to: [x + lean, 420, -560], r0: 3, r1: 34, c });
@@ -449,7 +468,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   ];
   const glossy = shines() ? new Shine(k.H) : undefined;
   await streetFront({ ...k, S: glossy }, "hoops", rest);
-  figures.push(...FRONT_WHO.hoops);
+  figures.push(...FRONT_WHO.hoops.map(listed));
   const made = await finishPlace(k, {
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
@@ -511,7 +530,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
-  await wholes(made.group, keep, o.rest ?? (() => undefined));
+  await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
   return made;
 }
 
@@ -544,7 +563,16 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
   const [g0, g1] = [-104, 2];
-  const wall = (z0: number, z1: number) => G.wall([28, 0.5, z0], [28, 0.5, z1], 33, M.gymWall, { cell: 4, glow: c3(2.4, 1.7, 0.85) });
+  // (By day this side stands in its own shade and went to one dark blue mass: the wall lifted, pale stone up it.)
+  const wall = (z0: number, z1: number) => G.wall([28, 0.5, z0], [28, 0.5, z1], 33, M.gymWall, { cell: 4, glow: c3(2.4, 1.7, 0.85), k: WALLS && !night ? 1.5 : 1 });
+  if (WALLS) {
+    const pale = col("#e6dccb"), lift = { dayGlow: c3(0.2, 0.18, 0.15) };
+    for (const z of [-104, -80, -56, -32, -8, 2]) slab(27.2, 28, 0.5, 33.4, z - 0.7, z + 0.7, pale, lift);
+    slab(27.4, 28, 3.4, 4.4, -104, -56, pale, lift);
+    slab(27.4, 28, 3.4, 4.4, -32, 2, pale, lift);
+    slab(25.1, 26.4, 3, 17, -53.4, -51.5, pale, lift);
+    slab(25.1, 26.4, 3, 17, -36.5, -34.6, pale, lift);
+  }
   await rest();
   wall(g0, -80);
   await rest();
@@ -562,7 +590,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   await rest();
   F.wall([26.4, 0.5, d1], [28, 0.5, d1], 38, L.brickPlain, { cell: 5 });
   await rest();
-  G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05) });
+  G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05), ...(WALLS && !night ? { flat: c3(1.25, 1.05, 0.8) } : {}) });
   await rest();
   for (const z of [-52.2, -35.8]) box(25.4, 26.5, 3, 17, z - 0.7, z + 0.7, STONE);
   box(25.2, 26.6, 16.4, 18, -53.4, -34.6, STONE);
@@ -605,9 +633,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   block({ x0: 28, x1: 60, y0: 0, y1: 15, z0: -132, z1: -110 });
 
   // ── the left side: brick, Shootaround, flats down to the beach ──
-  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, L.brickPlain, { cell: 4 });
+  // (Not one brick on every wall: the first house down is painted cream.)
+  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, WALLS ? L.creamBay[0]! : L.brickPlain, { cell: 4 });
   await rest();
-  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, L.brickBay, 0.5);
+  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, WALLS ? L.creamBay : L.brickBay, 0.5);
+  if (WALLS) ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.8, 0, 0.6, STONE);
   ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.7, 0, 0.6, STONE);
   ledge([-24, 0, 40], [-24, 0, -20], 34.5, 36, 0, 0.9, STONE);
   await rest();
@@ -756,7 +786,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       ["shopkeeper", -20.6, -88, R, 0.5],
       // Coming out, arms folded: he sat this one out.
       ["painter", 23, -38.6, -R + 0.4, 2],
-      ...FRONT_WHO.gym,
+      ...FRONT_WHO.gym.map(listed),
     ],
     folk,
     walks,
@@ -838,7 +868,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   takeSolids(p.group, GYM_ST);
-  await wholes(p.group, keep, o.rest ?? (() => undefined));
+  await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   return p;
 }
 export const PLACES = { street, gym } as const;

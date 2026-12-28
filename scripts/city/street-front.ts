@@ -40,7 +40,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
   hoops: [
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
     { kind: "cart", x: 10.8, z: 6, color: "#f2b632" },
-    { kind: "car", x: 10.2, z: -30, color: "#35b0a8", turn: Math.PI },
+    { kind: "car", x: 10.2, z: -43, color: "#35b0a8", turn: Math.PI },
     { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
     { kind: "table", x: 19.6, z: 14, color: "#58a85a" },
     { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
@@ -178,6 +178,9 @@ function car(add: Add, color: string): void {
 }
 
 /** Everything of one street, a piece between two rests. */
+/** Those of them that let the street through when close before the camera (whole.ts). */
+export const parkedOn = (street: Street) => FRONT[street].filter((t) => t.kind === "car" || t.kind === "cart").map(footOf);
+
 export async function streetFront(k: Kit, street: Street, rest: () => Promise<void> | void = () => undefined): Promise<void> {
   for (const t of FRONT[street]) {
     await rest();

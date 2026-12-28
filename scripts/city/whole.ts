@@ -4,7 +4,7 @@
  * it stands between the camera and him. Houses, rails along the street and whatever else is longer than a few steps have none.
  */
 import * as THREE from "three";
-import { type Box, GHOSTS, pieces } from "./ghost";
+import { type Box, GHOSTS, PARKED, pieces } from "./ghost";
 
 /** Longer or wider than this (feet) it isn't one thing one could walk round. */
 export const LONGEST = 9;
@@ -61,7 +61,7 @@ function shapes(g: THREE.BufferGeometry): { of: Int32Array; box: B6[] } {
   return { of, box };
 }
 /** What stands about in this street, each piece one thing. After everything is in the group; before its first picture. */
-export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void }) => unknown, rest: () => Promise<void> | void = () => undefined): Promise<number> {
+export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void }) => unknown, rest: () => Promise<void> | void = () => undefined, /** The ground each parked car or cart takes (street-front.ts): all of it goes as one thing, however long. */ parked: readonly { x0: number; x1: number; z0: number; z1: number }[] = []): Promise<number> {
   const all: { g: THREE.BufferGeometry; of: Int32Array; from: number }[] = [], box: B6[] = [];
   const meshes: THREE.Mesh[] = [];
   group.traverse((o) => void ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && ((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms?.["uThings"] && meshes.push(o as THREE.Mesh)));
@@ -76,7 +76,10 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   const t = performance.now();
   // Those that touch are one thing, as long as together they stay one: a bench's boards, legs and back.
   const up = Int32Array.from(box, (_, i) => i), whole = box.map((b) => [...b] as B6), cells = new Map<string, number[]>(), CELL = 4;
-  const order = box.map((_, i) => i).filter((i) => small(box[i]!)).sort((i, j) => size(box[j]!) - size(box[i]!));
+  const stands = parked.map((p) => [p.x0, p.x1, 0, 10, p.z0, p.z1] as B6), parkedAs: number[] = [];
+  const inParked = (b: B6) => stands.findIndex((p) => mid(b, 0) > p[0] - 1 && mid(b, 0) < p[1] + 1 && mid(b, 4) > p[4] - 1 && mid(b, 4) < p[5] + 1 && b[3] - b[2] > 0.3 && b[2] < OVER && across(b) < 16);
+  const of_ = box.map(inParked);
+  const order = box.map((_, i) => i).filter((i) => of_[i]! < 0 && small(box[i]!)).sort((i, j) => size(box[j]!) - size(box[i]!));
   for (const i of order) {
     const b = box[i]!, seen = new Set<number>();
     for (let x = Math.floor((b[0] - 0.1) / CELL); x <= Math.floor((b[1] + 0.1) / CELL); x++)
@@ -96,7 +99,10 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   }
   // (What lies flat on the ground, and what is up over everything, never stands in the way.)
   const heads = order.filter((i) => root(up, i) === i && whole[i]![3] - whole[i]![2] > 0.5 && Math.max(Math.abs(whole[i]![0]), Math.abs(whole[i]![1]), Math.abs(whole[i]![4]), Math.abs(whole[i]![5])) < OUT);
-  const { first, free } = pieces(heads.map((i) => whole[i]! as Box));
+  for (const p of stands) PARKED.add(p);
+  const { first: all_, free } = pieces([...heads.map((i) => whole[i]! as Box), ...stands]);
+  const first = all_.slice(0, heads.length);
+  parkedAs.push(...all_.slice(heads.length));
   keep({ dispose: free });
   const num = new Map(heads.map((i, k) => [i, first[k]!]));
   // What hangs on a pole or grows on a trunk goes and comes with it: a lamp's head, a basket of flowers, a palm's crown. (The pole alone says
@@ -115,7 +121,7 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   }
   for (const { g, of, from } of all) {
     const a = new Uint16Array(of.length);
-    for (let i = 0; i < a.length; i++) a[i] = hangs.get(from + of[i]!) ?? (small(box[from + of[i]!]!) ? (num.get(root(up, from + of[i]!)) ?? 0) : 0);
+    for (let i = 0; i < a.length; i++) a[i] = of_[from + of[i]!]! >= 0 ? parkedAs[of_[from + of[i]!]!]! : hangs.get(from + of[i]!) ?? (small(box[from + of[i]!]!) ? (num.get(root(up, from + of[i]!)) ?? 0) : 0);
     g.setAttribute("aThing", new THREE.BufferAttribute(a, 1));
   }
   GHOSTS.ms += performance.now() - t;
