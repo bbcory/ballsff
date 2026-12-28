@@ -47,11 +47,11 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   piece(0, N, 28, 38, r * 0.87, r * 0.88, dark, { glow: c3(0.5, 0.36, 0.18) });
   // (Folded like a fan: a sunny and a shady side to each fold, for it stands against the light.)
   // (Behind the gate they stand further back, so that its towers and the ball stay before them.)
-  for (const [a, b, folds, r0, r1] of [[FROM, -0.33, 11, 0.9, 1.02], [-0.33, 0.33, 5, 0.8, 0.96], [0.33, TO, 11, 0.9, 1.02]] as const) k.T.add(pleats({ x: sx, z: sz, flat: f }, a, b, folds, [36, 86], [r * r0, r * r1], r * 0.07), teal, undefined, { dayGlow: folded(col("#e3cfae").lerp(col("#8fb0d6"), 0.22), col("#3f7ba0").lerp(col("#8fb0d6"), 0.28), 0.74, 38, 34), glow: uplit(c3(0.95, 0.62, 0.24), 36, 46) });
+  for (const [a, b, folds, r0, r1] of [[FROM, -0.33, 11, 0.9, 1.02], [-0.33, 0.33, 5, 0.8, 0.96], [0.33, TO, 11, 0.9, 1.02]] as const) k.T.add(pleats({ x: sx, z: sz, flat: f }, a, b, folds, [36, 86], [r * r0, r * r1], r * 0.07), teal, undefined, { dayGlow: folded(col("#dfc59a").lerp(col("#8fb0d6"), 0.16), col("#7f9aa8").lerp(col("#8fb0d6"), 0.24), 0.74, 38, 34), glow: uplit(c3(0.95, 0.62, 0.24), 36, 46) });
   for (let i = 0; i <= N; i += 2) piece(i - 0.1, i + 0.1, 36, 88, r * 0.93, r * 1.09, cream, { glow: c3(0.09, 0.1, 0.12) });
   piece(0, N, 84, 90, r * 1.07, r * 1.08, cream, { glow: c3(1.5, 1.15, 0.55) });
   piece(0, N, 90, 97, r * 1.12, r * 1.12, coral, { glow: c3(0.1, 0.05, 0.04) });
-  piece(0, N, 97, 107, r * 1.15, r * 1.06, col("#fff0d0"), { shade: 1.3, glow: c3(0.5, 0.36, 0.18) });
+  piece(0, N, 97, 107, r * 1.15, r * 1.06, col("#fff0d0"), { shade: 1.55, glow: c3(0.5, 0.36, 0.18) });
   piece(0, N, 107, 112, r * 1.06, r * 0.8, cream, { shade: 1.12, glow: c3(0.07, 0.08, 0.11) });
   // Depth, so the bowl is no flat picture: fins standing out from the stands (only the side one sees from the streets), and a lip on the
   // roof that the sun catches.
