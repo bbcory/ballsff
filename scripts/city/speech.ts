@@ -12,30 +12,40 @@ const INK = "#1b2233", PAPER = "#fff5df";
 const TABS = ["#d94f3d", "#12807f", "#c0731a", "#5b4aa8", "#2f7a46", "#b23a78", "#2c5f9e", "#8a4b2a"];
 export const colorOf = (id: string) => TABS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TABS.length]!;
 export const kindOf = (s: string): Kind => (/^\s*(\(|psst)/i.test(s) ? "whisper" : /!["”]?\s*$/.test(s) ? "shout" : /\?["”]?\s*$/.test(s) ? "ask" : "say");
-/** Long: two bubbles one after the other, cut after a sentence where there is one near the middle, else between words. */
-export function split(s: string, most = 48): string[] {
+/**
+ * Up to three short lines stay one bubble. Longer: two, one after the other, cut where one would breathe (after a sentence or a comma,
+ * else before a small word); cut inside a sentence, the first ends with "…" and the second begins with it.
+ */
+export function split(s: string, most = 72): string[] {
   if (s.length <= most) return [s];
   const mid = s.length / 2;
-  const at = (re: RegExp) => [...s.matchAll(re)].map((m) => m.index + m[0].length).filter((i) => i > 12 && i < s.length - 8).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
-  const cut = at(/[.!?…]\s+/g) ?? at(/[,;:]\s+/g) ?? at(/\s+/g);
-  return cut === undefined ? [s] : [s.slice(0, cut).trim(), s.slice(cut).trim()];
+  const at = (re: RegExp, after: boolean) => [...s.matchAll(re)].map((m) => m.index + (after ? m[0].length : 0)).filter((i) => i > 12 && i < s.length - 8).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  const whole = at(/[.!?…]\s+/g, true);
+  if (whole !== undefined && Math.abs(whole - mid) < s.length * 0.3) return [s.slice(0, whole).trim(), s.slice(whole).trim()];
+  const cut = at(/[,;:]\s+/g, true) ?? at(/\s+(?=(?:and|but|so|or|because|since|when|while|till|until|then|been|with|without|for|from|at|on|in|to|of|that|who|if)\b)/gi, false) ?? at(/\s+/g, false);
+  return cut === undefined ? [s] : [`${s.slice(0, cut).trim().replace(/[,;:]$/, "")}…`, `…${s.slice(cut).trim()}`];
 }
 export const readTime = (s: string) => Math.max(3.6, 1.6 + s.length * 0.065);
 
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
 export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
   const [mx, my] = o.mouth, { w, h, W, H } = o;
+  const him = o.no[0];
   const spots: [number, number][] = [
     [mx - w / 2, o.head - h - 18],
     [mx + 34, o.head - h * 0.65],
     [mx - 34 - w, o.head - h * 0.65],
+    [mx - w * 0.15, o.head - h - 18],
+    [mx - w * 0.85, o.head - h - 18],
+    [mx - w / 2, (him ? him[1] : o.head) - h - 16],
     [mx - w / 2, my + 44],
   ];
   const lap = (x: number, y: number, [l, t, r, b]: Box) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
   let best = { x: 0, y: 0, side: 0, cost: Infinity };
   spots.forEach(([sx, sy], side) => {
     const x = Math.max(8, Math.min(W - w - 8, sx)), y = Math.max(58, Math.min(H - h - 8, sy));
-    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 + side * 400 + (side === 3 ? 2500 : 0);
+    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 + side * 250 + (side === 6 ? 2500 : 0);
+    if (him && lap(x, y, him) > 0) cost += 30000 + lap(x, y, him) * 20;
     for (const box of o.no) cost += lap(x, y, box) * 6;
     cost += lap(x, y, [0, H - 190, 180, H]) * 6;
     if (side === o.was) cost -= 1200;
@@ -135,17 +145,29 @@ export class Speech {
     if (key !== this.drawn) {
       this.drawn = key;
       const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-      // The tail: from the side that faces the mouth, short of it by a little.
-      const under = ty > h, over = ty < 0;
-      const base: [number, number][] = under || over ? [[clamp(tx, 26, w - 26) - 11, under ? h - 4 : 4], [clamp(tx, 26, w - 26) + 11, under ? h - 4 : 4]] : [[tx < w / 2 ? 4 : w - 4, clamp(ty, 16, h - 16) - 9], [tx < w / 2 ? 4 : w - 4, clamp(ty, 16, h - 16) + 9]];
-      const mid: [number, number] = [(base[0]![0] + base[1]![0]) / 2, (base[0]![1] + base[1]![1]) / 2];
-      const far = Math.hypot(tx - mid[0], ty - mid[1]) || 1, long = clamp(far - 9, 8, chip ? 14 : 46) / far;
-      const tail = `M${base[0]}L${mid[0] + (tx - mid[0]) * long},${mid[1] + (ty - mid[1]) * long}L${base[1]}`;
+      const off = mouth[0] < 0 || mouth[0] > window.innerWidth || mouth[1] < 0 || mouth[1] > window.innerHeight;
+      // The tail leaves from the side the mouth is further out of, so it is never a sliver along an edge.
+      const dx = tx < 0 ? -tx : tx > w ? tx - w : 0, dy = ty < 0 ? -ty : ty > h ? ty - h : 0;
+      const flat = dy >= dx;
+      const out = flat ? (ty < h / 2 ? -1 : 1) : tx < w / 2 ? -1 : 1;
+      const edge = flat ? (out < 0 ? 4 : h - 4) : out < 0 ? 4 : w - 4;
+      const along = flat ? clamp(tx, 28, w - 28) : clamp(ty, 16, h - 16);
+      const pt = (a: number, b: number): [number, number] => (flat ? [a, b] : [b, a]);
+      const base = [pt(along - 11, edge), pt(along + 11, edge)];
+      const reach = clamp((flat ? dy : dx) - 5, chip ? 9 : 15, chip ? 14 : 40) + 4;
+      const lean = clamp((flat ? tx : ty) - along, -reach, reach);
+      const tip = pt(along + lean, edge + out * reach);
+      const tail = `M${base[0]}L${tip}L${base[1]}`;
       const dash = this.kind === "whisper" ? ' stroke-dasharray="7 6"' : "";
       const pen = `fill="${PAPER}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"${dash}`;
       this.svg.setAttribute("width", `${w}`);
       this.svg.setAttribute("height", `${h}`);
-      this.svg.innerHTML = `<path d="${tail}Z" ${pen}/><path d="${outline(w, h, this.kind)}" ${pen}/><path d="${tail}Z" fill="${PAPER}" transform="translate(${((tx - mid[0]) / far) * -0.5} ${((ty - mid[1]) / far) * -0.5})"/>`;
+      const body = `<path d="${outline(w, h, this.kind)}" ${pen}/>`;
+      // (Out of the picture: a small arrow off the edge says which way, not a tail to nobody.)
+      const arrow = `<path d="M${pt(along - 8, edge + out * 11)}L${pt(along, edge + out * 22)}L${pt(along + 8, edge + out * 11)}Z" fill="${INK}" stroke="${PAPER}" stroke-width="2"/>`;
+      // (The paper again over the root of the tail, so no ink runs across it.)
+      const [sx, sy] = pt(0, -out * 2.5);
+      this.svg.innerHTML = off ? body + arrow : `<path d="${tail}Z" ${pen}/>${body}<path d="${tail}Z" fill="${PAPER}" transform="translate(${sx} ${sy})"/>`;
     }
     return [x, y - 12, x + w, y + h];
   }

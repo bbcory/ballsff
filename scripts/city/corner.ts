@@ -1038,7 +1038,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
     const seenNow = new Set<string>();
     /** Where nothing more may go: him, then each bubble as it is put. */
-    const taken: Box[] = [[0, 0, 0, 0]];
+    const taken: Box[] = [[0, 0, 0, 0], [0, 0, 0, 0]];
     let busy = Object.values(heard).some((h) => h.show === "pass");
     for (const v of at) {
       if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
@@ -1105,8 +1105,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       // (Never over him: all of him on the screen, and a little beside.)
       const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), feet = now.screen(me.x, groundY(me.x), me.z);
       if (crown && feet) {
-        const half = (feet[1] - crown[1]) * 0.24;
-        taken[0] = [crown[0] - half, crown[1], crown[0] + half, feet[1]];
+        // (First his head and shoulders, which nothing may cover; then the rest of him.)
+        const tall = feet[1] - crown[1];
+        taken[0] = [crown[0] - tall * 0.27, crown[1] - 8, crown[0] + tall * 0.27, crown[1] + tall * 0.42];
+        taken[1] = [crown[0] - tall * 0.2, crown[1] + tall * 0.42, crown[0] + tall * 0.2, feet[1]];
       }
       taken.push(b.at(p, top?.[1] ?? p[1] - 30, signs?.[1] ?? 0, taken));
     }
