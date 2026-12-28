@@ -63,10 +63,14 @@ const drawn = keeper(32);
 /** One picture after another: two models built at once is a stutter on a phone. */
 let line: Promise<unknown> = Promise.resolve();
 type Model = Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">;
-const keyOf = (p: Model, colors: Colors, turn?: number) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors, turn]);
+/** How much of him is in the picture: down to his belt, or (a talk that fills the screen) head and chest. */
+export type Near = "body" | "bust";
+/** One of the pictures made of him in one go: a face he pulls, or him from behind. */
+export type Pose = Show | "back";
+const keyOf = (p: Model, colors: Colors, turn?: number, near?: Near) => JSON.stringify([p.id, p.sport, p.num, p.last, p.body.ht, p.body.wt, p.look, p.gear["home"], colors, turn, near]);
 /** His picture, and one more for each face he pulls in the scene (`id#show`), all from the one time he is made. */
-async function still(p: Model, colors: Colors, turn?: number, faces: readonly Show[] = []): Promise<Record<string, string> | null> {
-  const key = keyOf(p, colors, turn);
+async function still(p: Model, colors: Colors, turn?: number, faces: readonly Pose[] = [], near?: Near): Promise<Record<string, string> | null> {
+  const key = keyOf(p, colors, turn, near);
   const had = drawn.get(key), more = faces.map((f) => drawn.get(key + f));
   if (had && more.every(Boolean)) return Object.fromEntries([["", had], ...faces.map((f, i) => [f, more[i]!])]);
   const { PlayerView, lookPatch } = await import("../player3d-view");
@@ -80,9 +84,9 @@ async function still(p: Model, colors: Colors, turn?: number, faces: readonly Sh
     () => new PlayerView(560),
     (view) => {
       // (A child is framed as a grown man would be, and so stands small in his picture.)
-      view.stageHt = p.body.ht < 62 ? 74 : 0;
+      view.stageHt = near !== "bust" && p.body.ht < 62 ? 74 : 0;
       const gear = p.gear["home"] ?? {};
-      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, "body", 1, turn, faces, (i, shot) => void (made[faces[i]!] = shot));
+      return view.snap({ id: p.id, last: p.last, num: p.num, ht: p.body.ht, wt: p.body.wt, look: lookPatch(p, gear), colors, sport: p.sport, wear: gear }, near ?? "body", 1, turn, faces, (i, shot) => void (made[faces[i]!] = shot));
     },
   );
   if (!pic) return null;
@@ -94,18 +98,18 @@ const painter = lender<import("../player3d-view").PlayerView>(5000);
 /** A game or the closet is opening: the painter gives the phone its graphics back now, not in a moment. */
 export const freePainter = () => painter.free();
 /** The pictures of these players (and `id#show` for each face asked of one), all of them at once as the last one is ready: until then nobody is there, only the place and the words. `null` = this phone can't draw him, and he is drawn flat instead. */
-export function useStills(list: { id: string; model: Model; colors: Colors; /** How far he is turned to the picture's right (left below zero). */ turn?: number | undefined; faces?: readonly Show[] | undefined }[]): Record<string, string | null> {
+export function useStills(list: { id: string; model: Model; colors: Colors; /** How far he is turned to the picture's right (left below zero). */ turn?: number | undefined; faces?: readonly Pose[] | undefined; near?: Near | undefined }[]): Record<string, string | null> {
   const [pics, setPics] = useState<Record<string, string | null>>(() => {
-    const had = list.flatMap((x) => ["" as const, ...(x.faces ?? [])].map((f) => [f ? `${x.id}#${f}` : x.id, drawn.get(keyOf(x.model, x.colors, x.turn) + f)] as const));
+    const had = list.flatMap((x) => ["" as const, ...(x.faces ?? [])].map((f) => [f ? `${x.id}#${f}` : x.id, drawn.get(keyOf(x.model, x.colors, x.turn, x.near) + f)] as const));
     return had.every(([, pic]) => pic) ? Object.fromEntries(had as [string, string][]) : {};
   });
-  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors, x.turn)}${(x.faces ?? []).join()}`).join("|");
+  const key = list.map((x) => `${x.id}${keyOf(x.model, x.colors, x.turn, x.near)}${(x.faces ?? []).join()}`).join("|");
   useEffect(() => {
     let gone = false;
     // (On the screen from here on: none of these is thrown out to make room.)
-    const leave = drawn.hold(list.flatMap((x) => ["", ...(x.faces ?? [])].map((f) => keyOf(x.model, x.colors, x.turn) + f)));
+    const leave = drawn.hold(list.flatMap((x) => ["", ...(x.faces ?? [])].map((f) => keyOf(x.model, x.colors, x.turn, x.near) + f)));
     const jobs = list.map((x) => {
-      const job = line.then(() => (gone ? null : still(x.model, x.colors, x.turn, x.faces).catch(() => null)));
+      const job = line.then(() => (gone ? null : still(x.model, x.colors, x.turn, x.faces, x.near).catch(() => null)));
       line = job;
       return job.then(async (pics) => {
         // (Unpacked too, or the biggest picture would still come a moment after the others.)

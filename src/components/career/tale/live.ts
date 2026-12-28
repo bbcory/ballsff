@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { movesFor, saying } from "@/lib/career/tale/moves";
 import type { PlayerView, ViewOf } from "../player3d-view";
-import type { modelOf } from "./people";
+import type { modelOf, Near } from "./people";
 
 type Person = ReturnType<typeof modelOf>;
 export interface LiveLine {
@@ -22,7 +22,7 @@ export interface LiveLine {
   key: string;
 }
 /** Dots across: his picture is square. */
-const SIZE = 840;
+const SIZE = 840, CLOSE = 1000;
 /** This phone was too slow for it once: not tried again while the app is open. */
 let slow = false;
 /** So many pictures are timed, after the first few; the middle one may take this long (ms). */
@@ -30,7 +30,7 @@ const [TIMED, LONGEST] = [45, 30];
 /** The first person may take this long to be made (ms): longer, and the taps would wait for the others. */
 const MADE = 900;
 
-export function useLive({ list, pics, line, order, turns: facing = {} }: { list: Person[]; pics: Record<string, string | null>; line: LiveLine | null; order: string[]; /** How far each is turned to who he talks with. */ turns?: Record<string, number> }) {
+export function useLive({ list, pics, line, order, turns: facing = {}, near = "body" }: { list: Person[]; pics: Record<string, string | null>; line: LiveLine | null; order: string[]; /** How far each is turned to who he talks with. */ turns?: Record<string, number>; near?: Near }) {
   const root = useRef<HTMLDivElement | null>(null);
   const stage = useRef<{ view: PlayerView; canvas: HTMLCanvasElement; here: Set<string>; on: string | null } | null>(null);
   const [there, setThere] = useState(0);
@@ -52,7 +52,7 @@ export function useLive({ list, pics, line, order, turns: facing = {} }: { list:
     void (async () => {
       const [{ PlayerView: View, lookPatch }, { want }] = await Promise.all([import("../player3d-view"), import("@/components/rebuild/athlete/packs")]);
       if (!(await want("nba-talk")) || gone) return;
-      const view = new View(SIZE);
+      const view = new View(near === "bust" ? CLOSE : SIZE);
       const canvas = view.canvas;
       stage.current = { view, canvas, here: new Set(), on: null };
       const turns = [...new Set([...order, ...list.map((x) => x.id)])].map((id) => list.find((x) => x.id === id)).filter((x) => !!x);
@@ -85,7 +85,7 @@ export function useLive({ list, pics, line, order, turns: facing = {} }: { list:
     if (!s || !el) return;
     // (Nobody in the picture speaks: whoever spoke last stays, and is quiet.)
     const id = line?.id && s.here.has(line.id) ? line.id : null;
-    const talk = s.view.turnOf(id ?? s.on ?? "", facing[id ?? s.on ?? ""]);
+    const talk = s.view.turnOf(id ?? s.on ?? "", facing[id ?? s.on ?? ""], near);
     if (!id) {
       // (Somebody else is talking: whoever is still live here listens to it.)
       if (talk) s.view.feel(showOf(line, false), false);

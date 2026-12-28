@@ -27,7 +27,7 @@ import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero
 import type { Held } from "./holds";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
-export type Shot = "full" | "head" | "body" | "feet" | "face";
+export type Shot = "full" | "head" | "body" | "feet" | "face" | "bust";
 export interface ViewOf {
   id: string;
   last: string;
@@ -81,10 +81,10 @@ function entOf(v: ViewOf): Ent {
 }
 
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
-const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], feet: [0.2, 1.35] };
+const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], bust: [0.82, 1.1], feet: [0.2, 1.35] };
 
 /** The arcade man's head is bigger and higher. */
-const ARCADE_SHOTS: Record<Shot, [number, number]> = { full: [0.555, 2.78], head: [0.952, 1.02], face: [0.955, 0.82], body: [0.76, 1.62], feet: [0.17, 1.35] };
+const ARCADE_SHOTS: Record<Shot, [number, number]> = { full: [0.555, 2.78], head: [0.952, 1.02], face: [0.955, 0.82], body: [0.76, 1.62], bust: [0.87, 1.16], feet: [0.17, 1.35] };
 const _hd = new THREE.Vector3();
 
 export class PlayerView {
@@ -179,11 +179,15 @@ export class PlayerView {
     for (const dt of [0.2, 0.2]) this.draw(dt);
     const pic = this.canvas.toDataURL("image/webp", 0.8);
     // (The same man with each of the faces he pulls: only numbers his head's paint reads, so he is not made again.)
+    // ("back": from behind, for the edge of a picture that is somebody else's.)
+    const front = this.turn;
     faces.forEach((show, i) => {
+      this.turn = this.turnTo = show === "back" ? Math.sign(front || 1) * (Math.PI - 0.62) : front;
       this.feel(show);
       this.draw(0);
       each?.(i, this.canvas.toDataURL("image/webp", 0.8));
     });
+    this.turn = this.turnTo = front;
     if (faces.length) this.feel(null);
     return pic;
   }
@@ -295,7 +299,7 @@ export class PlayerView {
     return !this.dead && this.cast.has(who);
   }
   /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
-  turnOf(who: string, turn?: number): Talker | null {
+  turnOf(who: string, turn?: number, shot: Shot = "body"): Talker | null {
     const c = this.cast.get(who);
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
@@ -303,8 +307,8 @@ export class PlayerView {
     if (this.talker !== c.talker) c.faced.feels("calm"), c.faced.still();
     [this.rig, this.ent, this.pads, this.held, this.talker, this.faced] = [c.rig, c.ent, c.pads, c.held, c.talker, c.faced];
     // (A child stands small, as in the still picture: people.ts.)
-    this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
-    this.look("body");
+    this.stageHt = shot === "body" && (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
+    this.look(shot);
     if (turn !== undefined) this.turnTo = turn;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
