@@ -54,7 +54,7 @@ const LOOKS: Record<Mood, Partial<Features>> = {
   laugh: { smile: 1, open: 0.95, wide: 0.22, teeth: 1, brow: 0.45, eyes: -0.55, under: 1, fold: 0.9, down: -0.13, tip: 0.04, shoulders: 0.35 },
   worry: { smile: -0.6, press: 0.3, wide: -0.08, brow: 0.35, inner: 1, eyes: 0.2, frown: 0.5, down: 0.06, tip: -0.05, shoulders: 0.55 },
   annoyed: { smile: -0.65, skew: -0.3, press: 0.8, brow: -0.7, inner: -1, eyes: -0.32, under: 0.35, frown: 1, fold: 0.3, down: 0.07, turn: -0.06 },
-  surprised: { smile: -0.5, open: 0.8, wide: -0.58, brow: 1.3, inner: 0.15, eyes: 0.9, down: -0.07, shoulders: 0.3 },
+  surprised: { smile: -0.5, teeth: 0.35, open: 0.8, wide: -0.58, brow: 1.3, inner: 0.15, eyes: 0.9, down: -0.07, shoulders: 0.3 },
   sad: { smile: -1.25, press: 0.15, brow: -0.05, inner: 0.95, eyes: -0.42, up: -0.6, down: 0.17, tip: 0.07, shoulders: -0.35 },
   thinking: { smile: -0.05, skew: 0.4, press: 0.6, wide: -0.12, brow: -0.1, one: 0.85, inner: -0.25, eyes: -0.18, left: 0.75, up: 0.8, frown: 0.3, down: -0.03, turn: 0.14, tip: 0.08 },
 };
@@ -68,7 +68,7 @@ export function lookOf(m: Mood, k = 1): Features {
 export function says(t: number, seed: number): { open: number; wide: number } {
   const n = Math.floor(t * 4.6 + seed * 7), u = t * 4.6 + seed * 7 - n, r = (k: number) => { const v = Math.sin((n + seed * 31) * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
   const rest = r(3) < 0.14 ? 0.15 : 1;
-  return { open: Math.sin(Math.PI * u) ** 0.8 * (0.24 + 0.4 * r(1)) * rest, wide: (r(2) - 0.62) * 0.55 };
+  return { open: Math.sin(Math.PI * u) ** 0.8 * (0.4 + 0.45 * r(1)) * rest, wide: (r(2) - 0.62) * 0.55 };
 }
 
 /** What his head's paint offers (arcade.ts puts it there): `mouth` is curve, open, inner brow, both brows; `lips` open, curve, teeth, wide; `lines` fold, frown, one corner, press; `more` his left brow, gaze. */
@@ -86,7 +86,7 @@ export function painted(n: Features, talk = 0, say = { open: 0, wide: 0 }) {
     mouth: [0, 0, n.inner * (n.inner < 0 ? 0.9 : 1), n.brow] as const,
     eyes: [1 + 0.3 * n.eyes, 1 - 0.42 * n.under + 0.12 * Math.max(0, n.eyes)] as const,
     // (While he talks the mood's own opening gives way to the words; its corners stay.)
-    lips: [clamp(n.open * (1 - 0.45 * talk) + say.open * talk, 0, 1), clamp(n.smile * (1 - 0.15 * talk), -1, 1), Math.max(n.teeth, clamp(1.6 * say.open - 0.45, 0, 0.6) * talk), n.wide * (1 - 0.4 * talk) + say.wide * talk] as const,
+    lips: [clamp(n.open * (1 - 0.45 * talk) + say.open * talk, 0, 1), clamp(n.smile * (1 - 0.15 * talk), -1, 1), Math.max(n.teeth, clamp(1.4 * say.open - 0.5, 0, 0.6) * talk), n.wide * (1 - 0.4 * talk) + say.wide * talk] as const,
     lines: [n.fold, n.frown, n.skew, n.press * (1 - talk)] as const,
     more: [0.0052 * n.one, 0.0046 * n.left, 0.0034 * n.up] as const,
   };

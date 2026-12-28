@@ -15,9 +15,9 @@ describe("a face that moves", () => {
   });
   it("talks: opens and shuts, never wider than a laugh, and keeps the mood's corners", () => {
     const o = Array.from({ length: 300 }, (_, i) => says(i / 60, 0.3));
-    expect(Math.max(...o.map((v) => v.open))).toBeGreaterThan(0.3);
-    expect(Math.max(...o.map((v) => v.open))).toBeLessThan(0.7);
-    expect(o.filter((v) => v.open < 0.08).length).toBeGreaterThan(20);
+    expect(Math.max(...o.map((v) => v.open))).toBeGreaterThan(0.45);
+    expect(Math.max(...o.map((v) => v.open))).toBeLessThan(0.9);
+    expect(o.filter((v) => v.open < 0.12).length).toBeGreaterThan(20);
     expect(painted(lookOf("sad"), 1, o[20]).lips[1]).toBeLessThan(-0.7);
   });
 });
