@@ -2,6 +2,7 @@
  * Career story · Basketball, part two: the rival after high school. He counts everything, and he remembers. What was
  * said and done in the five games comes back here; every number is a real one from the world (read.ts).
  */
+import type { HoopsWorld } from "../world/state";
 import type { Moment, Test } from "../../tale/types";
 import {
   act, after, age, all, any, askedFor, atMost, B, b, bell, better, calm, close, coach, door, drafted, fans, first, full, has, hall, hisClub, hisCollege, hisCollegeAvg, hisPick, hisRec, isIn, kneed, lucky, mark, metBefore, metNow,
@@ -180,7 +181,8 @@ const knee: Moment = {
 const ordinal = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : k % 10 === 1 ? "st" : k % 10 === 2 ? "nd" : k % 10 === 3 ? "rd" : "th"}`;
 const yourNight: Moment = {
   id: "nba.bell.your-name", thread: T, kind: "phone", when: "between", stage: PRO,
-  if: all((n) => proYears(n) === 0, calm(2), not(isIn)),
+  // (Draft night's phone: looked at that summer, or never.)
+  date: "June", if: all((n) => proYears(n) === 0, (n) => (n.save.world as HoopsWorld).pro?.ph === "summer", not(isIn)),
   lines: [
     act((n) => (drafted(n) ? `Two hundred and some messages. One of them is from ${B(n)}. He sent it a minute after they said your name.` : `Nobody said your name, and you signed anyway, for the summer. ${B(n)} wrote before anybody else did.`), talking),
     act("Two hundred and some messages. You look for one name, and you look again. It isn't there.", all(silent, (n) => !!drafted(n))),

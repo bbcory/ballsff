@@ -18,6 +18,8 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
+/** What the gear says: each side has its own half. */
+const ONE_FRIEND_HOW = ["Your left thumb runs you. When you catch, get away from your friend; when you cover, stay with them.", "Four balls a side, then you swap."] as const;
 /** Both phones must line up the very same men, or they would not play the same ball: the Lot's own, never a phone's own player. */
 const TEAM = "night", SEED = 7;
 const LIGHT: Record<Light, string> = {
@@ -54,7 +56,7 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
   const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s) }), [duel]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: game.team.c, c2: game.team.c2 };
-  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} />;
+  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} gear={{ solo: false, how: ONE_FRIEND_HOW }} />;
 }
 
 /** Over the picture. Only the buttons take a touch. */

@@ -1,3 +1,4 @@
+import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the draft. A grade built the way front offices talk: what he did and against whom, how
  * he tested, what they think he becomes, his body for the spot, age, health and how he came across. It lands on the
@@ -175,6 +176,13 @@ export const AGENTS = [
   { id: "brand", name: "Rafe Lindqvist", label: "The brand builder", note: "Knows every company with a camera. Your name gets around before your game does." },
 ];
 
+/** Her three ways: what each does is what today's three agents do. */
+const WAYS = [
+  { id: "shark", label: "Hard for the money", note: "She gets top dollar and says so. Teams pick up the phone, then complain about her." },
+  { id: "family", label: "For the right team", note: "Answers at midnight. Cares where you live and who you play for." },
+  { id: "brand", label: "For the deals", note: "Knows every company with a camera. Your name gets around before your game does." },
+];
+
 const QUESTIONS: { q: string; a: { id: string; label: string; v: number; note: string }[] }[] = [
   { q: "Your coach sits you for a half to make a point. What do the next two days look like?", a: [{ id: "own", label: "I find out why and I fix it", v: 1, note: "They wrote something down." }, { id: "coach", label: "I tell him he's wrong", v: -0.4, note: "A pause, then the next question." }, { id: "joke", label: "Best seat in the house", v: 0.2, note: "Two of them laughed. One didn't." }] },
   { q: "We have a ten-year veteran at your spot. What do you do with him?", a: [{ id: "learn", label: "Sit next to him on every flight", v: 1, note: "The coach nodded at the general manager." }, { id: "take", label: "Take his minutes", v: 0.5, note: "\"He'd say the same about you,\" the coach said." }, { id: "wait", label: "Wait my turn", v: -0.3, note: "They were hoping for more fight." }] },
@@ -219,6 +227,8 @@ export function preTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   const name = (t: number) => `${w.lg.teams[t]!.city} ${w.lg.teams[t]!.n}`;
   switch (e.step) {
     case "agent":
+      // With the new story he has one agent, and the choice is how she works.
+      if (w.tale?.chair) return [{ id: "agent", kind: "decision", title: "How should Vance work for you?", note: "Vance is your agent. She has three ways of going about it.", options: WAYS.map((a) => ({ ...a })) }];
       return [{ id: "agent", kind: "decision", title: "Pick an agent", note: "All three want you. Only one gets the call.", options: AGENTS.map((a) => ({ id: a.id, label: `${a.name}, ${a.label.toLowerCase()}`, note: a.note })) }];
     case "show":
       return [{ id: "game:show", kind: "game", title: "The showcase", note: "Ten of the best prospects in one gym. Every general manager in the league has a seat." }];
@@ -289,7 +299,8 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     const a = AGENTS.find((x) => x.id === input.option);
     if (!a) return "no";
     e.agent = a.id;
-    log.fact("agent", a.name, `Signed with ${a.name}`);
+    const name = w.tale?.chair ? CHAPTER_AGENT : a.name;
+    log.fact("agent", name, `Signed with ${name}`);
     if (a.id === "brand") fans(w, log, 1.4);
     e.step = "show";
     return "ok";
@@ -334,6 +345,7 @@ export function preAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo.startsWith("workout:")) {
     const t = e.work[e.worked]!;
     const s = clamp(input.score ?? 58, 0, 100);
+    e.lastWork = s;
     e.tv[t] = Math.round(((e.tv[t] ?? 0) + (s - 54) * 0.06) * 100) / 100;
     const n = `The ${w.lg.teams[t]!.n}`;
     log.note((s >= 78 ? [`${n} asked if you could stay another hour.`, `${n} sent somebody running for the owner halfway through.`, `${n} rebounded for you themselves by the end.`] : s >= 52 ? [`${n} thanked you and gave nothing away.`, `${n} shook your hand, wrote for a while, and shook it again.`, `${n} asked for one more trip. You couldn't tell if that was good.`] : [`${n} cut it short.`, `${n} said they'd seen what they needed. It had been twenty minutes.`, `${n} were very polite about it.`])[e.worked % 3]!);
