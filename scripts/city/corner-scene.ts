@@ -571,7 +571,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   slab(-24.5, -23.8, 12.7, 13.3, -66, -18, STONE);
   tube(-23.62, -65.4, 0.5, 42.5, 0.2, 0.2, col("#7d6a5c"));
   block({ x0: -64, x1: -24, y0: 0, y1: 43, z0: -66, z1: -18 }, false);
-  awning([-24, 13.6, -42], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
+  awning([-24, 13.9, -42], [-24, 13.9, -66], [3, 0, 0], 1.2, L.awnRed); // (Above the sign board, or from the side it hid the name.)
   for (const z of [-43.4, -54.5, -65.6]) bar([-24, 14.6, z], [-19.1, 11.7, z], 0.06, col("#2b2f36"));
   await rest();
   // On its roof: somebody's garden with a sunshade, a dish, and a kite that got caught on the aerial.
