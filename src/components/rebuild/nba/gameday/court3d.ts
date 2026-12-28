@@ -49,6 +49,7 @@ import { parkCourt } from "@/lib/park/court";
 import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
+import { six } from "./arcade-six";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -627,6 +628,8 @@ export class Court3D {
   private arc: ArcadeSet | null = null;
   /** Its camera on a picture taller than it is wide (arcade-camera.ts). The game screen itself is always drawn wide. */
   private tall: TallCamera | null = null;
+  /** The arena's look of Round 6 (arcade-six.ts). Never on a Park court: those have their own floor. */
+  private readonly six = six() && !parkCourt();
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
   /** The last shot anybody let go of was a three (the park counts it as fewer points). */
@@ -1348,7 +1351,7 @@ export class Court3D {
     r.setClearColor(0x000000);
     r.clear();
     // (Only the foot of each man is wanted in the wood: athlete/edge.ts.)
-    EDGE.uFade.value = this.arc ? 0.38 : 0;
+    EDGE.uFade.value = this.arc ? (this.six ? 0.95 : 0.38) : 0;
     r.render(this.scene, c);
     EDGE.uFade.value = 0;
     r.setRenderTarget(null);
