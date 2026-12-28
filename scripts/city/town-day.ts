@@ -79,6 +79,8 @@ export const daylight = {
   look: lookAt(12),
   /** Told every time the numbers have moved. Whoever goes away takes himself off. */
   told: new Set<(l: DayLook) => void>(),
+  /** Night has come, or gone: once each time, in the middle of the passage. */
+  turned: undefined as ((night: boolean) => void) | undefined,
 };
 /** Straight to an hour, or (night / day) to the middle of one: as the pictures and the button have it. */
 export function setDay(l: DayLook): void {
@@ -88,6 +90,23 @@ export function setDay(l: DayLook): void {
   daylight.tint.value.set(...l.tint);
   daylight.gold.value = l.glow * (l.morning ? 0.4 : 1);
   for (const f of daylight.told) f(l);
+}
+/** The town's clock runs from this hour on, whichever street he is in. It looks ten times a second; where nothing changes (most of day and night) nobody is told anything.
+ *  A page put away stands still, and so does its day. */
+export function runDay(from: number, secs = 0): void {
+  let [t, last, late, said] = [secs, performance.now(), daylight.n.value > 0.5, ""];
+  const tick = (now: number) => {
+    requestAnimationFrame(tick);
+    if (now - last < 100) return;
+    t += Math.min(0.5, (now - last) / 1000);
+    last = now;
+    const l = lookAt(hourAt(t, from)), as = [l.n, l.lamps, l.sun, l.glow, ...l.tint].map((v) => v.toFixed(4)).join();
+    if (as === said) return;
+    said = as;
+    setDay(l);
+    if (l.n > 0.5 !== late) (late = !late), daylight.turned?.(late);
+  };
+  requestAnimationFrame(tick);
 }
 export const plain = (night: boolean): DayLook => lookAt(night ? 0 : 12);
 

@@ -24,7 +24,7 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
-import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
+import { daylight, FINISH, graded, lookAt, plain, runDay, setDay } from "./town-day";
 import { startRatio } from "./pace";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
@@ -401,7 +401,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   frame();
   return {
-    night,
+    // (Not what it was built at: what it is now.)
+    get night() {
+      return daylight.n.value > 0.5;
+    },
     scene,
     draw,
     frame,
@@ -474,7 +477,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
 if (town.on) town.night = nightAt(q.get("hour"));
-// (&clock=19.2: the town at that hour, standing.)
+// (&clock=19.2: the town at that hour, standing; &runs=1: and its day goes on from there.)
 setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
 let now = await stand(daylight.n.value > 0.5);
 let ms = 0;
@@ -540,6 +543,13 @@ if (LIVE) {
   let late: [number, number, number][] = [];
   let was = hour();
   const sound = new CornerSound();
+  if (q.get("runs") === "1") {
+    daylight.turned = (night) => {
+      if (sound.playing) sound.night(night);
+      if (town.on) (town.night = night), void town.turned?.();
+    };
+    runDay(num("clock", daylight.n.value > 0.5 ? 22 : 10));
+  }
   /** Everything that moves, moved on to this moment. */
   const move = (t: number) => {
     // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
