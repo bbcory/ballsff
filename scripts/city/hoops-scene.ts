@@ -269,7 +269,18 @@ export async function street(o: PlaceOptions): Promise<Place> {
   round(198, 196, 83, 90, pale("#f3e6cc", 0.25));
   // (A ring of light along the roof edge after dark.)
   round(199.5, 199.5, 89, 92.5, pale("#f3e6cc", 0.2), { glow: c3(5.5, 3.8, 1.6), dayGlow: c3(1.0, 0.92, 0.78) });
-  round(186.5, 178.5, 7, 46, pale("#ffd690", 0.15), { glow: c3(1.6, 1.0, 0.42), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+  // Glass in three heights, a third less bright toward the ground, so the ring of light on the roof wins.
+  const front = (y: number) => 178.5 + ((y - 7) / 39) * 8;
+  for (const [y0, y1, lit] of [[7, 19, 0.66], [19, 32, 0.82], [32, 46, 1]] as const)
+    round(front(y1), front(y0), y0, y1, pale("#ffd690", 0.15), { glow: c3(1.25 * lit, 0.78 * lit, 0.32 * lit), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+  // People inside, dark against the light, on each of the three floors.
+  for (let i = 0; i < 33; i++) {
+    const floor = [7, 21.2, 34.2][i % 3]!;
+    const tall = 6 + ((i * 7) % 4) * 0.5;
+    const [x, , z] = rim(front(floor + 4) + 1.8, -0.62 + i * 0.038 + Math.sin(i * 5.3) * 0.016, 0);
+    slab(x - 1.3, x + 1.3, floor, floor + tall, z - 0.2, z + 0.2, pale("#27324f", 0.15));
+    slab(x - 0.8, x + 0.8, floor + tall + 0.3, floor + tall + 2.1, z - 0.2, z + 0.2, pale("#27324f", 0.15));
+  }
   round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
   // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
   for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
