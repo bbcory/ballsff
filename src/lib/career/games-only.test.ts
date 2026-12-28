@@ -34,8 +34,8 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
       seen.bar = bar.pct;
       if (!seen.chapters.includes(bar.chapter)) seen.chapters.push(bar.chapter);
       seen.waiting = Math.max(seen.waiting, s.story.queue.length);
-      // (At most three wait; only what the story turns on may make it more.)
-      expect(s.story.queue.length, `waiting at step ${seen.steps}`).toBeLessThanOrEqual(12);
+      // (Three wait; only what the chapter turns on may make it more, and never a growing pile.)
+      expect(s.story.queue.length, `waiting at step ${seen.steps}`).toBeLessThanOrEqual(30);
       seen.taleWaiting = Math.max(seen.taleWaiting, s.story.queue.filter(isTale).length);
       // (The other way of playing: everything that waits is read and answered.)
       if (way === "reads all") for (const q of s.story.queue.slice()) s = reply(k, s, q.id, q.choices?.[0]?.id);
@@ -60,6 +60,7 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
     expect(end.todos, "something is still in the way").toEqual([]);
     expect(s.facts.some((f) => f.k === "hof")).toBe(true);
     expect(seen.bar).toBe(100);
+    expect(s.story.queue.length, "left waiting at the end").toBeLessThanOrEqual(8);
     // (Whoever's career ends before the last chapter gets its short ending; both ways of playing.)
     expect(d!.ch === "last" || !!s.tale!.seen["all.ending.short"], "no last chapter").toBe(true);
   });

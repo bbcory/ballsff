@@ -17,6 +17,11 @@ describe("what waits to be read", () => {
     expect(out.story.queue).toHaveLength(WAITING);
     expect(out.tale!.open).toEqual(["key", "c", "d"]);
   });
+  it("lets the story's own go once their chapter is over", () => {
+    const main = { moments: [m("k1", { must: true }), m("k2", { must: true }), m("k3", { must: true }), m("k4", { must: true })] } as unknown as TalePack;
+    const four = save([q("k1", 1), q("k2", 2), q("k3", 3), q("k4", 4)], { "base.waiting": 0, "base.chapter": "before", "base.chapterAt": 0 });
+    expect(ids(thin([main], four, "predraft", true))).toEqual(["k2", "k3", "k4"]);
+  });
   it("lets an old pile go one a game, not all at once", () => {
     const old = save([q("a", 1), q("b", 2), q("c", 3), q("d", 4), q("e", 5)], {});
     expect(ids(thin([pack], old, "pro", false))).toHaveLength(5);
