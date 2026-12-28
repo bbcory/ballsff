@@ -33,6 +33,9 @@ import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 const R = Math.PI / 2;
 const WARM = c3(2.6, 1.7, 0.85);
 const COOL = c3(1.6, 1.85, 2.3);
+/** Somebody by the street's furniture (street-front.ts: across, up, along, facing) in the order the street's own people are listed. */
+const listed = ([id, x, y, z, turn, pose]: (typeof FRONT_WHO)["hoops"][number]) => [id, x, z, turn, y, pose] as Parameters<typeof finishPlace>[1]["figures"][number];
+
 export interface PlaceOptions {
   night: boolean;
   keep: Keep;
@@ -465,7 +468,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   ];
   const glossy = shines() ? new Shine(k.H) : undefined;
   await streetFront({ ...k, S: glossy }, "hoops", rest);
-  figures.push(...FRONT_WHO.hoops);
+  figures.push(...FRONT_WHO.hoops.map(listed));
   const made = await finishPlace(k, {
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
@@ -783,7 +786,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       ["shopkeeper", -20.6, -88, R, 0.5],
       // Coming out, arms folded: he sat this one out.
       ["painter", 23, -38.6, -R + 0.4, 2],
-      ...FRONT_WHO.gym,
+      ...FRONT_WHO.gym.map(listed),
     ],
     folk,
     walks,
