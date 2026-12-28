@@ -12,7 +12,7 @@ import { ghostly } from "./ghost";
 import { HERS, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
-export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined }
+export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean }
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
 const WOMEN = new Set(["sunhat", "student", "twin-b", "teen"]);
@@ -41,15 +41,23 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
 /** Builds them (a `rest` between), and returns what to do once a picture. */
 export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: { dispose(): void }) => void, street: THREE.Object3D, camOf: () => THREE.PerspectiveCamera, rest?: () => Promise<void>) {
   const all: { s: Swap; one: ReturnType<typeof walker>; on: boolean; last: THREE.Vector3 }[] = [];
+  // (Who has one place by day and another by night is one body for both.)
+  const made = new Map<string, ReturnType<typeof walker>>();
   const all3 = list.map((s) => fullOf(s.look, night, s.box, !!s.pose?.startsWith("sit")));
   if (list.length) await loadFull([2], [...new Set(all3.flatMap((p) => piecesOf(p.day)))]);
   for (const [n, s] of list.entries()) {
+    const had = s.away === undefined ? undefined : made.get(s.look.id);
+    if (had) {
+      all.push({ s, one: had, on: false, last: new THREE.Vector3(1e9, 0, 0) });
+      continue;
+    }
     await rest?.();
     // (The town says beforehand which clothes its shaders paint; these say theirs for the one moment they are made.)
     const was = wardrobe.who;
     wardrobe.who = was && all3.map((p) => p.day);
     const one = walker(all3[n]!, night, 2);
     wardrobe.who = was;
+    if (s.away !== undefined) made.set(s.look.id, one);
     keep({ dispose: one.gone });
     one.ath.root.visible = false;
     ghostly(one.ath.root);
@@ -61,7 +69,8 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
   return (_t: number, dt: number) => {
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
-    const here = all.filter((a) => a.s.figs).map((a) => {
+    for (const a of all) if (a.on && a.s.away) (a.on = false), (a.one.ath.root.visible = false);
+    const here = all.filter((a) => a.s.figs && !a.s.away).map((a) => {
       const w = a.s.figs!.where(a.s.i);
       at.set(w.x, w.y, w.z);
       const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z);

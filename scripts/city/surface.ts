@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Keep } from "@/components/park/courts/kit";
 import type { Hours, V3 } from "./corner-kit";
+import { daylight } from "./town-day";
 
 export const SURFACES = ["brick", "plaster", "stone", "asphalt", "wood", "metal", "cloth", "tile"] as const;
 export type Surf = (typeof SURFACES)[number];
@@ -258,7 +259,7 @@ export function surfaceArrays(aniso = 4, size = SIZE) {
   return (arrays = { colour: of(c, true), relief: of(r, false), size });
 }
 
-const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n;
+const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay; attribute vec3 aNight; uniform float n; uniform vec3 tint;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
 #ifdef THIN
 varying vec3 vQ;
@@ -267,7 +268,7 @@ void main() {
 #ifdef THIN
   vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;
 #endif
-  vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay, aNight, n);
+  vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay * tint, aNight, n);
   vLit = clamp(dot(aDay, vec3(0.4)), 0.0, 1.0);
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz; vN = mat3(modelMatrix) * normal;
@@ -313,7 +314,7 @@ export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso 
   let m = cache.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...(thin ? { uGhost: GHOST } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...(thin ? { uGhost: GHOST } : {}), n, tint: daylight.tint, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }

@@ -60,8 +60,11 @@ export interface StreetLife {
   movers(t: number): [number, number][];
   /** Who sits there. */
   sits: [number, number][];
+  /** By day they are here, after dark they have gone home: the kids with their picture, and the man with his truck once his round is over. */
+  kids?(here: boolean): void;
+  porter?: { here(on: boolean): void; out(): boolean };
 }
-export async function streetLife(o: { rest?: () => Promise<void> | void; group: THREE.Group; hours: Hours; keep: Keep; night: boolean; n: { value: number }; light: PeopleLight; still: Twin; soft: (x: number, z: number) => THREE.Mesh }): Promise<StreetLife> {
+export async function streetLife(o: { rest?: () => Promise<void> | void; group: THREE.Group; hours: Hours; keep: Keep; night: boolean; stays?: boolean; n: { value: number }; light: PeopleLight; still: Twin; soft: (x: number, z: number) => THREE.Mesh }): Promise<StreetLife> {
   const { group, keep, night, n } = o;
   const [steel, wood, wood2, red, dark, gold] = ["#c9cdd2", "#b98a55", "#9a6f42", "#c8423a", "#20242c", "#f0b84a"].map((c) => col(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const box = (T: Twin, w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color) => T.add(new THREE.BoxGeometry(w, h, d), c, at(x, y, z));
@@ -80,7 +83,7 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
     box(T, 2.7, 0.14, 1.1, x + 0.1, 0.6, z + 2.6, dark), box(T, 2.5, 0.05, 0.9, x + 0.1, 0.69, z + 2.6, red), box(T, 2.7, 0.9, 0.12, x + 0.1, 1.0, z + 2.0, dark);
     for (const [a, b] of [[-0.6, 0.1], [-0.2, -0.2], [0.3, 0.2], [0.8, -0.1], [0.5, 0.05]] as const) T.add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 7), gold, at(x + a, 0.74, z + 2.6 + b));
   }
-  if (night) return { tick() {}, movers: () => [], sits: [] };
+  if (night && !o.stays) return { tick() {}, movers: () => [], sits: [] };
 
   // ── the kids and their picture ───────────────────────────────────────────
   const { x: px, z: pz, size } = PICTURE;
@@ -89,9 +92,11 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
     { look: KIDS[0]!, x: px - size * 0.56, y: 0, z: pz + 0.6, turn: Math.PI / 2 + 0.2, pose: "sitG" },
     { look: KIDS[1]!, x: px + size * 0.5, y: 0, z: pz - 1.8, turn: -Math.PI / 2 + 0.5, pose: "sitG" },
   ];
-  const figs = await CityFigures.of(spots, o.light, keep, night, true, o.rest ?? (() => undefined));
+  const figs = await CityFigures.of(spots, o.light, keep, false, true, o.rest ?? (() => undefined));
   group.add(figs.group);
-  spots.slice(1).forEach((s, i) => (figs.walker(i + 1, s.x, s.z, s.turn, -1), group.add(o.soft(s.x, s.z))));
+  const softs: THREE.Mesh[] = [];
+  let [kids, works] = [true, true];
+  spots.slice(1).forEach((s, i) => (figs.walker(i + 1, s.x, s.z, s.turn, -1), group.add((softs[i] = o.soft(s.x, s.z)))));
   const u = { map: { value: chalk(keep) }, k: { value: 0 }, much: { value: 1 } };
   const art = new THREE.Mesh(
     keep(new THREE.PlaneGeometry(size, size)),
@@ -136,9 +141,9 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
   const porter = new Patience(porterAt, 2.4);
   return {
     tick(t) {
-      const c = chalkAt(t), p = porterAt(porter.time(t));
+      const c = chalkAt(t), p = works ? porterAt(porter.time(t)) : null;
       u.k.value = c.drawn * 0.985, u.much.value = 0.92 * c.strong;
-      art.visible = c.strong > 0.01;
+      art.visible = kids && c.strong > 0.01;
       rig.visible = shade.visible = !!p;
       down.visible = !!p?.set;
       if (!p) return void figs.walker(0, 0, 900, 0, -1);
@@ -152,9 +157,14 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
       shade.position.set(p.x + s * 0.6, p.y + 0.05, p.z + k * 0.6);
     },
     movers() {
-      const p = porterAt(porter.now);
+      const p = works ? porterAt(porter.now) : null;
       return p ? [[p.x, p.z], [p.x + Math.sin(p.turn) * 1.9, p.z + Math.cos(p.turn) * 1.9]] : [];
     },
     sits: spots.slice(1).map((s) => [s.x, s.z]),
+    kids(here) {
+      kids = here;
+      for (const [i, s] of softs.entries()) (s.visible = here), figs.here(i + 1, here);
+    },
+    porter: { here: (on) => void (works = on), out: () => works && !!porterAt(porter.now) },
   };
 }

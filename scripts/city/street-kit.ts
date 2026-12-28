@@ -3,6 +3,9 @@
  * and glued into a few draws (corner-kit.ts). The corner of Coral Street has its own inside corner-scene.ts; every later part takes these.
  */
 import * as THREE from "three";
+import type { Passing } from "./day-parts";
+import { daylight } from "./town-day";
+import { LAMP } from "./town-light";
 import { type Surf, Surfaces } from "./surface";
 import { growPalm } from "./palm";
 import { at, chunk, col, cones, dots, TAU, type Keep } from "@/components/park/courts/kit";
@@ -24,6 +27,8 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
   const casters: Caster[] = [];
   const halos: Parameters<typeof dots>[0] = [];
   const beams: Parameters<typeof cones>[0] = [];
+  /** By day and night. */
+  const smoke: Parameters<typeof dots>[0] = [];
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: More = {}) => T.add(chunk(x1 - x0, y1 - y0, z1 - z0, 0.07), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
   const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: More = {}) =>
     T.add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
@@ -61,11 +66,11 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
     skin([x, 13, z], [x + side * 2, 13.7, z], 0.1, iron);
     skin([x, 11.2, z], [x + side * 1.4, 13.4, z], 0.05, iron);
     const lx = x + side * 2;
-    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) });
+    box(lx - 0.55, lx + 0.55, 11.7, 13.1, z - 0.55, z + 0.55, paleBulb, { glow: LAMP.head, dayGlow: c3(0.9, 0.88, 0.8) });
     box(lx - 0.7, lx + 0.7, 13.1, 13.35, z - 0.7, z + 0.7, iron);
     casters.push({ pole: [x, z], h: 13.5, r: 0.3 });
-    if (night) {
-      halos.push({ at: [lx, 12.4, z], size: 7, kind: 0, c: c3(1.0, 0.66, 0.3) });
+    {
+      halos.push({ at: [lx, 12.4, z], size: LAMP.size, kind: 0, c: LAMP.halo });
       beams.push({ from: [lx, 11.8, z], to: [lx, 0.4, z], r0: 0.5, r1: 8.5, c: c3(1.0, 0.7, 0.36) });
       for (let i = 0; i < 6; i++) halos.push({ at: [lx + (rnd() - 0.5) * 3, 11 + rnd() * 3, z + (rnd() - 0.5) * 3], size: 0.22, kind: 2, c: c3(1.4, 1.2, 0.8) });
     }
@@ -88,8 +93,8 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
       const p = pt((i + 0.5) / n);
       if (flags) C.quad([p[0] - d.x, p[1] - 1.75, p[2] - d.z], [p[0] + d.x, p[1] - 1.75, p[2] + d.z], [p[0] + d.x, p[1], p[2] + d.z], [p[0] - d.x, p[1], p[2] - d.z], K.pennant, { tint: cloth[i % 4]!, cell: 9, sway: [0.05, 0.05], k: 1.2 });
       else {
-        ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: c3(7, 4.6, 2.0), dayGlow: paleBulb }, 0);
-        if (night) halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: 1.5, kind: 0, c: c3(0.9, 0.55, 0.2) });
+        ball(p[0], p[1] - 0.22, p[2], 0.17, paleBulb, { glow: LAMP.bulb, dayGlow: paleBulb }, 0);
+        halos.push({ at: [p[0], p[1] - 0.22, p[2]], size: LAMP.smallSize, kind: 0, c: LAMP.small });
       }
     }
   };
@@ -112,10 +117,10 @@ export function streetKit(H: Hours, night: boolean, rnd: () => number, /** The s
     casters.push({ line: [a[0], a[2], b[0], b[2]], h: tall, a: 0.2 });
   };
   /** Everything of it as meshes: solid shapes, walls with their pictures, things with holes, wire, the halos and the beams. */
-  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture): THREE.Object3D[] => {
+  const meshes = (keep: Keep, u: { n: { value: number }; t: { value: number } }, walls: THREE.Texture, aniso: number, lite = false, up?: THREE.Texture, pass?: Passing): THREE.Object3D[] => {
     const cut = up ?? holes.cut(keep, aniso);
-    return [...(U.triangles ? [U.mesh(keep, u, aniso)] : []), T.mesh(keep, u.n), F.mesh(walls, "solid", keep, u), C.mesh(cut, "cut", keep, u), X.mesh(cut, "blend", keep, u), ...(halos.length ? [dots(halos, keep, u.t)] : []), ...(beams.length && !lite ? [cones(beams, keep, u.t, 0.2)] : [])];
+    return [...(U.triangles ? [U.mesh(keep, u, aniso)] : []), T.mesh(keep, u.n, daylight), F.mesh(walls, "solid", keep, u, daylight), C.mesh(cut, "cut", keep, u, daylight), X.mesh(cut, "blend", keep, u, daylight), ...(halos.length ? [pass ? pass.glows(halos, u.t) : dots(halos, keep, u.t)] : []), ...(smoke.length ? [dots(smoke, keep, u.t)] : []), ...(beams.length && !lite ? [pass ? pass.air(beams, u.t) : cones(beams, keep, u.t, 0.2)] : [])];
   };
-  return { skin, T, F, C, X, K, casters, halos, beams, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
+  return { skin, T, F, C, X, K, casters, halos, beams, smoke, box, slab, tube, bar, ball, block, put, post, palm, slung, fence, meshes };
 }
 export type StreetKit = ReturnType<typeof streetKit>;

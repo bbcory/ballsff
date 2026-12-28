@@ -1,9 +1,11 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
 // A cover with a bar until Coral Street is whole, people and all (cover.ts). The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
-import { nightAt } from "./hour";
+import { beginsAt, lastLeft } from "./town-clock";
+import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
 import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
+import { weather } from "./rain";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
 // (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
@@ -13,8 +15,13 @@ window.addEventListener("pagehide", () => report.close());
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");
-// One hour for the whole town: what was asked for, and else what the phone's clock says (every street reads it here).
-if (!q.has("hour")) q.set("hour", nightAt(null) ? "night" : "day");
+// One hour for the whole town. Asked for by day or by night it stands; else it runs, from the phone's own hour, or where he left it, or `clock=7` (a scene that needs a morning).
+if (!q.has("hour") || q.get("runs") === "1") {
+  town.hour = q.has("clock") ? Number(q.get("clock")) || 0 : beginsAt(lastLeft(), new Date());
+  town.wants = (h) => void (clock.next = h);
+  q.set("runs", "1");
+  q.set("hour", lookAt(town.hour).n > 0.5 ? "night" : "day");
+}
 history.replaceState(null, "", `${location.pathname}?${q}`);
 const dark = document.createElement("div");
 dark.style.cssText = "position:fixed;inset:0;z-index:7;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none";
@@ -30,6 +37,7 @@ town.cross = (to: Part, x, push) => {
     const from = town.at;
     // (Not standing yet, for somebody who ran: it stays dark until it does.)
     while (town.there[to]?.() === false) (void town.beside?.(to), await new Promise((ok) => setTimeout(ok, 30)));
+    takeHour();
     town.at = to;
     come(comesOut(from, to, x), push);
     dark.style.opacity = "0";
@@ -69,6 +77,8 @@ const tick = (at: number) => {
   }
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
+  // (Two steps down the ladder: this phone has enough to do without a shower.)
+  weather.weak = next.level >= 2;
   Object.assign(window, { SHARP: { ...next, ms } });
 };
 requestAnimationFrame(tick);

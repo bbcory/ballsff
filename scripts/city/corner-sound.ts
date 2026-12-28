@@ -185,6 +185,26 @@ export class CornerSound {
   tramGoes(way: -1 | 1, seconds: number = M.TRAM.goes) {
     this.rides("goes", seconds, M.TRAM.goes, PLACE.tram, way * 0.95);
   }
+  /** It rains so much (0 to 1): one soft hiss under everything of the street, muffled with it indoors. Made at the first drop. */
+  rain(much: number) {
+    const d = this.desk;
+    if (!d || (much <= 0 && !this.wet)) return;
+    if (this.wet?.of !== d) {
+      const n = Math.floor(d.ctx.sampleRate * 1.7), b = d.ctx.createBuffer(1, n, d.ctx.sampleRate), a = b.getChannelData(0);
+      for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1;
+      const [src, low, high, g] = [d.ctx.createBufferSource(), d.ctx.createBiquadFilter(), d.ctx.createBiquadFilter(), d.ctx.createGain()];
+      (src.buffer = b), (src.loop = true), (low.type = "lowpass"), (low.frequency.value = 5200), (high.type = "highpass"), (high.frequency.value = 700), (g.gain.value = 0);
+      src.connect(low).connect(high).connect(g).connect(d.street);
+      src.start();
+      this.wet = { of: d, g, src };
+    }
+    this.wet.g.gain.setTargetAtTime(0.2 * much, d.ctx.currentTime, 0.4);
+    if (much > 0) return;
+    const { g, src } = this.wet;
+    this.wet = null;
+    src.stop(d.ctx.currentTime + 3), (src.onended = () => g.disconnect());
+  }
+  private wet: { of: Desk; g: GainNode; src: AudioBufferSourceNode } | null = null;
   /** Something of the street's small life is seen to happen: from that side (−1 left, 1 right), so far off (0 beside you, 1 at the end of the town). */
   life(what: Life, pan: number, far: number) {
     const d = this.desk;

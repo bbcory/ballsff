@@ -5,6 +5,7 @@
  * The wall is at x = -24 and faces the street; a place on it is z (running toward the sea as it goes down) and y. Feet.
  */
 import * as THREE from "three";
+import { daylight } from "./town-day";
 import { col, type Keep } from "@/components/park/courts/kit";
 import { SIGN } from "./corner-paint";
 import { type Piece, windowThings } from "./corner-windows";
@@ -234,10 +235,10 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { n: u.n },
+      uniforms: { n: u.n, tint: daylight.tint },
       vertexShader: `attribute float aKind; varying float vK; varying vec2 vUv; varying vec3 vW;
       void main() { vK = aKind; vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float n; varying float vK; varying vec2 vUv; varying vec3 vW;
+      fragmentShader: `uniform float n; uniform vec3 tint; varying float vK; varying vec2 vUv; varying vec3 vW;
       void main() {
         if (vK < 1.5) {
           float v = vK > 0.0 ? vUv.y : 1.0 - vUv.y;
@@ -251,9 +252,9 @@ function sheets(keep: Keep, u: { n: { value: number } }, glass: Rect[], at: numb
         float along = vW.z + R.z / max(R.x, 0.15) * 46.0;
         float high = vW.y + R.y / max(R.x, 0.15) * 46.0;
         float house = 15.0 + 9.0 * step(0.5, fract(along / 31.0)) + 6.0 * step(0.6, fract(along / 17.0 + 0.3));
-        vec3 sky = mix(mix(vec3(0.62, 0.78, 0.9), vec3(0.12, 0.3, 0.62), clamp(high / 90.0, 0.0, 1.0)), mix(vec3(0.05, 0.07, 0.16), vec3(0.008, 0.012, 0.04), clamp(high / 90.0, 0.0, 1.0)), n);
+        vec3 sky = mix(tint * mix(vec3(0.62, 0.78, 0.9), vec3(0.12, 0.3, 0.62), clamp(high / 90.0, 0.0, 1.0)), mix(vec3(0.05, 0.07, 0.16), vec3(0.008, 0.012, 0.04), clamp(high / 90.0, 0.0, 1.0)), n);
         float lit = step(0.72, fract(along / 4.3)) * step(0.55, fract(high / 5.1));
-        vec3 wall = mix(vec3(0.2, 0.12, 0.1), vec3(0.012, 0.012, 0.022) + lit * vec3(0.5, 0.34, 0.12), n);
+        vec3 wall = mix(tint * vec3(0.2, 0.12, 0.1), vec3(0.012, 0.012, 0.022) + lit * vec3(0.5, 0.34, 0.12), n);
         vec3 c = mix(wall, sky, smoothstep(-0.6, 0.6, high - house));
         c = mix(mix(vec3(0.1, 0.09, 0.1), vec3(0.01), n), c, smoothstep(0.5, 3.0, high));
         // A band of light lying across the pane, as on any clean glass.
@@ -334,9 +335,9 @@ function letters(keep: Keep, u: { n: { value: number } }, aniso: number, drip: (
     new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
-      uniforms: { n: u.n, map: { value: map } },
-      vertexShader: `attribute vec4 aDay; attribute vec4 aNight; uniform float n; varying vec4 vC; varying vec2 vUv;
-      void main() { vC = mix(aDay, aNight, n); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      uniforms: { n: u.n, tint: daylight.tint, map: { value: map } },
+      vertexShader: `attribute vec4 aDay; attribute vec4 aNight; uniform float n; uniform vec3 tint; varying vec4 vC; varying vec2 vUv;
+      void main() { vC = mix(vec4(aDay.rgb * tint, aDay.a), aNight, n); vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform sampler2D map; varying vec4 vC; varying vec2 vUv;
       void main() { float a = texture2D(map, vUv).a; if (a < 0.35) discard; gl_FragColor = vec4(vC.rgb, vC.a * a); }`,
     }),

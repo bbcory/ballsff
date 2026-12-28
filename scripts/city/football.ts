@@ -2,9 +2,10 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import * as THREE from "three";
+import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { faces } from "./corner-paint";
 import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from "./football-map";
@@ -42,13 +43,13 @@ const env = town.env ?? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironmen
 async function stand(night: boolean, rest?: () => Promise<void>) {
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
+  if (!town.on) setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(night));
   const scene = new THREE.Scene();
   const t0 = performance.now();
   const part: Part = await fieldStreet({ night, keep, ...(rest ? { rest } : {}), town: town.on, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1" });
   const built = Math.round(performance.now() - t0);
   scene.add(part.group, ...part.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   let man: Pick<You, "put" | "step"> | null = null;
   if (town.on) man = { put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
   else try {
@@ -59,8 +60,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
     said.push("you: " + String((e as Error)?.stack ?? e).slice(0, 400));
   }
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
-  const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.008", edge: "0.62, 0.52, 0.5", edgeK: 0.22, sat: 1.12, punch: 0.16 };
-  const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? keep(new Picture(4, finish(grade))) : null;
+  const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? keep(graded(new Picture(4, FINISH))) : null;
   const frame = () => {
     if (!town.on) r.setSize(W, Ht);
     cam.fov = num("fov", W > Ht ? 38 : 62);
@@ -80,7 +80,8 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
   return {
     night, part, man, cam, frame, built, scene, rig,
     draw() {
-      r.toneMappingExposure = night ? 1.12 : 1;
+      r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+      scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
       r.info.reset();
       if (picture) picture.render(r, scene, cam);
       else r.render(scene, cam);

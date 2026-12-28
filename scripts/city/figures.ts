@@ -19,6 +19,8 @@ export interface Spot {
   turn: number;
   /** Another pose than the look's own. */
   pose?: FigurePose;
+  /** Only by day (false) or only after dark (true), and dressed for it, whatever the hour the street is built at. */
+  night?: boolean;
 }
 /** Two poses the courts don't have. The legs are straight here; `one` makes the step. */
 const STEPS: Record<string, (typeof POSES)[string]> = {
@@ -299,6 +301,7 @@ export class CityFigures {
   private at: THREE.Vector4[] = [];
   private body: THREE.Vector4[] = [];
   private look: number[] = [];
+  private looks: FigureLook[] = [];
   constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live = false, made?: THREE.BufferGeometry) {
     const moves = live && !!light;
     for (const s of list) {
@@ -306,6 +309,7 @@ export class CityFigures {
       this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
       this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
       this.look.push(0);
+      this.looks.push(s.look);
     }
     const g = keep(made ?? CityFigures.shape(list, night, moves));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body, look: this.look } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
@@ -333,7 +337,7 @@ export class CityFigures {
     list.forEach((s, i) => {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       const m = moves ? new THREE.Matrix4() : new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w));
-      one(s.look, s.pose ?? s.look.pose, night, m, out, moves);
+      one(s.look, s.pose ?? s.look.pose, s.night ?? night, m, out, moves);
       while (who.length < out.p.length / 3) who.push(from + i);
     });
     const loose = new THREE.BufferGeometry();
@@ -355,6 +359,11 @@ export class CityFigures {
   /** How far his head is turned (radians, + to his left). */
   glance(i: number, yaw: number) {
     if (i < this.look.length) this.look[i] = yaw;
+  }
+  /** Here, or not at all (nothing of him is drawn). */
+  here(i: number, on: boolean) {
+    const [b, l] = [this.body[i], this.looks[i]];
+    if (b && l) (b.x = on ? l.size * l.wide : 0), (b.y = on ? l.size : 0);
   }
   /** How high he stands (feet): on a pavement or beside it. */
   lift(i: number, y: number) {
