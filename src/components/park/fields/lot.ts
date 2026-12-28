@@ -522,7 +522,7 @@ export function make(
           for (int i = 0; i < 2; i++) {
             vec2 mid = (vFl.xz - vec2(0.0, -uSize.y * (float(i) * 0.5 + 0.25))) * vec2(0.8, 1.0);
             float m2 = dot(mid, mid) / (uSize.x * uSize.x * 0.14);
-            pools += 0.85 / (1.0 + m2 * m2 * m2);
+            pools = max(pools, 0.62 / (1.0 + m2 * m2 * m2));
           }` : ""}
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
@@ -533,11 +533,11 @@ export function make(
           vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
-          float under = min(pools, 1.15) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
-          outgoingLight += (paint + ${S ? "0.05" : "0.022"}) * ${S ? "vec3(3.1, 1.85, 0.62)" : "vec3(1.85, 1.15, 0.45)"} * under;
+          float under = min(pools, ${S ? "0.95" : "1.15"}) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
+          outgoingLight += (paint + ${S ? "0.028" : "0.022"}) * ${S ? "vec3(2.0, 1.12, 0.36)" : "vec3(1.85, 1.15, 0.45)"} * under;
           // The painted lines and numbers come up clean white where a lamp stands over them.
           float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
-          outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under + spot * 0.6, 0.0, 1.0));
+          outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under${S ? " * 0.7" : ""} + spot * 0.6, 0.0, 1.0));
           // The shops' light lying across the pavement and out onto the lot's edge.
           float edge = exp(-max(uSize.z + 14.0 - abs(vFl.x), 0.0) * ${S ? "0.042" : "0.07"});
           vec3 neon = mix(vec3(1.0, 0.62, 0.22), mix(vec3(0.3, 0.95, 0.9), vec3(1.0, 0.32, 0.62), step(0.5, fract(vFl.z / 120.0))), step(0.5, fract(vFl.z / 60.0 + 0.25)));
