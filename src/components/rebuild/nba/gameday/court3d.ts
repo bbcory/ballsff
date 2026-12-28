@@ -13,6 +13,7 @@ import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { EDGE } from "@/components/rebuild/athlete/edge";
+import { finish } from "@/components/rebuild/athlete/finish";
 import { paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
@@ -1408,6 +1409,8 @@ export class Court3D {
         this.scene.add(rig.root, rig.blob);
         this.rigs[i] = rig;
       };
+      // (Cloth, skin and shoes: athlete/finish.ts. Not for a phone that is already being spared.)
+      if (arcadeOn() && !this.lite) finish(rig.root);
       // Somebody who comes in once the game is being drawn: his paint is got ready off the frame, and the man he is for stays until it is.
       if (!old || !arcadeOn()) return enter();
       const come = (this.coming[i] = { rig });
