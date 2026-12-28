@@ -284,7 +284,7 @@ export const FIVE: Moment[] = [
     id: "nfl.friend.read", thread: "friend.five", must: true, kind: "phone", when: "between", stage: ["college"], title: (n) => names(n).first, end: "read",
     if: all(has("friend.stopped", "friend.left"), (n) => n.games >= 1 || (W(n).col?.years ?? 0) > 0),
     lines: [
-      { who: "you", t: "first game today" },
+      { who: "you", t: "played today" },
       see("Under it, a little later: Read."),
       see("Nothing else."),
       mom("HE IS WORKING AT HIS UNCLES. HE SAYS HE IS DONE WITH IT", { if: has("friend.left") }),

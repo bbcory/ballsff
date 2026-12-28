@@ -101,7 +101,7 @@ export const TURN: Moment[] = [
       a("over", "Turn it over.", [see("It buzzes twice more and quits.")]),
     ],
   }),
-  scene("porch.tie", ch("turn"), all(down, L.chose("nfl.sundays.quiet", "over", "crandall", "sut")), {
+  scene("porch.tie", ch("turn", { day: true }), all(down, L.chose("nfl.sundays.quiet", "over", "crandall", "sut")), {
     place: "home", title: "The longer one", end: "stayed",
     lines: [see("Tull is on your porch, in a tie."), L.tull("I drove here. I want to be clear it wasn't far. It was six hours."), L.tull("It's no good when you're not in it. I've played very badly.")],
     choices: [
@@ -225,7 +225,7 @@ export const TURN: Moment[] = [
       a("teach", "Teach Vickery the rest, then.", [see("A long time."), L.mulgrew("Would you sit in?")], { if: L.vickeryHere, do: [mark("turn.sit-in")] }),
     ],
   }),
-  scene("october.sut", who("sut", "turn"), all(down, L.sutCut), {
+  scene("october.sut", who("sut", "turn", { day: true }), all(down, L.sutCut), {
     kind: "phone", title: "Sut, at a bad time", end: "rang",
     lines: [L.sut("You've got your thing. I'll be quick."), L.sut("Nobody called. It's October.")],
     choices: [
@@ -242,7 +242,7 @@ export const TURN: Moment[] = [
       a("month", "Give it a month.", [L.two("I'll give it two.")]),
     ],
   }),
-  scene("square.last", town("wall", "end"), any(L.seen("nfl.noise.cart"), L.seen("nfl.court.sign"), L.seen("nfl.back.after"), L.seen("nfl.porch.tie")), {
+  scene("square.last", town("wall", "end", { day: true }), any(L.seen("nfl.noise.cart"), L.seen("nfl.court.sign"), L.seen("nfl.back.after"), L.seen("nfl.porch.tie")), {
     place: "home", title: "The panel", end: "painted",
     lines: [L.painter("I left one. I don't paint what's still happening.")],
     choices: [

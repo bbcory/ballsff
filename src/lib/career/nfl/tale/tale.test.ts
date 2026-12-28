@@ -17,6 +17,7 @@ import { tables } from "../engine/tables";
 import type { NflWorld } from "../world/state";
 import { footballWorld as FW, setPack } from "../world/world";
 import { friendIn, rivalIn } from "./friend";
+import { FAR } from "../../tale/engine";
 import { CALL_VOICES } from "./call";
 import { game, PACK } from "./index";
 import { namesFor } from "./names";
@@ -314,7 +315,7 @@ describe("the pack", () => {
     const known = new Set([...PACK.people(make("WR", 1)).map((p) => p.id), "you", "narrator", "parent", "Dad", "Your coach", "The reporter", ...CALL_VOICES]);
     for (const m of PACK.moments) {
       for (const c of m.choices ?? []) expect(c.t.length, `${m.id} ${c.t}`).toBeLessThan(90);
-      for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) expect(known.has(l.who), `${m.id}: ${l.who}`).toBe(true);
+      for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) expect(known.has(l.who.replace(FAR, "")), `${m.id}: ${l.who}`).toBe(true);
     }
   });
   it("reads every mark it sets somewhere else, or says who will", () => {

@@ -55,4 +55,8 @@ export function feeling(tale: TaleState): Partial<Record<Role, number>> {
   return { ...(f ? { friend: clamp((f.close - 3) * (f.close >= 3 ? 12 : 30) + (f.silent ? -30 : 20)) } : {}), ...(r ? { rival: clamp((r.close - 3) * 14) } : {}) };
 }
 
-export const PACK: TalePack = { people, moments: [...FIVE, ...CALL, ...ROOKIE, ...FRIEND_LATER, ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: { ...ROOKIE_LATER, ...CALL_LATER } };
+// (The friend's text about the pick belongs to the night: left in his own list it came after camp had started. So it is a `must`, ahead of the drive.)
+const DRAFT_CALL = "nfl.friend.draft-call", AFTER = CALL.findIndex((m) => m.id === "nfl.call.drive");
+const NIGHTS = [...CALL.slice(0, AFTER), ...FRIEND_LATER.filter((m) => m.id === DRAFT_CALL).map((m) => ({ ...m, must: true })), ...CALL.slice(AFTER)];
+
+export const PACK: TalePack = { people, moments: [...FIVE, ...NIGHTS, ...ROOKIE, ...FRIEND_LATER.filter((m) => m.id !== DRAFT_CALL), ...RIVAL_MOMENTS], quiet: QUIET, world: door, game, feeling, later: { ...ROOKIE_LATER, ...CALL_LATER } };

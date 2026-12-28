@@ -8,7 +8,7 @@ import type { CareerSave, Stage, WorldKit } from "../contract";
 import { advance } from "../story/engine";
 import type { Played, Role, Scene, StoryNow } from "../story/types";
 import { ROLES } from "../story/types";
-import { gate, inShort, LED, stepSeason, tookPlace } from "./season";
+import { gate, inShort, isLed, LED, stepSeason, tookPlace } from "./season";
 import type { Moment, TaleEffect, TaleGame, TaleLine, TaleNow, TalePack, TalePerson, TaleState } from "./types";
 
 /** A line as it was said: `id` is who (a person's id, "you", "narrator" or a plain name). */
@@ -51,7 +51,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 // ---------------------------------------------------------------- starting one
 
-export function startTale(packs: TalePack[], save: CareerSave): CareerSave {
+export function startTale(packs: TalePack[], begun: CareerSave): CareerSave {
+  // (Before anybody is named: the chapters' surnames stay theirs.)
+  const save = packs.some((k) => k.chapter) ? { ...begun, story: { ...begun.story, cast: apart(packs, begun) } } : begun;
   const people: Record<string, TalePerson> = {};
   for (const k of packs) for (const p of k.people(save)) people[p.id] ??= p;
   const tale: TaleState = { v: 1, people, marks: {}, seen: {}, open: [], threads: {}, notes: { [LED]: true } };
@@ -79,7 +81,9 @@ const momentOf = (packs: TalePack[], id: string) => packOf(packs, id)?.moments.f
 const texts = (m: Moment) => m.kind === "phone";
 const mute = (t: TaleState, who: string) => !!t.people[who] && (!!t.people[who]!.silent || t.people[who]!.where === "gone");
 /** Everybody in a moment who has a say in it. */
-const voices = (m: Moment) => [...new Set([...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.who))].filter((w) => w !== "you" && w !== "narrator");
+const voices = (m: Moment) => [...new Set([...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.who))].filter((w) => w !== "you" && w !== "narrator" && !FAR.test(w));
+/** A speaker who isn't in the room ("friend.text", "agent.phone"): heard, never stood in the picture. */
+export const FAR = /\.(text|phone)$/;
 
 /** Can it play now? Each once in a career, and one at a time in a thread: what comes next remembers what he said to this one. */
 export function taleCan(m: Moment, n: TaleNow): boolean {
@@ -112,9 +116,13 @@ function speak(lines: TaleLine[], n: TaleNow): Said[] {
     }
     const pause = waits;
     waits = false;
-    out.push({ ...(pause ? { pause: true as const } : {}), who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : (n.tale.people[l.who]?.name ?? l.who), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
+    out.push({ ...(pause ? { pause: true as const } : {}), who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : nameOf(l.who, n), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
   }
   return out;
+}
+function nameOf(who: string, n: TaleNow): string {
+  const at = who.replace(FAR, ""), name = n.tale.people[at]?.name ?? at;
+  return who.endsWith(".text") ? `${name} (text)` : who.endsWith(".phone") ? `${name} (on the phone)` : name;
 }
 const KIND: Record<Moment["kind"], Played["kind"]> = { talk: "scene", faceoff: "scene", moment: "scene", phone: "text", headline: "headline" };
 export function show(m: Moment, n: TaleNow, when: string): TaleShow {
@@ -199,6 +207,7 @@ function window(k: TaleKit, s: CareerSave, games: number) {
 
 /** After a step of the career: the moments that belong here now, put in the queue. How many came is what today's scenes leave room for. */
 export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: TaleStep = {}): { save: CareerSave; came: number } {
+  packs = ofThis(packs, save);
   let s = count(k, save, o);
   if (s.storyMode === "off") return { save: s, came: 0 };
   // What waited for an answer and can't any longer answers itself, before anything that follows from it is picked.
@@ -274,6 +283,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
 
 /** Before a game: at most one moment for it. Called when he is about to go and play, so it is on screen before the game is. */
 export function taleBefore(packs: TalePack[], k: TaleKit, save: CareerSave, todo: string): CareerSave {
+  packs = ofThis(packs, save);
   const t = save.tale;
   if (!t || save.storyMode === "off") return save;
   const key = `${save.story.step}:${todo}`;
@@ -327,19 +337,24 @@ export function answerTale(packs: TalePack[], k: TaleKit, save: CareerSave, id: 
 export const feelings = (packs: TalePack[], t: TaleState): Partial<Record<Role, number>> => Object.assign({}, ...packs.map((k) => k.feeling?.(t) ?? {})) as Partial<Record<Role, number>>;
 
 const SPARE = ["Okonkwo", "Villanueva", "Marchetti", "Sato", "Dlamini", "Kowalczyk"];
+/** The later chapters are for careers begun with them. */
+const ofThis = (packs: TalePack[], s: CareerSave): TalePack[] => (isLed(s.tale) ? packs : packs.filter((k) => !k.chapter));
+
 /** Nobody today's story brought along shares a surname with a person of the new one: two Reyes read as one family. */
 export function apart(packs: readonly TalePack[], save: CareerSave): CareerSave["story"]["cast"] {
   const cast = save.story.cast;
   const last = (n: string) => n.slice(n.lastIndexOf(" ") + 1);
-  const taken = new Set(packs.flatMap((p) => p.people(save).map((x) => last(x.name))));
+  // (A person who is one of the cast is no clash with himself.)
+  const mine = new Set(Object.values(cast)), taken = new Set(packs.flatMap((p) => p.people(save).filter((x) => !mine.has(x.name)).map((x) => last(x.name))));
   const spare = SPARE.filter((x) => !Object.values(cast).some((n) => last(n) === x));
   return Object.fromEntries(Object.entries(cast).map(([r, n]) => [r, n.includes(" ") && taken.has(last(n)) ? `${n.slice(0, n.lastIndexOf(" "))} ${spare.shift() ?? last(n)}` : n])) as typeof cast;
 }
 
 /** One step told whole: the new story first, today's scenes in the room it leaves, the quiet ones not at all. */
 export function tell(packs: TalePack[], k: TaleKit & { scenes: Scene[] }, save: CareerSave, now: StoryNow, one: boolean, o: TaleStep): CareerSave {
+  packs = ofThis(packs, save);
   const { save: told, came } = taleStep(packs, k, save, { ...o, ovr: now.ovr });
-  const s = { ...told, story: { ...told.story, cast: apart(packs, told) } };
+  const s = { ...told, story: { ...told.story, cast: told.story.cast } };
   const quiet = new Set(packs.flatMap((x) => [...x.quiet, ...x.moments.flatMap((m) => (m.hush && s.tale?.seen[m.id] && s.story.step - s.tale.seen[m.id]!.at < HUSH ? m.hush : []))]));
   const own = s.story.queue.filter((q) => !isTale(q));
   const paced = !!s.tale && packs.some((x) => x.pace);

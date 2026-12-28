@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import type { CareerSave } from "@/lib/career/contract";
-import type { Said, TaleShow } from "@/lib/career/tale/engine";
+import { FAR, type Said, type TaleShow } from "@/lib/career/tale/engine";
 import { haptic } from "@/lib/haptics";
 import { ArcadePlace, useArcade } from "../arcade-place";
 import { StoryView } from "../story-view";
@@ -47,7 +47,7 @@ export function TaleView(p: TaleProps) {
 function useCast({ scene, save, colors }: TaleProps) {
   const cast = useMemo(() => {
     const names = new Map<string, string>();
-    for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id) names.set(b.id, b.name);
+    for (const b of [...scene.beats, ...(scene.choices ?? []).flatMap((c) => c.then ?? [])].map(said)) if (b.who === "anon" && b.id && !FAR.test(b.id)) names.set(b.id, b.name);
     for (const w of scene.tale.with) if (!names.has(w)) names.set(w, save.tale?.people[w]?.name ?? w);
     return [...names].slice(0, 3).map(([id, name]) => someone(save, id, name, colors.c));
     // eslint-disable-next-line react-hooks/exhaustive-deps

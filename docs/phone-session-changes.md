@@ -3447,3 +3447,10 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 
 ### App Spotlight: which features (Dec 26, 2026)
 - Rotation cut to the 12 that people play along with or argue about, 14 days a round; Perfect Season and Blind Ladder go twice. On the bench (`SPOT_BENCH`): Prospect Board, Injury Report, Mock Draft, Stat Leaders, Game Page. Why, with numbers, is in the comment on `SPOT_ORDER`. Small sample (32 videos, none over 900 views): check again after two weeks.
+
+### Glitchy TikToks (Dec 28, 2026)
+- All five Dec 27 videos had it: between cards the screen went black for 1 to 6 frames, and Go Nuclear laid a white flash over a near-black screen (it came out gray). Now a card change is one clean cut (`swap_script` in lib/frame.py, `deck_script` in lib/info.py) and a hit lights up a gold glow behind the content.
+- Never fade one card out before the next is on screen, and never cross-fade two cards (the text doubles). Things that come in at the start of a scene slide or scale; they don't start invisible.
+- Perfect Season: the invite no longer lands on the roster, empty rows line up, names fit. Would You Rather: the note sits under the card. Go Nuclear: no ceiling shown when it's under the projection. App Spotlight films the season being played, and takes every picture with animations finished.
+- `render.sh` now stops a bad video: `lib/layoutcheck.py` (words covered or cut off) before the render, `lib/videocheck.py` (black gaps, flashes, an empty first second) after it. The post then shows the reason as its error and isn't posted.
+- App: `.g-sweep` left a gray streak on every game result card (the animation snapped back to its start); Perfect Season's score box jumped whenever a win streak started or ended.

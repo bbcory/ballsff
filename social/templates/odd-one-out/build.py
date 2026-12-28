@@ -2,7 +2,7 @@
 with every player's real number. Three rounds, any category the data can prove."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, need
+from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, need, swap_script
 
 OUT, S = load(__file__)
 R = S["rounds"]
@@ -10,7 +10,7 @@ need(2 <= len(R) <= 4, "odd-one-out needs 2 to 4 rounds")
 for r in R:
     need(len(r["players"]) == 4 and 0 <= r["odd"] < 4, "each round: 4 players and the odd one's index")
 
-T_HOOK = 0.9
+T_HOOK = 0.35
 INTRO, CLOCK, REVEAL = 1.2, 5.0, 2.6
 RD = INTRO + CLOCK + REVEAL
 rt = [T_HOOK + i * RD for i in range(len(R))]
@@ -40,7 +40,7 @@ def round_html(i, r):
 body = f"""
   {header(S.get("eyebrow", ""), f'{E(S.get("title_top", "ODD ONE"))} <b>{E(S.get("title_gold", "OUT"))}</b>')}
   <div id="n" class="lg">1/{len(R)}</div>
-  <div id="deck" class="clip" data-start="{rt[0]:.3f}" data-duration="{rt[-1] + RD - 0.05 - rt[0]:.3f}" data-layout-allow-occlusion>{"".join(round_html(i, r) for i, r in enumerate(R))}</div>
+  <div id="deck" class="clip" data-start="{rt[0]:.3f}" data-duration="{rt[-1] + RD - rt[0]:.3f}" data-layout-allow-occlusion>{"".join(round_html(i, r) for i, r in enumerate(R))}</div>
   <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="c1">{E(S["cta"])}</div><div id="c2">{E(S.get("cta_sub", ""))}</div></div>
 """
 css = f"""
@@ -65,12 +65,10 @@ odd = [r["odd"] for r in R]
 script = f"""
 const RT = {rt}, ODD = {odd}, N = {len(R)};
 tl.fromTo("#title", {{ scale: 1.12, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
+{swap_script("#r", rt)}
 RT.forEach((t, i) => {{
-  tl.set("#r" + i, {{ autoAlpha: 1 }}, t);
-  tl.set("#r" + i, {{ autoAlpha: 0 }}, t + {RD - 0.05:.3f});
   tl.fromTo({{ v: 0 }}, {{ v: 0 }}, {{ v: 1, duration: 0.01, immediateRender: false, onUpdate: () => document.getElementById("n").textContent = (i + 1) + "/" + N }}, t);
-  tl.fromTo("#r" + i + " .pr", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, t);
-  for (let j = 0; j < 4; j++) tl.fromTo("#c" + i + j, {{ opacity: 0, scale: 0.7 }}, {{ opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2.4)" }}, t + 0.3 + j * 0.15);
+  for (let j = 0; j < 4; j++) tl.fromTo("#c" + i + j, {{ scale: 0.8 }}, {{ scale: 1, duration: 0.25, ease: "back.out(2.4)" }}, t + j * 0.07);
   const o = {{ v: 0 }};
   tl.fromTo(o, {{ v: 0 }}, {{ v: 1, duration: {CLOCK}, ease: "none", immediateRender: false, onUpdate: () => {{
     document.getElementById("ring" + i).setAttribute("stroke-dashoffset", String(314 * o.v));
@@ -86,7 +84,7 @@ RT.forEach((t, i) => {{
   tl.fromTo("#c" + i + ODD[i], {{ scale: 1 }}, {{ scale: 1.08, duration: 0.18, yoyo: true, repeat: 1 }}, r);
   tl.fromTo("#rv" + i, {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, r + 0.3);
 }});
-tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});
+tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});
 """
 ev = []
 for t in rt:
