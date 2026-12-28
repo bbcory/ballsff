@@ -10,13 +10,14 @@ import { WALLS } from "./walls";
 type Slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more?: { glow?: THREE.Color; dayGlow?: THREE.Color }) => unknown;
 
 /** What the board says until somebody writes on it. */
-let words = "THE ROOKIE", part = 1, size = 1, smear = 0;
+let words = "THE ROOKIE", part = 1, size = 1, smear = 0, under = "", below = 1;
 const boards: (() => void)[] = [];
 /** The name the sandwich goes by (the career's: his own, or whoever Lou gave it to). */
 /** `part`: how much of it is written yet (0 to 1); `big`: a size bigger; `wiped`: how far a cloth has gone over it (0 to 1). */
-export function setLou(name: string, o: { part?: number; big?: boolean; wiped?: number } = {}) {
+export function setLou(name: string, o: { part?: number; big?: boolean; wiped?: number; /** Small under the name, and how much of it is written yet. */ under?: string; below?: number } = {}) {
   words = name.toUpperCase().slice(0, 18);
   [part, size, smear] = [o.part ?? 1, o.big ? 1.28 : 1, o.wiped ?? 0];
+  [under, below] = [o.under ?? "", o.below ?? 1];
   for (const draw of boards) draw();
 }
 
@@ -102,7 +103,7 @@ export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx
     c.beginPath();
     c.rect(18 + smear * 324, 60, 324 * Math.max(0, part - smear), 112);
     c.clip();
-    text(c, words, 180, 134, HAND(72 * size), "#f6efe2", "center", 316);
+    text(c, words, 180, under ? 122 : 134, HAND((under ? 60 : 72) * size), "#f6efe2", "center", 316);
     c.restore();
     if (smear > 0) {
       c.save();
@@ -111,6 +112,14 @@ export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx
       c.clip();
       c.fillStyle = "rgba(246,239,226,.1)";
       for (let i = 0; i < 5; i++) c.fillRect(24 + i * 9, 74 + i * 17, 300 - i * 14, 13);
+      c.restore();
+    }
+    if (under) {
+      c.save();
+      c.beginPath();
+      c.rect(18, 142, 324 * below, 36);
+      c.clip();
+      text(c, under, 180, 170, HAND(34), "#f6efe2", "center", 300);
       c.restore();
     }
     c.fillStyle = "#f0b84a";

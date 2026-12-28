@@ -17,6 +17,7 @@ import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 import { MORE } from "./crowd-full";
 import { CutsTale, soap } from "./cuts-tale";
+import { cutsTv } from "./cuts-tv";
 import type { TaleShow } from "@/lib/career/tale/engine";
 
 const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
@@ -217,6 +218,7 @@ scene.add(real.g, glass.g);
 // (`front`: the story scene's camera looks past it from behind).
 const front = new THREE.Group();
 scene.add(front);
+front.add(cutsTv());
 box(front, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
 rod(front, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
 for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(front, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;

@@ -29,7 +29,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     who: { lou: "lou", quade: "tv" },
     body: { lou: "city-lou" },
     seen: [
-      { says: /wiped off Lou's board|back (up )?on the board/, shot: "board" },
+      { says: /wiped off Lou's board|back (up )?on the board|writes "resting"|wipes the board around/, shot: "board" },
+      { says: /^You have to think about it/, shot: "you" },
       { says: /the same (fish|sandwich), I swear|^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
       { says: /^The (big )?screen/, shot: "tv" },
@@ -218,6 +219,18 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
       },
       holds: () => t < 3.2,
       ends: () => setLou(now, { big }),
+    };
+  }
+  if (s.show.id === "nfl.board.resting") {
+    // He writes it when it is said, not before; it stays (in-town.ts).
+    let t = -1;
+    return {
+      does(d) {
+        if (d.pick !== "down" || !/writes "resting"/.test(d.line?.t ?? "") || t >= 1.6) return;
+        t = Math.max(0, t) + d.dt;
+        setLou(his, { under: "resting", below: Math.min(1, Math.max(0, (t - 0.4) / 1.1)) });
+      },
+      holds: () => t >= 0 && t < 1.5,
     };
   }
   if (s.show.id === "nba.town.wall") {

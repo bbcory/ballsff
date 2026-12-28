@@ -7,6 +7,8 @@ import { PACK } from "../nba/tale/index";
 import { begin, run, stageOf, testKit } from "../nba/world/testkit";
 import { show, startTale, taleNow } from "./engine";
 import { IN_TOWN, forget, louBoard, soapOnMirror, takeUp, tellTown, toldInTown, waitingInTown } from "./in-town";
+import { PACK as FOOTBALL } from "../nfl/tale/index";
+import { YEARS } from "../nfl/tale/years";
 import { SHARED } from "./shared";
 
 const ID = "nba.town.two-chairs";
@@ -29,7 +31,23 @@ beforeEach(() => {
 
 describe("a scene in the town", () => {
   it("only names scenes there are", () => {
-    for (const id of Object.keys(IN_TOWN)) expect(CHAIR.moments.some((m) => m.id === id), id).toBe(true);
+    const all = [...CHAIR.moments, ...FOOTBALL.moments, ...YEARS.moments];
+    for (const id of Object.keys(IN_TOWN)) expect(all.some((m) => m.id === id), id).toBe(true);
+  });
+  it("never puts a scene of football's there that the story must have: whoever only plays games misses nothing", () => {
+    for (const m of [...FOOTBALL.moments, ...YEARS.moments].filter((x) => IN_TOWN[x.id])) {
+      expect(m.must, m.id).toBeUndefined();
+      expect(m.when, m.id).toBe("between");
+      expect(m.stage, m.id).toEqual(["pro"]);
+    }
+  });
+  it("football: Lou's board has his name once Lou sells it, and \"resting\" under it until somebody orders it again", () => {
+    const seen = (s: Record<string, { at: number; pick?: string }>) => ({ ...pro, sport: "nfl" as const, story: { ...pro.story, queue: [] }, tale: { ...pro.tale!, seen: s } }), his = `THE ${pro.player.last}`.toUpperCase();
+    expect(louBoard(seen({ "nfl.tape.sandwich": { at: 1, pick: "what" } }))).toBeNull();
+    expect(louBoard(seen({ "nfl.board.resting": { at: 1, pick: "sut" } }))).toEqual({ words: his, big: false });
+    const down = seen({ "nfl.board.resting": { at: 1, pick: "down" } });
+    expect(louBoard(down)).toEqual({ words: his, big: false, under: "resting" });
+    expect(louBoard(down, [{ sport: "nfl", slot: down.slot, seed: down.seed, id: "nfl.byname.small", pick: "sold" }])).toEqual({ words: his, big: false });
   });
   it("waits while it waits in the career, and not once it is answered", () => {
     const here = (s: CareerSave, told = [] as Parameters<typeof waitingInTown>[1]) => waitingInTown(s, told).map((w) => w.room).filter((r) => r === "FRESH CUTS").length;

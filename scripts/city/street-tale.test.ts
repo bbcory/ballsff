@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAIR_MOMENTS } from "@/lib/career/nba/tale/chair";
+import { PACK as FOOTBALL } from "@/lib/career/nfl/tale";
+import { YEARS } from "@/lib/career/nfl/tale/years";
 import { IN_TOWN } from "@/lib/career/tale/in-town";
 import type { TaleLine, TaleNow } from "@/lib/career/tale/types";
 import { between, shotOf } from "./street-tale";
@@ -10,9 +12,10 @@ import { doorAt, walk } from "./walk-map";
 const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, facts: [], story: { cast: {} } }, tale: { people: {} } } as unknown as TaleNow;
 const text = (l: TaleLine) => (typeof l.t === "string" ? l.t : l.t(now));
 
+const EVERY = [...CHAIR_MOMENTS, ...FOOTBALL.moments, ...YEARS.moments];
 describe("the scenes on the street", () => {
   it("knows the lines it looks elsewhere for by the words they have now", () => {
-    const said = CHAIR_MOMENTS.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]).map((l) => (typeof l.t === "string" ? l.t : ""));
+    const said = EVERY.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]).map((l) => (typeof l.t === "string" ? l.t : ""));
     for (const [room, p] of Object.entries(PLACES)) for (const s of p.seen ?? []) expect(said.some((t) => s.says.test(t)), `${room}: ${String(s.says)}`).toBe(true);
   });
   it("leave him where he can walk away, every way there is room, and at no door", () => {
@@ -30,7 +33,7 @@ describe("the scenes on the street", () => {
   it("have a place, and a picture for every line", () => {
     for (const [id, at] of Object.entries(IN_TOWN)) {
       if (at.room === "FRESH CUTS") continue;
-      const p = PLACES[at.room]!, m = CHAIR_MOMENTS.find((x) => x.id === id)!;
+      const p = PLACES[at.room]!, m = EVERY.find((x) => x.id === id)!;
       expect(p, id).toBeTruthy();
       for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) {
         expect(p.shots[shotOf(p, { id: l.who, t: text(l) })], `${id}: ${l.who}`).toBeTruthy();

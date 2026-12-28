@@ -18,6 +18,15 @@ export const IN_TOWN: Readonly<Record<string, { room: TownRoom; line: string }>>
   "nba.junie.left": { room: "JUNIE", line: "has a question" },
   "nba.eat.asked": { room: "YOUR PLACE", line: "your phone is ringing" },
   "nba.town.wall": { room: "THE WALL", line: "the painter is waiting" },
+  // Football. (All of them small and his to leave: none is one the story must have.)
+  "nfl.tape.not-him": { room: "FRESH CUTS", line: "your game is on" },
+  "nfl.cuts.signature": { room: "FRESH CUTS", line: "the barber wants a favor" },
+  "nfl.chairtwo.found": { room: "FRESH CUTS", line: "they're talking about you" },
+  "nfl.nothim.a": { room: "FRESH CUTS", line: "Chair Two has something to say" },
+  "nfl.whonow.a": { room: "FRESH CUTS", line: "the game is on" },
+  "nfl.tape.sandwich": { room: "LOU", line: "he's at the board" },
+  "nfl.board.resting": { room: "LOU", line: "it's about your sandwich" },
+  "nfl.byname.small": { room: "LOU", line: "somebody ordered you" },
 };
 /** An answer given in the town. `pick` is "" where nothing was asked: he has been through it. */
 export interface TownAnswer { sport: string; slot: number; seed: number; id: string; pick: string }
@@ -39,13 +48,22 @@ export function waitingInTown(save: Save | null | undefined, told: readonly Town
 }
 /** A scene is behind him: he answered it here, or it is out of the career's queue. */
 const behind = (save: Save, told: readonly TownAnswer[], id: string): boolean => told.some((a) => a.id === id && same(a, save)) || (!!save.tale?.seen[id] && !tales(save).some((q) => q.id === id));
+/** What is on Lou's board, and how. */
+export interface Board { words: string; big: boolean; /** Small, under the name. */ under?: string }
 /** What the board at Lou's says: nothing yet, his name since the night before his first game, the other man's, or his again and bigger. */
-export function louBoard(save: (Save & { player: { last: string } }) | null | undefined, told: readonly TownAnswer[] = []): { words: string; big: boolean } | null {
+export function louBoard(save: (Save & { player: { last: string } }) | null | undefined, told: readonly TownAnswer[] = []): Board | null {
   if (!save?.tale) return null;
+  if (save.sport === "nfl") return footballBoard(save, told);
   const his = `THE ${save.player.last}`.toUpperCase(), is = (id: string) => behind(save, told, `nba.town.${id}`);
   if (is("earned-back")) return { words: his, big: true };
   if (is("board")) return { words: "THE SUNNY", big: false };
   return save.tale.seen["nba.eat.asked"] || save.tale.seen["nba.town.board"] ? { words: his, big: false } : null;
+}
+/** Football: his name once Lou sells it ("do something good twice"), "resting" under it from a rough month until somebody orders it again. */
+function footballBoard(save: Save & { player: { last: string } }, told: readonly TownAnswer[]): Board | null {
+  const has = (id: string) => behind(save, told, id) || tales(save).some((q) => q.id === id), said = (id: string) => told.find((a) => a.id === id && same(a, save))?.pick ?? save.tale!.seen[id]?.pick;
+  if (!has("nfl.board.resting") && !has("nfl.byname.small")) return null;
+  return { words: `THE ${save.player.last}`.toUpperCase(), big: false, ...(said("nfl.board.resting") === "down" && !has("nfl.byname.small") ? { under: "resting" } : {}) };
 }
 /** The first panel on the wall: chalked out while the painter waits, then what he chose. */
 export function wallOf(save: Save | null | undefined, told: readonly TownAnswer[] = []): string | null {
