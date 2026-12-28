@@ -22,7 +22,11 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
   const her = WOMEN.has(l.id), small = l.size < 0.8;
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
-  const o = wear([l.bare && !night ? "tee" : "ltee", shirt, second], [l.shorts ? "shorts" : "jeans", l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt]);
+  // (Which of these somebody is, from their name: the same one near or far, today and tomorrow.)
+  const n = l.id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+  const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
+  const over = l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
+  const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(n % 3 === 0 ? { bag: "yes" as const, bagC: second } : {}), ...(n % 4 === 1 ? { glasses: "square" as const, glassC: "#20242c" } : {}) });
   const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,
@@ -33,7 +37,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
-    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : null,
+    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : null, arms: ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
     ...(small ? { head: 1.2 } : her ? { head: 1.08, hands: 0.85, feet: 0.88, close: 0.06 } : { head: 1.04 }),
   };
 }

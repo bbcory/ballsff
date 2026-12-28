@@ -101,6 +101,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
   }));
   finish(ath.root);
+  if (p.lips) for (const m of man.meshes) (((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Color }> | undefined)?.["lipC"])?.value.set(p.lips);
   if (p.mood) for (const m of man.meshes) {
     const u = (m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined;
     if (!u) continue;
@@ -152,6 +153,34 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   ath.root.updateMatrixWorld(true);
   // What makes this body theirs, on top of the game's own pose: every picture anew if they move.
   const side = new THREE.Vector3();
+  // A hand with nothing to do: close by him, its palm turned to him (the game's own stand has them held out, ready to play).
+  const busy = p.holds === "cup" || p.holds === "phone" ? [1] : p.holds === "bag" || p.holds === "toolbox" || p.holds === "dog" ? [0] : p.holds === "spatula" ? [0, 1] : p.holds === "ball" ? [0] : p.holds ? [0, 1] : [];
+  const taken = (s: number) => busy.includes(s) && (p.holds === "ball" || p.holds === "pass" || p.holds === "spatula");
+  const wide = (p.look.build?.waist ?? 1) - 1 + (p.look.hero?.flesh?.["belly"] ?? 0) * 0.12;
+  const rest = (s: 0 | 1) => {
+    const how = busy.includes(s) ? "carry" : (p.arms?.[s] ?? "side");
+    const [x, y, z] = how === "pocket" ? [0.1, 0.49, 0.03] : how === "hip" ? [0.125, 0.575, 0.01] : how === "back" ? [0.045, 0.52, -0.105] : how === "carry" && (p.holds === "cup" || p.holds === "phone") ? [0.085, 0.665, 0.17] : [0.158, 0.43, 0.045];
+    const out = (s ? -1 : 1) * (x + (how === "back" || z > 0.1 ? 0 : wide * 0.11));
+    const at = (v: number) => ath.root.localToWorld(new THREE.Vector3(v, y, z).multiplyScalar(ath.H));
+    ath.stretch(s, at(out), 1);
+    // (The hand is turned whole: fingers down and palm to him; what carries something has the fingers forward, the palm inward.)
+    const hand = ath.bones[s ? BI.handn : BI.handp]!;
+    hand.updateWorldMatrix(true, true);
+    const [on, faces] = [new THREE.Vector3(), new THREE.Vector3()];
+    ath.palm(s, on, faces);
+    const along = on.sub(hand.getWorldPosition(new THREE.Vector3())).normalize();
+    const basis = (f: THREE.Vector3, p: THREE.Vector3) => {
+      const side = new THREE.Vector3().crossVectors(f, p).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, new THREE.Vector3().crossVectors(side, f), side));
+    };
+    const dir = (vx: number, vy: number, vz: number) => new THREE.Vector3(vx, vy, vz).normalize().applyQuaternion(ath.root.quaternion);
+    const k = s ? 1 : -1;
+    const want = z > 0.1 ? basis(dir(k * 0.15, 0.05, 1), dir(k, 0.25, 0)) : basis(dir(0, -1, 0.16), dir(k, 0, how === "back" ? 0.6 : 0.12));
+    const over = hand.parent!.getWorldQuaternion(new THREE.Quaternion());
+    const turn = want.multiply(basis(along, faces.normalize()).invert());
+    hand.quaternion.premultiply(over.clone().invert().multiply(turn).multiply(over));
+    hand.updateWorldMatrix(false, true);
+  };
   const adjust = () => {
   const Z = side.set(0, 0, 1).applyQuaternion(ath.root.quaternion);
   if (p.close && !goes) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
@@ -165,6 +194,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
   ath.root.updateMatrixWorld(true);
   p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
+  if (!goes && !p.walks && !p.pack) for (const s of [0, 1] as const) if (!p.reach?.[s] && !taken(s)) rest(s);
   };
   adjust();
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
@@ -236,6 +266,27 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       const flat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.03), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.6, roughness: 0.3 }));
       flat.position.y = 0.68;
       rod.add(flat);
+    }
+  }
+  if (p.holds === "cup" || p.holds === "phone" || p.holds === "bag") {
+    ath.root.updateMatrixWorld(true);
+    const s = p.holds === "bag" ? 0 : 1;
+    const h = ath.root.worldToLocal(ath.palm(s, new THREE.Vector3()));
+    if (p.holds === "cup") {
+      const c = thing(new THREE.CylinderGeometry(0.027 * H, 0.021 * H, 0.095 * H, 12), "#f4f4f0", h.clone().add(new THREE.Vector3(0, 0.02 * H, 0.012 * H)));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0266 * H, 0.0245 * H, 0.034 * H, 12), new THREE.MeshStandardMaterial({ color: "#a5533c" }));
+      c.add(band);
+    } else if (p.holds === "phone") {
+      const f = thing(new THREE.BoxGeometry(0.058 * H, 0.108 * H, 0.012 * H), "#20242c", h.clone().add(new THREE.Vector3(0, 0.025 * H, 0.014 * H)));
+      f.rotation.x = -0.5;
+    } else {
+      const sack = thing(new THREE.BoxGeometry(0.075 * H, 0.11 * H, 0.14 * H), "#d8b378", h.clone().add(new THREE.Vector3(0.03 * H, -0.085 * H, 0.02 * H)));
+      const grip = new THREE.Mesh(new THREE.TorusGeometry(0.03 * H, 0.005 * H, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: "#6d4a35" }));
+      grip.rotation.y = Math.PI / 2;
+      grip.position.y = 0.055 * H;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.028 * H, 0.07 * H, 8), new THREE.MeshStandardMaterial({ color: "#69904a" }));
+      leaf.position.set(0, 0.08 * H, 0.03 * H);
+      sack.add(grip, leaf);
     }
   }
   if (p.earrings) {
