@@ -8,7 +8,7 @@ import { legacyCard } from "@/lib/career/legacy-card";
 const num = (v: number) => v.toLocaleString("en-US");
 
 export function LegacyCard({ kit, save, onOpen }: { kit: Kit; save: CareerSave; onOpen: () => void }) {
-  const card = useMemo(() => legacyCard(save.sport, save.facts, kit.world.history(save.world)), [kit, save.sport, save.facts, save.world]);
+  const card = useMemo(() => legacyCard(save.sport, save.player.pos, save.facts, kit.world.history(save.world)), [kit, save.sport, save.player.pos, save.facts, save.world]);
   if (!card) return null;
   return (
     <button type="button" onClick={onOpen} className="rx-panel mt-3 block w-full px-4 py-3 text-left">
@@ -24,17 +24,15 @@ export function LegacyCard({ kit, save, onOpen }: { kit: Kit; save: CareerSave; 
         <span key={c.label} className="mt-2 block">
           <span className="flex items-baseline justify-between gap-2 text-[13px]">
             <span>{c.label}</span>
-            <span className="tabular-nums">
-              <b>{num(c.have)}</b> <span className="text-muted-foreground">of {num(c.record)}</span>
-            </span>
+            {c.goal > 1 && <b className="tabular-nums">{num(c.have)}</b>}
           </span>
           <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (c.have / c.record) * 100)}%` }} />
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (c.have / c.goal) * 100)}%` }} />
           </span>
-          <span className="block text-[12px] text-muted-foreground">{c.left ? `${num(c.left)} to the record${c.seasons ? `, about ${c.seasons} more season${c.seasons > 1 ? "s" : ""} at your pace` : ""}` : "The record is yours"}</span>
+          <span className="block text-[12px] text-muted-foreground">{c.note}</span>
         </span>
       ))}
-      {card.missing.length > 0 && <span className="mt-2 block text-[13px] text-muted-foreground">{card.short} more legacy points for a strong case. {card.missing.join(" · ")}</span>}
+      {card.close && <span className="mt-2 block text-[13px] text-muted-foreground">{card.close}</span>}
     </button>
   );
 }
