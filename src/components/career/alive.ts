@@ -99,7 +99,7 @@ export const ACTS: Record<string, Act> = {
   /** One arm long over his head and bent to the other side, and back. (His left: the big number stands on his right.) */
   reach: { T: 4.6, side: 0, at: (u, a) => {
     const k = held(u, 0.3, 0.32), more = held(u, 0.5, 0.42);
-    a.hand[0].set(0.1 - 0.05 * more, 1.07 + 0.03 * more, 0.02);
+    a.hand[0].set(0.11 - 0.05 * more, 1 + 0.02 * more, 0.02);
     a.k[0] = k;
     a.way[0] = { finger: [-0.6, 1, 0], palm: [-1, -0.4, 0.3] };
     a.up = [k * 0.3, -k * 0.06];
@@ -182,7 +182,7 @@ export class Alive {
   }
   /** Only his breath: whoever wants less movement on the phone. */
   still = false;
-  constructor(private readonly ath: Athlete, private readonly o: { ball?: boolean; /** Seen from the waist up only. */ half?: boolean; /** In a scene of the story: nobody is watching him. */ scene?: boolean; seed?: number } = {}) {
+  constructor(private readonly ath: Athlete, private readonly o: { ball?: boolean; /** Seen from the waist up only. */ half?: boolean; /** In football's jersey: its sleeve doesn't go up with an arm over his head. */ sleeves?: boolean; /** In a scene of the story: nobody is watching him. */ scene?: boolean; seed?: number } = {}) {
     this.H = ath.H;
     this.next = 4.5 + this.chance() * 2;
     if (o.scene) this.seen = null;
@@ -211,7 +211,7 @@ export class Alive {
   }
   private pick() {
     if (!this.bag.length) {
-      this.bag = OWN.filter((id) => (id !== "ball" || this.o.ball) && !(this.o.half && WHOLE.has(id))).map((id) => [this.chance(), id] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      this.bag = OWN.filter((id) => (id !== "ball" || this.o.ball) && !(this.o.half && WHOLE.has(id)) && !(this.o.sleeves && id === "reach")).map((id) => [this.chance(), id] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
       // (Never the same twice running, not even from one round into the next.)
       if (this.bag[0] === this.last) this.bag.push(this.bag.shift()!);
     }
