@@ -250,6 +250,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
         for (let v = 0; v < 3; v++) {
           const [d0, d1] = [v / 3, (v + 1) / 3];
           ROOF.quad(at3(s0, d1), at3(s1, d1), at3(s1, d0), at3(s0, d0), sub(strip, 0, 1, 1 - d1, 1 - d0), { cell: 9, k: 1.2 - 0.09 * v });
+          if (WALLS) {
+            // (Its underside: the same cloth in its own shade, seen from the pavement.)
+            const low = (s: number, d: number): V3 => { const p = at3(s, d); return [p[0], p[1] - 0.06, p[2]]; };
+            F.quad(low(s1, d1), low(s0, d1), low(s0, d0), low(s1, d0), sub(strip, 0, 1, 1 - d1, 1 - d0), { cell: 9, tint: col("#6f6572") });
+          }
         }
         const [p, q] = [at3(s0, 1), at3(s1, 1)];
         const hang = (k: number) => 0.55 + 0.4 * Math.sin((Math.PI * k) / 4);
@@ -730,6 +735,24 @@ export async function corner(o: CornerOf): Promise<Corner> {
   awning([-24, 11.9, -137], [-24, 11.9, -154], [2.6, 0, 0], 1.0, L.awnCoral);
 
   await rest();
+  if (WALLS) {
+    // Where one house ends and the next begins: a rain pipe in its collars. A stone band over the shops, coolers on
+    // brackets, a lamp by each door.
+    for (const z of [-42.2, -65.8, -99.6, -135.4]) {
+      tube(-23.55, z, 0.5, 31, 0.24, 0.24, col("#6f7a80"));
+      for (const y of [3.2, 12.4, 21.6]) slab(-24, -23.25, y, y + 0.3, z - 0.34, z + 0.34, col("#2b2f36"));
+    }
+    ledge([-24, 0, -18.4], [-24, 0, -65.6], 12.5, 12.95, 0, 0.5, STONE);
+    for (const [z, y] of [[-25, 14.2], [-49, 23.6], [-106, 14.4], [-128, 24.4]] as const) {
+      slab(-24, -22.9, y, y + 1.2, z - 2, z, col("#c9cdd2"));
+      slab(-22.9, -22.82, y + 0.18, y + 1.02, z - 1.8, z - 0.2, col("#565a62"));
+      for (const dz2 of [-1.8, -0.3]) slab(-24, -23, y - 0.14, y, z + dz2, z + dz2 + 0.14, col("#2b2f36"));
+    }
+    for (const z of [-19.6, -43.4, -101.4]) {
+      slab(-24, -23.3, 9.4, 9.55, z - 0.1, z + 0.1, col("#23302f"));
+      slab(-23.5, -23.05, 8.7, 9.4, z - 0.25, z + 0.25, col("#f6e2b0"), { glow: c3(6, 4.2, 2) });
+    }
+  }
   // ── the right side ──────────────────────────────────────────────────────
   // HOT HAND, the stand: tiles to the counter, four posts, a sign all round, a striped roof edge.
   const [sx0, sx1, sz0, sz1] = [15, 25, -4, 6];

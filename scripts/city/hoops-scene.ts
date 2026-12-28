@@ -25,7 +25,8 @@ import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
-import { chalkFront, FRONT_WHO, streetFront } from "./street-front";
+import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
+import { Shine, shines } from "./shine";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
 const R = Math.PI / 2;
@@ -446,9 +447,11 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
-  await streetFront(k, "hoops", rest);
+  const glossy = shines() ? new Shine(k.H) : undefined;
+  await streetFront({ ...k, S: glossy }, "hoops", rest);
   figures.push(...FRONT_WHO.hoops);
   const made = await finishPlace(k, {
+    ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,
     live: o.live,
@@ -508,7 +511,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
-  await wholes(made.group, keep, o.rest ?? (() => undefined));
+  await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
   return made;
 }
 
@@ -680,7 +683,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
-  await streetFront(k, "gym", rest);
+  const glossy = shines() ? new Shine(k.H) : undefined;
+  await streetFront({ ...k, S: glossy }, "gym", rest);
   doors(k, k.D, GYM_DOORS, night);
   gymFine(k.U);
   closeStart(k, 26);
@@ -727,6 +731,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { x0: 28, x1: 88, z0: -146, z1: -134 },
   ];
   const p = await finishPlace(k, {
+    ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,
     live: o.live,
@@ -833,7 +838,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   takeSolids(p.group, GYM_ST);
-  await wholes(p.group, keep, o.rest ?? (() => undefined));
+  await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   return p;
 }
 export const PLACES = { street, gym } as const;
