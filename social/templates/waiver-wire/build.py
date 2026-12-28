@@ -47,8 +47,8 @@ css = CSS + OPEN_CSS + f"""
 .lro {{ font-size:36px; font-weight:900; color:rgba(255,255,255,.75); }}
 """
 script = deck_script(starts, D, False) + open_script(T_HOOK - 0.1, T_HOOK) + "".join(stagger([f"w{i}", f"h{i}"], t + 0.7, 0.6) for i, t in enumerate(starts)) + f"""
-""" + stagger([f"l{i}" for i in range(len(P))], T_LIST + 0.1, 0.22) + f"""
-tl.fromTo("#cta", {{ opacity: 0, scale: 1.1 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});
+""" + "".join(f'tl.fromTo("#l{i}", {{ x: 80 }}, {{ x: 0, duration: 0.3, ease: "back.out(2)" }}, {T_LIST + i * 0.05:.3f});\n' for i in range(len(P))) + f"""
+tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});
 """
-ev = [[0.05, "impact"], [0.1, f"riser:{T_HOOK - 0.1:.2f}"], [starts[-1], "impact"], [starts[-1], "ding"]] + [[t, "whoosh"] for t in starts] + [[t + 0.9, "pop"] for t in starts] + [[T_LIST, "swish"]] + [[T_LIST + 0.1 + i * 0.22, "tick"] for i in range(len(P))] + [[T_CTA, "impact"]]
+ev = [[0.05, "impact"], [0.1, f"riser:{T_HOOK - 0.1:.2f}"], [starts[-1], "impact"], [starts[-1], "ding"]] + [[t, "whoosh"] for t in starts] + [[t + 0.9, "pop"] for t in starts] + [[T_LIST, "swish"]] + [[T_LIST + 0.05 + i * 0.05, "tick"] for i in range(len(P))] + [[T_CTA, "impact"]]
 write(OUT, "ww", css, body, script, TOTAL, {"events": ev, "quiet": []})

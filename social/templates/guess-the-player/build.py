@@ -14,7 +14,7 @@ scene = f'''<template>
 #root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
 #bg1 {{ position:absolute; left:-300px; top:-250px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.22), rgba(0,0,0,0) 60%); }}
 #bg2 {{ position:absolute; inset:0; background:repeating-radial-gradient(circle at 50% 33%, rgba(255,255,255,.03) 0 2px, transparent 2px 60px); }}
-#flash {{ position:absolute; inset:0; background:#fff; opacity:0; }}
+#flash {{ position:absolute; inset:0; background:radial-gradient(circle at 42% 38%, rgba(255,214,102,.95), rgba(212,175,55,.4) 34%, rgba(212,175,55,0) 66%); opacity:0; }}
 #hdr {{ position:absolute; left:120px; top:298px; width:660px; }}
 #eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
 #title {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:.92; margin-top:4px; }}
@@ -50,7 +50,7 @@ scene = f'''<template>
   <div id="timer" class="clip" data-start="{T_C[0]:.3f}" data-duration="{T_REV - T_C[0]:.3f}">
     <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="#141418" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle id="ring" cx="75" cy="75" r="64" fill="none" stroke="#d4af37" stroke-width="10" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="0" transform="rotate(-90 75 75)"/></svg>
     <div id="tnum">5</div></div>
-  {"".join(f'<div class="lock" data-layout-allow-occlusion id="l{i}"><span>CLUE {i+1}</span><span>LOCKED</span></div>' for i in range(3))}
+  {"".join(f'<div class="lock" data-layout-allow-occlusion id="l{i}"><span data-layout-allow-occlusion>CLUE {i+1}</span><span data-layout-allow-occlusion>LOCKED</span></div>' for i in range(3))}
   {clues}
   <div id="rev" class="clip" data-start="{T_REV:.3f}" data-duration="{TOTAL - T_REV:.3f}" data-layout-allow-occlusion><div id="rn">{SPEC["name"]}</div><div id="rm">{SPEC["meta"]}</div>
     <div id="rk">Got him on clue 1? You know ball.</div><div id="rk2">Comment which clue you got it on.</div></div>
@@ -71,18 +71,19 @@ TC.forEach((t0, i) => {{
     document.getElementById("ring").setAttribute("stroke", r.v > 0.6 ? "#e5484d" : "#d4af37");
   }} }}, t0);
   tl.fromTo("#timer", {{ scale: 1 }}, {{ scale: 1.1, duration: 0.12, yoyo: true, repeat: 1 }}, t0 + CL - 1.0);
+  tl.to("#l" + i, {{ opacity: 0, duration: 0.15 }}, t0);
   if (i > 0) tl.to("#c" + (i - 1), {{ borderColor: "rgba(255,255,255,.12)", duration: 0.2 }}, t0);
 }});
 // reveal
-tl.to(".cl, .lock", {{ opacity: 0, y: 20, duration: 0.15 }}, {T_REV - 0.05:.3f});
+tl.to(".cl, .lock", {{ opacity: 0, y: 20, duration: 0.15 }}, {T_REV - 0.12:.3f});
 tl.to("#qm", {{ opacity: 0, duration: 0.1 }}, {T_REV:.3f});
 tl.to("#sil", {{ opacity: 0, duration: 0.25 }}, {T_REV:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.5, duration: 0.05 }}, {T_REV:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {T_REV + 0.05:.3f});
 tl.fromTo("#face", {{ scale: 1.25 }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)", immediateRender: false }}, {T_REV:.3f});
 tl.to("#face", {{ borderColor: "{SPEC["color"]}", duration: 0.2 }}, {T_REV:.3f});
-tl.fromTo("#rev", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.3, ease: "back.out(2)" }}, {T_REV + 0.15:.3f});
-tl.fromTo("#rn", {{ scale: 1.4 }}, {{ scale: 1, duration: 0.3, ease: "power4.in" }}, {T_REV + 0.15:.3f});
+tl.fromTo("#rev", {{ y: 40 }}, {{ y: 0, duration: 0.3, ease: "back.out(2)" }}, {T_REV:.3f});
+tl.fromTo("#rn", {{ scale: 1.2 }}, {{ scale: 1, duration: 0.25, ease: "power3.out" }}, {T_REV:.3f});
 tl.fromTo("#rk, #rk2", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3, stagger: 0.6 }}, {T_REV + 1.4:.3f});
 tl.fromTo("#foot", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_END:.3f});
 window.__timelines["gp"] = tl;
