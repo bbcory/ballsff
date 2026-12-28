@@ -125,6 +125,8 @@ const make = (size: number): Map => {
 };
 
 let maps: { still: Map; live: Map } | null = null;
+/** Who has had the two pictures wiped once. */
+const wiped = new WeakSet<THREE.WebGLRenderer>();
 const probe = new THREE.Scene();
 probe.matrixWorldAutoUpdate = false;
 const blind = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
@@ -262,10 +264,22 @@ function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
  */
 export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, night: boolean) {
   feetOf(scene);
+  // (The two shadow pictures are made and wiped even at night: every material that takes the shadow is handed them, and a town that
+  // starts after dark would otherwise hand it nothing, and nothing with a shadow would be drawn at all.)
+  maps ??= { still: make(1536), live: make(512) };
+  if (!wiped.has(r)) {
+    wiped.add(r);
+    const was = r.getRenderTarget();
+    shoot(r, maps.still, []);
+    shoot(r, maps.live, []);
+    r.setRenderTarget(was);
+    SUNU.sunStill.value = maps.still.target.depthTexture;
+    SUNU.sunLive.value = maps.live.target.depthTexture;
+    had = null;
+  }
   const ground = on && FINE.sun && !night ? groundIn(scene) : undefined;
   if (!ground) return void (SUNU.sunOn.value = 0);
   const of = ground.userData["sunStill"] as THREE.BufferGeometry;
-  maps ??= { still: make(1536), live: make(512) };
   SUNU.sunWay.value.copy(ground.userData["sunWay"] as THREE.Vector3);
   // (The same side of the sky, but never lower than HIGH: a low sun leaves a whole street in one flat shade.)
   const way = SUNU.sunWay.value;
