@@ -13,6 +13,8 @@ import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { HOME } from "./catch-plays";
+import { streetCatch, type Catch } from "./street-catch";
 import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
@@ -30,6 +32,8 @@ export interface Part {
   /** Who stands about, and where those who walk are at a moment (x, z). */
   stood: [number, number][];
   walkers(t: number): [number, number][];
+  /** The kid who runs the chalk plays (street-catch.ts). */
+  catching: Catch;
   counts: Record<string, number>;
 }
 
@@ -583,6 +587,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   ring.renderOrder = 2;
   group.add(ring);
 
+  // The kid with the ball on the road (street-catch.ts).
+  const catching = streetCatch({ light: lit(night ? near(...HOME) : 0), keep, night, leather: keep(new THREE.MeshBasicMaterial({ color: night ? "#8a4a2a" : "#a05a30" })), shape: keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05)) });
+  group.add(catching.group);
+
   // Two footballs in the air: over the cars, and through the posts.
   const leather = keep(new THREE.MeshBasicMaterial({ color: night ? "#6a3a22" : "#a05a30" }));
   const shape = keep(new THREE.SphereGeometry(0.62, 12, 9).scale(0.62, 0.62, 1.05));
@@ -631,6 +639,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       if (q < 1.2) (balls[1]!.position.set(-6.5, 0.95, 12), balls[1]!.rotation.set(-R + 0.25, 0, 0));
       else flies(balls[1]!, [-6.5, 0.6, 12], [wide ? -18.5 : 3, 0.9, wide ? -34 : -40], 27, Math.min(1, (q - 1.2) / 2.7), 0), balls[1]!.rotateX(q * 11);
     },
+    catching,
     counts: { people: spots.length, walls: sheet.used, signs: signs.used },
   };
 }

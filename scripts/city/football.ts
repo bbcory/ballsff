@@ -97,6 +97,13 @@ const make = (tag: string, css: string) => {
 const BTN = "position:fixed;z-index:9;border:0;border-radius:14px;font:700 16px system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;";
 const go = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));min-height:60px;padding:10px 24px;background:#ffc648;color:#16203a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)") as HTMLButtonElement;
 go.innerHTML = `Go in<br><span style="font:600 12px system-ui,sans-serif;opacity:.8">The Lot · five on five</span>`;
+/** The kid's game (street-catch.ts): its button, where the gate's would be, and what it says. */
+const play = make("button", BTN + "right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));min-width:132px;min-height:60px;padding:10px 24px;background:#ffc648;color:#16203a;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)") as HTMLButtonElement;
+const cheer = make("div", "position:fixed;z-index:8;left:50%;top:20%;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 17px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+play.onpointerdown = (e) => {
+  e.stopPropagation();
+  now.part.catching.tap(me, clock());
+};
 const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:14px;background:rgba(14,24,44,.66);color:#fff") as HTMLButtonElement;
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 if (!town.on) label();
@@ -117,6 +124,8 @@ function stride(dt: number, t: number) {
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.yaw)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
   const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers];
+  const [kx, kz] = now.part.catching.kid();
+  all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   // (Somebody who walks has come into him: out of their way, as far as the street lets him.)
   for (const w of walkers) {
     const [dx, dz] = [me.x - w.x, me.z - w.z], d = Math.hypot(dx, dz), need = w.r + BODY;
@@ -133,6 +142,10 @@ function stride(dt: number, t: number) {
     [me.x, me.z] = [x, z];
   }
   me.speed = went;
+  const says2 = now.part.catching.tick(me, t) ?? "";
+  if (cheer.textContent !== says2) (cheer.textContent = says2), (cheer.style.display = says2 ? "block" : "none");
+  const offer = now.part.catching.offers(me) ?? "";
+  if (play.textContent !== offer) (play.textContent = offer), (play.style.display = offer ? "block" : "none");
   const y = groundAt(me.x, me.z);
   now.man?.put(me.x, y, me.z, me.heading);
   now.man?.step(dt, went);
@@ -164,7 +177,7 @@ const fits = () => {
 };
 const loop = (at: number) => {
   requestAnimationFrame(loop);
-  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()));
+  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()), (play.textContent = cheer.textContent = ""), (play.style.display = cheer.style.display = "none"));
   if (town.on) fits();
   const t = clock(), dt = Math.min(0.1, Math.max(0, t - was));
   was = t;
