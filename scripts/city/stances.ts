@@ -303,8 +303,8 @@ export class Groove {
   step(t: number): void {
     const { ath } = this, b = ath.bones, H = ath.H, w = t * Math.PI * 1.9 + (this.own % 2) * Math.PI, side = Math.sin(w), down = Math.abs(Math.sin(w));
     b[BI.hips]!.position.copy(this.hips);
-    b[BI.hips]!.position.x += side * 0.036 * H;
-    b[BI.hips]!.position.y -= (0.012 + 0.024 * (1 - down)) * H;
+    b[BI.hips]!.position.x += side * 0.05 * H;
+    b[BI.hips]!.position.y -= (0.014 + 0.036 * (1 - down)) * H;
     for (const [o, q] of this.was) o.quaternion.copy(q);
     ath.root.updateMatrixWorld(true);
     const legs = ath as unknown as { bend(i: number, to: THREE.Vector3, foot: boolean, end: number): void }, over = ath.root.getWorldQuaternion(new THREE.Quaternion());
@@ -314,8 +314,8 @@ export class Groove {
       b[f]!.quaternion.copy(b[f]!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(over.clone().multiply(this.feet[k]!.way)));
     });
     const fwd = FWD.clone().applyQuaternion(over);
-    turn(b[BI.spine]!, new THREE.Quaternion().setFromAxisAngle(fwd, side * 0.09));
-    turn(b[BI.chest]!, new THREE.Quaternion().setFromAxisAngle(UP, side * 0.16));
+    turn(b[BI.spine]!, new THREE.Quaternion().setFromAxisAngle(fwd, side * 0.12));
+    turn(b[BI.chest]!, new THREE.Quaternion().setFromAxisAngle(UP, side * 0.2));
     turn(b[BI.neck]!, new THREE.Quaternion().setFromAxisAngle(fwd, -side * 0.12));
     ath.root.updateMatrixWorld(true);
   }

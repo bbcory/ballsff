@@ -1124,8 +1124,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     ["twin-b", -10.2, -75.6, -R, 0.5],
     ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"],
     // (Two dance by the speaker at the court.)
-    ["teen", 14.9, -31.4, 1.0, 0.5],
-    ["hooper", 18.3, -29.6, -2.2, 0.5],
+    ["teen", 19.8, -41.0, 0.5, 0.5],
+    ["hooper", 19.2, -36.8, 2.4, 0.5],
     ["shopkeeper", -19, -106, 0.2, 0.5],
   ];
   const seen: Seen[] = [
@@ -1154,13 +1154,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   await rest();
-  // A speaker by the court's gate, a crate under it: in the evening somebody always dances here.
+  // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
   {
-    const [x, z] = [16.9, -32.6];
-    slab(x - 0.95, x + 0.95, 0.5, 1.5, z - 0.7, z + 0.7, col("#9a6f42"));
-    slab(x - 0.8, x + 0.8, 1.5, 4.1, z - 0.6, z + 0.6, col("#20262e"));
-    for (const [y, r] of [[2.25, 0.56], [3.4, 0.34]] as const) T.add(new THREE.CylinderGeometry(r, r, 0.08, 14).rotateX(Math.PI / 2), col("#4a5564"), at(x, y, z + 0.62)), T.add(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.1, 10).rotateX(Math.PI / 2), col("#e8735a"), at(x, y, z + 0.64), { glow: c3(1.5, 0.6, 0.35) });
-    slab(x - 0.5, x + 0.5, 4.1, 4.25, z - 0.08, z + 0.08, col("#4a5564"));
+    const [x, z] = [24.3, -39];
+    slab(x - 0.7, x + 0.7, 0.5, 1.5, z - 0.95, z + 0.95, col("#9a6f42"));
+    slab(x - 0.6, x + 0.6, 1.5, 4.1, z - 0.8, z + 0.8, col("#20262e"));
+    for (const [y, r] of [[2.25, 0.56], [3.4, 0.34]] as const) T.add(new THREE.CylinderGeometry(r, r, 0.08, 14).rotateZ(Math.PI / 2), col("#4a5564"), at(x - 0.62, y, z)), T.add(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.1, 10).rotateZ(Math.PI / 2), col("#e8735a"), at(x - 0.64, y, z), { glow: c3(1.5, 0.6, 0.35) });
+    slab(x - 0.08, x + 0.08, 4.1, 4.25, z - 0.5, z + 0.5, col("#4a5564"));
     casters.push({ pole: [x, z], h: 4.2, r: 0.8 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
