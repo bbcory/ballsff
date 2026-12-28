@@ -34,7 +34,9 @@ import { alive, loadFull, person, walker, wardrobe } from "./full";
 import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
+import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
+import { TALK } from "@/lib/city/talk-words";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
 import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -117,7 +119,7 @@ interface Stand {
   screen(x: number, y: number, z: number): [number, number] | null;
   /** Where the street's people who speak have their heads just now. */
   voices(): { id: string; x: number; y: number; z: number }[];
-  home(): FromHome | null;
+  home(): (FromHome & { told?: Told | null }) | null;
   /** Into DRIP SHOP's room (the street is not drawn then) or back out of it. */
   /** `theirs`: a room other than the shop to show instead (YOUR PLACE, his-walk.ts). */
   inside(on: boolean, theirs?: THREE.Object3D): void;
@@ -822,6 +824,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   (window as unknown as { AWAY: unknown }).AWAY = () => away;
   // ── what people say as he walks by (src/lib/city/says.ts): a bubble by them, a tap on it for more ──
   const heard: Record<string, Heard> = {};
+  // (Which lines: talk.ts. What was said this visit, what was ever said on this phone, and an answer somebody owes.)
+  let kept = recall();
+  const thisVisit = new Set<string>();
+  const answers: Record<string, string> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
   const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
@@ -855,13 +861,33 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         b.style.display = "none";
         continue;
       }
-      const key = h.show + h.turn;
+      const key = h.show + h.turn + (answers[v.id] ? "a" : "");
       if (b.dataset["show"] !== key) {
         b.dataset["show"] = key;
         const how = h.show === "tap" ? "tap" : "pass", turn = Math.max(0, h.turn);
-        const own = v.id === "city-dad" ? now.home() : null;
-        // (What happened, and the next time by something for the hour, so it isn't said twice running.)
-        const line = h.show === "chip" ? "" : own && turn % 2 === 0 ? own[how] : saysNext(v.id, { night: now.night }, how, turn);
+        const home = now.home();
+        const who = v.id === "city-dad" && home?.name === "Mom" ? "mom" : v.id;
+        let line = "";
+        if (h.show === "chip") line = "";
+        else if (answers[v.id]) {
+          line = answers[v.id]!;
+          delete answers[v.id];
+        } else if (!TALK[who]) line = saysNext(v.id, { night: now.night }, how, turn);
+        else {
+          const near = how === "pass" ? at.filter((o) => o.id !== v.id && Math.hypot(o.x - v.x, o.z - v.z) < 14).map((o) => o.id) : [];
+          // (Their first call of a visit is their own; after that, a word to whoever stands by.)
+          const to = turn > 0 ? exchange(who, near, kept, thisVisit) : null;
+          const got = to ?? talkPick(who, { hour: hourOf(new Date().getHours(), now.night), told: home?.told ?? null }, kept, thisVisit, how === "pass", turn, v.id === "city-dad" ? home?.[how] : undefined);
+          if (got) {
+            kept = noted(kept, thisVisit, got.id);
+            keep(kept);
+            line = got.t;
+          } else line = "…";
+          if (to) {
+            answers[to.to] = to.reply;
+            heard[to.to] = { near: true, turn: heard[to.to]?.turn ?? 0, show: "pass", until: t + HEAR.pass + 1.5 };
+          }
+        }
         b.innerHTML = h.show === "chip" ? "…" : `<span style="display:block;font-size:10px;font-weight:700;color:#e8735a;letter-spacing:.04em">${((v.id === "city-dad" && now.home()?.name) || nameOf[v.id]!).toUpperCase()}</span>${line}`;
         b.style.padding = h.show === "chip" ? "1px 9px 5px" : "6px 10px";
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
