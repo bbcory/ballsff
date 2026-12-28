@@ -208,6 +208,8 @@ export interface CareerPlayer {
   part: Ratings;
   /** How well he has been playing, 0…1 (career/form.ts, arcade). Missing on careers from before it (Dec 27, 2026). */
   form?: number;
+  /** Made since school is one season and his overall goes up with how he plays (climb.ts): what he has toward the next point, his overall before his first game, and his first college season. Without it: as it always was. */
+  climb?: { f: number; o?: number; y?: number };
   /** Training points not placed yet. */
   points: number;
   /** Ceiling raises earned by feats and not placed yet. */
