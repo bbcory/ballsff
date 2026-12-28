@@ -101,7 +101,10 @@ r.info.autoReset = false;
 town.mark("the code is here");
 await Promise.all([faces(), letters()]);
 town.mark("letters");
-const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// (The maker of the surroundings is thrown away once they are made: it kept a second sheet as large, 6 MB on the graphics card.)
+const maker = new THREE.PMREMGenerator(r);
+const env = maker.fromScene(new RoomEnvironment(), 0.04).texture;
+maker.dispose();
 town.mark("light for the players");
 Object.assign(town, { r, env });
 // (Everybody's clothes are asked for now, beside the building: asked for after it, the street stood built and empty for 3.6 s.)
