@@ -11,6 +11,7 @@
  * have their own (tint white, or shift it). Feet everywhere.
  */
 import * as THREE from "three";
+import { SUN_HEAD, SUNU } from "./sun";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Keep } from "@/components/park/courts/kit";
 import type { Hours, V3 } from "./corner-kit";
@@ -267,7 +268,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAGMENT = `precision highp sampler2DArray;
-uniform sampler2DArray colour; uniform sampler2DArray relief; uniform float n; uniform vec3 sunDir; uniform vec3 moonDir;
+${SUN_HEAD}uniform sampler2DArray colour; uniform sampler2DArray relief; uniform float n; uniform vec3 sunDir; uniform vec3 moonDir;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
 void main() {
   vec4 c = texture(colour, vec3(vUv, float(vLayer)));
@@ -289,7 +290,7 @@ void main() {
   float smoothness = 1.0 - c.a;
   float spec = pow(max(dot(up, normalize(L + V)), 0.0), mix(6.0, 90.0, smoothness)) * smoothness * smoothness;
   vec3 shine = mix(vec3(1.3, 1.0, 0.72) * vLit, vec3(0.12, 0.15, 0.24), n) * spec * 1.6;
-  gl_FragColor = vec4(base * vL * shade + shine, 1.0);
+  gl_FragColor = vec4((base * vL * shade + shine) * sunTint(vW), 1.0);
 }`;
 const materials = new WeakMap<object, THREE.ShaderMaterial>();
 /** THE material: one for each hour-dial `n` (and one shader for all of them). */
@@ -297,7 +298,7 @@ export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso 
   let m = materials.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    materials.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    materials.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...SUNU, n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }

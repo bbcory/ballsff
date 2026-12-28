@@ -5,6 +5,7 @@
  */
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
+import { standIns, SUN_HEAD, SUNU } from "./sun";
 import { surfaceArrays, surfacesReady } from "./surface";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
@@ -515,6 +516,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         kitR: { value: kit.relief },
         n: l.n,
         uPainted: PAINTED_SHADOWS,
+        ...SUNU,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
         light: { value: light },
@@ -539,6 +541,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
+      ${SUN_HEAD}
       uniform float uPainted; uniform float uT; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
       uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6];
       varying vec3 vW; varying float vSide; varying float vKerb;
@@ -658,7 +661,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
-        float sh = lt.a * uPainted;
+        // (Near him the real sun shadow stands in the painted one's place: never both.)
+        float sh = mix(lt.a * uPainted, sunAt(vW + vec3(0.0, 0.08, 0.0)), sunIn(vW));
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
         vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
@@ -722,6 +726,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         vec3 col = mix(day, night, n) * vSide;
         float far = max(length(vW.xz) - clear, 0.0);
         col = mix(col, mix(hazeDay, hazeNight, n), 1.0 - exp(-far * thick));
+        day = day * mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
         gl_FragColor = vec4(col, 1.0);
       }`,
     }),
@@ -779,6 +784,8 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
+  mesh.userData["sunStill"] = standIns(p.casters, keep);
+  mesh.userData["sunWay"] = p.sun.clone().normalize();
   return mesh;
 }
 

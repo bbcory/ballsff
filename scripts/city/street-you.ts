@@ -1,4 +1,5 @@
 /** City · you, walking: number 7 in street clothes, a full arcade player whose own legs take him (as on Coral Street, corner.ts). */
+import { sunHim, takesSun } from "./sun";
 import * as THREE from "three";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import type { Keep } from "@/components/park/courts/kit";
@@ -29,6 +30,8 @@ export async function you(night: boolean, keep: Keep): Promise<You> {
   const man = withPaint("all", () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(WEAR), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
   keep({ dispose: () => man.dispose() });
   finish(a.root);
+  takesSun(a.root);
+  sunHim(a.root);
   const body = new Body(a);
   const dark = shadowOf(0, 0, night, keep);
   return {

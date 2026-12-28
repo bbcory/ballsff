@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import * as THREE from "three";
+import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -246,6 +247,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       ath.root.updateMatrixWorld(true);
       const dark = shadowOf(x, z, night, his);
       scene.add(ath.root, dark);
+      takesSun(ath.root);
+      sunHim(ath.root);
       if (walking) {
         let body = new Body(ath);
         let home = scene;
@@ -270,6 +273,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             man.dispose();
             home.add(a.root);
             [ath, man, body] = [a, m, new Body(a)];
+            takesSun(a.root);
+            sunHim(a.root);
           },
         };
         if (town.on) kept = you;
@@ -438,6 +443,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     shades.sync();
     r.toneMappingExposure = night ? 1.12 : 1.0;
     r.info.reset();
+    sunPass(r, scene, cam, night);
     if (picture) picture.render(r, scene, cam);
     else r.render(scene, cam);
   };
