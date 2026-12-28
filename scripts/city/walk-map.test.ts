@@ -85,8 +85,15 @@ describe("pushing against something", () => {
   const wide = { x0: -30, x1: 30, z0: -30, z1: 30 };
   // The nook that was between the newsstand and the pole, as its squares lay.
   const nook: Ground = { bounds: { ...wide, x0: 0, z0: -72.4, z1: 0 }, posts: [], boxes: [{ name: "kiosk", x0: 21.5, x1: 29, z0: -72.4, z1: -67.4 }, { name: "pole", x0: 19.5, x1: 20.5, z0: -66.9, z1: -65.9 }] };
-  it("in a nook he stands, legs and all, and doesn't jog to and fro", () => {
-    const way = lean([20.48, -71.44], 1.2, 3, nook), last = way.slice(-120);
+  it("in a nook he doesn't stay, and doesn't jog to and fro: he is taken out and on", () => {
+    const way = lean([20.48, -71.44], 1.2, 3, nook), end = way.at(-1)!;
+    expect(end[0]).toBeGreaterThan(24);
+    expect(end[1]).toBeGreaterThan(-67.4);
+  });
+  /** The very corner of a place: neither wall ends. */
+  const box: Ground = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, boxes: [], posts: [] };
+  it("in the very corner of a street he stands, legs and all", () => {
+    const last = lean([0, 0], 0.8, 3, box).slice(-120);
     expect(Math.max(...last.map((r) => r[2]))).toBe(0);
     expect(new Set(last.map((r) => `${r[0]},${r[1]}`)).size).toBe(1);
   });
@@ -98,9 +105,9 @@ describe("pushing against something", () => {
     expect(way[at + 18]![2]).toBe(0);
   });
   it("goes in the next picture once he can: the other way, or when who stood there has gone", () => {
-    const k = pressing(), end = lean([20.48, -71.44], 1.2, 2, nook, k).at(-1)!;
+    const k = pressing(), end = lean([0, 0], 0.8, 2, box, k).at(-1)!;
     expect(k.held).toBe(true);
-    expect(lean([end[0], end[1]], Math.PI, F, nook, k)[0]![2]).toBeCloseTo(STICK.run, 3);
+    expect(lean([end[0], end[1]], Math.PI, F, box, k)[0]![2]).toBeCloseTo(STICK.run, 3);
     const lane: Ground = { bounds: { x0: -1.2, x1: 1.2, z0: -30, z1: 30 }, boxes: [], posts: [] }, k2 = pressing();
     const at = lean([0, 0], 0, 1, lane, k2, STICK.run, [{ name: "somebody", x: 0, z: 6, r: 0.9 }]).at(-1)!;
     expect([k2.held, at[2]]).toEqual([true, 0]);
