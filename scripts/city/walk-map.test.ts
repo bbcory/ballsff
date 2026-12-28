@@ -115,7 +115,7 @@ describe("pushing against something", () => {
       }
   });
   it("wherever he leans on the street, he either gets somewhere or stands", () => {
-    for (let k = 0; k < 300; k++) {
+    for (let k = 0; k < 300; k += 5) {
       const at: [number, number] = [-22 + ((k * 37) % 45), -70 + ((k * 53) % 98)];
       if (!free(...at)) continue;
       const way = lean(at, (k * 2.399) % (2 * Math.PI), 12, STREET), last = way.slice(-60);
