@@ -13,6 +13,7 @@ import { sheets, textures } from "./hoops-sheets";
 import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { CAR, CARS, CARS_AT, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
+import { fieldThings } from "./street-things";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -278,6 +279,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── what stands on the pavements ──
+  fieldThings({ slab, bar, ball });
   for (const [x, z, s] of LAMPS_AT) S.post(x, z, s);
   for (const [i, [x, z]] of PALMS_AT.entries()) S.palm(x, z, [27, 31, 25, 29][i]!, [[-1.6, -2], [2, -1], [-2, 1], [1.6, -2]][i] as [number, number]);
   box(13.6, 16.4, 0.5, 0.8, -121.4, -120, col("#8a6a45"));
@@ -423,6 +425,13 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
+  // (And whose they are.)
+  stand("mother", -21.4, 0.5, -35, R, "sitB");
+  stand("grandpa", -21, 0.5, -40.5, R, "sitB");
+  stand("shopkeeper", -18.4, 0.5, -46.4, -R);
+  stand("teen", 18, 0.5, -10, R, "fold");
+  stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
+  stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
   if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");

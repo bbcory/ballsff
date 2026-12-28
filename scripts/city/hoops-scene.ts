@@ -14,6 +14,7 @@ import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
 import { chevrons, middle, word } from "./corner-road";
 import { cat } from "./street-bits";
+import { gymThings, hoopsThings } from "./street-things";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -281,6 +282,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   hill(100, -3300, 900, 180, 300, "#3a625c");
 
   // ── the street's own things ──
+  hoopsThings({ slab, bar, ball });
   post(-15, 6, 1);
   await rest();
   post(15, -34, -1);
@@ -333,6 +335,13 @@ export async function street(o: PlaceOptions): Promise<Place> {
   ];
   // (At night the kids have gone home; the net still swings.)
   const figures: Parameters<typeof finishPlace>[1]["figures"] = [
+    // (By the things that stand about, street-things.ts.)
+    ["teen", -20.4, -46.5, 2.6, 0.5, "pocket"],
+    ["mother", -22.2, -28, R, 0.5, "sitB"],
+    ["skater", -19.6, -6, -0.3, 0.5, "fold"],
+    ["student", 20.4, -28, -R, 0.5],
+    ["big-man", 22.2, -40, -R, 0.5, "sitB"],
+    ["shopkeeper", -21.4, -94, R, 0.5, "sitB"],
     ...(night ? [] : ([["twin-a", 1.6, -8.4, Math.PI, 0, "film"], ["twin-b", 5.4, -11, -1.3, 0]] as Parameters<typeof finishPlace>[1]["figures"])),
     ["hooper", -9.5, -30, Math.PI + 0.15, 0, "walk"],
     ["student", -17.5, -66, -R, 0.5, "film"],
@@ -568,6 +577,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   farShore({ night, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
 
   // ── the street's own things ──
+  gymThings({ slab, bar, ball });
   post(-15, 4, 1);
   await rest();
   post(15, -92, -1);
@@ -616,6 +626,13 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     live: o.live,
     rest,
     figures: [
+      // (By the things that stand about, street-things.ts.)
+      ["teen", -22.2, -26, R, 0.5, "sitB"],
+      ["hooper", -19.6, -64, -R, 0.5],
+      ["student", -20, -12, 0.4, 0.5, "pocket"],
+      ["mother", 20.2, -10, -R, 0.5],
+      ["runner", 22.2, -18, -R, 0.5, "sitB"],
+      ["skater", 21.6, -106, -R, 0.5, "sitB"],
       ["hooper", 6.4, -22, Math.PI - 0.3, 0, "walk"],
       ["twin-a", -19, -100, 0.2, 0.5],
       ["sunhat", -17.4, -98, -0.6, 0.5, "pocket"],
