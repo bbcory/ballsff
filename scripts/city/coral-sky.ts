@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
+import { LIVING } from "./living";
 
 const [CW, CH] = [384, 96];
 /** How thick the clouds are, all round and up: goes round without a seam. Always the same ones. */
@@ -57,9 +58,9 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { t, map: { value: map }, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: orb }, disc, big, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { get value() { return o.much; } } },
+      uniforms: { t, living: { value: LIVING }, map: { value: map }, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: orb }, disc, big, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { get value() { return o.much; } } },
       vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform float t; uniform sampler2D map; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform float disc; uniform float big; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
+      fragmentShader: `uniform float t; uniform float living; uniform sampler2D map; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform float disc; uniform float big; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
       void main() {
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
@@ -67,7 +68,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         float a = max(dot(d, orb), 0.0);
         c += orbC * (pow(a, 90.0) * 0.4 + pow(a, 12.0) * 0.1);
         // (Seam on the side one never looks at from the street: behind.)
-        vec2 q = vec2(atan(d.x, -d.z) / 6.2831853 + t * 0.00006, y / 0.62);
+        vec2 q = vec2(atan(d.x, -d.z) / 6.2831853 + t * (0.00006 + living * 0.00036), y / 0.62);
         // (The same picture again, much finer, frays the edge into puffs.)
         float puff = (texture2DLodEXT(map, q * vec2(5.0, 3.0) + vec2(0.37, 0.21), 0.0).r - 0.45) * 0.2;
         float k = texture2DLodEXT(map, q, 0.0).r + puff, up = texture2DLodEXT(map, q + vec2(sign(orb.x) * 0.006, 0.06), 0.0).r;
@@ -75,6 +76,20 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         // Its lit side is the one with less cloud between it and the sun.
         c = mix(c, mix(belly, lit, smoothstep(-0.08, 0.1, k - up)) + orbC * pow(a, 12.0) * 0.12, in_ * 0.94);
         c += vec3(1.0, 0.98, 0.94) * disc * smoothstep(big, 1.0 - (1.0 - big) * 0.9, dot(d, orb)) * (1.0 - in_ * 0.85);
+        // (Living: a few birds over the bay, wheeling slowly, each beating its own time.)
+        float az = atan(d.x, -d.z);
+        if (living > 0.5 && y > 0.05 && y < 0.42 && abs(az) < 0.5) {
+          float bird = 0.0;
+          for (int i = 0; i < 6; i++) {
+            float f = float(i);
+            vec2 at = vec2(0.22 * sin(t * 0.05 + f * 0.33) + f * 0.03 - 0.08, 0.2 + 0.04 * sin(t * 0.08 + f * 1.9) + mod(f, 2.0) * 0.022);
+            vec2 e = (vec2(az, y) - at) / (0.0062 + 0.0009 * mod(f, 3.0));
+            float wing = e.y - abs(e.x) * 0.5 * sin(t * 4.6 + f * 2.4) - 0.22 * (1.0 - abs(e.x));
+            bird = max(bird, step(abs(e.x), 1.0) * smoothstep(0.55, 0.15, abs(wing)));
+          }
+          // (Far off, so hazy; gone after dark, when the sky itself is nearly black.)
+          c = mix(c, c * 0.4, bird * (1.0 - in_ * 0.3) * smoothstep(0.05, 0.12, dot(high, vec3(0.3, 0.6, 0.1))));
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`.replaceAll("texture2DLodEXT", "textureLod"),

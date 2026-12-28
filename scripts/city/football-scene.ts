@@ -24,7 +24,7 @@ import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
-import { FRONT_WHO, streetFront } from "./street-front";
+import { FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
 import { fieldThings } from "./street-things";
@@ -639,7 +639,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
-  await wholes(group, keep, rest);
+  await wholes(group, keep, rest, parkedOn("field"));
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {

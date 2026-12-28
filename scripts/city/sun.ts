@@ -9,6 +9,7 @@
  */
 import * as THREE from "three";
 import { DUSK } from "./dusk";
+import { LIVING } from "./living";
 import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
@@ -26,6 +27,8 @@ export const SUNU = {
   sunLiveM: { value: new THREE.Matrix4() },
   sunMid: { value: new THREE.Vector2() },
   sunWay: { value: new THREE.Vector3(0, 1, 0) },
+  /** Seconds, for the clouds that drift over (below 0: none). */
+  sunDrift: { value: -1 },
   /** His two feet (world), for the dark spot under each. */
   sunFeet: { value: [new THREE.Vector3(0, -99, 0), new THREE.Vector3(0, -99, 0)] },
 };
@@ -43,7 +46,15 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2]; uniform highp float sunDrift;
+// (A few wide soft clouds going over: 0 in the clear, 1 under one. Two waves crossed, so it costs next to nothing.)
+float cloudOver(vec3 w) {
+  if (sunOn < 0.5 || sunDrift < 0.0) return 0.0;
+  vec2 p = w.xz + vec2(sunDrift * 2.2, sunDrift * 0.9);
+  float k = sin(p.x * 0.047 + 1.3 * sin(p.y * 0.019)) * sin(p.y * 0.029 + 1.7) + 0.55 * sin(p.x * 0.023 - p.y * 0.034 + 0.6);
+  return smoothstep(-0.1, 0.8, k);
+}
+const vec3 CLOUDED = vec3(0.61, 0.68, 0.86);
 float underFeet(vec3 w) {
   float k = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -96,7 +107,9 @@ vec3 sunLit(vec3 c, vec3 w) {
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
   float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
   float dim = max(thrown, 1.0 - face);
-  return sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
+  vec3 lit = sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
+  float over = cloudOver(w);
+  return over > 0.0 ? mix(lit, min(lit, vec3(1.0)) * CLOUDED, over) : lit;
 }
 `;
 
@@ -298,6 +311,7 @@ function groundIn(scene: THREE.Scene): THREE.Object3D | undefined {
  */
 export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, night: boolean) {
   feetOf(scene);
+  SUNU.sunDrift.value = LIVING ? (performance.now() / 1000) % 3600 : -1;
   // (The two shadow pictures are made and wiped even at night: every material that takes the shadow is handed them, and a town that
   // starts after dark would otherwise hand it nothing, and nothing with a shadow would be drawn at all.)
   maps ??= { still: make(1536), live: make(512) };

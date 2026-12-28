@@ -188,11 +188,11 @@ function rail(root: THREE.Object3D, bare: Bare[]): void {
     const [dx, dz] = [l.x1 - l.x0, l.z1 - l.z0],
       long = Math.hypot(dx, dz),
       posts = Math.max(1, Math.round(long / 6));
-    for (let i = 0; i <= posts; i++) put(l.x0 + (dx * i) / posts, 1.8, l.z0 + (dz * i) / posts, 0.35, 3.6, 0.35);
-    for (const y of [2, 3.5]) put(l.x0 + dx / 2, y, l.z0 + dz / 2, Math.abs(dx) || 0.16, 0.22, Math.abs(dz) || 0.16);
+    for (let i = 0; i <= posts; i++) put(l.x0 + (dx * i) / posts, 1.8, l.z0 + (dz * i) / posts, 0.22, 3.6, 0.22);
+    for (const y of [2, 3.5]) put(l.x0 + dx / 2, y, l.z0 + dz / 2, Math.abs(dx) || 0.1, 0.1, Math.abs(dz) || 0.1);
   }
   if (!parts.length) return;
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8b929c }), parts.length);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x232d3b }), parts.length);
   parts.forEach((m, i) => mesh.setMatrixAt(i, m));
   mesh.name = "edge rail";
   root.add(mesh);
