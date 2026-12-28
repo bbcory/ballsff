@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_LONG, hourAt, lookAt, plain, sunAt } from "./town-day";
+import { DAY_LONG, hourAt, lookAt, pace, plain, sunAt } from "./town-day";
 
 describe("the town's own day", () => {
   it("a whole one takes twenty minutes", () => {
@@ -43,5 +43,12 @@ describe("the town's own day", () => {
     expect(sunAt(lookAt(0), SUN).much).toBe(0);
     // (No jump of the shadow in a tenth of a second.)
     for (let h = 0; h < 24; h += 24 / 12000) expect(Math.abs(sunAt(lookAt(h + 24 / 12000), SUN).much - sunAt(lookAt(h), SUN).much)).toBeLessThan(0.02);
+  });
+  it("lets the golden hour last, and nothing else", () => {
+    let [h, secs] = [17, 0];
+    while (h < 19.8) (h = hourAt(0.1 * pace(h), h)), (secs += 0.1);
+    expect(secs).toBeGreaterThan(210);
+    expect(secs).toBeLessThan(260);
+    for (const q of [0, 6, 12, 16, 20.5]) expect(pace(q)).toBe(1);
   });
 });

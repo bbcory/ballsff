@@ -8,10 +8,13 @@ import { DAY, NIGHT, skyOf } from "./town-light";
 import { DAZZLE } from "./dazzle";
 import { setWeather, SHOWERS, weather, weatherAt } from "./rain";
 
-/** Seconds of play for one day of the town. */
+/** Seconds of play for one day of the town (and about a minute and a half more: `pace`). */
 export const DAY_LONG = 20 * 60;
 /** What hour it is in town (0 to 24), so many seconds after it was `from`. */
 export const hourAt = (secs: number, from: number): number => (((from + (secs / DAY_LONG) * 24) % 24) + 24) % 24;
+
+/** How fast the clock goes at this hour: the golden one takes its time (four minutes in place of two and a half), nothing else changes. */
+export const pace = (hour: number): number => 1 - 0.42 * step(16.6, 17.2, hour) * (1 - step(19.4, 20, hour));
 
 export interface DayLook {
   /** 0 day, 1 night: how far everything has gone from the one light to the other. */
@@ -115,7 +118,7 @@ export function runDay(from: number, keeps?: (hour: number) => void): void {
     if (now - last < 100) return;
     played += Math.min(0.5, (now - last) / 1000);
     if (SHOWERS && !clock.wet) setWeather(weatherAt(played, seed));
-    clock.hour = hourAt(Math.min(0.5, (now - last) / 1000), clock.hour);
+    clock.hour = hourAt(Math.min(0.5, (now - last) / 1000) * pace(clock.hour), clock.hour);
     last = now;
     if (keeps && now - kept > 5000) (kept = now), keeps(clock.hour);
     const l = under(lookAt(clock.hour), weather.gray), as = [l.n, l.lamps, l.sun, l.glow, l.gray ?? 0, ...l.tint].map((v) => v.toFixed(4)).join();
