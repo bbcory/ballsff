@@ -33,6 +33,8 @@ export const TWO = {
   check: 30,
   /** Nothing heard for this long (ms): the game stands. */
   quiet: 2000,
+  /** And for this long: the screen says the friend has gone, with a way out. */
+  gone: 20_000,
   /** How long the receiver's phone waits for the other to have caught up before the next ball (ms), and how near is near enough (steps). */
   waits: 1500,
   near: 30,
@@ -271,6 +273,8 @@ export class TwoBall extends AirPractice {
     this.going = true;
     this.playsRow(dt);
     if (this.rows.length - this.done > TWO.most) this.playsRow(dt);
+    // (Far behind, after a break: faster still, so it is back with the other phone in a second or two.)
+    for (let i = 0; i < 6 && this.rows.length - this.done > TWO.rows; i++) this.playsRow(dt);
   }
   /** The next step, exactly as it was played: the receiver's presses, then the corner's, then the thumbs. */
   private playsRow(dt: number) {
@@ -307,6 +311,8 @@ export interface TwoView {
   score: [number, number];
   /** The friend is not heard. */
   waiting: boolean;
+  /** And has not been for so long that they are not coming back. */
+  gone: boolean;
   /** Half time: they swap. */
   swap: boolean;
   over: boolean;
@@ -350,7 +356,7 @@ export class TwoDuel {
   }
   view(): TwoView {
     const mine = this.goes[this.seat], theirs = this.goes[this.seat ? 0 : 1], t = this.now();
-    return { half: this.half, catches: this.half === this.seat, goes: [mine, theirs], score: [goScore(mine), goScore(theirs)], waiting: !this.met && !this.over, swap: this.swapAt !== null && t < this.swapAt + TWO.swap && !this.over, over: this.over };
+    return { half: this.half, catches: this.half === this.seat, goes: [mine, theirs], score: [goScore(mine), goScore(theirs)], waiting: !this.met && !this.over, gone: !this.over && this.heard > 0 && t - this.heard >= TWO.gone, swap: this.swapAt !== null && t < this.swapAt + TWO.swap && !this.over, over: this.over };
   }
   private shape(s: Spec) {
     return { mode: "covered" as const, kind: s.kind, level: 0.5, side: s.side };
@@ -442,7 +448,9 @@ export class TwoDuel {
     const cur = this.ball, w: Word = { seat: this.seat, g: [...this.goes[this.seat].balls], gv: this.gv };
     this.last = this.now();
     if (cur?.part === "host") {
-      const a = Math.min(cur.rows.length, Math.max(this.farHave, cur.rows.length - TWO.rows));
+      // (From the first step the other phone lacks, a message's worth at a time: a window of only the newest ones left a hole
+      // after a break of a second and a half, and its picture stood still until the next one.)
+      const a = Math.min(cur.rows.length, this.farHave);
       Object.assign(w, { s: cur.spec, a, r: cur.rows.slice(a, a + TWO.rows), pp: cur.cp, wn: ++this.wn });
       if (cur.check) w.c = cur.check;
     } else if (cur?.part === "copy") {
