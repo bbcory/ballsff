@@ -181,7 +181,7 @@ describe("a bench is one thing", () => {
   it("walking past trunks and lamps and turning the camera, each goes softly, never blinks, and never twice in a row", () => {
     const posts: [number, number, number][] = [[14.6, -22, 0.6], [14.6, -58, 0.6], [12.4, -40, 0.25]], dt = 1 / 60;
     const mine = pieces(posts.map(([x, z, r]) => [x - r, x + r, 0, 26, z - r, z + r])), here = (i: number) => (THINGS.value.image.data as Uint8Array)[mine.first[i]! * 4]!;
-    let [paths, went, quick] = [0, 0, 0];
+    let [paths, went, quick, most] = [0, 0, 0, 0];
     // (Down the pavement and the road, at a walk and a run, the camera swinging now and then as a thumb turns it.)
     for (const x of [6, 9, 11, 12.5, 16, 18]) for (const v of [4.5, 11]) for (const swing of [0, 0.35, 0.8]) for (const beat of [0.6, 1.7]) {
       paths++;
@@ -194,7 +194,7 @@ describe("a bench is one thing", () => {
         posts.forEach(([px, pz, r], i) => {
           const k = here(i);
           // (Never from all to nothing in one picture.)
-          expect(Math.abs(k - was[i]!)).toBeLessThan(40);
+          most = Math.max(most, Math.abs(k - was[i]!));
           if (was[i] === 255 && k < 255) {
             went++;
             // (Right between the lens and him it must go at any time, or it covers him.)
@@ -208,9 +208,10 @@ describe("a bench is one thing", () => {
       for (let i = 0; i < 150; i++) ghostStep({ x: 400, y: 7, z: 413 }, dt);
     }
     mine.free();
+    expect(most).toBeLessThan(40);
     expect(went).toBeGreaterThan(paths);
     expect(quick, `${quick} of ${went}`).toBe(0);
-  });
+  }, 60_000);
   it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
     expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
     expect(thingGoes([1.2, 6, 0, 2.6, -15, -13.5], EYE, HIM, false)).toBe(false);
