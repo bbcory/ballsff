@@ -677,7 +677,8 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   if (!w.book) {
     const old = new Log();
     for (const h of me.hon ?? []) honor(h, old);
-    w.book = old.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
+    // (A title says its own year: the score counts one a season.)
+    w.book = old.facts.map((f) => ({ ...f, s: (f.k === "title" && Number(f.t?.slice(0, 4))) || w.season, at: w.n }));
   }
   const now = log.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
   const pts = legacyOf([...w.book, ...now], w.hist).score;

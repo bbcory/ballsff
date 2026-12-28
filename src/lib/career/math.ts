@@ -521,13 +521,20 @@ export function labelsOf(f: FiledFact[], now: { stage: Stage; season: number; ov
   return out;
 }
 
+/** What happened, with each title in it once: football careers made before Dec 28, 2026 filed one on the night and again at the season's end. */
+export function eachTitleOnce<F extends Pick<FiledFact, "k" | "v" | "s">>(f: readonly F[]): F[] {
+  const had = new Set<string>();
+  return f.filter((x) => x.k !== "title" || (!had.has(`${x.v}:${x.s}`) && !!had.add(`${x.v}:${x.s}`)));
+}
+
 export interface Legacy {
   score: number;
   /** Where the points came from, biggest first. */
   parts: { t: string; v: number }[];
 }
 /** College counts for a little; the pros are what a legacy is. A first-ballot career is about 100. */
-export function legacyOf(f: FiledFact[], lines: SeasonLine[]): Legacy {
+export function legacyOf(filed: FiledFact[], lines: SeasonLine[]): Legacy {
+  const f = eachTitleOnce(filed);
   const pro = lines.filter((l) => l.stage === "pro");
   const n = (k: string, v?: string) => f.filter((x) => x.k === k && (v === undefined || x.v === v)).length;
   const parts = [
