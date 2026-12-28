@@ -484,7 +484,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   slab(-24.5, -23.8, 12.7, 13.3, -66, -18, STONE);
   tube(-23.62, -65.4, 0.5, 42.5, 0.2, 0.2, col("#7d6a5c"));
   block({ x0: -64, x1: -24, y0: 0, y1: 43, z0: -66, z1: -18 }, false);
-  awning([-24, 13.6, -43], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
+  awning([-24, 13.6, -42], [-24, 13.6, -66], [5, 0, 0], 2, L.awnRed);
   for (const z of [-43.4, -54.5, -65.6]) bar([-24, 14.6, z], [-19.1, 11.7, z], 0.06, col("#2b2f36"));
   await rest();
   // On its roof: somebody's garden with a sunshade, a dish, and a kite that got caught on the aerial.
@@ -502,7 +502,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   C.quad([-26.3, 49, -59.4], [-26.3, 49, -59.9], [-26.3, 52.4, -60.3], [-26.3, 52.4, -59.8], K.cloth, { tint: col("#c8423a"), cell: 9, sway: [0.5, 0.1], k: 1.25 });
   await rest();
   // The barber's pole, turning.
-  tube(-23.3, -42, 4.6, 7.6, 0.34, 0.34, col("#f6efe2"));
+  tube(-23.3, -42, 4.6, 7.6, 0.34, 0.34, col("#f6efe2"), { glow: c3(1.5, 1.45, 1.35), dayGlow: col("#f6efe2") });
   for (let k = 0; k < 5; k++) tube(-23.3, -42, 4.8 + k * 0.56, 5.08 + k * 0.56, 0.36, 0.36, col(k % 2 ? "#27324f" : "#c8423a"));
   ball(-23.3, 7.8, -42, 0.42, col("#c9cdd2"), {}, 0);
   ball(-23.3, 4.4, -42, 0.42, col("#c9cdd2"), {}, 0);
@@ -537,9 +537,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x0, x1, y0, y1, z] = [-23.2, -15.6, 12.6, 31.2, -100.4];
     const iron = col("#23302f");
     slab(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.5, z - 0.05, col("#1b2140"));
-    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(2.6, 2.3, 1.7) });
+    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(1.3, 1.15, 0.85) });
     for (const y of [y0 + 2, y1 - 2]) bar([-24.4, y, z - 0.3], [x0, y, z - 0.3], 0.12, iron);
-    if (night) halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.85, 0.62, 0.3) });
+    if (night) halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.45, 0.33, 0.16) });
   }
   F.wall([-24, 0.5, -135], [-24, 0.5, -190], 11.5, L.white, { cell: 6, tint: CREAM });
   flats([-24, 12, -100], [-24, 12, -190], 12, 2, 10, 8, L.creamBay, 0.7, 5);
@@ -558,6 +558,21 @@ export async function corner(o: CornerOf): Promise<Corner> {
           ledge(u, v, y + 1.1, y + 1.95, 0.05, 0.75, col("#c06a4a"));
           const out = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().cross(up).multiplyScalar(0.8);
           C.wall([u[0] + out.x, y + 1.8, u[2] + out.z], [v[0] + out.x, y + 1.8, v[2] + out.z], 1.15, K.bush, { cell: 9, sway: [0.02, 0.03], k: 1.15 });
+        }
+      }
+    for (let f = 0; f < 2; f++)
+      for (let i = 0; i < n; i++) {
+        const [p, r] = [mid(a, b, (i + 0.24) / n), mid(a, b, (i + 0.76) / n)];
+        const y = 12 + f * 10;
+        const out = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().cross(up);
+        if ((i + f) % 2 === 0) awning([p[0], y + 9.3, p[2]], [r[0], y + 9.3, r[2]], [out.x * 1.9, 0, out.z * 1.9], 1.2, i % 4 < 2 ? L.awnTeal : L.awnCoral);
+        else if (f === 1) {
+          ledge(p, r, y + 1.2, y + 1.55, 0, 1.6, col("#e9dcc6"));
+          ledge(p, r, y + 3.9, y + 4.1, 1.45, 1.6, col("#2b2f36"));
+          for (let q = 0; q <= 6; q++) {
+            const at6 = mid(p, r, q / 6);
+            bar([at6[0] + out.x * 1.52, y + 1.55, at6[2] + out.z * 1.52], [at6[0] + out.x * 1.52, y + 3.9, at6[2] + out.z * 1.52], 0.05, col("#2b2f36"));
+          }
         }
       }
     ledge(a, b, 11.55, 12.05, 0, 0.6, STONE);
@@ -780,7 +795,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x, z1, z0] = [HINGE[0], HINGE[2], -18 - DRIP.panes[1]![0] / 20];
     const [y0, y1] = [0.82, 0.5 + 12.5 * (1 - DRIP.panes[1]![1] / 260)];
     const blue = col("#39c6ea");
-    slab(x - 0.05, x + 0.05, y0 + 0.3, y1 - 0.3, z1 + 0.3, z0 - 0.3, col("#cfeef7"), { glow: c3(0.9, 1.3, 1.5) });
+    slab(x - 0.05, x + 0.05, y0 + 0.3, y1 - 0.3, z1 + 0.3, z0 - 0.3, col("#cfeef7"), { glow: c3(0.3, 0.45, 0.55) });
     slab(x - 0.09, x + 0.09, y0, y0 + 0.3, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y1 - 0.3, y1, z1, z0, blue);
     slab(x - 0.09, x + 0.09, y0, y1, z1, z1 + 0.3, blue);
