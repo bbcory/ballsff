@@ -455,24 +455,17 @@ if (LIVE) {
       town.aside = () => {
         if (gone || town.at !== "coral" || building || nextId !== "coral") return;
         gone = beside;
-        if (gone === "field") town.field?.gone();
+        if (gone === "field") town.field?.aside();
         else now.aside();
       };
       town.back = () => {
         const was = gone;
         if (!was) return;
         gone = null;
-        if (was === "hoops") {
-          seen(now);
-          town.draw?.();
-          return;
-        }
-        // (The football part is built again piece by piece while he stands outside the door.)
-        building = "street";
-        void town.field?.build(breath()).then(() => {
-          building = null;
-          town.draw?.();
-        });
+        // (Nothing is built again: it goes back up to the graphics chip, in one picture nobody sees.)
+        if (was === "hoops") seen(now);
+        else town.field?.back();
+        town.draw?.();
       };
     }
     if (town.on)
