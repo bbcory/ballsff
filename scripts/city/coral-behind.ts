@@ -151,6 +151,12 @@ export function laneEnds(k: BehindKit): void {
       g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)), g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)), g.setIndex(ix), g.computeVertexNormals();
       t.put(g, col("#e3d3ad"), new THREE.Matrix4(), 0.1);
     }
+    // Either side of the tunnel's mouth a house of the lane, built against its stone, with a hedge and a bush before it: whoever waits for the tram looks at a street's end, not at two slabs.
+    for (const [s, x, w, h, c, size] of [[-side, side > 0 ? -30 : 11, 19, 34, "#d98a6c", 0], [side, side > 0 ? 11 : -30, 19, 30, "#ead2ae", 1]] as const) {
+      t.house(x, -(far - 1.2), w, h, col(c), 0.05, size, true);
+      t.box(x + 0.5, x + w - 6.5, 0, 2.4, -(far - 6.2), -(far - 4), col("#4f8a5c"), 0.05);
+      t.tree(x + (s < 0 ? 2.6 : w - 2.6), -(far - 7.5), -0.4, 2.7, 0.05, "#5c9661", 1);
+    }
     // Houses with roofs one sees, each with a wall round its terrace.
     for (const [x, z, w, wall, roof] of [[-58, 46, 14, "#f0dcc0", "#b9654a"], [-26, 50, 13, "#e9b79c", "#8f5a48"], [-44, 74, 15, "#f3e8d2", "#a8604a"]] as const) {
       const [hx, hz] = [side * x, -(far + z)], y = up(hx, hz + 5) - 1.5, h = 9;
