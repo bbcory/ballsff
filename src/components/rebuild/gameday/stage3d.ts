@@ -6220,6 +6220,8 @@ export class Stage {
       this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, o.star ? 9 : dt, hit);
     }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
+    // (The shot after a score can look back at him: the back light then stands behind the lens, so it is turned down or it burns white cloth flat.)
+    if (arcadeFootball() && sim.result?.td && this.camera.getWorldDirection(_b1).z * this.cam.side > 0) this.rimLight.intensity *= 0.45;
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
     // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
