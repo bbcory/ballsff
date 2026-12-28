@@ -187,6 +187,10 @@ const moving = new Set<THREE.Object3D>();
 const toes = new WeakMap<THREE.Object3D, THREE.Object3D[]>();
 export function sunHim(root: THREE.Object3D, bones: readonly THREE.Object3D[]) {
   moving.add(root);
+  root.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) selfOf(m).value = 1;
+  });
   // (The bones carry no names: the two feet are known by their place in the list.)
   toes.set(root, [bones[BONES.indexOf("footp")]!, bones[BONES.indexOf("footn")]!]);
 }
@@ -324,6 +328,18 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   SUNU.sunOn.value = 1;
 }
 
+/** 1 on his own materials only: the side of him the sun is on is lit up (sunHim). */
+export const selfOf = (m: THREE.Material): { value: number } => (m.userData["sunSelf"] ??= { value: 0 }) as { value: number };
+
+/**
+ * His sunny side, brighter: nothing is ever made darker, and every channel by the same amount, so skin and clothes keep the
+ * colour he picked. Less on what is already light, or a cream shirt burns out. Gone in a house's shadow and after dark.
+ */
+const SUN_SIDE = `if (sunSelf > 0.5 && sunOn > 0.5) {
+    float lit = smoothstep(-0.1, 0.7, dot(normal, normalize((viewMatrix * vec4(sunWay, 0.0)).xyz))) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
+    gl_FragColor.rgb *= 1.0 + 0.45 * lit * (1.0 - 0.65 * smoothstep(0.55, 0.95, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));
+  }`;
+
 /** Makes a lit material (people, him) take the shadow. Safe to call twice. */
 export function takesSun(root: THREE.Object3D) {
   root.traverse((o) => {
@@ -334,10 +350,10 @@ export function takesSun(root: THREE.Object3D) {
       const [was, key] = [m.onBeforeCompile.bind(m), m.customProgramCacheKey.bind(m)];
       m.onBeforeCompile = (s, r) => {
         was(s, r);
-        Object.assign(s.uniforms, SUNU);
+        Object.assign(s.uniforms, SUNU, { sunSelf: selfOf(m) });
         s.vertexShader = "varying vec3 vSunW;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSunW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
         // (On him the whole body darkens in a house's shadow, whichever way a piece of him looks.)
-        s.fragmentShader = "varying vec3 vSunW;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));");
+        s.fragmentShader = "varying vec3 vSunW;\nuniform float sunSelf;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));\n  " + SUN_SIDE);
       };
       m.customProgramCacheKey = () => key() + "|sun";
       m.needsUpdate = true;
