@@ -11,6 +11,7 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape } from "./extras";
 import { Notice } from "./notice";
+import { mouth } from "./talk-mouth";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -27,7 +28,7 @@ function joined(root: THREE.Object3D, skip?: (o: THREE.Object3D) => boolean): ()
   const inv = root.matrixWorld.clone().invert();
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
   const own: THREE.Mesh[] = [];
-  root.traverse((o) => { if (!skip?.(o) && (o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh) own.push(o as THREE.Mesh); });
+  root.traverse((o) => { if (!skip?.(o) && !o.userData["moves"] && (o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh) own.push(o as THREE.Mesh); });
   for (const o of own) {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
@@ -136,7 +137,10 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.tape) wristTape(ath, p.tape === "words");
   if (p.ankle) ankleTape(ath);
   if (p.hood) hood(ath, man.meshes, p.hood);
-  if (p.laughs) laugh(ath, man.meshes);
+  // (Alive and near, a mouth that moves; somebody who laughs keeps theirs open a little.)
+  const lips = live && level < 2 ? mouth(ath, man.meshes, p.laughs ? 0.4 : 0) : null;
+  if (lips) bits.push(lips.gone);
+  else if (p.laughs) laugh(ath, man.meshes);
   if (p.walrus) walrus(ath, man.meshes, p.walrus);
   if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
   if (p.skirt) bits.push(skirt(ath, man.meshes, p.skirt.color, p.skirt.low));
@@ -303,7 +307,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   // (He comes by: they look, and who talks to him talks with a hand too. notice.ts)
   const idle = ([1, 0] as const).find((s) => !p.reach?.[s] && !(p.holds && s === (p.holds === "spatula" ? 1 : 0)) && p.holds !== "pass");
   const eyes = man.meshes.map((m) => ((m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined)?.["lookK"]).filter((u) => !!u);
-  const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes }) : null;
+  const notice = live ? new Notice(ath, p.id, own, { look: (Math.max(-75, Math.min(75, look)) * Math.PI) / 180, free: idle ?? null, loose: !p.holds && !p.serves && !p.apron && !p.skirt && !p.pack, goes, eyes, ...(lips ? { mouth: lips.set } : {}) }) : null;
   const step = (dt: number, speed: number) => {
     if (!live) return;
     if (!goes) {

@@ -69,7 +69,8 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   sheet(EDGE - 0.012, EDGE + 0.002, () => BIB, BI.spine, 0.011);
   // A pocket across the lap, and the string round him.
   sheet(0.47, 0.545, () => 0.5, BI.hips, 0.013);
-  sheet(WAIST - 0.007, WAIST + 0.007, () => SKIRT, BI.hips, 0.012);
+  // (Not all the way round: behind his hip its end stood out in the air.)
+  sheet(WAIST - 0.007, WAIST + 0.007, () => SKIRT * 0.78, BI.hips, 0.01);
   return () => (made.forEach((m) => (m.removeFromParent(), m.geometry.dispose())), mat.dispose());
 }
 /** A skirt: round the hips and both legs as they stand, straight down with a little swing to it, tied to the hips. */
@@ -255,7 +256,7 @@ export function biscuit(fine = true, trots = false, live = false): { mesh: THREE
   return { mesh, neck: new THREE.Vector3(0, 1.62, 0.42), trot: (far, how) => void run.value.set((far / 2.3) % 1, how), gone: () => (g.dispose(), mat.dispose()) };
 }
 /** The tip of the nose, in the head's own space. */
-function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3 {
+export function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3 {
   const head = ath.bones[BI.head]!;
   const inv = head.matrixWorld.clone().invert();
   const [v, tip] = [new THREE.Vector3(), new THREE.Vector3(0, 0, -9)];
@@ -272,7 +273,7 @@ function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3
   return tip;
 }
 /** How far out the face is at a place under the nose (head's space): the skin there, or the beard on it. */
-function faceAt(ath: Athlete, body: readonly THREE.SkinnedMesh[], x: number, y: number): number {
+export function faceAt(ath: Athlete, body: readonly THREE.SkinnedMesh[], x: number, y: number): number {
   const inv = ath.bones[BI.head]!.matrixWorld.clone().invert();
   const v = new THREE.Vector3();
   let z = -9;

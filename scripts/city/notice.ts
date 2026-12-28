@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
+import { shapeAt } from "./talk-mouth";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (x: number) => {
@@ -102,6 +103,8 @@ export class Notice {
   private vy = 0;
   private vp = 0;
   private talk = 0;
+  private said = 0;
+  private lips = 0;
   private clock = 0;
   private side = 1;
   private lean = 0;
@@ -124,6 +127,8 @@ export class Notice {
       /** They walk: their arms and hips are the walk's. */
       goes: boolean;
       eyes: readonly { value: THREE.Vector4 }[];
+      /** Their mouth, if it can move (talk-mouth.ts). */
+      mouth?: (open: number, wide: number) => void;
     },
   ) {
     this.att = new Attention(own);
@@ -159,6 +164,12 @@ export class Notice {
     }
     this.talk += clamp((speaks ? 1 : 0) - this.talk, -dt * 2.2, dt * 3);
     const k = smooth(this.talk);
+    this.said = speaks ? this.said + dt : 0;
+    if (o.mouth) {
+      const m = speaks ? shapeAt(this.said, this.own) : { open: 0, wide: 1 };
+      this.lips += (m.open - this.lips) * (1 - Math.exp(-30 * dt));
+      o.mouth(this.lips, m.wide);
+    }
     // Talking: small nods, never the same twice.
     const t = this.clock + this.own;
     const beat = Math.sin(t * 7.1) * 0.5 + Math.sin(t * 4.3 + 1.7) * 0.5;
