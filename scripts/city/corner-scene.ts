@@ -231,8 +231,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
       }
     }
     // (Its frame: a round front rail, and an arm down to the wall at each end and every other rib.)
+    // (No arms at FRESH CUTS, hung 13.6 up: they would cross its sign.)
     for (let i = 0; i < n; i++) bar(at3(i, 1), at3(i + 1, 1), 0.09, rod);
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; a[1] > 10 && a[1] !== 13.6 && i <= n; i += 2) {
       const [w, e] = [at3(Math.min(i, n), 0), at3(Math.min(i, n), 1)];
       bar([w[0], w[1] - drop - 1.3, w[2]], e, 0.06, rod);
     }
@@ -743,7 +744,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
     for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
-    for (let i = 0; a[1] > 10 && i <= n; i += 2) {
+    for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
       tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
     }
