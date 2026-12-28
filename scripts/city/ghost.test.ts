@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Shades } from "./fewer";
-import { BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
+import { BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
 import { wholes } from "./whole";
 
 const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
@@ -76,6 +76,26 @@ describe("near the lens somebody is there or not, never a part of them", () => {
     while (k > 0) (k = fades(k, true, 1 / 60)), (t += 1 / 60);
     expect(t).toBeGreaterThan(0.15);
     expect(t).toBeLessThan(0.27);
+  });
+  it("what somebody pushes along, or has on their lap, is as much there as they are", () => {
+    const { root, all } = dad(), truck = new THREE.Group(), steel = new THREE.ShaderMaterial();
+    truck.add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1), steel));
+    ghostly(root);
+    const tell = goesWith(truck), its = told(steel).uniforms["uWhole"]!, theirs = told(all[0]!).uniforms["uWhole"]!;
+    const lap = pieces([[-0.8, 0.8, 2, 3.4, 4.6, 5.1]]), at = () => (THINGS.value.image.data as Uint8Array)[lap.first[0]! * 4]! / 255;
+    root.position.set(0, 0, 5);
+    ghostAt(HIM.x, 0, HIM.z);
+    // (The lens comes up to them from behind, over them, and away.)
+    const some = new Set<string>();
+    for (let z = 20; z > -12; z -= 0.12) {
+      ghostStep({ x: 0.3, y: 5, z }, 1 / 60);
+      tell(root.position.x, root.position.z);
+      expect(its.value).toBe(theirs.value);
+      expect(at()).toBeCloseTo(theirs.value, 2);
+      some.add(theirs.value === 0 ? "gone" : theirs.value === 1 ? "there" : "between");
+    }
+    expect([...some].sort()).toEqual(["between", "gone", "there"]);
+    lap.free();
   });
   it("their dark on the ground goes along", () => {
     const { root } = dad(), street = new THREE.Group(), dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
