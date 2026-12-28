@@ -98,7 +98,7 @@ export class Twin {
   private b = new Mass();
   constructor(private h: Hours) {}
   /** `glow` = what it gives off at night (brighter than white glows), in place of what the night's light makes of it. */
-  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color; dayGlow?: THREE.Color | Paint } = {}): this {
+  add(g: THREE.BufferGeometry, base: THREE.Color, at?: THREE.Matrix4, o: { k?: number; glow?: THREE.Color | Paint; dayGlow?: THREE.Color | Paint } = {}): this {
     const [day, night] = this.h.paints(base, o.k ?? 1);
     this.a.add(g.clone(), o.dayGlow ?? day, at);
     this.b.add(g, o.glow ?? night, at);

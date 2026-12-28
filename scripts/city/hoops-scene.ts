@@ -6,6 +6,7 @@
  *            with its door rolled up, and at the end the Shore's court on the sand with the bay behind the basket.
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
+import { folded, pleats, uplit } from "./pleats";
 import * as THREE from "three";
 import { wholes } from "./whole";
 import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
@@ -280,7 +281,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // Glass in three heights, a third less bright toward the ground, so the ring of light on the roof wins.
   const front = (y: number) => 178.5 + ((y - 7) / 39) * 8;
   for (const [y0, y1, lit] of [[7, 19, 0.66], [19, 32, 0.82], [32, 46, 1]] as const)
-    round(front(y1), front(y0), y0, y1, pale("#ffd690", 0.15), { glow: c3(1.25 * lit, 0.78 * lit, 0.32 * lit), dayGlow: c3(1.25, 0.98, 0.6) }, -1.15, 2.3);
+    round(front(y1), front(y0), y0, y1, pale("#ffd690", 0.15), { glow: c3(1.25 * lit, 0.78 * lit, 0.32 * lit), dayGlow: c3(1.0, 0.7 + 0.08 * lit, 0.3) }, -1.15, 2.3);
   // People inside, dark against the light, on each of the three floors.
   for (let i = 0; i < 33; i++) {
     const floor = [7, 21.2, 34.2][i % 3]!;
@@ -295,9 +296,16 @@ export async function street(o: PlaceOptions): Promise<Place> {
   for (const t of [-0.94, -0.58, -0.2, 0.2, 0.58, 0.94]) {
     const [x, y, z] = rim(189, t, 45);
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan(13 / 76), Math.atan2(Math.sin(t) * 0.62, Math.cos(t)), 0, "YXZ"));
-    k.T.add(new THREE.BoxGeometry(4.2, 77, 11), pale("#f3e6cc", 0.18), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1)));
+    k.T.add(new THREE.BoxGeometry(4.6, 77, 22), pale("#f3e6cc", 0.1), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1)));
   }
-  round(202, 201, 90, 92.2, pale("#fff3d8", 0.08), { dayGlow: c3(1.3, 1.12, 0.82), glow: c3(1.4, 1.0, 0.55) }, -1.6, 3.2);
+  // The bowl over the glass folded like a fan, a lit side and a shady side to each fold; its foot in teal; over it the roof's edge, tilted up into the sun.
+  const bowl = { x: 0, z: -560, flat: 0.62 };
+  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#f6dcae", 0.05), pale("#5f7fae", 0.25), 0.72, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
+  round(200, 192, 48.5, 53, pale("#1f8f95", 0.1), { glow: c3(0.3, 1.5, 1.5) }, -1.3, 2.6);
+  round(196, 206, 83, 93, pale("#fff0d0", 0.03), { dayGlow: c3(1.25, 1.08, 0.8), glow: c3(1.5, 1.05, 0.55) }, -1.6, 3.2);
+  round(206, 204, 80, 83.2, pale("#27324f", 0.2), { glow: c3(0.03, 0.05, 0.08) }, -1.6, 3.2);
+  // (Three lights turned to the sky: something is on tonight.)
+  for (const [x, lean, c] of [[-120, -90, c3(0.05, 0.13, 0.14)], [0, 24, c3(0.12, 0.1, 0.06)], [120, 100, c3(0.05, 0.13, 0.14)]] as const) k.beams.push({ from: [x, 96, -520], to: [x + lean, 420, -560], r0: 3, r1: 34, c });
   slab(-31, 31, 24, 27.5, -446, -430, pale("#f3e6cc", 0.15));
   slab(-31, 31, 23.3, 24, -445.6, -430.4, pale("#27324f", 0.2), { glow: c3(2.6, 1.7, 0.7), dayGlow: c3(1.3, 0.98, 0.55) });
   for (const x of [-29, -9, 9, 29]) slab(x - 0.9, x + 0.9, 7, 23.3, -433, -431, pale("#27324f", 0.25));
@@ -317,7 +325,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     slab(x, x + 15, y + 2.4, y + 12.5, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2), { glow: i % 2 ? c3(0.05, 0.3, 0.32) : c3(0.42, 0.14, 0.09) });
   }
   for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
-    const [x, , z] = rim(196, a, 0);
+    const [x, , z] = rim(209, a, 0);
     slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2), { dayGlow: col(c), glow: col(c).multiplyScalar(0.75) });
     slab(x - 10, x + 10, 60, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
   }

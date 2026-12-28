@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { at, col, type cones } from "@/components/park/courts/kit";
+import { folded, pleats, uplit } from "./pleats";
 import { afterDark, farTown, floodHead, throughAir, type FarOf } from "./far-town";
 
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -44,11 +45,13 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   for (let i = 0; i < N; i += 2) piece(i + 0.25, i + 1.35, 2, 17, r * 0.865, r * 0.865, dark, { glow: c3(1.25, 0.8, 0.36) });
   piece(0, N, 24, 28, r * 0.9, r * 0.9, cream);
   piece(0, N, 28, 38, r * 0.87, r * 0.88, dark, { glow: c3(0.5, 0.36, 0.18) });
-  for (let i = 0; i < N; i++) piece(i, i + 1, 38, 84, r * 0.9, r * 1.06, i % 4 < 2 ? navy : teal, { shade: i % 2 ? 1.1 : 1, glow: afterDark(i % 4 < 2 ? navy : teal, AIR, 1.4) });
+  // (Folded like a fan: a sunny and a shady side to each fold, for it stands against the light.)
+  k.T.add(pleats({ x: sx, z: sz, flat: f }, FROM, TO, 26, [38, 84], [r * 0.9, r * 1.02], r * 0.075), teal, undefined, { dayGlow: folded(col("#f2d9ac").lerp(col("#99b8e0"), 0.08), col("#2f6f94").lerp(col("#99b8e0"), 0.2), 0.7, 38, 34), glow: uplit(c3(0.95, 0.62, 0.24), 36, 46) });
   for (let i = 0; i <= N; i += 2) piece(i - 0.1, i + 0.1, 36, 88, r * 0.93, r * 1.09, cream, { glow: c3(0.09, 0.1, 0.12) });
   piece(0, N, 84, 90, r * 1.07, r * 1.08, cream, { glow: c3(1.5, 1.15, 0.55) });
   piece(0, N, 90, 97, r * 1.12, r * 1.12, coral, { glow: c3(0.1, 0.05, 0.04) });
-  piece(0, N, 97, 106, r * 1.12, r * 0.9, cream, { shade: 1.12, glow: c3(0.07, 0.08, 0.11) });
+  piece(0, N, 97, 107, r * 1.15, r * 1.06, col("#fff0d0"), { shade: 1.3, glow: c3(0.5, 0.36, 0.18) });
+  piece(0, N, 107, 112, r * 1.06, r * 0.8, cream, { shade: 1.12, glow: c3(0.07, 0.08, 0.11) });
   // Depth, so the bowl is no flat picture: fins standing out from the stands (only the side one sees from the streets), and a lip on the
   // roof that the sun catches.
   for (let i = 2; i < N; i += 4) {
@@ -59,7 +62,7 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
     g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [(-side * ca * f) / l, 0, (side * sa) / l]).flat(), 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(8), 2));
     g.setIndex(side > 0 ? [0, 1, 2, 2, 1, 3] : [0, 2, 1, 2, 3, 1]);
-    put(g, cream, new THREE.Matrix4(), AIR - 0.07, { shade: 1.15 });
+    put(g, cream, new THREE.Matrix4(), AIR - 0.14, { shade: 1.25 });
   }
   piece(0, N, 95, 98.6, r * 1.14, r * 1.14, col("#fff3d8"), { glow: c3(1.2, 0.9, 0.5), shade: 1.35 });
   // Flags all along the roof's edge.
@@ -75,7 +78,12 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
     for (const y of [18, 34, 50]) flat(sx + s * 34 - 2.4, sx + s * 34 + 2.4, y, y + 11, gz + 0.3, dark, AIR - 0.05, { glow: c3(1.3, 0.85, 0.4) });
   }
   box(sx - 30, sx + 30, 30, 66, gz - 8, gz - 2, navy, AIR - 0.08);
-  for (let i = 0; i < 5; i++) flat(sx - 26 + i * 11, sx - 18 + i * 11, 0, 26, gz - 1.6, dark, AIR - 0.05, { glow: c3(1.4, 0.95, 0.45) });
+  for (let i = 0; i < 5; i++) flat(sx - 26 + i * 11, sx - 18 + i * 11, 0, 26, gz - 1.6, dark, AIR - 0.05, { glow: c3(1.4, 0.95, 0.45), day: c3(1.0, 0.72, 0.32) });
+  // People going in, dark against the light of the doors.
+  for (let i = 0; i < 14; i++) {
+    const [x, tall] = [sx - 25 + i * 3.7 + Math.sin(i * 5.3), 7 + (i * 7) % 3];
+    flat(x - 1.2, x + 1.2, 0, tall, gz - 1.2, dark, 0.05, { glow: c3(0.03, 0.03, 0.05) }), flat(x - 0.8, x + 0.8, tall + 0.3, tall + 2.2, gz - 1.2, dark, 0.05, { glow: c3(0.03, 0.03, 0.05) });
+  }
   // Its way in: a canopy that stands out over the doors.
   box(sx - 36, sx + 36, 26, 29.5, gz - 2, gz + 14, cream, AIR - 0.12);
   flat(sx - 36, sx + 36, 25, 26, gz + 14, coral, AIR - 0.12, { glow: c3(1.5, 1.0, 0.45) });
