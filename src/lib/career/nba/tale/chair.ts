@@ -305,7 +305,7 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("agent", "can", "talk", "between", all(rookie, g(9)), {
     place: "bus", end: "answered",
     lines: [
-      narr("A car pulls up outside practice, and the window rolls down."), say(VANCE, "You got five minutes? I got five minutes. Is it a drink company? It's a drink company. Do they want your face? Honey, they want your face on a can."),
+      narr("A car pulls up outside practice, and the window rolls down."), say(VANCE, "You got five minutes? I got five minutes. Is it a drink company? It's a drink company. Do they want your face? Oh, they want your face on a can."),
       say(VANCE, "Would I sign it? I would not. Why not? 'Cause page six says \"forever,\" and who on earth puts forever on page six?"),
     ],
     choices: [

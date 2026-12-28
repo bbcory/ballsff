@@ -260,7 +260,7 @@ export const TURN_MOMENTS: Moment[] = [
     place: "home", end: "cooked",
     lines: [narr("New town, first day off. Your parent's at the station, holding a cooking pot."), par("Eight hours on that bus, and I changed buses twice."), par("Now show me the stove and get out of my way.")],
     choices: [
-      pick("week", "\"Stay the whole week.\"", [par("Oh, honey, I already packed for two.")], [near(3, PARENT)]),
+      pick("week", "\"Stay the whole week.\"", [par("Oh, I already packed for two.")], [near(3, PARENT)]),
       pick("have", "\"You didn't have to come.\"", [narr("Already walking:"), par("Yeah, yeah. Which way's your stove?")], [near(1, PARENT)]),
     ],
   }),

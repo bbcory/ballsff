@@ -74,7 +74,7 @@ export const AGAIN_MOMENTS: Moment[] = [
     end: "fed",
     lines: [par("Did you feed that child?")],
     choices: [
-      pick("not", "\"Ma, she's not a child.\"", [par("Did you feed her or not?"), narr("She eats two plates. Your parent talks to her for an hour and doesn't say one word to you.")], [near(1, JUNIE), near(1, PARENT)]),
+      pick("not", "\"Hey, she's not a child.\"", [par("Did you feed her or not?"), narr("She eats two plates. Your parent talks to her for an hour and doesn't say one word to you.")], [near(1, JUNIE), near(1, PARENT)]),
       pick("cereal", "\"She had cereal.\"", [narr("A really long silence."), par("Bring her over here.")], [near(2, JUNIE), near(1, PARENT)]),
       pick("your", "\"Hey, I'm your child.\"", [par("You're fine. Bring her anyway."), narr("She gets two plates, and she gets the big one.")], [near(2, JUNIE)]),
     ],

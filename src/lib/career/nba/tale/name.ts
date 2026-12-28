@@ -98,7 +98,7 @@ export const NAME_MOMENTS: Moment[] = [
   scene("folder", "both", "talk", "between", part(["turn", "end"], { day: true, role: ["star", "starter"], chapter: ["name", "turn"] }), all(phase("deal", "free"), (n) => (W(n).pro?.offers?.length ?? 0) > 0), {
     place: "home", do: [door("table")],
     lines: [
-      narr("You're at the diner again, same booth."), vance("Is it time? Oh, it's time. Who's calling? Everybody's calling. Is that nice? Honey, it's nice for about a week."),
+      narr("You're at the diner again, same booth."), vance("Is it time? Oh, it's time. Who's calling? Everybody's calling. Is that nice? It's nice for about a week."),
       vance("So one of them pays you the most there is. One has two stars and needs a third. And one is home. Which one's the dumb choice? Do I get to say?"),
       vance("Are you gonna listen to me this time? Don't answer that. You'll just say yes.", any(mark("can"), seen("pages.today"))),
     ],
@@ -284,7 +284,7 @@ export const NAME_MOMENTS: Moment[] = [
     place: "home", end: "two",
     lines: [narr("You're showing them a new house, a very big one."), par("Now which room is the kitchen?"), par("That's two kitchens."), par("Well, I'm not using the other one. I don't know it.")],
     choices: [
-      pick("yours", "\"It's your house too, you know.\"", [par("Baby, it's real far from the bus.")], [near(1, PARENT)]),
+      pick("yours", "\"It's your house too, you know.\"", [par("It's real far from the bus.")], [near(1, PARENT)]),
       pick("room", "\"Go ahead, pick a room.\"", [narr("The littlest one, by the door.")], [near(2, PARENT)]),
       pick("hate", "\"You hate it, don't you?\"", [par("I didn't say anything. I said it was two kitchens.")], [near(-1, PARENT)]),
     ],

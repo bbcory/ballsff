@@ -64,7 +64,7 @@ export const TALK: Record<string, Talker> = {
   },
   mom: {
     hour: {
-      morning: ["Did you eat? Say yes and actually mean it.", "I put a banana in your bag on Tuesday. Honey, please go look."],
+      morning: ["Did you eat? Say yes and actually mean it.", "I put a banana in your bag on Tuesday. Please go look."],
       day: ["Stand up straight for me. There you go.", "I'm on lunch, I've got nine minutes, and you get six of them. Go."],
       evening: ["There's a plate for you, I covered it.", "I smell like the yard, I know. Hug me anyway."],
       night: ["Shoes off my floor, please.", "I wasn't waiting up. I was folding, for two hours, in the dark. It happens."],
@@ -102,7 +102,7 @@ export const TALK: Record<string, Talker> = {
     ],
     to: [
       ["city-pell", "Is that dog on a diet or not?", "He is, dear. Nobody's had the heart to tell him."],
-      ["city-moe", "Moe, sweetie, inside voice.", "This IS my inside voice! You should hear me outside!"],
+      ["city-moe", "Moe, inside voice.", "This IS my inside voice! You should hear me outside!"],
     ],
   },
   "city-pell": {
@@ -368,7 +368,7 @@ export const TALK: Record<string, Talker> = {
       morning: ["Whoa, whoa, the floor's wet!", "Give me five minutes, would you? I haven't even had my egg yet, and I can't watch bad shooting on nothing."],
       day: ["Hey! You shooting or just walking by?", "I coached your coach, you know that? He didn't listen either, and look, he turned out all right. Mostly."],
       evening: ["You got next. Don't go wandering off.", "You see that big kid out there? He's been hogging the court since four. Go beat him, I'm tired of looking at it."],
-      night: ["You're still out here? Does your dad know?", "Hold the gate for me, would you? This lock's been sticking since before you were born."],
+      night: ["You're still out here? Anybody at home know that?", "Hold the gate for me, would you? This lock's been sticking since before you were born."],
     },
     news: {
       won: "Hey, I saw you! That was you, right?",

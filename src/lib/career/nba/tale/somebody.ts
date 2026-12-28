@@ -234,7 +234,7 @@ export const SOMEBODY_MOMENTS: Moment[] = [
     lines: [
       narr("You're in a diner with her, and she's got the pages face down."),
       vance("Is this the biggest thing that's ever happened to you? Of course it is. Is it the biggest that ever will? No. Who says no? I do."),
-      vance("You told a guy on a plane you want the ball. How do I know? Honey, I know.", mark("wants-ball")), vance("You told a guy on a plane you want to win. How do I know? Honey, I know.", mark("wants-win")),
+      vance("You told a guy on a plane you want the ball. How do I know? Trust me, I know.", mark("wants-ball")), vance("You told a guy on a plane you want to win. How do I know? Trust me, I know.", mark("wants-win")),
       vance("Now, do they want you long term? Yes, they do. Do you want long term?"), narr("And she actually stops."), vance("See, that one I can't do for you."),
     ],
     choices: [

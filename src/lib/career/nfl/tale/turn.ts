@@ -30,7 +30,7 @@ export const TURN: Moment[] = [
     choices: [
       a("drove", "You drove nine hours?", [L.parent("Ten. I had to stop and be upset.")]),
       a("home", "Go home. I'm fine.", [L.parent("Are you? Can you stand up and say that?")]),
-      a("scared", "I'm scared.", [see("The car engine shuts off."), L.parent("Okay, baby."), see("She's quiet a long time."), L.parent("I turned the radio off. I'm listening.")], { do: [mark("turn.scared")] }),
+      a("scared", "I'm scared.", [see("The car engine shuts off."), L.parent("Okay. All right."), see("It's quiet a long time."), L.parent("I turned the radio off. I'm listening.")], { do: [mark("turn.scared")] }),
     ],
   }),
   scene("report.leg", who("mari", "turn", { is: ["hurt"] }), L.hurtFor(4), {
