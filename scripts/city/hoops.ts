@@ -22,6 +22,8 @@ import { CAM, goes, paceOf, turnTo, type Post } from "./walk-map";
 import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { Body } from "./you-body";
+import { him } from "./notice";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -134,7 +136,7 @@ else if (q.get("man") !== "0")
     ath.root.updateMatrixWorld(true);
     const dark = shadowOf(x, z, night, keep);
     now.scene.add(ath.root, dark);
-    let [clock, pace, first] = [0, 0, true];
+    const body = new Body(ath);
     you = {
       at: [x, z, turn],
       into: (s) => void s.add(ath.root, dark),
@@ -143,15 +145,7 @@ else if (q.get("man") !== "0")
         ath.root.rotation.y = heading;
         dark.position.set(px, py + 0.06, pz);
       },
-      step(dt, speed) {
-        clock += dt;
-        const was = pace;
-        pace += (speed - pace) * Math.min(1, dt * 8);
-        ath.move({ dt, vf: pace / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-        ath.finish(d, dt, first);
-        first = false;
-        ath.root.updateMatrixWorld(true);
-      },
+      step: (dt, speed) => body.step(dt, speed),
     };
   } catch (e) {
     tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -513,6 +507,7 @@ if (LIVE) {
       const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
+      him(me.x, y, me.z);
       const wants = backOf(me.x, me.z, me.yaw, map.seat, all);
       me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
