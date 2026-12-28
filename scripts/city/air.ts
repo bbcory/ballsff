@@ -11,7 +11,7 @@ import type { DayLook } from "./town-day";
 
 type Three = [number, number, number];
 /** What the eye sees of it: from how far on (feet), how fast it thickens, never more than this; and how high it lies. */
-export const HAZE = { from: 32, thick: 0.0042, most: 0.42, high: 70 };
+export const HAZE = { from: 75, thick: 0.0028, most: 0.3, high: 90 };
 /** Away from the sun, and toward it: by day, and when the sky is gold. */
 const COOL: Three = [0.4, 0.57, 0.88], WARM: Three = [1.02, 0.8, 0.52], GOLD: Three = [1.3, 0.72, 0.3];
 
@@ -24,11 +24,11 @@ export interface Sun {
 export function airOf(l: DayLook, inside = 0): { much: number; cool: Three; warm: Three; dazzle: number } {
   const day = Math.max(0, 1 - 2 * l.n) * (1 - inside), gold = l.glow * (l.morning ? 0.5 : 1), clear = 1 - (l.gray ?? 0);
   return {
-    much: day * (1 + 0.35 * gold),
+    much: day * (0.62 + 0.6 * gold),
     cool: COOL.map((v, i) => v * (0.55 + 0.45 * l.tint[i]!)) as Three,
     warm: WARM.map((v, i) => v + (GOLD[i]! - v) * gold * clear) as Three,
     // (Gone before the sun is.)
-    dazzle: day * clear * (0.1 + 0.24 * gold) * Math.min(1, l.sun * 6),
+    dazzle: day * clear * (0.16 + 0.34 * gold) * Math.min(1, l.sun * 6),
   };
 }
 

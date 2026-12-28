@@ -65,7 +65,7 @@ export function shafts(list: readonly Lane[], sun: THREE.Vector3, keep: Keep): T
       void main() {
         float side = 1.0 - vUv.x * vUv.x;
         float k = side * side * smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y)) * smoothstep(10.0, 34.0, distance(vW, cameraPosition));
-        gl_FragColor = vec4(uAirWarm * k * uAir * 0.11, 1.0);
+        gl_FragColor = vec4(uAirWarm * k * uAir * 0.34, 1.0);
       }`,
     }),
   );

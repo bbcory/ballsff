@@ -197,10 +197,10 @@ export const FINISH = `varying vec2 vUv; uniform sampler2D t; uniform sampler2D 
 void main() {
   vec3 v = texture2D(t, vUv).rgb;
   v += (texture2D(a, vUv).rgb * 0.4 + texture2D(b, vUv).rgb * 0.42 + texture2D(c, vUv).rgb * 0.5) * k;
-  // (The low sun, where one looks into it: air.ts.)
+  // (The low sun, where one looks into it: air.ts. Only what is bright takes it: over the shade it lay like milk.)
   vec2 off = (vUv - dazzle.xy) * vec2(dazzle.w, 1.0);
   float glare = dot(off, off);
-  v += mix(vec3(1.0, 0.78, 0.5), vec3(1.15, 0.6, 0.26), gold) * dazzle.z * (exp(-glare * 1.6) * 0.45 + exp(-glare * 9.0) * 0.55);
+  v += mix(vec3(1.0, 0.78, 0.5), vec3(1.15, 0.6, 0.26), gold) * dazzle.z * (exp(-glare * 1.6) * 0.4 + exp(-glare * 9.0) * 0.6) * smoothstep(0.12, 0.85, max(v.r, max(v.g, v.b)));
   v *= e;
   float p = max(v.r, max(v.g, v.b));
   float q = p < 0.7 ? p : 1.0 - 0.09 / (p - 0.7 + 0.3);

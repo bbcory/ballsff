@@ -15,7 +15,7 @@ const cam = (x: number, z: number) => {
 };
 describe("the air of the day", () => {
   it("is there by day, gone after dark and indoors", () => {
-    expect(airOf(plain(false)).much).toBeGreaterThan(0.9);
+    expect(airOf(plain(false)).much).toBeGreaterThan(0.4);
     expect(airOf(plain(true)).much).toBe(0);
     expect(airOf(plain(false), 1).much).toBe(0);
     expect(airOf(plain(true)).dazzle).toBe(0);
@@ -38,6 +38,6 @@ describe("the air of the day", () => {
     expect(DAZZLE.value.y).toBeGreaterThan(0.6);
     airNow(at(12), cam(-0.42, 0.86), 0);
     expect(DAZZLE.value.z).toBe(0);
-    expect(AIRU.uAir.value).toBeGreaterThan(0.9);
+    expect(AIRU.uAir.value).toBeGreaterThan(0.4);
   });
 });
