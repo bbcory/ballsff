@@ -24,7 +24,7 @@ const age = (n: TaleNow) => n.save.player.age;
 const gone = (id: string, k: number): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.save.facts.filter((f) => f.k === "season.over" && f.at > x.at).length >= k; };
 
 const one = (thread: string, name: string, cond: Test, lines: Moment["lines"], choices?: Moment["choices"]): Moment =>
-  scene(thread, name, "talk", "between", null, all((n) => n.stage === "pro", cond), { place: "home", lines, ...(choices ? { choices } : {}) });
+  scene(thread, name, "talk", "between", null, all((n) => n.stage === "pro", cond), { place: "home", must: true, lines, ...(choices ? { choices } : {}) });
 
 export const MARKED_MOMENTS: Moment[] = [
   one("leaving", "locker", (n) => !!left(n), [
