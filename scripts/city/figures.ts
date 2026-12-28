@@ -8,7 +8,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
-import type { FigureLook, FigurePose } from "./people";
+import { FIGURES, type FigureLook, type FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -40,7 +40,7 @@ const [SWING, LEG] = [0.45, 2.63];
 /** How far somebody gets on one whole stride (left and right), in feet: move them so far for each 1 of `phase` and no foot slides. */
 export const strideOf = (l: FigureLook): number => 4 * SWING * LEG * l.size * l.wide;
 const DARK = "#17131c";
-function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[] }, live = false) {
+function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[] }, live = false) {
   const steps = as in STEPS && !live;
   const goes = as in STEPS && live;
   const pose = (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
@@ -79,6 +79,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     out.n.push(v.x, v.y, v.z);
     const c = paint[part]!;
     out.c.push(c.r, c.g, c.b);
+    // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
+    out.kind.push(part === 1 ? 1 : part === 2 ? 2 : part === 5 || part === 6 ? 3 : 0);
     out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
@@ -119,16 +121,34 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, limb);
   };
-  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 10, 7).scale(...s).translate(x, y, z));
+  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 8, 5).scale(...s).translate(x, y, z));
   // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
   for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.03, 8).translate(s * 0.23 + 0.025, hy + 0.065, hz + 0.6), 6);
+  // Ears, and fingers and a thumb on each hand (what a plain figure lacks from across a pavement).
+  for (const s of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.13, 5, 3).scale(0.55, 1, 0.75).translate(s * 0.62, hy - 0.02, hz - 0.04), 1);
+    const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
+    const at = (q: readonly number[]) => new THREE.Vector3(s * q[0]!, q[1]! - pose.drop, q[2]! + (q[1]! > 4 ? pose.lean * 0.5 : 0));
+    const hand = at(arm.hand), on = hand.clone().sub(at(arm.elbow)).normalize();
+    const out_ = new THREE.Vector3(0, 0, 1).addScaledVector(on, -on.z).normalize();
+    const finger = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
+      const d = to.clone().sub(from);
+      add(new THREE.CylinderGeometry(r * 0.75, r, d.length() + r, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), 1, 2 * s);
+    };
+    for (const k of [-1, 0, 1]) {
+      const from = hand.clone().addScaledVector(out_, k * 0.085).addScaledVector(on, 0.16);
+      finger(from, from.clone().addScaledVector(on, 0.17 - Math.abs(k) * 0.03).addScaledVector(out_, k * 0.02), 0.042);
+    }
+    const root = hand.clone().addScaledVector(out_, 0.13);
+    finger(root, root.clone().addScaledVector(out_, 0.09).addScaledVector(on, 0.14), 0.05);
+  }
   // Hems: a clean edge where cloth ends on skin, and round the waist.
   const hem = (a: THREE.Vector3, b: THREE.Vector3, at: number, r: number, long: number, part: number, limb: number) => {
     const d = b.clone().sub(a);
-    add(new THREE.CylinderGeometry(r, r, long, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
+    add(new THREE.CylinderGeometry(r, r, long, 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, limb);
   };
   const hip = 3.05 - pose.drop;
-  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 14).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
+  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 10).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
   for (const s of [-1, 1]) {
     if (l.shorts) hem(new THREE.Vector3(s * 0.36, hip, 0), new THREE.Vector3(s * pose.knee[0], pose.knee[1] - pose.drop, pose.knee[2]), 1.08, 0.37, 0.42, 3, s);
     if (!bare) continue;
@@ -137,9 +157,9 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), vest ? 0.28 : 0.92, vest ? 0.385 : 0.33, vest ? 0.3 : 0.4, 0, 2 * s);
   }
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
-  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
+  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 3, 7, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
   // (The crown of the courts' sun hat is lower than a head.)
-  if (head === "sun") add(new THREE.SphereGeometry(0.7, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
+  if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
   if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
   else if (head === "tail") {
     ball(0.64, 0, hy + 0.05, hz - 0.12);
@@ -165,6 +185,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   vertexShader: `
   uniform vec4 key; uniform float reach;
   varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
+  attribute float aKind; varying float vKind; varying vec3 vR;
   #ifdef WALK
   // at: x, z, turn, phase. body: width, height, the ground under them, how much of the step (0 stands).
   uniform vec4 at[MANY]; uniform vec4 body[MANY];
@@ -216,6 +237,7 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   #endif
   void main() {
     vec3 p = position, nn = normal;
+    vKind = aKind; vR = position;
     #ifdef WALK
     walk(p, nn);
     #endif
@@ -231,14 +253,32 @@ const lit = (l: PeopleLight, live?: { at: THREE.Vector4[]; body: THREE.Vector4[]
   fragmentShader: `
   ${GHOST_HEAD}
   uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
-  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
+  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vKind; varying vec3 vR;
+  float hash_(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  float noise_(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash_(i), hash_(i + vec3(1,0,0)), f.x), mix(hash_(i + vec3(0,1,0)), hash_(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(hash_(i + vec3(0,0,1)), hash_(i + vec3(1,0,1)), f.x), mix(hash_(i + vec3(0,1,1)), hash_(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
   void main() {
     float near = distance(cameraPosition, vW);
     if (near < fade.x) discard;${ghostBody("(viewMatrix * vec4(vW, 1.0)).xyz")}
     vec3 n = normalize(vN);
     vec3 v = normalize(cameraPosition - vW);
     vec3 c = vC * (shade + keyC * smoothstep(-0.4, 0.7, dot(n, vL)) * vK);
-    c += rim * pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y) * 0.6;
+    // The finish the full people have, in its cheap form: creases and grain in cloth, warmth in skin, strands in hair, and two edges,
+    // warm on the lit side and cool on the other. (The fine grain fades before it can shimmer.)
+    float cloth = 1.0 - step(0.5, vKind), skin = step(0.5, vKind) * step(vKind, 1.5), hair = step(1.5, vKind) * step(vKind, 2.5);
+    float fine = 1.0 - smoothstep(0.5, 1.2, length(fwidth(vR)) * 14.0);
+    float fold = noise_(vR * vec3(3.2, 8.0, 3.2)) - 0.5;
+    c *= 1.0 + cloth * (0.34 * fold + 0.22 * fine * (noise_(vR * 14.0) - 0.5));
+    c *= 1.0 + hair * fine * 0.7 * (noise_(vR * vec3(16.0, 5.0, 16.0)) - 0.5);
+    c += skin * vC * vec3(0.10, 0.02, 0.0) * (1.0 - smoothstep(-0.2, 0.8, dot(n, vL)));
+    // (Not on what faces the sky: a brim seen edge-on would light up like a lamp.)
+    float flat_ = 1.0 - 0.85 * smoothstep(0.55, 0.9, n.y);
+    float edge = pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y) * flat_;
+    float sunny = smoothstep(-0.5, 0.6, dot(n, vL));
+    c += rim * edge * 0.6 + (vC * 0.7 + 0.03) * edge * mix(vec3(0.35, 0.5, 0.85), vec3(1.2, 0.85, 0.5), sunny) * (1.0 - step(2.5, vKind));
     c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
     c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
     gl_FragColor = vec4(c, 1.0);
@@ -287,7 +327,7 @@ export class CityFigures {
   }
   /** What they are made of, in one. `from`: the number of the first. */
   private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
-    const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[] };
+    const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[], kind: [] as number[] };
     const who: number[] = [];
     const up = new THREE.Vector3(0, 1, 0);
     list.forEach((s, i) => {
@@ -301,6 +341,7 @@ export class CityFigures {
     g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
+    g.setAttribute("aKind", new THREE.Float32BufferAttribute(out.kind, 1));
     if (moves) g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
     if (moves) (g = mergeVertices(loose, 1e-3)), loose.dispose();
@@ -333,4 +374,11 @@ export class CityFigures {
     b.x = on ? 0 : this.width[i]!;
   }
   tick(_t: number, _loud: number, _hush: number) {}
+}
+
+/** A painted bystander (no face) as one of the plain ones, in the same clothes, spot and size. `n`: which of them, so no two neighbours match. */
+export function facedSpot(p: { x: number; y: number; z: number; turn: number; shirt: THREE.Color; legs: THREE.Color; pose: number; size: number }, n: number): Spot {
+  const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
+  const pose = (p.pose === 1 ? "sitB" : p.pose === 2 || p.y > 3 ? "rail" : (["pocket", "fold", "film"] as const)[n % 3]!) as FigurePose;
+  return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, pose };
 }

@@ -13,6 +13,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { shadowOf } from "./corner-scene";
 import { alive, loadFull, person } from "./full";
+import { nearFar } from "./near-far";
 import { tonight } from "./hoops-boss";
 import { repaint } from "./hoops-sheets";
 import { PLACES } from "./hoops-scene";
@@ -27,6 +28,7 @@ import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
 import { touching } from "./strollers";
+import { cityYou } from "./city-you";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -94,6 +96,14 @@ async function stand(id: Id, rest?: () => Promise<void>) {
     } catch (e) {
       tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
+  // Everybody else who is near is in full too (near-far.ts).
+  if (LIVE && q.get("four") !== "0")
+    try {
+      const rig = await nearFar(place.swaps, night, own, scene, () => cam, rest);
+      movers.push((dt) => rig(0, dt));
+    } catch (e) {
+      tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    }
   // A ball to play with, by the arch (only for somebody who can walk to it).
   // (Kept off until it is good enough to join: ball=1 in the address.)
   const ball = id === "street" && WALK && q.get("ball") === "1" ? streetBall({ light: place.light, keep: own, night }) : null;
@@ -128,7 +138,7 @@ else if (q.get("man") !== "0")
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
     const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
     const ath = new Athlete(6.5, ap.build, "arcade", true);
-    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: (await cityYou()).num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
     const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(wear), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
     keep(man);
     // (Walking, his own legs take him.)
