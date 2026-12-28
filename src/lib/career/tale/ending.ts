@@ -9,20 +9,22 @@ import type { Moment, TaleLine, TaleNow, TalePack } from "./types";
 const seasons = (n: TaleNow) => seasonOf(n.save.tale)?.n ?? 0;
 const parent = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Mom";
 const narr = (t: TaleLine["t"]): TaleLine => ({ who: "narrator", t });
-const par = (t: string): TaleLine => ({ who: "parent", t });
+const par = (t: string, o: Omit<TaleLine, "who" | "t"> = {}): TaleLine => ({ who: "parent", t, ...o });
+const ring = (n: TaleNow) => n.save.facts.some((f) => f.k === "title" && f.v === "pro");
 
 const SHORT_END: Moment = {
   id: "all.ending.short", thread: "all.ending", kind: "talk", when: "between", stage: ["retired"], must: true, place: "home", title: "The last one",
   if: (n) => seasons(n) > 0 && seasonOf(n.save.tale)!.ch !== "last",
   lines: [
-    narr((n) => `${seasons(n) === 1 ? "One season" : `${seasons(n)} seasons`} in the league, and that was the last of them. ${parent(n)} puts a plate down in front of you without asking.`),
-    par("Sit. You don't have to be anywhere."),
-    narr("You look at the clock anyway. Then you stop looking at it."),
-    par("You did it, you know. All of it, the whole way from here."),
+    narr((n) => `${seasons(n) === 1 ? "One season" : `${seasons(n)} seasons`}, and that's it. ${parent(n)} puts a plate down before you even sit.`),
+    par("I keep looking at that ring. You really went and did it, didn't you?", { if: ring }),
+    par("I know how bad you wanted a ring. I watched you go after it, okay? Every time.", { if: (n) => !ring(n) }),
+    par("So what are you gonna do with yourself tomorrow?"),
   ],
   choices: [
-    { id: "home", t: "\"I'm home.\"", lines: [par("Good. Eat.")] },
-    { id: "miss", t: "\"I'm going to miss it.\"", lines: [par("Course you are. Eat anyway.")] },
+    { id: "home", t: "\"Sleep in. Then I'm coming back here.\"", lines: [par("Good. I'll make way too much again.")] },
+    { id: "park", t: "\"Go beat everybody at the park.\"", lines: [par("Oh, sure. Call me when your knees give out.")] },
+    { id: "lost", t: "\"I don't know. That's kinda the scary part.\"", lines: [par("Yeah. You can not know and still eat. Come on.")] },
   ],
 };
 
