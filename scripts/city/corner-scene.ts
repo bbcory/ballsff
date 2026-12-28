@@ -780,6 +780,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   ROOF.wall([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
   ROOF.wall([sx1 + 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz0 - 0.2], 2.3, L.standSign, { cell: 4, glow: c3(1.5, 1.3, 1.0) });
+  // (The signs' own backs, seen from the counter: a dark lining, so no name reads backwards inside.)
+  for (const [x0, x1, z0, z1] of [[sx0 - 0.17, sx0 - 0.1, sz0 - 0.15, sz1 + 0.15], [sx1 + 0.1, sx1 + 0.17, sz0 - 0.15, sz1 + 0.15], [sx0 - 0.15, sx1 + 0.15, sz1 + 0.1, sz1 + 0.17], [sx0 - 0.15, sx1 + 0.15, sz0 - 0.17, sz0 - 0.1]] as const)
+    slab(x0, x1, 8.52, 10.8, z0, z1, col("#2a2f3a"));
   box(sx0 - 0.5, sx1 + 0.5, 10.8, 11.1, sz0 - 0.5, sz1 + 0.5, col("#1f8f95"));
   awning([sx0 - 0.2, 8.5, sz0 - 0.2], [sx0 - 0.2, 8.5, sz1 + 0.2], [-2, 0, 0], 0.3, L.awnRed, 0.6);
   awning([sx0 - 0.2, 8.5, sz1 + 0.2], [sx1 + 0.2, 8.5, sz1 + 0.2], [0, 0, 2], 0.3, L.awnRed, 0.6);
