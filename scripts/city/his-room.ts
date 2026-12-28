@@ -404,83 +404,156 @@ function view(night: boolean): HTMLCanvasElement {
   }
   return cv;
 }
+/** A soft dark patch (a shadow) or a soft bright one (light on the floor), many of them in one mesh. `at`: four corners. */
+function soft(quads: { at: [number, number, number][]; c: string; a: number }[], add: boolean, keep: Keep): THREE.Mesh {
+  const cv = document.createElement("canvas");
+  [cv.width, cv.height] = [128, 128];
+  const c = cv.getContext("2d")!;
+  // (Only the blur is drawn: the shape itself lies off the picture.)
+  [c.shadowColor, c.shadowBlur, c.shadowOffsetX] = ["#fff", 26, 200];
+  c.fillRect(-176, 24, 80, 80);
+  const map = keep(new THREE.CanvasTexture(cv));
+  const pos: number[] = [], uv: number[] = [], col: number[] = [];
+  for (const q of quads) {
+    const k = new THREE.Color(q.c);
+    for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...q.at[i]!), uv.push(i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0), col.push(k.r, k.g, k.b, q.a);
+  }
+  const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  return new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })));
+}
 export function buildPlace(p: HisPlace, night: boolean): Place {
   const trash: { dispose(): void }[] = [], keep: Keep = (o) => (trash.push(o), o);
-  const group = new THREE.Group(), k = maker(false);
-  const [W, D, H] = [11, 9, 10];
-  const wall = night ? "#7a5d5a" : "#4f869d", side = night ? "#6b5050" : "#467a90", trim = night ? "#cbb394" : "#efe2c8";
-  const lit = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => k.box(x0, x1, y0, y1, z0, z1, c, true);
-  // Floor of boards, ceiling, four walls with a skirting and a cornice, a rug in the middle.
-  lit(-W, W, -0.4, 0, -D, D, night ? "#96693f" : "#c99e66");
-  for (let x = -W + 1.4; x < W; x += 1.4) lit(x, x + 0.04, 0, 0.008, -D, D, night ? "#76502f" : "#a97f4b");
-  lit(-W, W, H, H + 0.4, -D, D, night ? "#8d7462" : "#efe6d4");
-  lit(-W, W, 0, H, -D - 0.4, -D, wall);
-  lit(-W, W, 0, H, D, D + 0.4, wall);
-  lit(-W - 0.4, -W, 0, H, -D, D, side);
-  lit(W, W + 0.4, 0, H, -D, D, side);
+  const group = new THREE.Group(), k = maker(false), glow = maker(false);
+  const [W, D, H] = [8.25, 7, 9];
+  const trim = "#efe2c8", CORAL = "#c8423a", NAVY = "#27324f", TEAL = "#2c7f86";
+  /** A box cut small, so the light can fall across it. */
+  const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => {
+    const n = (v: number) => Math.max(1, Math.ceil(v / 0.7));
+    k.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0, n(x1 - x0), n(y1 - y0), n(z1 - z0)), c, M((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), true);
+  };
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => k.box(x0, x1, y0, y1, z0, z1, c);
+  const lit = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => glow.box(x0, x1, y0, y1, z0, z1, c, true);
+  // Floor of boards, each its own tone, a joint here and there; ceiling; four walls with a skirting and a cornice.
+  const boards = ["#b98a55", "#c49560", "#ae7f4c", "#bd9059"];
+  for (let i = 0, x = -W; x < W - 0.01; x += 1.1, i++) {
+    const x1 = Math.min(W, x + 1.1), cut = -D + 2 + ((i * 53) % 100) / 10;
+    slab(x, x1, -0.4, 0, -D, D, boards[i % 4]!);
+    slab(x, x + 0.035, 0, 0.006, -D, D, "#7d5530");
+    box(x, x1, 0, 0.007, cut, cut + 0.04, "#7d5530");
+  }
+  slab(-W, W, H, H + 0.4, -D, D, "#efe6d4");
+  slab(-W, W, 0, H, -D - 0.4, -D, "#56879c");
+  slab(-W, W, 0, H, D, D + 0.4, "#56879c");
+  slab(-W - 0.4, -W, 0, H, -D, D, "#4c7a8f");
+  slab(W, W + 0.4, 0, H, -D, D, "#4c7a8f");
   for (const [y0, y1] of [[0, 0.42], [H - 0.3, H]] as const) {
-    lit(-W, W, y0, y1, -D, -D + 0.1, trim);
-    lit(-W, W, y0, y1, D - 0.1, D, trim);
-    lit(-W, -W + 0.1, y0, y1, -D, D, trim);
-    lit(W - 0.1, W, y0, y1, -D, D, trim);
+    slab(-W, W, y0, y1, -D, -D + 0.1, trim);
+    slab(-W, W, y0, y1, D - 0.1, D, trim);
+    slab(-W, -W + 0.1, y0, y1, -D, D, trim);
+    slab(W - 0.1, W, y0, y1, -D, D, trim);
   }
-  lit(-6, 6, 0.008, 0.03, -2.6, 5.4, "#c8423a");
-  lit(-5.4, 5.4, 0.03, 0.04, -2.0, 4.8, "#e9d9b4");
-  lit(-4.9, 4.9, 0.04, 0.05, -1.5, 4.3, "#2c7f86");
-  // The lamp overhead and the one in the corner.
-  lit(-1.3, 1.3, H - 0.35, H, -0.3, 2.3, night ? "#ffe7b0" : "#fbf4e0");
-  lit(-10.2, -10, 0, 5.4, -7.9, -7.7, "#2b2f36");
-  lit(-10.8, -9.4, 5.2, 6.6, -8.5, -7.1, night ? "#ffd98a" : "#f0b84a");
+  // A rug under the middle of the room.
+  slab(-4.4, 4.4, 0.008, 0.03, -2.4, 3, CORAL);
+  slab(-4, 4, 0.03, 0.04, -2, 2.6, "#e9d9b4");
+  slab(-3.6, 3.6, 0.04, 0.05, -1.6, 2.2, TEAL);
+  // The lamp overhead (a shade on a short cord) and the one in the corner.
+  lit(-0.03, 0.03, H - 0.9, H, -0.03, 0.03, "#2b2f36");
+  glow.add(new THREE.CylinderGeometry(0.55, 1.15, 0.7, 20), night ? "#ffd58a" : "#f0b84a", M(0, H - 1.2, 0), true);
+  glow.add(new THREE.SphereGeometry(0.4, 14, 10), night ? "#fff0c4" : "#fbf4e0", M(0, H - 1.55, 0), true);
+  box(-7.5, -7.3, 0, 4.8, -6.1, -5.9, "#2b2f36");
+  glow.add(new THREE.CylinderGeometry(0.45, 0.8, 1.2, 18), night ? "#ffd98a" : "#f0b84a", M(-7.4, 5.2, -6), true);
   // The door, its frame and its knob; coat hooks beside it.
-  lit(-2, 2, 0, 7.9, D - 0.14, D, trim);
-  lit(-1.7, 1.7, 0, 7.6, D - 0.22, D - 0.14, "#1f6f74");
-  for (const [y0, y1] of [[0.8, 3.4], [4.2, 6.9]] as const) lit(-1.2, 1.2, y0, y1, D - 0.25, D - 0.22, "#2a8a8c");
-  lit(1.1, 1.4, 3.6, 3.9, D - 0.45, D - 0.22, GOLD);
-  lit(3, 6.4, 5.6, 5.9, D - 0.2, D, WOOD);
-  for (const [x, c] of [[3.5, "#c8423a"], [4.7, "#27324f"], [5.9, "#f0b84a"]] as const) lit(x - 0.4, x + 0.4, 3.4, 5.6, D - 0.5, D - 0.2, c);
-  // Posters where nothing else hangs.
-  for (const [x, c, d] of [[-7.6, "#e8735a", "#f6efe2"], [-4.4, "#27324f", "#f0b84a"]] as const) {
-    lit(x - 1.1, x + 1.1, 4.2, 7.4, D - 0.08, D, d);
-    lit(x - 0.9, x + 0.9, 4.4, 7.2, D - 0.12, D - 0.08, c);
-    lit(x - 0.5, x + 0.5, 5.2, 6.2, D - 0.14, D - 0.12, d);
-  }
+  box(-2, 2, 0, 7.9, D - 0.14, D, trim);
+  box(-1.7, 1.7, 0, 7.6, D - 0.22, D - 0.14, "#1f6f74");
+  for (const [y0, y1] of [[0.8, 3.4], [4.2, 6.9]] as const) box(-1.2, 1.2, y0, y1, D - 0.25, D - 0.22, "#2a8a8c");
+  box(1.1, 1.4, 3.6, 3.9, D - 0.45, D - 0.22, GOLD);
+  box(2.9, 6.1, 5.6, 5.9, D - 0.2, D, WOOD);
+  for (const [x, c] of [[3.4, CORAL], [4.5, NAVY], [5.6, "#f0b84a"]] as const) box(x - 0.4, x + 0.4, 3.4, 5.6, D - 0.5, D - 0.2, c);
+  // Posters: two on the door wall, one over the bed, one over the television, and pictures pinned by the window.
+  const poster = (on: "front" | "left" | "right" | "back", at: number, y: number, w: number, h: number, c: string, d: string) => {
+    const lay = (dw: number, y0: number, y1: number, t: number, col: string) => {
+      if (on === "front") box(at - dw, at + dw, y0, y1, D - t, D, col);
+      else if (on === "back") box(at - dw, at + dw, y0, y1, -D, -D + t, col);
+      else if (on === "left") box(-W, -W + t, y0, y1, at - dw, at + dw, col);
+      else box(W - t, W, y0, y1, at - dw, at + dw, col);
+    };
+    lay(w / 2, y - h / 2, y + h / 2, 0.05, "#f6efe2");
+    lay(w / 2 - 0.15, y - h / 2 + 0.15, y + h / 2 - 0.15, 0.08, c);
+    lay(w / 5, y - h / 8, y + h / 5, 0.1, d);
+    lay(w / 3, y - h / 3, y - h / 4, 0.1, "#f6efe2");
+  };
+  poster("front", -5.8, 5.6, 2.2, 3.1, "#e8735a", "#f0b84a");
+  poster("front", -3.3, 5.2, 1.8, 2.5, NAVY, CORAL);
+  poster("left", 5.1, 5.2, 2.2, 3, "#f0b84a", NAVY);
+  poster("right", 4.6, 6.6, 2.6, 1.9, TEAL, "#e8735a");
+  poster("back", 0.95, 5.4, 0.9, 1.2, CORAL, trim);
   // The window's frame (what is seen through it is painted, below).
-  lit(3.3, 10.1, 2.7, 8.1, -D, -D + 0.12, trim);
-  // The bed, along the left wall by the door.
-  lit(-11, -6.8, 0, 1.1, 3.2, 8.9, WOOD);
-  lit(-10.9, -6.9, 1.1, 1.9, 3.3, 8.8, "#f6efe2");
-  lit(-10.95, -6.85, 1.2, 2.0, 3.25, 7.1, "#c8423a");
-  lit(-10.6, -7.2, 1.9, 2.4, 7.4, 8.5, "#fbf7ee");
-  lit(-11, -6.8, 0, 3.4, 8.8, 8.98, PALE);
+  box(2, 7.6, 3, 7.8, -D, -D + 0.12, trim);
+  // The bed along the door wall, its head in the left corner: a blanket half thrown back.
+  box(-8.2, -2.6, 0, 1.0, 3.5, 6.9, WOOD);
+  box(-8.1, -2.7, 1.0, 1.7, 3.6, 6.8, "#f6efe2");
+  box(-6.6, -2.65, 1.1, 1.85, 3.55, 6.85, CORAL);
+  box(-6.9, -6.4, 1.7, 1.95, 3.55, 6.85, "#e8735a");
+  box(-7.9, -6.9, 1.7, 2.2, 4.2, 6.2, "#fbf7ee");
+  box(-8.25, -8.05, 0, 3.2, 3.5, 6.9, PALE);
+  // A sofa with its back to the door side of the room, looking at the television.
+  box(2.5, 4.6, 0.25, 1.35, 3, 6.3, "#3d5a80");
+  box(2.5, 3.2, 1.35, 3.0, 3, 6.3, "#35507a");
+  for (const z of [3, 5.85]) box(2.5, 4.6, 0.25, 2.0, z, z + 0.45, "#35507a");
+  for (const z of [3.5, 4.7]) box(3.2, 4.55, 1.35, 1.6, z, z + 1.1, "#4a6a94");
+  k.add(new THREE.BoxGeometry(0.35, 0.95, 0.95), "#f0b84a", M(3.4, 2.05, 5.25, 0.15, 0, -0.25));
   // The television on its low cupboard, the right wall by the door.
-  lit(9.4, 11, 0, 1.8, 3.6, 8.2, WOOD);
-  for (const z of [4.6, 7.2]) lit(9.34, 9.4, 0.7, 1.1, z - 0.3, z + 0.3, GOLD);
-  lit(10.2, 10.5, 1.8, 2.5, 5.6, 6.2, "#1b1e26");
-  lit(10.15, 10.45, 2.4, 5.2, 3.8, 8.0, "#14161d");
-  lit(10.1, 10.15, 2.6, 5.0, 4.0, 7.8, night ? "#6fb6e0" : "#31506e");
-  lit(10.08, 10.1, 2.6, 3.3, 4.0, 7.8, "#c99e66");
-  lit(10.07, 10.08, 3.6, 4.2, 5.4, 5.8, "#e8735a");
+  box(6.9, 8.2, 0, 1.6, 2.8, 6.6, WOOD);
+  for (const z of [3.6, 5.8]) box(6.84, 6.9, 0.65, 1.0, z - 0.3, z + 0.3, GOLD);
+  box(7.6, 7.9, 1.6, 2.3, 4.4, 5.0, "#1b1e26");
+  box(7.55, 7.85, 2.2, 4.8, 3.0, 6.4, "#14161d");
+  lit(7.52, 7.55, 2.4, 4.6, 3.2, 6.2, night ? "#6fb6e0" : "#31506e");
+  lit(7.5, 7.52, 2.4, 3.0, 3.2, 6.2, "#c99e66");
+  lit(7.49, 7.5, 3.4, 3.9, 4.4, 4.8, "#e8735a");
+  // A desk under the window: the phone on it, a lamp, a mug, papers; a chair pushed back.
+  box(3.8, 7.6, 2.1, 2.35, -6.9, -5.3, PALE);
+  for (const x of [3.9, 7.35]) for (const z of [-6.8, -5.55]) box(x, x + 0.15, 0, 2.1, z, z + 0.15, WOOD);
+  k.add(new THREE.BoxGeometry(0.36, 0.06, 0.72), "#14161d", M(5.2, 2.39, -5.9, 0, 0.4, 0));
+  lit(5.08, 5.32, 2.425, 2.43, -6.12, -5.68, night ? "#bfe6ff" : "#6f9bc4");
+  box(5.9, 6.7, 2.35, 2.4, -6.3, -5.6, "#fbf7ee");
+  k.add(new THREE.CylinderGeometry(0.17, 0.17, 0.4, 12), CORAL, M(4.5, 2.55, -6.2));
+  box(7.15, 7.25, 2.35, 3.1, -6.55, -6.45, "#2b2f36");
+  glow.add(new THREE.ConeGeometry(0.36, 0.4, 14, 1, true), night ? "#ffd98a" : TEAL, M(7.05, 3.2, -6.4), true);
+  box(5.0, 6.4, 1.35, 1.55, -5.2, -3.9, NAVY);
+  box(5.0, 6.4, 1.55, 3.1, -4.05, -3.85, NAVY);
+  k.add(new THREE.CylinderGeometry(0.09, 0.3, 1.35, 8), "#2b2f36", M(5.7, 0.68, -4.55));
+  // Clothes where he dropped them.
+  for (const [x, y, z, r, c, sy] of [[-5.3, 0.22, -5.4, 0.62, NAVY, 0.45], [-4.7, 0.3, -5.6, 0.5, CORAL, 0.55], [-5.0, 0.55, -5.45, 0.42, "#f6efe2", 0.4], [-4.3, 0.15, -5.0, 0.4, "#8a93a3", 0.35], [-2.0, 0.1, 3.1, 0.45, "#f0b84a", 0.22]] as const)
+    k.add(new THREE.IcosahedronGeometry(r, 1), c, M(x, y, z, 0, x, 0, [1.25, sy, 1]));
+  // A plant between the shirts and the window.
+  k.add(new THREE.CylinderGeometry(0.42, 0.3, 0.8, 14), "#e8735a", M(1.2, 0.4, -6.3));
+  for (const [dx, y, dz, r] of [[0, 1.5, 0, 0.62], [0.36, 1.25, 0.2, 0.42], [-0.34, 1.35, -0.1, 0.44], [0.05, 2.15, 0, 0.42]] as const)
+    k.add(new THREE.IcosahedronGeometry(r, 1), "#3f8f4d", M(1.2 + dx, y, -6.3 + dz));
   // Under the shoe shelves, and a ball of his game.
-  lit(9.85, 11, 0, 0.6, -4.4, 2.4, PALE);
-  if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-8, 0.32, -6.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
-  else k.add(new THREE.SphereGeometry(0.45, 18, 13), "#d9702e", M(-8, 0.45, -6.6));
-  group.add(k.mesh(keep));
+  box(7.1, W, 0, 0.6, -4.4, 2.4, PALE);
+  if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-3.2, 0.32, -5.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
+  else k.add(new THREE.SphereGeometry(0.45, 18, 13), "#d9702e", M(-3.2, 0.45, -5.6));
+  group.add(k.mesh(keep), glow.mesh(keep));
 
   const map = keep(new THREE.CanvasTexture(view(night)));
   map.colorSpace = THREE.SRGBColorSpace;
-  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(6.4, 5)), keep(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
-  glass.position.set(6.7, 5.4, -D + 0.14);
+  const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(5, 4.2)), keep(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+  glass.position.set(4.8, 5.4, -D + 0.14);
   const bars = maker(false);
-  bars.box(6.62, 6.78, 2.9, 7.9, -D + 0.14, -D + 0.2, trim, true);
-  bars.box(3.5, 9.9, 5.32, 5.48, -D + 0.14, -D + 0.2, trim, true);
-  bars.box(3.1, 10.3, 2.55, 2.8, -D, -D + 0.6, trim, true);
-  for (const x of [2.9, 9.9]) bars.box(x, x + 0.7, 2.9, 8.4, -D + 0.14, -D + 0.34, "#c8423a", true);
+  bars.box(4.73, 4.87, 3.3, 7.5, -D + 0.14, -D + 0.2, trim, true);
+  bars.box(2.3, 7.3, 5.33, 5.47, -D + 0.14, -D + 0.2, trim, true);
+  bars.box(1.95, 7.65, 2.85, 3.1, -D, -D + 0.55, trim, true);
+  for (const x of [1.75, 7.25]) bars.box(x, x + 0.6, 3.2, 8.1, -D + 0.14, -D + 0.34, CORAL);
+  bars.box(1.6, 8.0, 8.05, 8.2, -D + 0.14, -D + 0.3, "#2b2f36", true);
   group.add(glass, bars.mesh(keep));
 
   // His three pieces of furniture: shirts on the back wall, the cabinet on the left, shoes on the right.
   const [shirts, cab, shoes] = pieces(p, false, keep) as [Piece, Piece, Piece];
-  shirts.group.position.set(-2.4, 2, -D + 0.12);
-  cab.group.position.set(-W + 0.12, 0.02, -1);
+  shirts.group.position.set(-2.9, 2, -D + 0.12);
+  cab.group.position.set(-W + 0.12, 0.02, -1.1);
   cab.group.rotation.y = Math.PI / 2;
   shoes.group.position.set(W - 0.12, 0.6, -1);
   shoes.group.rotation.y = -Math.PI / 2;
@@ -493,17 +566,61 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
       spots.push({ x: front.x, y: at.y, z: front.z, says: t.says });
     }
   }
+  // The light, painted into every corner of every thing but what shines itself: a warm pool under the lamp overhead and round the
+  // one in the corner, daylight from the window, and dusk where two walls (or a wall and the floor) meet.
+  const near = (x: number, y: number, z: number, at: [number, number, number], r: number) => Math.max(0, 1 - Math.hypot(x - at[0], y - at[1], z - at[2]) / r) ** 1.4;
+  const shade = (x: number, y: number, z: number, out: number[]) => {
+    const d = [W - Math.abs(x), D - Math.abs(z), Math.min(y, H - y)].sort((a, b) => a - b);
+    const corner = 1 - 0.34 * Math.max(0, 1 - Math.max(0, d[1]!) / 2.6);
+    const top = near(x, y, z, [0, 7.2, 0], 12.5), lamp = near(x, y, z, [-6.9, 5, -5.6], 7), win = near(x, y, z, [4.6, 4.5, -5.6], 9);
+    // (A little unevenness, as paint and wood have.)
+    const grain = 1 + 0.035 * Math.sin(x * 5.1 + z * 3.7) * Math.sin(y * 4.3 + x * 2.9 - z * 4.6);
+    for (let j = 0; j < 3; j++) {
+      const l = night ? [0.24, 0.25, 0.4][j]! + top * [1.15, 0.82, 0.48][j]! + lamp * [1.0, 0.62, 0.26][j]! + win * [0.02, 0.06, 0.18][j]!
+        : [0.66, 0.68, 0.74][j]! + top * [0.42, 0.32, 0.18][j]! + lamp * [0.16, 0.1, 0.04][j]! + win * [0.55, 0.48, 0.34][j]!;
+      out[j] = Math.min(1.25, l) * corner * grain;
+    }
+  };
+  const still = new Set<THREE.Object3D>([group.children[1]!]);
+  group.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), l = [1, 1, 1];
+  group.traverse((o) => {
+    const m = o as THREE.Mesh, col = m.geometry?.getAttribute("color"), at = m.geometry?.getAttribute("position");
+    if (!m.isMesh || !col || still.has(o) || (m.material as THREE.MeshBasicMaterial).map) return;
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+      shade(v.x, v.y, v.z, l);
+      col.setXYZ(i, col.getX(i) * l[0]!, col.getY(i) * l[1]!, col.getZ(i) * l[2]!);
+    }
+  });
+  // What stands on the floor throws a shadow on it; the window and the lamps lay light on it.
+  const flat = (x0: number, x1: number, z0: number, z1: number, a: number, y = 0.06, c = "#000000") =>
+    ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
+  group.add(soft([
+    flat(-9.6, -1.6, 2.6, 7.8, 0.6), flat(1.7, 5.4, 2.2, 7.1, 0.55), flat(6.0, 9.4, 2.0, 7.4, 0.55), flat(-9.8, -5.9, -5.8, 3.6, 0.55), flat(5.9, 9.8, -5.8, 3.8, 0.55),
+    flat(3.0, 8.4, -7.8, -4.6, 0.45), flat(4.7, 6.7, -5.3, -3.6, 0.45), flat(-3.95, -2.45, -6.35, -4.85, 0.7), flat(0.2, 2.2, -7.2, -5.4, 0.6), flat(-6.5, -3.6, -6.4, -4.3, 0.5), flat(-8.2, -6.6, -6.8, -5.2, 0.5),
+  ], false, keep));
+  group.add(soft(night ? [
+    { at: [[0.6, 0.065, -4.6], [5.6, 0.065, -4.6], [4.4, 0.065, -0.4], [-1.4, 0.065, -0.4]], c: "#6f8fd8", a: 0.2 },
+    flat(-4.5, 4.5, -3.6, 4.4, 0.1, 0.07, "#ffb45a"), flat(-9, -5, -7.6, -3.6, 0.2, 0.07, "#ffa640"),
+  ] : [
+    { at: [[0.8, 0.065, -4.8], [5.8, 0.065, -4.8], [4.2, 0.065, 0.2], [-1.8, 0.065, 0.2]], c: "#ffe2a8", a: 0.3 },
+  ], true, keep));
   spots.push(
-    { x: 6.7, y: 5.4, z: -6.4, says: ["Your window", night ? "Coral Street's lamps, and the arena across the bay." : "Roofs, the bay, and the arena."] },
-    { x: -5.6, y: 2, z: 6, says: ["Your bed", "Sleep is where the next game starts."] },
-    { x: 8, y: 3.8, z: 5.9, says: ["The television", "Somebody is always talking about last night."] },
+    { x: 4.8, y: 5.4, z: -4.4, says: ["Your window", night ? "Coral Street's lamps, and the arena across the bay." : "Roofs, the bay, and the arena."] },
+    { x: -5.4, y: 2, z: 2.6, says: ["Your bed", "Sleep is where the next game starts."] },
+    { x: 6.2, y: 3.6, z: 4.7, says: ["The television", "Somebody is always talking about last night."] },
+    { x: 5.2, y: 2.4, z: -4.6, says: ["Your phone", "Nothing new yet."] },
   );
   return {
     group,
     spots,
     bounds: { x0: -W + 0.6, x1: W - 0.6, z0: -D + 0.6, z1: D - 0.6 },
-    boxes: [{ x0: -W, x1: -9.6, z0: -4.6, z1: 2.6 }, { x0: 9.6, x1: W, z0: -4.5, z1: 2.5 }, { x0: -W, x1: -6.7, z0: 3.1, z1: D }, { x0: 9.3, x1: W, z0: 3.5, z1: 8.3 }, { x0: -10.9, x1: -9.3, z0: -8.6, z1: -7 }],
-    stands: [{ x: -4, z: 1.5 }, { x: 4, z: 1.5 }],
+    boxes: [
+      { x0: -W, x1: -6.9, z0: -4.7, z1: 2.5 }, { x0: 7.0, x1: W, z0: -4.5, z1: 2.5 }, { x0: -W, x1: -2.6, z0: 3.5, z1: D }, { x0: 2.5, x1: 4.6, z0: 3, z1: 6.3 },
+      { x0: 6.9, x1: W, z0: 2.8, z1: 6.6 }, { x0: 3.8, x1: 7.6, z0: -D, z1: -5.3 }, { x0: 5.0, x1: 6.4, z0: -5.2, z1: -3.85 }, { x0: -7.9, x1: -6.9, z0: -6.5, z1: -5.5 }, { x0: 0.7, x1: 1.7, z0: -6.8, z1: -5.8 },
+    ],
+    stands: [{ x: -3.8, z: 0.4 }, { x: 3.8, z: 0.1 }],
     dispose: () => trash.forEach((o) => o.dispose()),
   };
 }
