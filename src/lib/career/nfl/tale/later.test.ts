@@ -14,7 +14,7 @@ const make = (seed: number) => {
   return { ...s, player: { ...s.player, id: "me-t", pos: p, age: 23 }, world } as never;
 };
 const chapters = YEARS.moments;
-const pack: TalePack = { people: () => PACK.people(make(1)).concat({ id: "parent", name: "Mom", close: 5, respect: 5, where: "home", memory: [] }), moments: chapters, quiet: [], world: YEARS.world! };
+const pack: TalePack = { people: () => PACK.people(make(1)).concat({ id: "parent", name: "Mom", close: 5, respect: 5, where: "home", memory: [] }), moments: chapters, quiet: [], world: YEARS.world!, later: YEARS.later! };
 
 describe("football, chapters 3 to 5", () => {
   it("is a sound pack", { timeout: 600_000 }, () => {

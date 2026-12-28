@@ -2,7 +2,7 @@
  * Career · Football, chapter 5, "The Turn": hurt, let go or the job gone, whichever the career brings, and the Lot over two seasons. Written from
  * BB Players/STORY-CHAPTER-5-FOOTBALL.md (numbers below are its scenes). Story only: no coins and no game money move. Pure.
  */
-import { all, any, not } from "./read";
+import { all, any, mark, not } from "./read";
 import type { Moment } from "../../tale/types";
 import * as L from "./later";
 
@@ -30,7 +30,7 @@ export const TURN: Moment[] = [
     choices: [
       a("drove", "You drove nine hours.", [L.parent("Ten. I stopped to be upset.")]),
       a("home", "Go home. I'm fine.", [L.parent("Can you stand up and say it?")]),
-      a("scared", "I'm scared.", [see("The engine stops."), L.parent("All right."), see("A long time."), L.parent("I've got the radio off.")]),
+      a("scared", "I'm scared.", [see("The engine stops."), L.parent("All right."), see("A long time."), L.parent("I've got the radio off.")], { do: [mark("turn.scared")] }),
     ],
   }),
   scene("report.leg", who("mari", "turn", { is: ["hurt"] }), L.hurtFor(4), {
@@ -68,9 +68,9 @@ export const TURN: Moment[] = [
     when: "before-game", place: "locker", title: "The stool, from the other side", end: "given",
     lines: [L.vickery("I don't want to be weird about it. Where do you want to sit?")],
     choices: [
-      a("by", "Put your stool by him.", [L.vickery("Are you going to talk?"), you("No."), L.vickery("Okay."), see("He breathes out.")]),
-      a("there", "Over there.", [L.vickery("Yeah."), see("He looks over all afternoon.")]),
-      a("mine", "Where I always sit.", [see("That's his chair now. He gets up. You both look at it.")]),
+      a("by", "Put your stool by him.", [L.vickery("Are you going to talk?"), you("No."), L.vickery("Okay."), see("He breathes out.")], { do: [mark("turn.stool-by")] }),
+      a("there", "Over there.", [L.vickery("Yeah."), see("He looks over all afternoon.")], { do: [mark("turn.stool-there")] }),
+      a("mine", "Where I always sit.", [see("That's his chair now. He gets up. You both look at it.")], { do: [mark("turn.stool-mine")] }),
     ],
   }),
   scene("flight.tryout", who("agent", "turn"), L.cut, {
@@ -95,9 +95,9 @@ export const TURN: Moment[] = [
     kind: "phone", title: "Sundays, quiet", end: "done",
     lines: [see("Sixty texts the first week. Three the fourth."), L.crandall("Get up, neighbor. Whatever time it is there."), L.tull("I've written two messages. This is the shorter."), L.sut("Are you running?")],
     choices: [
-      a("crandall", "Answer Crandall.", [L.crandall("Good. I'm coming Friday. Don't clean.")]),
-      a("tull", "Answer Tull.", [L.tull("I didn't expect you to. I've nothing prepared.")]),
-      a("sut", "Answer Sut.", [L.sut("Good. When it's them they ask.")]),
+      a("crandall", "Answer Crandall.", [L.crandall("Good. I'm coming Friday. Don't clean.")], { do: [mark("turn.answered-crandall")] }),
+      a("tull", "Answer Tull.", [L.tull("I didn't expect you to. I've nothing prepared.")], { do: [mark("turn.answered-tull")] }),
+      a("sut", "Answer Sut.", [L.sut("Good. When it's them they ask.")], { do: [mark("turn.answered-sut")] }),
       a("over", "Turn it over.", [see("It buzzes twice more and quits.")]),
     ],
   }),
@@ -151,7 +151,7 @@ export const TURN: Moment[] = [
     place: "home", title: "The offer",
     lines: [L.agent("I'll say the bad one now. Guaranteed money is what you've got. This is all of it you'd have left."), L.agent("Do you want a parking lot's worth of dirt, on your knee?")],
     choices: [
-      a("yes", "Yes.", [L.agent("Then we write \"for the children\" nowhere. It costs extra.")]),
+      a("yes", "Yes.", [L.agent("Then I'll write it up. No speeches about the children. Speeches cost extra.")]),
       a("half", "Half. Somebody find the other half.", [L.lou("I've got a jar.")]),
       a("no", "No.", [see("Your agent closes the folder."), L.agent("All right. It was a good no to have been asked for.")]),
     ],
@@ -190,6 +190,9 @@ export const TURN: Moment[] = [
       a("stay", "Stay home.", [see("Your friend reads your text out loud, including \"anyway\".")]),
     ],
   }),
+  // (Which way it went, kept for the later chapters.)
+  scene("court.kept", then, all(L.seen("nfl.court.meeting"), stays), { kind: "moment", when: "event", lines: [], do: [mark("turn.lot-stays")] }),
+  scene("court.built", then, all(L.seen("nfl.court.meeting"), not(stays)), { kind: "moment", when: "event", lines: [], do: [mark("turn.lot-gone")] }),
   scene("court.after", town("grounds", "summer", { then: true, years: 1 }), L.seen("nfl.court.meeting"), {
     place: "home", title: "The first summer after", end: "settled",
     lines: [...firstOf("lot",
@@ -210,7 +213,7 @@ export const TURN: Moment[] = [
     must: true, when: "after-game", place: "locker", title: "After the first one", end: "back",
     lines: [...firstOf("how",
       L.tull("It moved. I've never been so happy to be behind.", { if: all(L.won, L.didIt) }),
-      L.parent("You got up every time. I counted that.", { if: L.won }),
+      L.parent("I watched all of it. I didn't go to check the rice once.", { if: L.won }),
       L.friend("you were out there. that's it that's the message"))],
   }),
   scene("third.down", ch("end", { role: ["bench"] }), all((n) => !L.cut(n), any(L.seen("nfl.back.after"), L.seen("nfl.locker.change"))), {
@@ -219,7 +222,7 @@ export const TURN: Moment[] = [
     choices: [
       a("take", "I'll take it.", [L.mulgrew("Good. Good."), see("He didn't have a second plan.")]),
       a("all", "I want all of it.", [L.mulgrew("So did we.")]),
-      a("teach", "Teach Vickery the rest, then.", [see("A long time."), L.mulgrew("Would you sit in?")], { if: L.vickeryHere }),
+      a("teach", "Teach Vickery the rest, then.", [see("A long time."), L.mulgrew("Would you sit in?")], { if: L.vickeryHere, do: [mark("turn.sit-in")] }),
     ],
   }),
   scene("october.sut", who("sut", "turn"), all(down, L.sutCut), {
