@@ -271,6 +271,7 @@ export function PlayField({
   human = false,
   pair = false,
   onFrame,
+  ahead,
   locked = false,
   bug,
   top,
@@ -331,6 +332,8 @@ export function PlayField({
   pair?: boolean | undefined;
   /** Called every frame after the down has been stepped (online: the host sends the field from here). */
   onFrame?: ((sim: PlaySim, events: string[]) => void) | undefined;
+  /** For one drawing only (a friend's game on a second phone: its own man ahead of the game). The answer puts the game back. */
+  ahead?: ((sim: PlaySim, dt: number) => (() => void) | null) | undefined;
   /** Look, don't touch: the field is a picture (online, while both players are still choosing). */
   locked?: boolean | undefined;
   /** Tap a receiver to throw: never, only at or behind the line, or always. */
@@ -432,8 +435,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
+  const cb = useRef({ ahead, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair });
+  cb.current = { ahead, onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown, onDark, park, pair };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -702,7 +705,9 @@ export function PlayField({
     let raf = 0;
     let prev = performance.now();
     let acc = 0;
-    const frame = (now: number) => {
+    // What was drawn somewhere else than the game has it, put back before the frame is over: nothing ever steps from it.
+    let unput: (() => void) | null = null;
+    const draws = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
@@ -1002,6 +1007,7 @@ export function PlayField({
         camSim.current = s;
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
         // (Free football: what the clock has left over after its whole steps. The ball in the air is drawn that much farther on. Every other game: nothing.)
+        unput = cb.current.ahead?.(s, dt) ?? null;
         o3.stepPast = s.free ? acc : 0;
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
@@ -1013,6 +1019,14 @@ export function PlayField({
         c.fillStyle = "#0a0f2c";
         c.fillRect(0, 0, v.w, v.h);
       } else drawFrame(c, v, s, kit, overlay);
+    };
+    const frame = (now: number) => {
+      try {
+        draws(now);
+      } finally {
+        unput?.();
+        unput = null;
+      }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);

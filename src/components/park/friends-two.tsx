@@ -14,6 +14,8 @@ import { lineupOf } from "@/lib/park/football/down";
 import { LotGame } from "@/lib/park/football/lot/game";
 import { DRIVE } from "@/lib/park/football/two/drive";
 import { TWO } from "@/lib/park/net/one-two";
+import { OwnLead, ownLeadOn } from "@/lib/park/net/own-lead";
+import { aheadAir, type AirCopy } from "@/lib/park/net/own-lead-games";
 import { MateDrive, type MatesView } from "@/lib/park/net/two-mates";
 import type { Wire } from "@/lib/park/net/types";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -67,7 +69,8 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
     };
   }, [game, wire, channel, onGame]);
   // (Both phones line up the game's own men and play, whatever the screen hands over: they have to be the same on both.)
-  const hooks = useMemo<OneHooks>(() => ({ next: () => null, makes: () => game.makes(), wants: (s) => game.wants(s), ended: (s) => game.ended(s), sees: (s) => ((game.dark = false), setFlying(s.flying)) }), [game]);
+  const [lead] = useState(() => new OwnLead());
+  const hooks = useMemo<OneHooks>(() => ({ next: () => null, makes: () => game.makes(), wants: (s) => game.wants(s), ended: (s) => game.ended(s), sees: (s) => ((game.dark = false), setFlying(s.flying)), ahead: (s, t, dt) => (ownLeadOn() ? aheadAir(lead, s as AirCopy, t, dt) : null) }), [game, lead]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: lot.team.c, c2: lot.team.c2 }, d = view.drive, gone = Math.max(0, Math.min(1, 1 - d.toGo / DRIVE.toGo));
   return (

@@ -12,6 +12,8 @@ import { footballCrew } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
 import { LotGame } from "@/lib/park/football/lot/game";
 import { lights, type Light } from "@/lib/park/football/one/go";
+import { OwnLead, ownLeadOn } from "@/lib/park/net/own-lead";
+import { aheadAir, type AirCopy } from "@/lib/park/net/own-lead-games";
 import { TWO, TwoDuel, type TwoView } from "@/lib/park/net/one-two";
 import type { Wire } from "@/lib/park/net/types";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -53,7 +55,8 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
       wire.leave(channel);
     };
   }, [duel, wire, channel, onDuel]);
-  const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s) }), [duel]);
+  const [lead] = useState(() => new OwnLead());
+  const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s), ahead: (s, t, dt) => (ownLeadOn() ? aheadAir(lead, s as AirCopy, t, dt) : null) }), [duel, lead]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: game.team.c, c2: game.team.c2 };
   return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} gear={{ solo: false, how: ONE_FRIEND_HOW }} />;

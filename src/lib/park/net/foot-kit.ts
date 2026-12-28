@@ -216,6 +216,9 @@ class FootCore<D extends FootDoor> {
   ) {
     this.n = n;
   }
+  stickOf(k: number): [number, number] {
+    return this.sticks[k]!;
+  }
   /** Who is seated and where the sticks are, as a top tells it. */
   set(on: number, sticks: readonly number[]) {
     for (const k of [0, 1]) {
@@ -413,6 +416,10 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   /** The game to draw. Null until this phone has one. */
   get door(): D | null {
     return this.core?.door ?? null;
+  }
+  /** The stick this phone's game has for a seat (0, 1), as it has played it so far. */
+  stickOf(k: number): [number, number] | null {
+    return this.core?.stickOf(k) ?? null;
   }
   /** Steps this phone's game is behind the one it was last told about. */
   get behind() {
