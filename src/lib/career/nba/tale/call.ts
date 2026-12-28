@@ -168,11 +168,11 @@ export const CALL_MOMENTS: Moment[] = [
     lines: [
       act((n) => { const t = W(n).lg.teams[pre(n)!.work[0]!]!; return `${t.city} ${t.n}. One of the coaches, not the head one. He's got a whistle and never blows it.`; }),
       milo("Keep him out of the paint. I don't care if he scores."), me("You don't care if he scores?"), milo("I care if you're still standing there when he does."),
-      act("After:"),
+      act("Afterward he catches you by the water cooler."),
       ...first("how",
         milo("Sorry. I've been holding that one in.", (n) => (pre(n)?.lastWork ?? 58) >= 74),
         milo("You were watching his face. Don't. His face never does anything.", (n) => (pre(n)?.lastWork ?? 58) < 50),
-        milo("You were there for some of those. Which ones do you think? Mm.")),
+        milo("You were out there for those. You tell me which ones were any good.")),
       act("Out in the hall, Bell's coming the other way, all sweaty."),
       bel("He told me keep 'em off my face."), act("And he keeps walking."),
     ],
