@@ -123,6 +123,24 @@ export interface Mood {
   run: boolean;
 }
 
+/** What the fans' boards say, one under the other: the game's own word and three names from the story. */
+function signWords(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, 128, 256);
+  x.fillStyle = "#fff";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  ["HIM", "AMOS", "JUNIE", "LOU'S"].forEach((w, i) => {
+    x.font = `900 ${w.length > 3 ? 38 : 52}px Impact, "Arial Black", sans-serif`;
+    x.fillText(w, 64, i * 64 + 34, 116);
+  });
+  return new THREE.CanvasTexture(c);
+}
+
 export class ArcadeArena {
   readonly group = new THREE.Group();
   private trash: { dispose(): void }[] = [];
@@ -1028,8 +1046,8 @@ export class ArcadeArena {
       } else if (cast === 1 && s === 1) {
         // A sign, for the few who brought one.
         put(new THREE.BoxGeometry(2.1, 1.35, 0.08).translate(0, 3.1, 1.15), 7);
-        put(new THREE.BoxGeometry(1.5, 0.3, 0.1).translate(0, 3.3, 1.16), 8);
-        put(new THREE.BoxGeometry(1.1, 0.24, 0.1).translate(0, 2.85, 1.16), 8);
+        // What it says is painted on the board's face (signWords).
+        put(new THREE.PlaneGeometry(1.86, 1.2).translate(0, 3.1, 1.2), 8);
       }
     }
     if (fine) put(new THREE.BoxGeometry(1.3, 0.55, 1.15).translate(0, 0.95, 0.55), 3);
@@ -1044,12 +1062,12 @@ export class ArcadeArena {
   private crowdMat() {
     return this.keep(
       new THREE.ShaderMaterial({
-        uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow } },
+        uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
         uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform vec3 foam;
         ${ROOM}
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
-        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
         void main() {
           vec3 p = position; vec3 n = normal;
           vec3 seat = instanceMatrix[3].xyz;
@@ -1097,7 +1115,11 @@ export class ArcadeArena {
           vN = normalize(mat3(instanceMatrix) * n);
           // The floor is the lamp they are lit by.
           vL = normalize(vec3(clamp(w.x, -14.0, 14.0), 9.0, clamp(w.z, 18.0, 76.0)) - w.xyz);
-          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : aPart < 8.5 ? foam * 0.7 : vec3(0.7, 0.66, 0.62);
+          vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? vec3(0.03, 0.03, 0.1) : aPart < 4.5 ? foam : aPart < 5.5 ? vec3(0.02, 0.01, 0.06) : aPart < 7.5 ? vec3(0.6, 0.62, 0.72) : aPart < 8.5 ? vec3(0.6, 0.62, 0.72) : vec3(0.7, 0.66, 0.62);
+          // Which of the names is on his board, and where on it this corner is.
+          vSign = aPart > 7.5 && aPart < 8.5 ? vec3(position.x / 1.86 + 0.5, (position.y - 3.1) / 1.2 + 0.5, floor(fract(aMood.y * 13.7) * 4.0)) : vec3(-1.0);
+          // What his shirt is like: plain, a band across the chest, or darker below (his sleeves stay plain).
+          vShirt = aPart < 0.5 && aArm == 0.0 ? vec2(position.y, fract(aMood.y * 9.7)) : vec2(0.0);
           vO = ringOut(seat.xz);
           vG = vec4(throwOff(w.xyz, vO), bounce(seat));
           // Dark where he meets his seat.
@@ -1107,15 +1129,19 @@ export class ArcadeArena {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
         fragmentShader: `
-        uniform float loud; uniform float dark; uniform vec3 rim;
+        uniform float loud; uniform float dark; uniform vec3 rim; uniform sampler2D words;
         ${ROOM}
-        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO;
+        varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
         void main() {
           vec3 n = normalize(vN);
           vec3 v = normalize(cameraPosition - vW);
           float k = smoothstep(0.0, 0.45, dot(n, vL));
+          vec3 base = vC;
+          if (vShirt.y > 0.72) base = mix(base, vec3(0.55, 0.57, 0.66), step(1.95, vShirt.x) * step(vShirt.x, 2.25));
+          else if (vShirt.y > 0.5) base *= 0.4 + 0.6 * step(1.9, vShirt.x);
+          if (vSign.x >= 0.0) base = mix(base, base * 0.08, texture2D(words, vec2(vSign.x, (vSign.y + 3.0 - floor(vSign.z + 0.5)) * 0.25)).r);
           // Cloth: two soft steps, nothing shines. Warm off the floor in front, the boards' color where they are near.
-          vec3 c = vC * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
+          vec3 c = base * (vec3(0.035, 0.035, 0.1) + vec3(1.0, 0.76, 0.66) * k * vG.w * 0.8 + vG.rgb * (0.2 + 0.34 * max(n.y, 0.0)));
           c *= 1.0 + 0.8 * (1.0 - smoothstep(0.0, 4.0, vO));
           // The rig behind them draws a line round heads and shoulders.
           float edge = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.1, 0.7, n.y);
