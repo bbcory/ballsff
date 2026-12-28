@@ -137,7 +137,8 @@ const make = (size: number): Map => {
   const depth = new THREE.DepthTexture(size, size);
   depth.compareFunction = THREE.LessEqualCompare;
   depth.minFilter = depth.magFilter = THREE.LinearFilter;
-  return { target: new THREE.WebGLRenderTarget(size, size, { depthTexture: depth }), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900) };
+  // (Only the depth is ever read; the color a target must have is one channel: 7 MB less than four on the far map.)
+  return { target: new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, format: THREE.RedFormat }), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900) };
 };
 
 let maps: { still: Map; live: Map } | null = null;
