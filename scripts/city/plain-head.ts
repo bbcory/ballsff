@@ -145,7 +145,7 @@ export interface Face {
   /** A hat comes down to where the brows are. */
   hat?: boolean;
   /** What grows on top, where no hat covers it (else it is left to whoever draws the hat). */
-  cut?: "short" | "full" | "back";
+  cut?: "short" | "full" | "back" | undefined;
   /** Which of them (FACES). */
   n: number;
 }
