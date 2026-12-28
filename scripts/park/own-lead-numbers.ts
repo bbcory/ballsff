@@ -13,6 +13,9 @@ const ft = (yd: number) => (yd * 3).toFixed(1);
 for (const [ms, lost] of [[30, 0.02], [80, 0.02], [150, 0.02], [250, 0.05]] as const) {
   for (const which of ["lot", "mates"] as const) {
     const ahead: number[] = [], after: number[] = [], jump: number[] = [], plain: number[] = [], lag: number[] = [];
+    const pulls: number[] = [];
+    let backs = 0, running = 0;
+    let wasMuch = 0, pulling = false;
     let plays = 0, live = 0, lead = new OwnLead(), key = -99;
     let last: { x: number; y: number; t: number } | null = null, was: { x: number; y: number; t: number } | null = null;
     let due: { at: number; x: number; y: number }[] = [];
@@ -27,8 +30,16 @@ for (const [ms, lost] of [[30, 0.02], [80, 0.02], [150, 0.02], [250, 0.05]] as c
       put();
       live++;
       const off = Math.hypot(d.x - truth.x, d.y - truth.y);
+      // (Pulled back: the game is about to decide something and he starts over to where it has him. How far that is, from there.)
+      const much = (lead as unknown as { much: number }).much;
+      if (much < wasMuch && !pulling) pulls.push(off / Math.max(0.05, much)), (pulling = true);
+      if (much >= wasMuch) pulling = false;
+      wasMuch = much;
       ahead.push(off);
       lag.push(lead.lag);
+      // (Running, and drawn moving the other way: more than two inches in one picture.)
+      const speed = Math.hypot(sim.me.vx, sim.me.vy);
+      if (last && speed > 3) running++, (backs += ((d.x - last.x) * sim.me.vx + (d.y - last.y) * sim.me.vy) / speed < -0.056 ? 1 : 0);
       if (last) jump.push(Math.hypot(d.x - last.x - d.vx / 60, d.y - last.y - d.vy / 60));
       if (was) plain.push(Math.hypot(truth.x - was.x - sim.me.vx / 60, truth.y - was.y - sim.me.vy / 60));
       while (due.length && due[0]!.at <= t) {
@@ -45,7 +56,7 @@ for (const [ms, lost] of [[30, 0.02], [80, 0.02], [150, 0.02], [250, 0.05]] as c
       (which === "lot" ? playTwo : playMates)({ seed, ms, lost, each: each as never });
     }
     console.log(
-      `${which.padEnd(5)} ${String(ms).padStart(3)} ms ${lost * 100}%: ${plays} plays | line timed ${(pct(lag, 0.5) * 1000).toFixed(0)} ms | ahead ${ft(pct(ahead, 0.5))} ft (95%: ${ft(pct(ahead, 0.95))}) | true to himself ${ft(pct(after, 0.5))} ft (95%: ${ft(pct(after, 0.95))}) | jumps over 1 ft: ${jump.filter((j) => j > 1 / 3).length} of ${jump.length} pictures, biggest ${ft(Math.max(0, ...jump))} ft (the game's own picture without it: ${plain.filter((j) => j > 1 / 3).length}, biggest ${ft(Math.max(0, ...plain))} ft)`,
+      `${which.padEnd(5)} ${String(ms).padStart(3)} ms ${lost * 100}%: ${plays} plays | line timed ${(pct(lag, 0.5) * 1000).toFixed(0)} ms | ahead ${ft(pct(ahead, 0.5))} ft (95%: ${ft(pct(ahead, 0.95))}) | true to himself ${ft(pct(after, 0.5))} ft (95%: ${ft(pct(after, 0.95))}) | pulled back ${(pulls.length / Math.max(1, plays)).toFixed(1)} times a play, ${ft(pct(pulls, 0.5))} ft (95%: ${ft(pct(pulls, 0.95))}) | slid backwards in ${((100 * backs) / Math.max(1, running)).toFixed(1)}% of running pictures | jumps over 1 ft: ${jump.filter((j) => j > 1 / 3).length} of ${jump.length} pictures, biggest ${ft(Math.max(0, ...jump))} ft (the game's own picture without it: ${plain.filter((j) => j > 1 / 3).length}, biggest ${ft(Math.max(0, ...plain))} ft)`,
     );
   }
 }

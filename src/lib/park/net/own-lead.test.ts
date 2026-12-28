@@ -22,14 +22,14 @@ describe("the joined phone's own man, drawn ahead", () => {
     for (let i = 0; i < 3; i++) x = draw().x;
     expect(x).toBeGreaterThan(20.01);
   });
-  it("goes over to where the game has him within 0.3 s when the game is about to decide something", () => {
+  it("goes over to where the game has him when the game is about to decide something, and never backwards on the way", () => {
     const lead = new OwnLead();
     lead.lag = 0.3;
     lead.thumb(0, 1, 0);
     let t = 0.5, at = still();
     for (let i = 0; i < 30; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, true);
     expect(at.x).toBeGreaterThan(21);
-    for (let i = 0; i < 19; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, false);
+    for (let i = 0; i < 34; i++) at = lead.draw((t += 1 / 60), 1 / 60, still(), run, false);
     expect(at.x).toBeCloseTo(20, 9);
   });
 

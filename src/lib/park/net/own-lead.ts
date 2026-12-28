@@ -48,6 +48,13 @@ export class OwnLead {
   private err: [number, number] = [0, 0];
   private much = 0;
 
+  /**
+   * How long going over takes on this line, and so how long before a catch or a tackle it has to start: longer than he is
+   * ahead, or he would be drawn sliding backwards while he runs.
+   */
+  get over(): number {
+    return Math.max(LEAD.over, Math.min(1.2, this.lag * 1.8));
+  }
   /** The thumb, every time it is read (field way). `t` in seconds. */
   thumb(t: number, x: number, y: number) {
     const last = this.said.at(-1);
@@ -82,7 +89,7 @@ export class OwnLead {
   draw(t: number, dt: number, truth: Body, legs: Legs, free: boolean): Body {
     const step = Math.min(0.05, Math.max(0, dt));
     // (A down's first picture has him nowhere but where the game has him: there is nothing to go over from.)
-    this.much = !this.was ? (free ? 1 : 0) : Math.max(0, Math.min(1, this.much + (free ? step : -step) / LEAD.over));
+    this.much = !this.was ? (free ? 1 : 0) : Math.max(0, Math.min(1, this.much + (free ? step : -step) / this.over));
     const to: Body = { ...truth };
     const span = Math.min(LEAD.most, this.lag);
     // (From where the game has him, what his thumb has said since.)
@@ -116,10 +123,10 @@ export class OwnLead {
 }
 
 /** Somebody else is close enough to him to matter before the game's word arrives. Yards, yards a second. */
-export function near(me: Body, other: Body): boolean {
+export function near(me: Body, other: Body, over: number = LEAD.over): boolean {
   const dx = other.x - me.x, dy = other.y - me.y, d = Math.hypot(dx, dy) || 1e-6;
   const closing = Math.max(0, -((other.vx - me.vx) * dx + (other.vy - me.vy) * dy) / d);
-  return d < 1.1 + closing * LEAD.over;
+  return d < 1.1 + closing * over;
 }
 
 /** Put the drawn man into the game's man for one drawing; the answer puts the game's man back, to the last bit. */
