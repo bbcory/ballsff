@@ -176,14 +176,16 @@ export class Alive {
   }
   /** Tapped: he looks at you and nods, or grins (never after a loss). */
   tapped() {
+    if (this.o.scene) return;
     if (this.seen && this.seen.kind !== "hello" && this.seen.t < 0.6) return;
     this.seen = { kind: this.taps++ % 2 && this.feeling.rest[0] !== "sad" ? "grin" : "nod", t: 0 };
   }
   /** Only his breath: whoever wants less movement on the phone. */
   still = false;
-  constructor(private readonly ath: Athlete, private readonly o: { ball?: boolean; /** Seen from the waist up only. */ half?: boolean; seed?: number } = {}) {
+  constructor(private readonly ath: Athlete, private readonly o: { ball?: boolean; /** Seen from the waist up only. */ half?: boolean; /** In a scene of the story: nobody is watching him. */ scene?: boolean; seed?: number } = {}) {
     this.H = ath.H;
     this.next = 4.5 + this.chance() * 2;
+    if (o.scene) this.seen = null;
     void want("nba-pregame");
   }
   private seeds = 0;

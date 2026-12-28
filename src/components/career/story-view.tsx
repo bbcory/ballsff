@@ -212,7 +212,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
           </div>
         )}
         {theirs && <img className="cr-stage-them" src={theirs} alt="" draggable={false} />}
-        {place && SUITED.has(place) && <Figure player={me} colors={colors} className={theirs ? "cr-stage-fig cr-stage-fig-two" : "cr-stage-fig"} />}
+        {place && SUITED.has(place) && <Figure player={me} colors={colors} lives="scene" className={theirs ? "cr-stage-fig cr-stage-fig-two" : "cr-stage-fig"} />}
         {place === "press" && (
           <div className="cr-stage-desk" aria-hidden style={{ "--tc": colors.c } as React.CSSProperties}>
             <i />

@@ -472,7 +472,7 @@ export class PlayerView {
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
     if (this.lives && this.arcade && !this.held) {
-      const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page" }));
+      const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page", scene: this.lives === "scene" }));
       a.still = this.calm;
       a.feeling = this.feeling;
       a.front = -Math.atan2(Math.sin(this.turn), Math.cos(this.turn));

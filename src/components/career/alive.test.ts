@@ -10,7 +10,7 @@ import { howHeFeels } from "./how-he-feels";
 const H = 6.4, DT = 1 / 60;
 const at = (a: Athlete, b: number) => a.bones[b]!.getWorldPosition(new THREE.Vector3());
 /** Him on his stand, as player3d-view.ts has him. */
-function man(o: { ball?: boolean; half?: boolean; seed?: number } = {}) {
+function man(o: { ball?: boolean; half?: boolean; scene?: boolean; seed?: number } = {}) {
   const a = new Athlete(H, undefined, "arcade", true), alive = new Alive(a, { seed: 3, ...o }), d = new Drive();
   let first = true, clock = 0;
   const run = (secs: number, each?: () => void) => {
@@ -114,6 +114,11 @@ describe("your player on his stand", () => {
     m.alive.tapped();
     m.run(0.8);
     expect(m.alive.face[0]).toBe("laugh");
+  });
+  it("in a scene of the story nobody is watching him: no smile, no answer to a tap", () => {
+    const m = man({ scene: true });
+    m.alive.tapped();
+    m.run(1, () => expect(m.alive.face[0]).toBe("calm"));
   });
   it("never grins after a loss", () => {
     const m = man();
