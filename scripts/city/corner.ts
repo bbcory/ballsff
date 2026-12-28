@@ -38,8 +38,9 @@ import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
+import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
+import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
@@ -268,6 +269,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   town.mark("he himself");
   // Dad (or Mom) on the way home says what really happened last in the career on this phone (city-home.ts). No career: as before.
   let home: FromHome | null = null;
+  place.about.more = () => rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }));
   // The eight of the corner who are made in full: Lou hands Dee her fish, Coach Amos on the court's bench, Junie looks up at you, Dad
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
   // (In one town, as the page opens: he can walk first, and they come one after the other. `later`.)
@@ -315,8 +317,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           const [pace, long, rad, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, night ? 20 : 15, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
           const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
           const round = 2 * long + 2 * Math.PI * rad;
-          movers.push((t, dt) => {
-            const s = (pace * t) % round;
+          const at = (far: number): readonly [number, number, number] => {
+            const s = far % round;
             let [f, n, h] = [0, 0, 0];
             if (s < long) [f, n, h] = [s, 0, 0];
             else if (s < long + Math.PI * rad) {
@@ -327,10 +329,15 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
               const a = (s - 2 * long - Math.PI * rad) / rad;
               [f, n, h] = [-rad * Math.sin(a), rad * (1 + Math.cos(a)), Math.PI + a];
             }
-            const [px, pz] = [x + fx * f + nx * n, z + fz * f + nz * n];
+            return [x + fx * f + nx * n, z + fz * f + nz * n, turn + h * side];
+          };
+          // (They stop before they walk into anybody, and go round: strollers.ts.)
+          const loop = new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))]);
+          movers.push((t, dt) => {
+            const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
-            one.ath.root.rotation.y = turn + h * side;
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, pace);
+            one.ath.root.rotation.y = way;
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, speed);
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE)
@@ -596,8 +603,8 @@ const me = { eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM
     let went = 0;
     // Those who walk hold him like anybody; if one walks into him he is moved out of their way.
     const walkers = now.walkers(t);
-    const all = [...now.others, ...walkers];
-    [me.x, me.z] = shove(me.x, me.z, walkers, now.others);
+    // (They go round him: nobody pushes him. One who is that near all the same doesn't hold him.)
+    const all = [...now.others, ...walkers.filter((w) => !touching(w, me))];
     if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.eye) : me.heading;
