@@ -43,7 +43,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
       lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
       you: { from: [16.6, 6.6, -0.4], to: [12.2, 5.7, -1.6], deg: 44, up: { deg: 60 } },
-      guest: { from: [8, 6.2, -5.2], to: [12.8, 5.5, 2.2], deg: 28 },
+      guest: { from: [7, 6.2, -3.6], to: [12.9, 5.5, 2.3], deg: 28, up: { from: [6.4, 6.2, -2.6], deg: 46 } },
       // Sideways as `all` has it. Upright that one is his back: there it looks past him at the screen, with Lou beside it.
       tv: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { from: [5.6, 4.7, 2], to: [15.4, 6.4, 0], deg: 62 } },
       // Sideways the board; upright it is Lou's face (the board was just shown, and from it they are turned away).
@@ -77,7 +77,7 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: Math.PI + 0.35,
     who: { "The painter": "painter" },
     body: { "The painter": "tale-painter" },
-    seen: [{ says: /chalked out|^Vickery's already up there|^The next day there's a helmet/, shot: "panel" }, { says: /one square half done|^The painter spends a long time/, shot: "square" }],
+    seen: [{ says: /chalked out|^Vickery's already up there|^The next day there's a helmet/, shot: "panel" }, { says: /one square half done|^The painter (spends a long time|asks their shoe size)|^Okay, the gate/, shot: "square" }],
     shots: {
       all: { from: [-3.4, 7.4, -61], to: [-24, 5.8, -90], deg: 34, up: { deg: 58 } },
       painter: { from: [-22.4, 7.4, -87.4], to: [-28.4, 7.6, -97.4], deg: 34, up: { from: [-33, 6.8, -79], to: [-33.3, 6.4, -99.8], deg: 80 } },
@@ -109,16 +109,16 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
 /** Before his own door, by himself: his phone rings, and he answers it, or reads. Whoever is on it is only heard. */
 PLACES["YOUR PHONE"] = {
   sign: "YOUR PHONE",
-  mark: [-18.6, 9.4, -31],
-  him: { x: -18.6, z: -31, turn: R - 0.5 },
+  mark: [-19, 9.4, -22.4],
+  him: { x: -19, z: -22.4, turn: R - 0.12 },
   near: 5.5,
-  after: R - 0.5,
+  after: R - 0.3,
   who: {},
   others: "you",
   body: {},
   shots: {
-    all: { from: [-5, 6.4, -40], to: [-18.6, 5.2, -31], deg: 34, up: { deg: 58 } },
-    you: { from: [-11.6, 6, -26.8], to: [-18.4, 5.5, -31], deg: 36, up: { deg: 54 } },
+    all: { from: [-4.4, 6.6, -29], to: [-19, 5.6, -22.4], deg: 36, up: { deg: 60 } },
+    you: { from: [-11.4, 6.1, -23.4], to: [-19, 5.6, -22.4], deg: 36, up: { deg: 54 } },
   },
 };
 

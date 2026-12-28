@@ -335,8 +335,9 @@ export class CutsTale {
     const barber = people.barber.ath;
     barber.root.updateMatrixWorld(true);
     const tool = this.s.clippers;
-    tool.visible = !this.beat.write && !this.beat.turn && this.shot !== "mirror";
+    tool.visible = this.caped && !this.beat.write && !this.beat.turn && this.shot !== "mirror";
     const temple = this.head("you", P);
+    if (!this.caped) return;
     if (this.beat.turn) {
       const reach = smooth(this.talk.since / 0.6) * (1 - smooth((this.talk.since - 2.4) / 0.8));
       barber.stretch(0, temple.add(V.set(-0.42 + 0.12 * you.turn, 0.22, -0.3 - 0.1 * you.turn)), reach);
