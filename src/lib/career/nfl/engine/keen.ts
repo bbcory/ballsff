@@ -4,7 +4,7 @@
  * come up and sell out to stop him; go quiet and they back off. A better man only gets more room before they mind, so no point he spends can make him worse. Pure.
  */
 import type { PlayResult } from "@/lib/rebuild/play/sim";
-import type { FootballPos } from "../../contract";
+import type { FootballPos, Ratings } from "../../contract";
 
 interface Rule {
   /** His last downs that they go by. */
@@ -46,4 +46,15 @@ export function keepOf(pos: FootballPos, me: string, played: readonly { result: 
   if (!k || grown === undefined) return 1;
   const n = played.filter((x) => x.result.kind === k.of && x.result.by === me).length, g = Math.max(0, Math.min(1, grown));
   return 1 - (1 - (k.odds[Math.min(n, k.odds.length - 1)] as number)) * g;
+}
+
+/**
+ * A finished passer of the same builder with all of it at once, every throw and the arm, went past the yards record (5,726 a season, 240 games; now 5,474) with an average thumb: on the field each of the
+ * four counts this many points less. It comes in from 92 to 95 in the least of them, which no other build has, so nobody else feels it; and never by more than he gains.
+ */
+export const ALL_OF_IT = { from: 92, to: 95, less: 3 };
+const THROWS = ["ths", "thm", "thd", "thp"] as const;
+export function throwsOf(pos: FootballPos, now: Ratings, made: boolean): Ratings {
+  const least = Math.min(...THROWS.map((k) => now[k] ?? 0)), a = ALL_OF_IT, less = a.less * Math.max(0, Math.min(1, (least - a.from) / (a.to - a.from)));
+  return made && pos === "QB" && less > 0 ? Object.fromEntries(THROWS.map((k) => [k, now[k]! - less])) : {};
 }
