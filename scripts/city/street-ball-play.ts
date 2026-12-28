@@ -31,6 +31,8 @@ export interface Ballplay {
   still(): boolean;
   /** The bar while the button is held: how far up, and where the gold is. */
   bar(t: number): { at: number; gold: [number, number] } | null;
+  /** The rim of the shot that is on its way, from the button going down until just after it lands: the picture turns to it. */
+  aimed(t: number): V | null;
   /** Where the kid is, for walking round them. */
   kid(): [number, number];
   /** He has left the street: the ball lies where it lay. */
@@ -66,8 +68,15 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
     s.rotation.set(x, y, 0);
     ball.add(s);
   }
-  const under = new THREE.Mesh(keep(new THREE.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })));
-  group.add(figs.group, ball, under);
+  const under = new THREE.Mesh(keep(new THREE.CircleGeometry(0.66, 18).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false })));
+  // (A make shakes the net: a second one, over the hung one, stretches down and swings back.)
+  const net = new THREE.Mesh(
+    keep(new THREE.CylinderGeometry(0.86, 0.55, 1.6, 12, 4, true).translate(0, -0.8, 0)),
+    keep(new THREE.MeshBasicMaterial({ color: o.night ? "#c9d2df" : "#ffffff", wireframe: true })),
+  );
+  net.visible = false;
+  let swished = -10, landed = -10, last: V | null = null;
+  group.add(figs.group, ball, under, net);
   const stride = strideOf(look);
   let state: State = { is: "lies" };
   let kid: [number, number] = [...HOME];
@@ -89,7 +98,7 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
     stand(kid[0] + (dx / far) * step, kid[1] + (dz / far) * step, turn, ran);
     return false;
   };
-  const lay = () => (ball.position.set(...RACK), ball.rotation.set(0, 0, 0));
+  const lay = () => (ball.position.set(...RACK), ball.rotation.set(0, 0, 0), under.position.set(RACK[0], 0.05, RACK[2]), (net.visible = false));
   /** Between his two hands, a little out toward what he faces. */
   const inHands = (ath: Athlete, heading: number, out: THREE.Vector3) => {
     const a = ath.palm(0, new THREE.Vector3()), b = ath.palm(1, new THREE.Vector3());
@@ -102,13 +111,16 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
     stand(HOME[0], HOME[1], 0, null);
     lay();
     said = null;
+    last = null;
   };
   reset();
-  const rimFor = (me: Me) => aim(me.x, me.z, Math.atan2(RIMS[0]![0] - me.x, RIMS[0]![2] - me.z));
-  const far = (me: Me) => Math.min(Math.hypot(me.x - RACK[0], me.z - RACK[2]), Math.hypot(me.x - RIMS[0]![0], me.z - RIMS[0]![2]));
+  // (The rim in front of him; with none there, the nearest, and he turns to it.)
+  const rimFor = (me: Me) => aim(me.x, me.z, me.heading) ?? [...RIMS].sort((a, b) => Math.hypot(a[0] - me.x, a[2] - me.z) - Math.hypot(b[0] - me.x, b[2] - me.z)).map((r) => aim(me.x, me.z, Math.atan2(r[0] - me.x, r[2] - me.z), [r]))[0] ?? null;
+  const far = (me: Me) => Math.min(...[RACK, ...RIMS].map((r) => Math.hypot(me.x - r[0], me.z - r[2])));
   return {
     group,
     kid: () => kid,
+    aimed: (t) => (state.is === "charge" || state.is === "rise" ? state.rim : t - landed < 0.7 ? last : null),
     holding: () => state.is === "held",
     still: () => state.is === "charge" || state.is === "rise",
     bar: (t) => (state.is === "charge" ? { at: meter(t - state.from), gold: gold(Math.hypot(state.rim[0] - ball.position.x, state.rim[2] - ball.position.z)) } : null),
@@ -159,6 +171,8 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
           const made = goesIn(state.bar, d), [ax, az] = [(state.rim[0] - state.from[0]) / d, (state.rim[2] - state.from[2]) / d];
           const short = state.bar < gold(d)[0];
           say(made ? "Bucket!" : short ? "Short!" : "Too long!", t);
+          [landed, last] = [t, state.rim];
+          if (made) ((swished = t), net.position.set(...state.rim));
           // Through the net it drops; off the iron it comes back, or carries over.
           const v: V = made ? [0, -7, 0] : short ? [-ax * 6, 5, -az * 6] : [ax * 7, 7, az * 7];
           state = { is: "loose", v, from: t, kid: false };
@@ -191,6 +205,12 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
       // The kid goes home when there is nothing to fetch.
       if ((state.is === "held" || state.is === "charge" || state.is === "rise") && Math.hypot(HOME[0] - kid[0], HOME[1] - kid[1]) > 0.3 && goes(HOME, dt, 0.2)) stand(kid[0], kid[1], Math.atan2(me.x - kid[0], me.z - kid[1]), null);
       under.position.set(ball.position.x, 0.05, ball.position.z);
+      const swing = t - swished;
+      net.visible = swing >= 0 && swing < 0.8;
+      if (net.visible) {
+        const shake = Math.sin(swing * 22) * (1 - swing / 0.8);
+        net.scale.set(1 - 0.18 * shake, 1 + 0.4 * Math.abs(shake), 1 - 0.18 * shake);
+      }
       return said;
     },
   };

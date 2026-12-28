@@ -46,12 +46,12 @@ export function looking(cam: THREE.PerspectiveCamera) {
   cam.updateMatrixWorld();
   look.setFromProjectionMatrix(both.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
 }
-/** A walker's steps, spared when he is far off: past 50 feet his limbs move every second picture, past 100 every third. (Where he is moves every picture.) */
+/** A walker's steps, spared when he is far off: past 40 feet his limbs move every third picture. (Where he is moves every picture.) */
 export function spared(step: (dt: number, speed: number) => void) {
   let [owed, n] = [0, 0];
   return (dt: number, speed: number, far: number) => {
     owed += dt;
-    if (++n < (far > 100 ? 3 : far > 50 ? 2 : 1)) return;
+    if (++n < (far > 40 ? 3 : 1)) return;
     step(owed, speed);
     [owed, n] = [0, 0];
   };

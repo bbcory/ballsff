@@ -252,6 +252,8 @@ export class Body {
       if (on || reach > 0) up = Math.min(up, reach);
     });
     up = Math.max(-0.05 * H, up);
+    // (Dribbling on a walk he stands up out of it, loose; low is for a run. As far as his legs reach.)
+    if (this.ball) up += 0.075 * H * (1 - smooth((v - 2.4) / 1.6));
     // (Down at once where a leg needs it, up in its own time.)
     this.lift = this.first ? up : this.lift + (up - this.lift) * Math.min(1, dt * (up < this.lift ? 30 : 14));
     if (Math.abs(this.lift) < 0.002 && slip[0]!.lengthSq() + slip[1]!.lengthSq() < 1e-5) return;

@@ -400,10 +400,11 @@ if (LIVE) {
     let here: (typeof now.street.doors)[number] | null = null;
     // The ball in the street: its button (held for a shot), the bar over it, and what is called.
     const act = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4);touch-action:none") as HTMLButtonElement;
-    const gauge = el("div", "right:max(18px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 76px);width:132px;height:16px;border-radius:8px;background:rgba(16,18,26,.86);overflow:hidden;display:none;pointer-events:none");
+    // (The bar stands beside him, placed each picture.)
+    const gauge = el("div", "left:0;top:0;width:16px;height:130px;border-radius:8px;background:rgba(16,18,26,.86);overflow:hidden;display:none;pointer-events:none");
     const [sweet, mark] = [document.createElement("div"), document.createElement("div")];
-    sweet.style.cssText = "position:absolute;top:0;bottom:0;background:#f0b84a";
-    mark.style.cssText = "position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff";
+    sweet.style.cssText = "position:absolute;left:0;right:0;background:#f0b84a";
+    mark.style.cssText = "position:absolute;left:0;right:0;height:4px;margin-bottom:-2px;background:#fff";
     gauge.append(sweet, mark);
     const call = el("div", "left:50%;top:max(58px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);padding:8px 14px;border-radius:12px;background:#fffdf6;color:#1b2740;font:800 16px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
     let clock = 0;
@@ -420,6 +421,9 @@ if (LIVE) {
       if (b) b.ball = false;
       act.style.display = gauge.style.display = call.style.display = "none";
     };
+    /** How far the picture has turned to the rim (0..1), and the rim it turns to. */
+    let turnedTo = 0, atRim: readonly [number, number, number] | null = null, aside = 6;
+    const besides = new THREE.Vector3();
     const playBall = (dt: number, t: number) => {
       const play = now.ball, body = u.hands?.();
       if (!play || !body) return void (act.style.display = gauge.style.display = call.style.display = "none");
@@ -431,8 +435,8 @@ if (LIVE) {
       const m = play.bar(t);
       gauge.style.display = m ? "block" : "none";
       if (m) {
-        Object.assign(sweet.style, { left: `${m.gold[0] * 100}%`, width: `${(m.gold[1] - m.gold[0]) * 100}%` });
-        mark.style.left = `${m.at * 100}%`;
+        Object.assign(sweet.style, { bottom: `${m.gold[0] * 100}%`, height: `${(m.gold[1] - m.gold[0]) * 100}%` });
+        mark.style.bottom = `${m.at * 100}%`;
       }
       if (call.textContent !== (words ?? "")) call.textContent = words ?? "";
       call.style.display = words ? "block" : "none";
@@ -570,8 +574,35 @@ if (LIVE) {
       const c = camOf(me.x, y, me.z, me.yaw, view.pitch, me.back, map.seat);
       me.eye = c.seen;
       if (Ht > W) c.to[1] -= 9.4;
+      // A shot: the picture turns calmly so that the rim, the ball and he are in it, once, and back after.
+      const rim = now.ball?.aimed(t) ?? null;
+      if (rim && (rim !== atRim || turnedTo < 0.02)) {
+        // (From the side of him where no pole or palm stands before the rim.)
+        atRim = rim;
+        const dx = rim[0] - me.x, dz = rim[2] - me.z, d = Math.hypot(dx, dz) || 1;
+        const clear = (s: number) => {
+          const ax = me.x - (dx / d) * 21 + (dz / d) * 6 * s, az = me.z - (dz / d) * 21 - (dx / d) * 6 * s, [bx, bz] = [rim[0] - ax, rim[2] - az];
+          return Math.min(...now.street.posts.map((p) => {
+            const u = Math.max(0, Math.min(1, ((p.x - ax) * bx + (p.z - az) * bz) / (bx * bx + bz * bz)));
+            return Math.hypot(p.x - ax - bx * u, p.z - az - bz * u);
+          }));
+        };
+        aside = clear(1) >= clear(-1) ? 6 : -6;
+      }
+      turnedTo += ((rim ? 1 : 0) - turnedTo) * Math.min(1, dt * 3);
+      if (turnedTo > 0.002 && atRim) {
+        const dx = atRim[0] - me.x, dz = atRim[2] - me.z, d = Math.hypot(dx, dz) || 1, k = turnedTo * turnedTo * (3 - 2 * turnedTo);
+        const from = [Math.min(25, Math.max(-22, me.x - (dx / d) * 21 + (dz / d) * aside)), y + 8, Math.min(40, me.z - (dz / d) * 21 - (dx / d) * aside)];
+        const to = [me.x + dx * 0.5, y + (Ht > W ? -1.4 : 8), me.z + dz * 0.5];
+        for (let i = 0; i < 3; i++) [c.from[i], c.to[i]] = [c.from[i]! + (from[i]! - c.from[i]!) * k, c.to[i]! + (to[i]! - c.to[i]!) * k];
+      }
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
+      if (gauge.style.display === "block") {
+        cam.updateMatrixWorld();
+        besides.set(me.x, y + 4, me.z).project(cam);
+        gauge.style.transform = `translate(${Math.min(window.innerWidth - 24, ((besides.x + 1) / 2) * window.innerWidth + 52)}px,${((1 - besides.y) / 2) * window.innerHeight - 90}px)`;
+      }
       const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
       if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
       // (Which street is the nearest from here.)
