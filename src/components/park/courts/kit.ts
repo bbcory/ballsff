@@ -477,7 +477,7 @@ export function sky(
         c += orbC * (smoothstep(1.0 - orbSize, 1.0 - orbSize * 0.82, a) + pow(max(a, 0.0), 24.0) * 0.35 + pow(max(a, 0.0), 4.0) * 0.12);
         ${o.clouds ? `vec2 at = vec2(atan(d.x, -d.z), d.y);
         for (int i = 0; i < 2; i++) {
-          vec2 e = at - (i == 0 ? vec2(-0.42, 0.34) : vec2(0.36, 0.27));
+          vec2 e = at - (i == 0 ? vec2(-0.1, 0.235) : vec2(0.2, 0.3));
           float b = min(min(length(e * vec2(1.0, 1.5)) - 0.055, length((e - vec2(0.07, -0.012)) * vec2(1.0, 1.5)) - 0.04), min(length((e + vec2(0.075, 0.014)) * vec2(1.0, 1.5)) - 0.036, length((e - vec2(0.0, -0.026)) * vec2(0.62, 2.6)) - 0.07));
           c = mix(c, mix(vec3(1.0, 0.76, 0.5), vec3(1.0, 0.96, 0.9), smoothstep(-0.03, 0.03, e.y)), smoothstep(0.004, -0.004, b) * 0.92);
         }` : ""}

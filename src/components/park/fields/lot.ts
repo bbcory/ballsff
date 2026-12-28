@@ -599,7 +599,10 @@ export function make(
           // (Wear: tires and feet have rubbed the field's paint thin in long patches.)
           float rub = smoothstep(0.52, 0.72, texture2D(uGrain, vFl.xz * vec2(0.006, 0.0022) + 0.2).r + stone * 0.12);
           vec3 tar = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(1.12, 1.04, 0.95) + 0.02, 0.18 + rub * 0.3 * (1.0 - chalk));
-          outgoingLight = min(tar * mix(warm, cool, shut) + vec3(0.085, 0.05, 0.004) * sun * (1.0 - shut), vec3(1.0, 0.94, 0.8)) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
+          float gold = sun * (1.0 - shut) * (1.0 - chalk);
+          // (Blue paint in yellow light goes gray: where the sun lies on it the stones themselves show warm.)
+          tar = mix(tar, dot(tar, vec3(0.3, 0.45, 0.25)) * vec3(1.42, 1.02, 0.62), gold * 0.5);
+          outgoingLight = min(tar * mix(warm, cool, shut) + vec3(0.09, 0.045, 0.0) * gold, vec3(1.0, 0.94, 0.8)) + vec3(0.5, 0.62, 0.8) * fr * wet * 0.35;
           outgoingLight = mix(outgoingLight, vec3(${DAY_HAZE.r.toFixed(3)}, ${DAY_HAZE.g.toFixed(3)}, ${DAY_HAZE.b.toFixed(3)}), 1.0 - exp(-out2 * 0.003));` : ""}
           // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
           // or on wet tar hardly showed).
