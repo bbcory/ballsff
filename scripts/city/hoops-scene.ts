@@ -114,7 +114,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   G.wall([10, 21, gz - 1.5], [-10, 21, gz - 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
   // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
-  const [ry, rr2] = [10, 0.95];
+  // (Higher than a rim is played at: walked under, it came down across the top of an upright picture.)
+  const [ry, rr2] = [13.5, 0.95];
   await rest();
   k.T.add(new THREE.TorusGeometry(rr2, 0.09, 6, 18).rotateX(R), col("#e8532a"), new THREE.Matrix4().makeTranslation(0, ry, gz));
   await rest();
@@ -528,6 +529,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
+  HOOPS_ST.parked = parkedOn("hoops");
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
@@ -888,6 +890,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
+  GYM_ST.parked = parkedOn("gym");
   takeSolids(p.group, GYM_ST);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   return p;
