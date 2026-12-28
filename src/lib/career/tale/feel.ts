@@ -50,7 +50,7 @@ const READ: readonly (readonly [Feel, RegExp, boolean?])[] = [
   ["thinking", /^(hm+m\b|hmm*[,.]|let me think\b|give me a (second|minute) to think|I don't know yet\b|I'd have to think)/i],
   ["laugh", /\b(ha ha|haha+|that's (so )?funny|I'm dying(?! to)|stop, you're killing me)\b/i],
   ["surprised", /^(wait, what|what\?!|no way\b|are you serious\?|you're kidding|hold on, what|oh my (god|gosh))|\?!/i],
-  ["sad", /\b(I miss (him|her|you|it|them)|passed away|died|funeral|I cried|I'm so sorry|they (cut|released) me|it's over)\b/i],
+  ["sad", /\b(I miss (him|her|you|it|them|home|dad|mom|(my|our) (dad|mom|mother|father|old man|grandma|grandpa|brother|sister|family|friends?))|passed away|died|funeral|I cried|I'm so sorry|they (cut|released) me|it's over)\b/i],
   ["annoyed", /\b(are you kidding me|don't you (ever|dare)|I'm not happy|I'm (so )?sick of|knock it off|cut it out|who did this|annoying)\b/i],
   ["worry", /\b(I'm (worried|scared|nervous)|I get (so |too )?nervous|please don't tell|what if (they|he|she|it|I)\b|are you (ok|okay|all right|hurt)\b|I don't trust|something's wrong|bad news)\b/i],
   ["smile", /^(oh, )?(hello|hi|hey)\b[^.?]*!|\b(congratulations|congrats|I'm (so )?proud of you|I'm so happy|good news|thank you|thanks|I love (it|this|that|you)|that's (great|wonderful|beautiful)|great news|we did it|you made it)\b/i, true],

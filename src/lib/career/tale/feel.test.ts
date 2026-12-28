@@ -10,6 +10,8 @@ describe("what a face shows", () => {
     expect(feelOf("Oh, hello! I brought you a towel.")).toBe("smile");
     expect(feelOf("Wait, what?")).toBe("surprised");
     expect(feelOf("I miss him.")).toBe("sad");
+    expect(feelOf("I miss my dad. He would have loved this.")).toBe("sad");
+    expect(feelOf("I miss my free throws.")).not.toBe("sad");
     expect(feelOf("Are you okay?")).toBe("worry");
   });
   it("shows nothing rather than the wrong face", () => {
