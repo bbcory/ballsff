@@ -70,7 +70,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const WARM = c3(2.6, 1.7, 0.85);
   const COOL = c3(1.5, 1.7, 2.0);
   const lamps: Lamp[] = [
-    { at: [-11.2, 12.4, -6], c: WARM.clone().multiplyScalar(1.25), r: 15 },
+    { at: [-11.2, 12.4, 4], c: WARM.clone().multiplyScalar(1.25), r: 15 },
     { at: [11.2, 12.4, -46], c: WARM.clone().multiplyScalar(1.1), r: 15 },
     { at: [-11.2, 12.4, -130], c: WARM.clone(), r: 15 },
     { at: [11.2, 12.4, -165], c: WARM.clone(), r: 15 },
@@ -107,11 +107,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const tube = (x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) =>
     T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), c, at(x, (y0 + y1) / 2, z), more);
   const up = new THREE.Vector3(0, 1, 0);
-  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r) => {
+  const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color) => {
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1));
-    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m);
+    T.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), c, m, glow ? { glow } : {});
   };
   const ball = (x: number, y: number, z: number, r: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}, fine = 1) => T.add(new THREE.IcosahedronGeometry(r, fine), c, at(x, y, z), more);
   /** Something solid that stands in the sun's way, and throws a shadow on the ground. */
@@ -1134,6 +1134,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
         casters,
         lamps,
         spills: [
+          // (Under each lamp a warm pool, and one where a string of bulbs crosses the road: he walks from light to light.)
+          { at: [-8.5, 4], rx: 15, rz: 13, c: c3(2.3, 1.42, 0.62) },
+          { at: [8.5, -46], rx: 15, rz: 13, c: c3(2.3, 1.42, 0.62) },
+          { at: [-1, -22], rx: 14, rz: 9, c: c3(1.35, 0.84, 0.37) },
+          { at: [-3, -66], rx: 15, rz: 9, c: c3(1.35, 0.84, 0.37) },
           { at: [-20, 12], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, -8], rx: 9, rz: 9, c: c3(1.33, 0.98, 0.56) },
           { at: [-20, 2], rx: 7, rz: 6, c: c3(1.19, 0.91, 0.56) },

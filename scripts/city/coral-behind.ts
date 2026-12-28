@@ -20,12 +20,16 @@ export function behind(k: BehindKit): void {
   // (Dice of its own: nobody else's street changes by it.)
   const rnd = roll(7719), c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, more: Parameters<Twin["add"]>[3] = {}) => k.T.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), more);
-  const tints = [c3(1.0, 0.95, 0.95), c3(1.25, 1.35, 1.4), c3(0.95, 0.8, 0.78), c3(0.72, 1.0, 1.25)], roofs = ["#a5533c", "#8a5a44", "#4a4f58", "#b86a4e"];
+  const tints = [c3(1.0, 0.95, 0.95), c3(1.25, 1.35, 1.4), c3(0.95, 0.8, 0.78), c3(0.72, 1.0, 1.25), c3(1.5, 1.3, 1.15), c3(0.6, 1.15, 1.2)], roofs = ["#a5533c", "#8a5a44", "#4a4f58", "#b86a4e"];
   for (const [z, x0, x1, wide, low, high] of [[BEHIND_FROM, -330, 330, 44, 24, 42], [270, -560, 560, 62, 44, 72], [430, -860, 860, 88, 62, 104]] as const)
     for (let x = x0 + rnd() * 20, i = 0; x < x1; i++) {
-      const w = wide * (0.7 + rnd() * 0.6), h = low + (high - low) * rnd(), deep = w * 0.7, tint = tints[Math.floor(rnd() * 4)]!;
+      const w = wide * (0.7 + rnd() * 0.6), h = low + (high - low) * rnd() ** 1.4 * (rnd() < 0.12 ? 1.7 : 1), deep = w * 0.7, tint = tints[(i * 5 + Math.floor(rnd() * 3)) % 6]!;
+      // (Another part of the picture for each, so big windows stand beside small ones; and here and there a wall without any.)
+      const part = (uv: UV): UV => { const w9 = 0.45 + 0.55 * rnd(), u = rnd() * (1 - w9); return [uv[0] + (uv[2] - uv[0]) * u, uv[1], uv[0] + (uv[2] - uv[0]) * (u + w9), uv[1] + (uv[3] - uv[1]) * (0.5 + 0.5 * rnd())]; };
+      const bare = rnd() < 0.22;
       // (They look toward the street: from right to left as one stands before them.)
-      k.F.wall([x + w, 0, z], [x, 0, z], h, k.farBlock[i % k.farBlock.length]!, { cell: 60, k: 0.6, glow: c3(4.2, 2.7, 1.2), tint });
+      if (bare) box(x, x + w, 0, h, z - 0.2, z + 0.6, col(["#e6c9a8", "#c9d6d8", "#d8a48c"][i % 3]!).multiplyScalar(0.62));
+      else k.F.wall([x + w, 0, z], [x, 0, z], h, part(k.farBlock[i % k.farBlock.length]!), { cell: 60, k: 0.6, glow: c3(4.2, 2.7, 1.2), tint });
       k.F.wall([x, 0, z], [x, 0, z + deep], h, k.farBlock[(i + 1) % k.farBlock.length]!, { cell: 60, k: 0.6, glow: c3(3, 1.9, 0.85), tint: tint.clone().multiplyScalar(0.86) });
       k.F.wall([x + w, 0, z + deep], [x + w, 0, z], h, k.farBlock[(i + 1) % k.farBlock.length]!, { cell: 60, k: 0.6, glow: c3(3, 1.9, 0.85), tint: tint.clone().multiplyScalar(0.86) });
       box(x - 1.5, x + w + 1.5, h, h + 3, z - 1.5, z + deep, col(roofs[Math.floor(rnd() * 4)]!));
