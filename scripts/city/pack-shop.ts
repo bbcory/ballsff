@@ -161,6 +161,8 @@ export function packShop(host: HTMLElement): () => void {
     r.dispose();
     // (Handed back at once: a phone runs out after a few, and the street wants its own back.)
     r.forceContextLoss();
+    // (Its full size goes too: something may go on pointing at the lost picture.)
+    canvas.width = canvas.height = 1;
     canvas.remove();
   };
 }
