@@ -58,10 +58,10 @@ export const NAME_MOMENTS: Moment[] = [
   }),
   scene("awning", "up", "talk", "between", town("stand", ["summer", "open", "turn"]), atHome, {
     place: "home",
-    lines: [narr("Your name's not on a sandwich anymore. It's on the whole awning."), lou("The sandwich got too small for it. People kept ordering two."), lou("So I put the price up. That's on account of you, too.")],
+    lines: [narr("Don't look up. All right, look up. I put your name on the awning."), lou("People kept ordering two of your sandwich, so what was I supposed to do?"), lou("Oh, and it's a dollar more now. That's your fault.")],
     choices: [
       pick("down", "\"Lou, take it down.\"", [lou("I can't, it's sewn on.")], [near(1, LOU)]),
-      pick("free", "\"So do I eat free now?\"", [lou("You pay exact change, like always.")], [rate(1, LOU)]),
+      pick("free", "\"So do I eat free now?\"", [lou("You? You still pay, and I want exact change.")], [rate(1, LOU)]),
       pick("good", "\"Looks good up there, Lou.\"", [narr("Lou looks up at it for a while."), lou("Yeah. It does.")], [near(2, LOU)]),
     ],
   }),
@@ -198,7 +198,7 @@ export const NAME_MOMENTS: Moment[] = [
   scene("four", "minutes", "faceoff", "before-game", part("end", { day: true, chapter: ["name", "turn", "again"] }), all(lateGame, any(sunnyHere, dellHere)), {
     place: "locker", must: true, do: [door("note:They're in the corner")],
     lines: [
-      narr("The whole room's quiet except for one guy."), dez("Young man, everybody in this room is going to give you the ball. And that is exactly what's wrong with them.", (n) => chair(n).dez === "coach" && dezNear(n)),
+      narr("The whole room's quiet except for one guy."), dez("Young man, they're all going to hand you the ball and stand there. Make somebody else shoot one.", (n) => chair(n).dez === "coach" && dezNear(n)),
       ...first("who", sunny("I'm over in the corner. I'm always in the corner. I put it on my taxes.", sunnyHere), dell(echo("I'll be in the corner."))),
     ],
   }),
@@ -217,7 +217,7 @@ export const NAME_MOMENTS: Moment[] = [
     place: "locker", end: "lost", must: true,
     lines: [
       ...first("how",
-        dez("That was the right pass. It's not gonna feel like it till about August.", (n) => dezNear(n) && close10(n) && stat(n, "nkLast") + stat(n, "dlLast") > 0),
+        dez("That was the right pass. I know it doesn't feel like it. It was.", (n) => dezNear(n) && close10(n) && stat(n, "nkLast") + stat(n, "dlLast") > 0),
         par("I've got food. That's all I'm saying. There's food when you come.")),
     ],
   }),
@@ -228,7 +228,7 @@ export const NAME_MOMENTS: Moment[] = [
     choices: [
       pick("yes", "\"Yeah, I do.\"", [narr("Lou makes it without saying a thing, and sets two of them down on the paper.")], [near(2, LOU)]),
       pick("sit", "\"Come sit with me.\"", [narr("Lou flips the sign to closed. You've never even seen the back of it before.")], [near(3, LOU)]),
-      pick("watch", "\"So did you watch?\"", [lou("I had fish going."), narr("He had that radio in the fryer room all night. Everybody knows.")], [near(1, LOU)]),
+      pick("watch", "\"So did you watch?\"", [lou("Some of it. I had fish going."), narr("He had that radio in the fryer room all night. Everybody knows.")], [near(1, LOU)]),
     ],
   }),
   scene("tie", "all-along", "talk", "between", person(QUADE, "end"), all(any(season, over), thisYear("title", "mvp", "allstar", "allpro")), {
