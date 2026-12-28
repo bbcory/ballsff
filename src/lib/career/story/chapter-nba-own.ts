@@ -72,7 +72,8 @@ export const NBA_OWN_CHAPTER: Scene[] = [
     choices: [
       { id: "in", t: "We could go in.", then: [{ who: "parent", t: "In a minute. In there it turns into laundry and dinner." }], do: [{ rel: "parent", by: 10 }] },
       { id: "again", t: "Ask me again what he said.", then: [{ who: "narrator", t: "You tell it again from the start. It's better the second time." }], do: [{ rel: "parent", by: 9 }] },
-      { id: "one", t: "It's one school.", then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "one", t: "It's one school.", if: [{ any: [{ noFlag: "sight" }, { count: "offer", lte: 1 }] }], then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
+      { id: "letter", t: "It's one letter.", if: [{ flag: "sight" }, { count: "offer", gte: 2 }], then: [{ who: "parent", t: "It's one more than this car has ever had in it." }], do: [{ rel: "parent", by: -2 }, { persona: "loud", by: 4 }] },
     ],
   },
   {
