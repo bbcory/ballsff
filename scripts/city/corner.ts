@@ -103,7 +103,7 @@ interface Stand {
   /** The size and the framing for the screen as it is now (wide or upright). */
   frame(): void;
   /** Walking: the player put somewhere and turned, a step taken at a speed (feet a second); where the camera stands; who else stands about. */
-  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** His body as it is drawn now (for his steps). */ body?(): Treader; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
+  you?: { at: [number, number, number, number]; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; dress(): Promise<void>; /** His body as it is drawn now (for his steps). */ body?(): Treader; /** Who moves him (street-ball-play.ts). */ hands?(): Body; /** Into this street, or another of the town. */ into(s: THREE.Scene): void };
   /** `near`: nothing nearer to the camera than this is drawn (feet). */
   view(from: [number, number, number], to: [number, number, number], fov?: number, near?: number): void;
   /** Where a place in the world is on the screen (dots), or null when it is not in the picture. */
@@ -244,6 +244,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         you = {
           into: (s) => void (home = s).add(ath.root, dark),
           body: () => ath,
+          hands: () => body,
           at: [x, y, z, turn],
           put(px, py, pz, heading) {
             ath.root.position.set(px, py, pz);

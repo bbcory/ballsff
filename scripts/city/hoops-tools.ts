@@ -232,6 +232,8 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
 export type Tools = ReturnType<typeof tools>;
 
 export interface Place {
+  /** The street's light on people. */
+  light: PeopleLight;
   group: THREE.Group;
   lights: THREE.Object3D[];
   tick(t: number): void;
@@ -390,6 +392,8 @@ export async function finishPlace(k: Tools, o: {
     stood,
     about,
     walkers: () => goers.at(),
+    /** The street's light on people, for whoever is added to it (street-ball-play.ts). */
+    light: lit(0),
     counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
       u.t.value = t;

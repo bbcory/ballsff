@@ -24,6 +24,7 @@ import { backOf, camOf, youWalk, turned } from "./you-walk";
 import { FULL, NEAR } from "./people";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
 import { Body } from "./you-body";
+import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
 import { touching } from "./strollers";
 
@@ -93,7 +94,10 @@ async function stand(id: Id, rest?: () => Promise<void>) {
     } catch (e) {
       tell("the people: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
-  return { id, scene, place, movers, street, rings, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+  // A ball to play with, by the arch (only for somebody who can walk to it).
+  const ball = id === "street" && WALK ? streetBall({ light: place.light, keep: own, night }) : null;
+  if (ball) scene.add(ball.group);
+  return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
     gone: () => trash.forEach((o) => ((o as { isMaterial?: boolean }).isMaterial ? undefined : o.dispose())) };
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
@@ -113,10 +117,10 @@ Object.assign(stats, now.place.counts);
 
 const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
 
-let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void } | null = null;
+let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; hands?(): Body | undefined } | null = null;
 // The player in front, as on the first corner. (In one town with it: the very same one, in what he has on.)
 const his = town.on ? town.you?.() : null;
-if (his) you = { at: [view.you[0], view.you[2], view.you[3]], into: (s) => town.you?.()?.into(s), put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a) };
+if (his) you = { at: [view.you[0], view.you[2], view.you[3]], into: (s) => town.you?.()?.into(s), put: (...a) => town.you?.()?.put(...a), step: (...a) => town.you?.()?.step(...a), hands: () => town.you?.()?.hands?.() };
 else if (q.get("man") !== "0")
   try {
     const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
@@ -149,6 +153,7 @@ else if (q.get("man") !== "0")
         dark.position.set(px, py + 0.06, pz);
       },
       step: (dt, speed) => body.step(dt, speed),
+      hands: () => body,
     };
   } catch (e) {
     tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -374,6 +379,7 @@ if (LIVE) {
     const corner = (to: (typeof now.street.exits)[number]) => {
       if (turning) return;
       turning = true;
+      drop();
       blink.style.opacity = "1";
       setTimeout(async () => {
         // (Not standing yet, for somebody who ran: it stays dark until it does.)
@@ -392,6 +398,45 @@ if (LIVE) {
       }, 150);
     };
     let here: (typeof now.street.doors)[number] | null = null;
+    // The ball in the street: its button (held for a shot), the bar over it, and what is called.
+    const act = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4);touch-action:none") as HTMLButtonElement;
+    const gauge = el("div", "right:max(18px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 76px);width:132px;height:16px;border-radius:8px;background:rgba(16,18,26,.86);overflow:hidden;display:none;pointer-events:none");
+    const [sweet, mark] = [document.createElement("div"), document.createElement("div")];
+    sweet.style.cssText = "position:absolute;top:0;bottom:0;background:#f0b84a";
+    mark.style.cssText = "position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff";
+    gauge.append(sweet, mark);
+    const call = el("div", "left:50%;top:max(58px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);padding:8px 14px;border-radius:12px;background:#fffdf6;color:#1b2740;font:800 16px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+    let clock = 0;
+    act.onpointerdown = (e) => {
+      e.preventDefault();
+      act.setPointerCapture(e.pointerId);
+      now.ball?.down(me, clock);
+    };
+    act.onpointerup = act.onpointercancel = () => now.ball?.up(me, clock);
+    /** Off this street, or into the Cage: the ball is put back. */
+    const drop = () => {
+      now.ball?.reset();
+      const b = u.hands?.();
+      if (b) b.ball = false;
+      act.style.display = gauge.style.display = call.style.display = "none";
+    };
+    const playBall = (dt: number, t: number) => {
+      const play = now.ball, body = u.hands?.();
+      if (!play || !body) return void (act.style.display = gauge.style.display = call.style.display = "none");
+      const words = play.tick(me, t, dt, body.ath);
+      body.ball = play.holding();
+      const can = inside ? null : play.offers(me);
+      if (act.textContent !== (can ?? "")) act.textContent = can ?? "";
+      act.style.display = can ? "block" : "none";
+      const m = play.bar(t);
+      gauge.style.display = m ? "block" : "none";
+      if (m) {
+        Object.assign(sweet.style, { left: `${m.gold[0] * 100}%`, width: `${(m.gold[1] - m.gold[0]) * 100}%` });
+        mark.style.left = `${m.at * 100}%`;
+      }
+      if (call.textContent !== (words ?? "")) call.textContent = words ?? "";
+      call.style.display = words ? "block" : "none";
+    };
     /** The Cage's game files, asked for as he comes near (hoops-warm.ts). */
     let asked = false;
     const warm = (far: number) => {
@@ -402,6 +447,7 @@ if (LIVE) {
     // Coral Street, past the top of this one: out there, and in again from there.
     let way = "";
     const leave = () => {
+      drop();
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
@@ -452,6 +498,7 @@ if (LIVE) {
       const at = here;
       if (inside || !at) return;
       inside = true;
+      drop();
       within(true);
       hand.release();
       enter.style.display = sign.style.display = "none";
@@ -494,9 +541,11 @@ if (LIVE) {
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
       const view = hand.view(dt);
       me.yaw = view.yaw;
-      const want = turning ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
+      clock = t;
+      const want = turning || now.ball?.still() ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
       const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
       const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+      if (now.ball) others.push({ name: "the kid", x: now.ball.kid()[0], z: now.ball.kid()[1], r: 0.6 });
       now.place.about.may = (x, z) => map.free(x, z);
       const all = [...others, ...walkers.filter((w) => !touching(w, me))];
       let went = 0;
@@ -513,6 +562,7 @@ if (LIVE) {
       const y = now.street.y(me.x, me.z);
       u.put(me.x, y, me.z, me.heading);
       u.step(dt, went);
+      playBall(dt, t);
       him(me.x, y, me.z);
       ghostAt(me.x, y, me.z);
       const wants = backOf(me.x, me.z, me.yaw, map.seat);
