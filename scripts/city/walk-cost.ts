@@ -67,6 +67,28 @@ const measure = async (name: string) => { await Bun.sleep(1500); await clear(); 
 console.log(`${hour}, processor ${slower} times slower`);
 await measure("start, standing");
 console.log("  scenes: " + (await things()));
+// "parts": on Coral Street after walking up a little, each part of a picture timed on its own (corner.ts `live.parts`).
+if (profile === "parts") {
+  await Bun.sleep(20000); await to(0, -20, 9000); await Bun.sleep(8000);
+  console.log(await js("JSON.stringify(live.parts(150))"));
+  ws.close(); chrome.kill(); stop(); process.exit(0);
+}
+// "standing": only the pictures of standing on Coral Street, after everything has arrived, by function.
+if (profile === "standing") {
+  await Bun.sleep(20000); await to(0, -20, 9000); await Bun.sleep(8000);
+  await call("Profiler.enable"); await call("Profiler.setSamplingInterval", { interval: 300 }); await call("Profiler.start"); await clear(); await Bun.sleep(8000); await say("standing on Coral Street");
+  const p = (await call("Profiler.stop")).profile;
+  const self = new Map<number, number>();
+  p.samples.forEach((s: number, i: number) => self.set(s, (self.get(s) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
+  const kids = new Map<number, any>(p.nodes.map((n: any) => [n.id, n])), whole = new Map<string, number>(), by = new Map<string, number>();
+  const name = (n: any) => `${n.callFrame.functionName || "(no name)"} ${n.callFrame.url.split("/").pop()}:${n.callFrame.lineNumber + 1}`;
+  for (const n of p.nodes) by.set(name(n), (by.get(name(n)) ?? 0) + (self.get(n.id) ?? 0));
+  const down = (n: any, above: Set<string>): number => { const k = name(n), fresh = !above.has(k), set = fresh ? new Set(above).add(k) : above; const t = (self.get(n.id) ?? 0) + (n.children ?? []).reduce((s: number, c: number) => s + down(kids.get(c), set), 0); if (fresh) whole.set(k, (whole.get(k) ?? 0) + t); return t; };
+  down(p.nodes[0], new Set());
+  const list = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 34).map(([k, v]) => `    ${v.toFixed(0).padStart(6)}  ${k}`).join("\n");
+  console.log("  with all they call (ms of 8000):\n" + list(whole) + "\n  itself:\n" + list(by));
+  ws.close(); chrome.kill(); stop(); process.exit(0);
+}
 if (profile) { await call("Profiler.enable"); await call("Profiler.setSamplingInterval", { interval: 500 }); await call("Profiler.start"); }
 await clear(); await to(0, -40, 9000); await say("walking Coral Street");
 if (profile) {

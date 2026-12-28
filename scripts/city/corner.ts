@@ -23,8 +23,9 @@ import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps
 import { dripRoom } from "./drip-room";
 import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
-import { cityYou } from "./city-you";
+import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
+import { TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { nightAt } from "./hour";
 import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
@@ -33,6 +34,7 @@ import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
+import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
@@ -48,8 +50,9 @@ import { Loop, touching } from "./strollers";
 import { him, says as saysNow } from "./notice";
 import { CAM, OUT_VIEW, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turnTo, walk, type Post, type Room } from "./walk-map";
 import { MORE } from "./crowd-full";
+import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
-import { inSight, looking, Shades } from "./fewer";
+import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
 
@@ -91,6 +94,8 @@ const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).t
 town.mark("light for the players");
 Object.assign(town, { r, env });
 
+/** The player he made, as Park knows them. */
+let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
 let barber: { hair: string; beard: string } | null = null;
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
@@ -154,7 +159,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const breathe = () => new Promise<void>((ok) => void requestAnimationFrame(() => ok()));
   const waits = town.on && !rest, jobs: ((rest: () => Promise<void>) => Promise<void>)[] = [];
   const makeHim = async () => {
-    const own = await cityYou();
+    own = await cityYou();
     // (The closet's clothes: what they wear in Park.)
     wear = own.wear;
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
@@ -174,6 +179,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
         a.finish(d, 1 / 60, i === 0);
       }
+      coat(a.root);
       return [a, m] as const;
     };
     return { dressed, d };
@@ -285,13 +291,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // The shop's keeper is dressed here, before anybody is painted: clothes that turn up later make a second shader of the people's (2.4 s).
   const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
   const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
+  const walking3 = () => place.swaps.map((q) => fullOf(q.look, night, q.box));
   const eight = async (rest?: () => Promise<void>) => {
     home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day)).concat(fit);
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -310,7 +317,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, walks: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
         keep({ dispose: one.gone });
         const [x, y, z, turn] = spot;
-        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" ? y : 1.7) - one.seat : y, z);
+        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" || p.id.startsWith("city-chair") ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
         ghostly(one.ath.root);
@@ -360,11 +367,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
               },
             }, night);
           }
+          const step = spared(one.step);
           movers.push((t, dt) => {
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
             one.ath.root.rotation.y = way;
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, speed);
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE) {
@@ -387,6 +395,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           });
         }
       }
+      // Whoever plain comes near is made in full (near-far.ts).
+      if (LIVE) movers.push(await nearFar(place.swaps, night, (o) => void keep(o), street, () => cam, rest));
       stats["four"] = "there";
     } catch (e) {
       tell("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -395,7 +405,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
-    // (Nobody sits before a bar: twelve seconds in, the town opens with whoever is made, and the others come when they are.)
+    // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
     await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
@@ -550,6 +560,8 @@ setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num
 // (&rain=1: it rains and goes on raining.)
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
 let now = await stand(daylight.n.value > 0.5);
+/** A scene of his career that waits on this street, and its mark over the door (tale-town.ts). */
+let tale: TaleTown = { scene: null, soap: false }, mark: TaleMark | null = null;
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -637,6 +649,7 @@ if (LIVE) {
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
     const gone = Math.max(0, t - was), dt = Math.min(0.1, gone);
     now.move(t, dt);
+    if (mark) (mark.into(now.scene), mark.step(t));
     was = t;
     if (walking) {
       // (He goes by the clock however far apart the pictures come, in steps no wall can be walked through. Not after the page has slept.)
@@ -656,6 +669,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let hand: You | null = null;
   const round = { side: 0 };
   const sign = document.createElement("div");
+  /** The timer that takes the sign away again. */
+  let told = 0;
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
@@ -724,11 +739,14 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     }
     if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scene?.room === door ? `${door} · ${tale.scene.line}` : `${door} · walk in, or tap`) : on;
       // (A door's sign is also its handle: a tap goes in.)
       sign.style.pointerEvents = door ? "auto" : "none";
       sign.onclick = () => door && enter(door);
       sign.style.opacity = door || on ? "1" : "0";
+      // (Where the street goes on is said for three seconds and goes: a door's sign stays.)
+      clearTimeout(told);
+      if (!door && on) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
     const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
@@ -757,7 +775,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     homing = false;
   };
   /** A tap (no drag) on something in his place says what it is. */
-  let downAt: [number, number, number] | null = null, told = 0;
+  let downAt: [number, number, number] | null = null;
   cv.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY, e.timeStamp]));
   cv.addEventListener("pointerup", (e) => {
     const d = downAt;
@@ -776,6 +794,15 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
    * it; its Out or Back button shuts it and he stands outside the door, facing the street.
    */
   let away = false;
+  // (A scene of his career that waits behind a door of this street: read again each time he comes out.)
+  const tales = async () => {
+    tale = await taleTown();
+    mark?.gone();
+    mark = tale.scene ? new TaleMark(tale.scene.room) : null;
+    // (He may stand at that door: its sign is written anew.)
+    me.door = null;
+  };
+  void tales();
   const visit = (room: Room) => {
     if (away) return;
     away = true;
@@ -805,6 +832,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         await now.you?.dress();
       }
       town.back?.();
+      if (room === "FRESH CUTS") void tales();
       sound.room(null);
       const [x, z, heading] = ROOMS[room];
       Object.assign(me, { x, z, heading, yaw: OUT_VIEW, back: CAM.back, door: null, wait: true });
@@ -823,7 +851,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const opened = (s: () => void) => (away ? (shut = s) : s());
       if (room === "PACK DAY") shut = packDay(host, () => void back());
       else if (room === "THE SHOE WALL") void shoeWallRoom(host, (w) => void back(w), { night: now.night, own: wear }).then(opened, failed);
-      else void freshCuts(host, (c) => void back(c), barber ?? {}).then(opened, failed);
+      else {
+        const waits = tale.scene?.room === room ? tale.scene : null;
+        void freshCuts(host, (c) => void back(c), barber ?? {}, { tale: waits && { show: waits.show, said: (pick) => answered(waits, pick) }, soap: tale.soap, own: { look: own?.look, wear } }).then(opened, failed);
+      }
     } catch (e) {
       failed(e);
     }
@@ -833,6 +864,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const heard: Record<string, Heard> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
+  const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
   const talk = (t: number) => {
     const at = me.home ? [] : me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
@@ -875,7 +907,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
       }
       b.style.display = "block";
-      const [bx, by] = placed(p[0], p[1], b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+      // (Measured once for what it says and how wide the screen is: asking every picture makes the page lay itself out again.)
+      let size = sizes.get(b);
+      if (!size || size[2] !== key || size[3] !== window.innerWidth) sizes.set(b, (size = [b.offsetWidth, b.offsetHeight, key, window.innerWidth]));
+      const [bx, by] = placed(p[0], p[1], size[0], size[1], window.innerWidth, window.innerHeight);
       b.style.left = `${bx}px`;
       b.style.top = `${by}px`;
     }
@@ -1011,6 +1046,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();
+      // (And nothing of this street's stays written over the other one.)
+      [sign.style.opacity, me.way, me.door] = ["0", "", null];
       [last, was] = [0, hour()];
       return void requestAnimationFrame(step);
     }

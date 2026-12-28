@@ -41,6 +41,19 @@ describe("the other phone's field is still loading", () => {
     expect(at).toBeGreaterThanOrEqual(DARK.most);
     expect(at).toBeLessThan(DARK.most + 400);
   });
+  it("a phone drops the picture in the middle of the game: waited for again, three times in one game at the most", () => {
+    const f = new BothFields(0), far = new DarkWait();
+    f.here = true;
+    far.heard(0), far.heard(3000);
+    const waited: boolean[] = [];
+    for (const t of [200_000, 400_000, 600_000]) {
+      f.gone(t), far.heard(t);
+      waited.push(f.stands(t + 100), far.waits(t + 100));
+      expect(f.stands(t + DARK.most)).toBe(false);
+      f.here = true;
+    }
+    expect(waited).toEqual([true, true, true, true, false, false]);
+  });
   it("this phone's own field never comes: after a minute the game goes on here as well", () => {
     const f = new BothFields(5000);
     expect([f.stands(6000), f.stands(5000 + DARK.most)]).toEqual([true, false]);

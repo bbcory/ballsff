@@ -572,3 +572,30 @@ describe("career football: one down, graded on his own job", () => {
     expect(seen).toEqual([first, second, first]);
   }, 60_000);
 });
+
+describe("career football: what the game tells the story", () => {
+  it("a quarterback: whom he threw to and what was caught, and the target; nothing without the arcade", () => {
+    const a = ask("QB", "full", 21, { aim: { stat: "pyd", min: 1 } });
+    expect(play(a).r.story).toBeUndefined();
+    const s = new CareerSession(a);
+    s.arcade = [0, 0];
+    const thumb = makeRng(a.seed + 99);
+    const thrown = new Map<string, number>();
+    let caught = 0;
+    for (let b = s.next(), n = 0; b && n < 400; b = s.next(), n++) {
+      const rep = autoDown(b.down, 0.7, thumb);
+      const r = rep.result;
+      if ((r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== "me-1") {
+        thrown.set(r.target, (thrown.get(r.target) ?? 0) + 1);
+        if (r.kind === "pass") caught++;
+      }
+      s.done(rep);
+    }
+    const story = s.result().story!;
+    expect(story.threw!.length).toBeGreaterThan(0);
+    expect(story.threw!.reduce((t, x) => t + x.caught, 0)).toBe(caught);
+    expect(story.threw!.reduce((t, x) => t + x.passes, 0)).toBe([...thrown.values()].reduce((t, x) => t + x, 0));
+    expect(story.threw!.every((x) => x.name)).toBe(true);
+    expect(story.aim).toBe(true);
+  });
+});

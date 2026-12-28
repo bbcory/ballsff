@@ -122,6 +122,8 @@ export interface PreState {
   met?: number[];
   says: number;
   work: number[];
+  /** The score of his last private workout. */
+  lastWork?: number;
   worked: number;
   tv: Record<number, number>;
   show?: number;
@@ -238,3 +240,6 @@ export class Log {
     if (!this.notes.includes(t)) this.notes.push(t);
   }
 }
+
+/** The two the new story names on every screen, in a career that has its chapters: the coach of the team that takes him, and his agent. */
+export const CHAPTER_COACH = "Coach Renner", CHAPTER_AGENT = "Vance";

@@ -47,24 +47,24 @@ export function setWeather(w: Weather): void {
 
 // ── the ground ─────────────────────────────────────────────────────────────
 /** Both streets' ground shaders know the wet: a darker road and pavement with the sky or the lamps in it, puddles in the low places, rings where drops fall. */
-export const WET = { fall: weather.fall, soak: weather.soak, wt: weather.t };
+export const WET = { uFall: weather.fall, uSoak: weather.soak, wt: weather.t };
 export function wetted(shader: string): string {
   const put = (s: string, before: string, code: string) => {
     if (!s.includes(before)) throw new Error("rain.ts: the ground has changed: " + before);
     return s.replace(before, () => code + before);
   };
-  let s = "uniform float fall; uniform float soak; uniform float wt;\n" + shader;
-  s = put(s, "vec3 night = c *", `if (soak > 0.001) {
-          float low = smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)), soaked = soak * (road + 0.55 * stone + 0.4 * wood);
+  let s = "uniform float uFall; uniform float uSoak; uniform float wt;\n" + shader;
+  s = put(s, "vec3 night = c *", `if (uSoak > 0.001) {
+          float low = smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)), soaked = uSoak * (road + 0.55 * stone + 0.4 * wood);
           day = day * (1.0 - 0.34 * soaked) + hazeDay * soaked * graze * (0.12 + 0.5 * low);
           wet = max(wet, soaked * (0.95 + 1.15 * low) * (0.8 + 0.3 * g1));
         }
         `);
-  return put(s, "float far = max(length(vW.xz)", `if (fall > 0.01 && d < 60.0) {
+  return put(s, "float far = max(length(vW.xz)", `if (uFall > 0.01 && d < 60.0) {
           vec2 p = vW.xz * 1.25, cell = floor(p);
           float r = h2(cell + 0.5), ph = fract(wt * 1.5 + r * 7.0), turn = floor(wt * 1.5 + r * 7.0);
           vec2 at = fract(p) - 0.5 - (vec2(h2(cell + turn + 3.1), h2(cell + turn + 7.7)) - 0.5) * 0.5;
-          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * fall * step(0.35, h2(cell + turn)) * (1.0 - smoothstep(14.0, 50.0, d));
+          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * uFall * step(0.35, h2(cell + turn)) * (1.0 - smoothstep(14.0, 50.0, d));
           col += ring * 0.32 * mix(hazeDay * 0.55, vec3(0.05, 0.065, 0.1) + pools * 0.3, n);
         }
         `);

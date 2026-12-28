@@ -329,5 +329,17 @@ export class CityFigures {
     const b = this.body[i];
     if (b) b.z = y;
   }
+  /** Where he is now (the walking shape only), and putting him out of the picture while somebody in full stands there (near-far.ts). */
+  where(i: number): { x: number; y: number; z: number; turn: number } {
+    const [a, b] = [this.at[i]!, this.body[i]!];
+    return { x: a.x, y: b.z, z: a.y, turn: a.z };
+  }
+  private width: number[] = [];
+  hide(i: number, on: boolean) {
+    const b = this.body[i];
+    if (!b) return;
+    this.width[i] ??= b.x;
+    b.x = on ? 0 : this.width[i]!;
+  }
   tick(_t: number, _loud: number, _hush: number) {}
 }

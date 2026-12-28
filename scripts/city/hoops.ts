@@ -496,7 +496,11 @@ if (LIVE) {
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
       const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
-      if (on !== way) [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
+      if (on !== way) {
+        [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
+        // (Said for three seconds: a door's words, written since, stay.)
+        if (on) setTimeout(() => sign.textContent === on && (sign.style.display = "none"), 3000);
+      }
       // (Which street is the nearest from here.)
       const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));
       const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
