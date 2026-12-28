@@ -518,6 +518,12 @@ export function make(
             ${S ? "float far2 = dot(dd, dd) / (uSize.x * uSize.x * 0.16); pools += 1.0 / (1.0 + far2 * far2 * far2);" : "pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 0.12));"}
             ${lite ? "" : "vec3 d = normalize(uLamp[i] - vFl); streak += pow(max(dot(r, d), 0.0), 110.0) + 0.12 * pow(max(dot(r, d), 0.0), 12.0);"}
           }
+          ${S ? `// (Where the floods of both sides cross, in the middle of the field between two pairs of them: that is where the plays are run.)
+          for (int i = 0; i < 2; i++) {
+            vec2 mid = (vFl.xz - vec2(0.0, -uSize.y * (float(i) * 0.5 + 0.25))) * vec2(0.8, 1.0);
+            float m2 = dot(mid, mid) / (uSize.x * uSize.x * 0.14);
+            pools += 0.85 / (1.0 + m2 * m2 * m2);
+          }` : ""}
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
           float wash = ${S ? "0.1" : "0.48"} * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
@@ -528,7 +534,7 @@ export function make(
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
           float under = min(pools, 1.15) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
-          outgoingLight += (paint + 0.022) * ${S ? "vec3(3.0, 2.05, 1.0)" : "vec3(1.85, 1.15, 0.45)"} * under;
+          outgoingLight += (paint + ${S ? "0.05" : "0.022"}) * ${S ? "vec3(3.1, 1.85, 0.62)" : "vec3(1.85, 1.15, 0.45)"} * under;
           // The painted lines and numbers come up clean white where a lamp stands over them.
           float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
           outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under + spot * 0.6, 0.0, 1.0));
