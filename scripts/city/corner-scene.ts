@@ -914,9 +914,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     // (Nobody stands in the line of sight behind your head: two there read as one body in another.)
     ["student", -2.5, -75, R, 0, "walk"],
     ["fisher", 9, -206, R, 0.5, "walk"],
-    ["hooper", 14.2, -44, R, 0.5],
     night ? ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"] : ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
-    ["busker", -15, -60.7, 0.2, 0.5],
     night ? ["teen", 15.4, -45, R, 0.5] : ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     night ? ["shopkeeper", -19, -106, 0.2, 0.5] : ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
   ];
