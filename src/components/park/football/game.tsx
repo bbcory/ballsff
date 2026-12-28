@@ -510,7 +510,8 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         </div>
         <div className="flex justify-center gap-3">
           <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
-            {drive ? "Leave" : "Other teams"}
+            {/* (With a friend it leads to the room's card after a game, where "Play again" with them is, and Leave.) */}
+            {drive ? "Play again" : "Other teams"}
           </button>
           {!drive && (
             <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
