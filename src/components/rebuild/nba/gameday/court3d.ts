@@ -874,6 +874,8 @@ export class Court3D {
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1;
     if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
+    // (A little higher than elsewhere: white cloth stays out of the glow; lamps, rims and the board are far above it.)
+    if (this.picture) this.picture.cut = 2.3;
     const env = arenaEnv(r, paints(kit).main);
     this.scene.environment = env.texture;
     this.scene.environmentIntensity = 0.3;

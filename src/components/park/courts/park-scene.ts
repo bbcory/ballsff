@@ -135,7 +135,7 @@ export class ParkSet {
     scene.fog = L.fog
       ? new THREE.Fog(L.fog.c, L.fog.near, L.fog.far)
       : new THREE.Fog(0x000000, 1e9, 2e9);
-    EDGE.uEdge.value.setRGB(...(L.edge ?? [0, 0, 0]));
+    EDGE.uEdge.value.setRGB(...(L.edge ?? [0, 0, 0])).multiplyScalar(0.5); // (half: at full it hazed white shirts over)
     o.shadow.map = softDot(this.keep);
     o.shadow.color.set(L.blob.c);
     o.shadow.opacity = L.blob.a;
