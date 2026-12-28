@@ -155,6 +155,8 @@ export class CornerSound {
   private ear: { x: number; z: number; yaw: number; dark: boolean } | null = null;
   /** Its loop is made the first time he comes near it after dark. */
   private blocked = false;
+  /** For what makes its own sound close by him (board-sound.ts): the engine and where it goes in. Null while it is off. */
+  own = () => (this.desk ? { ctx: this.desk.ctx, out: this.desk.near } : null);
   /** Before any tap, while the street loads: the engine is built, asleep, so that the first tap only has to wake it. */
   ready() {
     if (typeof window === "undefined") return;
