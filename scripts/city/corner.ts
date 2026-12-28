@@ -281,12 +281,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             a.root.updateMatrixWorld(true);
             takesSun(a.root);
             sunHim(a.root, a.bones);
+            // (His body before the link: it adds the moving cloth to his shader.)
+            const b = new Body(a);
             // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
             await shadersOf(r, picture?.target ?? null, a.root, cam, scene);
             home.remove(ath.root);
             man.dispose();
             home.add(a.root);
-            [ath, man, body] = [a, m, new Body(a)];
+            [ath, man, body] = [a, m, b];
           },
         };
         if (town.on) kept = you;

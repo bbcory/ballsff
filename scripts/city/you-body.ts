@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI, Drive } from "@/components/rebuild/athlete/athlete";
+import { type Sway, sway } from "@/components/rebuild/athlete/sway";
 import { speaker } from "./notice";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -52,6 +53,8 @@ export class Body {
   private readonly p = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
   private readonly leg: number;
+  /** His hems, long hair and chain, which come along a moment later (athlete/sway.ts). */
+  private readonly cloth: Sway | null;
 
   constructor(
     readonly ath: Athlete,
@@ -60,6 +63,7 @@ export class Body {
     const b = ath.bones;
     this.hang();
     this.leg = (b[BI.shinp]!.position.length() + b[BI.footp]!.position.length()) * 0.992;
+    this.cloth = sway(ath.root);
   }
 
   /** How his arms hang when he stands. */
@@ -217,6 +221,7 @@ export class Body {
     this.stands(dt, v);
     if (!this.ball) this.arms(dt, v);
     this.head(dt, v);
+    this.cloth?.step(dt, this.first);
     this.first = false;
   }
 
