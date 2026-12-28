@@ -8,6 +8,7 @@
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
 import * as THREE from "three";
+import { DUSK } from "./dusk";
 import { FINE } from "./pace";
 
 import type { Caster } from "./corner-ground";
@@ -17,6 +18,8 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 /** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
 export const SUNU = {
   sunOn: { value: 0 },
+  duskShade: DUSK.shade,
+  duskWalls: DUSK.walls,
   sunStill: { value: null as THREE.DepthTexture | null },
   sunLive: { value: null as THREE.DepthTexture | null },
   sunStillM: { value: new THREE.Matrix4() },
@@ -40,7 +43,7 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
+export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2];
 float underFeet(vec3 w) {
   float k = 0.0;
   for (int i = 0; i < 2; i++) {
@@ -93,7 +96,7 @@ vec3 sunLit(vec3 c, vec3 w) {
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
   float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
   float dim = max(thrown, 1.0 - face);
-  return sunEdge(mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
+  return sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
 }
 `;
 

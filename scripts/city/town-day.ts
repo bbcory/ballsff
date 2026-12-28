@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { SkyLook } from "./coral-sky";
 import { DAY, NIGHT, skyOf } from "./town-light";
+import { DUSK } from "./dusk";
 import { setWeather, SHOWERS, weather, weatherAt } from "./rain";
 
 /** Seconds of play for one day of the town (and about a minute and a half more: `pace`). */
@@ -68,6 +69,13 @@ export function lookAt(hour: number): DayLook {
   };
 }
 
+/** What the sky gives the shade while it is gold. */
+const SHADE: Three = [0.7, 0.66, 0.94];
+/** The color of what the sun doesn't reach: the hour's own, and in the evening (and a little in the morning) the sky's. Gone before the lamps' night takes over. */
+export function shadeTint(l: DayLook): Three {
+  const k = l.glow * (l.morning ? 0.5 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
+  return l.tint.map((v, i) => v + (SHADE[i]! - v) * k) as Three;
+}
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** The two skies between day and night. Low: at the horizon; the clouds take the light from below. */
 export const EVENING: SkyLook = { low: c3(1.12, 0.52, 0.2), mid: c3(0.62, 0.34, 0.44), high: c3(0.12, 0.16, 0.42), orb: [0, 0, -1], orbC: c3(2.6, 1.1, 0.35), lit: c3(1.25, 0.6, 0.36), belly: c3(0.42, 0.25, 0.4), much: 0.42 };
@@ -98,6 +106,9 @@ export function setDay(l: DayLook): void {
   daylight.lamps.value = l.lamps;
   daylight.tint.value.set(...l.tint);
   daylight.gold.value = l.glow * (l.morning ? 0.4 : 1);
+  const cool = shadeTint(l), calm = l.glow * (l.morning ? 0.4 : 1) * Math.max(0, 1 - 2 * l.n);
+  DUSK.shade.value.set(cool[0] / l.tint[0], cool[1] / l.tint[1], cool[2] / l.tint[2]);
+  DUSK.walls.value.set(1 - 0.24 * calm, 1 - 0.2 * calm, 1 - 0.1 * calm);
   for (const f of daylight.told) f(l);
 }
 /** The town's clock: what hour it is now, and whether it runs. `next`: an hour somebody has asked for (a morning after a game), which waits until nobody can see it change. */
@@ -172,8 +183,8 @@ export function peopleNow(l: DayLook, sun: Three, lamp: { at: Three; c: THREE.Co
   const byDay = l.n < 0.5, [r, g, b] = l.tint;
   if (byDay) out.key.set(sun[0], sun[1], sun[2], 0), out.keyC.setRGB(DAY.keyC.r * r, DAY.keyC.g * g, DAY.keyC.b * b).multiplyScalar(1 - step(0.15, 0.5, l.n));
   else out.key.set(lamp.at[0], lamp.at[1], lamp.at[2], 1), out.keyC.copy(lamp.c).multiplyScalar(NIGHT.lamp * step(0.5, 0.9, l.n));
-  const mixed = (o: THREE.Color, d: THREE.Color, m: THREE.Color) => o.setRGB(d.r * r, d.g * g, d.b * b).lerp(m, l.n);
-  mixed(out.shade, DAY.people.shade, NIGHT.people.shade);
+  const mixed = (o: THREE.Color, d: THREE.Color, m: THREE.Color, [r1, g1, b1] = [r, g, b] as Three) => o.setRGB(d.r * r1, d.g * g1, d.b * b1).lerp(m, l.n);
+  mixed(out.shade, DAY.people.shade, NIGHT.people.shade, shadeTint(l));
   mixed(out.rim, DAY.people.rim, NIGHT.people.rim);
   mixed(out.haze, DAY.haze, NIGHT.haze);
 }

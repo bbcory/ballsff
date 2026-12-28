@@ -17,7 +17,7 @@ import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
-import { daylight, peopleNow, plain, skyNow, whenDark, type DayLook } from "./town-day";
+import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { cat } from "./street-bits";
 import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-far";
@@ -1365,8 +1365,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
-    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 + 0.3 * l.glow) * (1 - 0.85 * (l.gray ?? 0)));
-    groundLight.dayAmb.copy(amb).multiply(tint).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
+    groundLight.sunC.copy(DAY.groundC).multiply(tint).multiplyScalar((0.25 + 0.75 * l.sun ** 0.5) * (1 - 0.85 * (l.gray ?? 0)));
+    groundLight.dayAmb.copy(amb).multiply(new THREE.Color(...shadeTint(l))).multiplyScalar(1 + 0.35 * (l.gray ?? 0));
     groundLight.hazeDay.copy(DAY.haze).multiply(tint);
   });
   group.add(
@@ -1586,7 +1586,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       if (sun) key.position.set(SUN[0] * 40, SUN[1] * 40, SUN[2] * 40), key.color.copy(sunC).multiply(tint);
       else key.position.set(-9, 12, -24), key.color.copy(lampC);
       key.intensity = sun ? DAY.key * Math.min(1, (0.5 - l.n) / 0.35) : 2.4 * Math.min(1, (l.n - 0.5) / 0.4);
-      fill.color.copy(skyD).multiply(tint).lerp(skyN, l.n);
+      fill.color.copy(skyD).multiply(new THREE.Color(...shadeTint(l))).lerp(skyN, l.n);
       fill.groundColor.copy(lowD).multiply(tint).lerp(lowN, l.n);
       fill.intensity = 1.25 - 0.5 * l.n;
       back.color.copy(backD).multiply(tint).lerp(backN, l.n);
